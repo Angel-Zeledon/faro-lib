@@ -621,6 +621,26 @@ EVENTS: dict[str, EventSpec] = {
         kind="data", severity=INFO,
         detail_keys=("sku_count", "units", "from_warehouse", "to_warehouse"),
     ),
+    "data.transfer_requested": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("sku_count", "units", "from_warehouse", "to_warehouse",
+                     "decision_comment"),
+    ),
+    "data.transfer_approved": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("sku_count", "units", "from_warehouse", "to_warehouse",
+                     "decision_comment"),
+    ),
+    "data.transfer_rejected": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("sku_count", "units", "from_warehouse", "to_warehouse",
+                     "decision_comment"),
+    ),
+    "data.transfer_reversed": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("sku_count", "units", "from_warehouse", "to_warehouse",
+                     "decision_comment"),
+    ),
 
     # ── Ceilings ─────────────────────────────────────────────────────────────
     # A refused write the user may be watching (the screen says so) or may not

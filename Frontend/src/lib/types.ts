@@ -1838,6 +1838,8 @@ export interface Warehouse {
   name: string
   is_default: boolean
   demand_share: number | null
+  /** Transfers between two warehouses that name different entities wait for an administrator. */
+  legal_entity?: string | null
 }
 
 /** Structured explanation of a transfer-vs-buy decision (PENDIENTES #2).
@@ -1962,7 +1964,8 @@ export interface Transfer {
   id: string
   from_warehouse: string
   to_warehouse: string
-  status: 'in_transit' | 'partial' | 'received' | 'cancelled' | 'closed'
+  status: 'pending_approval' | 'in_transit' | 'partial' | 'received' | 'cancelled'
+    | 'closed' | 'rejected' | 'reversed'
   notes: string | null
   created_by: string
   created_at: string
@@ -1971,6 +1974,8 @@ export interface Transfer {
   lead_time_days?: number | null
   /** created_at + lead_time_days; null on pre-lane transfers. */
   expected_arrival?: string | null
+  decision_note?: string | null
+  reversal_reason?: string | null
   items: TransferItem[]
 }
 

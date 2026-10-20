@@ -103,6 +103,38 @@ def get_warehouse_by_name(tenant_id: str, name: str):
     )
 
 
+LEGAL_ENTITY_MAX = 120
+
+
+def normalize_entity(value: str | None) -> str | None:
+    """Trimmed, or None when blank: an empty box means "no legal entity set"."""
+    text = " ".join(str(value or "").split())
+    return text or None
+
+
+def set_legal_entity(tenant_id: str, name: str, entity: str | None) -> dict:
+    """
+    Name the legal entity a warehouse belongs to, or clear it with None.
+
+    Only transfers between two warehouses that BOTH name an entity, and name
+    different ones, wait for an administrator (transfer_service.needs_approval);
+    a tenant that never sets one keeps the old send-at-once behaviour.
+    """
+    entity = normalize_entity(entity)
+    if entity is not None and len(entity) > LEGAL_ENTITY_MAX:
+        from backend.errors import AppError
+        raise AppError("warehouse_legal_entity_too_long",
+                       f"A legal entity name is at most {LEGAL_ENTITY_MAX} characters",
+                       status_code=422, params={"max": LEGAL_ENTITY_MAX})
+    row = query_one(
+        "UPDATE warehouses SET legal_entity = %s WHERE tenant_id = %s AND name = %s RETURNING *",
+        (entity, tenant_id, name),
+    )
+    if not row:
+        raise ValueError(f"Warehouse '{name}' not found")
+    return row
+
+
 def set_demand_share(tenant_id: str, name: str, share: float | None) -> dict:
     """
     Store the manual demand share (0-100, or None to clear) for one warehouse.

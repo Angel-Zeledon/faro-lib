@@ -28,7 +28,7 @@ from pydantic_core import PydanticCustomError
 from backend.activity.events import record_event
 from backend.api.v1.currency import currency_of
 from backend.auth.guards import (
-    CurrentUser, get_current_user, require_analyst_or_above,
+    CurrentUser, get_current_user, require_admin, require_analyst_or_above,
     require_verified_analyst_or_above,
 )
 from backend.auth import warehouse_scope as wscope
@@ -3142,7 +3142,11 @@ def create_transfer(
     except ValueError as e:
         raise _svc_error(e)
     record_event(
-        user.tenant_id, user.user_id, "data.transfer_created",
+        user.tenant_id, user.user_id,
+        # Waiting for an administrator is not "created and sent": the feed must
+        # not read as if stock had left the origin.
+        "data.transfer_requested" if t.get("status") == tr_svc.PENDING
+        else "data.transfer_created",
         resource=str(t.get("id") or ""),
         details={
             "sku_count":      len(body.items),
@@ -3214,6 +3218,103 @@ def close_transfer(
     except ValueError as e:
         raise _svc_error(e)
     return ok(t)
+
+
+class TransferDecision(BaseModel):
+    comment: Optional[str] = Field(default=None, max_length=500)
+
+
+class TransferReversal(BaseModel):
+    reason: str = Field(min_length=1, max_length=tr_svc.REVERSAL_REASON_MAX)
+
+
+def _transfer_event(user: CurrentUser, action: str, t: dict, comment: Optional[str]) -> None:
+    record_event(
+        user.tenant_id, user.user_id, action,
+        resource=str(t.get("id") or ""),
+        details={
+            "sku_count":        len(t.get("items") or []),
+            "units":            sum(float(i.get("qty_sent") or 0) for i in t.get("items") or []),
+            "from_warehouse":   t.get("from_warehouse"),
+            "to_warehouse":     t.get("to_warehouse"),
+            "decision_comment": comment,
+        },
+    )
+
+
+@router.post("/transfers/{transfer_id}/approve")
+def approve_transfer(
+    transfer_id: str,
+    body: Optional[TransferDecision] = None,
+    user: CurrentUser = Depends(require_admin),
+):
+    """Approve a transfer between legal entities: the stock leaves the origin now."""
+    _require_transfer_end_in_scope(user, transfer_id, "from_warehouse")
+    comment = body.comment if body else None
+    try:
+        t = tr_svc.approve_transfer(user.tenant_id, transfer_id, user.user_id, comment)
+    except ValueError as e:
+        raise _svc_error(e)
+    _transfer_event(user, "data.transfer_approved", t, comment)
+    return ok(t)
+
+
+@router.post("/transfers/{transfer_id}/reject")
+def reject_transfer(
+    transfer_id: str,
+    body: Optional[TransferDecision] = None,
+    user: CurrentUser = Depends(require_admin),
+):
+    _require_transfer_end_in_scope(user, transfer_id, "from_warehouse")
+    comment = body.comment if body else None
+    try:
+        t = tr_svc.reject_transfer(user.tenant_id, transfer_id, user.user_id, comment)
+    except ValueError as e:
+        raise _svc_error(e)
+    _transfer_event(user, "data.transfer_rejected", t, comment)
+    return ok(t)
+
+
+@router.post("/transfers/{transfer_id}/reverse")
+def reverse_transfer(
+    transfer_id: str,
+    body: TransferReversal,
+    user: CurrentUser = Depends(require_admin),
+):
+    """Undo a received (or partly received) transfer; the reason is mandatory."""
+    # Both ends change, so the caller must own the whole network.
+    wscope.require_company_wide(user)
+    try:
+        t = tr_svc.reverse_transfer(user.tenant_id, transfer_id, user.user_id, body.reason)
+    except ValueError as e:
+        raise _svc_error(e)
+    _transfer_event(user, "data.transfer_reversed", t, t.get("reversal_reason"))
+    return ok(t)
+
+
+class WarehouseLegalEntity(BaseModel):
+    legal_entity: Optional[str] = Field(default=None, max_length=wh_svc.LEGAL_ENTITY_MAX * 2)
+
+
+@router.put("/warehouses/{name}/legal-entity")
+def set_warehouse_legal_entity(
+    name: str,
+    body: WarehouseLegalEntity,
+    request: Request,
+    user: CurrentUser = Depends(require_admin),
+):
+    """Name (or clear) the legal entity a warehouse belongs to. Transfers between
+    warehouses of two different entities then wait for an administrator."""
+    wscope.require_company_wide(user)
+    previous = wh_svc.get_warehouse_by_name(user.tenant_id, name) or {}
+    try:
+        row = wh_svc.set_legal_entity(user.tenant_id, name, body.legal_entity)
+    except ValueError as e:
+        raise _svc_error(e)
+    audit.note(request, label=name,
+               before={"legal_entity": previous.get("legal_entity")},
+               after={"legal_entity": row.get("legal_entity")})
+    return ok(row)
 
 
 @router.put("/stock/{sku}/suppliers/{supplier_id}")

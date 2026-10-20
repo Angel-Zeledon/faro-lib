@@ -5,12 +5,12 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import {
   listWarehouses, patchWarehouse, createWarehouse,
-  listTransferLanes, upsertTransferLane, deleteTransferLane,
+  listTransferLanes, upsertTransferLane, deleteTransferLane, setWarehouseLegalEntity,
 } from '@/lib/api'
 import type { Warehouse, TransferLane } from '@/lib/types'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
-import { Warehouse as WarehouseIcon, Percent, Plus, X, ArrowLeftRight, Settings2 } from 'lucide-react'
+import { Warehouse as WarehouseIcon, Percent, Plus, X, ArrowLeftRight, Settings2, Building2 } from 'lucide-react'
 import MenuButton from '@/components/ui/MenuButton'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 
@@ -352,6 +352,11 @@ export function WarehouseSelector({ value, onChange, warehouses, onSharesChanged
   const [editingLanes, setEditingLanes] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
+  // The legal entity decides which transfers wait for an administrator, so only
+  // an admin edits it (the endpoint refuses anybody else).
+  const isAdmin = getUser()?.role === 'admin'
+  const [editingEntities, setEditingEntities] = useState(false)
+  const [entityDraft, setEntityDraft] = useState<Record<string, string>>({})
 
   // Mono-warehouse: no selector, only the discreet add-warehouse entry point.
   if (warehouses.length < 2) {
@@ -410,6 +415,23 @@ export function WarehouseSelector({ value, onChange, warehouses, onSharesChanged
     } finally { setSaving(false) }
   }
 
+  async function saveEntities() {
+    setSaving(true)
+    try {
+      for (const w of warehouses) {
+        const raw = entityDraft[w.name]
+        if (raw === undefined) continue
+        const next = raw.trim() === '' ? null : raw.trim()
+        if (next !== (w.legal_entity ?? null)) await setWarehouseLegalEntity(w.name, next)
+      }
+      setEditingEntities(false)
+      setEntityDraft({})
+      reload()
+    } catch {
+      // The request interceptor shows the failure.
+    } finally { setSaving(false) }
+  }
+
   const pill = (active: boolean): React.CSSProperties => ({
     all: 'unset', cursor: 'pointer', padding: '5px 12px', borderRadius: 7,
     fontSize: 11.5, fontWeight: 600,
@@ -452,6 +474,8 @@ export function WarehouseSelector({ value, onChange, warehouses, onSharesChanged
                 onSelect: () => setEditingLanes(v => !v) },
               { label: t('inventory.wh_add_btn'), icon: <Plus size={12} />,
                 onSelect: () => setAddingWarehouse(true) },
+              ...(isAdmin ? [{ label: t('inventory.wh_entities_btn'), icon: <Building2 size={12} />,
+                onSelect: () => { setEditingEntities(v => !v); setEntityDraft({}) } }] : []),
             ]}
           />
         )}
@@ -467,6 +491,44 @@ export function WarehouseSelector({ value, onChange, warehouses, onSharesChanged
       {noShares && !editingShares && (
         <div style={{ fontSize: 11, color: C.dim }}>
           {t('inventory.wh_shares_nudge')}
+        </div>
+      )}
+
+      {editingEntities && isAdmin && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+          padding: '8px 12px', borderRadius: 8,
+          background: C.surface, border: `1px solid ${C.border}`,
+        }}>
+          <span style={{ fontSize: 11, color: C.dim }}>{t('inventory.wh_entities_label')}</span>
+          {warehouses.map(w => (
+            <label key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: C.text, ...(narrow ? { fontSize: 14, gap: 6 } : {}) }}>
+              {w.name}
+              <input
+                type="text" maxLength={120}
+                name={`legal-entity-${w.name}`}
+                defaultValue={w.legal_entity ?? ''}
+                placeholder={t('inventory.wh_entity_placeholder')}
+                onChange={e => setEntityDraft(d => ({ ...d, [w.name]: e.target.value }))}
+                style={{ width: 150, background: 'transparent', border: `1px solid ${C.border}`,
+                         borderRadius: 6, color: C.text, fontSize: 12, padding: '3px 6px',
+                         ...(narrow ? { ...TAP_FIELD, width: 170 } : {}) }}
+              />
+            </label>
+          ))}
+          <button onClick={saveEntities} disabled={saving}
+                  style={{ all: 'unset', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: C.indigo,
+                           ...(narrow ? { ...TAP, fontSize: 14 } : {}) }}>
+            {saving ? t('common.saving') : t('common.save')}
+          </button>
+          <button onClick={() => setEditingEntities(false)} aria-label={t('common.cancel')}
+                  style={{ all: 'unset', cursor: 'pointer', display: 'flex',
+                           ...(narrow ? { ...TAP, minWidth: 44, justifyContent: 'center' } : {}) }}>
+            <X size={narrow ? 18 : 13} color={C.dim} />
+          </button>
+          <div style={{ flexBasis: '100%', fontSize: 11, color: C.dim, lineHeight: 1.5 }}>
+            {t('inventory.wh_entities_help')}
+          </div>
         </div>
       )}
 

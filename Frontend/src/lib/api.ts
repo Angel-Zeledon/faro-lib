@@ -1807,6 +1807,9 @@ export const listWarehouses = () =>
 export const patchWarehouse = (name: string, demandShare: number | null) =>
   request<Warehouse>('PATCH', `/inventory/warehouses/${encodeURIComponent(name)}`,
     { demand_share: demandShare })
+export const setWarehouseLegalEntity = (name: string, legalEntity: string | null) =>
+  request<Warehouse>('PUT', `/inventory/warehouses/${encodeURIComponent(name)}/legal-entity`,
+    { legal_entity: legalEntity })
 export const getStatusByWarehouse = (sessionId: string) =>
   request<WarehouseStatusResponse>(
     'GET', `/inventory/status?session_id=${sessionId}&by_warehouse=true`)
@@ -1823,6 +1826,12 @@ export const cancelTransfer = (transferId: string) =>
   request<Transfer>('POST', `/inventory/transfers/${transferId}/cancel`)
 export const closeTransfer = (transferId: string) =>
   request<Transfer>('POST', `/inventory/transfers/${transferId}/close`)
+export const approveTransfer = (transferId: string, comment?: string) =>
+  request<Transfer>('POST', `/inventory/transfers/${transferId}/approve`, { comment: comment ?? null })
+export const rejectTransfer = (transferId: string, comment?: string) =>
+  request<Transfer>('POST', `/inventory/transfers/${transferId}/reject`, { comment: comment ?? null })
+export const reverseTransfer = (transferId: string, reason: string) =>
+  request<Transfer>('POST', `/inventory/transfers/${transferId}/reverse`, { reason })
 export const createWarehouse = (name: string) =>
   request<Warehouse>('POST', '/inventory/warehouses', { name })
 

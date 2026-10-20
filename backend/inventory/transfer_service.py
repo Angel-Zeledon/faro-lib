@@ -14,10 +14,35 @@ import logging
 from typing import Any, Optional
 
 from backend.db.connection import execute, query, query_one, transaction
+from backend.errors import AppError
 
 log = logging.getLogger(__name__)
 
 RECEIVABLE = ("in_transit", "partial")
+# A transfer between two legal entities waits here, with NO stock moved, until an
+# administrator approves (-> in_transit) or rejects it (-> rejected).
+PENDING = "pending_approval"
+# Reversal is for transfers whose goods reached (or partly reached) the
+# destination. A `closed` one already wrote its loss into the shrinkage ledger.
+REVERSIBLE = ("received", "partial")
+REVERSAL_REASON_MAX = 500
+
+
+def needs_approval(tenant_id: str, from_warehouse: str, to_warehouse: str) -> bool:
+    """True only when BOTH warehouses name a legal entity and the names differ.
+
+    A warehouse with no entity set never triggers it, so a tenant that never
+    configured one keeps the send-at-once behaviour exactly as before.
+    """
+    from backend.inventory.warehouse_service import normalize_entity
+
+    rows = query(
+        "SELECT name, legal_entity FROM warehouses "
+        "WHERE tenant_id = %s AND name = ANY(%s)",
+        (tenant_id, [from_warehouse, to_warehouse]))
+    entity = {r["name"]: normalize_entity(r.get("legal_entity")) for r in rows}
+    a, b = entity.get(from_warehouse), entity.get(to_warehouse)
+    return bool(a and b and a.casefold() != b.casefold())
 
 # Newest-first page size for list_transfers. The /pedidos tab renders the
 # recent history; without a bound the query grows monotonically with every
@@ -59,6 +84,12 @@ def _adjust_stock(conn, tenant_id: str, sku: str, warehouse: str, delta: float) 
                WHERE tenant_id = %s AND sku = %s AND warehouse = %s
                RETURNING current_stock""",
             (delta, tenant_id, sku, warehouse), conn=conn)
+    if row is None:
+        # A credit to a stock row that no longer exists used to die on
+        # `None["current_stock"]` — a 500 with no explanation.
+        raise AppError("transfer_stock_row_missing",
+                       f"'{sku}' has no stock row in '{warehouse}' to move units into",
+                       status_code=409, params={"sku": sku, "warehouse": warehouse})
     new_stock = float(row["current_stock"])
     # Stamped with the warehouse this leg moved: a transfer writes two
     # snapshots, one per side, and without the column they arrived as one
@@ -165,6 +196,29 @@ def create_transfer(
             raise ValueError(
                 f"Insufficient stock of '{sku}' in '{from_warehouse}' "
                 f"({available.get(sku, 0.0):g} available, {qty:g} requested)")
+
+    if needs_approval(tenant_id, from_warehouse, to_warehouse):
+        # Only the request is stored. The origin keeps its stock, no lead time is
+        # promised and no ETA exists until an administrator approves; the stock
+        # check above is repeated then, atomically, because it may have moved.
+        with transaction() as conn:
+            header = query_one(
+                """INSERT INTO inventory_transfer_log
+                       (tenant_id, from_warehouse, to_warehouse, status, notes, created_by)
+                   VALUES (%s, %s, %s, %s, %s, %s)
+                   RETURNING *""",
+                (tenant_id, from_warehouse, to_warehouse, PENDING, notes, user_id),
+                conn=conn)
+            for sku, qty in sorted(qty_by_sku.items()):
+                execute(
+                    """INSERT INTO inventory_transfer_items
+                           (tenant_id, transfer_id, sku, qty_sent)
+                       VALUES (%s, %s, %s, %s)""",
+                    (tenant_id, header["id"], sku, qty), conn=conn)
+            result = get_transfer(tenant_id, header["id"], conn=conn)
+        log.info("[transfer] awaiting approval tenant=%s id=%s %s->%s",
+                 tenant_id, result["id"], from_warehouse, to_warehouse)
+        return result
 
     lane = lane_svc.resolve_lane(tenant_id, from_warehouse, to_warehouse)
     lead_time_days = int(lane["lead_time_days"])
@@ -365,10 +419,26 @@ def close_transfer(tenant_id: str, transfer_id: str, user_id: str) -> dict:
 
 
 def cancel_transfer(tenant_id: str, transfer_id: str) -> dict:
-    """Cancel an in-transit transfer with nothing received: goods go back home."""
+    """Cancel an in-transit transfer with nothing received: goods go back home.
+
+    A transfer still waiting for approval is cancelled too, but nothing is
+    credited back: its units never left the origin."""
     t = get_transfer(tenant_id, transfer_id)
     if not t:
         raise ValueError("Transfer not found")
+    if t["status"] == PENDING:
+        with transaction() as conn:
+            claimed = query_one(
+                """UPDATE inventory_transfer_log SET status = 'cancelled'
+                   WHERE id = %s AND tenant_id = %s AND status = %s RETURNING id""",
+                (transfer_id, tenant_id, PENDING), conn=conn)
+            if claimed is None:
+                raise AppError("transfer_not_pending",
+                               "This transfer is no longer waiting for approval",
+                               status_code=409)
+            result = get_transfer(tenant_id, transfer_id, conn=conn)
+        log.info("[transfer] pending cancelled tenant=%s id=%s", tenant_id, transfer_id)
+        return result
     if t["status"] != "in_transit" or any(
             float(i["qty_received"] or 0) > 0 for i in t["items"]):
         raise ValueError("Only in-transit transfers with nothing received can be cancelled")
@@ -384,4 +454,122 @@ def cancel_transfer(tenant_id: str, transfer_id: str) -> dict:
         result = get_transfer(tenant_id, transfer_id, conn=conn)
 
     log.info("[transfer] cancelled tenant=%s id=%s", tenant_id, transfer_id)
+    return result
+
+
+def approve_transfer(tenant_id: str, transfer_id: str, user_id: str,
+                     note: Optional[str] = None) -> dict:
+    """
+    An administrator approves a transfer that was waiting for it: the stock
+    leaves the origin NOW (atomic floor, so units sold meanwhile refuse it) and
+    the lane's lead time is frozen on the header from this moment.
+
+    The claim and the stock moves share one transaction: a refused move rolls
+    the status back to pending, never leaving an approved transfer with no
+    stock taken out of the origin.
+    """
+    from backend.inventory import transfer_lane_service as lane_svc
+
+    t = get_transfer(tenant_id, transfer_id)
+    if not t:
+        raise ValueError("Transfer not found")
+    lane = lane_svc.resolve_lane(tenant_id, t["from_warehouse"], t["to_warehouse"])
+    lead_time_days = int(lane["lead_time_days"])
+
+    with transaction() as conn:
+        claimed = query_one(
+            """UPDATE inventory_transfer_log
+               SET status = 'in_transit', decided_by = %s, decided_at = NOW(),
+                   decision_note = %s, lead_time_days = %s,
+                   expected_arrival = NOW() + (%s * INTERVAL '1 day')
+               WHERE id = %s AND tenant_id = %s AND status = %s
+               RETURNING id""",
+            (user_id, note, lead_time_days, lead_time_days,
+             transfer_id, tenant_id, PENDING), conn=conn)
+        if claimed is None:
+            raise AppError("transfer_not_pending",
+                           "This transfer is no longer waiting for approval",
+                           status_code=409)
+        for i in t["items"]:
+            _adjust_stock(conn, tenant_id, i["sku"], t["from_warehouse"],
+                          -float(i["qty_sent"]))
+        result = get_transfer(tenant_id, transfer_id, conn=conn)
+
+    log.info("[transfer] approved tenant=%s id=%s by=%s", tenant_id, transfer_id, user_id)
+    return result
+
+
+def reject_transfer(tenant_id: str, transfer_id: str, user_id: str,
+                    note: Optional[str] = None) -> dict:
+    """An administrator refuses a pending transfer. No stock was ever moved."""
+    if not get_transfer(tenant_id, transfer_id):
+        raise ValueError("Transfer not found")
+    with transaction() as conn:
+        claimed = query_one(
+            """UPDATE inventory_transfer_log
+               SET status = 'rejected', decided_by = %s, decided_at = NOW(),
+                   decision_note = %s
+               WHERE id = %s AND tenant_id = %s AND status = %s
+               RETURNING id""",
+            (user_id, note, transfer_id, tenant_id, PENDING), conn=conn)
+        if claimed is None:
+            raise AppError("transfer_not_pending",
+                           "This transfer is no longer waiting for approval",
+                           status_code=409)
+        result = get_transfer(tenant_id, transfer_id, conn=conn)
+    log.info("[transfer] rejected tenant=%s id=%s by=%s", tenant_id, transfer_id, user_id)
+    return result
+
+
+def reverse_transfer(tenant_id: str, transfer_id: str, user_id: str, reason: str) -> dict:
+    """
+    Undo a transfer whose goods reached the destination, wholly or in part.
+
+    Everything goes back to the origin: what was received is taken out of the
+    destination (atomic floor — units already sold from there refuse the whole
+    reversal) and what was still on the road is credited straight home. The row
+    is kept, marked `reversed` with who, when and why; nothing is deleted.
+    """
+    reason = " ".join(str(reason or "").split())
+    if not reason:
+        raise AppError("transfer_reversal_reason_required",
+                       "A reason is required to reverse a transfer", status_code=422)
+    if len(reason) > REVERSAL_REASON_MAX:
+        raise AppError("transfer_reversal_reason_too_long",
+                       f"The reason is at most {REVERSAL_REASON_MAX} characters",
+                       status_code=422, params={"max": REVERSAL_REASON_MAX})
+    t = get_transfer(tenant_id, transfer_id)
+    if not t:
+        raise ValueError("Transfer not found")
+
+    with transaction() as conn:
+        claimed = query_one(
+            """UPDATE inventory_transfer_log
+               SET status = 'reversed', reversed_by = %s, reversed_at = NOW(),
+                   reversal_reason = %s
+               WHERE id = %s AND tenant_id = %s AND status = ANY(%s)
+               RETURNING id""",
+            (user_id, reason, transfer_id, tenant_id, list(REVERSIBLE)), conn=conn)
+        if claimed is None:
+            raise AppError("transfer_not_reversible",
+                           "Only a received or partially received transfer can be reversed",
+                           status_code=409, params={"status": t["status"]})
+        for i in t["items"]:
+            received = float(i["qty_received"] or 0)
+            if received > 0:
+                try:
+                    _adjust_stock(conn, tenant_id, i["sku"], t["to_warehouse"], -received)
+                except ValueError:
+                    raise AppError(
+                        "transfer_reversal_stock_gone",
+                        f"'{i['sku']}' no longer has {received:g} units in "
+                        f"'{t['to_warehouse']}' to send back",
+                        status_code=409,
+                        params={"sku": i["sku"], "warehouse": t["to_warehouse"],
+                                "qty": received})
+            _adjust_stock(conn, tenant_id, i["sku"], t["from_warehouse"],
+                          float(i["qty_sent"]))
+        result = get_transfer(tenant_id, transfer_id, conn=conn)
+
+    log.info("[transfer] reversed tenant=%s id=%s by=%s", tenant_id, transfer_id, user_id)
     return result
