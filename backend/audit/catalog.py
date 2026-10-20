@@ -84,6 +84,7 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
     # warehouses
     ("POST", "/inventory/warehouses"):              _r("warehouse.created", "warehouse"),
     ("PATCH", "/inventory/warehouses/{name}"):      _r("warehouse.updated", "warehouse", "name"),
+    ("PUT", "/inventory/warehouses/{name}/legal-entity"): _r("warehouse.legal_entity_changed", "warehouse", "name"),
     ("PUT", "/inventory/warehouses/lanes"):         _r("warehouse.lanes_changed", "warehouse"),
     ("DELETE", "/inventory/warehouses/lanes"):      _r("warehouse.lanes_changed", "warehouse"),
     # configuration
@@ -298,6 +299,10 @@ LEGACY: dict[str, tuple[str, str]] = {
     "data.orders_imported":            ("bulk_import", "bulk_import.purchase_orders"),
     "data.orders_import_partial":      ("bulk_import", "bulk_import.purchase_orders"),
     "data.transfer_created":           ("transfer", "transfer.created"),
+    "data.transfer_requested":  ("transfer", "transfer.requested"),
+    "data.transfer_approved":   ("transfer", "transfer.approved"),
+    "data.transfer_rejected":   ("transfer", "transfer.rejected"),
+    "data.transfer_reversed":   ("transfer", "transfer.reversed"),
     "data.shrinkage_recorded":         ("shrinkage", "shrinkage.recorded"),
     "data.stock_count_applied":        ("stock_count", "stock_count.applied"),
     # Organization hierarchy: the handshake and the grants (backend/organizations/).

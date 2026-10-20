@@ -1063,6 +1063,23 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
      "ALTER TABLE inventory_transfer_log ADD COLUMN IF NOT EXISTS lead_time_days INT"),
     ("add_transfer_log_expected_arrival",
      "ALTER TABLE inventory_transfer_log ADD COLUMN IF NOT EXISTS expected_arrival TIMESTAMPTZ"),
+    # Transfers between legal entities wait for an administrator, and a received
+    # transfer can be reversed. Every column is nullable: a tenant that never
+    # sets a legal entity on a warehouse never sees any of it.
+    ("add_warehouses_legal_entity",
+     "ALTER TABLE warehouses ADD COLUMN IF NOT EXISTS legal_entity TEXT"),
+    ("add_transfer_log_decided_by",
+     "ALTER TABLE inventory_transfer_log ADD COLUMN IF NOT EXISTS decided_by TEXT"),
+    ("add_transfer_log_decided_at",
+     "ALTER TABLE inventory_transfer_log ADD COLUMN IF NOT EXISTS decided_at TIMESTAMPTZ"),
+    ("add_transfer_log_decision_note",
+     "ALTER TABLE inventory_transfer_log ADD COLUMN IF NOT EXISTS decision_note TEXT"),
+    ("add_transfer_log_reversed_by",
+     "ALTER TABLE inventory_transfer_log ADD COLUMN IF NOT EXISTS reversed_by TEXT"),
+    ("add_transfer_log_reversed_at",
+     "ALTER TABLE inventory_transfer_log ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ"),
+    ("add_transfer_log_reversal_reason",
+     "ALTER TABLE inventory_transfer_log ADD COLUMN IF NOT EXISTS reversal_reason TEXT"),
     # ── What-if scenarios (PENDIENTES #7) ────────────────────────────────────
     # A named, reusable set of what-if rules bound to one forecast session.
     # `rules` holds the typed rule list (demand_multiplier / promo /

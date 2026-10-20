@@ -2,12 +2,16 @@
 // Inter-warehouse transfers list + reception (feature 5.4).
 // Mirrors the PO reception UX: partial quantities accumulate until complete.
 import { useCallback, useEffect, useState } from 'react'
-import { listTransfers, receiveTransfer, cancelTransfer, closeTransfer } from '@/lib/api'
+import {
+  listTransfers, receiveTransfer, cancelTransfer, closeTransfer,
+  approveTransfer, rejectTransfer, reverseTransfer,
+} from '@/lib/api'
+import { getUser } from '@/lib/auth'
 import type { Transfer } from '@/lib/types'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
-import { ArrowLeftRight, PackageCheck, XCircle } from 'lucide-react'
+import { ArrowLeftRight, Check, PackageCheck, Undo2, XCircle } from 'lucide-react'
 
 const C = {
   surface: 'var(--surface)', border: 'var(--border)',
@@ -16,6 +20,9 @@ const C = {
 }
 
 const STATUS_STYLE: Record<Transfer['status'], { color: string; key: string }> = {
+  pending_approval: { color: C.amber, key: 'transfers.status_pending_approval' },
+  rejected:   { color: C.dim,   key: 'transfers.status_rejected' },
+  reversed:   { color: C.dim,   key: 'transfers.status_reversed' },
   in_transit: { color: C.amber, key: 'transfers.status_in_transit' },
   partial:    { color: C.amber, key: 'transfers.status_partial' },
   received:   { color: C.green, key: 'transfers.status_received' },
@@ -74,12 +81,57 @@ function ReceiveForm({ transfer, onDone }: { transfer: Transfer; onDone: () => v
   )
 }
 
+/** Reversal needs a written reason: it moves stock back and cannot be undone. */
+function ReverseForm({ transfer, onDone }: { transfer: Transfer; onDone: () => void }) {
+  const { t } = useLanguage()
+  const [reason, setReason] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function submit() {
+    setSaving(true)
+    try {
+      await reverseTransfer(transfer.id, reason)
+      onDone()
+    } catch {
+      // The request interceptor shows the failure (stock already gone, etc.).
+    } finally { setSaving(false) }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px',
+                  borderTop: `1px dashed ${C.border}` }}>
+      <div style={{ fontSize: 11.5, color: C.dim }}>
+        {t('transfers.reverse_help')
+          .replace('{from}', transfer.from_warehouse).replace('{to}', transfer.to_warehouse)}
+      </div>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: C.text }}>
+        {t('transfers.reverse_reason_label')}
+        <textarea value={reason} maxLength={500} rows={2}
+                  onChange={e => setReason(e.target.value)}
+                  style={{ background: 'transparent', border: `1px solid ${C.border}`,
+                           borderRadius: 6, color: C.text, fontSize: 12.5, padding: '6px 8px',
+                           resize: 'vertical' }} />
+      </label>
+      <div>
+        <button onClick={submit} disabled={saving || !reason.trim()}
+                style={{ all: 'unset', cursor: reason.trim() ? 'pointer' : 'not-allowed',
+                         fontSize: 12, fontWeight: 600, color: reason.trim() ? '#B3402F' : C.dim }}>
+          {t('transfers.reverse_confirm')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function TransfersPanel() {
   const { t, lang } = useLanguage()
   const confirm = useConfirm()
   const [transfers, setTransfers] = useState<Transfer[] | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [receivingId, setReceivingId] = useState<string | null>(null)
+  const [reversingId, setReversingId] = useState<string | null>(null)
+  // Approving, rejecting and reversing are administrator decisions.
+  const isAdmin = getUser()?.role === 'admin'
 
   const load = useCallback(() => {
     setError(null)
@@ -105,6 +157,29 @@ export function TransfersPanel() {
     load()
   }
 
+  async function onApprove(tr: Transfer) {
+    const okd = await confirm({
+      title: t('transfers.approve_title'),
+      message: t('transfers.approve_msg')
+        .replace('{from}', tr.from_warehouse).replace('{to}', tr.to_warehouse),
+    })
+    if (!okd) return
+    await approveTransfer(tr.id)
+    load()
+  }
+
+  async function onReject(tr: Transfer) {
+    const okd = await confirm({
+      title: t('transfers.reject_title'),
+      message: t('transfers.reject_msg')
+        .replace('{from}', tr.from_warehouse).replace('{to}', tr.to_warehouse),
+      danger: true,
+    })
+    if (!okd) return
+    await rejectTransfer(tr.id)
+    load()
+  }
+
   async function onClose(tr: Transfer) {
     const missing = tr.items.reduce((s, it) => s + (it.qty_sent - it.qty_received), 0)
     const okd = await confirm({
@@ -122,6 +197,8 @@ export function TransfersPanel() {
       {transfers.map(tr => {
         const st = STATUS_STYLE[tr.status]
         const receivable = tr.status === 'in_transit' || tr.status === 'partial'
+        const pending = tr.status === 'pending_approval'
+        const reversible = tr.status === 'received' || tr.status === 'partial'
         return (
           <div key={tr.id} style={{ borderRadius: 10, border: `1px solid ${C.border}`,
                                     background: C.surface }}>
@@ -146,6 +223,38 @@ export function TransfersPanel() {
               <span style={{ fontSize: 11.5, fontWeight: 700, color: st.color }}>
                 {t(st.key)}
               </span>
+              {pending && (
+                <>
+                  {isAdmin && (
+                    <>
+                      <button onClick={() => onApprove(tr)}
+                              style={{ all: 'unset', cursor: 'pointer', display: 'flex',
+                                       alignItems: 'center', gap: 5, color: C.green,
+                                       fontSize: 12, fontWeight: 600 }}>
+                        <Check size={14} /> {t('transfers.approve_btn')}
+                      </button>
+                      <button onClick={() => onReject(tr)}
+                              style={{ all: 'unset', cursor: 'pointer', fontSize: 12,
+                                       fontWeight: 600, color: C.dim }}>
+                        {t('transfers.reject_btn')}
+                      </button>
+                    </>
+                  )}
+                  <button onClick={() => onCancel(tr)}
+                          aria-label={t('transfers.cancel_btn')}
+                          style={{ all: 'unset', cursor: 'pointer', display: 'flex' }}>
+                    <XCircle size={14} color={C.dim} />
+                  </button>
+                </>
+              )}
+              {reversible && isAdmin && (
+                <button onClick={() => setReversingId(id => id === tr.id ? null : tr.id)}
+                        style={{ all: 'unset', cursor: 'pointer', display: 'flex',
+                                 alignItems: 'center', gap: 5, color: C.dim,
+                                 fontSize: 12, fontWeight: 600 }}>
+                  <Undo2 size={14} /> {t('transfers.reverse_btn')}
+                </button>
+              )}
               {receivable && (
                 <>
                   <button onClick={() => setReceivingId(id => id === tr.id ? null : tr.id)}
@@ -174,6 +283,19 @@ export function TransfersPanel() {
                 </>
               )}
             </div>
+            {pending && (
+              <div style={{ padding: '0 12px 10px', fontSize: 11.5, color: C.dim }}>
+                {t('transfers.pending_hint')}
+              </div>
+            )}
+            {tr.status === 'reversed' && tr.reversal_reason && (
+              <div style={{ padding: '0 12px 10px', fontSize: 11.5, color: C.dim }}>
+                {t('transfers.reversed_note').replace('{reason}', tr.reversal_reason)}
+              </div>
+            )}
+            {reversingId === tr.id && reversible && isAdmin && (
+              <ReverseForm transfer={tr} onDone={() => { setReversingId(null); load() }} />
+            )}
             {receivingId === tr.id && receivable && (
               <ReceiveForm transfer={tr} onDone={() => { setReceivingId(null); load() }} />
             )}
