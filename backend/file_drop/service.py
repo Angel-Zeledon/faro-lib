@@ -47,6 +47,11 @@ from backend.file_drop.transports import S3Transport, SftpTransport, Transport
 log = logging.getLogger(__name__)
 
 KINDS = ("sftp", "s3")
+TARGET_KINDS = ("dataset", "stock")
+FILE_MODES = ("snapshot", "partial")
+# A stock source's default: any file an export job may write (the suffixes in
+# core.STOCK_SUFFIXES still apply).
+STOCK_DEFAULT_PATTERN = "*"
 MAX_SOURCES_PER_TENANT = 10
 LEASE_MINUTES = 20
 MAX_NAME_LENGTH = 100
@@ -151,6 +156,9 @@ def public(row: dict) -> dict:
         "host_key_fingerprint": row.get("host_key_fingerprint"),
         "host_key_pinned_at": _iso(row.get("host_key_pinned_at")),
         "target_dataset_id": row.get("target_dataset_id"),
+        "target_kind": row.get("target_kind") or "dataset",
+        "sync_profile_id": row.get("sync_profile_id"),
+        "file_mode": row.get("file_mode") or "snapshot",
         "file_pattern": row["file_pattern"], "interval_minutes": row["interval_minutes"],
         "min_age_seconds": row["min_age_seconds"], "enabled": row["enabled"],
         "status": row["status"], "last_checked_at": _iso(row.get("last_checked_at")),
@@ -188,6 +196,14 @@ def create_source(tenant_id: str, user_id: str, body: dict) -> dict:
     if query_one("SELECT 1 AS x FROM file_drop_sources WHERE tenant_id = %s AND name = %s",
                  (tenant_id, name)):
         raise _bad("file_drop_name_taken", "A source with that name already exists", 409)
+    target_kind = body.get("target_kind") or "dataset"
+    if target_kind not in TARGET_KINDS:
+        raise _bad("file_drop_config_invalid", "The target must be a dataset or stock", field="target_kind")
+    file_mode = body.get("file_mode") or "snapshot"
+    if file_mode not in FILE_MODES:
+        raise _bad("file_drop_config_invalid", "The file mode must be snapshot or partial", field="file_mode")
+    if target_kind == "stock" and body.get("target_dataset_id"):
+        raise _bad("file_drop_config_invalid", "A stock source does not feed a dataset", field="target_dataset_id")
     cfg = _clean_config(kind, body.get("config") or {})
     secrets = _clean_secrets(kind, body.get("secrets"), required=True)
     interval = int(body.get("interval_minutes") or 15)
@@ -198,12 +214,14 @@ def create_source(tenant_id: str, user_id: str, body: dict) -> dict:
     row = query_one(
         """INSERT INTO file_drop_sources
                (tenant_id, name, kind, config, secrets, target_dataset_id, file_pattern,
-                interval_minutes, min_age_seconds, created_by)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+                interval_minutes, min_age_seconds, created_by, target_kind, file_mode)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
         (tenant_id, name, kind, _json(cfg),
          ds_secrets.encrypt(json.dumps(secrets)) if secrets else None,
          _check_target(tenant_id, body.get("target_dataset_id")),
-         _check_pattern(body.get("file_pattern")), interval, min_age, user_id))
+         _check_pattern(body.get("file_pattern") or
+                        (STOCK_DEFAULT_PATTERN if target_kind == "stock" else None)),
+         interval, min_age, user_id, target_kind, file_mode))
     return public(row)
 
 
@@ -234,7 +252,19 @@ def update_source(tenant_id: str, source_id: str, body: dict) -> dict:
             merged = json.loads(ds_secrets.decrypt(row["secrets"]))
         merged.update(_clean_secrets(row["kind"], body["secrets"], required=False) or {})
         sets["secrets"] = ds_secrets.encrypt(json.dumps(merged))
+    if body.get("target_kind") not in (None, (row.get("target_kind") or "dataset")):
+        # A source that fed a dataset and one that feeds stock mean different
+        # things by "a file": switching one in place would apply old files to
+        # the wrong place. Make another source.
+        raise _bad("file_drop_target_kind_locked", "A source cannot change what it feeds", 409)
+    if "file_mode" in body:
+        if body["file_mode"] not in FILE_MODES:
+            raise _bad("file_drop_config_invalid", "The file mode must be snapshot or partial", field="file_mode")
+        sets["file_mode"] = body["file_mode"]
     if "target_dataset_id" in body:
+        if (row.get("target_kind") or "dataset") == "stock" and body["target_dataset_id"]:
+            raise _bad("file_drop_config_invalid", "A stock source does not feed a dataset",
+                       field="target_dataset_id")
         sets["target_dataset_id"] = _check_target(tenant_id, body["target_dataset_id"])
     if "file_pattern" in body:
         sets["file_pattern"] = _check_pattern(body["file_pattern"])
@@ -482,8 +512,36 @@ def _claim_file(row: dict, name: str, size: int, digest: str) -> Optional[dict]:
     return inserted
 
 
+def _reject_file(row: dict, transport: Transport, name: str, size: int, digest: str,
+                 exc: AppError, summary: dict, decided_by: Optional[str]) -> None:
+    """A refusal that retrying cannot fix: recorded, moved to rejected/ with a
+    note beside it, and shown to the admin."""
+    params = dict(exc.params or {})
+    _record(row, name, size, digest, "rejected", code=exc.code, params=params, decided_by=decided_by)
+    moved = _try_move(transport, name, core.REJECTED_DIR,
+                      core.sidecar_text(exc.code, params, datetime.now(timezone.utc)))
+    execute("UPDATE file_drop_files SET moved = %s WHERE source_id = %s AND remote_name = %s "
+            "AND content_hash = %s", (moved, row["id"], name, digest))
+    _event(row, "file_drop.file_rejected", "file_drop_file_rejected", {"file_name": name},
+           {"code": exc.code, **params})
+    summary["rejected"] += 1
+
+
+def _hold_file(row: dict, name: str, digest: str, size: int, code: str, params: dict,
+               rows: Optional[int], summary: dict) -> None:
+    """A file that may be right but must not be applied without a person: kept
+    in place, with the reason (and, for a first stock file, what we understood
+    of it) ready on the screen."""
+    _record(row, name, size, digest, "held", code=code, params=params, rows=rows)
+    small = {k: v for k, v in params.items() if isinstance(v, (str, int, float, bool))}
+    _event(row, "file_drop.file_held", "file_drop_file_held", {"file_name": name},
+           {"code": code, **small})
+    summary["held"] += 1
+
+
 def _process(row: dict, transport: Transport, name: str, content: bytes,
-             summary: dict, *, force: bool = False, decided_by: Optional[str] = None) -> None:
+             summary: dict, *, force: bool = False, decided_by: Optional[str] = None,
+             confirm: Optional[dict] = None, mtime: Optional[float] = None) -> None:
     tenant_id = row["tenant_id"]
     digest = core.content_hash(content)
     claimed = _claim_file(row, name, len(content), digest)
@@ -498,6 +556,11 @@ def _process(row: dict, transport: Transport, name: str, content: bytes,
         summary["rejected"] += 1
         _try_move(transport, name, core.REJECTED_DIR,
                   core.sidecar_text("file_drop_gave_up", {}, datetime.now(timezone.utc)))
+        return
+
+    if (row.get("target_kind") or "dataset") == "stock":
+        _process_stock(row, transport, name, content, digest, summary, force=force,
+                       decided_by=decided_by, confirm=confirm, mtime=mtime)
         return
 
     suffix = Path(name).suffix.lower()
@@ -515,16 +578,7 @@ def _process(row: dict, transport: Transport, name: str, content: bytes,
                 return
         dataset_id = _apply(tenant_id, row, name, content)
     except AppError as exc:
-        params = dict(exc.params or {})
-        _record(row, name, len(content), digest, "rejected", code=exc.code, params=params,
-                decided_by=decided_by)
-        moved = _try_move(transport, name, core.REJECTED_DIR,
-                          core.sidecar_text(exc.code, params, datetime.now(timezone.utc)))
-        execute("UPDATE file_drop_files SET moved = %s WHERE source_id = %s AND remote_name = %s "
-                "AND content_hash = %s", (moved, row["id"], name, digest))
-        _event(row, "file_drop.file_rejected", "file_drop_file_rejected", {"file_name": name},
-               {"code": exc.code, **params})
-        summary["rejected"] += 1
+        _reject_file(row, transport, name, len(content), digest, exc, summary, decided_by)
         return
     except Exception as exc:
         log.exception("file drop: applying %s failed", name)
@@ -538,6 +592,186 @@ def _process(row: dict, transport: Transport, name: str, content: bytes,
             dataset_id=dataset_id, decided_by=decided_by)
     _event(row, "file_drop.file_applied", None,
            {"file_name": name, "rows": incoming.rows})
+    summary["applied"] += 1
+    if not moved:
+        summary["move_failed"] += 1
+
+
+# ── Stock files ──────────────────────────────────────────────────────────────
+#
+# A source whose target is STOCK reads each file as a table (tablefile), works
+# out what it means (filesync) and applies it through the sync engine, so the
+# mapping, the safety brake and idempotency are the engine's and not repeated
+# here. The first file only PROPOSES: a person sees what we understood and
+# confirms with one click, which creates the push profile; after that files go
+# straight in, and anything that is no longer "the same kind of file" is held.
+
+class _ConfirmError(AppError):
+    """The person's confirmation is not enough yet (a required column is
+    unmapped, the decimal question is unanswered). The file stays held."""
+
+
+class _StockRunFailed(Exception):
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.detail = code
+
+
+def _stock_profile(row: dict) -> Optional[dict]:
+    from backend.inventory_sync import profiles
+    pid = row.get("sync_profile_id")
+    return profiles.get(row["tenant_id"], pid) if pid else None
+
+
+def _preview_and_enable(tenant_id: str, user_id: str, profile: dict, table: Any) -> None:
+    from uuid import uuid4
+
+    from backend.inventory_sync import filesync, ingest, profiles
+    rows, _, _ = filesync.align(profile, table)
+    ingest.ingest(tenant_id, user_id, profile["id"], batch_id=f"preview-{uuid4().hex[:16]}",
+                  rows=rows[:2000], dry_run=True)
+    profiles.set_enabled(tenant_id, profile["id"], True)
+
+
+def _profile_options(analysis: dict, confirm: dict, name: str, fresh: bool) -> dict:
+    from backend.inventory_sync import filesync
+    if analysis["missing_required"]:
+        raise _ConfirmError("file_drop_stock_mapping_incomplete",
+                            "The file needs a SKU column and a quantity column", status_code=422,
+                            params={"missing": ", ".join(analysis["missing_required"])})
+    try:
+        body = filesync.profile_body(
+            analysis, name=name, decimal=confirm.get("decimal"), fresh_tenant=fresh,
+            default_warehouse=(confirm.get("default_warehouse") or None),
+            treat_dash_as_zero=confirm.get("dash_as_zero"))
+    except AppError as exc:
+        raise _ConfirmError("file_drop_stock_decimal_unanswered",
+                            "Say whether the dot is a decimal or a thousands separator",
+                            status_code=422, params=exc.params) from exc
+    if "allow_new_warehouses" in confirm:
+        body["allow_new_warehouses"] = bool(confirm["allow_new_warehouses"])
+    return body
+
+
+def _create_stock_profile(row: dict, table: Any, analysis: dict, confirm: dict, user_id: str) -> dict:
+    from backend.inventory_sync import profiles
+    tenant_id = row["tenant_id"]
+    fresh = not query_one("SELECT 1 AS x FROM inventory_stock WHERE tenant_id = %s LIMIT 1", (tenant_id,))
+    name = f"File: {row['name']}"[:100]
+    if query_one("SELECT 1 AS x FROM inventory_sync_profiles WHERE tenant_id = %s AND name = %s",
+                 (tenant_id, name)):
+        name = f"{name[:90]} ({row['id'][:6]})"
+    body = _profile_options(analysis, confirm, name, fresh)
+    profile = profiles.create(tenant_id, user_id, body)
+    _preview_and_enable(tenant_id, user_id, profile, table)
+    execute("UPDATE file_drop_sources SET sync_profile_id = %s WHERE id = %s", (profile["id"], row["id"]))
+    row["sync_profile_id"] = profile["id"]
+    return profiles.get(tenant_id, profile["id"])
+
+
+def _remap_stock_profile(row: dict, profile: dict, table: Any, analysis: dict, confirm: dict,
+                         user_id: str) -> dict:
+    """The person re-pointed the profile at this file's columns (an ERP upgrade
+    renamed them): update the mapping, preview, enable."""
+    from backend.inventory_sync import profiles
+    body = _profile_options(analysis, confirm, profile["name"], bool(profile.get("allow_new_warehouses")))
+    profiles.update(row["tenant_id"], profile["id"], {"mapping": body["mapping"]})
+    fresh = profiles.get(row["tenant_id"], profile["id"])
+    _preview_and_enable(row["tenant_id"], user_id, fresh, table)
+    return profiles.get(row["tenant_id"], profile["id"])
+
+
+def _stock_hold_reason(row: dict, profile: dict, table: Any, analysis: dict,
+                       mtime: Optional[float]) -> Optional[tuple[str, dict]]:
+    from backend.inventory_sync import filesync
+    if not profile.get("enabled"):
+        return "file_drop_stock_profile_off", {}
+    last = row.get("last_applied_mtime")
+    if mtime is not None and last is not None and mtime < float(last) - 1:
+        return "file_drop_stock_older_than_last", {
+            "last_at": datetime.fromtimestamp(float(last), timezone.utc).isoformat()}
+    hold = filesync.check_against(profile, table, analysis)
+    if hold:
+        params = dict(hold["params"])
+        if hold["code"] == "file_drop_stock_columns_changed":
+            params["analysis"] = analysis          # lets the screen offer the new mapping
+        return hold["code"], params
+    return None
+
+
+def _process_stock(row: dict, transport: Transport, name: str, content: bytes, digest: str,
+                   summary: dict, *, force: bool, decided_by: Optional[str],
+                   confirm: Optional[dict], mtime: Optional[float]) -> None:
+    from backend.inventory_sync import filesync, tablefile
+
+    tenant_id = row["tenant_id"]
+    size = len(content)
+    user_id = decided_by or row.get("created_by") or "system"
+    table = analysis = None
+    try:
+        table = tablefile.read_table(name, content)
+        analysis = filesync.analyze(table, mapping_override=(confirm or {}).get("mapping"))
+        profile = _stock_profile(row)
+        if profile is None:
+            if confirm is None:
+                _hold_file(row, name, digest, size, "file_drop_stock_needs_confirmation",
+                           {"analysis": analysis}, len(table.rows), summary)
+                return
+            profile = _create_stock_profile(row, table, analysis, confirm, user_id)
+        elif confirm:
+            profile = _remap_stock_profile(row, profile, table, analysis, confirm, user_id)
+        elif not force:
+            hold = _stock_hold_reason(row, profile, table, analysis, mtime)
+            if hold:
+                _hold_file(row, name, digest, size, hold[0], hold[1], len(table.rows), summary)
+                return
+        run = filesync.apply(tenant_id, user_id, profile, table, f"fd-{digest[:40]}",
+                             partial=(row.get("file_mode") == "partial"),
+                             override_brake=bool(force), attempt="forced" if force else "")
+        if run.get("status") == "braked":
+            params = {"brake": run.get("error_code")}
+            params.update({k: v for k, v in (run.get("error_params") or {}).items()
+                           if isinstance(v, (str, int, float, bool))})
+            _hold_file(row, name, digest, size, "file_drop_stock_braked", params, len(table.rows), summary)
+            return
+        if run.get("status") != "success":
+            raise _StockRunFailed(run.get("error_code") or "unknown")
+    except _ConfirmError:
+        # Nothing was settled: put the file back in the held state the person
+        # left it in (the decision released its ledger row), then tell them why.
+        if table is not None:
+            _hold_file(row, name, digest, size, "file_drop_stock_needs_confirmation",
+                       {"analysis": analysis}, len(table.rows), summary)
+        raise
+    except AppError as exc:
+        if exc.code == "inventory_sync_paused":
+            _hold_file(row, name, digest, size, "file_drop_stock_profile_paused",
+                       {"reason": (exc.params or {}).get("reason") or ""}, len(table.rows) if table else None,
+                       summary)
+            return
+        _reject_file(row, transport, name, size, digest, exc, summary, decided_by)
+        return
+    except Exception as exc:
+        log.exception("file drop: applying stock file %s failed", name)
+        _record(row, name, size, digest, "failed", code="file_drop_apply_failed",
+                params={"detail": getattr(exc, "detail", type(exc).__name__)})
+        summary["failed"] += 1
+        return
+
+    moved = _try_move(transport, name, core.PROCESSED_DIR)
+    applied = {
+        "run": {k: run.get(k) for k in ("id", "created", "updated", "unchanged", "rejected")},
+        "rejected_sample": (run.get("rejected_sample") or [])[:5],
+        "file": {"format": analysis["format"], "encoding": analysis["encoding"],
+                 "delimiter": analysis["delimiter"], "sheet": analysis["sheet"],
+                 "preamble_lines": analysis["preamble_lines"], "skipped": analysis["skipped"]},
+    }
+    _record(row, name, size, digest, "applied", params=applied, rows=len(table.rows), moved=moved,
+            decided_by=decided_by)
+    if mtime is not None:
+        execute("UPDATE file_drop_sources SET last_applied_mtime = GREATEST(COALESCE(last_applied_mtime, 0), %s) "
+                "WHERE id = %s", (float(mtime), row["id"]))
+    _event(row, "file_drop.file_applied", None, {"file_name": name, "rows": len(table.rows)})
     summary["applied"] += 1
     if not moved:
         summary["move_failed"] += 1
@@ -561,7 +795,9 @@ def poll(row: dict) -> dict:
         patterns = core.parse_patterns(row["file_pattern"])
         previous = row.get("observations") or {}
         limit = _plan_limit_bytes()
-        files = sorted((f for f in transport.list_files() if core.selects(patterns, f.name)),
+        suffixes = (core.STOCK_SUFFIXES if (row.get("target_kind") or "dataset") == "stock"
+                    else core.ALLOWED_SUFFIXES)
+        files = sorted((f for f in transport.list_files() if core.selects(patterns, f.name, suffixes)),
                        key=lambda f: (f.mtime, f.name))
         for f in files:
             summary["seen"] += 1
@@ -580,7 +816,7 @@ def poll(row: dict) -> dict:
                 observations[f.name] = [len(content), f.mtime]
                 summary["waiting"] += 1
                 continue
-            _process(row, transport, f.name, content, summary)
+            _process(row, transport, f.name, content, summary, mtime=f.mtime)
         _succeed(row, observations)
     except AppError as exc:
         _fail(row, exc)
@@ -692,8 +928,14 @@ def list_files(tenant_id: str, source_id: Optional[str] = None, limit: int = 100
     } for r in rows]
 
 
-def decide(tenant_id: str, user_id: str, file_id: str, action: str) -> dict:
-    """A person settles a held file: apply it anyway, or reject it."""
+def decide(tenant_id: str, user_id: str, file_id: str, action: str,
+           options: Optional[dict] = None) -> dict:
+    """A person settles a held file: apply it anyway, or reject it.
+
+    For a STOCK source, `options` is the confirmation of what the file means:
+    `mapping` ({field: column} corrections), `decimal` ('dot'|'comma'),
+    `dash_as_zero`, `default_warehouse`, `allow_new_warehouses`. Applying a
+    first stock file with no options accepts the proposal as it was shown."""
     rec = query_one("SELECT * FROM file_drop_files WHERE id = %s AND tenant_id = %s",
                     (file_id, tenant_id))
     if not rec:
@@ -721,7 +963,16 @@ def decide(tenant_id: str, user_id: str, file_id: str, action: str) -> dict:
                        409)
         # `_claim_file` finds the held row; release it so the forced pass owns it.
         execute("DELETE FROM file_drop_files WHERE id = %s", (file_id,))
-        _process(row, transport, name, content, summary, force=True, decided_by=user_id)
+        confirm = None
+        if (row.get("target_kind") or "dataset") == "stock":
+            confirm = {k: v for k, v in (options or {}).items()
+                       if k in ("mapping", "decimal", "dash_as_zero", "default_warehouse",
+                                "allow_new_warehouses") and v is not None}
+        # The file's own date, so a confirmed file also moves the "last applied"
+        # mark that stops an older file from replacing newer stock later.
+        mtime = next((f.mtime for f in transport.list_files() if f.name == name), None)
+        _process(row, transport, name, content, summary, force=True, decided_by=user_id,
+                 confirm=confirm, mtime=mtime)
         result = query_one("SELECT status, reason_code FROM file_drop_files WHERE source_id = %s "
                            "AND remote_name = %s AND content_hash = %s",
                            (row["id"], name, rec["content_hash"]))

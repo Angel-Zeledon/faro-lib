@@ -80,7 +80,11 @@ def _run_out(run: Optional[dict]) -> Optional[dict]:
 
 
 def ingest(tenant_id: str, user_id: str, profile_id: str, *, batch_id: str, rows: Any,
-           snapshot_id: Optional[str] = None, last: bool = True, dry_run: bool = False) -> dict:
+           snapshot_id: Optional[str] = None, last: bool = True, dry_run: bool = False,
+           override_brake: bool = False) -> dict:
+    """`override_brake` is a PERSON's decision to apply rows the safety brake
+    stopped (a held stock file confirmed on the screen). It is never set by the
+    public push endpoint: only code that has a named person behind it passes it."""
     from backend.inventory_sync import engine, profiles, scheduler
     profile = profiles.require(tenant_id, profile_id)
     if profile.get("source_kind") != "push":
@@ -104,7 +108,7 @@ def ingest(tenant_id: str, user_id: str, profile_id: str, *, batch_id: str, rows
     if not profile.get("enabled"):
         raise _reject("inventory_sync_dry_run_required",
                       "Preview a batch (dry_run) and turn this sync on before sending data.", 409)
-    if profile.get("health") == "paused":
+    if profile.get("health") == "paused" and not override_brake:
         raise _reject("inventory_sync_paused", "This sync is paused; see its health for the reason.", 409,
                       reason=profile.get("health_reason"))
 
@@ -119,7 +123,8 @@ def ingest(tenant_id: str, user_id: str, profile_id: str, *, batch_id: str, rows
         return {"batch_id": batch_id, "replayed": True, "run": _run_out(run)}
 
     if snapshot_id and model != "ledger":
-        return _snapshot_part(tenant_id, user_id, profile, batch_id, snapshot_id, clean, last, fp)
+        return _snapshot_part(tenant_id, user_id, profile, batch_id, snapshot_id, clean, last, fp,
+                              override_brake=override_brake)
 
     owner = f"push:{batch_id}"
     scheduler.claim_one(tenant_id, profile_id, owner)
@@ -129,7 +134,8 @@ def ingest(tenant_id: str, user_id: str, profile_id: str, *, batch_id: str, rows
         execute("INSERT INTO inventory_sync_ingest_batches (tenant_id, profile_id, batch_id, run_id, rows, "
                 "fingerprint) VALUES (%s,%s,%s,%s,%s,%s)", (tenant_id, profile_id, batch_id, run_id, len(clean), fp))
         run = engine.execute_run(tenant_id, profile_id, run_id, lease_owner=owner, user_id=user_id,
-                                 batches=_batches_for(tenant_id, profile, clean, run_id))
+                                 batches=_batches_for(tenant_id, profile, clean, run_id),
+                                 override_brake=override_brake)
     finally:
         scheduler.release(profile_id, owner)
     return {"batch_id": batch_id, "replayed": False, "run": _run_out(run)}
@@ -145,7 +151,8 @@ def _batches_for(tenant_id: str, profile: dict, rows: list[dict], run_id: Option
     return lambda report: ledger.apply_movements(tenant_id, profile, iter(chunks), run_id, report)
 
 
-def _snapshot_part(tenant_id, user_id, profile, batch_id, snapshot_id, rows, last, fp) -> dict:
+def _snapshot_part(tenant_id, user_id, profile, batch_id, snapshot_id, rows, last, fp, *,
+                   override_brake: bool = False) -> dict:
     """One part of a multi-part full snapshot: staged now, applied on `last`."""
     from backend.inventory_sync import engine, scheduler
     pid = profile["id"]
@@ -167,7 +174,8 @@ def _snapshot_part(tenant_id, user_id, profile, batch_id, snapshot_id, rows, las
     scheduler.claim_one(tenant_id, pid, owner)
     try:
         execute("UPDATE inventory_sync_runs SET status = 'running' WHERE id = %s", (run_id,))
-        result = engine.execute_run(tenant_id, pid, run_id, lease_owner=owner, user_id=user_id, staged=True)
+        result = engine.execute_run(tenant_id, pid, run_id, lease_owner=owner, user_id=user_id, staged=True,
+                                    override_brake=override_brake)
     finally:
         scheduler.release(pid, owner)
     return {"batch_id": batch_id, "replayed": False, "snapshot_id": snapshot_id, "run": _run_out(result)}

@@ -16,6 +16,11 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 ALLOWED_SUFFIXES = (".csv", ".xlsx", ".xls", ".parquet", ".json")
+# A STOCK source reads what an ERP export job actually writes: text with any
+# extension, Excel, JSON/NDJSON, XML, an HTML table, and either of them
+# compressed. Partial-upload names (`.part`, `.tmp`, `.filepart`) are not here.
+STOCK_SUFFIXES = (".csv", ".txt", ".tsv", ".dat", ".xlsx", ".xlsm", ".xls", ".json", ".ndjson", ".jsonl",
+                  ".xml", ".html", ".htm", ".zip", ".gz")
 
 # Where finished files go, next to the files in the same directory/prefix.
 PROCESSED_DIR = "processed"
@@ -47,15 +52,15 @@ def pattern_error(raw: Optional[str]) -> Optional[str]:
     return None
 
 
-def selects(patterns: list[str], name: str) -> bool:
+def selects(patterns: list[str], name: str, suffixes: tuple[str, ...] = ALLOWED_SUFFIXES) -> bool:
     """Whether a file name is one this source should read. Case-insensitive; the
     processed/ and rejected/ folders and our own sidecar notes are never read."""
     lowered = name.lower()
     if "/" in name or "\\" in name:
         return False
-    if lowered.endswith(".reason.txt") or lowered.startswith("."):
+    if lowered.endswith(".reason.txt") or lowered.startswith(".") or lowered.startswith("~$"):
         return False
-    if not lowered.endswith(ALLOWED_SUFFIXES):
+    if not lowered.endswith(suffixes):
         return False
     return any(fnmatch.fnmatchcase(lowered, p.lower()) for p in patterns)
 

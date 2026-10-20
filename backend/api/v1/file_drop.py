@@ -26,6 +26,11 @@ class SourceCreate(BaseModel):
     # Write-only: never echoed back.
     secrets: dict = Field(default_factory=dict)
     target_dataset_id: Optional[str] = None
+    # What the files feed: a dataset (sales history, the default) or the stock
+    # itself. A stock source reads each file as a table and goes through the
+    # sync engine's mapping and safety brake.
+    target_kind: Optional[str] = Field(default=None, pattern="^(dataset|stock)$")
+    file_mode: Optional[str] = Field(default=None, pattern="^(snapshot|partial)$")
     file_pattern: Optional[str] = None
     interval_minutes: Optional[int] = Field(default=None, ge=5, le=24 * 60)
     min_age_seconds: Optional[int] = Field(default=None, ge=0, le=24 * 3600)
@@ -36,6 +41,7 @@ class SourcePatch(BaseModel):
     config: Optional[dict] = None
     secrets: Optional[dict] = None
     target_dataset_id: Optional[str] = None
+    file_mode: Optional[str] = Field(default=None, pattern="^(snapshot|partial)$")
     file_pattern: Optional[str] = None
     interval_minutes: Optional[int] = Field(default=None, ge=5, le=24 * 60)
     enabled: Optional[bool] = None
@@ -47,6 +53,12 @@ class HostKeyBody(BaseModel):
 
 class DecisionBody(BaseModel):
     action: str = Field(pattern="^(apply|reject)$")
+    # Confirmation of what a STOCK file means (ignored for dataset sources).
+    mapping: Optional[dict[str, Optional[str]]] = None
+    decimal: Optional[str] = Field(default=None, pattern="^(dot|comma)$")
+    dash_as_zero: Optional[bool] = None
+    default_warehouse: Optional[str] = Field(default=None, max_length=200)
+    allow_new_warehouses: Optional[bool] = None
 
 
 @router.get("/sources")
@@ -96,4 +108,5 @@ def list_files(source_id: Optional[str] = Query(default=None),
 
 @router.post("/files/{file_id}/decision")
 def decide(file_id: str, body: DecisionBody, user: CurrentUser = Depends(require_analyst_or_above)):
-    return ok(service.decide(user.tenant_id, user.user_id, file_id, body.action))
+    return ok(service.decide(user.tenant_id, user.user_id, file_id, body.action,
+                             body.model_dump(exclude={"action"}, exclude_none=True)))
