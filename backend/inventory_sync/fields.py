@@ -23,9 +23,29 @@ drops is not a rejection: the profile said it does not belong.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import Any
 
 from backend.errors import AppError
+
+# Text from outside is cleaned the same way wherever it enters the sync (a
+# database row, a file cell): the spaces nobody can see become spaces, the
+# characters nobody can see disappear, and Unicode is composed (NFC), so "Café"
+# typed on one system and "Café" decomposed by another are ONE product.
+INVISIBLE = dict.fromkeys(
+    [0x00A0, 0x1680, 0x180E, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
+     0x2008, 0x2009, 0x200A, 0x202F, 0x205F, 0x3000], " ")
+INVISIBLE.update(dict.fromkeys(
+    [0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x2060, 0xFEFF, 0x202A, 0x202B, 0x202C, 0x202D,
+     0x202E, 0x2066, 0x2067, 0x2068, 0x2069, 0x00AD], None))
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def clean_text(text: str) -> str:
+    """`text` without invisible characters, composed to NFC. Not stripped: the
+    caller decides about surrounding whitespace."""
+    return unicodedata.normalize("NFC", _CONTROL.sub("", text.translate(INVISIBLE)))
 
 # Canonical fields, in the order the mapping editor lists them.
 CANONICAL_FIELDS: tuple[str, ...] = (

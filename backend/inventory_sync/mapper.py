@@ -42,7 +42,10 @@ class Rejected(Exception):
 
 
 def _is_empty(value: Any) -> bool:
-    return value is None or (isinstance(value, str) and not value.strip())
+    # A cell holding only invisible characters (a zero-width space, a NBSP) is
+    # empty: `str.strip()` does not see most of them, so a SKU made of one
+    # used to become a product with no name.
+    return value is None or (isinstance(value, str) and not F.clean_text(value).strip())
 
 
 def _as_text(value: Any) -> str:
@@ -129,7 +132,7 @@ def _field_value(row: dict, field: str, spec: dict) -> Any:
         if field in F.INTEGER_FIELDS or cast == "integer":
             number = float(round(number))
         return number
-    text = _as_text(raw)
+    text = F.clean_text(_as_text(raw))
     if spec.get("trim", True):
         text = text.strip()
     if spec.get("case") == "upper":

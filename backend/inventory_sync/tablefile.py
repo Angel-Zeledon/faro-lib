@@ -65,13 +65,9 @@ def _err(code: str, message: str, status: int = 422, **params: Any) -> AppError:
 
 # ── Cell cleaning ────────────────────────────────────────────────────────────
 
-_INVISIBLE = dict.fromkeys(
-    [0x00A0, 0x1680, 0x180E, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
-     0x2008, 0x2009, 0x200A, 0x202F, 0x205F, 0x3000], " ")
-_INVISIBLE.update(dict.fromkeys(
-    [0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x2060, 0xFEFF, 0x202A, 0x202B, 0x202C, 0x202D,
-     0x202E, 0x2066, 0x2067, 0x2068, 0x2069, 0x00AD], None))
-_CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+from backend.inventory_sync.fields import INVISIBLE as _INVISIBLE  # one definition, shared with the mapper
+from backend.inventory_sync.fields import _CONTROL as _CTRL
+
 _FORMULA_TEXT = re.compile(r'^="(.*)"$')
 
 
