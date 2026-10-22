@@ -451,6 +451,10 @@ class StockAI:
         """Tenant Health  [GET /inventory-sync/health, needs a read key]"""
         return self.request("GET", f"/inventory-sync/health", query={"strict": strict})
 
+    def get_inventory_sync_overview(self) -> Any:
+        """Overview  [GET /inventory-sync/overview, needs a read key]"""
+        return self.request("GET", f"/inventory-sync/overview")
+
     def get_inventory_sync_ownership(self, *, skus: Any = None) -> Any:
         """Get Ownership  [GET /inventory-sync/ownership, needs a read key]"""
         return self.request("GET", f"/inventory-sync/ownership", query={"skus": skus})

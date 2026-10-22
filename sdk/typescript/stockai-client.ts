@@ -549,6 +549,11 @@ export class StockAI {
     return this.request('GET', `/inventory-sync/health`, { query: { "strict": o["strict"] } })
   }
 
+  /** Overview  [GET /inventory-sync/overview, needs a read key] */
+  get_inventory_sync_overview(): Promise<any> {
+    return this.request('GET', `/inventory-sync/overview`, {})
+  }
+
   /** Get Ownership  [GET /inventory-sync/ownership, needs a read key] */
   get_inventory_sync_ownership(o: { "skus"?: unknown } = {}): Promise<any> {
     return this.request('GET', `/inventory-sync/ownership`, { query: { "skus": o["skus"] } })

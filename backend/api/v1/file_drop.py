@@ -31,6 +31,9 @@ class SourceCreate(BaseModel):
     # sync engine's mapping and safety brake.
     target_kind: Optional[str] = Field(default=None, pattern="^(dataset|stock)$")
     file_mode: Optional[str] = Field(default=None, pattern="^(snapshot|partial)$")
+    # How often a file is expected (a daily export is 1440). A stock source is
+    # called late after twice this long without one.
+    expected_minutes: Optional[int] = Field(default=None, ge=5, le=7 * 24 * 60)
     file_pattern: Optional[str] = None
     interval_minutes: Optional[int] = Field(default=None, ge=5, le=24 * 60)
     min_age_seconds: Optional[int] = Field(default=None, ge=0, le=24 * 3600)
@@ -42,6 +45,7 @@ class SourcePatch(BaseModel):
     secrets: Optional[dict] = None
     target_dataset_id: Optional[str] = None
     file_mode: Optional[str] = Field(default=None, pattern="^(snapshot|partial)$")
+    expected_minutes: Optional[int] = Field(default=None, ge=5, le=7 * 24 * 60)
     file_pattern: Optional[str] = None
     interval_minutes: Optional[int] = Field(default=None, ge=5, le=24 * 60)
     enabled: Optional[bool] = None

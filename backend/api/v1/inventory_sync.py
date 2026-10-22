@@ -542,6 +542,21 @@ def tenant_health(strict: bool = Query(False), user: CurrentUser = Depends(get_c
     return ok(body)
 
 
+@status_router.get("/inventory-sync/overview")
+def overview(user: CurrentUser = Depends(get_current_user)):
+    """The sync screen's one answer: is the stock current, and what is waiting
+    for a person. `state` is none / waiting / fresh / attention / blocked;
+    `attention` lists what only a person can settle (a stock file held for a
+    decision, a sync the safety brake paused, a source that refuses us, a sync
+    that is late, rows a run refused), worst first, each with the ids the
+    action needs; `sources` is every database, file-drop and push source with
+    its freshness and last run. Unlike `/health` it never answers 503: it is for
+    reading, not for an uptime checker."""
+    wscope.require_company_wide(user)
+    from backend.inventory_sync import health
+    return ok(health.overview(user.tenant_id))
+
+
 @status_router.get("/inventory-sync/profiles/{profile_id}/runs/{run_id}")
 def run_detail(profile_id: str, run_id: str, user: CurrentUser = Depends(get_current_user)):
     """One run: counts, the outcome code with its category / stage / remedy

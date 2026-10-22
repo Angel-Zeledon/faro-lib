@@ -79,4 +79,10 @@ MIGRATIONS: list[tuple[str, str]] = [
      "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS last_applied_mtime DOUBLE PRECISION"),
     ("add_file_drop_sources_file_mode",
      "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS file_mode TEXT NOT NULL DEFAULT 'snapshot'"),
+    # How often a file is EXPECTED (a daily export: 1440). The stock sync it feeds
+    # is called stale, and the stale alert fires, after twice this long without
+    # one: the default 60-minute cadence of a push profile would raise an alert
+    # every night for a company that sends one file a day.
+    ("add_file_drop_sources_expected_minutes",
+     "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS expected_minutes INT NOT NULL DEFAULT 1440"),
 ]

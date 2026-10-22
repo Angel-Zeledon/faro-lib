@@ -10,15 +10,17 @@
  * settling a held file is an analyst's. The server enforces both: the buttons
  * here only follow.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import {
   acceptFileDropHostKey, checkFileDropSource, createFileDropSource, decideFileDropFile,
   deleteFileDropSource, listDataSources, listFileDropFiles, listFileDropSources,
   testFileDropSource, updateFileDropSource,
 } from '@/lib/api'
 import type {
-  FileDropFile, FileDropInput, FileDropKind, FileDropSource, FileDropTest,
+  FileDropFile, FileDropInput, FileDropKind, FileDropSource, FileDropTarget, FileDropTest, StockFileAnalysis,
 } from '@/lib/api'
+import StockFileConfirm from '@/components/sync/StockFileConfirm'
+import { stockReasonParams } from '@/lib/fileDropReason'
 import type { DataSource } from '@/lib/types'
 import Card from '@/components/ui/Card'
 import Input, { Field, Select } from '@/components/ui/Input'
@@ -41,9 +43,28 @@ const BLANK = {
   name: '', kind: 'sftp' as FileDropKind, host: '', port: '22', username: '', path: '.',
   password: '', private_key: '', bucket: '', endpoint: '', region: 'us-east-1', prefix: '',
   access_key: '', secret_key: '', pattern: '*.csv', interval: '15', target: '',
+  feeds: 'dataset' as FileDropTarget, file_mode: 'snapshot', expected: '1440',
 }
 
-export default function FileDropPanel() {
+// How often an ERP job usually writes its export. A stock source is called late
+// after twice this long without a file (backend/inventory_sync/health.py).
+const CADENCES = [60, 240, 720, 1440, 10080]
+
+/** Held stock files that carry what StockAI understood, so a person can confirm
+ *  or re-point the columns instead of a blind "apply anyway". */
+function stockAnalysis(f: FileDropFile): StockFileAnalysis | null {
+  const a = f.reason_params?.analysis
+  return a && typeof a === 'object' && Array.isArray((a as StockFileAnalysis).columns) ? a as StockFileAnalysis : null
+}
+
+export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onChange }: {
+  /** Bumped by the page when something elsewhere changed what this panel shows. */
+  refreshKey?: number
+  /** A held file the overview asked to open. */
+  focusFileId?: string | null
+  /** Tells the page this panel changed something (the overview reloads). */
+  onChange?: () => void
+} = {}) {
   const { t } = useLanguage()
   const errorDetail = useErrorDetail()
   const confirm = useConfirm()
@@ -59,13 +80,23 @@ export default function FileDropPanel() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [tests, setTests] = useState<Record<string, FileDropTest>>({})
+  const [reviewing, setReviewing] = useState<string | null>(null)
 
+  // useErrorDetail returns a new function on every render: kept in a ref so the
+  // loader is stable and the refreshKey effect does not re-run forever.
+  const errorRef = useRef(errorDetail)
+  errorRef.current = errorDetail
   const load = useCallback(() => {
     Promise.all([listFileDropSources({ silent: true }), listFileDropFiles(50, { silent: true })])
       .then(([s, f]) => { setSources(s); setFiles(f) })
-      .catch(e => { setSources([]); setError(errorDetail(e)) })
-  }, [errorDetail])
-  useEffect(() => { load() }, [load])
+      .catch(e => { setSources([]); setError(errorRef.current(e)) })
+  }, [])
+  useEffect(() => { load() }, [load, refreshKey])
+  useEffect(() => {
+    if (!focusFileId) return
+    setReviewing(focusFileId)
+    document.getElementById(`fd-file-${focusFileId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [focusFileId, files])
   useEffect(() => {
     if (!isAdmin) return
     listDataSources(0, 100).then(r => setDatasets(r.items.filter(d => d.source_type === 'file'))).catch(() => {})
@@ -73,7 +104,7 @@ export default function FileDropPanel() {
 
   const run = async (key: string, fn: () => Promise<string | void>) => {
     setBusy(key); setError(null); setNotice(null)
-    try { const msg = await fn(); if (msg) setNotice(msg); load() }
+    try { const msg = await fn(); if (msg) setNotice(msg); load(); onChange?.() }
     catch (e: unknown) { setError(errorDetail(e)) }
     finally { setBusy(null) }
   }
@@ -91,9 +122,12 @@ export default function FileDropPanel() {
       secrets: sftp
         ? (form.private_key.trim() ? { private_key: form.private_key } : { password: form.password })
         : { access_key: form.access_key.trim(), secret_key: form.secret_key },
-      file_pattern: form.pattern.trim() || '*.csv',
+      file_pattern: form.pattern.trim() || (form.feeds === 'stock' ? '*' : '*.csv'),
       interval_minutes: parseInt(form.interval) || 15,
-      target_dataset_id: form.target || null,
+      target_kind: form.feeds,
+      ...(form.feeds === 'stock'
+        ? { target_dataset_id: null, file_mode: form.file_mode as 'snapshot' | 'partial', expected_minutes: parseInt(form.expected) || 1440 }
+        : { target_dataset_id: form.target || null }),
     }
     await createFileDropSource(body)
     setAdding(false); setForm(BLANK)
@@ -107,7 +141,7 @@ export default function FileDropPanel() {
 
   const fmtWhen = (iso: string | null) => iso ? new Date(iso).toLocaleString() : t('filedrop.never')
   const reason = (code: string | null, params: Record<string, unknown> | null) =>
-    code ? t(`filedrop.code.${code}`, (params ?? {}) as Record<string, string | number>) : ''
+    code ? t(`filedrop.code.${code}`, stockReasonParams(code, params, t)) : ''
   const statusColor = (s: FileDropSource['status']) =>
     s === 'ok' ? C.green : s === 'blocked' ? C.red : s === 'error' ? C.amber : C.muted
 
@@ -163,12 +197,38 @@ export default function FileDropPanel() {
             <Input value={form.pattern} onChange={set('pattern')} />
           </Field>
           <Field label={t('filedrop.f_interval')}><Input value={form.interval} onChange={set('interval')} inputMode="numeric" /></Field>
-          <Field label={t('filedrop.f_target')} hint={t('filedrop.f_target_hint')}>
-            <Select value={form.target} onChange={set('target')}>
-              <option value="">{t('filedrop.target_auto')}</option>
-              {datasets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          <Field label={t('filedrop.f_feeds')} hint={t(form.feeds === 'stock' ? 'filedrop.f_feeds_stock_hint' : 'filedrop.f_feeds_dataset_hint')}>
+            <Select value={form.feeds} onChange={e => {
+              const feeds = e.target.value as FileDropTarget
+              // ERP stock exports are as often .xlsx or .txt as .csv: a stock source
+              // looks at every file unless the company narrows it.
+              setForm(f => ({ ...f, feeds, pattern: feeds === 'stock' && f.pattern === '*.csv' ? '*'
+                                              : feeds === 'dataset' && f.pattern === '*' ? '*.csv' : f.pattern }))
+            }}>
+              <option value="dataset">{t('filedrop.feeds.dataset')}</option>
+              <option value="stock">{t('filedrop.feeds.stock')}</option>
             </Select>
           </Field>
+          {form.feeds === 'stock' ? (<>
+            <Field label={t('filedrop.f_file_mode')} hint={t(`filedrop.file_mode_hint.${form.file_mode}`)}>
+              <Select value={form.file_mode} onChange={set('file_mode')}>
+                <option value="snapshot">{t('filedrop.file_mode.snapshot')}</option>
+                <option value="partial">{t('filedrop.file_mode.partial')}</option>
+              </Select>
+            </Field>
+            <Field label={t('filedrop.f_expected')} hint={t('filedrop.f_expected_hint')}>
+              <Select value={form.expected} onChange={set('expected')}>
+                {CADENCES.map(m => <option key={m} value={String(m)}>{t(`filedrop.cadence.${m}`)}</option>)}
+              </Select>
+            </Field>
+          </>) : (
+            <Field label={t('filedrop.f_target')} hint={t('filedrop.f_target_hint')}>
+              <Select value={form.target} onChange={set('target')}>
+                <option value="">{t('filedrop.target_auto')}</option>
+                {datasets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </Field>
+          )}
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
             <button type="button" style={primary} disabled={busy === 'save'} onClick={save}>{t('filedrop.save')}</button>
             <button type="button" style={btn} onClick={() => { setAdding(false); setForm(BLANK) }}>{t('common.cancel')}</button>
@@ -187,7 +247,33 @@ export default function FileDropPanel() {
                   <span style={{ fontSize: 12, color: C.muted }}>
                     {' · '}{s.kind === 'sftp' ? `SFTP ${s.config.host}` : `S3 ${s.config.bucket}`}
                     {' · '}{s.file_pattern}
+                    {' · '}{t(`filedrop.feeds.${s.target_kind || 'dataset'}`)}
+                    {s.target_kind === 'stock' && <>{' · '}{t(`filedrop.file_mode.${s.file_mode}`)}</>}
                   </span>
+                  {s.target_kind === 'stock' && (
+                    <div style={{ fontSize: 12, marginTop: 2, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span style={{ color: C.muted }}>{t('filedrop.f_expected')}:</span>
+                      {isAdmin ? (
+                        <select aria-label={t('filedrop.f_expected')} value={String(s.expected_minutes)}
+                                style={{ fontSize: 12, padding: '2px 4px', borderRadius: 6, border: `1px solid ${C.border}`,
+                                         background: 'transparent', color: C.text }}
+                                onChange={e => run(`exp:${s.id}`, async () => {
+                                  await updateFileDropSource(s.id, { expected_minutes: parseInt(e.target.value) })
+                                  return t('filedrop.expected_saved')
+                                })}>
+                          {(CADENCES.includes(s.expected_minutes) ? CADENCES : [...CADENCES, s.expected_minutes].sort((a, b) => a - b))
+                            .map(m => <option key={m} value={String(m)}>
+                              {CADENCES.includes(m) ? t(`filedrop.cadence.${m}`) : t('filedrop.cadence_minutes', { n: m })}</option>)}
+                        </select>
+                      ) : (
+                        <span>{CADENCES.includes(s.expected_minutes) ? t(`filedrop.cadence.${s.expected_minutes}`)
+                                                                     : t('filedrop.cadence_minutes', { n: s.expected_minutes })}</span>
+                      )}
+                      {!s.sync_profile_id && <span style={{ color: C.amber }}>{' · '}{
+                        files.some(f => f.source_id === s.id && f.status === 'held')
+                          ? t('filedrop.stock_waiting_confirmation') : t('filedrop.stock_waiting_first')}</span>}
+                    </div>
+                  )}
                   <div style={{ fontSize: 12, marginTop: 2 }}>
                     <span style={{ color: statusColor(s.status), fontWeight: 700 }}>{t(`filedrop.status.${s.status}`)}</span>
                     {!s.enabled && <span style={{ color: C.muted }}>{' · '}{t('filedrop.paused')}</span>}
@@ -261,8 +347,10 @@ export default function FileDropPanel() {
           <h3 style={{ margin: '0 0 6px', fontSize: 12.5, fontWeight: 700 }}>{t('filedrop.files_title')}</h3>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
             <tbody>
-              {files.map(f => (
-                <tr key={f.id} style={{ borderTop: `1px solid ${C.border}` }}>
+              {files.map(f => {
+                const analysis = f.status === 'held' ? stockAnalysis(f) : null
+                return (<Fragment key={f.id}>
+                <tr id={`fd-file-${f.id}`} style={{ borderTop: `1px solid ${C.border}` }}>
                   <td style={{ padding: '6px 8px 6px 0', overflowWrap: 'anywhere' }}>{f.remote_name}</td>
                   <td style={{ padding: '6px 8px' }}>
                     <span style={{ fontWeight: 700, color: f.status === 'applied' ? C.green : f.status === 'held' ? C.amber : f.status === 'applying' ? C.muted : C.red }}>
@@ -274,14 +362,26 @@ export default function FileDropPanel() {
                   <td style={{ padding: '6px 0 6px 8px', whiteSpace: 'nowrap', color: C.muted }}>{fmtWhen(f.seen_at)}</td>
                   <td style={{ padding: '6px 0 6px 8px', whiteSpace: 'nowrap' }}>
                     {f.status === 'held' && canDecide && (<>
-                      <button type="button" style={btn} disabled={busy === `d:${f.id}`}
-                              onClick={() => run(`d:${f.id}`, async () => { await decideFileDropFile(f.id, 'apply') })}>{t('filedrop.apply_anyway')}</button>{' '}
+                      {analysis
+                        ? <button type="button" style={primary} onClick={() => setReviewing(reviewing === f.id ? null : f.id)}>
+                            {t('filedrop.stock_review')}</button>
+                        : <button type="button" style={btn} disabled={busy === `d:${f.id}`}
+                                  onClick={() => run(`d:${f.id}`, async () => { await decideFileDropFile(f.id, 'apply') })}>{t('filedrop.apply_anyway')}</button>}{' '}
                       <button type="button" style={btn} disabled={busy === `d:${f.id}`}
                               onClick={() => run(`d:${f.id}`, async () => { await decideFileDropFile(f.id, 'reject') })}>{t('filedrop.reject')}</button>
                     </>)}
                   </td>
                 </tr>
-              ))}
+                {analysis && canDecide && reviewing === f.id && (
+                  <tr><td colSpan={4}>
+                    <StockFileConfirm file={f} analysis={analysis}
+                                      remap={f.reason_code === 'file_drop_stock_columns_changed'}
+                                      onCancel={() => setReviewing(null)}
+                                      onDone={msg => { setReviewing(null); setNotice(msg); load(); onChange?.() }} />
+                  </td></tr>
+                )}
+                </Fragment>)
+              })}
             </tbody>
           </table>
         </div>

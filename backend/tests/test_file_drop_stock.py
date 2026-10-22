@@ -191,6 +191,53 @@ class TestHeldLater:
         d.put("stock_3.csv", BASE.replace("Existencia", "Cantidad Disponible").replace("S01;Norte;10", "S01;Norte;11"))
         assert d.settle()["applied"] == 1 and d.stock()[("S01", "Norte")] == 11.0
 
+    def test_applying_a_renamed_file_with_no_correction_re_points_instead_of_rejecting_it(self, stock_drop):
+        # The proposal already found the renamed column, so the screen has no
+        # correction to send: "apply" alone must re-point, not reject the file.
+        d = _loaded(stock_drop)
+        d.put("stock_2.csv", BASE.replace("Existencia", "Cantidad Disponible").replace("S01;Norte;10", "S01;Norte;12"))
+        d.settle()
+        assert d.held()[0]["reason_code"] == "file_drop_stock_columns_changed"
+        out = d.confirm()
+        assert out["status"] == "applied", out
+        assert d.stock()[("S01", "Norte")] == 12.0
+        prof = query_one("SELECT mapping FROM inventory_sync_profiles WHERE id = %s",
+                         (d.source()["sync_profile_id"],))["mapping"]
+        assert prof["current_stock"]["column"] == "Cantidad Disponible"
+        assert [r["status"] for r in d.ledger()] == ["applied", "applied"]
+
+    def test_a_braked_file_applied_anyway_keeps_the_mapping(self, stock_drop):
+        # The re-point is only for a rename: overriding the brake applies the
+        # file through the mapping the person already confirmed.
+        d = _loaded(stock_drop)
+        before = query_one("SELECT mapping FROM inventory_sync_profiles WHERE id = %s",
+                           (d.source()["sync_profile_id"],))["mapping"]
+        d.put("stock_2.csv", "\n".join(BASE.splitlines()[:6]) + "\n")
+        d.settle()
+        assert d.held()[0]["reason_code"] == "file_drop_stock_braked"
+        assert d.confirm()["status"] == "applied"
+        assert query_one("SELECT mapping FROM inventory_sync_profiles WHERE id = %s",
+                         (d.source()["sync_profile_id"],))["mapping"] == before
+
+    def test_re_pointing_renamed_columns_keeps_the_decimal_convention_already_confirmed(self, stock_drop):
+        # "1.250" is ambiguous: the first confirmation said the dot separates
+        # thousands. A later rename must not reopen that (nor need it answered).
+        ambiguous = "Codigo;Bodega;Existencia\n" + "".join(f"S{i:02d};Norte;{i}.250\n" for i in range(1, 25))
+        d = stock_drop
+        d.put("stock_1.csv", ambiguous)
+        d.settle()
+        assert d.confirm({"decimal": "comma"})["status"] == "applied"
+        assert d.stock()[("S03", "Norte")] == 3250.0
+        d.put("stock_2.csv", ambiguous.replace("Existencia", "Saldo").replace("S03;Norte;3.250", "S03;Norte;3.500"))
+        d.settle()
+        assert d.held()[0]["reason_code"] == "file_drop_stock_columns_changed"
+        out = d.confirm({"mapping": {"current_stock": "Saldo"}})            # no decimal answer given
+        assert out["status"] == "applied"
+        assert d.stock()[("S03", "Norte")] == 3500.0                        # thousands, as confirmed: not 3.5
+        prof = query_one("SELECT mapping FROM inventory_sync_profiles WHERE id = %s",
+                         (d.source()["sync_profile_id"],))["mapping"]
+        assert prof["current_stock"] == {**prof["current_stock"], "column": "Saldo", "decimal": "comma"}
+
     def test_a_switch_of_decimal_convention_holds_the_file(self, stock_drop):
         d = _loaded(stock_drop)
         d.put("stock_2.csv", "Codigo,Bodega,Existencia,Costo\n" + "".join(f"S{i:02d},Norte,{i * 10},{i}.5\n" for i in range(1, 25)))

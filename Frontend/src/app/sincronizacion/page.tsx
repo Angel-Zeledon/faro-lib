@@ -29,6 +29,7 @@ import { getUser } from '@/lib/auth'
 import { translateErrorParts } from '@/lib/errorMessage'
 import { DevPanel, DoctorPanel, HealthPanel, PresetPicker, RunDetailPanel } from '@/components/sync/SyncPanels'
 import FileDropPanel from '@/components/sync/FileDropPanel'
+import SyncOverviewPanel from '@/components/sync/SyncOverviewPanel'
 
 const C = {
   border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)',
@@ -213,6 +214,15 @@ export default function InventorySyncPage() {
   const [busy, setBusy] = useState(false)
   const [doctorFor, setDoctorFor] = useState<string | null>(null)
   const [runDetail, setRunDetail] = useState<string | null>(null)
+  // Bumped when the file-drop panel or a sync action changed something, so the
+  // overview and the file list re-read instead of showing a settled item.
+  const [syncTick, setSyncTick] = useState(0)
+  const [focusFile, setFocusFile] = useState<string | null>(null)
+  // Confirming a first stock file creates a sync profile: the list re-reads too.
+  const bump = useCallback(() => {
+    setSyncTick(n => n + 1)
+    listSyncProfiles().then(setProfiles).catch(() => { /* the list keeps its last answer */ })
+  }, [])
   // The preview and the error render above the form, but the buttons that
   // produce them sit at the bottom of a long form: without scrolling to the
   // outcome, "Preview" looked like it did nothing.
@@ -293,7 +303,7 @@ export default function InventorySyncPage() {
     // A preview on screen describes the moment it was taken; once something
     // runs or changes it is stale, so it goes (a new preview sets it again).
     setBusy(true); setError(null); setNotice(null); setDry(null)
-    try { await fn(); if (ok) setNotice(ok); load(); if (selected) setRuns(await listSyncRuns(selected)) }
+    try { await fn(); if (ok) setNotice(ok); load(); bump(); if (selected) setRuns(await listSyncRuns(selected)) }
     catch (e: unknown) { setError(errorDetail(e)) }
     finally { setBusy(false) }
   }
@@ -435,6 +445,17 @@ export default function InventorySyncPage() {
       {error && <p ref={errorBox} role="alert" style={{ margin: 0, fontSize: 12.5, color: C.red }}>{error}</p>}
       {notice && <p role="status" style={{ margin: 0, fontSize: 12.5, color: C.green }}>{notice}</p>}
 
+      {/* ── Is the stock current, and what waits for a person ───────────── */}
+      {!draft && (
+        <SyncOverviewPanel refreshKey={syncTick}
+                           onOpenFile={id => { setFocusFile(null); setTimeout(() => setFocusFile(id), 0) }}
+                           onOpenProfile={id => {
+                             setSelected(id); setDry(null)
+                             // The detail card renders below the lists.
+                             setTimeout(() => document.getElementById('sync-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+                           }} />
+      )}
+
       {/* ── Profile list ─────────────────────────────────────────────────── */}
       {!draft && (
         <Card padding={16}>
@@ -478,11 +499,11 @@ export default function InventorySyncPage() {
       )}
 
       {/* ── File drops: SFTP / S3 folders that feed a dataset ────────────── */}
-      {!draft && <FileDropPanel />}
+      {!draft && <FileDropPanel refreshKey={syncTick} focusFileId={focusFile} onChange={bump} />}
 
       {/* ── Detail / status ──────────────────────────────────────────────── */}
       {!draft && current && (
-        <Card padding={16}>
+        <Card padding={16} id="sync-detail">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
               <h2 style={{ ...h2, overflowWrap: 'anywhere' }}>{current.name}</h2>

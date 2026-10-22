@@ -136,6 +136,19 @@ def _check_pattern(pattern: Optional[str]) -> str:
     return (pattern or "*.csv").strip() or "*.csv"
 
 
+def _check_expected(value: Any) -> int:
+    if value in (None, ""):
+        return 1440
+    try:
+        minutes = int(value)
+    except (TypeError, ValueError):
+        minutes = 0
+    if not 5 <= minutes <= 7 * 24 * 60:
+        raise _bad("file_drop_config_invalid", "How often a file is expected must be 5 minutes to 7 days",
+                   field="expected_minutes")
+    return minutes
+
+
 def _check_target(tenant_id: str, dataset_id: Optional[str]) -> Optional[str]:
     if not dataset_id:
         return None
@@ -159,6 +172,7 @@ def public(row: dict) -> dict:
         "target_kind": row.get("target_kind") or "dataset",
         "sync_profile_id": row.get("sync_profile_id"),
         "file_mode": row.get("file_mode") or "snapshot",
+        "expected_minutes": row.get("expected_minutes") or 1440,
         "file_pattern": row["file_pattern"], "interval_minutes": row["interval_minutes"],
         "min_age_seconds": row["min_age_seconds"], "enabled": row["enabled"],
         "status": row["status"], "last_checked_at": _iso(row.get("last_checked_at")),
@@ -204,6 +218,7 @@ def create_source(tenant_id: str, user_id: str, body: dict) -> dict:
         raise _bad("file_drop_config_invalid", "The file mode must be snapshot or partial", field="file_mode")
     if target_kind == "stock" and body.get("target_dataset_id"):
         raise _bad("file_drop_config_invalid", "A stock source does not feed a dataset", field="target_dataset_id")
+    expected = _check_expected(body.get("expected_minutes"))
     cfg = _clean_config(kind, body.get("config") or {})
     secrets = _clean_secrets(kind, body.get("secrets"), required=True)
     interval = int(body.get("interval_minutes") or 15)
@@ -214,14 +229,14 @@ def create_source(tenant_id: str, user_id: str, body: dict) -> dict:
     row = query_one(
         """INSERT INTO file_drop_sources
                (tenant_id, name, kind, config, secrets, target_dataset_id, file_pattern,
-                interval_minutes, min_age_seconds, created_by, target_kind, file_mode)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+                interval_minutes, min_age_seconds, created_by, target_kind, file_mode, expected_minutes)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
         (tenant_id, name, kind, _json(cfg),
          ds_secrets.encrypt(json.dumps(secrets)) if secrets else None,
          _check_target(tenant_id, body.get("target_dataset_id")),
          _check_pattern(body.get("file_pattern") or
                         (STOCK_DEFAULT_PATTERN if target_kind == "stock" else None)),
-         interval, min_age, user_id, target_kind, file_mode))
+         interval, min_age, user_id, target_kind, file_mode, expected))
     return public(row)
 
 
@@ -257,6 +272,11 @@ def update_source(tenant_id: str, source_id: str, body: dict) -> dict:
         # things by "a file": switching one in place would apply old files to
         # the wrong place. Make another source.
         raise _bad("file_drop_target_kind_locked", "A source cannot change what it feeds", 409)
+    if "expected_minutes" in body:
+        sets["expected_minutes"] = _check_expected(body["expected_minutes"])
+        if row.get("sync_profile_id"):
+            from backend.inventory_sync import profiles
+            profiles.update(tenant_id, row["sync_profile_id"], {"interval_minutes": sets["expected_minutes"]})
     if "file_mode" in body:
         if body["file_mode"] not in FILE_MODES:
             raise _bad("file_drop_config_invalid", "The file mode must be snapshot or partial", field="file_mode")
@@ -662,6 +682,8 @@ def _create_stock_profile(row: dict, table: Any, analysis: dict, confirm: dict, 
                  (tenant_id, name)):
         name = f"{name[:90]} ({row['id'][:6]})"
     body = _profile_options(analysis, confirm, name, fresh)
+    # The sync is as fresh as the file cadence the company told us to expect.
+    body["interval_minutes"] = max(profiles.min_interval(), int(row.get("expected_minutes") or 1440))
     profile = profiles.create(tenant_id, user_id, body)
     _preview_and_enable(tenant_id, user_id, profile, table)
     execute("UPDATE file_drop_sources SET sync_profile_id = %s WHERE id = %s", (profile["id"], row["id"]))
@@ -673,7 +695,16 @@ def _remap_stock_profile(row: dict, profile: dict, table: Any, analysis: dict, c
                          user_id: str) -> dict:
     """The person re-pointed the profile at this file's columns (an ERP upgrade
     renamed them): update the mapping, preview, enable."""
+    from backend.inventory_sync import fields as F
     from backend.inventory_sync import profiles
+    # The decimal convention was settled when the sync was confirmed: renamed
+    # columns do not reopen it. Asking again invited a different answer by
+    # accident, which multiplies every quantity by 1000 without a warning.
+    if not confirm.get("decimal"):
+        stored = next((spec.get("decimal") for f, spec in (profile.get("mapping") or {}).items()
+                       if f in F.NUMBER_FIELDS and spec.get("decimal") in ("dot", "comma")), None)
+        if stored:
+            confirm = {**confirm, "decimal": stored}
     body = _profile_options(analysis, confirm, profile["name"], bool(profile.get("allow_new_warehouses")))
     profiles.update(row["tenant_id"], profile["id"], {"mapping": body["mapping"]})
     fresh = profiles.get(row["tenant_id"], profile["id"])
@@ -968,15 +999,24 @@ def decide(tenant_id: str, user_id: str, file_id: str, action: str,
             confirm = {k: v for k, v in (options or {}).items()
                        if k in ("mapping", "decimal", "dash_as_zero", "default_warehouse",
                                 "allow_new_warehouses") and v is not None}
+            if rec["reason_code"] == "file_drop_stock_columns_changed":
+                # Applying a file held for renamed columns IS re-pointing the sync,
+                # even with no correction: the proposal already found the new
+                # column, so the screen had nothing to send. An empty confirmation
+                # used to skip the re-point and reject the file with the old mapping.
+                confirm["remap"] = True
         # The file's own date, so a confirmed file also moves the "last applied"
         # mark that stops an older file from replacing newer stock later.
         mtime = next((f.mtime for f in transport.list_files() if f.name == name), None)
         _process(row, transport, name, content, summary, force=True, decided_by=user_id,
                  confirm=confirm, mtime=mtime)
-        result = query_one("SELECT status, reason_code FROM file_drop_files WHERE source_id = %s "
+        result = query_one("SELECT status, reason_code, reason_params FROM file_drop_files WHERE source_id = %s "
                            "AND remote_name = %s AND content_hash = %s",
                            (row["id"], name, rec["content_hash"]))
+        params = {k: v for k, v in ((result or {}).get("reason_params") or {}).items()
+                  if isinstance(v, (str, int, float, bool))}
         return {"status": result["status"] if result else "failed",
-                "reason_code": result["reason_code"] if result else None}
+                "reason_code": result["reason_code"] if result else None,
+                "reason_params": params}
     finally:
         transport.close()
