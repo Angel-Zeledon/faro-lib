@@ -56,6 +56,7 @@ MAX_SOURCES_PER_TENANT = 10
 LEASE_MINUTES = 20
 MAX_NAME_LENGTH = 100
 _STALE_APPLYING = timedelta(minutes=30)
+_GZIP_MAGIC = b"\x1f\x8b"
 
 STATUS_NEW, STATUS_OK, STATUS_ERROR, STATUS_BLOCKED = "new", "ok", "error", "blocked"
 # Failures that retrying will not fix: the admin has to act, so the source stops
@@ -382,6 +383,12 @@ def accept_host_key(tenant_id: str, source_id: str, fingerprint: str) -> dict:
 
 def inspect_content(suffix: str, content: bytes, *, header_only: bool = False) -> core.Snapshot:
     """Rows and column names of a table without loading it into a DataFrame."""
+    if content[:2] == _GZIP_MAGIC:
+        # A compressed file under a table's name (an object stored with
+        # Content-Encoding: gzip, or a .csv that is really a .csv.gz). Its bytes
+        # would "parse" as a table of garbage; say what it is instead.
+        raise _bad("file_drop_file_unreadable", "The file is compressed, not a table",
+                   detail="compressed")
     try:
         if suffix == ".csv":
             text = content.decode("utf-8-sig") if _is_utf8(content) else content.decode("latin-1")
@@ -475,14 +482,20 @@ def _apply(tenant_id: str, row: dict, name: str, content: bytes) -> str:
 
 
 def _try_move(transport: Transport, name: str, folder: str, note: Optional[str] = None) -> bool:
+    """Move the file aside, then write its note beside it under the name it was
+    actually given (a used name gets a timestamped one, never overwritten)."""
     try:
-        if note:
-            transport.put_text(folder, f"{name}.reason.txt", note)
-        transport.move(name, folder)
-        return True
+        final = transport.move(name, folder) or name
     except Exception as exc:
         log.warning("file drop: could not move %s to %s/: %s", name, folder, type(exc).__name__)
         return False
+    if note:
+        try:
+            transport.put_text(folder, f"{final}.reason.txt", note)
+        except Exception as exc:
+            log.warning("file drop: moved %s to %s/ but could not write its note: %s",
+                        name, folder, type(exc).__name__)
+    return True
 
 
 def _event(row: dict, action: str, reason: Optional[str], details: dict,
@@ -566,7 +579,10 @@ def _process(row: dict, transport: Transport, name: str, content: bytes,
     digest = core.content_hash(content)
     claimed = _claim_file(row, name, len(content), digest)
     if claimed is None or claimed.get("known"):
-        if claimed and claimed["status"] in ("applied", "rejected") and not claimed["moved"]:
+        # Already decided, yet listed again: either the earlier move failed, or the
+        # same bytes were dropped again. Either way it is still in the inbox and
+        # goes aside, or it sits there forever looking unread.
+        if claimed and claimed["status"] in ("applied", "rejected"):
             folder = core.PROCESSED_DIR if claimed["status"] == "applied" else core.REJECTED_DIR
             if _try_move(transport, name, folder):
                 execute("UPDATE file_drop_files SET moved = TRUE WHERE id = %s", (claimed["id"],))
@@ -841,7 +857,15 @@ def poll(row: dict) -> dict:
                 _reject_unread(row, transport, f.name, f.size, "file_drop_file_too_large",
                                {"max_mb": round(limit / 1024 / 1024, 1)}, summary)
                 continue
-            content = transport.read(f.name, limit)
+            try:
+                content = transport.read(f.name, limit)
+            except AppError as exc:
+                if exc.code != "file_drop_file_gone":
+                    raise
+                # Taken by someone else between the listing and the read. That says
+                # nothing about the source: forget it and go on with the others.
+                observations.pop(f.name, None)
+                continue
             if len(content) != f.size:
                 # It changed between the listing and the read: look again next time.
                 observations[f.name] = [len(content), f.mtime]

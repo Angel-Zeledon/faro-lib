@@ -10,7 +10,7 @@ import pytest
 from backend.db.connection import execute, query, query_one
 from backend.errors import AppError
 from backend.file_drop import service
-from backend.file_drop.transports import RemoteFile
+from backend.file_drop.transports import RemoteFile, free_name
 
 CSV = b"date,sku,qty\n2026-01-01,A,1\n2026-01-02,B,2\n2026-01-03,C,3\n2026-01-04,D,4\n"
 
@@ -19,19 +19,25 @@ class FakeTransport:
     def __init__(self, files=None):
         self.files = dict(files or {})            # name -> (bytes, mtime)
         self.moves, self.notes = [], {}
+        self.aside = {}                           # (folder, final name) -> bytes
+        self.gone = set()                         # listed, but gone when read
         self.deny_move = False
 
     def list_files(self):
         return [RemoteFile(n, len(b), m) for n, (b, m) in self.files.items()]
 
     def read(self, name, max_bytes):
+        if name in self.gone:
+            raise AppError("file_drop_file_gone", "gone", status_code=400, params={"name": name})
         return self.files[name][0]
 
     def move(self, name, folder):
         if self.deny_move:
             raise PermissionError("no")
         self.moves.append((name, folder))
-        self.files.pop(name)
+        final = free_name(lambda n: (folder, n) in self.aside, name)
+        self.aside[(folder, final)] = self.files.pop(name)[0]
+        return final
 
     def put_text(self, folder, name, text):
         self.notes[(folder, name)] = text
@@ -113,6 +119,33 @@ class TestPolling:
         drop["look"](); again = drop["look"]()
         assert again["applied"] == 0 and again["already_known"] == 1
         assert len(drop["ledger"]()) == 1
+
+    def test_the_same_bytes_dropped_again_leave_the_inbox_and_keep_the_first_copy(self, drop):
+        """Found against a real MinIO: the skipped duplicate sat in the inbox forever."""
+        drop["t"].files["sales.csv"] = (CSV, 1000.0)
+        drop["look"](); drop["look"]()
+        drop["t"].files["sales.csv"] = (CSV, 3000.0)
+        drop["look"](); drop["look"]()
+        assert "sales.csv" not in drop["t"].files
+        assert drop["t"].moves == [("sales.csv", "processed")] * 2
+        assert {folder for folder, _ in drop["t"].aside} == {"processed"}
+        assert ("processed", "sales.csv") in drop["t"].aside
+        assert list(drop["t"].aside.values()) == [CSV, CSV]      # the first copy kept
+        assert len(drop["ledger"]()) == 1
+
+    def test_a_file_taken_between_the_listing_and_the_read_does_not_stop_the_source(self, drop):
+        """Found against a real MinIO: the 404 was read as "the bucket does not
+        exist" and BLOCKED the source, and the other files were not read."""
+        drop["t"].files["gone.csv"] = (CSV, 1000.0)
+        drop["t"].files["sales.csv"] = (CSV + b"2026-01-05,E,5\n", 1001.0)
+        drop["look"]()
+        drop["t"].gone.add("gone.csv")
+        done = drop["look"]()
+        assert done["error"] is None and done["applied"] == 1
+        row = service.get_source(drop["tid"], drop["src"]["id"])
+        assert row["status"] == "ok" and row["last_error_code"] is None
+        assert "gone.csv" not in (row["observations"] or {})
+        assert [r["remote_name"] for r in drop["ledger"]()] == ["sales.csv"]
 
     def test_a_move_the_account_may_not_make_is_reported_and_does_not_reapply(self, drop):
         drop["t"].deny_move = True
@@ -214,6 +247,32 @@ class TestRejections:
         assert row["status"] == "rejected" and row["reason_code"] == "file_drop_file_unreadable"
         assert row["moved"] is True and drop["t"].moves == [("bad.xlsx", "rejected")]
         assert "file_drop_file_unreadable" in drop["t"].notes[("rejected", "bad.xlsx.reason.txt")]
+
+    def test_each_note_is_named_after_the_file_it_explains(self, drop):
+        """Two rejections under one name: both files and both notes are kept, and
+        each note sits beside its own file (found against a real MinIO, where the
+        second overwrote the first)."""
+        service.update_source(drop["tid"], drop["src"]["id"], {"file_pattern": "*.xlsx"})
+        drop["t"].files["bad.xlsx"] = (b"not a workbook, first", 1000.0)
+        drop["look"](); drop["look"]()
+        drop["t"].files["bad.xlsx"] = (b"not a workbook, second", 2000.0)
+        drop["look"](); drop["look"]()
+        files = sorted(n for f, n in drop["t"].aside if f == "rejected")
+        assert len(files) == 2 and "bad.xlsx" in files
+        assert sorted(n for f, n in drop["t"].notes) == sorted(f"{n}.reason.txt" for n in files)
+        assert sorted(drop["t"].aside.values()) == [b"not a workbook, first",
+                                                    b"not a workbook, second"]
+
+    def test_a_compressed_file_is_rejected_as_compressed_not_parsed(self, drop):
+        """Raw gzip bytes under a .csv name would "parse" as a table of garbage."""
+        import gzip
+        drop["t"].files["sales.csv"] = (gzip.compress(CSV), 1000.0)
+        drop["look"](); done = drop["look"]()
+        assert done["rejected"] == 1 and done["applied"] == 0
+        row = drop["ledger"]()[0]
+        assert row["status"] == "rejected" and row["reason_code"] == "file_drop_file_unreadable"
+        assert '"detail": "compressed"' in drop["t"].notes[("rejected", "sales.csv.reason.txt")]
+        assert _dataset(drop["tid"], drop["src"]["id"]) is None
 
     def test_a_file_with_a_header_and_no_rows_is_held(self, drop):
         drop["t"].files["noheaderrows.csv"] = (b"\xff\xfe\x00\x00", 1000.0)
