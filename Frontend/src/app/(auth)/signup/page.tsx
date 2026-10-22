@@ -230,7 +230,7 @@ function SignupPageContent() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <form method="post" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <div className="auth-row-2" style={{
                   display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12,
                   animation: 'auth-fade-up 0.6s cubic-bezier(0.16,1,0.3,1) 0.14s both',
