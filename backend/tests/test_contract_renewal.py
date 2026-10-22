@@ -10,7 +10,7 @@ commitment comparison and the renew action are Rust-only (see
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -221,11 +221,16 @@ class TestDailyAlerts:
     def test_the_notice_deadline_drives_the_countdown(self, client, analyst_headers,
                                                       registered_user):
         tid = registered_user["tenant"]["id"]
-        end = date.today() + timedelta(days=37)
+        # The pass counts days on the UTC calendar (it runs in the 08:00 UTC
+        # loop). Deriving the end date from the local `date.today()` and letting
+        # the pass read its own clock made this exact count wrong by one
+        # whenever the local and UTC dates differed (evenings in the Americas).
+        today = datetime.now(timezone.utc).date()
+        end = today + timedelta(days=37)
         c = _create(client, analyst_headers, period_end=end.isoformat(), notice_days=30,
                     auto_renew=True)
         # 37 days to the end, 7 to the notice deadline: the 7-day lead is crossed.
-        alerts.alert_renewals(tid)
+        alerts.alert_renewals(tid, today=today)
         rows = _alert_rows(tid, c["root_id"])
         assert len(rows) == 1
         ctx = rows[0]["context"]
