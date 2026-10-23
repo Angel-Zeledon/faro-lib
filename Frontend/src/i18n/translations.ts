@@ -6144,6 +6144,7 @@ export const translations = {
     'po_approval.chip_needed': 'Necesita aprobación',
     // cost centers and approval chains
     'cc.centers_title': 'Centros de costo',
+    'cc.unavailable': 'Los centros de costo y las cadenas de aprobación no están disponibles en esta instalación: los atiende un servicio que aquí no está activo. Las reglas de aprobación de arriba siguen funcionando.',
     'cc.centers_hint': 'Los lugares desde los que se gasta: una orden se carga a uno al crearla y un presupuesto puede fijarse sobre uno (y sobre los que cuelgan de él).',
     'cc.centers_empty': 'Aún no hay centros de costo.',
     'cc.inactive': 'en pausa',
@@ -15371,6 +15372,7 @@ export const translations = {
     'po_approval.chip_needed': 'Needs approval',
     // cost centers and approval chains
     'cc.centers_title': 'Cost centers',
+    'cc.unavailable': 'Cost centers and approval chains are not available on this installation: they are served by a service that is not running here. The approval rules above keep working.',
     'cc.centers_hint': 'The places money is spent from: an order is charged to one when it is created, and a budget can be set on one (and on the centers below it).',
     'cc.centers_empty': 'There are no cost centers yet.',
     'cc.inactive': 'paused',
