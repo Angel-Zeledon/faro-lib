@@ -55,6 +55,22 @@ class TestManualPOCreation:
         assert [float(i["final_qty"]) for i in items] == [12.0, 5.0]
         assert all(i["supplier"] == "Acme Manual" for i in items)
 
+    def test_a_line_typed_without_a_name_takes_the_catalogues(
+        self, client, analyst_headers, test_tenant
+    ):
+        # The "Nueva orden" form sends no name: the order, its PDF and the
+        # supplier's portal used to say "M-2" instead of the product.
+        from backend.db.connection import execute
+        tid = test_tenant["id"]
+        execute("INSERT INTO inventory_stock (tenant_id, sku, warehouse, current_stock, display_name) "
+                "VALUES (%s, 'M-2', 'principal', 4, 'Tornillo 3/8')", (tid,))
+        supplier = _make_supplier(tid, "Acme Names")
+        r = client.post("/api/v1/inventory/po", json=_body(supplier["id"]), headers=analyst_headers)
+        assert r.status_code == 201, r.text
+        names = {i["sku"]: i["display_name"] for i in query(
+            "SELECT sku, display_name FROM inventory_po_items WHERE po_log_id=%s", (r.json()["data"]["id"],))}
+        assert names == {"M-1": "Widget", "M-2": "Tornillo 3/8"}   # a typed name wins
+
     def test_viewer_gets_403_and_no_row_is_created(
         self, client, viewer_headers, test_tenant
     ):
