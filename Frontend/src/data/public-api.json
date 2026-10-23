@@ -14090,7 +14090,15 @@
        "example": "Idempotency-Key"
       }
      ],
-     "request_body": null,
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "free_form": true
+      },
+      "example": {}
+     },
      "success_status": 200,
      "response_content_types": [
       "application/json"
@@ -14679,7 +14687,20 @@
        "example": false
       }
      ],
-     "request_body": null,
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "free_form": true
+       }
+      },
+      "example": [
+       {}
+      ]
+     },
      "success_status": 200,
      "response_content_types": [
       "application/json"

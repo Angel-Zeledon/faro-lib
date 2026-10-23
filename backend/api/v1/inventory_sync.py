@@ -406,7 +406,18 @@ def refresh(body: RefreshBody, request: Request,
     return ok(result)
 
 
-@router.post("/inventory-sync/profiles/{profile_id}/ingest")
+# The rows are read from the raw request (a JSON array, or NDJSON for big
+# batches), so FastAPI cannot infer a body: declared here, or the published
+# spec and the generated SDKs offered a call that could not send any rows.
+_INGEST_BODY = {"requestBody": {"required": True, "content": {
+    "application/json": {"schema": {"type": "array", "items": {"type": "object"}}},
+    "application/x-ndjson": {"schema": {"type": "string"}}}}}
+_APPLY_BODY = {"requestBody": {"required": True, "content": {
+    "application/json": {"schema": {"type": "object"}},
+    "application/yaml": {"schema": {"type": "string"}}}}}
+
+
+@router.post("/inventory-sync/profiles/{profile_id}/ingest", openapi_extra=_INGEST_BODY)
 async def ingest_rows(profile_id: str, request: Request,
                       batch_id: Optional[str] = Query(default=None, max_length=128),
                       snapshot_id: Optional[str] = Query(default=None, max_length=128),
@@ -675,7 +686,7 @@ async def _read_document(request: Request) -> Any:
                            {"path": "$", "code": "parse", "message": "$: not valid JSON / YAML", "params": {}}]})
 
 
-@router.post("/inventory-sync/profiles/apply")
+@router.post("/inventory-sync/profiles/apply", openapi_extra=_APPLY_BODY)
 async def apply_document(request: Request, dry_run: bool = Query(False),
                          idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key", max_length=128),
                          user: CurrentUser = Depends(require_analyst_or_above)):
