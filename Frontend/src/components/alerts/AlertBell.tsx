@@ -34,6 +34,7 @@ import { getAlertHistory, markAlertsRead } from '@/lib/api'
 import { useAttention } from '@/hooks/useAttention'
 import { formatMoney } from '@/lib/currency'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { stockReasonParams } from '@/lib/fileDropReason'
 import type { AlertEntry, AlertKind, AlertSeverity, AlertStatus, LocalNotice } from './types'
 
 const POLL_MS = 60_000
@@ -145,6 +146,9 @@ export function useEventDetails() {
         const shown = k === 'settings' && Array.isArray(v)
           ? v.map(name => t(`session_policy.field.${String(name)}`)).join(', ')
           : k === 'channel' ? t(`events.channel.${v}`)
+          // A built-in role is a machine value (`viewer`): its label, as on /usuarios.
+          // A custom role's name is the company's own text and stays as typed.
+          : k === 'role' && typeof v === 'string' && t(`enum.role_${v}`) !== `enum.role_${v}` ? t(`enum.role_${v}`)
           : MONEY_DETAILS.has(k) && typeof v === 'number' ? formatMoney(v) : v
         return `${t(`events.detail.${k}`)}: ${shown}`
       })
@@ -158,7 +162,19 @@ export function useEventReason() {
   const { t } = useLanguage()
   return useCallback((a: AlertEntry): string => {
     if (!a.reason) return ''
-    if (a.source === 'system') return t(`events.reason.${a.reason}`, a.reason_params ?? {})
+    if (a.source === 'system') {
+      // A `code` param is a machine code (file_drop_stock_braked...): it is
+      // shown as its own sentence from the catalogue that owns it, never raw.
+      const params: Record<string, string | number> = { ...(a.reason_params ?? {}) } as Record<string, string | number>
+      if (typeof params.code === 'string') {
+        const code = params.code
+        const own = [`filedrop.code.${code}`, `isync.code.${code}`, `errors.${code}`]
+          .map(k => [k, t(k, stockReasonParams(code, a.reason_params, t))] as const)
+          .find(([k, v]) => v !== k)
+        params.code = own ? own[1] : t('events.reason_code_unknown')
+      }
+      return t(`events.reason.${a.reason}`, params)
+    }
     // A delivery row's reason is the transport's, and it already has copy of
     // its own from before the event vocabulary existed.
     return t(`alerts.delivery.reason_${a.reason}`)

@@ -693,7 +693,10 @@ def _create_stock_profile(row: dict, table: Any, analysis: dict, confirm: dict, 
     from backend.inventory_sync import profiles
     tenant_id = row["tenant_id"]
     fresh = not query_one("SELECT 1 AS x FROM inventory_stock WHERE tenant_id = %s LIMIT 1", (tenant_id,))
-    name = f"File: {row['name']}"[:100]
+    # The folder's own name: a stored name is shown as typed in every language,
+    # and an English "File: " prefix read "Sincronización: File: ERP central".
+    # The screen already says where a sync comes from (its origin).
+    name = row["name"][:100]
     if query_one("SELECT 1 AS x FROM inventory_sync_profiles WHERE tenant_id = %s AND name = %s",
                  (tenant_id, name)):
         name = f"{name[:90]} ({row['id'][:6]})"
