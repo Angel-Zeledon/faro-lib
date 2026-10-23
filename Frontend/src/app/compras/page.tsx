@@ -96,6 +96,12 @@ function sendReason(reason: string, t: (k: string) => string) {
  return label === key ? reason : label
 }
 
+/** Today in the browser's own time zone, as YYYY-MM-DD. */
+function localTodayISO(): string {
+ const d = new Date()
+ return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function formatDateES(isoDate: string, lang: string) {
  const d = new Date(isoDate + 'T12:00:00')
  return d.toLocaleDateString(lang, {
@@ -1693,7 +1699,9 @@ export default function HoyPage() {
      </h2>
      {briefing ? (
       <p data-tour={overduePOs.length > 0 ? 'hoy.receptions' : undefined} style={{ fontSize: 13, color: C.dim, margin: 0, lineHeight: 1.6 }}>
-       {t('hoy.date_today_prefix')} {formatDateES(briefing.date, lang)}.{' '}
+       {/* "Today" is the reader's day. briefing.date is the server's (UTC)
+           date, which in the Americas turns into tomorrow every evening. */}
+       {t('hoy.date_today_prefix')} {formatDateES(localTodayISO(), lang)}.{' '}
        {t('hoy.date_active_session')}: <span style={{ color: C.muted }}>{briefing.session_name}</span>
        {/* Deliveries waiting for a yes: plain text on the same line, not a
            box. The full list lives in the bell and on Orders. */}
