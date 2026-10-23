@@ -13,6 +13,7 @@ import {
  getOverduePOs, sendPOToSuppliers, getSupplierContactHealth, getSupplierLeadTimeAlerts,
  evaluatePriceBreaks, getCashCalendar, checkCashFit, listSuppliers, ApiError,
 } from '@/lib/api'
+import { isReceivable } from '@/lib/poReception'
 import type {
  MorningBriefing, BriefingRecommendation, MorningNarrative, NarrativeKeyPoint,
  DemandSpike, POLogEntry, CoverageUnit,
@@ -1064,7 +1065,7 @@ export default function HoyPage() {
  useEffect(() => {
   getPOHistory(20)
    .then(list => setPendingPOs(list.filter(p =>
-    ['pending', 'partial'].includes(p.reception_status ?? 'pending'),
+    isReceivable(p.reception_status),
    )))
    .catch(() => {})
  }, [])
@@ -1360,7 +1361,7 @@ export default function HoyPage() {
    // And the "N orders on the way" nudge, which now has one more.
    getPOHistory(20)
     .then(list => setPendingPOs(list.filter(p =>
-     ['pending', 'partial'].includes(p.reception_status ?? 'pending'))))
+     isReceivable(p.reception_status))))
     .catch(() => {})
   } catch (e) {
    // This call is not just the inline send panel — it is what makes the order
@@ -1661,7 +1662,7 @@ export default function HoyPage() {
        loadOverdue()
        getPOHistory(20)
         .then(list => setPendingPOs(list.filter(p =>
-         ['pending', 'partial'].includes(p.reception_status ?? 'pending'),
+         isReceivable(p.reception_status),
         )))
         .catch(() => {})
       }}
@@ -2517,7 +2518,7 @@ export default function HoyPage() {
       loadOverdue()
       getPOHistory(20)
        .then(list => setPendingPOs(list.filter(p =>
-        ['pending', 'partial'].includes(p.reception_status ?? 'pending'),
+        isReceivable(p.reception_status),
        )))
        .catch(() => {})
      }}

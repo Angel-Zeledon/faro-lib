@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getPOItems, receivePO, sendPOToSuppliers, getPOConfirmationSummary } from '@/lib/api'
+import { isReceivable } from '@/lib/poReception'
 import type {
   POLogEntry, POItemLine, OverdueReception, POApprovalBadge, POConfirmationSummary,
 } from '@/lib/types'
@@ -592,7 +593,7 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
                 {(() => {
                   const status = entry.reception_status || 'pending'
                   const badge = RECEPTION_LABEL[status] || RECEPTION_LABEL.pending
-                  const receivable = status === 'pending' || status === 'partial'
+                  const receivable = isReceivable(status)
                   // A cancelled order offers only its badge and "reopen": it
                   // cannot be received, sent, paid or un-sent until reopened
                   // (the server refuses each of those too).
