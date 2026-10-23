@@ -24,6 +24,7 @@ import BulkImportButton from '@/components/inventory/BulkImportButton'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { BottomSheet, MobileList, MobileCard } from '@/components/mobile'
 import StickyActionBar from '@/components/mobile/StickyActionBar'
+import { getUser } from '@/lib/auth'
 import {
   Truck, Plus, Edit2, Trash2, Save, Info, ChevronDown, ChevronRight, BarChart3, Tag,
   Mail, Phone, MessageCircle, Search, X,
@@ -376,6 +377,10 @@ function SupplierFormPanel({
 // What is worth knowing about a supplier lives on the supplier's own row, as a
 // calm chip — not as a banner above the list. The same facts feed the bell and
 // the navigation count (hooks/useAttention).
+// A viewer reads suppliers but the server refuses every change for that role;
+// the add / edit / delete buttons are not offered instead of ending in a refusal.
+const canEditSuppliers = () => getUser()?.role !== 'viewer'
+
 function SupplierChips({ missingContact, slow, onEdit }: {
   missingContact: boolean
   slow?: SupplierLeadTimeAlert
@@ -419,7 +424,7 @@ function SupplierSheet({ supplier, onClose, onEdit, onDelete, missingContact, sl
   const factValue: React.CSSProperties = { fontSize: 15, fontWeight: 600, color: C.text, marginTop: 2 }
   return (
     <BottomSheet open={!!s} onClose={onClose} title={s?.name ?? ''} maxHeight="92dvh"
-      footer={s ? (
+      footer={s && canEditSuppliers() ? (
         <div style={{ display: 'flex', gap: 8, width: '100%' }}>
           <button type="button" className="mobile-btn mobile-btn-secondary" onClick={() => onDelete(s.id)}
                   aria-label={`${t('suppliers.row_delete')}: ${s.name}`}
@@ -545,6 +550,7 @@ function SupplierRow({
               {expanded ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}
               <Tag size={13} aria-hidden="true" />
             </button>
+            {canEditSuppliers() && (<>
             <button
               onClick={() => onEdit(supplier)}
               title={t('suppliers.row_edit')}
@@ -565,6 +571,7 @@ function SupplierRow({
             >
               <Trash2 size={13} aria-hidden="true" />
             </button>
+            </>)}
           </div>
         </Td>
       </tr>
@@ -782,7 +789,7 @@ function SuppliersPageInner() {
           </Link>
           {/* Hidden while the list is empty: the empty state below carries the
               same "add" button, and the phone already works this way. */}
-          {!isFormOpen && !narrow && !(total === 0 && !debouncedSearch && !loading && !loadError) && (
+          {canEditSuppliers() && !isFormOpen && !narrow && !(total === 0 && !debouncedSearch && !loading && !loadError) && (
             <button
               data-tour="sup.add"
               onClick={() => { setEditing(null); setShowForm(true) }}
@@ -875,11 +882,11 @@ function SuppliersPageInner() {
             t('suppliers.empty_bullet_2'),
             t('suppliers.empty_bullet_3'),
           ]}
-          actions={[{
+          actions={canEditSuppliers() ? [{
             label: t('suppliers.empty_cta'),
             icon: <Plus size={14} />,
             onClick: () => { setEditing(null); setShowForm(true) },
-          }]}
+          }] : []}
         />
         </div>
       ) : suppliers.length > 0 && narrow ? (
