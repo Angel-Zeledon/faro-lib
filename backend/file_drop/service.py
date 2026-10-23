@@ -713,19 +713,50 @@ def _create_stock_profile(row: dict, table: Any, analysis: dict, confirm: dict, 
 def _remap_stock_profile(row: dict, profile: dict, table: Any, analysis: dict, confirm: dict,
                          user_id: str) -> dict:
     """The person re-pointed the profile at this file's columns (an ERP upgrade
-    renamed them): update the mapping, preview, enable."""
+    renamed them): update the mapping, preview, enable.
+
+    Only the fields the sync ALREADY reads move to their new column, each
+    keeping its stored settings (decimal, value map, cast...). A field is added
+    only when the person names it. Rebuilding the mapping from the new file's
+    proposal brought back columns the person had deliberately left out: a
+    re-point started overwriting unit costs with a column nobody had confirmed.
+    """
     from backend.inventory_sync import fields as F
     from backend.inventory_sync import profiles
+    stored: dict = profile.get("mapping") or {}
+    explicit: dict = confirm.get("mapping") or {}
     # The decimal convention was settled when the sync was confirmed: renamed
     # columns do not reopen it. Asking again invited a different answer by
     # accident, which multiplies every quantity by 1000 without a warning.
-    if not confirm.get("decimal"):
-        stored = next((spec.get("decimal") for f, spec in (profile.get("mapping") or {}).items()
-                       if f in F.NUMBER_FIELDS and spec.get("decimal") in ("dot", "comma")), None)
-        if stored:
-            confirm = {**confirm, "decimal": stored}
-    body = _profile_options(analysis, confirm, profile["name"], bool(profile.get("allow_new_warehouses")))
-    profiles.update(row["tenant_id"], profile["id"], {"mapping": body["mapping"]})
+    decimal = confirm.get("decimal") or next(
+        (spec.get("decimal") for f, spec in stored.items()
+         if f in F.NUMBER_FIELDS and spec.get("decimal") in ("dot", "comma")), None)
+
+    mapping: dict[str, dict] = {}
+    unresolved: list[str] = []
+    for field, spec in stored.items():
+        if field in explicit and explicit[field] in (None, ""):
+            continue                                   # the person dropped it
+        column = explicit.get(field) or (analysis["mapping"].get(field) or {}).get("column")
+        if not column:
+            unresolved.append(field)
+            continue
+        mapping[field] = {**spec, "column": column}
+    for field, column in explicit.items():
+        if field in stored or column in (None, "") or field not in F.CANONICAL_FIELDS:
+            continue
+        spec = {"column": column}
+        if decimal and (field in F.NUMBER_FIELDS or field in F.INTEGER_FIELDS):
+            spec["decimal"] = decimal
+        mapping[field] = spec
+    # A field the sync reads whose column cannot be found is asked, never
+    # guessed or silently dropped.
+    missing = sorted(set(unresolved) | {f for f in F.REQUIRED_FIELDS if f not in mapping})
+    if missing:
+        raise _ConfirmError("file_drop_stock_mapping_incomplete",
+                            "Say which column holds each field the sync reads", status_code=422,
+                            params={"missing": ", ".join(missing)})
+    profiles.update(row["tenant_id"], profile["id"], {"mapping": mapping})
     fresh = profiles.get(row["tenant_id"], profile["id"])
     _preview_and_enable(row["tenant_id"], user_id, fresh, table)
     return profiles.get(row["tenant_id"], profile["id"])
@@ -762,14 +793,20 @@ def _process_stock(row: dict, transport: Transport, name: str, content: bytes, d
         table = tablefile.read_table(name, content)
         analysis = filesync.analyze(table, mapping_override=(confirm or {}).get("mapping"))
         profile = _stock_profile(row)
+        # A person confirming what a file means (first file, renamed columns)
+        # has said nothing about its QUANTITIES: that file still goes through
+        # the safety brake. Only "apply anyway" on a held file overrides it.
+        mapping_decision = False
         if profile is None:
             if confirm is None:
                 _hold_file(row, name, digest, size, "file_drop_stock_needs_confirmation",
                            {"analysis": analysis}, len(table.rows), summary)
                 return
             profile = _create_stock_profile(row, table, analysis, confirm, user_id)
+            mapping_decision = True
         elif confirm:
             profile = _remap_stock_profile(row, profile, table, analysis, confirm, user_id)
+            mapping_decision = True
         elif not force:
             hold = _stock_hold_reason(row, profile, table, analysis, mtime)
             if hold:
@@ -777,7 +814,12 @@ def _process_stock(row: dict, transport: Transport, name: str, content: bytes, d
                 return
         run = filesync.apply(tenant_id, user_id, profile, table, f"fd-{digest[:40]}",
                              partial=(row.get("file_mode") == "partial"),
-                             override_brake=bool(force), attempt="forced" if force else "")
+                             override_brake=bool(force) and not mapping_decision,
+                             # Each kind of attempt is its own batch: an override
+                             # that reused the key of the braked confirmation was
+                             # answered from the idempotency record (braked again).
+                             attempt=("override" if force and not mapping_decision
+                                      else "confirmed" if force else ""))
         if run.get("status") == "braked":
             params = {"brake": run.get("error_code")}
             params.update({k: v for k, v in (run.get("error_params") or {}).items()
@@ -790,8 +832,10 @@ def _process_stock(row: dict, transport: Transport, name: str, content: bytes, d
         # Nothing was settled: put the file back in the held state the person
         # left it in (the decision released its ledger row), then tell them why.
         if table is not None:
-            _hold_file(row, name, digest, size, "file_drop_stock_needs_confirmation",
-                       {"analysis": analysis}, len(table.rows), summary)
+            # The reason it was held is kept: a renamed-columns file put back as
+            # a "first file" lost both its reason and, on screen, its re-point.
+            reason = "file_drop_stock_columns_changed" if (confirm or {}).get("remap")                 else "file_drop_stock_needs_confirmation"
+            _hold_file(row, name, digest, size, reason, {"analysis": analysis}, len(table.rows), summary)
         raise
     except AppError as exc:
         if exc.code == "inventory_sync_paused":

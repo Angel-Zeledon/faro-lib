@@ -206,6 +206,76 @@ class TestHeldLater:
         assert prof["current_stock"]["column"] == "Cantidad Disponible"
         assert [r["status"] for r in d.ledger()] == ["applied", "applied"]
 
+    def test_re_pointing_never_brings_back_a_column_the_person_left_out(self, stock_drop):
+        # The first confirmation left `Costo` out on purpose. A rename later
+        # must only move the fields the sync reads: the re-point used to
+        # rebuild the mapping from the new file's proposal, map `Costo` again
+        # and overwrite unit costs nobody had confirmed (seen on the demo:
+        # inventory value from 201 thousand to 124 million).
+        d = stock_drop
+        d.put("stock_1.csv", BASE)
+        d.settle()
+        assert d.confirm({"mapping": {"unit_cost": None}})["status"] == "applied"
+        cost_before = query_one("SELECT unit_cost FROM inventory_stock WHERE tenant_id = %s AND sku = 'S03'",
+                                (d.tid,))["unit_cost"]
+        d.put("stock_2.csv", BASE.replace("Existencia", "Cantidad Disponible").replace("S01;Norte;10", "S01;Norte;12"))
+        d.settle()
+        assert d.held()[0]["reason_code"] == "file_drop_stock_columns_changed"
+        assert d.confirm()["status"] == "applied"
+        prof = query_one("SELECT mapping FROM inventory_sync_profiles WHERE id = %s",
+                         (d.source()["sync_profile_id"],))["mapping"]
+        assert "unit_cost" not in prof and prof["current_stock"]["column"] == "Cantidad Disponible"
+        assert d.stock()[("S01", "Norte")] == 12.0
+        assert query_one("SELECT unit_cost FROM inventory_stock WHERE tenant_id = %s AND sku = 'S03'",
+                         (d.tid,))["unit_cost"] == cost_before
+
+    def test_re_pointing_keeps_each_fields_stored_settings(self, stock_drop):
+        # The value map that turns "-" into 0 belongs to the field, not to the
+        # column name: a rename must not drop it.
+        d = stock_drop
+        with_dash = BASE.replace("S05;Norte;50", "S05;Norte;-")
+        d.put("stock_1.csv", with_dash)
+        d.settle()
+        assert d.confirm({"dash_as_zero": True})["status"] == "applied"
+        pid = d.source()["sync_profile_id"]
+        before = query_one("SELECT mapping FROM inventory_sync_profiles WHERE id = %s", (pid,))["mapping"]
+        assert before["current_stock"].get("value_map")
+        d.put("stock_2.csv", with_dash.replace("Existencia", "Saldo"))
+        d.settle()
+        assert d.confirm()["status"] == "applied"
+        after = query_one("SELECT mapping FROM inventory_sync_profiles WHERE id = %s", (pid,))["mapping"]
+        assert after["current_stock"] == {**before["current_stock"], "column": "Saldo"}
+
+    def test_a_field_the_sync_reads_that_cannot_be_found_is_asked_not_guessed(self, stock_drop):
+        d = _loaded(stock_drop)
+        # `Bodega` is renamed to something no detector recognises.
+        d.put("stock_2.csv", BASE.replace("Codigo;Bodega", "Codigo;Zzq").replace("Existencia", "Saldo"))
+        d.settle()
+        h = d.held()[0]
+        assert h["reason_code"] == "file_drop_stock_columns_changed"
+        with pytest.raises(AppError) as exc:
+            d.confirm()
+        assert exc.value.code == "file_drop_stock_mapping_incomplete" and "warehouse" in exc.value.params["missing"]
+        held = d.held()                                                       # still held, nothing applied
+        assert len(held) == 1 and held[0]["reason_code"] == "file_drop_stock_columns_changed"
+        assert d.confirm({"mapping": {"warehouse": "Zzq"}})["status"] == "applied"
+
+    def test_a_re_pointed_file_still_goes_through_the_safety_brake(self, stock_drop):
+        # Confirming what the columns MEAN says nothing about the quantities:
+        # a renamed file that is also cut short is held by the brake, and only
+        # an explicit "apply anyway" overrides it.
+        d = _loaded(stock_drop)
+        before = d.stock()
+        short = "\n".join(BASE.replace("Existencia", "Saldo").splitlines()[:6]) + "\n"
+        d.put("stock_2.csv", short)
+        d.settle()
+        assert d.held()[0]["reason_code"] == "file_drop_stock_columns_changed"
+        out = d.confirm()
+        assert out["status"] == "held" and out["reason_code"] == "file_drop_stock_braked"
+        assert d.stock() == before                                            # nothing applied
+        out2 = d.confirm()
+        assert out2["status"] == "applied", out2                             # the explicit override
+
     def test_a_braked_file_applied_anyway_keeps_the_mapping(self, stock_drop):
         # The re-point is only for a rename: overriding the brake applies the
         # file through the mapping the person already confirmed.
