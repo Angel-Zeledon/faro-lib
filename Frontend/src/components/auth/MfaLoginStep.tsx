@@ -99,7 +99,7 @@ export default function MfaLoginStep({ step, onSession, onBack, onSignInAgain }:
           {t('mfa.next_code_hint')}
         </div>
       )}
-      <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <form method="post" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <CodeInput
           id="mfa-login-code" variant="auth" autoFocus recovery={recovery}
           value={code} onChange={setCode}

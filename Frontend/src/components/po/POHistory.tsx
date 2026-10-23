@@ -1,6 +1,8 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getPOItems, receivePO, sendPOToSuppliers, getPOConfirmationSummary } from '@/lib/api'
+import { getUser } from '@/lib/auth'
+import { isReceivable } from '@/lib/poReception'
 import type {
   POLogEntry, POItemLine, OverdueReception, POApprovalBadge, POConfirmationSummary,
 } from '@/lib/types'
@@ -497,6 +499,9 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
   suppliersWithoutContact?: string[]
 }) {
   const { t, lang } = useLanguage()
+  // A viewer may look at every order but the server refuses each of these
+  // actions for that role: offering the buttons only led to a refusal.
+  const canAct = getUser()?.role !== 'viewer'
   // Supplier-confirmation status per order (one request for the whole list), and
   // the order whose answers are open in the panel. A failed load shows no chips
   // rather than a wrong one; the panel itself reports its own errors.
@@ -592,7 +597,7 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
                 {(() => {
                   const status = entry.reception_status || 'pending'
                   const badge = RECEPTION_LABEL[status] || RECEPTION_LABEL.pending
-                  const receivable = status === 'pending' || status === 'partial'
+                  const receivable = isReceivable(status)
                   // A cancelled order offers only its badge and "reopen": it
                   // cannot be received, sent, paid or un-sent until reopened
                   // (the server refuses each of those too).
@@ -620,7 +625,7 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
                           <AttentionChip dot={false}>{t('attention.chip_late_days', { n: overdueById[entry.id].days_overdue })}</AttentionChip>
                         </>
                       )}
-                      {receivable && (
+                      {receivable && canAct && (
                         <button
                           onClick={() => onReceive(entry.id)}
                           style={{
@@ -638,13 +643,15 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
                         <ConfirmationChip summary={confirmations[entry.id]}
                                           onOpen={() => setConfirmationPo(entry.id)} />
                       )}
-                      <SendPOButton poLogId={entry.id} suppliersWithoutContact={suppliersWithoutContact}
-                                    approval={entry.approval} onSent={onUndone} />
+                      {canAct && (
+                        <SendPOButton poLogId={entry.id} suppliersWithoutContact={suppliersWithoutContact}
+                                      approval={entry.approval} onSent={onUndone} />
+                      )}
                       {/* The everyday actions (receive, send) stay beside the
                           status; the rest is one tap away so a row is one line
                           tall instead of a stack of eight buttons. */}
                       <MoreRowActions>
-                        <ForwardPOActions poLogId={entry.id} approval={entry.approval} />
+                        {canAct && <ForwardPOActions poLogId={entry.id} approval={entry.approval} />}
                         {/* A paid order cannot be un-sent (the server refuses:
                             the invoice is evidence it reached the supplier), so
                             the undo is not offered until the payment is unmarked. */}

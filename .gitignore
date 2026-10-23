@@ -76,3 +76,5 @@ ForecastingCore/faro_prep_build/*.egg-info/
 
 # Local git worktrees (superpowers subagent-driven-development)
 .worktrees/
+docs/manual/.print-cache/
+docs/manual/content.json

@@ -480,9 +480,18 @@ def create_manual_po(
                   for l in lines],
     }) if idempotency_key else None
 
+    # A line typed without a name takes the catalogue's: the order, its PDF and
+    # the supplier's portal named the product by its code alone ("SKU-006").
+    unnamed = sorted({str(l["sku"]) for l in lines if not (l.get("display_name") or "").strip()})
+    names = {r["sku"]: r["display_name"] for r in query(
+        """SELECT DISTINCT ON (sku) sku, display_name FROM inventory_stock
+            WHERE tenant_id = %s AND sku = ANY(%s) AND COALESCE(display_name, '') <> ''
+            ORDER BY sku, updated_at DESC NULLS LAST""",
+        (tenant_id, unnamed))} if unnamed else {}
+
     items = [{
         "sku":             str(l["sku"]),
-        "display_name":    l.get("display_name"),
+        "display_name":    (l.get("display_name") or "").strip() or names.get(str(l["sku"])),
         "supplier":        supplier["name"],
         "supplier_id":     supplier["id"],
         "signal":          None,

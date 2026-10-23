@@ -930,6 +930,8 @@ export interface FileDropSource {
   has_secret: boolean
   host_key_fingerprint: string | null; host_key_pinned_at: string | null
   target_dataset_id: string | null; file_pattern: string
+  target_kind: FileDropTarget; sync_profile_id: string | null
+  file_mode: 'snapshot' | 'partial'; expected_minutes: number
   interval_minutes: number; min_age_seconds: number; enabled: boolean
   status: 'new' | 'ok' | 'error' | 'blocked'
   last_checked_at: string | null; last_ok_at: string | null
@@ -946,7 +948,49 @@ export interface FileDropInput {
   config: Record<string, string | number>
   secrets: Record<string, string>
   target_dataset_id?: string | null; file_pattern?: string; interval_minutes?: number
+  target_kind?: FileDropTarget; file_mode?: 'snapshot' | 'partial'; expected_minutes?: number
 }
+export type FileDropTarget = 'dataset' | 'stock'
+/** What StockAI understood of a stock file (backend/inventory_sync/filesync.py analyze). */
+export interface StockFileAnalysis {
+  format: string | null; encoding: string | null; delimiter: string | null; sheet: string | null
+  header_line: number | null; preamble_lines: number; headerless: boolean; container: string | null
+  skipped: Record<string, number>; columns: string[]; rows: number
+  mapping: Record<string, { column: string; confidence: number; label: 'high' | 'medium' | 'low'; reasons: string[] }>
+  missing_required: string[]; decimal: 'dot' | 'comma' | 'ambiguous'; decimal_evidence: boolean
+  dash_as_zero: boolean; warehouses: string[]; warehouse_count: number
+  duplicates: number; negatives: number; preview: Record<string, unknown>[]
+  issues: { code: string; severity: 'blocker' | 'confirm' | 'hold' | 'warning'; params: Record<string, string | number> }[]
+}
+/** A person's confirmation of what a held stock file means. */
+export interface StockFileConfirm {
+  mapping?: Record<string, string | null>; decimal?: 'dot' | 'comma'; dash_as_zero?: boolean
+  default_warehouse?: string; allow_new_warehouses?: boolean
+}
+export type SyncOverviewState = 'none' | 'waiting' | 'fresh' | 'attention' | 'blocked'
+export interface SyncAttention {
+  kind: 'held_file' | 'sync_blocked' | 'source_error' | 'stale' | 'rows_rejected'
+  severity: 'critical' | 'action' | 'warning' | 'info'
+  code?: string | null; params?: Record<string, unknown> | null
+  name?: string; source_id?: string | null; source_name?: string
+  profile_id?: string; file_id?: string; file_name?: string; origin?: 'database' | 'file_drop' | 'push'
+  data_as_of?: string | null; count?: number; codes?: string[]; run_id?: string; at?: string | null
+}
+export interface SyncOverviewSource {
+  id: string; name: string; origin: 'database' | 'file_drop' | 'push'
+  origin_name: string | null; source_id: string | null
+  state: string; health: string | null; enabled: boolean; data_as_of: string | null; running: boolean
+  expected_minutes: number | null
+  last_run: { id: string; status: string; at: string; rows_read: number; created: number; updated: number
+              unchanged: number; rejected: number; error_code: string | null; brake_overridden: boolean } | null
+  files_7d: Record<string, number> | null
+}
+export interface SyncOverview {
+  state: SyncOverviewState; attention: SyncAttention[]; sources: SyncOverviewSource[]
+  data_as_of: string | null; generated_at?: string
+}
+export const getSyncOverview = (opts?: RequestOpts) =>
+  request<SyncOverview>('GET', '/inventory-sync/overview', undefined, opts)
 export interface FileDropTest {
   ok: boolean; files_seen: number; files_matching: number; sample: string[]; kind: FileDropKind
   host_key: { fingerprint: string; newly_pinned: boolean } | null
@@ -972,8 +1016,8 @@ export const checkFileDropSource = (id: string) =>
   request<FileDropCheck>('POST', `/file-drop/sources/${id}/check`, {})
 export const listFileDropFiles = (limit = 50, opts?: RequestOpts) =>
   request<FileDropFile[]>('GET', `/file-drop/files?limit=${limit}`, undefined, opts)
-export const decideFileDropFile = (id: string, action: 'apply' | 'reject') =>
-  request<{ status: string }>('POST', `/file-drop/files/${id}/decision`, { action })
+export const decideFileDropFile = (id: string, action: 'apply' | 'reject', confirm?: StockFileConfirm) =>
+  request<{ status: string; reason_code?: string | null; reason_params?: Record<string, unknown> }>('POST', `/file-drop/files/${id}/decision`, { action, ...(confirm || {}) })
 
 // ── Data Sources ──────────────────────────────────────────────────────────────
 export const listDataSources = (skip = 0, limit = 50) =>

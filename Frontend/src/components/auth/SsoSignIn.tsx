@@ -87,7 +87,7 @@ export function SsoSignIn({ initialEmail = '', forceOpen = false }: {
           {t('auth.sso_open')}
         </button>
       ) : (
-        <form onSubmit={go} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <form method="post" onSubmit={go} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <label htmlFor="sso-email" style={{ fontSize: 12, fontWeight: 500, color: 'var(--a-muted)' }}>
             {t('auth.sso_email_label')}
           </label>

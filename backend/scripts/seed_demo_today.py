@@ -171,6 +171,14 @@ def main() -> None:
     seed_order_cadence(c)
     seed_event(c)
 
+    # Finding the session and writing the back-dated recommendation history go
+    # straight to the database (there is no API for either), so they need the
+    # pool the API blocks above do not: without it the run died on "pool not
+    # initialized" after the HTTP part had already succeeded.
+    from backend.config import settings
+    from backend.db.connection import init_pool
+    init_pool(settings.database_url)
+
     session_id = _active_session(c)
     if not session_id:
         log.warning("no completed session — recommendation history skipped")

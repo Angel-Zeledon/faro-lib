@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  createApprovalChain, createCostCenter, listApprovalChains, listCostCenters,
+  ApiError, createApprovalChain, createCostCenter, listApprovalChains, listCostCenters,
   updateApprovalChain, updateCostCenter,
 } from '@/lib/api'
 import type { ApprovalChain, ChainCandidate, ChainLevel, CostCenter } from '@/lib/types'
@@ -65,6 +65,10 @@ export default function CostCentersAndChains() {
   const [maxLevels, setMaxLevels] = useState(5)
   const [maxBands, setMaxBands] = useState(10)
   const [error, setError] = useState<string | null>(null)
+  // The Rust service that serves these routes is not part of every
+  // installation: then both lists answer 404. That is "not available here",
+  // not an error, and every form below would only fail the same way.
+  const [unavailable, setUnavailable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ code: '', name: '', parent: '' })
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -75,7 +79,10 @@ export default function CostCentersAndChains() {
         setCenters(c.items); setChains(ch.items); setPeople(ch.candidates)
         setMaxLevels(ch.max_levels); setMaxBands(ch.max_bands)
       })
-      .catch(e => { setError(errorDetail(e)); setCenters(prev => prev ?? []) })
+      .catch(e => {
+        if (e instanceof ApiError && e.status === 404) { setUnavailable(true); setCenters([]); return }
+        setError(errorDetail(e)); setCenters(prev => prev ?? [])
+      })
   }, [errorDetail])
   useEffect(() => { load() }, [load])
 
@@ -118,6 +125,14 @@ export default function CostCentersAndChains() {
     patchBand(i, b => ({ ...b, levels: b.levels.map((l, j) => (j === k ? fn(l) : l)) }))
 
   if (centers === null) return null
+  if (unavailable) {
+    return (
+      <Card padding={16}>
+        <h2 style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 700 }}>{t('cc.centers_title')}</h2>
+        <p role="status" style={{ margin: 0, fontSize: 12.5, color: C.muted }}>{t('cc.unavailable')}</p>
+      </Card>
+    )
+  }
 
   return (
     <>

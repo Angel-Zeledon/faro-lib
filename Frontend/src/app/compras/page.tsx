@@ -13,6 +13,7 @@ import {
  getOverduePOs, sendPOToSuppliers, getSupplierContactHealth, getSupplierLeadTimeAlerts,
  evaluatePriceBreaks, getCashCalendar, checkCashFit, listSuppliers, ApiError,
 } from '@/lib/api'
+import { isReceivable } from '@/lib/poReception'
 import type {
  MorningBriefing, BriefingRecommendation, MorningNarrative, NarrativeKeyPoint,
  DemandSpike, POLogEntry, CoverageUnit,
@@ -93,6 +94,12 @@ function sendReason(reason: string, t: (k: string) => string) {
  const key = `roi.send_po_reason_${reason}`
  const label = t(key)
  return label === key ? reason : label
+}
+
+/** Today in the browser's own time zone, as YYYY-MM-DD. */
+function localTodayISO(): string {
+ const d = new Date()
+ return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function formatDateES(isoDate: string, lang: string) {
@@ -1064,7 +1071,7 @@ export default function HoyPage() {
  useEffect(() => {
   getPOHistory(20)
    .then(list => setPendingPOs(list.filter(p =>
-    ['pending', 'partial'].includes(p.reception_status ?? 'pending'),
+    isReceivable(p.reception_status),
    )))
    .catch(() => {})
  }, [])
@@ -1360,7 +1367,7 @@ export default function HoyPage() {
    // And the "N orders on the way" nudge, which now has one more.
    getPOHistory(20)
     .then(list => setPendingPOs(list.filter(p =>
-     ['pending', 'partial'].includes(p.reception_status ?? 'pending'))))
+     isReceivable(p.reception_status))))
     .catch(() => {})
   } catch (e) {
    // This call is not just the inline send panel — it is what makes the order
@@ -1661,7 +1668,7 @@ export default function HoyPage() {
        loadOverdue()
        getPOHistory(20)
         .then(list => setPendingPOs(list.filter(p =>
-         ['pending', 'partial'].includes(p.reception_status ?? 'pending'),
+         isReceivable(p.reception_status),
         )))
         .catch(() => {})
       }}
@@ -1692,7 +1699,9 @@ export default function HoyPage() {
      </h2>
      {briefing ? (
       <p data-tour={overduePOs.length > 0 ? 'hoy.receptions' : undefined} style={{ fontSize: 13, color: C.dim, margin: 0, lineHeight: 1.6 }}>
-       {t('hoy.date_today_prefix')} {formatDateES(briefing.date, lang)}.{' '}
+       {/* "Today" is the reader's day. briefing.date is the server's (UTC)
+           date, which in the Americas turns into tomorrow every evening. */}
+       {t('hoy.date_today_prefix')} {formatDateES(localTodayISO(), lang)}.{' '}
        {t('hoy.date_active_session')}: <span style={{ color: C.muted }}>{briefing.session_name}</span>
        {/* Deliveries waiting for a yes: plain text on the same line, not a
            box. The full list lives in the bell and on Orders. */}
@@ -2517,7 +2526,7 @@ export default function HoyPage() {
       loadOverdue()
       getPOHistory(20)
        .then(list => setPendingPOs(list.filter(p =>
-        ['pending', 'partial'].includes(p.reception_status ?? 'pending'),
+        isReceivable(p.reception_status),
        )))
        .catch(() => {})
      }}

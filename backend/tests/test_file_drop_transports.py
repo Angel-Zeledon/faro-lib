@@ -194,6 +194,15 @@ class TestSftp:
             t.close()
         assert exc.value.code == "file_drop_file_too_large"
 
+    def test_a_file_gone_since_the_listing_is_its_own_code(self, sftp_server):
+        t = SftpTransport(_cfg(sftp_server), {"password": "pw"}, pinned=None)
+        try:
+            with pytest.raises(AppError) as exc:
+                t.read("gone.csv", 100)
+        finally:
+            t.close()
+        assert exc.value.code == "file_drop_file_gone"
+
     def test_a_missing_directory_is_named(self, sftp_server):
         t = SftpTransport(_cfg(sftp_server, path="nope"), {"password": "pw"}, pinned=None)
         try:
@@ -215,6 +224,7 @@ class TestSftp:
 class _Bucket:
     def __init__(self):
         self.objects: dict[str, bytes] = {}
+        self.encodings: dict[str, str] = {}       # key -> Content-Encoding it was stored with
         self.requests: list[tuple[str, str, dict]] = []
 
 
@@ -228,12 +238,21 @@ def _make_s3(bucket: _Bucket, name="drop"):
             segs = unquote(parts.path).lstrip("/").split("/", 1)
             return (segs[1] if len(segs) > 1 else ""), parse_qs(parts.query)
 
-        def _send(self, code, body=b"", ctype="application/xml"):
+        def _send(self, code, body=b"", ctype="application/xml", encoding=None):
             self.send_response(code)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Content-Type", ctype)
+            if encoding:
+                self.send_header("Content-Encoding", encoding)
             self.end_headers()
-            self.wfile.write(body)
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def do_HEAD(self):
+            if not self._check():
+                return self._send(403)
+            key, _ = self._key()
+            self._send(200 if key in bucket.objects else 404)
 
         def _check(self):
             bucket.requests.append((self.command, self.path, dict(self.headers)))
@@ -255,7 +274,8 @@ def _make_s3(bucket: _Bucket, name="drop"):
                     '<?xml version="1.0"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
                     f"{items}</ListBucketResult>").encode())
             if key in bucket.objects:
-                return self._send(200, bucket.objects[key], "application/octet-stream")
+                return self._send(200, bucket.objects[key], "application/octet-stream",
+                                  bucket.encodings.get(key))
             self._send(404)
 
         def do_PUT(self):
@@ -348,6 +368,58 @@ class TestS3:
         finally:
             t.close()
         assert exc.value.code == "file_drop_auth_failed"
+
+    def test_a_move_onto_a_used_name_keeps_the_earlier_file(self, s3):
+        """A PUT onto an existing key replaces it: found against a real MinIO,
+        where yesterday's processed/sales.csv was silently overwritten."""
+        bucket, endpoint = s3
+        bucket.objects["in/processed/sales.csv"] = b"yesterday"
+        bucket.objects["in/sales.csv"] = b"today"
+        t = _transport(endpoint)
+        try:
+            final = t.move("sales.csv", "processed")
+        finally:
+            t.close()
+        assert final != "sales.csv" and final.endswith("_sales.csv")
+        assert bucket.objects["in/processed/sales.csv"] == b"yesterday"
+        assert bucket.objects[f"in/processed/{final}"] == b"today"
+        assert "in/sales.csv" not in bucket.objects
+
+    def test_a_move_onto_a_free_name_keeps_the_name(self, s3):
+        bucket, endpoint = s3
+        bucket.objects["in/sales.csv"] = b"today"
+        t = _transport(endpoint)
+        try:
+            assert t.move("sales.csv", "processed") == "sales.csv"
+        finally:
+            t.close()
+        assert bucket.objects == {"in/processed/sales.csv": b"today"}
+
+    def test_an_object_stored_compressed_is_read_as_stored(self, s3):
+        """The listing reports the stored size; decoding the gzip would make the
+        two disagree forever and the file would never be decided."""
+        import gzip
+        bucket, endpoint = s3
+        stored = gzip.compress(b"date,sku\n2026-01-01,A\n")
+        bucket.objects["in/sales.csv"] = stored
+        bucket.encodings["in/sales.csv"] = "gzip"
+        t = _transport(endpoint)
+        try:
+            size = {f.name: f.size for f in t.list_files()}["sales.csv"]
+            data = t.read("sales.csv", 10_000)
+        finally:
+            t.close()
+        assert data == stored and len(data) == size
+
+    def test_a_key_gone_since_the_listing_is_its_own_code(self, s3):
+        bucket, endpoint = s3
+        t = _transport(endpoint)
+        try:
+            with pytest.raises(AppError) as exc:
+                t.read("gone.csv", 100)
+        finally:
+            t.close()
+        assert exc.value.code == "file_drop_file_gone"
 
     def test_a_private_endpoint_is_refused_unless_allowed(self, s3, monkeypatch):
         _, endpoint = s3

@@ -68,6 +68,11 @@ class _Prep:
         self.filters = profile.get("filters") or []
         self._wh_svc = wh_svc
         self._canonical: dict[str, str] = {}
+        # Case-insensitive spellings seen in THIS run: a warehouse that does not
+        # exist yet cannot be matched against the database, so 'norte', 'Norte'
+        # and 'NORTE' in one source were created as three warehouses (and three
+        # stocks). The first spelling wins.
+        self._folded: dict[str, str] = {}
         self.known_warehouses = {n.lower() for n in wh_svc.list_warehouse_names(tenant_id)}
         self.rows_read = 0
         self.filtered_out = 0
@@ -111,7 +116,8 @@ class _Prep:
 
     def warehouse(self, name: str) -> str:
         if name not in self._canonical:
-            self._canonical[name] = self._wh_svc.resolve_canonical_name(self.tenant_id, name)
+            resolved = self._wh_svc.resolve_canonical_name(self.tenant_id, name)
+            self._canonical[name] = self._folded.setdefault(resolved.casefold(), resolved)
         return self._canonical[name]
 
     def rows(self, batch: list[dict]) -> list[dict]:

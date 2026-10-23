@@ -194,7 +194,10 @@ function LoginPageContent() {
           )}
 
           {!mfaStep && (
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          // method="post": a submit before React hydrates (slow connection, a quick
+          // Enter) is a native submit, and the default GET put the password in the
+          // URL, the history and the access logs. Every auth form does the same.
+          <form method="post" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
 
             <div className="auth-field auth-enter" style={{ animation: 'auth-fade-up 0.6s cubic-bezier(0.16,1,0.3,1) 0.10s both' }}>
               <label htmlFor="login-email" style={{ display: 'block', marginBottom: 7, fontSize: 12, fontWeight: 500, color: 'var(--a-muted)' }}>

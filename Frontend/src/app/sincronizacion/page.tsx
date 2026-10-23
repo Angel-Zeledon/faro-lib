@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   createSyncProfile, deleteSyncProfile, disableSyncProfile, discoverSyncSource, dryRunSyncDraft,
-  dryRunSyncProfile, enableSyncProfile, getSyncFields, getSyncTableColumns, inspectSyncSource,
+  dryRunSyncProfile, enableSyncProfile, listFileDropSources, getSyncFields, getSyncTableColumns, inspectSyncSource,
   listSyncProfiles, listSyncRuns, listSyncSources, runSyncProfile, updateSyncProfile,
   type SyncColumn, type SyncDatabaseSource, type SyncDryRun, type SyncFieldMapping,
   type SyncFieldsCatalog, type SyncFilter, type SyncProfile, type SyncProfileInput, type SyncRun,
@@ -29,6 +29,7 @@ import { getUser } from '@/lib/auth'
 import { translateErrorParts } from '@/lib/errorMessage'
 import { DevPanel, DoctorPanel, HealthPanel, PresetPicker, RunDetailPanel } from '@/components/sync/SyncPanels'
 import FileDropPanel from '@/components/sync/FileDropPanel'
+import SyncOverviewPanel from '@/components/sync/SyncOverviewPanel'
 
 const C = {
   border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)',
@@ -213,6 +214,26 @@ export default function InventorySyncPage() {
   const [busy, setBusy] = useState(false)
   const [doctorFor, setDoctorFor] = useState<string | null>(null)
   const [runDetail, setRunDetail] = useState<string | null>(null)
+  // Bumped when the file-drop panel or a sync action changed something, so the
+  // overview and the file list re-read instead of showing a settled item.
+  const [syncTick, setSyncTick] = useState(0)
+  const [focusFile, setFocusFile] = useState<string | null>(null)
+  // Confirming a first stock file creates a sync profile: the list re-reads too.
+  // A stock folder's sync is a push profile fed by that folder: named by it,
+  // not as "Receives data by push" with an ingest URL nobody is meant to call.
+  const [folderOf, setFolderOf] = useState<Record<string, string>>({})
+  const loadFolders = useCallback(() => {
+    listFileDropSources({ silent: true })
+      .then(list => setFolderOf(Object.fromEntries(
+        list.filter(f => f.sync_profile_id).map(f => [f.sync_profile_id as string, f.name]))))
+      .catch(() => { /* the generic push wording stays */ })
+  }, [])
+  useEffect(() => { loadFolders() }, [loadFolders])
+  const bump = useCallback(() => {
+    setSyncTick(n => n + 1)
+    listSyncProfiles().then(setProfiles).catch(() => { /* the list keeps its last answer */ })
+    loadFolders()
+  }, [loadFolders])
   // The preview and the error render above the form, but the buttons that
   // produce them sit at the bottom of a long form: without scrolling to the
   // outcome, "Preview" looked like it did nothing.
@@ -293,7 +314,7 @@ export default function InventorySyncPage() {
     // A preview on screen describes the moment it was taken; once something
     // runs or changes it is stale, so it goes (a new preview sets it again).
     setBusy(true); setError(null); setNotice(null); setDry(null)
-    try { await fn(); if (ok) setNotice(ok); load(); if (selected) setRuns(await listSyncRuns(selected)) }
+    try { await fn(); if (ok) setNotice(ok); load(); bump(); if (selected) setRuns(await listSyncRuns(selected)) }
     catch (e: unknown) { setError(errorDetail(e)) }
     finally { setBusy(false) }
   }
@@ -435,6 +456,17 @@ export default function InventorySyncPage() {
       {error && <p ref={errorBox} role="alert" style={{ margin: 0, fontSize: 12.5, color: C.red }}>{error}</p>}
       {notice && <p role="status" style={{ margin: 0, fontSize: 12.5, color: C.green }}>{notice}</p>}
 
+      {/* ── Is the stock current, and what waits for a person ───────────── */}
+      {!draft && (
+        <SyncOverviewPanel refreshKey={syncTick}
+                           onOpenFile={id => { setFocusFile(null); setTimeout(() => setFocusFile(id), 0) }}
+                           onOpenProfile={id => {
+                             setSelected(id); setDry(null)
+                             // The detail card renders below the lists.
+                             setTimeout(() => document.getElementById('sync-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+                           }} />
+      )}
+
       {/* ── Profile list ─────────────────────────────────────────────────── */}
       {!draft && (
         <Card padding={16}>
@@ -464,7 +496,7 @@ export default function InventorySyncPage() {
                     <span style={{ fontSize: 12, color: C.muted }}>
                       {/* A push sync has no schedule: it is as current as its last batch. */}
                       {p.source_kind === 'push'
-                        ? <>{t('isync.push_receives')}{' · '}{t('isync.push_last_batch', { when: age(p.last_success_age_s) })}</>
+                        ? <>{folderOf[p.id] ? t('isync.fed_by_folder', { name: folderOf[p.id] }) : t('isync.push_receives')}{' · '}{t('isync.push_last_batch', { when: age(p.last_success_age_s) })}</>
                         : <>{(p.source_object || t(`isync.kind.${p.source_kind}`))}
                             {' · '}{t('isync.last_success', { when: age(p.last_success_age_s) })}</>}
                     </span>
@@ -478,11 +510,11 @@ export default function InventorySyncPage() {
       )}
 
       {/* ── File drops: SFTP / S3 folders that feed a dataset ────────────── */}
-      {!draft && <FileDropPanel />}
+      {!draft && <FileDropPanel refreshKey={syncTick} focusFileId={focusFile} onChange={bump} />}
 
       {/* ── Detail / status ──────────────────────────────────────────────── */}
       {!draft && current && (
-        <Card padding={16}>
+        <Card padding={16} id="sync-detail">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
               <h2 style={{ ...h2, overflowWrap: 'anywhere' }}>{current.name}</h2>
@@ -490,7 +522,7 @@ export default function InventorySyncPage() {
                 // Fed by the customer's system: no data source, no schedule, no
                 // connection to check. What matters is when the last batch came.
                 <p style={small}>
-                  {t('isync.push_receives')}
+                  {folderOf[current.id] ? t('isync.fed_by_folder', { name: folderOf[current.id] }) : t('isync.push_receives')}
                   {' · '}{t('isync.push_last_batch', { when: current.last_success_at
                     ? `${age(current.last_success_age_s)} · ${when(current.last_success_at)}` : t('isync.never') })}
                   {' · '}{t(`isync.model.${current.stock_model ?? 'snapshot'}`)}
@@ -507,7 +539,7 @@ export default function InventorySyncPage() {
                 {current.strategy && current.strategy !== 'auto' ? ` · ${t(`isync.strategy.${current.strategy}`)}` : ''}
               </p>
               )}
-              {current.source_kind === 'push' && (
+              {current.source_kind === 'push' && !folderOf[current.id] && (
                 <p style={{ ...small, marginTop: 4, overflowWrap: 'anywhere' }}>
                   {t('isync.push_url')}: <code>POST /api/v1/inventory-sync/profiles/{current.id}/ingest</code>
                 </p>

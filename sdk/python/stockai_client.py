@@ -451,6 +451,10 @@ class StockAI:
         """Tenant Health  [GET /inventory-sync/health, needs a read key]"""
         return self.request("GET", f"/inventory-sync/health", query={"strict": strict})
 
+    def get_inventory_sync_overview(self) -> Any:
+        """Overview  [GET /inventory-sync/overview, needs a read key]"""
+        return self.request("GET", f"/inventory-sync/overview")
+
     def get_inventory_sync_ownership(self, *, skus: Any = None) -> Any:
         """Get Ownership  [GET /inventory-sync/ownership, needs a read key]"""
         return self.request("GET", f"/inventory-sync/ownership", query={"skus": skus})
@@ -1027,9 +1031,9 @@ class StockAI:
         """Create Profile  [POST /inventory-sync/profiles, needs a write key]"""
         return self.request("POST", f"/inventory-sync/profiles", headers={"Idempotency-Key": idempotency_key}, body=body)
 
-    def post_inventory_sync_profiles_apply(self, *, dry_run: Any = None, idempotency_key: Any = None) -> Any:
+    def post_inventory_sync_profiles_apply(self, *, dry_run: Any = None, idempotency_key: Any = None, body: Any) -> Any:
         """Apply Document  [POST /inventory-sync/profiles/apply, needs a write key]"""
-        return self.request("POST", f"/inventory-sync/profiles/apply", query={"dry_run": dry_run}, headers={"Idempotency-Key": idempotency_key})
+        return self.request("POST", f"/inventory-sync/profiles/apply", query={"dry_run": dry_run}, headers={"Idempotency-Key": idempotency_key}, body=body)
 
     def post_inventory_sync_profiles_profile_id_disable(self, profile_id) -> Any:
         """Disable Profile  [POST /inventory-sync/profiles/{profile_id}/disable, needs a write key]"""
@@ -1047,9 +1051,9 @@ class StockAI:
         """Enable Profile  [POST /inventory-sync/profiles/{profile_id}/enable, needs a write key]"""
         return self.request("POST", f"/inventory-sync/profiles/{_q(profile_id)}/enable")
 
-    def post_inventory_sync_profiles_profile_id_ingest(self, profile_id, *, batch_id: Any = None, snapshot_id: Any = None, last: Any = None, dry_run: Any = None) -> Any:
+    def post_inventory_sync_profiles_profile_id_ingest(self, profile_id, *, batch_id: Any = None, snapshot_id: Any = None, last: Any = None, dry_run: Any = None, body: Any) -> Any:
         """Ingest Rows  [POST /inventory-sync/profiles/{profile_id}/ingest, needs a write key]"""
-        return self.request("POST", f"/inventory-sync/profiles/{_q(profile_id)}/ingest", query={"batch_id": batch_id, "snapshot_id": snapshot_id, "last": last, "dry_run": dry_run})
+        return self.request("POST", f"/inventory-sync/profiles/{_q(profile_id)}/ingest", query={"batch_id": batch_id, "snapshot_id": snapshot_id, "last": last, "dry_run": dry_run}, body=body)
 
     def post_inventory_sync_profiles_profile_id_run(self, profile_id, *, idempotency_key: Any = None, body: Any = None) -> Any:
         """Run Now  [POST /inventory-sync/profiles/{profile_id}/run, needs a write key]"""

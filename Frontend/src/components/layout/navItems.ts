@@ -171,13 +171,17 @@ export function primaryFor(path: string): string | null {
 
 /**
  * Which primary entry to light up. On a primary screen, that screen. On a
- * secondary one (no menu entry of its own), the primary the user came from —
- * /configurar-inventario opened from Inventario lights Inventario, not
- * Configuración — and only when nothing is known (a pasted link, a reload),
- * the screen's registered parent.
+ * secondary one (no menu entry of its own), the screen's registered parent —
+ * /sincronizacion lights Inventario — and only for a screen with no parent,
+ * the primary the user came from.
+ *
+ * The origin used to win over the parent. It is remembered for the whole tab,
+ * so a sync opened from the assistant's answer lit "Asistente IA", and
+ * /conteo-fisico after the dashboard lit "Panel de compras": the rail named a
+ * place the user was not in.
  */
 export function activePrimary(path: string, origin: string | null): string | null {
-  return primaryFor(path) ?? origin ?? screenFor(path)?.parent ?? null
+  return primaryFor(path) ?? screenFor(path)?.parent ?? origin ?? null
 }
 
 const ORIGIN_KEY = 'stockai_nav_origin'

@@ -406,7 +406,18 @@ def refresh(body: RefreshBody, request: Request,
     return ok(result)
 
 
-@router.post("/inventory-sync/profiles/{profile_id}/ingest")
+# The rows are read from the raw request (a JSON array, or NDJSON for big
+# batches), so FastAPI cannot infer a body: declared here, or the published
+# spec and the generated SDKs offered a call that could not send any rows.
+_INGEST_BODY = {"requestBody": {"required": True, "content": {
+    "application/json": {"schema": {"type": "array", "items": {"type": "object"}}},
+    "application/x-ndjson": {"schema": {"type": "string"}}}}}
+_APPLY_BODY = {"requestBody": {"required": True, "content": {
+    "application/json": {"schema": {"type": "object"}},
+    "application/yaml": {"schema": {"type": "string"}}}}}
+
+
+@router.post("/inventory-sync/profiles/{profile_id}/ingest", openapi_extra=_INGEST_BODY)
 async def ingest_rows(profile_id: str, request: Request,
                       batch_id: Optional[str] = Query(default=None, max_length=128),
                       snapshot_id: Optional[str] = Query(default=None, max_length=128),
@@ -542,6 +553,21 @@ def tenant_health(strict: bool = Query(False), user: CurrentUser = Depends(get_c
     return ok(body)
 
 
+@status_router.get("/inventory-sync/overview")
+def overview(user: CurrentUser = Depends(get_current_user)):
+    """The sync screen's one answer: is the stock current, and what is waiting
+    for a person. `state` is none / waiting / fresh / attention / blocked;
+    `attention` lists what only a person can settle (a stock file held for a
+    decision, a sync the safety brake paused, a source that refuses us, a sync
+    that is late, rows a run refused), worst first, each with the ids the
+    action needs; `sources` is every database, file-drop and push source with
+    its freshness and last run. Unlike `/health` it never answers 503: it is for
+    reading, not for an uptime checker."""
+    wscope.require_company_wide(user)
+    from backend.inventory_sync import health
+    return ok(health.overview(user.tenant_id))
+
+
 @status_router.get("/inventory-sync/profiles/{profile_id}/runs/{run_id}")
 def run_detail(profile_id: str, run_id: str, user: CurrentUser = Depends(get_current_user)):
     """One run: counts, the outcome code with its category / stage / remedy
@@ -660,7 +686,7 @@ async def _read_document(request: Request) -> Any:
                            {"path": "$", "code": "parse", "message": "$: not valid JSON / YAML", "params": {}}]})
 
 
-@router.post("/inventory-sync/profiles/apply")
+@router.post("/inventory-sync/profiles/apply", openapi_extra=_APPLY_BODY)
 async def apply_document(request: Request, dry_run: bool = Query(False),
                          idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key", max_length=128),
                          user: CurrentUser = Depends(require_analyst_or_above)):

@@ -55,7 +55,7 @@ class RemoteFile:
 class Transport(Protocol):
     def list_files(self) -> list[RemoteFile]: ...
     def read(self, name: str, max_bytes: int) -> bytes: ...
-    def move(self, name: str, folder: str) -> None: ...
+    def move(self, name: str, folder: str) -> str: ...
     def put_text(self, folder: str, name: str, text: str) -> None: ...
     def close(self) -> None: ...
 
@@ -69,6 +69,28 @@ def _err(code: str, message: str, **params) -> AppError:
 def _too_large(max_bytes: int) -> AppError:
     return _err("file_drop_file_too_large", "The file is larger than the plan allows",
                 max_mb=round(max_bytes / 1024 / 1024, 1))
+
+
+def _gone(name: str) -> AppError:
+    # One file that was listed and is no longer there (another consumer took it).
+    # Not "the directory does not exist": that one stops the source.
+    return _err("file_drop_file_gone", "The file is no longer there", name=name)
+
+
+def free_name(exists, name: str) -> str:
+    """The name to move `name` to inside a folder without overwriting anything
+    there: the name itself, else a timestamped one. `processed/` and `rejected/`
+    are the company's record of what was dropped; a later file with the same
+    name must not erase the earlier one."""
+    if not exists(name):
+        return name
+    stamp = int(datetime.now(timezone.utc).timestamp())
+    candidate = f"{stamp}_{name}"
+    n = 1
+    while exists(candidate):
+        candidate = f"{stamp}_{n}_{name}"
+        n += 1
+    return candidate
 
 
 # ── SFTP ─────────────────────────────────────────────────────────────────────
@@ -164,8 +186,11 @@ class SftpTransport:
         return out[:MAX_LISTED]
 
     def read(self, name: str, max_bytes: int) -> bytes:
-        with self._sftp.open(self._path(name), "rb") as fh:
-            data = fh.read(max_bytes + 1)
+        try:
+            with self._sftp.open(self._path(name), "rb") as fh:
+                data = fh.read(max_bytes + 1)
+        except FileNotFoundError as exc:
+            raise _gone(name) from exc
         if len(data) > max_bytes:
             raise _too_large(max_bytes)
         return data
@@ -176,15 +201,18 @@ class SftpTransport:
         except FileNotFoundError:
             self._sftp.mkdir(self._path(folder))
 
-    def move(self, name: str, folder: str) -> None:
-        self._ensure_dir(folder)
-        target = self._path(folder, name)
+    def _exists(self, path: str) -> bool:
         try:
-            self._sftp.stat(target)
-            target = self._path(folder, f"{int(datetime.now(timezone.utc).timestamp())}_{name}")
+            self._sftp.stat(path)
+            return True
         except FileNotFoundError:
-            pass
-        self._sftp.rename(self._path(name), target)
+            return False
+
+    def move(self, name: str, folder: str) -> str:
+        self._ensure_dir(folder)
+        final = free_name(lambda n: self._exists(self._path(folder, n)), name)
+        self._sftp.rename(self._path(name), self._path(folder, final))
+        return final
 
     def put_text(self, folder: str, name: str, text: str) -> None:
         self._ensure_dir(folder)
@@ -277,16 +305,23 @@ class S3Transport:
             else f"/{quote(key, safe='/-_.~')}"
         return f"{self._origin}{path}{'?' + query if query else ''}"
 
+    def _signed(self, method: str, key: str = "", query: str = "", body: bytes = b"",
+                headers: Optional[dict] = None) -> tuple[str, dict]:
+        url = self._url(key, query)
+        return url, sign_v4(method, url, region=self._region, access_key=self._ak,
+                            secret_key=self._sk, payload=body, headers=headers)
+
     def _call(self, method: str, key: str = "", query: str = "", body: bytes = b"",
               headers: Optional[dict] = None) -> httpx.Response:
-        url = self._url(key, query)
-        signed = sign_v4(method, url, region=self._region, access_key=self._ak,
-                         secret_key=self._sk, payload=body, headers=headers)
+        url, signed = self._signed(method, key, query, body, headers)
         try:
             resp = self._http.request(method, url, content=body or None, headers=signed)
         except httpx.HTTPError as exc:
             raise _err("file_drop_connection_failed", "Could not reach the storage server",
                        detail=type(exc).__name__) from exc
+        return self._check(resp)
+
+    def _check(self, resp: httpx.Response) -> httpx.Response:
         if resp.status_code in (401, 403):
             raise _err("file_drop_auth_failed", "The storage server refused the credentials",
                        remote_status=resp.status_code)
@@ -319,16 +354,48 @@ class S3Transport:
         return out[:MAX_LISTED]
 
     def read(self, name: str, max_bytes: int) -> bytes:
-        resp = self._call("GET", self._prefix + name)
-        if len(resp.content) > max_bytes:
-            raise _too_large(max_bytes)
-        return resp.content
+        """The bytes as STORED. The listing reports the stored size, and an object
+        uploaded with `Content-Encoding: gzip` would otherwise be decompressed by
+        the HTTP client, never match that size and wait forever. Read in chunks so
+        an object larger than the ceiling is refused without holding all of it."""
+        url, signed = self._signed("GET", self._prefix + name)
+        try:
+            with self._http.stream("GET", url, headers=signed) as resp:
+                if resp.status_code == 404:
+                    raise _gone(name)
+                self._check(resp)
+                data = bytearray()
+                for chunk in resp.iter_raw():
+                    data += chunk
+                    if len(data) > max_bytes:
+                        raise _too_large(max_bytes)
+                return bytes(data)
+        except httpx.HTTPError as exc:
+            raise _err("file_drop_connection_failed", "Could not reach the storage server",
+                       detail=type(exc).__name__) from exc
 
-    def move(self, name: str, folder: str) -> None:
-        src, dst = self._prefix + name, f"{self._prefix}{folder}/{name}"
+    def _exists(self, key: str) -> bool:
+        url, signed = self._signed("HEAD", key)
+        try:
+            resp = self._http.request("HEAD", url, headers=signed)
+        except httpx.HTTPError as exc:
+            raise _err("file_drop_connection_failed", "Could not reach the storage server",
+                       detail=type(exc).__name__) from exc
+        if resp.status_code == 404:
+            return False
+        self._check(resp)
+        return True
+
+    def move(self, name: str, folder: str) -> str:
+        """Copy then delete (S3 has no rename). A PUT onto an existing key
+        replaces it silently, so the destination is checked first."""
+        src = self._prefix + name
+        final = free_name(lambda n: self._exists(f"{self._prefix}{folder}/{n}"), name)
         source_header = f"/{self._bucket}/{quote(src, safe='/-_.~')}"
-        self._call("PUT", dst, headers={"x-amz-copy-source": source_header})
+        self._call("PUT", f"{self._prefix}{folder}/{final}",
+                   headers={"x-amz-copy-source": source_header})
         self._call("DELETE", src)
+        return final
 
     def put_text(self, folder: str, name: str, text: str) -> None:
         self._call("PUT", f"{self._prefix}{folder}/{name}", body=text.encode("utf-8"),

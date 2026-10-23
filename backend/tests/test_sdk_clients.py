@@ -32,6 +32,24 @@ class TestInStepWithTheApi:
         assert missing_py == [] and missing_ts == []
         assert len(eps) >= 200            # a vacuous snapshot would pass the checks above
 
+    def test_routes_that_read_their_raw_body_still_take_one(self):
+        # The stock ingest and the profile apply read the raw request (a JSON
+        # array / NDJSON, JSON / YAML), so FastAPI infers no body. Undeclared,
+        # the published spec and both clients offered a call that could send no
+        # rows: a live push through the Python client got 422 `not_array`.
+        import inspect
+
+        _, eps = gen._endpoints()
+        module = _load_python_client()
+        ts = gen.TS_OUT.read_text(encoding="utf-8")
+        for path in ("/inventory-sync/profiles/{profile_id}/ingest", "/inventory-sync/profiles/apply"):
+            ep = next(e for e in eps if e["path"] == path and e["method"] == "POST")
+            assert ep["request_body"] and ep["request_body"]["required"], path
+            name = gen._method_name(ep["id"])
+            assert "body" in inspect.signature(getattr(module.StockAI, name)).parameters, name
+            ts_sig = ts[ts.index(f"  {name}("):].split("\n", 1)[0]
+            assert "body: unknown" in ts_sig, ts_sig
+
     def test_method_names_are_unique(self):
         _, eps = gen._endpoints()
         names = [gen._method_name(e["id"]) for e in eps]

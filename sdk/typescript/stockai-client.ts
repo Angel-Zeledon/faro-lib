@@ -549,6 +549,11 @@ export class StockAI {
     return this.request('GET', `/inventory-sync/health`, { query: { "strict": o["strict"] } })
   }
 
+  /** Overview  [GET /inventory-sync/overview, needs a read key] */
+  get_inventory_sync_overview(): Promise<any> {
+    return this.request('GET', `/inventory-sync/overview`, {})
+  }
+
   /** Get Ownership  [GET /inventory-sync/ownership, needs a read key] */
   get_inventory_sync_ownership(o: { "skus"?: unknown } = {}): Promise<any> {
     return this.request('GET', `/inventory-sync/ownership`, { query: { "skus": o["skus"] } })
@@ -1270,8 +1275,8 @@ export class StockAI {
   }
 
   /** Apply Document  [POST /inventory-sync/profiles/apply, needs a write key] */
-  post_inventory_sync_profiles_apply(o: { "dry_run"?: unknown; "Idempotency-Key"?: unknown } = {}): Promise<any> {
-    return this.request('POST', `/inventory-sync/profiles/apply`, { query: { "dry_run": o["dry_run"] }, headers: { "Idempotency-Key": o["Idempotency-Key"] } })
+  post_inventory_sync_profiles_apply(o: { "dry_run"?: unknown; "Idempotency-Key"?: unknown; body: unknown }): Promise<any> {
+    return this.request('POST', `/inventory-sync/profiles/apply`, { query: { "dry_run": o["dry_run"] }, headers: { "Idempotency-Key": o["Idempotency-Key"] }, body: o.body })
   }
 
   /** Disable Profile  [POST /inventory-sync/profiles/{profile_id}/disable, needs a write key] */
@@ -1295,8 +1300,8 @@ export class StockAI {
   }
 
   /** Ingest Rows  [POST /inventory-sync/profiles/{profile_id}/ingest, needs a write key] */
-  post_inventory_sync_profiles_profile_id_ingest(profile_id: string | number, o: { "batch_id"?: unknown; "snapshot_id"?: unknown; "last"?: unknown; "dry_run"?: unknown } = {}): Promise<any> {
-    return this.request('POST', `/inventory-sync/profiles/${encodeURIComponent(String(profile_id))}/ingest`, { query: { "batch_id": o["batch_id"], "snapshot_id": o["snapshot_id"], "last": o["last"], "dry_run": o["dry_run"] } })
+  post_inventory_sync_profiles_profile_id_ingest(profile_id: string | number, o: { "batch_id"?: unknown; "snapshot_id"?: unknown; "last"?: unknown; "dry_run"?: unknown; body: unknown }): Promise<any> {
+    return this.request('POST', `/inventory-sync/profiles/${encodeURIComponent(String(profile_id))}/ingest`, { query: { "batch_id": o["batch_id"], "snapshot_id": o["snapshot_id"], "last": o["last"], "dry_run": o["dry_run"] }, body: o.body })
   }
 
   /** Run Now  [POST /inventory-sync/profiles/{profile_id}/run, needs a write key] */

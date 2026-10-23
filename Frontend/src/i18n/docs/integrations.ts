@@ -28,7 +28,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         'Conecta tu ERP, tu punto de venta o tu propio sistema a StockAI con una API key: el mismo trabajo que haces en la app, ' +
         'sin que nadie la abra.',
       blocks: [
-        { t: 'note', tone: 'info', text: 'La API viene con el código fuente. Si tu cuenta no la tiene habilitada (por ejemplo, una cuenta de prueba), no hay llaves: la pantalla [API](app:/api) muestra una tarjeta de función no disponible.' },
+        { t: 'note', tone: 'info', text: 'La API viene en el plan Full, el corporativo y las cuentas de prueba (una llave y 200 llamadas al día). En el plan gratuito no hay llaves: la pantalla [API](app:/api) muestra la función bloqueada y cómo escribirnos. El recorrido completo está en [API paso a paso](/docs/api-paso-a-paso/empezar).' },
         { t: 'p', text: 'La API sirve para que otro sistema haga lo que tú harías a mano: subir el export de ventas, pedir un recálculo, leer el semáforo y registrar la orden de compra. Esta página explica cómo funciona sin entrar en código; la referencia completa, endpoint por endpoint y con ejemplos, está en [la documentación para desarrolladores](/desarrolladores).' },
         { t: 'h2', id: 'keys', text: 'Las llaves de API' },
         { t: 'p', text: 'Una llave se crea en [Automatización](app:/automatizacion), pestaña «API Keys», con «Generar key». Le pones un nombre para reconocerla (por ejemplo «Integración ERP») y eliges qué puede hacer:' },
@@ -62,7 +62,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         { t: 'h2', id: 'console', text: 'Probarla sin escribir código' },
         { t: 'p', text: 'La pantalla [API](app:/api) de la app es a la vez una guía y una consola: muestra «La URL base» de tu instalación, tiene un campo «Tu API key» donde pegas la llave (vive solo en esa pestaña) y, en cada llamada, un botón «Ejecutar» que la corre de verdad contra tu cuenta y te muestra la respuesta, y un «Ejemplo» con el mismo llamado escrito como `curl`.' },
         { t: 'shot', key: 'api', alt: 'La pantalla API de StockAI con la URL base, el campo para la llave y la lista de llamadas' },
-        { t: 'note', tone: 'warn', text: 'No hay ambiente de pruebas. «Ejecutar» actúa sobre tu cuenta real: subir un archivo reemplaza el de esa fuente y registrar una orden la hace aparecer en Pedidos. Antes de cada escritura la consola te pide confirmación y nombra la consecuencia.' },
+        { t: 'note', tone: 'warn', text: '«Ejecutar» actúa sobre la cuenta de la llave que usas; con una llave real, sobre tus datos reales (para probar sin riesgo crea un [sandbox](/docs/api-paso-a-paso/sandbox-y-versiones) en Automatización → API Keys): subir un archivo reemplaza el de esa fuente y registrar una orden la hace aparecer en Pedidos. Antes de cada escritura la consola te pide confirmación y nombra la consecuencia.' },
         { t: 'h2', id: 'typical-loop', text: 'El ciclo típico de una integración' },
         { t: 'steps', items: [
           'Crea una llave «Leer y escribir».',
@@ -83,7 +83,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         'StockAI habla el Model Context Protocol: un asistente de IA como Claude puede leer tu semáforo y decirte qué comprar hoy. ' +
         'Solo lee; nunca cambia nada.',
       blocks: [
-        { t: 'note', tone: 'info', text: 'El acceso por MCP viene con el código fuente; usa una llave de API, que las cuentas de prueba no tienen.' },
+        { t: 'note', tone: 'info', text: 'El MCP usa una llave de API: está en los mismos planes que la API, cuentas de prueba incluidas, y nunca en el gratuito.' },
         { t: 'p', text: 'MCP es el protocolo con el que los asistentes de IA se conectan a herramientas externas. StockAI ofrece un servidor MCP en tu propia instalación, para que le preguntes a tu asistente «¿qué compro hoy?» y la respuesta salga de tus datos, no de suposiciones.' },
         { t: 'h2', id: 'endpoint', text: 'Dónde está y cómo se entra' },
         { t: 'ul', items: [
@@ -224,7 +224,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         'Connect your ERP, your point of sale or your own system to StockAI with an API key: the same work you do in the app, ' +
         'without anyone opening it.',
       blocks: [
-        { t: 'note', tone: 'info', text: 'The API ships with the source code. If your account does not have it enabled (a trial account, for example), there are no keys: the [API](app:/api) screen shows a feature-unavailable card.' },
+        { t: 'note', tone: 'info', text: 'The API comes with the Full plan, the Corporate plan and trial accounts (one key and 200 calls a day). The free plan has no keys: the [API](app:/api) screen shows the feature locked and how to write to us. The full walk-through is in [API step by step](/docs/api-paso-a-paso/empezar).' },
         { t: 'p', text: 'The API lets another system do what you would do by hand: upload the sales export, ask for a recalculation, read the stock signal and log the purchase order. This page explains how it works without code; the full reference, endpoint by endpoint with examples, is in [the developer documentation](/desarrolladores).' },
         { t: 'h2', id: 'keys', text: 'API keys' },
         { t: 'p', text: 'You create a key under [Automation](app:/automatizacion), on the "API Keys" tab, with "Generate key". Give it a name you will recognise (for example "ERP integration") and choose what it can do:' },
@@ -258,7 +258,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         { t: 'h2', id: 'console', text: 'Trying it without writing code' },
         { t: 'p', text: 'The app\'s [API](app:/api) screen is both a guide and a console: it shows your installation\'s "The base URL", has a "Your API key" field where you paste the key (it lives only in that tab) and, on each call, a "Run" button that really runs it against your account and shows the response, plus an "Example" with the same call written as `curl`.' },
         { t: 'shot', key: 'api', alt: 'The StockAI API screen with the base URL, the key field and the list of calls' },
-        { t: 'note', tone: 'warn', text: 'There is no sandbox. "Run" acts on your real account: uploading a file replaces that source\'s file, and logging an order makes it appear under Orders. Before every write the console asks you to confirm and names the consequence.' },
+        { t: 'note', tone: 'warn', text: '"Run" acts on the account of the key you use; with a real key, on your real data (to try things safely, create a [sandbox](/docs/api-paso-a-paso/sandbox-y-versiones) in Automation → API Keys): uploading a file replaces that source\'s file, and logging an order makes it appear under Orders. Before every write the console asks you to confirm and names the consequence.' },
         { t: 'h2', id: 'typical-loop', text: 'An integration\'s typical loop' },
         { t: 'steps', items: [
           'Create a "Read and write" key.',
@@ -279,7 +279,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         'StockAI speaks the Model Context Protocol: an AI assistant such as Claude can read your stock signal and tell you what to buy today. ' +
         'It only reads; it never changes anything.',
       blocks: [
-        { t: 'note', tone: 'info', text: 'MCP access ships with the source code; it uses an API key, which trial accounts do not have.' },
+        { t: 'note', tone: 'info', text: 'MCP uses an API key: it is on the same plans as the API, trial accounts included, and never on the free plan.' },
         { t: 'p', text: 'MCP is the protocol AI assistants use to connect to outside tools. StockAI runs an MCP server on your own installation, so you can ask your assistant "what should I buy today?" and get an answer from your data rather than from guesses.' },
         { t: 'h2', id: 'endpoint', text: 'Where it is and how to get in' },
         { t: 'ul', items: [

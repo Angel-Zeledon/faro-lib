@@ -14,7 +14,14 @@ function VerifyEmailContent() {
   const params = useSearchParams()
   const token  = params.get('token')
   const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading')
-  const [message, setMessage] = useState('')
+  // What happened, not its sentence: translated at render time, so the text
+  // follows the language. Translating once in the effect froze it in the
+  // language active before the user's preference was applied (an English
+  // reader saw "Email verified!" over a Spanish body).
+  const [outcome, setOutcome] = useState<{ key: string } | { error: unknown } | null>(null)
+  const message = !outcome ? ''
+    : 'key' in outcome ? t(outcome.key)
+    : authErrorText(outcome.error, 'errors.verification_token_invalid')
   // Every way of landing here in error — expired link, mangled link, or no
   // link at all — has the same fix, so the page carries it rather than
   // dead-ending at "back to signup".
@@ -37,13 +44,13 @@ function VerifyEmailContent() {
   }
 
   useEffect(() => {
-    if (!token) { setStatus('error'); setMessage(t('auth.verify_no_token')); return }
+    if (!token) { setStatus('error'); setOutcome({ key: 'auth.verify_no_token' }); return }
     // The endpoint's own `message` is English prose; the outcome here is binary,
     // so the localized copy says it instead. Failures carry a stable
     // `error_code`, which `authErrorText` renders in the user's language.
     authVerifyEmail(token)
-      .then(() => { setStatus('ok'); setMessage(t('auth.verify_ok_body')) })
-      .catch(e => { setStatus('error'); setMessage(authErrorText(e, 'errors.verification_token_invalid')) })
+      .then(() => { setStatus('ok'); setOutcome({ key: 'auth.verify_ok_body' }) })
+      .catch(e => { setStatus('error'); setOutcome({ error: e }) })
     // Deliberately keyed on the token alone: `t` and `authErrorText` are new
     // identities on every render, and the verification is a one-shot call.
   }, [token])   // eslint-disable-line react-hooks/exhaustive-deps

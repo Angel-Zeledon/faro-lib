@@ -35,6 +35,11 @@ log = logging.getLogger("seed_demo_screens")
 BASE = "http://127.0.0.1:8011/api/v1"
 ADMIN = {"email": "demo@faro.app", "password": "demo1234"}
 
+# The teammates sign in with the demo password too, so every role can be shown
+# (the viewer's screens, a reply in Messages). Set through the same service a
+# password reset uses; this script only ever seeds the demo tenant.
+TEAM_PASSWORD = ADMIN["password"]
+
 TEAM = [
     {"email": "compras@faro.app", "full_name": "Marcela Ruiz", "role": "analyst"},
     {"email": "bodega@faro.app", "full_name": "Diego Fallas", "role": "viewer"},
@@ -42,10 +47,12 @@ TEAM = [
 
 # A real exchange between the buyer and the analyst, about SKUs this tenant
 # actually has. Generic filler ("hola", "test") would look like filler.
+# Each line says who sends it: "admin" (the demo login) or "mate" (the teammate
+# the thread is with). A reply sent from the admin's account read as a monologue.
 THREAD = [
-    "Marcela, la Harina de Maíz #34 quedó en 1 día de cobertura. ¿La subimos a la orden de Insumos Express?",
-    "Sí, ya la agregué. Pedí 78 unidades, que es lo que sugiere el semáforo con el plazo de 4 días.",
-    "Perfecto. El Aceite de Oliva 1L también está en rojo, pero ahí hay excedente en Norte — mejor traslado que compra.",
+    ("admin", "Marcela, la Harina de Maíz #34 quedó en 1 día de cobertura. ¿La subimos a la orden de Insumos Express?"),
+    ("mate", "Sí, ya la agregué. Pedí 78 unidades, que es lo que sugiere el semáforo con el plazo de 4 días."),
+    ("admin", "Perfecto. El Aceite de Oliva 1L también está en rojo, pero ahí hay excedente en Norte — mejor traslado que compra."),
 ]
 
 ASSISTANT_QUESTION = (
@@ -58,10 +65,12 @@ ASSISTANT_QUESTION = (
 # DIFFERENT recipient and a differently-titled chat rather than appending to the
 # Spanish ones: a thread that switches language halfway is not what either
 # screenshot should show.
+# Goes to the viewer (Diego), who watches the warehouse: so it is about stock he
+# sees, and it does not open by calling him Marcela.
 THREAD_EN = [
-    "Marcela, Harina de Maiz #34 is down to 1 day of coverage. Do we add it to the Insumos Express order?",
-    "Yes, I already added it. I ordered 78 units, which is what the signal suggests against the 4-day lead time.",
-    "Good. Aceite de Oliva 1L is red too, but Norte is holding surplus — a transfer beats a purchase there.",
+    ("admin", "Diego, Harina de Maiz #34 is down to 1 day of coverage. How many are physically on the shelf in Norte?"),
+    ("mate", "Counted 12 this morning, the same as the system. Aceite de Oliva 1L is piling up here though."),
+    ("admin", "Good. Aceite is red at the main warehouse, so a transfer from Norte beats a purchase there."),
 ]
 
 ASSISTANT_QUESTION_EN = (
@@ -134,29 +143,38 @@ def seed_messages(c: httpx.Client, team: list[dict], lang: str = "es") -> None:
     # a message to somebody who never accepted has nowhere to land. For a demo
     # tenant the acceptance is the part nobody is going to perform, so it is
     # done here, through the same service the link would call.
-    if analyst.get("status") != "active":
-        from backend.users import service as user_svc
-        from backend.db.connection import init_pool, pool_is_initialized
-        from backend.config import settings
-        if not pool_is_initialized():
-            init_pool(settings.database_url)
-        for u in _items(c.get("/users")):
-            if u.get("status") != "active":
-                user_svc.mark_verified(u["tenant_id"], u["id"])
-                log.info("team: activated %s", u["email"])
+    from backend.users import service as user_svc
+    from backend.db.connection import init_pool, pool_is_initialized
+    from backend.config import settings
+    if not pool_is_initialized():
+        init_pool(settings.database_url)
+    team_emails = {m["email"] for m in TEAM}
+    for u in _items(c.get("/users")):
+        if u.get("email") not in team_emails:
+            continue
+        if u.get("status") != "active":
+            user_svc.mark_verified(u["tenant_id"], u["id"])
+            log.info("team: activated %s", u["email"])
+        user_svc.update_password(u["tenant_id"], u["id"], TEAM_PASSWORD)
 
     threads = _items(c.get("/messages/conversations"))
     if any(t.get("user_id") == analyst["id"] or t.get("id") == analyst["id"] for t in threads):
         log.info("messages: a thread with %s already exists", analyst["email"])
         return
-    # Sent from the admin's side only. The replies would need the analyst's
-    # session, and this account is created by an invite whose password only the
-    # invitee ever sees — there is no "send as" in this API and there should not
-    # be, because impersonation is not a feature. A one-sided thread still shows
-    # the screen doing its job.
+    # Each side sends its own lines from its own session: there is no "send as"
+    # in this API and there must not be. The teammate signs in with the demo
+    # password set above.
+    mate = httpx.Client(base_url=BASE, timeout=120.0)
+    r = mate.post("/auth/login", json={"email": analyst["email"], "password": TEAM_PASSWORD})
+    if r.status_code != 200:
+        log.warning("messages: %s cannot sign in (%s); thread skipped", analyst["email"], r.status_code)
+        return
+    mate.headers["Authorization"] = f"Bearer {r.json()['data']['access_token']}"
+    admin_id = _data(c.get("/users/me"))["id"]
     thread = THREAD if lang == "es" else THREAD_EN
-    for text in thread:
-        r = c.post("/messages", json={"recipient_id": analyst["id"], "body": text})
+    for sender, text in thread:
+        client, to = (c, analyst["id"]) if sender == "admin" else (mate, admin_id)
+        r = client.post("/messages", json={"recipient_id": to, "body": text})
         if r.status_code not in (200, 201):
             log.warning("messages: %s %s", r.status_code, r.text[:140])
             return

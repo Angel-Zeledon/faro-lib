@@ -65,4 +65,24 @@ MIGRATIONS: list[tuple[str, str]] = [
      )"""),
     ("create_file_drop_files_idx",
      "CREATE INDEX IF NOT EXISTS file_drop_files_source_idx ON file_drop_files (source_id, seen_at DESC)"),
+    # A source can feed STOCK instead of a dataset (backend/inventory_sync/filesync.py).
+    # `sync_profile_id` is the push profile its first confirmed file created;
+    # `last_applied_mtime` stops an older file, dropped again later, from
+    # replacing newer stock; `file_mode` says whether a file is the whole stock
+    # list or only what changed. All nullable / defaulted: a dataset source
+    # is unaffected.
+    ("add_file_drop_sources_target_kind",
+     "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS target_kind TEXT NOT NULL DEFAULT 'dataset'"),
+    ("add_file_drop_sources_sync_profile_id",
+     "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS sync_profile_id TEXT"),
+    ("add_file_drop_sources_last_applied_mtime",
+     "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS last_applied_mtime DOUBLE PRECISION"),
+    ("add_file_drop_sources_file_mode",
+     "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS file_mode TEXT NOT NULL DEFAULT 'snapshot'"),
+    # How often a file is EXPECTED (a daily export: 1440). The stock sync it feeds
+    # is called stale, and the stale alert fires, after twice this long without
+    # one: the default 60-minute cadence of a push profile would raise an alert
+    # every night for a company that sends one file a day.
+    ("add_file_drop_sources_expected_minutes",
+     "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS expected_minutes INT NOT NULL DEFAULT 1440"),
 ]

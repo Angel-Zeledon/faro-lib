@@ -114,7 +114,8 @@ export default function ErpExportDialog({ onClose }: { onClose: () => void }) {
                            background: 'var(--surface-2)', color: C.text, fontSize: 12.5 }}>
             {formats.map(f => (
               <option key={f.key} value={f.key}>
-                {f.label}{f.verified ? '' : ` - ${t('po.erp_unverified_short')}`}
+                {/* The two generic layouts are words; the rest are product names. */}
+                {f.key === 'csv' || f.key === 'xlsx' ? t(`po.erp_fmt_${f.key}`) : f.label}{f.verified ? '' : ` - ${t('po.erp_unverified_short')}`}
               </option>
             ))}
           </select>

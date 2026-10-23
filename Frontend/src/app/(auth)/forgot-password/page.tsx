@@ -172,7 +172,7 @@ export default function ForgotPasswordPage() {
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{t('auth.recover_step_email')}</span>
             </div>
             {error && <ErrorBox msg={error} />}
-            <form onSubmit={handleEmailSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <form method="post" onSubmit={handleEmailSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label htmlFor="forgot-email" style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
                   {t('auth.email_label')}
@@ -203,7 +203,7 @@ export default function ForgotPasswordPage() {
               {' '}{t('auth.recover_code_expires')}
             </p>
             {error && <ErrorBox msg={error} />}
-            <form onSubmit={handleCodeSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <form method="post" onSubmit={handleCodeSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                 {code.map((digit, i) => (
                   <input
@@ -247,7 +247,7 @@ export default function ForgotPasswordPage() {
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{t('auth.recover_step_password')}</span>
             </div>
             {error && <ErrorBox msg={error} />}
-            <form onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <form method="post" onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label htmlFor="forgot-new-password" style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
                   {t('auth.new_password_label')}

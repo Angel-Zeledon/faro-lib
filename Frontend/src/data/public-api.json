@@ -2,8 +2,8 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 297,
-  "read": 172,
+  "total": 298,
+  "read": 173,
   "write": 125
  },
  "limits": {
@@ -14090,7 +14090,15 @@
        "example": "Idempotency-Key"
       }
      ],
-     "request_body": null,
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "free_form": true
+      },
+      "example": {}
+     },
      "success_status": 200,
      "response_content_types": [
       "application/json"
@@ -14679,7 +14687,20 @@
        "example": false
       }
      ],
-     "request_body": null,
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "free_form": true
+       }
+      },
+      "example": [
+       {}
+      ]
+     },
      "success_status": 200,
      "response_content_types": [
       "application/json"
@@ -15460,6 +15481,35 @@
       {
        "status": 422,
        "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-inventory-sync-overview",
+     "method": "GET",
+     "path": "/inventory-sync/overview",
+     "tag": "inventory-sync-status",
+     "scope": "read",
+     "summary": "Overview",
+     "description": "The sync screen's one answer: is the stock current, and what is waiting for a person. `state` is none / waiting / fresh / attention / blocked; `attention` lists what only a person can settle (a stock file held for a decision, a sync the safety brake paused, a source that refuses us, a sync that is late, rows a run refused), worst first, each with the ids the action needs; `sources` is every database, file-drop and push source with its freshness and last run. Unlike `/health` it never answers 503: it is for reading, not for an uptime checker.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
       },
       {
        "status": 429,

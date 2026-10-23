@@ -92,6 +92,13 @@ export function activityActionLabel(t: Translate, action: string): string {
   const eventKey = `events.action.${action}`
   const eventLabel = t(eventKey)
   if (eventLabel !== eventKey) return eventLabel
+  // Audit rows ("audit.file_drop.source_created") have their sentence in the
+  // audit trail's catalogue; humanized they read "Audit file drop source created".
+  if (action.startsWith('audit.')) {
+    const auditKey = `audit.action.${action.slice('audit.'.length)}`
+    const auditLabel = t(auditKey)
+    if (auditLabel !== auditKey) return auditLabel
+  }
   const words = action.replace(/[._-]/g, ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }

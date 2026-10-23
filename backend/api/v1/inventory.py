@@ -182,6 +182,38 @@ def get_stock(sku: str, user: CurrentUser = Depends(get_current_user)):
     return ok(row)
 
 
+def _put_target_warehouse(user: CurrentUser, sku: str, requested: Optional[str]) -> str:
+    """The warehouse a `PUT /stock/{sku}` writes to.
+
+    A named warehouse is used as sent (a new SKU or a new location there is a
+    legitimate upsert). With none named, the SKU's own rows decide, because
+    falling to 'principal' fabricated a second row for a SKU that lives only in
+    other warehouses (the editor never names one):
+
+      · no rows yet           → the default warehouse, a brand-new SKU;
+      · one row               → that one, whatever it is called;
+      · several, 'principal'  → 'principal';
+      · several, no principal → 422 naming them; there is no safe guess.
+    """
+    if requested is not None and requested.strip():
+        return wh_svc.resolve_canonical_name(user.tenant_id, requested)
+    warehouses = svc.list_stock_warehouses(user.tenant_id, sku)
+    if wscope.is_scoped(user):
+        warehouses = [w for w in warehouses if wscope.in_scope(user, w)]
+    if not warehouses:
+        return wh_svc.resolve_canonical_name(user.tenant_id, None)
+    if len(warehouses) == 1:
+        return warehouses[0]
+    if wh_svc.DEFAULT_WAREHOUSE in warehouses:
+        return wh_svc.DEFAULT_WAREHOUSE
+    raise AppError(
+        "stock_warehouse_required",
+        f"SKU '{sku}' exists in more than one warehouse; name the one to update",
+        status_code=422,
+        params={"sku": sku, "warehouses": ", ".join(warehouses)},
+    )
+
+
 @router.put("/stock/{sku}", status_code=200)
 def upsert_stock(
     sku: str,
@@ -193,7 +225,7 @@ def upsert_stock(
     # Resolve to the canonical spelling FIRST so the pre-checks below judge
     # the same (sku, warehouse) row svc.upsert_stock will actually write —
     # 'norte' with an existing 'Norte' is an update, not a new location.
-    warehouse = wh_svc.resolve_canonical_name(user.tenant_id, body.warehouse)
+    warehouse = _put_target_warehouse(user, sku, body.warehouse)
     wscope.require_in_scope(user, warehouse)
 
     data = body.model_dump(exclude_none=True)
@@ -230,6 +262,9 @@ def upsert_stock(
     # Omitting them leaves `<field>_set_by` NULL, which is what "we assumed
     # this" is spelled as, and the value on the row is unchanged either way.
     data = {k: v for k, v in data.items() if k in body.model_fields_set}
+    # The warehouse this write lands in is the one decided above, never the
+    # service's own fallback to 'principal'.
+    data["warehouse"] = warehouse
     # The ceiling and the write, inside one transaction holding one per-tenant
     # lock. Split apart — the way this endpoint used to do it — twelve
     # simultaneous requests against a ceiling of five left ten rows: every one
