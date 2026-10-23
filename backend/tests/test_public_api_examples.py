@@ -423,11 +423,20 @@ def test_the_in_app_console_states_the_real_limits():
     and drift from the plans. The numbers must be the plans' numbers."""
     limits = _snapshot()["limits"]
     translations = (exporter.ROOT / "Frontend" / "src" / "i18n" / "translations.ts").read_text(encoding="utf-8")
+
+    def states(line: str, n: int) -> bool:
+        # A whole number as written in either language (2000, 2,000, 2.000):
+        # a bare substring check let "0" pass on any line containing "120".
+        forms = {str(n), f"{n:,}", f"{n:,}".replace(",", ".")}
+        return any(re.search(rf"(?<![\d.,]){re.escape(f)}(?![\d]|[.,]\d)", line) for f in forms)
+
+    paid_day = limits["per_day_per_key"]["paid"]
+    assert paid_day, "the paid plan is the first with API access: it must have a daily ceiling"
     for lang_marker in ("'apidocs.limits_desc':", "'apidocs.spec_rate_value':"):
         lines = [ln for ln in translations.splitlines() if lang_marker in ln]
         assert len(lines) == 2, f"expected the es and en entry of {lang_marker}"
         for line in lines:
-            assert str(limits["per_minute_per_key"]) in line, line
-            assert str(limits["per_day_per_key"]["free"]) in line, line
+            assert states(line, limits["per_minute_per_key"]), line
+            assert states(line, paid_day), line
     for line in (ln for ln in translations.splitlines() if "'apidocs.limits_desc':" in ln):
-        assert str(limits["per_day_per_key"]["demo"]) in line, f"the trial ceiling is missing: {line}"
+        assert states(line, limits["per_day_per_key"]["demo"]), f"the trial ceiling is missing: {line}"
