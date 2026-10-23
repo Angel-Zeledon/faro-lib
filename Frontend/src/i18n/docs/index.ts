@@ -13,6 +13,12 @@ import { ADMIN } from '@/i18n/docs/admin'
 import { INTEGRATIONS } from '@/i18n/docs/integrations'
 import { TROUBLESHOOTING } from '@/i18n/docs/troubleshooting'
 import { CHANGELOG } from '@/i18n/docs/changelog'
+import { TUTORIAL_COMPRAS } from '@/i18n/docs/tutorial-compras'
+import { TUTORIAL_INVENTARIO } from '@/i18n/docs/tutorial-inventario'
+import { TUTORIAL_ANALISIS } from '@/i18n/docs/tutorial-analisis'
+import { TUTORIAL_ADMIN } from '@/i18n/docs/tutorial-admin'
+import { TUTORIAL_ACCESO } from '@/i18n/docs/tutorial-acceso'
+import { API_PASO_A_PASO } from '@/i18n/docs/api-paso-a-paso'
 
 function merge(lang: Lang): Record<DocPageId, DocPage> {
   return {
@@ -23,6 +29,12 @@ function merge(lang: Lang): Record<DocPageId, DocPage> {
     ...ASSISTANT[lang],
     ...ADMIN[lang],
     ...INTEGRATIONS[lang],
+    ...TUTORIAL_COMPRAS[lang],
+    ...TUTORIAL_INVENTARIO[lang],
+    ...TUTORIAL_ANALISIS[lang],
+    ...TUTORIAL_ADMIN[lang],
+    ...TUTORIAL_ACCESO[lang],
+    ...API_PASO_A_PASO[lang],
     ...TROUBLESHOOTING[lang],
     ...CHANGELOG[lang],
   }
@@ -58,7 +70,7 @@ function blockText(b: DocBlock): string {
     case 'h2': case 'h3': return b.text
     case 'ul': case 'steps': return b.items.join(' ')
     case 'dl': return b.items.map(([k, v]) => `${k}: ${v}`).join(' ')
-    case 'shot': return b.caption ?? ''
+    case 'shot': case 'img': return b.caption ?? ''
     case 'table': return [b.head.join(' '), ...b.rows.map(r => r.join(' '))].join(' ')
     case 'signals': return b.items.map(i => `${i.label}: ${i.text}`).join(' ')
     case 'release': return `${b.title} ${b.items.join(' ')}`

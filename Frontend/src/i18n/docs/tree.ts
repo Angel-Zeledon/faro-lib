@@ -37,6 +37,32 @@ export const DOC_TREE = [
     slug: 'integraciones',
     pages: ['api', 'mcp', 'fuentes-sql', 'whatsapp', 'correo'],
   },
+  // ── Screen-by-screen tutorials (2026-10-22, owner's request): every screen
+  // from start to end, every option, with captures of the seeded demo. ──
+  {
+    slug: 'tutorial-compras',
+    pages: ['panel-de-compras', 'pedidos', 'aprobaciones', 'proveedores', 'scorecard', 'condiciones-comerciales', 'mensajes'],
+  },
+  {
+    slug: 'tutorial-inventario',
+    pages: ['inventario', 'conteo-fisico', 'configurar-inventario', 'sincronizacion'],
+  },
+  {
+    slug: 'tutorial-datos-y-analisis',
+    pages: ['mis-ventas', 'archivos', 'pronosticos', 'precision', 'plan-de-demanda', 'consenso', 'escenarios', 'impacto', 'historial', 'asistente'],
+  },
+  {
+    slug: 'tutorial-administracion',
+    pages: ['configuracion', 'mi-cuenta', 'usuarios', 'organizacion', 'facturacion', 'modelo-ia', 'reportes-programados', 'automatizacion', 'pantalla-api', 'instalacion', 'actividad'],
+  },
+  {
+    slug: 'tutorial-acceso-y-portales',
+    pages: ['crear-cuenta', 'iniciar-sesion', 'probar-sin-registrarte', 'recuperar-contrasena', 'portal-del-proveedor', 'portal-del-cliente', 'aprobar-por-enlace'],
+  },
+  {
+    slug: 'api-paso-a-paso',
+    pages: ['empezar', 'claves-y-autenticacion', 'limites-y-errores', 'sandbox-y-versiones', 'catalogo-e-inventario', 'pronosticos-y-sesiones', 'pedidos-y-proveedores', 'sincronizacion-y-archivos', 'webhooks', 'mcp', 'clientes-sdk', 'automatizaciones-sin-codigo'],
+  },
   {
     slug: 'solucion-de-problemas',
     pages: ['archivo-rechazado', 'sin-datos', 'cuenta-y-acceso'],

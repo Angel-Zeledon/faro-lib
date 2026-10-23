@@ -29,6 +29,11 @@ export type DocBlock =
   | { t: 'note'; tone: 'info' | 'warn'; title?: string; text: string }
   /** A real screenshot from Frontend/public/shot-<key>(-en).png. */
   | { t: 'shot'; key: DocShot; alt: string; caption?: string }
+  /** A tutorial capture: Frontend/public/docs-img/<lang>/<src>.png, taken by
+   *  Frontend/scripts/docs-shots against the seeded demo tenant. `size` is the
+   *  file's pixel size, so a lazy image reserves its box. Each language page
+   *  names its own language's file. */
+  | { t: 'img'; src: string; size: [number, number]; alt: string; caption?: string }
   | { t: 'table'; head: string[]; rows: string[][] }
   | { t: 'code'; text: string }
   /** The four stock signals plus "no data", rendered with their real colours. */

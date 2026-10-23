@@ -8,9 +8,8 @@ import { Inline } from '@/components/docs/inline'
 // box and the text below it does not jump when it arrives. The es and en
 // captures of a screen share a size.
 const SHOT_SIZE: Partial<Record<DocShot, [number, number]>> = {
-  automatizacion: [3200, 1137],
-  scorecard: [3200, 649],
-  usuarios: [3200, 763],
+  // Every capture is 3200x2000 since the 2026-10-23 recapture
+  // (scripts/docs-shots/landing.mjs); a cropped one is listed here.
 }
 
 function shotSrc(key: DocShot, lang: Lang): string {
@@ -56,6 +55,14 @@ function Block({ b, lang }: { b: DocBlock; lang: Lang }) {
         </figure>
       )
     }
+    case 'img':
+      return (
+        <figure className="dc-shot">
+          <img src={`/docs-img/${lang}/${b.src}.png`} alt={b.alt} width={b.size[0]} height={b.size[1]}
+               loading="lazy" decoding="async" />
+          {b.caption && <figcaption><Inline text={b.caption} /></figcaption>}
+        </figure>
+      )
     case 'table':
       return (
         <div className="dc-table-wrap">

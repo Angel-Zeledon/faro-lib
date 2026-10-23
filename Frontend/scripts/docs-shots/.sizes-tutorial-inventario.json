@@ -1,0 +1,382 @@
+{
+  "es": {
+    "inventario-01-que-pedir": [
+      2880,
+      2000
+    ],
+    "inventario-02-descargar": [
+      2880,
+      2000
+    ],
+    "inventario-03-mas-acciones": [
+      2880,
+      2000
+    ],
+    "inventario-04-analisis-menu": [
+      2880,
+      2000
+    ],
+    "inventario-05-todos": [
+      2880,
+      2000
+    ],
+    "inventario-06-calculo": [
+      2880,
+      2000
+    ],
+    "inventario-07-editar": [
+      2880,
+      2000
+    ],
+    "inventario-08-actualizar-stock": [
+      2880,
+      2000
+    ],
+    "inventario-09-salida": [
+      2880,
+      2000
+    ],
+    "inventario-10-bodegas": [
+      2880,
+      2000
+    ],
+    "inventario-11-entidades": [
+      2396,
+      322
+    ],
+    "inventario-12-rutas": [
+      2396,
+      296
+    ],
+    "inventario-13-reparto": [
+      2396,
+      250
+    ],
+    "inventario-14-bodega": [
+      2880,
+      2000
+    ],
+    "inventario-15-transferencias": [
+      2880,
+      2000
+    ],
+    "inventario-16-dinero-parado": [
+      2880,
+      2000
+    ],
+    "inventario-17-costos-al-alza": [
+      2880,
+      2000
+    ],
+    "inventario-18-margen": [
+      2880,
+      2000
+    ],
+    "inventario-19-pronostico-dinero": [
+      2880,
+      2000
+    ],
+    "inventario-20-costo-ignorar": [
+      2880,
+      2000
+    ],
+    "inventario-21-demanda-comprometida": [
+      2880,
+      2000
+    ],
+    "inventario-22-eventos": [
+      2880,
+      2000
+    ],
+    "inventario-23-leyenda": [
+      2420,
+      392
+    ],
+    "configurar-inventario-01-pantalla": [
+      2880,
+      2000
+    ],
+    "configurar-inventario-02-guia": [
+      2308,
+      1922
+    ],
+    "configurar-inventario-03-mapeo": [
+      2308,
+      1838
+    ],
+    "configurar-inventario-04-empieza": [
+      2308,
+      342
+    ],
+    "configurar-inventario-05-reglas": [
+      2308,
+      1450
+    ],
+    "configurar-inventario-06-vista-previa": [
+      2308,
+      1450
+    ],
+    "configurar-inventario-07-nivel-servicio": [
+      2308,
+      736
+    ],
+    "conteo-fisico-02-contando": [
+      2880,
+      2000
+    ],
+    "conteo-fisico-03-revision": [
+      2880,
+      2000
+    ],
+    "conteo-fisico-04-aplicado": [
+      2880,
+      2000
+    ],
+    "conteo-fisico-01-inicio": [
+      2880,
+      2000
+    ],
+    "sincronizacion-10-nueva": [
+      2016,
+      316
+    ],
+    "sincronizacion-03-agregar-carpeta": [
+      2016,
+      1192
+    ],
+    "sincronizacion-04-carpeta": [
+      1948,
+      382
+    ],
+    "sincronizacion-02-existencias": [
+      2016,
+      490
+    ],
+    "sincronizacion-01-pantalla": [
+      2880,
+      3000
+    ],
+    "sincronizacion-05-confirmar": [
+      1948,
+      1756
+    ],
+    "sincronizacion-06-aplicado": [
+      2016,
+      702
+    ],
+    "sincronizacion-08-detalle": [
+      2016,
+      714
+    ],
+    "sincronizacion-09-historial": [
+      2880,
+      3000
+    ],
+    "sincronizacion-07-columnas-cambiaron": [
+      1948,
+      940
+    ],
+    "sincronizacion-11-desarrolladores": [
+      2016,
+      760
+    ],
+    "sincronizacion-12-limites": [
+      1948,
+      800
+    ],
+    "inventario-24-vacio": [
+      2880,
+      1800
+    ]
+  },
+  "en": {
+    "inventario-01-que-pedir": [
+      2880,
+      2000
+    ],
+    "inventario-02-descargar": [
+      2880,
+      2000
+    ],
+    "inventario-03-mas-acciones": [
+      2880,
+      2000
+    ],
+    "inventario-04-analisis-menu": [
+      2880,
+      2000
+    ],
+    "inventario-05-todos": [
+      2880,
+      2000
+    ],
+    "inventario-06-calculo": [
+      2880,
+      2000
+    ],
+    "inventario-07-editar": [
+      2880,
+      2000
+    ],
+    "inventario-08-actualizar-stock": [
+      2880,
+      2000
+    ],
+    "inventario-09-salida": [
+      2880,
+      2000
+    ],
+    "inventario-10-bodegas": [
+      2880,
+      2000
+    ],
+    "inventario-11-entidades": [
+      2396,
+      322
+    ],
+    "inventario-12-rutas": [
+      2396,
+      246
+    ],
+    "inventario-13-reparto": [
+      2396,
+      250
+    ],
+    "inventario-14-bodega": [
+      2880,
+      2000
+    ],
+    "inventario-15-transferencias": [
+      2880,
+      2000
+    ],
+    "inventario-16-dinero-parado": [
+      2880,
+      2000
+    ],
+    "inventario-17-costos-al-alza": [
+      2880,
+      2000
+    ],
+    "inventario-18-margen": [
+      2880,
+      2000
+    ],
+    "inventario-19-pronostico-dinero": [
+      2880,
+      2000
+    ],
+    "inventario-20-costo-ignorar": [
+      2880,
+      2000
+    ],
+    "inventario-21-demanda-comprometida": [
+      2880,
+      2000
+    ],
+    "inventario-22-eventos": [
+      2880,
+      2000
+    ],
+    "inventario-23-leyenda": [
+      2420,
+      392
+    ],
+    "configurar-inventario-01-pantalla": [
+      2880,
+      2000
+    ],
+    "configurar-inventario-02-guia": [
+      2308,
+      1924
+    ],
+    "configurar-inventario-03-mapeo": [
+      2308,
+      458
+    ],
+    "configurar-inventario-04-empieza": [
+      2308,
+      342
+    ],
+    "configurar-inventario-05-reglas": [
+      2308,
+      1450
+    ],
+    "configurar-inventario-06-vista-previa": [
+      2308,
+      1450
+    ],
+    "configurar-inventario-07-nivel-servicio": [
+      2308,
+      700
+    ],
+    "conteo-fisico-02-contando": [
+      2880,
+      2000
+    ],
+    "conteo-fisico-03-revision": [
+      2880,
+      2000
+    ],
+    "conteo-fisico-04-aplicado": [
+      2880,
+      2000
+    ],
+    "conteo-fisico-01-inicio": [
+      2880,
+      2000
+    ],
+    "sincronizacion-10-nueva": [
+      2016,
+      316
+    ],
+    "sincronizacion-03-agregar-carpeta": [
+      2016,
+      1088
+    ],
+    "sincronizacion-04-carpeta": [
+      1948,
+      382
+    ],
+    "sincronizacion-02-existencias": [
+      2016,
+      490
+    ],
+    "sincronizacion-01-pantalla": [
+      2880,
+      3000
+    ],
+    "sincronizacion-05-confirmar": [
+      1948,
+      1756
+    ],
+    "sincronizacion-06-aplicado": [
+      2016,
+      666
+    ],
+    "sincronizacion-11-desarrolladores": [
+      2016,
+      760
+    ],
+    "sincronizacion-12-limites": [
+      1948,
+      762
+    ],
+    "inventario-24-vacio": [
+      2880,
+      1800
+    ],
+    "sincronizacion-08-detalle": [
+      2016,
+      678
+    ],
+    "sincronizacion-09-historial": [
+      2880,
+      3000
+    ],
+    "sincronizacion-07-columnas-cambiaron": [
+      1948,
+      940
+    ]
+  }
+}
