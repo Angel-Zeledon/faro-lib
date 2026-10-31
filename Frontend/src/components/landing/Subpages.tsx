@@ -1,6 +1,6 @@
 'use client'
-// The four public subpages: /precios, /como-funciona, /preguntas-frecuentes
-// and /seguridad. Each is a deeper version of a home-page section, built from
+// The public subpages: /precios, /como-funciona, /preguntas-frecuentes,
+// /seguridad and /contacto. Each is a deeper version of a home-page section, built from
 // the same components (components/landing/sections), so the home page and its
 // subpage cannot say different things.
 //
@@ -84,11 +84,13 @@ function useCopy() {
   return { lang, L: LANDING[lang] }
 }
 
-function SubpageShell({ page, chrome, toc, children }: {
+function SubpageShell({ page, chrome, toc, related = true, children }: {
   page: PageKey
   chrome: ChromeProps
   toc?: [string, string][]
-  children: React.ReactNode
+  // Off on /contacto, where the closing band IS the page.
+  related?: boolean
+  children?: React.ReactNode
 }) {
   const { L } = useCopy()
   const copy = L.pages[page]
@@ -123,7 +125,7 @@ function SubpageShell({ page, chrome, toc, children }: {
 
         {children}
 
-        <RelatedPages current={page} L={L} />
+        {related && <RelatedPages current={page} L={L} />}
         <FinalSection />
       </main>
       <Footer {...chrome} />
@@ -247,4 +249,12 @@ export function SecurityPage() {
       />
     </SubpageShell>
   )
+}
+
+// ── /contacto ─────────────────────────────────────────────────────────────────
+// Its own page so "Contacto" in the menu behaves like every other item: it opens
+// a page. The body is the closing band every page already ends on (WhatsApp,
+// email, phone, sign-up and the trial), right under the heading.
+export function ContactPage() {
+  return <SubpageShell page="contact" chrome={{ onHome: false, localAnchors: ['contacto'] }} related={false} />
 }

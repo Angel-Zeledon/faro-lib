@@ -105,6 +105,9 @@ export function Nav(props: ChromeProps) {
  const pathname = usePathname()
  const L = LANDING[lang]
  const NAV_LINKS = L.nav.links.map(([href, label]) => [localizeHref(landingHref(href, props), lang), label] as const)
+ // The item for the section you are in stays lit below its own page too:
+ // /docs/compras/pedidos lights "Ayuda", /industrias/retail lights "Industrias".
+ const isCurrent = (href: string) => !!pathname && (pathname === href || pathname.startsWith(`${href}/`))
 
  // Below 900px the inline link row does not fit and is hidden. It used to be
  // hidden with nothing in its place, so a phone had no way to reach Precios,
@@ -145,7 +148,7 @@ export function Nav(props: ChromeProps) {
  </a>
  <div className="nav-links">
  {NAV_LINKS.map(([href, label]) => (
- <LandingLink key={href} href={href} className="nav-link" current={href === pathname}>{label}</LandingLink>
+ <LandingLink key={href} href={href} className="nav-link" current={isCurrent(href)}>{label}</LandingLink>
  ))}
  </div>
  <div className="nav-cta">
@@ -174,7 +177,7 @@ export function Nav(props: ChromeProps) {
  <div className="nav-sheet" onClick={() => setMenuOpen(false)}>
  <div className="nav-sheet-inner" onClick={e => e.stopPropagation()}>
  {NAV_LINKS.map(([href, label]) => (
- <LandingLink key={href} href={href} onClick={() => setMenuOpen(false)} current={href === pathname}>{label}</LandingLink>
+ <LandingLink key={href} href={href} onClick={() => setMenuOpen(false)} current={isCurrent(href)}>{label}</LandingLink>
  ))}
  <div className="nav-sheet-sep" />
  {/* On the narrowest phones the bar has no room for the language toggle,

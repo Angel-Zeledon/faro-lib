@@ -32,6 +32,7 @@ export const SUBPAGE_PATHS_EN: Record<SubpageKey, string> = {
   how: '/en/how-it-works',
   faq: '/en/faq',
   security: '/en/security',
+  contact: '/en/contact',
 }
 
 export const DEVELOPERS_PATH_EN = '/en/developers'

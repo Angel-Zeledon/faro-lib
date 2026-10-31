@@ -25,6 +25,7 @@ const SPANISH: MetadataRoute.Sitemap = [
   { lastModified: COPY_REVISED, url: `${SITE_URL}/precios`, changeFrequency: 'monthly', priority: 0.8 },
   { lastModified: COPY_REVISED, url: `${SITE_URL}/preguntas-frecuentes`, changeFrequency: 'monthly', priority: 0.7 },
   { lastModified: COPY_REVISED, url: `${SITE_URL}/seguridad`, changeFrequency: 'monthly', priority: 0.6 },
+  { lastModified: COPY_REVISED, url: `${SITE_URL}/contacto`, changeFrequency: 'monthly', priority: 0.6 },
   { lastModified: COPY_REVISED, url: `${SITE_URL}/desarrolladores`, changeFrequency: 'monthly', priority: 0.6 },
   { lastModified: COPY_REVISED, url: `${SITE_URL}/industrias`, changeFrequency: 'monthly', priority: 0.7 },
   { lastModified: COPY_REVISED, url: `${SITE_URL}/industrias/consumo-masivo`, changeFrequency: 'monthly', priority: 0.6 },

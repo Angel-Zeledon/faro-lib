@@ -163,8 +163,10 @@ section[id], #demo { scroll-margin-top: 88px; }
  padding: 8px 12px; border-radius: 8px; transition: color 160ms ease, background-color 160ms ease;
 }
 .nav-link:hover { color: var(--lp-text); background: var(--lp-accent-bg); }
-/* The page you are on, on the subpages. The home page has no current link. */
-.nav-link[aria-current="page"] { color: var(--lp-text); }
+/* The section you are in, on every page below it. The home page has none.
+   A tinted pill, not just a darker word: on a help page three levels down it
+   is the one mark that says where in the site you are. */
+.nav-link[aria-current="page"] { color: var(--lp-text); font-weight: 600; background: var(--lp-accent-bg); }
 .nav-cta { display: flex; align-items: center; gap: 14px; }
 .nav-tap { font-size: 13.5px; font-weight: 600; color: var(--lp-muted); text-decoration: none; transition: color 160ms ease; }
 .nav-tap:hover { color: var(--lp-text); }
@@ -501,6 +503,7 @@ section[id], #demo { scroll-margin-top: 88px; }
  font-size: 15px; font-weight: 500; color: var(--lp-body); text-decoration: none;
  border-bottom: 1px solid var(--lp-border);
  }
+ .nav-sheet-inner a[aria-current="page"] { color: var(--lp-text); font-weight: 700; box-shadow: inset 3px 0 0 var(--lp-accent); padding-left: 12px; }
  .nav-sheet-inner a:last-child { border-bottom: none; }
  .nav-sheet-sep { height: 12px; }
  .nav-sheet-lang { display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--lp-border); }

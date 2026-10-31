@@ -21,10 +21,10 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
     'tutorial-acceso-y-portales/crear-cuenta': {
       title: 'Crear tu cuenta',
       description:
-        'Cómo crear tu espacio de trabajo en StockAI campo por campo, qué pasa con el correo de verificación y qué hacer si el enlace no llega o venció.',
+        'Cómo crear tu espacio de trabajo en StockAI campo por campo, qué pasa con el correo de verificación, qué hacer si el enlace no llega o venció, y cómo probar StockAI sin registrarte.',
       blocks: [
-        { t: 'p', text: 'En [Crear una cuenta](app:/signup) abres un **espacio de trabajo** nuevo: una empresa en StockAI con su propio inventario, sus ventas y sus usuarios. Quien lo crea queda como **administrador** de esa empresa y empieza en el plan gratis, sin tarjeta (ver [Límites del plan](/docs/administracion/limites-del-plan)). No necesitas una cuenta previa: esta pantalla es pública.' },
-        { t: 'note', tone: 'info', title: '¿Te invitaron a una empresa que ya usa StockAI?', text: 'Entonces no crees una cuenta aquí: abre el enlace de la invitación que te llegó. Esta pantalla siempre crea una empresa nueva y vacía.' },
+        { t: 'p', text: 'En [Crear una cuenta](app:/signup) abres un **espacio de trabajo** nuevo: una empresa en StockAI con su propio inventario, sus ventas y sus usuarios. Quien lo crea queda como **administrador** de esa empresa y empieza en el plan gratis, sin tarjeta (ver [Límites del plan](/docs/administracion/limites-del-plan)). No necesitas una cuenta previa: esta pantalla es pública. Si antes solo quieres mirar, puedes [probar sin registrarte](#trial-account).' },
+        { t: 'note', tone: 'info', title: '¿Te invitaron a una empresa que ya usa StockAI?', text: 'Entonces no crees una cuenta aquí: abre el enlace del correo de invitación. Esta pantalla siempre crea una empresa nueva y vacía. Hasta que abras ese enlace tu usuario queda «Pendiente» y no puede iniciar sesión. Si no encuentras el correo (revisa también la carpeta de spam), pide al administrador que te lo reenvíe desde [Usuarios](/docs/tutorial-administracion/usuarios).' },
         img('es', 'crear-cuenta-01-formulario', 'Pantalla «Crea tu espacio de trabajo» con el formulario vacío a la izquierda y el panel de consejos a la derecha', 'El formulario de registro. A la derecha, el panel «Consejo para hoy» va mostrando consejos de uso; es solo informativo.'),
         { t: 'h2', id: 'screen', text: 'Lo que ves en la pantalla' },
         { t: 'dl', items: [
@@ -37,7 +37,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           ['Contraseña *', 'Obligatoria. El ojo la muestra u oculta. Debajo aparece un medidor con cuatro guías: «Al menos 8 caracteres», «Una mayúscula», «Un número» y «Un carácter especial».'],
           ['Acepto los Términos del servicio y la Política de privacidad', 'Casilla obligatoria, desmarcada siempre al abrir. Los dos enlaces abren cada documento.'],
           ['Crear espacio de trabajo', 'Crea la cuenta. Mientras trabaja dice «Creando espacio de trabajo…» y no acepta un segundo clic.'],
-          ['o continúa con · Continuar con Google', 'El acceso con Google aparece siempre, pero apagado con la etiqueta «Próximamente» mientras la instalación no lo active. Al tocarlo solo explica «Inicio de sesión con Google aún no está activo». El acceso con cuentas sociales viene apagado por defecto.'],
+          ['o continúa con · Continuar con Google', 'El acceso con Google aparece siempre, pero apagado con la etiqueta «Próximamente» mientras la instalación no lo active. Al tocarlo solo explica «Inicio de sesión con Google aún no está activo». **Continuar con Microsoft** y **Continuar con Apple** aparecen solo en las instalaciones que los activan. El acceso con cuentas sociales viene apagado por defecto: si no está activo, usa tu correo y contraseña.'],
           ['¿Ya tienes cuenta? Iniciar sesión', 'Te lleva a [Iniciar sesión](/docs/tutorial-acceso-y-portales/iniciar-sesion).'],
         ] },
         { t: 'note', tone: 'info', title: 'La regla real de la contraseña', text: 'El medidor es una guía para que elijas una contraseña fuerte, pero lo que el servidor exige es: **al menos 8 caracteres, con al menos una letra y un número** (y no más de 72 bytes). Una contraseña sin mayúscula ni símbolo se acepta aunque el medidor no se llene.' },
@@ -76,9 +76,21 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
         { t: 'h3', id: 'verify-expired', text: 'Si el enlace venció o no sirve' },
         { t: 'p', text: 'Un enlace vencido, cortado o sin token muestra **«No pudimos verificar tu correo»**. La misma pantalla trae la salida: escribe tu correo en **«¿Se venció el enlace? Escribe tu correo y te mandamos uno nuevo.»** y pulsa **«Reenviar correo»**. La respuesta es siempre la misma, exista o no la cuenta («Si la cuenta existe y falta verificarla, te acabamos de enviar el enlace…»), para que nadie pueda averiguar qué correos están registrados. Puedes pedir hasta 3 reenvíos cada 15 minutos. **«Volver a crear cuenta»** regresa al formulario.' },
         img('es', 'crear-cuenta-07-enlace-vencido', 'Pantalla «No pudimos verificar tu correo» con el campo para pedir un enlace nuevo', 'Un enlace que no sirve: pide uno nuevo desde la misma pantalla.'),
-        { t: 'note', tone: 'warn', title: 'Sin verificar puedes entrar, pero no hacia afuera', text: 'Una cuenta sin verificar sí puede iniciar sesión y usar StockAI. Lo que queda cerrado hasta verificar son las acciones que salen de tu empresa: invitar usuarios, enviar órdenes a proveedores y las notificaciones. Si al iniciar sesión te avisan que falta verificar, el mismo aviso trae el botón **«Reenviar correo»**.' },
+        { t: 'note', tone: 'warn', title: 'Sin verificar puedes entrar, pero no hacia afuera', text: 'Una cuenta sin verificar sí puede iniciar sesión y usar StockAI: subir ventas, entrenar, ver el semáforo y guardar órdenes funcionan igual. Lo que queda cerrado hasta verificar son las acciones que salen de tu empresa: invitar usuarios y reenviarles la invitación, enviar órdenes a proveedores por correo o WhatsApp, y las notificaciones. Mientras no verifiques, una franja ámbar arriba de cada pantalla te lo recuerda y trae el botón **«Reenviar correo»**; si la cierras con la ✕, vuelve la próxima vez que abras StockAI. Si al iniciar sesión te avisan que falta verificar, el mismo aviso trae ese botón.' },
+        { t: 'h2', id: 'forgot-password', text: 'Si olvidaste tu contraseña' },
+        { t: 'p', text: 'En [Iniciar sesión](app:/login) pulsa **«¿Olvidaste tu contraseña?»**. Te llega al correo un código de 6 dígitos que vence en 15 minutos y deja de servir tras 5 intentos fallidos; con él defines una contraseña nueva. Por seguridad, la pantalla no te dice si ese correo tiene cuenta. El paso a paso está en [Recuperar tu contraseña](/docs/tutorial-acceso-y-portales/recuperar-contrasena).' },
+        { t: 'h2', id: 'trial-account', text: 'Probar sin registrarte' },
+        { t: 'p', text: 'Si antes de crear tu empresa solo quieres mirar, en la página principal pulsa **«Probar sin registrarme»**. StockAI crea al instante una cuenta de prueba con un usuario y una contraseña generados para ti, sin correo ni tarjeta. Al entrar carga un historial de ventas de ejemplo y lo analiza: en un par de minutos ves qué pedir y cuánto.' },
+        { t: 'ul', items: [
+          'Dura **24 horas**. Al vencer, la cuenta y todo lo que hiciste en ella se borran.',
+          'El usuario y la contraseña no se pueden recuperar: cópialos y marca **«Ya los guardé»** antes de pulsar **«Entrar a la demo»**.',
+          'Tiene topes pequeños (por ejemplo, 30 productos) y no envía correos ni WhatsApp a nadie.',
+          'Desde una misma conexión puedes crear hasta 3 por día.',
+          'No se convierte sola en una cuenta normal: para quedarte, crea tu cuenta en esta pantalla o pulsa **«Escríbenos»** en la franja «Cuenta de prueba».',
+        ] },
+        { t: 'p', text: 'Todo el detalle en [Probar sin registrarte](/docs/tutorial-acceso-y-portales/probar-sin-registrarte).' },
         { t: 'h2', id: 'next', text: 'Después' },
-        { t: 'p', text: 'Inicia sesión ([Iniciar sesión](/docs/tutorial-acceso-y-portales/iniciar-sesion)) y sigue con [Subir tus ventas](/docs/primeros-pasos/subir-tus-ventas). Para sumar compañeros, ve a [Usuarios](/docs/tutorial-administracion/usuarios). ¿Solo quieres mirar antes? Usa [Probar sin registrarte](/docs/tutorial-acceso-y-portales/probar-sin-registrarte).' },
+        { t: 'p', text: 'Inicia sesión ([Iniciar sesión](/docs/tutorial-acceso-y-portales/iniciar-sesion)) y sigue con [Subir tus ventas](/docs/primeros-pasos/subir-tus-ventas). Para sumar compañeros, ve a [Usuarios](/docs/tutorial-administracion/usuarios).' },
       ],
     },
 
@@ -397,10 +409,10 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
     'tutorial-acceso-y-portales/crear-cuenta': {
       title: 'Create your account',
       description:
-        'How to create your StockAI workspace field by field, what happens with the verification email and what to do if the link does not arrive or has expired.',
+        'How to create your StockAI workspace field by field, what happens with the verification email, what to do if the link does not arrive or has expired, and how to try StockAI without signing up.',
       blocks: [
-        { t: 'p', text: 'At [Create an account](app:/signup) you open a new **workspace**: a company in StockAI with its own inventory, sales and users. Whoever creates it becomes that company\'s **admin** and starts on the free plan, no card needed (see [Plan limits](/docs/administracion/limites-del-plan)). You do not need an account first: this screen is public.' },
-        { t: 'note', tone: 'info', title: 'Were you invited to a company that already uses StockAI?', text: 'Then do not create an account here: open the invitation link you received. This screen always creates a new, empty company.' },
+        { t: 'p', text: 'At [Create an account](app:/signup) you open a new **workspace**: a company in StockAI with its own inventory, sales and users. Whoever creates it becomes that company\'s **admin** and starts on the free plan, no card needed (see [Plan limits](/docs/administracion/limites-del-plan)). You do not need an account first: this screen is public. If you only want to look first, you can [try it without signing up](#trial-account).' },
+        { t: 'note', tone: 'info', title: 'Were you invited to a company that already uses StockAI?', text: 'Then do not create an account here: open the link in the invitation email. This screen always creates a new, empty company. Until you open that link your user stays «Pending» and cannot sign in. If you cannot find the email (check your spam folder too), ask the admin to resend it from [Users](/docs/tutorial-administracion/usuarios).' },
         img('en', 'crear-cuenta-01-formulario', 'The «Create your workspace» screen with the empty form on the left and the tips panel on the right', 'The sign-up form. On the right, the «Tip for today» panel cycles through usage tips; it is for information only.'),
         { t: 'h2', id: 'screen', text: 'What is on the screen' },
         { t: 'dl', items: [
@@ -413,7 +425,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           ['Password *', 'Required. The eye shows or hides it. Below it a meter shows four guides: «At least 8 characters», «Uppercase letter», «Number» and «Special character».'],
           ['I accept the Terms of Service and the Privacy Policy', 'Required box, always unticked when the page opens. Each link opens its document.'],
           ['Create workspace', 'Creates the account. While it works it reads «Creating workspace…» and ignores a second click.'],
-          ['or continue with · Continue with Google', 'Google sign-in always appears, but switched off with a «Coming soon» tag until the installation enables it. Pressing it only explains «Sign-in with Google is not active yet». Social sign-in is off by default.'],
+          ['or continue with · Continue with Google', 'Google sign-in always appears, but switched off with a «Coming soon» tag until the installation enables it. Pressing it only explains «Sign-in with Google is not active yet». **Continue with Microsoft** and **Continue with Apple** appear only on installations that enable them. Social sign-in is off by default: if it is not active, use your email and password.'],
           ['Already have an account? Sign in', 'Takes you to [Sign in](/docs/tutorial-acceso-y-portales/iniciar-sesion).'],
         ] },
         { t: 'note', tone: 'info', title: 'The actual password rule', text: 'The meter guides you towards a strong password, but what the server requires is: **at least 8 characters, with at least one letter and one digit** (and no more than 72 bytes). A password without an uppercase letter or a symbol is accepted even if the meter is not full.' },
@@ -452,9 +464,21 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
         { t: 'h3', id: 'verify-expired', text: 'If the link expired or does not work' },
         { t: 'p', text: 'An expired, truncated or token-less link shows **«We could not verify your email»**. The same screen carries the way out: type your email under **«Link expired? Enter your email and we will send a new one.»** and press **«Resend email»**. The answer is always the same whether or not the account exists («If the account exists and still needs verifying, we just sent the link…»), so nobody can find out which emails are registered. You can ask for up to 3 resends every 15 minutes. **«Back to signup»** returns to the form.' },
         img('en', 'crear-cuenta-07-enlace-vencido', 'The «We could not verify your email» screen with the box to ask for a new link', 'A link that does not work: ask for a new one from the same screen.'),
-        { t: 'note', tone: 'warn', title: 'Unverified, you can sign in but not reach outside', text: 'An unverified account can sign in and use StockAI. What stays closed until you verify are the actions that leave your company: inviting users, sending orders to suppliers and notifications. If the sign-in screen tells you verification is missing, the same notice carries a **«Resend email»** button.' },
+        { t: 'note', tone: 'warn', title: 'Unverified, you can sign in but not reach outside', text: 'An unverified account can sign in and use StockAI: uploading sales, training, reading the stock signal and saving orders all work the same. What stays closed until you verify are the actions that leave your company: inviting users and resending their invitation, sending orders to suppliers by email or WhatsApp, and notifications. Until you verify, an amber strip at the top of every screen reminds you and carries a **«Resend email»** button; if you close it with the ✕, it comes back the next time you open StockAI. If the sign-in screen tells you verification is missing, the same notice carries that button.' },
+        { t: 'h2', id: 'forgot-password', text: 'If you forgot your password' },
+        { t: 'p', text: 'On [Sign in](app:/login) press **«Forgot password?»**. A 6-digit code reaches your email; it expires in 15 minutes and stops working after 5 wrong tries, and with it you set a new password. For security, the screen does not tell you whether that email has an account. The step by step is in [Recover your password](/docs/tutorial-acceso-y-portales/recuperar-contrasena).' },
+        { t: 'h2', id: 'trial-account', text: 'Try without signing up' },
+        { t: 'p', text: 'If you only want to look before creating your company, press **«Try it without signing up»** on the home page. StockAI instantly creates a trial account with a username and password generated for you, with no email and no card. On entering it loads a sample sales history and analyses it: within a couple of minutes you see what to order and how much.' },
+        { t: 'ul', items: [
+          'It lasts **24 hours**. When it ends, the account and everything you did in it are erased.',
+          'The username and password cannot be recovered: copy them and tick **«I saved them»** before pressing **«Enter the demo»**.',
+          'It has small ceilings (30 products, for example) and sends no email or WhatsApp to anyone.',
+          'From one connection you can create up to 3 a day.',
+          'It does not turn into a regular account by itself: to stay, create your account on this screen or press **«Write to us»** in the «Trial account» strip.',
+        ] },
+        { t: 'p', text: 'Full detail in [Try without signing up](/docs/tutorial-acceso-y-portales/probar-sin-registrarte).' },
         { t: 'h2', id: 'next', text: 'Next' },
-        { t: 'p', text: 'Sign in ([Sign in](/docs/tutorial-acceso-y-portales/iniciar-sesion)) and continue with [Upload your sales](/docs/primeros-pasos/subir-tus-ventas). To add teammates, go to [Users](/docs/tutorial-administracion/usuarios). Just want to look first? Use [Try without signing up](/docs/tutorial-acceso-y-portales/probar-sin-registrarte).' },
+        { t: 'p', text: 'Sign in ([Sign in](/docs/tutorial-acceso-y-portales/iniciar-sesion)) and continue with [Upload your sales](/docs/primeros-pasos/subir-tus-ventas). To add teammates, go to [Users](/docs/tutorial-administracion/usuarios).' },
       ],
     },
 

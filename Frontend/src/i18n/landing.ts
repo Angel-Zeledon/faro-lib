@@ -234,6 +234,7 @@ export interface LandingCopy {
     // `ruleDesc` replaces the last trust item's text on /seguridad, where the
     // rule is not on "this page" but one link away.
     security: Subpage & { trialTitle: string; trialDesc: string; ruleDesc: string }
+    contact: Subpage
   }
 }
 
@@ -266,12 +267,11 @@ const es: LandingCopy = {
   nav: {
     links: [
       ['/como-funciona', 'Cómo funciona'],
-      ['#motor', 'Los modelos'],
       ['/industrias', 'Industrias'],
       ['/precios', 'Precio'],
       ['/desarrolladores', 'API'],
       ['/docs', 'Ayuda'],
-      ['#contacto', 'Contacto'],
+      ['/contacto', 'Contacto'],
     ],
     signIn: 'Iniciar sesión',
     signUp: 'Crear cuenta',
@@ -280,8 +280,8 @@ const es: LandingCopy = {
   },
   heroPills: ['Distribución', 'Retail', 'Manufactura', 'Mayoristas', 'E-commerce'],
   footerLinks: {
-    product: [['/como-funciona', 'Cómo funciona'], ['/como-se-calcula', 'Cómo se calcula'], ['#motor', 'Los modelos'], ['#funciones', 'Funciones'], ['/industrias', 'Industrias'], ['/stockai-vs-excel', 'StockAI vs. Excel'], ['/integraciones', 'Integraciones'], ['/precios', 'Precio'], ['/desarrolladores', 'API para desarrolladores'], ['/novedades', 'Novedades'], ['/que-es-stockai', 'Qué es StockAI'], ['/pronostico-de-demanda-para-compras', 'Pronóstico de demanda'], ['/docs', 'Centro de ayuda']],
-    company: [['#problema', 'El problema'], ['#nosotros', 'Nosotros'], ['/seguridad', 'Seguridad'], ['/preguntas-frecuentes', 'Preguntas frecuentes'], ['#contacto', 'Contacto']],
+    product: [['/como-funciona', 'Cómo funciona'], ['/como-se-calcula', 'Cómo se calcula'], ['/industrias', 'Industrias'], ['/integraciones', 'Integraciones'], ['/stockai-vs-excel', 'StockAI vs. Excel'], ['/precios', 'Precio'], ['/novedades', 'Novedades']],
+    company: [['#nosotros', 'Nosotros'], ['/seguridad', 'Seguridad'], ['/preguntas-frecuentes', 'Preguntas frecuentes'], ['/contacto', 'Contacto']],
   },
   hero: {
     eyebrow: 'Predicción de ventas con inteligencia artificial, producto por producto',
@@ -912,6 +912,11 @@ const es: LandingCopy = {
       trialDesc: 'Si pruebas sin registrarte, la cuenta temporal trae datos de ejemplo, dura 24 horas y después se borra.',
       ruleDesc: 'La regla que pone un producto en rojo está publicada en «Cómo funciona», y la puedes hacer a mano para comprobar que da lo mismo.',
     },
+    contact: {
+      label: 'Contacto',
+      title: 'Hablemos de tus compras.',
+      intro: 'Escríbenos por WhatsApp o por correo y te responde una persona del equipo, no un bot. Si prefieres ver StockAI antes de hablar, crea tu cuenta o pruébalo sin registrarte.',
+    },
   },
 }
 
@@ -919,12 +924,11 @@ const en: LandingCopy = {
   nav: {
     links: [
       ['/como-funciona', 'How it works'],
-      ['#motor', 'The models'],
       ['/industrias', 'Industries'],
       ['/precios', 'Pricing'],
       ['/desarrolladores', 'API'],
       ['/docs', 'Help'],
-      ['#contacto', 'Contact'],
+      ['/contacto', 'Contact'],
     ],
     signIn: 'Sign in',
     signUp: 'Create account',
@@ -933,8 +937,8 @@ const en: LandingCopy = {
   },
   heroPills: ['Distribution', 'Retail', 'Manufacturing', 'Wholesale', 'E-commerce'],
   footerLinks: {
-    product: [['/como-funciona', 'How it works'], ['/como-se-calcula', 'How it is calculated'], ['#motor', 'The models'], ['#funciones', 'Features'], ['/industrias', 'Industries'], ['/stockai-vs-excel', 'StockAI vs. Excel'], ['/integraciones', 'Integrations'], ['/precios', 'Pricing'], ['/desarrolladores', 'Developer API'], ['/novedades', 'What’s new'], ['/que-es-stockai', 'What is StockAI'], ['/pronostico-de-demanda-para-compras', 'Demand forecasting'], ['/docs', 'Help center']],
-    company: [['#problema', 'The problem'], ['#nosotros', 'About us'], ['/seguridad', 'Security'], ['/preguntas-frecuentes', 'FAQ'], ['#contacto', 'Contact']],
+    product: [['/como-funciona', 'How it works'], ['/como-se-calcula', 'How it is calculated'], ['/industrias', 'Industries'], ['/integraciones', 'Integrations'], ['/stockai-vs-excel', 'StockAI vs. Excel'], ['/precios', 'Pricing'], ['/novedades', 'What’s new']],
+    company: [['#nosotros', 'About us'], ['/seguridad', 'Security'], ['/preguntas-frecuentes', 'FAQ'], ['/contacto', 'Contact']],
   },
   hero: {
     eyebrow: 'AI sales forecasting, product by product',
@@ -1511,6 +1515,11 @@ const en: LandingCopy = {
       trialTitle: 'The trial account erases itself',
       trialDesc: 'If you try it without signing up, the temporary account comes with sample data, lasts 24 hours and is then erased.',
       ruleDesc: 'The rule that puts a product in the red is published under “How it works”, and you can do it by hand to check it gives the same answer.',
+    },
+    contact: {
+      label: 'Contact',
+      title: 'Talk to us about your purchasing.',
+      intro: 'Write to us on WhatsApp or by email and a person on the team answers, not a bot. If you would rather see StockAI before talking, create your account or try it without signing up.',
     },
   },
 }

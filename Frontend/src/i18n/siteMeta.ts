@@ -63,6 +63,12 @@ const es: SiteMetaCopy = {
         'Cada empresa ve solo sus datos, permisos por rol, credenciales cifradas y borrado completo si te vas. ' +
         'Así cuida StockAI tus ventas y tu inventario.',
     },
+    contact: {
+      title: 'Contacto StockAI: WhatsApp, correo y teléfono',
+      description:
+        'Habla con el equipo de StockAI por WhatsApp, correo o teléfono, crea tu cuenta o prueba la aplicación ' +
+        'sin registrarte, con datos de ejemplo.',
+    },
   },
   developers: {
     title: 'StockAI API para desarrolladores: documentación y ejemplos',
@@ -119,6 +125,12 @@ const en: SiteMetaCopy = {
       description:
         'Each company sees only its own data, role-based permissions, encrypted credentials and full deletion ' +
         'if you leave. This is how StockAI looks after your sales and your inventory.',
+    },
+    contact: {
+      title: 'Contact StockAI: WhatsApp, email and phone',
+      description:
+        'Talk to the StockAI team on WhatsApp, by email or by phone, create your account or try the app ' +
+        'without signing up, with sample data.',
     },
   },
   developers: {

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 /** @type {import('next').NextConfig} */
 // Defaults to the port CLAUDE.md tells you to start the backend on. It used to
 // say 8000, so a fresh clone followed the documented command and got a proxy
@@ -98,7 +100,12 @@ const nextConfig = {
       ['/config',                       '/mi-cuenta'],
       ['/settings',                     '/automatizacion'],
     ]
-    return MOVED.map(([source, destination]) => ({
+    // Help-center pages that moved when the two parallel structures were
+    // merged into one (2026-10-28): every old /docs and /en/docs URL lands on
+    // the page that now explains that screen. Generated with the move, read
+    // here as data so the list cannot drift from it.
+    const DOCS_MOVED = JSON.parse(readFileSync(new URL('./src/i18n/docs/moved.json', import.meta.url), 'utf8'))
+    return [...MOVED, ...DOCS_MOVED].map(([source, destination]) => ({
       source, destination, permanent: true,
     }))
   },
