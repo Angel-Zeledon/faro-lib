@@ -40,10 +40,10 @@ const es: SiteMetaCopy = {
   },
   subpages: {
     pricing: {
-      title: 'StockAI precio: código fuente por $14.999 USD, pago único',
+      title: 'Precios de StockAI: Gratis, Pro ($59) y Max ($199) al mes',
       description:
-        'StockAI se vende solo como código fuente: $14.999 USD en un pago único, para instalarlo en tu propia ' +
-        'infraestructura. Incluye todas las funciones del producto, con API, servidor MCP y bot de WhatsApp.',
+        'StockAI tiene un plan Gratis para siempre, Pro a $59 y Max a $199 al mes, y un plan Corporativo cotizado. ' +
+        'El mismo motor de pronóstico en todos; la API, el servidor MCP y el bot de WhatsApp desde Pro.',
     },
     how: {
       title: 'StockAI: cómo funciona, de tus ventas al pronóstico y a la compra',
@@ -103,10 +103,10 @@ const en: SiteMetaCopy = {
   },
   subpages: {
     pricing: {
-      title: 'StockAI pricing: source code for $14,999 USD, one-time payment',
+      title: 'StockAI pricing: Free, Pro ($59) and Max ($199) a month',
       description:
-        'StockAI is sold only as source code: $14,999 USD in a single payment, to install on your own ' +
-        'infrastructure. It includes every feature of the product, with the API, MCP server and WhatsApp bot.',
+        'StockAI has a Free plan forever, Pro at $59 and Max at $199 a month, and a quoted Corporate plan. ' +
+        'The same forecasting engine on all of them; the API, MCP server and WhatsApp bot from Pro up.',
     },
     how: {
       title: 'How StockAI works: from your sales to the forecast and the order',

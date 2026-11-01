@@ -148,16 +148,16 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
     limits: {
       title: 'Límites',
       perMinute: n => `${n} llamadas por minuto por clave.`,
-      noApi: 'La API, el servidor MCP y el bot de WhatsApp vienen incluidos con el código fuente.',
+      noApi: 'La API, el servidor MCP y el bot de WhatsApp vienen con los planes Pro, Max y Corporativo; el plan Gratis no los incluye.',
       over: 'Al pasarte recibes 429 con la cabecera Retry-After (segundos). El mismo 429 sirve para el límite por minuto y para el tope diario, y su cuerpo no trae error_code.',
       noHeaders: 'No hay cabeceras X-RateLimit-*: la única señal es el 429 con Retry-After. Cuenta tus llamadas o espera el 429.',
     },
     billing: {
       title: 'Medición y compra',
       body:
-        'La API viene incluida con el código fuente. Contamos cada llamada con una API key que llegó a un endpoint, por día (UTC) y por clave; las rechazadas (clave inválida, sin permiso o por encima del límite) no cuentan. Un administrador ve el consumo del mes en la app, en la pantalla API.',
-      pricingLink: 'Ver la oferta del código fuente',
-      contact: email => `Para hablar de la compra del código fuente, escríbenos a ${email}.`,
+        'La API viene con los planes Pro (2.000 llamadas al día por clave), Max (20.000) y Corporativo (sin tope diario). Contamos cada llamada con una API key que llegó a un endpoint, por día (UTC) y por clave; las rechazadas (clave inválida, sin permiso o por encima del límite) no cuentan. Un administrador ve el consumo del mes en la app, en la pantalla API.',
+      pricingLink: 'Ver los planes y precios',
+      contact: email => `Para el plan corporativo o la compra del código fuente, escríbenos a ${email}.`,
     },
     errors: {
       title: 'Errores',
@@ -358,16 +358,16 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
     limits: {
       title: 'Limits',
       perMinute: n => `${n} calls per minute per key.`,
-      noApi: 'The API, the MCP server and the WhatsApp bot ship with the source code.',
+      noApi: 'The API, the MCP server and the WhatsApp bot come with the Pro, Max and Corporate plans; the Free plan does not include them.',
       over: 'Over the limit you get 429 with a Retry-After header (seconds). The same 429 serves the per-minute limit and the daily cap, and its body has no error_code.',
       noHeaders: 'There are no X-RateLimit-* headers: the only signal is the 429 with Retry-After. Count your own calls or wait for the 429.',
     },
     billing: {
       title: 'Metering and purchase',
       body:
-        'The API ships with the source code. We count every API-key call that reached an endpoint, by day (UTC) and by key; refused calls (invalid key, no permission or over the limit) do not count. An administrator sees the month\'s usage in the app, on the API screen.',
-      pricingLink: 'See the source code offer',
-      contact: email => `To talk about buying the source code, write to us at ${email}.`,
+        'The API comes with the Pro (2,000 calls a day per key), Max (20,000) and Corporate (no daily cap) plans. We count every API-key call that reached an endpoint, by day (UTC) and by key; refused calls (invalid key, no permission or over the limit) do not count. An administrator sees the month\'s usage in the app, on the API screen.',
+      pricingLink: 'See plans and pricing',
+      contact: email => `For the corporate plan or to buy the source code, write to us at ${email}.`,
     },
     errors: {
       title: 'Errors',

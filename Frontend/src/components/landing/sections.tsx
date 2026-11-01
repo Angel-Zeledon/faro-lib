@@ -164,6 +164,8 @@ export function PricingSection({ part = 'all' }: { calcHref?: string; showCorpor
  const S = L.source
  const anyOnline = online.pro || online.max
  const n = (v: number) => formatCount(v, lang)
+ // 'Desde {price}' / 'From {price}' -> 'Desde' / 'From'.
+ const fromWord = P.from.replace('{price}', '').trim()
 
  // One cell of the comparison table, or one fact on a card.
  const cell = (plan: PlanDef, row: keyof typeof P.rows): { text: string; no: boolean } => {
@@ -242,8 +244,10 @@ export function PricingSection({ part = 'all' }: { calcHref?: string; showCorpor
     <section key={plan.key} aria-label={copy.label}
      className={`lp-card price-card${highlight ? ' is-paid' : ''}`}>
      <div className="plan-name">{copy.label}</div>
+     {/* "From" sits above the amount so the four prices share one line. */}
+     <div className="plan-pre">{plan.from ? fromWord : ' '}</div>
      <div className="price-amount">
-      {plan.from ? P.from.replace('{price}', formatUsd(plan.monthly, lang)) : formatUsd(plan.monthly, lang)}
+      {formatUsd(plan.monthly, lang)}
       {plan.monthly > 0 && <span className="price-per"> {P.perMonth}</span>}
      </div>
      <p className="plan-sub">{plan.annualContract ? P.annual : plan.monthly === 0 ? P.forever : ' '}</p>

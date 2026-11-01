@@ -54,7 +54,7 @@ const ENTITLEMENTS_CALL = `curl https://app.stockai.es/api/v1/entitlements \\
   -H "Authorization: Bearer $STOCKAI_KEY"
 
 # "data": {
-#   "tier": "paid",
+#   "tier": "pro",
 #   "limits":   { "max_api_keys": 3, "max_api_calls_per_day": 2000, ... },
 #   "features": { "api": true, "mcp": true, "whatsapp_bot": true },
 #   "usage":    { "max_api_keys": 1, ... }
@@ -626,7 +626,8 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         { t: 'p', text: 'La API y el servidor MCP son funciones de pago. Lo que decide si tu cuenta los tiene es su plan:' },
         { t: 'table', head: ['Plan', 'API y MCP', 'Llaves', 'Llamadas por día y por llave'], rows: [
           ['Gratis', 'No', '0', '0'],
-          ['Completo (`paid`)', 'Sí', '3', '2.000'],
+          ['Pro (`pro`)', 'Sí', '3', '2.000'],
+          ['Max (`max`)', 'Sí', '10', '20.000'],
           ['Corporativo', 'Sí', 'Sin límite', 'Sin límite'],
           ['Prueba de 24 h y sandbox (`demo`)', 'Sí', '1', '200'],
         ] },
@@ -713,7 +714,7 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
           'Espera a que «Último uso» de la llave vieja deje de moverse y la nueva muestre la fecha de hoy.',
           'Revoca la vieja con «Revocar».',
         ] },
-        { t: 'p', text: 'Ten en cuenta el tope de llaves de tu plan (3 en el plan Completo): para rotar necesitas un lugar libre durante unos minutos.' },
+        { t: 'p', text: 'Ten en cuenta el tope de llaves de tu plan (3 en Pro, 10 en Max): para rotar necesitas un lugar libre durante unos minutos.' },
         { t: 'h2', id: 'revoke', text: 'Revocar' },
         { t: 'p', text: 'Revocar es inmediato e irreversible: la siguiente llamada con esa llave recibe `401 api_key_invalid`, igual que una llave que nunca existió (a propósito: no se revela si existió). Las llamadas que hizo antes siguen contando en el consumo del mes.' },
         { t: 'code', text: ERR_INVALID },
@@ -735,7 +736,8 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         { t: 'h2', id: 'limits', text: 'Los topes' },
         { t: 'table', head: ['Plan', 'Por minuto y por llave', 'Por día y por llave', 'Llaves'], rows: [
           ['Gratis', '—', '0 (sin API)', '0'],
-          ['Completo', '120', '2.000', '3'],
+          ['Pro', '120', '2.000', '3'],
+          ['Max', '120', '20.000', '10'],
           ['Corporativo', '120', 'Sin tope', 'Sin tope'],
           ['Prueba y sandbox', '120', '200', '1'],
         ] },
@@ -1377,7 +1379,8 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         { t: 'p', text: 'The API and the MCP server are paid features. Your account\'s plan decides whether it has them:' },
         { t: 'table', head: ['Plan', 'API and MCP', 'Keys', 'Calls per day per key'], rows: [
           ['Free', 'No', '0', '0'],
-          ['Full (`paid`)', 'Yes', '3', '2,000'],
+          ['Pro (`pro`)', 'Yes', '3', '2,000'],
+          ['Max (`max`)', 'Yes', '10', '20,000'],
           ['Corporate', 'Yes', 'Unlimited', 'Unlimited'],
           ['24-hour trial and sandbox (`demo`)', 'Yes', '1', '200'],
         ] },
@@ -1464,7 +1467,7 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
           'Wait until the old key\'s "Last used" stops moving and the new one shows today\'s date.',
           'Revoke the old one with "Revoke".',
         ] },
-        { t: 'p', text: 'Mind your plan\'s key ceiling (3 on the Full plan): rotating needs a free slot for a few minutes.' },
+        { t: 'p', text: 'Mind your plan\'s key ceiling (3 on Pro, 10 on Max): rotating needs a free slot for a few minutes.' },
         { t: 'h2', id: 'revoke', text: 'Revoking' },
         { t: 'p', text: 'Revoking is immediate and irreversible: the next call with that key gets `401 api_key_invalid`, exactly like a key that never existed (on purpose: whether it existed is not disclosed). The calls it made before still count in the month\'s usage.' },
         { t: 'code', text: ERR_INVALID },
@@ -1486,7 +1489,8 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         { t: 'h2', id: 'limits', text: 'The ceilings' },
         { t: 'table', head: ['Plan', 'Per minute per key', 'Per day per key', 'Keys'], rows: [
           ['Free', '—', '0 (no API)', '0'],
-          ['Full', '120', '2,000', '3'],
+          ['Pro', '120', '2,000', '3'],
+          ['Max', '120', '20,000', '10'],
           ['Corporate', '120', 'No ceiling', 'No ceiling'],
           ['Trial and sandbox', '120', '200', '1'],
         ] },

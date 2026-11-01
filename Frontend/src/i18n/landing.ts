@@ -672,7 +672,7 @@ const es: LandingCopy = {
     trialTitle: 'Mira antes de dar tu correo',
     trialDesc: 'Una cuenta de prueba al instante, con datos de ejemplo. Dura 24 horas y después se borra.',
     talkTitle: 'Habla con nosotros',
-    talkDesc: 'Si quieres comprar el código fuente, o verlo con tus datos y acompañado. Respondemos en menos de 24 horas.',
+    talkDesc: 'Para el plan corporativo, el código fuente, o para verlo con tus datos y acompañado. Respondemos en menos de 24 horas.',
     reach: 'Ventas y contacto: {email}. Teléfono: {phone}.',
     madeIn: 'Predicción de ventas hecha en Costa Rica, para las empresas de Latinoamérica.',
   },
@@ -763,7 +763,7 @@ const es: LandingCopy = {
       // forecast_summary; read-only since the shared assistant core (backend/assistant/).
       { q: '¿Puedo usar StockAI desde WhatsApp?', a: 'Sí, para lo del día a día. Cada persona vincula y verifica su número, y desde ahí puede preguntar qué productos están en rojo, qué pedidos siguen pendientes y cómo viene el pronóstico, con las cifras de su propia cuenta. El asistente solo consulta: para aprobar o recibir una orden te indica la pantalla de la aplicación donde se hace. El resumen diario de productos en riesgo y las órdenes a proveedores también salen por WhatsApp.' },
       { q: '¿StockAI reemplaza a mi ERP?', a: 'No, lo complementa. Tu ERP registra lo que pasó: ventas, existencias, compras. StockAI lee esa historia, la exportes en un archivo o la traiga directo de tu base de datos, pronostica cuánto vas a vender y te dice qué comprar, cuánto y a quién. Sigues facturando y contabilizando donde siempre.' },
-      { q: '¿Cómo compro StockAI?', a: 'StockAI se vende solo como código fuente: $14.999 USD, en un pago único. Lo instalas en tu propia infraestructura. Escríbenos por WhatsApp o por correo y cerramos la compra y los detalles de la entrega contigo.' },
+      { q: '¿Cómo compro StockAI?', a: 'Creas tu cuenta gratis y, cuando la necesites más grande, pasas a Pro ($59 al mes) o a Max ($199 al mes) desde la misma cuenta, sin migrar datos. Para empresas que compran con meses de anticipación está el plan Corporativo, desde $890 al mes con contrato anual y cotizado. Si prefieres instalarlo en tus servidores, también vendemos el código fuente por $14.999 USD en un pago único.' },
       { q: '¿En qué formato debo tener mis datos de ventas?', a: 'StockAI acepta archivos Excel (.xlsx) y CSV. El archivo debe tener al menos una columna de fecha, una columna de identificador del producto (SKU o nombre) y una columna de cantidad vendida. El sistema detecta automáticamente qué columna es cuál.' },
       { q: '¿Qué pasa si tengo productos con muy pocas ventas históricas o datos incompletos?', a: 'StockAI necesita al menos 20 períodos de historial por producto para entrenarlo. Los que no llegan a ese mínimo quedan fuera del pronóstico: no se les inventa una proyección. Antes de correr nada, la revisión del archivo te dice cuántos productos están por debajo del umbral, y si ninguno lo alcanza el archivo se detiene con la explicación en pantalla en vez de producir un resultado vacío. Esos productos siguen apareciendo en tu inventario marcados SIN DATOS — sin señal ni cantidad sugerida — para que la decisión sea tuya y no de un número inventado.' },
       { q: '¿Mis datos están seguros? ¿Quién tiene acceso a ellos?', a: 'Los datos que subes a StockAI son exclusivamente tuyos: no se venden ni se usan para entrenar modelos de otras empresas — cada pronóstico se entrena únicamente con el historial de tu propia cuenta, en nuestro servidor. La única excepción es el asistente de IA: cuando le haces una pregunta, esa pregunta y los datos de tu cuenta que necesita para responderla se envían a un proveedor externo de modelos de lenguaje (DeepSeek) para redactar la respuesta. Fuera de eso, tus datos solo salen cuando tú lo pides: una orden de compra que envías por correo o WhatsApp, o una alerta que elegiste recibir. Cada consulta va filtrada por empresa y el acceso se controla por rol: administrador, analista o solo lectura. Las credenciales de tus integraciones — el usuario y la contraseña de tu base de datos — se guardan cifradas. Tus archivos de ventas y los modelos entrenados se guardan en el servidor de StockAI, en una carpeta separada por empresa; el cifrado del disco depende del servidor donde corre, no lo hace la aplicación. Y la eliminación es completa de verdad: borra cada tabla y cada archivo asociado a tu cuenta, no solo el registro principal.' },
@@ -804,8 +804,8 @@ const es: LandingCopy = {
     related: 'Sigue leyendo',
     pricing: {
       label: 'Precios',
-      title: 'Precio de StockAI: código fuente, $14.999 USD en pago único.',
-      intro: 'StockAI se vende solo como código fuente, con un pago único. Aquí está lo que recibes y cómo comprarlo.',
+      title: 'Precio de StockAI: Gratis, Pro y Max.',
+      intro: 'Empieza gratis y crece a Pro o a Max cuando lo necesites; el plan Corporativo y el código fuente, para quien los necesite. Aquí está qué incluye cada uno.',
     },
     how: {
       label: 'Cómo funciona',
@@ -1235,7 +1235,7 @@ const en: LandingCopy = {
     trialTitle: 'Look before giving your email',
     trialDesc: 'An instant trial account with sample data. It lasts 24 hours and is then erased.',
     talkTitle: 'Talk to us',
-    talkDesc: 'If you want to buy the source code, or see it with your data and someone beside you. We answer within 24 hours.',
+    talkDesc: 'For the corporate plan, the source code, or to see it with your data and someone beside you. We answer within 24 hours.',
     reach: 'Sales and contact: {email}. Phone: {phone}.',
     madeIn: 'Sales forecasting made in Costa Rica, for companies across Latin America.',
   },
@@ -1315,7 +1315,7 @@ const en: LandingCopy = {
       { q: 'How does StockAI decide how much to order?', a: 'It looks at your inventory position — what you have plus what is already on its way, whether from a supplier or a transfer between warehouses — and suggests what is missing to cover the supplier’s lead time with its safety buffer, respecting the minimum order quantity. So it never asks you to order again what you already ordered. The quantity is a suggestion: you can adjust it on the order before sending it.' },
       { q: 'Can I use StockAI from WhatsApp?', a: 'Yes, for the day-to-day. Each person links and verifies their number, and from there they can ask which products are in the red, which orders are still pending and how the forecast looks, with their own account’s figures. The assistant only reads: to approve or receive an order it points you to the screen in the app where that is done. The daily summary of at-risk products and orders to suppliers go out by WhatsApp too.' },
       { q: 'Does StockAI replace my ERP?', a: 'No, it complements it. Your ERP records what happened: sales, stock, purchases. StockAI reads that history, whether you export it as a file or it pulls it straight from your database, forecasts how much you will sell and tells you what to buy, how much and from whom. You keep invoicing and accounting where you always have.' },
-      { q: 'How do I buy StockAI?', a: 'StockAI is sold only as source code: $14,999 USD, in a one-time payment. You install it on your own infrastructure. Write to us on WhatsApp or by email and we close the purchase and the delivery details with you.' },
+      { q: 'How do I buy StockAI?', a: 'You create your account for free and, when you need it bigger, move to Pro ($59 a month) or Max ($199 a month) on the same account, with no data to migrate. For companies that buy months ahead there is the Corporate plan, from $890 a month on an annual contract, quoted. If you would rather install it on your own servers, we also sell the source code for $14,999 USD in a one-time payment.' },
       { q: 'What format does my sales data need to be in?', a: 'StockAI accepts Excel (.xlsx) and CSV. The file needs at least a date column, a product identifier column (SKU or name) and a quantity-sold column. The system works out which column is which.' },
       { q: 'What if I have products with very little sales history, or incomplete data?', a: 'StockAI needs at least 20 periods of history per product to train it. Products below that minimum stay out of the forecast: no projection is invented for them. Before anything runs, the file review tells you how many products are under the threshold, and if none of them clears it the file is stopped with the explanation on screen instead of producing an empty result. Those products still appear in your inventory marked NO DATA — no signal and no suggested quantity — so the decision is yours and not an invented number’s.' },
       { q: 'Is my data safe? Who has access to it?', a: 'The data you upload to StockAI is exclusively yours: it is not sold and it is not used to train models for other companies — every forecast is trained only on your own account’s history, on our server. The one exception is the AI assistant: when you ask it something, that question and the account data it needs to answer are sent to an external language-model provider (DeepSeek) to write the reply. Beyond that, your data only leaves when you ask it to: a purchase order you send by email or WhatsApp, or an alert you chose to receive. Every query is filtered by company and access is controlled by role: administrator, analyst or read-only. Your integration credentials — the user and password of your database — are stored encrypted. Your sales files and trained models are kept on StockAI’s server, in a folder separated per company; disk encryption is a property of the server it runs on, not something the application does. And deletion is genuinely complete: it removes every table and every file tied to your account, not just the main record.' },
@@ -1352,8 +1352,8 @@ const en: LandingCopy = {
     related: 'Keep reading',
     pricing: {
       label: 'Pricing',
-      title: 'StockAI price: source code, $14,999 USD one-time payment.',
-      intro: 'StockAI is sold only as source code, with a one-time payment. Here is what you receive and how to buy it.',
+      title: 'StockAI pricing: Free, Pro and Max.',
+      intro: 'Start free and grow to Pro or Max when you need to; the Corporate plan and the source code for those who need them. Here is what each one includes.',
     },
     how: {
       label: 'How it works',

@@ -28,7 +28,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         'Conecta tu ERP, tu punto de venta o tu propio sistema a StockAI con una API key: el mismo trabajo que haces en la app, ' +
         'sin que nadie la abra.',
       blocks: [
-        { t: 'note', tone: 'info', text: 'La API viene en el plan Full, el corporativo y las cuentas de prueba (una llave y 200 llamadas al día). En el plan gratuito no hay llaves: la pantalla [API](app:/api) muestra la función bloqueada y cómo escribirnos. El recorrido completo está en [API paso a paso](/docs/api-paso-a-paso/empezar).' },
+        { t: 'note', tone: 'info', text: 'La API viene en los planes Pro, Max y Corporativo y en las cuentas de prueba (una llave y 200 llamadas al día). En el plan gratuito no hay llaves: la pantalla [API](app:/api) muestra la función bloqueada y cómo escribirnos. El recorrido completo está en [API paso a paso](/docs/api-paso-a-paso/empezar).' },
         { t: 'p', text: 'La API sirve para que otro sistema haga lo que tú harías a mano: subir el export de ventas, pedir un recálculo, leer el semáforo y registrar la orden de compra. Esta página explica cómo funciona sin entrar en código; la referencia completa, endpoint por endpoint y con ejemplos, está en [la documentación para desarrolladores](/desarrolladores).' },
         { t: 'h2', id: 'keys', text: 'Las llaves de API' },
         { t: 'p', text: 'Una llave se crea en [Automatización](app:/automatizacion), pestaña «API Keys», con «Generar key». Le pones un nombre para reconocerla (por ejemplo «Integración ERP») y eliges qué puede hacer:' },
@@ -37,7 +37,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           ['Leer y escribir', 'Actúa como un **analista**: además sube archivos, encola entrenamientos y registra órdenes de compra.'],
         ] },
         { t: 'p', text: 'La llave completa empieza por `sk_live_` y **se muestra una sola vez**, al crearla. StockAI no la guarda en ningún lado donde se pueda volver a leer: si la pierdes, crea otra y revoca la anterior. Revocar es inmediato; lo que estuviera usando esa llave deja de funcionar en la siguiente llamada.' },
-        { t: 'note', tone: 'info', text: 'La cuenta puede tener un tope de llaves. Ver [Límites de uso](/docs/administracion/limites-del-plan).' },
+        { t: 'note', tone: 'info', text: 'La cuenta puede tener un tope de llaves. Ver [Planes y límites](/docs/administracion/limites-del-plan).' },
         { t: 'h2', id: 'calling', text: 'Cómo se hace una llamada' },
         { t: 'p', text: 'Todas las rutas cuelgan de `/api/v1` en el dominio de tu instalación, y la llave va en la cabecera `Authorization`:' },
         { t: 'code', text: PLANNING_CURL },
@@ -186,7 +186,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         'Connect your ERP, your point of sale or your own system to StockAI with an API key: the same work you do in the app, ' +
         'without anyone opening it.',
       blocks: [
-        { t: 'note', tone: 'info', text: 'The API comes with the Full plan, the Corporate plan and trial accounts (one key and 200 calls a day). The free plan has no keys: the [API](app:/api) screen shows the feature locked and how to write to us. The full walk-through is in [API step by step](/docs/api-paso-a-paso/empezar).' },
+        { t: 'note', tone: 'info', text: 'The API comes with the Pro, Max and Corporate plans and with trial accounts (one key and 200 calls a day). The free plan has no keys: the [API](app:/api) screen shows the feature locked and how to write to us. The full walk-through is in [API step by step](/docs/api-paso-a-paso/empezar).' },
         { t: 'p', text: 'The API lets another system do what you would do by hand: upload the sales export, ask for a recalculation, read the stock signal and log the purchase order. This page explains how it works without code; the full reference, endpoint by endpoint with examples, is in [the developer documentation](/desarrolladores).' },
         { t: 'h2', id: 'keys', text: 'API keys' },
         { t: 'p', text: 'You create a key under [Automation](app:/automatizacion), on the "API Keys" tab, with "Generate key". Give it a name you will recognise (for example "ERP integration") and choose what it can do:' },
@@ -195,7 +195,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           ['Read and write', 'Acts as an **analyst**: it can also upload files, queue trainings and log purchase orders.'],
         ] },
         { t: 'p', text: 'The full key starts with `sk_live_` and **is shown only once**, when you create it. StockAI keeps it nowhere it can be read back: if you lose it, create another and revoke the old one. Revoking is immediate; whatever was using that key stops working on its next call.' },
-        { t: 'note', tone: 'info', text: 'An account can have a ceiling on keys. See [Usage limits](/docs/administracion/limites-del-plan).' },
+        { t: 'note', tone: 'info', text: 'An account can have a ceiling on keys. See [Plans and limits](/docs/administracion/limites-del-plan).' },
         { t: 'h2', id: 'calling', text: 'Making a call' },
         { t: 'p', text: 'Every route hangs off `/api/v1` on your installation\'s domain, and the key goes in the `Authorization` header:' },
         { t: 'code', text: PLANNING_CURL_EN },

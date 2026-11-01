@@ -434,7 +434,11 @@ section[id], #demo { scroll-margin-top: 88px; }
 .price-card.is-paid .plan-tagline { color: rgba(231,240,239,0.8); }
 .plan-sub { font-size: 12.5px; font-weight: 700; color: var(--lp-accent); margin: 2px 0 0; }
 .price-card.is-paid .plan-sub { color: var(--lp-beam); }
-.plan-facts { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 9px; flex: 1; }
+.plan-facts { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 9px; flex: 1; align-content: start; }
+.plan-pre { font-size: 12px; font-weight: 600; color: var(--lp-muted); min-height: 1.4em; margin-bottom: 2px; }
+.price-card.is-paid .plan-pre { color: rgba(231,240,239,0.7); }
+.plan-grid .price-amount { white-space: nowrap; }
+.price-card.is-paid .plan-cta .btn-primary { background: var(--lp-beam); border-color: var(--lp-beam); color: #0C3A40; }
 .plan-facts li { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--lp-text); }
 .price-card.is-paid .plan-facts li { color: #fff; }
 .plan-facts li svg { flex: none; margin-top: 2px; }

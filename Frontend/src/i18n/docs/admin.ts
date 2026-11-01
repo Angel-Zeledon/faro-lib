@@ -9,12 +9,27 @@ export const ADMIN: DocSectionContent<DocPageIdOf<'administracion'>> = {
   es: {
 
     'administracion/limites-del-plan': {
-      title: 'Límites de uso',
-      nav: 'Límites de uso',
+      title: 'Planes y límites',
+      nav: 'Planes y límites',
       description:
-        'Qué pasa cuando una cuenta llega a un tope de uso, cómo ver cuánto te queda y cómo pedir más espacio.',
+        'Qué incluye cada plan (Gratis, Pro, Max y Corporativo), qué pasa al llegar a un tope, cómo ver cuánto te queda y cómo pasar a un plan más grande.',
       blocks: [
-        { t: 'p', text: 'Una cuenta puede tener topes de uso: productos (SKUs), usuarios, bodegas, pronósticos guardados, llaves de API y tamaño de archivo. Las pantallas, el pronóstico y el asistente son los mismos; los topes solo cambian cuánto cabe. La API (llaves `sk_live_`), el acceso por MCP y el bot de WhatsApp vienen con el código fuente.' },
+        { t: 'p', text: 'Todos los planes tienen el mismo producto: las pantallas, el pronóstico, el semáforo, las órdenes de compra y el asistente son iguales. Lo que cambia de un plan a otro es cuánto cabe, y tres funciones que empiezan en Pro: la API (llaves `sk_live_`), el acceso por MCP y el bot de WhatsApp.' },
+
+        { t: 'h2', id: 'plans', text: 'Los planes' },
+        { t: 'table', head: ['', 'Gratis', 'Pro', 'Max', 'Corporativo'], rows: [
+          ['Precio', '$0', '$59 al mes', '$199 al mes', 'Desde $890 al mes, contrato anual'],
+          ['Productos (SKUs)', '100', '1.000', '10.000', 'Según cotización'],
+          ['Usuarios', '2', '5', '20', 'Según cotización'],
+          ['Bodegas', '1', '3', '10', 'Según cotización'],
+          ['Pronósticos guardados', '3', '20', '100', 'Según cotización'],
+          ['Entrenamientos al día', '1', '10', '40', 'Según cotización'],
+          ['API: llaves', 'No incluida', '3', '10', 'Según cotización'],
+          ['API: llamadas al día por llave', 'No incluida', '2.000', '20.000', 'Sin tope diario'],
+          ['Servidor MCP y bot de WhatsApp', 'No incluidos', 'Incluidos', 'Incluidos', 'Incluidos'],
+          ['Tamaño de archivo', '25 MB', '100 MB', '500 MB', '2.000 MB'],
+        ] },
+        { t: 'p', text: 'Pro y Max se contratan desde [Facturación](/docs/tutorial-administracion/facturacion) cuando la instalación tiene pagos en línea; si no, escríbenos y lo activamos. El corporativo siempre se cotiza hablando.' },
 
         { t: 'h2', id: 'see-usage', text: 'Ver cuánto te queda' },
         { t: 'p', text: 'En [Mi cuenta](app:/mi-cuenta), la tarjeta «Uso y límites» muestra una barra por Productos (SKUs), Usuarios, Bodegas, Pronósticos guardados y Llaves de API. Se pone ámbar desde el 80 % y roja al llegar al tope. El tamaño de archivo y las llamadas de API por día no tienen barra: se comprueban al subir el archivo y en cada llamada.' },
@@ -25,7 +40,7 @@ export const ADMIN: DocSectionContent<DocPageIdOf<'administracion'>> = {
         { t: 'p', text: 'Usar la API, el MCP o el bot de WhatsApp cuando tu cuenta no los tiene habilitados tampoco se hace: la API responde con un error, y en la pantalla aparece una tarjeta de función no disponible con el botón «Escríbenos para activarlo».' },
 
         { t: 'h2', id: 'more-room', text: 'Pedir más espacio' },
-        { t: 'p', text: 'Para ampliar los límites, hablas con nosotros:' },
+        { t: 'p', text: 'Si tu instalación tiene pagos en línea, un administrador pasa a Pro o a Max desde [Facturación](/docs/tutorial-administracion/facturacion) en un par de minutos. Si no, o si necesitas algo a tu medida, hablas con nosotros:' },
         { t: 'steps', items: [
           'Pulsa «Necesito más espacio» en Mi cuenta, o espera a que el cuadro se abra solo al llegar a un techo.',
           'Escríbenos por WhatsApp o por correo, o deja tu solicitud en el formulario del mismo cuadro («Enviar solicitud»).',
@@ -42,12 +57,27 @@ export const ADMIN: DocSectionContent<DocPageIdOf<'administracion'>> = {
   en: {
 
     'administracion/limites-del-plan': {
-      title: 'Usage limits',
-      nav: 'Usage limits',
+      title: 'Plans and limits',
+      nav: 'Plans and limits',
       description:
-        'What happens when an account reaches a usage ceiling, how to see how much room is left and how to ask for more.',
+        'What each plan includes (Free, Pro, Max and Corporate), what happens at a ceiling, how to see how much room is left and how to move to a bigger plan.',
       blocks: [
-        { t: 'p', text: 'An account can have usage ceilings: products (SKUs), users, warehouses, saved forecasts, API keys and file size. The screens, the forecasting and the assistant are the same; the ceilings only change how much fits. The API (`sk_live_` keys), MCP access and the WhatsApp bot ship with the source code.' },
+        { t: 'p', text: 'Every plan has the same product: the screens, the forecasting, the signal, purchase orders and the assistant are identical. What changes from one plan to the next is how much fits, plus three features that start on Pro: the API (`sk_live_` keys), MCP access and the WhatsApp bot.' },
+
+        { t: 'h2', id: 'plans', text: 'The plans' },
+        { t: 'table', head: ['', 'Free', 'Pro', 'Max', 'Corporate'], rows: [
+          ['Price', '$0', '$59 a month', '$199 a month', 'From $890 a month, annual contract'],
+          ['Products (SKUs)', '100', '1,000', '10,000', 'Agreed in the quote'],
+          ['Users', '2', '5', '20', 'Agreed in the quote'],
+          ['Warehouses', '1', '3', '10', 'Agreed in the quote'],
+          ['Saved forecasts', '3', '20', '100', 'Agreed in the quote'],
+          ['Trainings a day', '1', '10', '40', 'Agreed in the quote'],
+          ['API: keys', 'Not included', '3', '10', 'Agreed in the quote'],
+          ['API: calls a day per key', 'Not included', '2,000', '20,000', 'No daily ceiling'],
+          ['MCP server and WhatsApp bot', 'Not included', 'Included', 'Included', 'Included'],
+          ['File size', '25 MB', '100 MB', '500 MB', '2,000 MB'],
+        ] },
+        { t: 'p', text: 'Pro and Max are bought from [Billing](/docs/tutorial-administracion/facturacion) when the installation has online payments; otherwise write to us and we turn it on. Corporate is always quoted in a conversation.' },
 
         { t: 'h2', id: 'see-usage', text: 'See how much room is left' },
         { t: 'p', text: 'In [My account](app:/mi-cuenta), the "Usage and limits" card shows one bar each for Products (SKUs), Users, Warehouses, Saved forecasts and API keys. A bar turns amber from 80% and red at the ceiling. File size and daily API calls have no bar: they are checked when you upload a file and on every call.' },
@@ -58,7 +88,7 @@ export const ADMIN: DocSectionContent<DocPageIdOf<'administracion'>> = {
         { t: 'p', text: 'Using the API, MCP or the WhatsApp bot when your account does not have them enabled does not work either: the API answers with an error, and on screen you see a feature-unavailable card with the "Write to us to turn it on" button.' },
 
         { t: 'h2', id: 'more-room', text: 'Ask for more room' },
-        { t: 'p', text: 'To raise the limits, you talk to us:' },
+        { t: 'p', text: 'If your installation has online payments, an administrator moves to Pro or Max from [Billing](/docs/tutorial-administracion/facturacion) in a couple of minutes. If not, or if you need something tailored, you talk to us:' },
         { t: 'steps', items: [
           'Press "I need more room" in My account, or wait for the dialog to open by itself at a ceiling.',
           'Message us on WhatsApp or by email, or leave your request in the form in the same dialog ("Send request").',
