@@ -5,8 +5,6 @@ import type { Lang } from '@/i18n/translations'
 import type { DocBlock, DocPage } from '@/i18n/docs/types'
 import { DOC_ORDER, type DocPageId, type DocSectionSlug, sectionOf } from '@/i18n/docs/tree'
 import { START } from '@/i18n/docs/start'
-import { DAILY } from '@/i18n/docs/daily'
-import { ANALYSIS } from '@/i18n/docs/analysis'
 import { CONCEPTS } from '@/i18n/docs/concepts'
 import { ASSISTANT } from '@/i18n/docs/assistant'
 import { ADMIN } from '@/i18n/docs/admin'
@@ -23,8 +21,6 @@ import { API_PASO_A_PASO } from '@/i18n/docs/api-paso-a-paso'
 function merge(lang: Lang): Record<DocPageId, DocPage> {
   return {
     ...START[lang],
-    ...DAILY[lang],
-    ...ANALYSIS[lang],
     ...CONCEPTS[lang],
     ...ASSISTANT[lang],
     ...ADMIN[lang],

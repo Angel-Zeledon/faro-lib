@@ -108,9 +108,22 @@ for (const m of chrome.matchAll(/popularPages: \[([^\]]*)\]/g)) {
   for (const [, id] of m[1].matchAll(/'([a-z0-9/-]+)'/g)) if (!idSet.has(id)) problems.push(`chrome.ts: popular page ${id} is not a page`)
 }
 
+// 6. The redirects of moved pages (moved.json, read by next.config.mjs): every
+// target is a page that exists in its language, and no source is still a
+// page — a redirect from a live page would hide it.
+const enIds = new Set([...fs.readFileSync(path.join(HERE, '..', 'src', 'components', 'landing', 'sitePaths.ts'), 'utf8')
+  .split('export const DOC_IDS_EN')[1].split('\n}')[0]
+  .matchAll(/: '([a-z0-9/-]+)',/g)].map(m => m[1]))
+const moved = JSON.parse(fs.readFileSync(path.join(DOCS, 'moved.json'), 'utf8'))
+const liveOf = p => p.startsWith('/en/docs/') ? enIds.has(p.slice('/en/docs/'.length)) : idSet.has(p.slice('/docs/'.length))
+for (const [from, to] of moved) {
+  if (!liveOf(to)) problems.push(`moved.json: ${from} redirects to ${to}, which is not a page`)
+  if (liveOf(from)) problems.push(`moved.json: ${from} is still a page and must not redirect`)
+}
+
 if (problems.length) {
   console.error(`\n${problems.length} problem(s):`)
   for (const p of problems) console.error(`  - ${p}`)
   process.exit(1)
 }
-console.log(`${ids.length} help pages, every link and anchor resolves, no label is used twice`)
+console.log(`${ids.length} help pages, every link and anchor resolves, no label is used twice, ${moved.length} redirects land on pages`)

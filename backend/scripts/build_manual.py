@@ -68,9 +68,11 @@ MARGIN = 20 * mm
 CONTENT_W = PAGE_W - 2 * MARGIN
 MAX_IMAGE_H = 150 * mm
 
-# The help-center sections the manual prints, in reading order. The screen-by-
-# screen tutorials replace the older "daily use", "analysis" and
-# "administration" pages, which they cover in full; novedades is a changelog.
+# The help-center sections the manual prints, in reading order. Since
+# 2026-10-31 each screen is explained once, in the screen sections below (the
+# older "daily use" and "analysis" pages were folded into them); "administracion"
+# holds only the plan-limits page and novedades is a changelog, so neither is
+# printed.
 MANUAL_SECTIONS = [
     "primeros-pasos", "conceptos",
     "tutorial-compras", "tutorial-inventario", "tutorial-datos-y-analisis",

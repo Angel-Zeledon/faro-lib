@@ -9,36 +9,15 @@
 export const DOCS_BASE = '/docs'
 
 export const DOC_TREE = [
+  // The order is the app's own menu (components/layout/navItems.ts): first
+  // steps, then one section per area of the app in the order the sidebar shows
+  // it, one page per screen; reference material below. Each screen is
+  // explained once (2026-10-31): the older "Uso diario" / "Análisis" pages
+  // were folded into the screen pages, and their URLs redirect (moved.json).
   {
     slug: 'primeros-pasos',
-    pages: ['que-es-stockai', 'crear-tu-cuenta', 'subir-tus-ventas', 'configurar-inventario', 'tu-primera-orden', 'instalar-la-app'],
+    pages: ['que-es-stockai', 'crear-tu-cuenta', 'subir-tus-ventas', 'tu-primera-orden', 'instalar-la-app'],
   },
-  {
-    slug: 'uso-diario',
-    pages: ['panel-de-compras', 'pedidos', 'inventario', 'bodegas-y-traslados', 'proveedores', 'mensajes', 'alertas-diarias'],
-  },
-  {
-    slug: 'analisis',
-    pages: ['pronosticos', 'impacto', 'escenarios', 'historial', 'actividad'],
-  },
-  {
-    slug: 'conceptos',
-    pages: ['semaforo', 'punto-de-reorden', 'stock-de-seguridad', 'tiempo-de-entrega-aprendido', 'como-compiten-los-modelos', 'granularidad', 'en-camino'],
-  },
-  {
-    slug: 'asistente',
-    pages: ['asistente-ia', 'asistente-por-whatsapp', 'privacidad-del-asistente'],
-  },
-  {
-    slug: 'administracion',
-    pages: ['usuarios-y-roles', 'mi-cuenta', 'automatizacion', 'instalacion', 'limites-del-plan'],
-  },
-  {
-    slug: 'integraciones',
-    pages: ['api', 'mcp', 'fuentes-sql', 'whatsapp', 'correo'],
-  },
-  // ── Screen-by-screen tutorials (2026-10-22, owner's request): every screen
-  // from start to end, every option, with captures of the seeded demo. ──
   {
     slug: 'tutorial-compras',
     pages: ['panel-de-compras', 'pedidos', 'aprobaciones', 'proveedores', 'scorecard', 'condiciones-comerciales', 'mensajes'],
@@ -49,23 +28,40 @@ export const DOC_TREE = [
   },
   {
     slug: 'tutorial-datos-y-analisis',
-    pages: ['mis-ventas', 'archivos', 'pronosticos', 'precision', 'plan-de-demanda', 'consenso', 'escenarios', 'impacto', 'historial', 'asistente'],
+    pages: ['mis-ventas', 'archivos', 'pronosticos', 'precision', 'escenarios', 'impacto', 'historial', 'plan-de-demanda', 'consenso', 'asistente'],
+  },
+  {
+    slug: 'asistente',
+    pages: ['asistente-por-whatsapp', 'privacidad-del-asistente'],
   },
   {
     slug: 'tutorial-administracion',
-    pages: ['configuracion', 'mi-cuenta', 'usuarios', 'organizacion', 'facturacion', 'modelo-ia', 'reportes-programados', 'automatizacion', 'pantalla-api', 'instalacion', 'actividad'],
+    pages: ['configuracion', 'mi-cuenta', 'facturacion', 'usuarios', 'organizacion', 'modelo-ia', 'reportes-programados', 'alertas-diarias', 'automatizacion', 'pantalla-api', 'instalacion', 'actividad'],
+  },
+  {
+    slug: 'administracion',
+    pages: ['limites-del-plan'],
   },
   {
     slug: 'tutorial-acceso-y-portales',
-    pages: ['crear-cuenta', 'iniciar-sesion', 'probar-sin-registrarte', 'recuperar-contrasena', 'portal-del-proveedor', 'portal-del-cliente', 'aprobar-por-enlace'],
+    pages: ['iniciar-sesion', 'probar-sin-registrarte', 'recuperar-contrasena', 'portal-del-proveedor', 'portal-del-cliente', 'aprobar-por-enlace'],
+  },
+  // ── Reference ──
+  {
+    slug: 'conceptos',
+    pages: ['semaforo', 'punto-de-reorden', 'stock-de-seguridad', 'tiempo-de-entrega-aprendido', 'como-compiten-los-modelos', 'granularidad', 'en-camino'],
+  },
+  {
+    slug: 'solucion-de-problemas',
+    pages: ['archivo-rechazado', 'sin-datos', 'cuenta-y-acceso'],
   },
   {
     slug: 'api-paso-a-paso',
     pages: ['empezar', 'claves-y-autenticacion', 'limites-y-errores', 'sandbox-y-versiones', 'catalogo-e-inventario', 'pronosticos-y-sesiones', 'pedidos-y-proveedores', 'sincronizacion-y-archivos', 'webhooks', 'mcp', 'clientes-sdk', 'automatizaciones-sin-codigo'],
   },
   {
-    slug: 'solucion-de-problemas',
-    pages: ['archivo-rechazado', 'sin-datos', 'cuenta-y-acceso'],
+    slug: 'integraciones',
+    pages: ['api', 'fuentes-sql', 'whatsapp', 'correo'],
   },
   {
     slug: 'novedades',

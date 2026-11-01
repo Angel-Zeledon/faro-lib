@@ -1235,6 +1235,7 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         'Conecta un asistente de IA a StockAI con el Model Context Protocol: cinco herramientas de solo lectura, por URL o con un cliente de escritorio como Claude Desktop.',
       blocks: [
         { t: 'p', text: 'MCP es el protocolo con el que un asistente de IA usa herramientas externas. StockAI tiene un servidor MCP en `/api/v1/mcp`: el asistente puede preguntar qué comprar hoy y responder con tus datos. Usa la misma llave `sk_live_` que la API, el mismo tope de 120 llamadas por minuto y el mismo tope diario. Necesita un plan con MCP (Completo, Corporativo o prueba); si no, `403 plan_feature_locked`.' },
+        { t: 'note', tone: 'info', text: 'El MCP usa una llave de API: está en los mismos planes que la API, cuentas de prueba incluidas, y nunca en el gratuito.' },
         { t: 'h2', id: 'tools', text: 'Las cinco herramientas' },
         { t: 'table', head: ['Herramienta', 'Qué devuelve', 'Argumentos'], rows: [
           ['`get_planning_context`', 'La sesión activa, el detalle (día, semana, mes) y el horizonte. Es el punto de partida.', 'ninguno'],
@@ -1248,7 +1249,15 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
           'Un filtro que no encuentra nada dice qué clase de vacío es (`empty_reason`); una señal desconocida se rechaza nombrando las válidas.',
           'Una negativa llega como un error de la herramienta que el asistente puede leer, con su `error_code`, no como un fallo de transporte.',
         ] },
+        { t: 'p', text: 'Las herramientas le advierten al asistente que `SIN_DATOS` significa «no sabemos», no «está bien», y que un valor marcado como supuesto de StockAI no es un dato tuyo. Así el asistente no te presenta como tranquilo algo que nadie midió.' },
         { t: 'note', tone: 'warn', title: 'Solo lee, siempre', text: 'Por MCP no se sube nada, no se entrena, no se registra ninguna orden y no se edita el stock, aunque uses una llave de escritura. Un asistente no puede mostrar la tarjeta de confirmación ni ofrecer deshacer. Esas acciones quedan en la app y en la API REST. Una llave «Solo leer» alcanza para todo.' },
+        { t: 'h2', id: 'endpoint', text: 'Dónde está y cómo se entra' },
+        { t: 'ul', items: [
+          'La dirección es `/api/v1/mcp` en el dominio de tu instalación; la pantalla [API](app:/api) la muestra completa en «Conecta tu asistente (MCP)».',
+          'Se entra con una llave de API normal, en la cabecera `Authorization: Bearer sk_live_...`. Una llave «Solo leer» alcanza para todo.',
+          'Comparte el mismo límite que la API: 120 llamadas por minuto por llave.',
+          'Las preguntas se mandan con `POST`. Un `GET` a la misma dirección responde `405`: el servidor no abre un canal de eventos, porque todo cabe en la respuesta de cada pregunta.',
+        ] },
         { t: 'h2', id: 'connect-url', text: 'Conectar un cliente que acepta una URL' },
         { t: 'code', text: MCP_REMOTE },
         { t: 'p', text: 'El servidor no guarda estado: no hay sesión que abrir ni conexión que mantener. Habla el transporte Streamable HTTP; las peticiones van por `POST` y un `GET` responde `405` (no hay nada que transmitir). Acepta las revisiones del protocolo `2024-11-05`, `2025-03-26`, `2025-06-18` y `2025-11-25`.' },
@@ -1977,6 +1986,7 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         'Connect an AI assistant to StockAI with the Model Context Protocol: five read-only tools, by URL or with a desktop client such as Claude Desktop.',
       blocks: [
         { t: 'p', text: 'MCP is the protocol an AI assistant uses to call outside tools. StockAI has an MCP server at `/api/v1/mcp`: the assistant can ask what to buy today and answer from your data. It uses the same `sk_live_` key as the API, the same 120-calls-per-minute ceiling and the same daily ceiling. It needs a plan with MCP (Full, Corporate or trial); otherwise `403 plan_feature_locked`.' },
+        { t: 'note', tone: 'info', text: 'MCP uses an API key: it is on the same plans as the API, trial accounts included, and never on the free plan.' },
         { t: 'h2', id: 'tools', text: 'The five tools' },
         { t: 'table', head: ['Tool', 'What it returns', 'Arguments'], rows: [
           ['`get_planning_context`', 'The active session, the detail (day, week, month) and the horizon. The starting point.', 'none'],
@@ -1990,7 +2000,15 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
           'A filter that matches nothing says which kind of empty it is (`empty_reason`); an unknown signal is refused with the valid ones named.',
           'A refusal comes back as a tool error the assistant can read, with its `error_code`, not as a transport failure.',
         ] },
+        { t: 'p', text: 'The tools warn the assistant that `SIN_DATOS` means "unknown", not "fine", and that a value marked as a StockAI assumption is not your own figure. That way the assistant never reports as safe something nobody measured.' },
         { t: 'note', tone: 'warn', title: 'It only reads, always', text: 'Over MCP nothing is uploaded, nothing is trained, no order is logged and no stock is edited, even with a write key. An assistant cannot show the confirmation card or offer an undo. Those actions stay in the app and the REST API. A "Read only" key is enough for everything.' },
+        { t: 'h2', id: 'endpoint', text: 'Where it is and how to get in' },
+        { t: 'ul', items: [
+          'The address is `/api/v1/mcp` on your installation\'s domain; the [API](app:/api) screen shows it in full under "Connect your assistant (MCP)".',
+          'You get in with an ordinary API key in the `Authorization: Bearer sk_live_...` header. A "Read only" key is enough for everything.',
+          'It shares the API\'s limits: 120 calls per minute per key, and your plan\'s daily ceiling.',
+          'Questions are sent with `POST`. A `GET` to the same address answers `405`: the server opens no event stream, because every answer fits in the response to its question.',
+        ] },
         { t: 'h2', id: 'connect-url', text: 'Connecting a client that takes a URL' },
         { t: 'code', text: MCP_REMOTE },
         { t: 'p', text: 'The server is stateless: no session to open, no connection to keep alive. It speaks the Streamable HTTP transport; requests go by `POST` and a `GET` answers `405` (there is nothing to stream). It accepts protocol revisions `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`.' },

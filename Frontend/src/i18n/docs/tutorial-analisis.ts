@@ -215,6 +215,32 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'note', tone: 'info', title: 'No se reentrena solo', text: 'El periodo se reemplaza por el valor típico de sus vecinos la próxima vez que entrenes o actualices el pronóstico; hasta entonces la línea dice «se aplica en el próximo entrenamiento». El archivo original no cambia.' },
 
+        { t: 'h2', id: 'band', text: 'El rango probable' },
+        { t: 'p', text: 'El botón «Rango probable» enciende y apaga la nube de incertidumbre alrededor del pronóstico. Se dibuja como tres anillos, uno dentro del otro:' },
+        { t: 'table', head: ['Anillo', 'Qué cubre'], rows: [
+          ['Rango amplio', 'Del percentil 5 al 95 de lo que podría venderse.'],
+          ['Rango probable', 'Del percentil 10 al 90. Es el que aparece en la leyenda.'],
+          ['Zona central', 'Del percentil 25 al 75.'],
+        ] },
+        { t: 'p', text: 'El rango no es una fórmula de libro: sale de los errores reales que cometió el pronóstico cuando lo probamos sobre tu propio historial. Es el mismo rango con el que se calcula el [stock de seguridad](/docs/conceptos/stock-de-seguridad).' },
+        { t: 'note', tone: 'info', text: 'Si un modelo no guardó rango, el botón queda apagado y al lado dice «(sin rango)».' },
+        { t: 'h2', id: 'accuracy-vs-reliability', text: 'Precisión y Confiabilidad no son lo mismo' },
+        { t: 'dl', items: [
+          ['Precisión', 'Qué tan cerca estuvo el modelo elegido de acertar cuando lo probamos sobre datos que no vio al entrenar. Es uno menos su error (WAPE), en porcentaje.'],
+          ['Confiabilidad', 'Alta, Media o Baja: qué tan sólidos son los datos sobre los que se calculó el pronóstico. Un historial corto o irregular baja la confiabilidad aunque la precisión de las pruebas sea buena.'],
+          ['Rango de ventas', 'El mínimo y el máximo que de verdad vendiste. No es una predicción: es tu historial.'],
+        ] },
+        { t: 'p', text: 'Mira las dos juntas. Una precisión alta con confiabilidad baja significa que el modelo acertó en pocas pruebas sobre poca historia.' },
+        { t: 'h2', id: 'how-it-sells', text: 'Cómo se vende' },
+        { t: 'shot', key: 'pattern', alt: 'Pestaña Cómo se vende con la tendencia descontada de temporada y los promedios por día de la semana' },
+        { t: 'p', text: 'Esta pestaña mira solo tu historial; ningún modelo interviene. Responde tres preguntas:' },
+        { t: 'ul', items: [
+          '**«¿Está creciendo de verdad?»**: dos líneas, la venta tal cual y la misma venta con el sube y baja de siempre descontado. Si la gruesa sube, el crecimiento es real.',
+          '**Por día de la semana o por mes**: el promedio de lo vendido cada lunes, cada martes… o cada mes. Necesita al menos 8 semanas de historial para los días y 12 meses para los meses.',
+          '**Cuánto vendes por período**: cuántas veces caíste en cada rango de venta. La cola derecha son los picos que tu stock tiene que aguantar.',
+        ] },
+        { t: 'h2', id: 'inventory-tab', text: 'La pestaña Inventario' },
+        { t: 'p', text: 'Muestra el estado de stock del producto y, al pie, «Qué habría pasado comprando así»: repite tu forma de comprar sobre las ventas que ya ocurrieron y la compara con pedir lo mismo que la vez anterior.' },
         { t: 'h2', id: 'technical-view', text: 'Vista técnica' },
         { t: 'img', src: 'pronosticos-04-tecnica', size: [2880, 1800], alt: 'Pronósticos en vista técnica con los selectores de modelo, el gráfico, las estadísticas y las pestañas Métricas y Calidad', caption: 'La vista técnica agrega modelos, estadísticas y pestañas de análisis.' },
         { t: 'ul', items: [
@@ -225,6 +251,9 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           'Al pie: frecuencia original, vista aplicada, puntos de historia y pronóstico, modelo, y cuántos huecos y valores atípicos se detectaron.',
         ] },
 
+        { t: 'h2', id: 'metrics', text: 'La pestaña Métricas (vista técnica)' },
+        { t: 'p', text: 'Lista todos los modelos que corrieron sobre ese producto, ordenados por **Costo**: lo que costaría equivocarse con cada uno, contando un faltante como tres veces más caro que un sobrante. El primero lleva la etiqueta «MEJOR». Por eso el ganador puede no ser el de menor WAPE. Ver [Cómo compiten los modelos](/docs/conceptos/como-compiten-los-modelos).' },
+        { t: 'p', text: 'Los modelos aparecen como «Modelo 1», «Modelo 2»… y la numeración es la misma en toda la app. Las referencias —«Referencia (último valor)», «Referencia (temporada)» y «Referencia (promedio)»— son la vara a superar y nunca ganan.' },
         { t: 'h2', id: 'export', text: 'Exportar' },
         { t: 'img', src: 'pronosticos-05-exportar', size: [2880, 1800], alt: 'Menú Exportar abierto con CSV, PNG, PDF y Excel', caption: 'Exporta el producto abierto en cuatro formatos.' },
         { t: 'dl', items: [
@@ -573,6 +602,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'note', tone: 'info', title: 'Los guardados son por sesión', text: 'Cada escenario se guarda dentro de la sesión de pronóstico elegida. Si cambias de sesión, la lista muestra los de esa sesión, y el resultado anterior se borra para no mostrar cifras de otro pronóstico.' },
 
+        { t: 'note', tone: 'warn', title: 'Simular no cambia nada', text: 'No mueve tu stock, no genera órdenes y no toca el pronóstico guardado. Si quieres que una temporada alta cambie de verdad lo que te sugerimos pedir, regístrala como evento en Inventario («Eventos y temporadas»).' },
         { t: 'h2', id: 'related', text: 'Relacionado' },
         { t: 'ul', items: [
           '[Stock de seguridad](/docs/conceptos/stock-de-seguridad) y [Punto de reorden](/docs/conceptos/punto-de-reorden): lo que cambia la regla de inventario de seguridad y la de atraso.',
@@ -737,6 +767,31 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'note', tone: 'warn', title: 'Si tarda demasiado', text: 'Si el modelo no responde a tiempo verás «El asistente tardó demasiado en responder y se cortó la consulta. Tu pregunta sigue aquí — vuelve a intentarla, o hazla más corta.». Tu pregunta no se pierde.' },
 
+        { t: 'h2', id: 'what-it-knows', text: 'Qué sabe de tu cuenta' },
+        { t: 'p', text: 'Con cada mensaje el asistente arma un resumen de tu cuenta en vivo, con las partes que más tienen que ver con tu pregunta primero:' },
+        { t: 'ul', items: [
+          'Quién eres (tu nombre, tu rol y tu empresa) y qué tan reciente es tu pronóstico.',
+          'Los productos en rojo y en ámbar de hoy, con la cantidad sugerida, la cobertura, el proveedor y su tiempo de entrega.',
+          'El sobrestock y el dinero parado en él.',
+          'Tus órdenes de compra abiertas y las atrasadas.',
+          'El tiempo de entrega real y la confiabilidad de tus proveedores.',
+          'La tendencia de la demanda, los picos que vienen y lo que hiciste últimamente en StockAI.',
+        ] },
+        { t: 'p', text: 'Si necesita algo más específico — un producto, su pronóstico, un proveedor, una orden de compra, la lista de tus productos o tu actividad — lo consulta con herramientas de **solo lectura**, igual que las pantallas.' },
+        { t: 'p', text: 'Los productos en rojo y ámbar del resumen salen del mismo semáforo que ves en [Panel de compras](app:/compras) y en [Inventario](app:/inventario): la actualización activa, al ritmo de cálculo de tu cuenta. Si quieres entender ese semáforo, lee [El semáforo](/docs/conceptos/semaforo).' },
+        { t: 'h2', id: 'checked-numbers', text: 'Cifras comprobadas' },
+        { t: 'p', text: 'Cada número de una respuesta tiene que aparecer en tus datos, en lo que devolvió una herramienta o en tu propio mensaje. StockAI lo comprueba después de que el modelo responde. Si alguna cifra no cuadra, le pide una corrección; si aun así queda alguna sin respaldo, no la esconde: la respuesta termina con un aviso del tipo «No pude verificar estas cifras contra tus datos» y la lista de esos números.' },
+        { t: 'h2', id: 'read-only', text: 'Solo lee, nunca cambia nada' },
+        { t: 'p', text: 'El asistente no puede crear, enviar, aprobar ni recibir órdenes de compra, ni editar stock, costos o proveedores. Es una decisión de diseño: un chat no puede mostrarte una confirmación ni darte un botón de deshacer. Cuando pides una acción, te dice qué haría y te manda a la pantalla donde se hace:' },
+        { t: 'table', head: ['Para…', 'Pantalla'], rows: [
+          ['Decidir qué pedir hoy y armar la orden de compra', '[Panel de compras](app:/compras)'],
+          ['Enviar una orden, registrar la llegada, seguir lo que viene', '[Pedidos](app:/pedidos)'],
+          ['Stock, costos, tiempos de entrega y compras mínimas', '[Inventario](app:/inventario)'],
+          ['Proveedores y su scorecard', '[Proveedores](app:/proveedores)'],
+          ['El gráfico del pronóstico de un producto', '[Pronósticos](app:/pronosticos)'],
+          ['Subir ventas y volver a calcular', '[Mis ventas](app:/ventas)'],
+          ['El impacto de seguir las recomendaciones', '[Impacto](app:/impacto)'],
+        ] },
         { t: 'h2', id: 'message-actions', text: 'Copiar y guardar respuestas' },
         { t: 'p', text: 'Al pasar el cursor sobre un mensaje aparecen dos botones: **Copiar mensaje** (lo copia como texto simple; dice «Copiado») y la **estrella**, **Guardar en favoritos** (vuelve a pulsarla para **Quitar de favoritos**).' },
 
@@ -756,9 +811,17 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'h2', id: 'dictation', text: 'Dictar con el micrófono' },
         { t: 'p', text: 'El botón del micrófono (**Dictar con el micrófono**) transcribe lo que dices en el cuadro de texto mientras hablas («Te escucho… habla y verás el texto aquí»). Púlsalo otra vez para **Detener el dictado**. Lo hace el navegador: si no lo permite, el botón lo dice («Prueba con Chrome, Edge o Safari»).' },
 
+        { t: 'note', tone: 'info', text: 'El asistente responde siempre sobre la cuenta completa y la actualización activa. Ya no hay que elegir una sesión ni filtrar «fuentes de datos» para preguntar.' },
+        { t: 'h2', id: 'limits', text: 'Límites' },
+        { t: 'dl', items: [
+          ['Largo de una pregunta', 'Hasta 4.000 caracteres.'],
+          ['Mensajes por minuto', 'Hasta 20 mensajes por minuto para toda la empresa. Al pasarte verás «Demasiadas solicitudes — espera un momento antes de enviar otro mensaje.»'],
+          ['Memoria de la conversación', 'Cada respuesta tiene en cuenta los últimos 8 mensajes del hilo. Lo que dijiste mucho más arriba ya no entra.'],
+          ['Tiempo por respuesta', 'Cada respuesta tiene un presupuesto de tiempo de algo más de 20 segundos. Si se agota, la pantalla lo dice y tu pregunta se queda en el campo para que la reintentes, o la hagas más corta.'],
+        ] },
         { t: 'h2', id: 'related', text: 'Relacionado' },
         { t: 'ul', items: [
-          '[El asistente](/docs/asistente/asistente-ia): qué puede responder y cómo verifica las cifras.',
+          '[El asistente](/docs/tutorial-datos-y-analisis/asistente): qué puede responder y cómo verifica las cifras.',
           '[Asistente por WhatsApp](/docs/asistente/asistente-por-whatsapp): las mismas preguntas desde el teléfono.',
           '[Modelo de IA](/docs/tutorial-administracion/modelo-ia): la pantalla completa del proveedor.',
         ] },
@@ -976,6 +1039,32 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'note', tone: 'info', title: 'Nothing retrains by itself', text: 'The period is replaced by the typical value of its neighbours the next time you train or update the forecast; until then the line says “applies at the next training”. The original file does not change.' },
 
+        { t: 'h2', id: 'band', text: 'The likely range' },
+        { t: 'p', text: 'The "Likely range" button turns the uncertainty cloud around the forecast on and off. It is drawn as three nested rings:' },
+        { t: 'table', head: ['Ring', 'What it covers'], rows: [
+          ['Wide range', 'The 5th to the 95th percentile of what could sell.'],
+          ['Likely range', 'The 10th to the 90th percentile. This is the one in the legend.'],
+          ['Middle zone', 'The 25th to the 75th percentile.'],
+        ] },
+        { t: 'p', text: 'The range is not a textbook formula: it comes from the real errors the forecast made when we tested it on your own history. It is the same range the [safety stock](/docs/conceptos/stock-de-seguridad) is computed from.' },
+        { t: 'note', tone: 'info', text: 'If a model stored no range, the button stays off and reads "(no range)".' },
+        { t: 'h2', id: 'accuracy-vs-reliability', text: 'Accuracy and Reliability are not the same' },
+        { t: 'dl', items: [
+          ['Accuracy', 'How close the chosen model came when we tested it on data it did not see in training: one minus its error (WAPE), as a percentage.'],
+          ['Reliability', 'High, Medium or Low: how solid the data behind the forecast is. A short or irregular history lowers reliability even when test accuracy is good.'],
+          ['Sales range', 'The minimum and maximum you actually sold. Not a prediction: your history.'],
+        ] },
+        { t: 'p', text: 'Read them together. High accuracy with low reliability means the model did well in a few tests on little history.' },
+        { t: 'h2', id: 'how-it-sells', text: 'How it sells' },
+        { t: 'shot', key: 'pattern', alt: 'How it sells tab with the trend net of seasonality and the averages by weekday' },
+        { t: 'p', text: 'This tab looks at your history only; no model is involved. It answers three questions:' },
+        { t: 'ul', items: [
+          '**"Is it really growing?"**: two lines, sales as they are and the same sales with the usual ups and downs removed. If the thick one rises, the growth is real.',
+          '**By weekday or by month**: the average sold each Monday, each Tuesday… or each month. It needs at least 8 weeks of history for weekdays and 12 months for months.',
+          '**How much you sell per period**: how often you landed in each sales range. The right tail is the peaks your stock has to absorb.',
+        ] },
+        { t: 'h2', id: 'inventory-tab', text: 'The Inventory tab' },
+        { t: 'p', text: 'It shows the product\'s stock position and, at the bottom, "What buying this way would have done": it replays your way of buying over sales that already happened and compares it with ordering the same as last time.' },
         { t: 'h2', id: 'technical-view', text: 'Technical view' },
         { t: 'img', src: 'pronosticos-04-tecnica', size: [2880, 1800], alt: 'Forecasts in the technical view with the model selectors, the chart, the statistics and the Metrics and Quality tabs', caption: 'The technical view adds models, statistics and analysis tabs.' },
         { t: 'ul', items: [
@@ -986,6 +1075,9 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           'At the bottom: original frequency, applied view, history and forecast points, model, and how many gaps and outliers were detected.',
         ] },
 
+        { t: 'h2', id: 'metrics', text: 'The Metrics tab (technical view)' },
+        { t: 'p', text: 'It lists every model that ran on that product, sorted by **Cost**: what being wrong with each would cost, counting a shortage as three times as expensive as a surplus. The first one carries the "BEST" tag, which is why the winner may not be the one with the lowest WAPE. See [How the models compete](/docs/conceptos/como-compiten-los-modelos).' },
+        { t: 'p', text: 'Models are shown as "Model 1", "Model 2"… and the numbering is the same across the app. The references — "Reference (last value)", "Reference (season)" and "Reference (average)" — are the bar to beat and never win.' },
         { t: 'h2', id: 'export', text: 'Export' },
         { t: 'img', src: 'pronosticos-05-exportar', size: [2880, 1800], alt: 'Export menu open with CSV, PNG, PDF and Excel', caption: 'Export the open product in four formats.' },
         { t: 'dl', items: [
@@ -1334,6 +1426,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'note', tone: 'info', title: 'Saved scenarios belong to a session', text: 'Each scenario is saved inside the chosen forecast session. If you switch session, the list shows that session’s scenarios, and the previous result is cleared so it never shows figures from another forecast.' },
 
+        { t: 'note', tone: 'warn', title: 'Simulating changes nothing', text: 'It does not move your stock, create orders or touch the stored forecast. If you want a high season to really change what we suggest you order, record it as an event in Inventory ("Events and seasons").' },
         { t: 'h2', id: 'related', text: 'Related' },
         { t: 'ul', items: [
           '[Safety stock](/docs/conceptos/stock-de-seguridad) and [Reorder point](/docs/conceptos/punto-de-reorden): what the safety stock and delay rules change.',
@@ -1498,6 +1591,31 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'note', tone: 'warn', title: 'If it takes too long', text: 'If the model does not answer in time you see “The assistant took too long to answer and the request was cut off. Your question is still here — try it again, or ask a shorter one.” Your question is not lost.' },
 
+        { t: 'h2', id: 'what-it-knows', text: 'What it knows about your account' },
+        { t: 'p', text: 'With every message the assistant builds a live brief of your account, with the parts closest to your question first:' },
+        { t: 'ul', items: [
+          'Who you are (your name, your role and your company) and how recent your forecast is.',
+          "Today's red and amber products, with the suggested quantity, cover, supplier and lead time.",
+          'Overstock and the money tied up in it.',
+          'Your open purchase orders and the overdue ones.',
+          "Your suppliers' real lead times and reliability.",
+          'The demand trend, upcoming peaks, and what you did in StockAI lately.',
+        ] },
+        { t: 'p', text: 'When it needs something more specific — a product, its forecast, a supplier, a purchase order, your product list or your activity — it looks it up with **read-only** tools, just like the screens.' },
+        { t: 'p', text: 'The red and amber products in the brief come from the same stock signal you see in [Purchasing panel](app:/compras) and [Inventory](app:/inventario): the active update, at your account\'s planning grain. To understand that signal, read [The stock signal](/docs/conceptos/semaforo).' },
+        { t: 'h2', id: 'checked-numbers', text: 'Checked figures' },
+        { t: 'p', text: "Every number in an answer has to appear in your data, in what a tool returned, or in your own message. StockAI checks this after the model answers. If a figure does not match, it asks for a correction; if one is still unsupported after that, it is not hidden: the answer ends with a warning like \"I could not verify these figures against your data\" and lists them." },
+        { t: 'h2', id: 'read-only', text: 'It reads, never changes anything' },
+        { t: 'p', text: 'The assistant cannot create, send, approve or receive purchase orders, nor edit stock, costs or suppliers. That is deliberate: a chat cannot show you a confirmation or give you an undo button. When you ask for an action, it says what it would do and points you to the screen where you do it:' },
+        { t: 'table', head: ['To…', 'Screen'], rows: [
+          ['Decide what to order today and build the purchase order', '[Purchasing panel](app:/compras)'],
+          ['Send an order, record its arrival, track what is coming', '[Orders](app:/pedidos)'],
+          ['Stock, costs, lead times and minimum orders', '[Inventory](app:/inventario)'],
+          ['Suppliers and their scorecard', '[Suppliers](app:/proveedores)'],
+          ["A product's forecast chart", '[Forecasts](app:/pronosticos)'],
+          ['Upload sales and recalculate', '[My sales](app:/ventas)'],
+          ['The impact of following the recommendations', '[Impact](app:/impacto)'],
+        ] },
         { t: 'h2', id: 'message-actions', text: 'Copy and save answers' },
         { t: 'p', text: 'Hovering a message shows two buttons: **Copy message** (copies it as plain text; it says “Copied”) and the **star**, **Save to favorites** (click again to **Remove from favorites**).' },
 
@@ -1517,9 +1635,17 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'h2', id: 'dictation', text: 'Dictate with the microphone' },
         { t: 'p', text: 'The microphone button (**Dictate with the microphone**) types what you say into the box as you speak (“Listening… speak and the text will appear here”). Click it again to **Stop dictation**. The browser does the transcription: if it cannot, the button says so (“Try Chrome, Edge or Safari”).' },
 
+        { t: 'note', tone: 'info', text: 'The assistant always answers about the whole account and the active update. There is no longer a session to pick or a "data sources" filter to set before asking.' },
+        { t: 'h2', id: 'limits', text: 'Limits' },
+        { t: 'dl', items: [
+          ['Question length', 'Up to 4,000 characters.'],
+          ['Messages per minute', 'Up to 20 messages per minute for the whole company. Past that you see "Too many requests — please wait a moment before sending another message."'],
+          ['Conversation memory', 'Each answer takes the last 8 messages of the thread into account. Anything said much further up is no longer included.'],
+          ['Time per answer', 'Each answer has a time budget of a little over 20 seconds. If it runs out, the screen says so and your question stays in the box so you can retry it, or ask a shorter one.'],
+        ] },
         { t: 'h2', id: 'related', text: 'Related' },
         { t: 'ul', items: [
-          '[The assistant](/docs/asistente/asistente-ia): what it can answer and how it checks figures.',
+          '[The assistant](/docs/tutorial-datos-y-analisis/asistente): what it can answer and how it checks figures.',
           '[Assistant on WhatsApp](/docs/asistente/asistente-por-whatsapp): the same questions from your phone.',
           '[AI model](/docs/tutorial-administracion/modelo-ia): the provider screen in full.',
         ] },

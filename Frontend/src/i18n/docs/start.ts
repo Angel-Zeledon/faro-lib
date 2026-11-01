@@ -7,7 +7,8 @@
 import type { DocSectionContent } from '@/i18n/docs/types'
 import type { DocPageIdOf } from '@/i18n/docs/tree'
 
-export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
+// 'crear-tu-cuenta' is written in tutorial-acceso.ts, with the other doors in.
+export const START: DocSectionContent<Exclude<DocPageIdOf<'primeros-pasos'>, 'primeros-pasos/crear-tu-cuenta'>> = {
   es: {
     // ── Qué es StockAI ──────────────────────────────────────────────────────
     'primeros-pasos/que-es-stockai': {
@@ -20,7 +21,7 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
         { t: 'steps', items: [
           '**Subes tus ventas.** Un CSV o un Excel con fecha, producto y cantidad vendida, en [Mis ventas](app:/ventas). Ver [Subir tus ventas](/docs/primeros-pasos/subir-tus-ventas).',
           '**StockAI entrena un pronóstico por producto.** Varios modelos compiten sobre tu historial y se queda, para cada producto, el que menos te cuesta equivocarse. Ver [Cómo compiten los modelos](/docs/conceptos/como-compiten-los-modelos).',
-          '**Completas tu inventario.** Stock de hoy, costo por unidad y días de entrega, en [Configurar inventario](app:/configurar-inventario). Ver [Configurar inventario](/docs/primeros-pasos/configurar-inventario).',
+          '**Completas tu inventario.** Stock de hoy, costo por unidad y días de entrega, en [Configurar inventario](app:/configurar-inventario). Ver [Configurar inventario](/docs/tutorial-inventario/configurar-inventario).',
           '**Lees el semáforo y compras.** El [Panel de compras](app:/compras) te muestra qué pedir hoy y qué esta semana; apruebas, guardas la orden, se la envías al proveedor y registras la llegada. Ver [Tu primera orden de compra](/docs/primeros-pasos/tu-primera-orden).',
         ] },
         { t: 'shot', key: 'panel', alt: 'Panel de compras de StockAI con las secciones «Urgente — actúa hoy» y «Esta semana»' },
@@ -45,59 +46,6 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
         { t: 'h2', id: 'plans', text: 'Límites de uso' },
         { t: 'p', text: 'Todas las cuentas traen las mismas pantallas y el mismo pronóstico. Una cuenta puede tener topes de uso (productos, usuarios, bodegas, pronósticos guardados, llaves de API y tamaño de archivo); la API, el MCP y el bot de WhatsApp vienen con el código fuente. Para ampliar un tope se habla con nosotros. Ver [Límites de uso](/docs/administracion/limites-del-plan).' },
         { t: 'note', tone: 'info', title: '¿Quieres verlo sin registrarte?', text: 'Desde la página principal puedes abrir una cuenta de prueba de 24 horas con datos de ejemplo. Ver [Crear tu cuenta](/docs/primeros-pasos/crear-tu-cuenta#trial-account).' },
-      ],
-    },
-
-    // ── Crear tu cuenta ─────────────────────────────────────────────────────
-    'primeros-pasos/crear-tu-cuenta': {
-      title: 'Crear tu cuenta o probar sin registrarte',
-      nav: 'Crear tu cuenta',
-      description:
-        'Cómo crear tu espacio de trabajo, verificar tu correo y recuperar la contraseña, o cómo abrir una cuenta de prueba de 24 horas sin registro.',
-      blocks: [
-        { t: 'h2', id: 'sign-up', text: 'Crear tu espacio de trabajo' },
-        { t: 'p', text: 'En la página principal pulsa **Crear cuenta**. El formulario «Crea tu espacio de trabajo» te pide:' },
-        { t: 'dl', items: [
-          ['Nombre completo', 'Opcional. Cómo te verá tu equipo dentro de StockAI.'],
-          ['Nombre de la empresa', 'Obligatorio. Es el nombre de tu espacio de trabajo; todo lo que subas queda dentro de él.'],
-          ['Correo electrónico', 'Obligatorio. Con él inicias sesión y ahí llega el enlace de verificación.'],
-          ['Teléfono', 'Obligatorio, con código de país (por ejemplo `+50688887777`). Si es tu WhatsApp, ahí te llegan tus órdenes de compra para reenviarlas a tus proveedores. Un número que ya usa otra cuenta se rechaza.'],
-          ['Contraseña', 'Al menos 8 caracteres, con al menos una letra y un número. El medidor también te sugiere una mayúscula y un carácter especial: son recomendaciones, no requisitos.'],
-        ] },
-        { t: 'p', text: 'Antes de enviar tienes que marcar «Acepto los Términos del servicio y la Política de privacidad». Sin esa casilla la cuenta no se crea. Al pulsar **Crear espacio de trabajo** quedas como **Administrador** de tu empresa.' },
-        { t: 'h2', id: 'verify-email', text: 'Verificar tu correo' },
-        { t: 'p', text: 'Al terminar verás «Revisa tu correo»: te enviamos un enlace de verificación que vale 24 horas. Si el servidor no pudo enviar el correo, el enlace aparece directamente en pantalla para que no quedes bloqueado.' },
-        { t: 'p', text: 'Puedes iniciar sesión y trabajar **antes** de verificar: subir ventas, entrenar, ver el semáforo y guardar órdenes funcionan igual. Lo que queda bloqueado hasta verificar es lo que sale de tu empresa:' },
-        { t: 'ul', items: [
-          'Invitar usuarios y reenviarles la invitación.',
-          'Enviar órdenes de compra a tus proveedores por correo o WhatsApp.',
-        ] },
-        { t: 'p', text: 'Mientras no verifiques, una franja ámbar arriba de cada pantalla te lo recuerda y trae el botón **Reenviar correo**. Si el enlace ya venció, pide uno nuevo desde ahí.' },
-        { t: 'note', tone: 'warn', title: 'Si te invitó un administrador', text: 'Las cuentas creadas por un administrador desde Usuarios quedan «Pendiente» hasta que abres el enlace del correo de invitación, y mientras tanto no pueden iniciar sesión. Pídele que te lo reenvíe si no lo encuentras (revisa también la carpeta de spam).' },
-        { t: 'h2', id: 'social-login', text: 'Entrar con Google, Apple o Facebook' },
-        { t: 'p', text: 'Algunas instalaciones activan el ingreso con Google, Apple o Facebook. Si la tuya lo tiene, verás los botones «Continuar con Google», «Continuar con Apple» o «Continuar con Facebook» encima del formulario, y debajo «o con tu correo». Si no aparecen, esa instalación no lo tiene activado: usa tu correo y contraseña.' },
-        { t: 'h2', id: 'forgot-password', text: 'Si olvidaste tu contraseña' },
-        { t: 'steps', items: [
-          'En la pantalla de inicio de sesión pulsa **¿Olvidaste tu contraseña?**.',
-          'Escribe tu correo y pulsa **Enviar código de verificación**. Por seguridad, la pantalla no te dice si ese correo tiene cuenta.',
-          'Escribe el código de 6 dígitos que te llegó. Vence en 15 minutos y deja de funcionar tras 5 intentos fallidos; si no te llegó, pide otro.',
-          'Define tu nueva contraseña y confírmala.',
-        ] },
-        { t: 'h2', id: 'trial-account', text: 'Cuenta de prueba sin registro' },
-        { t: 'p', text: 'Si solo quieres mirar, en la página principal pulsa **Probar sin registrarme**. StockAI crea al instante una cuenta temporal con un usuario y una contraseña generados para ti.' },
-        { t: 'steps', items: [
-          'Copia el usuario y la contraseña (o pulsa **Copiar usuario y contraseña**). No se pueden recuperar.',
-          'Marca **Ya los guardé**: el botón de entrar se activa recién entonces.',
-          'Pulsa **Entrar a la demo**. Cargamos un historial de ventas de ejemplo y lo analizamos; en un par de minutos ves qué pedir y cuánto.',
-        ] },
-        { t: 'dl', items: [
-          ['Duración', '24 horas. Una franja arriba te dice cuántas horas le quedan.'],
-          ['Espacio', 'Hasta 30 productos, 1 usuario, 2 bodegas, 2 pronósticos guardados y archivos de hasta 5 MB, por si quieres probar con un archivo tuyo.'],
-          ['Envíos', 'Una cuenta de prueba no tiene un correo real, así que no envía correos ni WhatsApp a nadie.'],
-          ['Al vencer', 'La cuenta deja de aceptar el inicio de sesión («Esta cuenta de prueba ya venció. Puedes crear otra desde la página principal.») y se borra, con todo lo que hiciste en ella, dentro de la hora siguiente.'],
-          ['Cuántas', 'Hasta 3 por conexión por día. Si se acaba el cupo verás «Ya creaste varias cuentas de prueba hoy desde esta conexión».'],
-        ] },
-        { t: 'note', tone: 'info', title: '¿Te gustó?', text: 'Una cuenta de prueba no se convierte sola en una cuenta normal. Pulsa **Escríbenos** en la franja de arriba, o crea tu propia cuenta con **Crear cuenta**.' },
       ],
     },
 
@@ -149,50 +97,7 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
         { t: 'p', text: 'Un producto necesita **al menos 20 períodos** con historial para entrar al pronóstico. Los que no llegan no aparecen con un pronóstico malo: simplemente quedan fuera del cálculo y no reciben semáforo. Con unos 6 meses de historia la sugerencia de compra se vuelve bastante más confiable.' },
         { t: 'h2', id: 'demo-data', text: '¿Aún no tienes tu archivo?' },
         { t: 'p', text: 'Pulsa **▶ Probar con datos de ejemplo** en Mis ventas (o **Probar con datos demo** en el Panel de compras vacío). Cargamos ventas ficticias de 5 productos, con stock y proveedores, y te llevamos directo al semáforo. No toca tus datos: cuando tengas tu archivo real, súbelo aquí mismo.' },
-        { t: 'p', text: 'Siguiente paso: [Configurar inventario](/docs/primeros-pasos/configurar-inventario).' },
-      ],
-    },
-
-    // ── Configurar inventario ───────────────────────────────────────────────
-    'primeros-pasos/configurar-inventario': {
-      title: 'Configurar tu inventario',
-      nav: 'Configurar inventario',
-      description:
-        'StockAI ya sabe cuánto vas a vender; para decirte qué pedir necesita cuánto tienes, cuánto te cuesta y cuánto tarda en llegar.',
-      blocks: [
-        { t: 'p', text: 'La pantalla [Configurar inventario](app:/configurar-inventario) («Configurar mi inventario») completa los tres datos que el pronóstico no puede saber:' },
-        { t: 'dl', items: [
-          ['Stock', 'Cuántas unidades tienes hoy físicamente en bodega, sin contar lo que está por llegar.'],
-          ['Costo', 'Lo que TÚ pagas por una unidad a tu proveedor — no el precio al que la vendes.'],
-          ['Días de entrega', 'Cuántos días pasan desde que le haces el pedido a tu proveedor hasta que la mercadería está en tu bodega.'],
-        ] },
-        { t: 'note', tone: 'warn', title: 'Qué pasa si falta uno', text: 'Sin stock o sin costo, el producto no entra al semáforo: aparece como «Sin datos». Sin días de entrega sí entra, pero calculado sobre 15 días que supone StockAI; si tu proveedor tarda 45, el aviso te va a llegar tarde.' },
-        { t: 'shot', key: 'configurar', alt: 'Pantalla Configurar mi inventario con la barra de avance y la lista «Empieza por estos»' },
-        { t: 'h2', id: 'import-file', text: 'Camino 1: subir el archivo de tu sistema' },
-        { t: 'p', text: 'En el panel «O sube el archivo de tu sistema» subes el CSV o Excel tal como lo exporta tu sistema, sin editar encabezados. Reconocemos nombres de columna en español y números con coma.' },
-        { t: 'steps', items: [
-          'Pulsa **Elegir archivo**. Si es CSV, StockAI lo revisa en tu computadora y te nombra la fila y la columna de cada problema.',
-          'Revisa «Así entendimos tus columnas» y corrige cualquier asignación mal hecha. Lo que dejes en **No importar** queda fuera.',
-          'Si tu archivo escribe números como `1.250`, la pantalla te pregunta cuánto es (mil doscientos cincuenta o uno coma veinticinco) en vez de adivinar.',
-          'Marca **No sobrescribir lo que corregí a mano** si solo quieres llenar lo que está vacío.',
-          'Mira el resumen: «Filas listas para importar», «Filas con problemas que quedan fuera» y «Filas sin código de producto que se saltan», con ejemplos concretos.',
-          'Pulsa **Importar** (el botón lleva la cuenta entre paréntesis).',
-        ] },
-        { t: 'p', text: 'Si un producto aparece varias veces en el archivo, se queda con el valor de la última fila. Las filas con stock o costo negativos quedan fuera.' },
-        { t: 'h2', id: 'start-with-these', text: 'Camino 2: «Empieza por estos»' },
-        { t: 'p', text: 'No hace falta configurar todo el catálogo. El panel «Empieza por estos» ordena tus productos por el dinero que mueven — venta proyectada por costo — y la barra de arriba dice «X% de tu compra del mes ya configurado». La barra mide dinero, no filas.' },
-        { t: 'steps', items: [
-          'Sigue la columna «Acumulado» de arriba hacia abajo.',
-          'Llena **Stock**, **Costo** y **Días de entrega** en cada fila; la columna «Le falta» te dice qué dato no tienes.',
-          'Pulsa **Guardar** en la fila y espera a que diga «Guardado».',
-          'Detente cuando el acumulado llegue a 80 %: el resto casi no mueve dinero.',
-        ] },
-        { t: 'p', text: 'La pantalla no inventa ceros: si guardas una fila sin stock de un producto que nunca tuvo inventario registrado, te lo pide, porque un cero inventado pondría en rojo una bodega llena. Mientras no hayas dado ningún costo ni precio, la lista se ordena por volumen y lo dice. Este panel necesita un pronóstico: si todavía no subiste ventas, te manda a hacerlo primero.' },
-        { t: 'h2', id: 'signal-rules', text: 'Reglas del semáforo' },
-        { t: 'p', text: 'El tercer panel, «Reglas del semáforo», decide qué tan pronto un producto pasa a **Pedir YA** (de fábrica, cuando el stock alcanza para menos de 0,5 veces el tiempo de entrega) y desde cuándo es **Sobrestock** (de fábrica, desde 3 veces). Puedes cambiarlos para toda la empresa o, en «Aplicar a», para una categoría o un proveedor. Antes de guardar te dice cuántos de tus productos cambiarían de señal, y **Volver a los valores de fábrica** lo deshace. «Pedir pronto» no es un múltiplo: es el punto de reorden.' },
-        { t: 'p', text: 'Solo un analista o un administrador puede guardar estas reglas. La regla completa está en [El semáforo](/docs/conceptos/semaforo).' },
-        { t: 'h2', id: 'next', text: 'Y después' },
-        { t: 'p', text: 'Registra a tus [proveedores](/docs/uso-diario/proveedores) con su correo o WhatsApp para poder enviarles órdenes, y vuelve al Panel de compras: ya tienes semáforo. Siguiente: [Tu primera orden de compra](/docs/primeros-pasos/tu-primera-orden).' },
+        { t: 'p', text: 'Siguiente paso: [Configurar inventario](/docs/tutorial-inventario/configurar-inventario).' },
       ],
     },
 
@@ -227,7 +132,7 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
         ] },
         { t: 'p', text: 'Registrar la llegada sube tu stock y le enseña a StockAI cuánto tarda de verdad cada proveedor: desde la tercera recepción completa de un proveedor, ese tiempo real reemplaza al que configuraste. Ver [Tiempo de entrega aprendido](/docs/conceptos/tiempo-de-entrega-aprendido).' },
         { t: 'note', tone: 'warn', title: 'Sin este paso la orden nunca termina', text: 'Una orden sin llegada registrada sigue «En camino» para siempre: sigue restando de lo que el Panel te sugiere pedir y no enseña nada sobre el proveedor.' },
-        { t: 'p', text: 'Pagarla, cancelarla o deshacer una recepción también se hace en Pedidos. Todo el detalle en [Pedidos](/docs/uso-diario/pedidos).' },
+        { t: 'p', text: 'Pagarla, cancelarla o deshacer una recepción también se hace en Pedidos. Todo el detalle en [Pedidos](/docs/tutorial-compras/pedidos).' },
       ],
     },
 
@@ -258,7 +163,7 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
           ['Panel', 'El Panel de compras: qué pedir hoy, con el pedido armándose abajo.'],
           ['Pedidos', 'Lo que está por recibir y lo ya registrado.'],
           ['Inventario', 'Tus productos como tarjetas, con su señal.'],
-          ['Asistente', 'El [Asistente IA](/docs/asistente/asistente-ia).'],
+          ['Asistente', 'El [Asistente IA](/docs/tutorial-datos-y-analisis/asistente).'],
           ['Más', '«Todas las pantallas»: el resto del menú, las preferencias de idioma y tema, **Instalar app**, la sesión y los documentos legales.'],
         ] },
         { t: 'p', text: 'La app instalada trae además accesos directos a Panel de compras, Pedidos e Inventario (mantén pulsado el ícono en Android).' },
@@ -279,7 +184,7 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
         { t: 'steps', items: [
           '**You upload your sales.** A CSV or Excel file with date, product and quantity sold, under [My sales](app:/ventas). See [Upload your sales](/docs/primeros-pasos/subir-tus-ventas).',
           '**StockAI trains a forecast per product.** Several models compete on your history and, for each product, the one whose mistakes cost you least is kept. See [How the models compete](/docs/conceptos/como-compiten-los-modelos).',
-          '**You complete your inventory.** Today\'s stock, unit cost and lead time, under [Set up inventory](app:/configurar-inventario). See [Set up your inventory](/docs/primeros-pasos/configurar-inventario).',
+          '**You complete your inventory.** Today\'s stock, unit cost and lead time, under [Set up inventory](app:/configurar-inventario). See [Set up your inventory](/docs/tutorial-inventario/configurar-inventario).',
           '**You read the stock signal and buy.** The [Purchasing Panel](app:/compras) shows what to order today and what this week; you approve, save the order, send it to the supplier and log the arrival. See [Your first purchase order](/docs/primeros-pasos/tu-primera-orden).',
         ] },
         { t: 'shot', key: 'panel', alt: 'StockAI Purchasing Panel with the "Urgent — act today" and "This week" sections' },
@@ -304,58 +209,6 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
         { t: 'h2', id: 'plans', text: 'Usage limits' },
         { t: 'p', text: 'Every account carries the same screens and the same forecasting. An account can have usage ceilings (products, users, warehouses, saved forecasts, API keys and file size); the API, MCP and the WhatsApp bot ship with the source code. To raise a ceiling, you talk to us. See [Usage limits](/docs/administracion/limites-del-plan).' },
         { t: 'note', tone: 'info', title: 'Want to look without signing up?', text: 'From the home page you can open a 24-hour trial account with sample data. See [Create your account](/docs/primeros-pasos/crear-tu-cuenta#trial-account).' },
-      ],
-    },
-
-    'primeros-pasos/crear-tu-cuenta': {
-      title: 'Create your account, or try it without signing up',
-      nav: 'Create your account',
-      description:
-        'How to create your workspace, verify your email and recover your password — or how to open a 24-hour trial account with no sign-up.',
-      blocks: [
-        { t: 'h2', id: 'sign-up', text: 'Create your workspace' },
-        { t: 'p', text: 'On the home page press **Create account**. The "Create your workspace" form asks for:' },
-        { t: 'dl', items: [
-          ['Full name', 'Optional. How your team will see you inside StockAI.'],
-          ['Company name', 'Required. The name of your workspace; everything you upload lives inside it.'],
-          ['Email address', 'Required. You sign in with it, and the verification link goes there.'],
-          ['Phone', 'Required, with country code (for example `+50688887777`). If it is your WhatsApp, your purchase orders reach you there so you can forward them to your suppliers. A number another account already uses is refused.'],
-          ['Password', 'At least 8 characters, with at least one letter and one number. The meter also suggests an uppercase letter and a special character: those are recommendations, not requirements.'],
-        ] },
-        { t: 'p', text: 'Before submitting you must tick "I accept the Terms of Service and the Privacy Policy". Without it the account is not created. Pressing **Create workspace** makes you the **Admin** of your company.' },
-        { t: 'h2', id: 'verify-email', text: 'Verify your email' },
-        { t: 'p', text: 'When you finish you will see "Check your email": we send you a verification link valid for 24 hours. If the server could not send the email, the link is shown right on screen so you are not locked out.' },
-        { t: 'p', text: 'You can sign in and work **before** verifying: uploading sales, training, reading the stock signal and saving orders all work the same. What stays blocked until you verify is whatever leaves your company:' },
-        { t: 'ul', items: [
-          'Inviting users and resending their invitation.',
-          'Sending purchase orders to your suppliers by email or WhatsApp.',
-        ] },
-        { t: 'p', text: 'Until you verify, an amber strip at the top of every screen reminds you and carries a **Resend email** button. If the link expired, request a new one from there.' },
-        { t: 'note', tone: 'warn', title: 'If an administrator invited you', text: 'Accounts an administrator creates under Users stay "Pending" until you open the link in the invitation email, and until then they cannot sign in. Ask them to resend it if you cannot find it (check your spam folder too).' },
-        { t: 'h2', id: 'social-login', text: 'Sign in with Google, Apple or Facebook' },
-        { t: 'p', text: 'Some installations switch on sign-in with Google, Apple or Facebook. If yours has it, you will see "Continue with Google", "Continue with Apple" or "Continue with Facebook" above the form, followed by "or with your email". If they are not there, that installation does not have it on: use your email and password.' },
-        { t: 'h2', id: 'forgot-password', text: 'If you forgot your password' },
-        { t: 'steps', items: [
-          'On the sign-in screen press **Forgot password?**.',
-          'Type your email and press **Send verification code**. For security, the screen does not tell you whether that email has an account.',
-          'Type the 6-digit code you received. It expires in 15 minutes and stops working after 5 wrong tries; if it did not arrive, ask for another.',
-          'Set your new password and confirm it.',
-        ] },
-        { t: 'h2', id: 'trial-account', text: 'Trial account, no sign-up' },
-        { t: 'p', text: 'If you only want to look around, press **Try it without signing up** on the home page. StockAI instantly creates a temporary account with a username and password generated for you.' },
-        { t: 'steps', items: [
-          'Copy the username and password (or press **Copy username and password**). They cannot be recovered.',
-          'Tick **I saved them**: only then does the enter button switch on.',
-          'Press **Enter the demo**. We load a sample sales history and analyse it; within a couple of minutes you see what to order and how much.',
-        ] },
-        { t: 'dl', items: [
-          ['Duration', '24 hours. A strip at the top tells you how many hours are left.'],
-          ['Room', 'Up to 30 products, 1 user, 2 warehouses, 2 saved forecasts and files up to 5 MB, in case you want to try a file of your own.'],
-          ['Sending', 'A trial account has no real email address, so it sends no email or WhatsApp to anyone.'],
-          ['On expiry', 'The account stops accepting sign-in ("This trial account has expired. You can create another one from the home page.") and is erased, with everything you did in it, within the following hour.'],
-          ['How many', 'Up to 3 per connection per day. Past that you will see a message saying you already created several trial accounts today from this connection.'],
-        ] },
-        { t: 'note', tone: 'info', title: 'Liked it?', text: 'A trial account does not turn into a regular one by itself. Press the button in the top strip to write to us, or create your own account with **Create account**.' },
       ],
     },
 
@@ -406,49 +259,7 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
         { t: 'p', text: 'A product needs **at least 20 periods** of history to enter the forecast. Those that fall short do not show up with a bad forecast: they are simply left out of the run and get no signal. With about 6 months of history the purchase suggestion becomes noticeably more reliable.' },
         { t: 'h2', id: 'demo-data', text: 'No file at hand yet?' },
         { t: 'p', text: 'Press **▶ Try with sample data** on My sales (or **Try it with demo data** on the empty Purchasing Panel). We load made-up sales for 5 products, with stock and suppliers, and take you straight to the stock signal. It does not touch your data: when you have your real file, upload it right here.' },
-        { t: 'p', text: 'Next step: [Set up your inventory](/docs/primeros-pasos/configurar-inventario).' },
-      ],
-    },
-
-    'primeros-pasos/configurar-inventario': {
-      title: 'Set up your inventory',
-      nav: 'Set up inventory',
-      description:
-        'StockAI already knows how much you will sell; to tell you what to order it needs how much you have, what it costs you and how long it takes to arrive.',
-      blocks: [
-        { t: 'p', text: 'The [Set up inventory](app:/configurar-inventario) screen ("Set up my inventory") fills in the three facts a forecast cannot know:' },
-        { t: 'dl', items: [
-          ['Stock', 'How many units you physically hold today, not counting what is on its way.'],
-          ['Cost', 'What YOU pay your supplier per unit — not the price you sell it at.'],
-          ['Lead time (days)', 'How many days pass between placing the order with your supplier and the goods being in your warehouse.'],
-        ] },
-        { t: 'note', tone: 'warn', title: 'What happens if one is missing', text: 'Without stock or cost the product does not enter the stock signal: it shows as "No data". Without a lead time it does enter, but planned on 15 days StockAI assumes; if your supplier takes 45, the warning reaches you too late.' },
-        { t: 'shot', key: 'configurar', alt: 'Set up my inventory screen with the progress bar and the "Start with these" list' },
-        { t: 'h2', id: 'import-file', text: 'Route 1: upload your system\'s file' },
-        { t: 'p', text: 'In the "Or upload your system\'s file" panel you upload the CSV or Excel file exactly as your system exports it, with no header editing. We recognise Spanish column names and comma decimals.' },
-        { t: 'steps', items: [
-          'Press **Choose file**. For a CSV, StockAI checks it on your computer and names the row and column of every problem.',
-          'Check "This is how we read your columns" and fix any wrong assignment. Anything left on **Do not import** stays out.',
-          'If your file writes numbers like `1.250`, the screen asks you what that is (one thousand two hundred fifty, or one point twenty-five) instead of guessing.',
-          'Tick **Do not overwrite what I corrected by hand** if you only want to fill what is empty.',
-          'Read the summary of rows ready to import, rows with problems left out and rows with no product code skipped, with concrete examples.',
-          'Press **Import** (the button carries the count in brackets).',
-        ] },
-        { t: 'p', text: 'If a product appears more than once in the file, the last row wins. Rows with negative stock or cost are left out.' },
-        { t: 'h2', id: 'start-with-these', text: 'Route 2: "Start with these"' },
-        { t: 'p', text: 'You do not need to configure the whole catalogue. The "Start with these" panel ranks your products by the money they move — projected sales times cost — and the bar at the top reads "X% of this month\'s purchase already configured". The bar measures money, not rows.' },
-        { t: 'steps', items: [
-          'Follow the "Cumulative" column from the top down.',
-          'Fill in **Stock**, **Cost** and **Lead time (days)** on each row; the "Missing" column tells you which fact you lack.',
-          'Press **Save** on the row and wait for it to read "Saved".',
-          'Stop when the cumulative reaches 80%: the rest barely move money.',
-        ] },
-        { t: 'p', text: 'The screen invents no zeros: if you save a row without stock for a product that never had inventory recorded, it asks you for it, because an invented zero would turn a full warehouse red. Until you have given any cost or price, the list is ranked by volume and says so. This panel needs a forecast: if you have not uploaded sales yet, it sends you to do that first.' },
-        { t: 'h2', id: 'signal-rules', text: 'Stock signal rules' },
-        { t: 'p', text: 'The third panel, "Stock signal rules", decides how early a product turns **Order NOW** (factory value: when stock covers less than 0.5 times the lead time) and from when it is **Overstock** (factory value: from 3 times). You can change them for the whole company or, under "Apply to", for a category or a supplier. Before saving it tells you how many of your products would change signal, and **Back to factory values** undoes it. "Order soon" is not a multiple: it is the reorder point.' },
-        { t: 'p', text: 'Only an analyst or an admin can save these rules. The full rule is in [The stock signal](/docs/conceptos/semaforo).' },
-        { t: 'h2', id: 'next', text: 'What next' },
-        { t: 'p', text: 'Register your [suppliers](/docs/uso-diario/proveedores) with their email or WhatsApp so you can send them orders, and go back to the Purchasing Panel: you now have a stock signal. Next: [Your first purchase order](/docs/primeros-pasos/tu-primera-orden).' },
+        { t: 'p', text: 'Next step: [Set up your inventory](/docs/tutorial-inventario/configurar-inventario).' },
       ],
     },
 
@@ -482,7 +293,7 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
         ] },
         { t: 'p', text: 'Logging the arrival raises your stock and teaches StockAI how long each supplier really takes: from a supplier\'s third complete reception, that real time replaces the one you configured. See [Learned lead time](/docs/conceptos/tiempo-de-entrega-aprendido).' },
         { t: 'note', tone: 'warn', title: 'Without this step the order never ends', text: 'An order with no arrival logged stays "On the way" forever: it keeps reducing what the Panel suggests you order and teaches nothing about the supplier.' },
-        { t: 'p', text: 'Paying it, cancelling it or undoing a reception also happens under Orders. Full detail in [Orders](/docs/uso-diario/pedidos).' },
+        { t: 'p', text: 'Paying it, cancelling it or undoing a reception also happens under Orders. Full detail in [Orders](/docs/tutorial-compras/pedidos).' },
       ],
     },
 
@@ -512,7 +323,7 @@ export const START: DocSectionContent<DocPageIdOf<'primeros-pasos'>> = {
           ['Panel', 'The Purchasing Panel: what to order today, with the order building up at the bottom.'],
           ['Orders', 'What is still to receive, and what is already logged.'],
           ['Inventory', 'Your products as cards, with their signal.'],
-          ['Assistant', 'The [AI assistant](/docs/asistente/asistente-ia).'],
+          ['Assistant', 'The [AI assistant](/docs/tutorial-datos-y-analisis/asistente).'],
           ['More', '"All screens": the rest of the menu, the language and theme preferences, **Install app**, your session and the legal documents.'],
         ] },
         { t: 'p', text: 'The installed app also carries shortcuts to the Purchasing Panel, Orders and Inventory (long-press the icon on Android).' },

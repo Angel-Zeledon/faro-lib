@@ -82,12 +82,12 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
         { t: 'h2', id: 'no-stock', text: 'Nunca registraste su stock' },
         { t: 'p', text: '**Lo que ves:** «Sin datos» en la señal y «Sin registro» en la columna de stock.' },
         { t: 'p', text: '**Por qué:** StockAI no inventa ceros. Un cero inventado es indistinguible de uno contado y pondría en rojo una bodega llena, así que mientras no le digas cuánto tienes, el producto queda sin señal.' },
-        { t: 'p', text: '**Qué hacer:** carga el stock en [Configurar inventario](app:/configurar-inventario), subiendo el archivo de tu sistema o llenándolo a mano en «Empieza por estos». También puedes editarlo en la ficha del producto en Inventario. Ver [Configurar inventario](/docs/primeros-pasos/configurar-inventario).' },
+        { t: 'p', text: '**Qué hacer:** carga el stock en [Configurar inventario](app:/configurar-inventario), subiendo el archivo de tu sistema o llenándolo a mano en «Empieza por estos». También puedes editarlo en la ficha del producto en Inventario. Ver [Configurar inventario](/docs/tutorial-inventario/configurar-inventario).' },
 
         { t: 'h2', id: 'no-stock-warehouse', text: 'No tiene stock registrado en esa bodega' },
         { t: 'p', text: '**Lo que ves:** al mirar una bodega en particular, «Sin datos» con la nota «Nunca registraste stock de este producto en esta bodega. No decimos que haya cero: no lo sabemos.»' },
         { t: 'p', text: '**Por qué:** con varias bodegas, el stock se registra por bodega. Si tu archivo o tu sistema solo trae el stock de la bodega principal, las demás no tienen dato. Antes eso se leía como cero y StockAI sugería reponer cada sucursal mientras la mercadería estaba en la principal; ahora se muestra como lo que es: un dato que falta.' },
-        { t: 'p', text: '**Qué hacer:** registra el stock de ese producto en esa bodega, aunque sea cero si de verdad está vacía. Ver [Bodegas y traslados](/docs/uso-diario/bodegas-y-traslados).' },
+        { t: 'p', text: '**Qué hacer:** registra el stock de ese producto en esa bodega, aunque sea cero si de verdad está vacía. Ver [Bodegas y traslados](/docs/tutorial-inventario/inventario#warehouses).' },
 
         { t: 'h2', id: 'no-forecast', text: 'No tiene pronóstico' },
         { t: 'p', text: '**Lo que ves:** «Sin datos» en un producto que sí tiene stock.' },
@@ -97,7 +97,7 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
           'No venía en el archivo de ventas con el que se entrenó la actualización activa (por ejemplo, es un producto nuevo que agregaste después).',
           'No se pudo generar un pronóstico confiable para él.',
         ] },
-        { t: 'p', text: '**Qué hacer:** si es un producto nuevo, inclúyelo en tu próxima carga de ventas. Si le falta historia, espera a tenerla o prueba un detalle semanal o mensual ([Granularidad](/docs/conceptos/granularidad)). Si crees que debería estar, revisa en [Historial](/docs/analisis/historial) qué archivo usó la actualización activa.' },
+        { t: 'p', text: '**Qué hacer:** si es un producto nuevo, inclúyelo en tu próxima carga de ventas. Si le falta historia, espera a tenerla o prueba un detalle semanal o mensual ([Granularidad](/docs/conceptos/granularidad)). Si crees que debería estar, revisa en [Historial](/docs/tutorial-datos-y-analisis/historial) qué archivo usó la actualización activa.' },
 
         { t: 'h2', id: 'estimated', text: 'La etiqueta «estimado»' },
         { t: 'p', text: 'No es lo mismo que «Sin datos». Un producto con señal puede tener valores marcados como **«estimado»**: son supuestos de StockAI porque nadie los configuró. Los más comunes:' },
@@ -150,11 +150,11 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
         { t: 'h2', id: 'plan-limit', text: 'Llegaste al límite de tu plan' },
         { t: 'p', text: '**Lo que ves:** el cuadro «Llegaste al límite de tu plan», o un mensaje que dice cuánto llevas de cuánto y te pide escribirnos para ampliarlo. Si en cambio ves una tarjeta de función no disponible (o un mensaje que dice que la API no está habilitada), no es un tope de espacio: tu cuenta no tiene esa función habilitada.' },
         { t: 'p', text: '**Por qué:** cada cuenta tiene topes de cuánto cabe (productos, usuarios, bodegas, pronósticos guardados, llaves de API y tamaño de archivo). Ver [Límites de uso](/docs/administracion/limites-del-plan).' },
-        { t: 'p', text: '**Qué hacer:** libera espacio (por ejemplo, borra un pronóstico guardado que ya no uses en [Historial](/docs/analisis/historial)) o escríbenos desde el mismo cuadro, por WhatsApp, correo o el formulario. No hay nada que comprar en la pantalla: ampliar un tope es una conversación.' },
+        { t: 'p', text: '**Qué hacer:** libera espacio (por ejemplo, borra un pronóstico guardado que ya no uses en [Historial](/docs/tutorial-datos-y-analisis/historial)) o escríbenos desde el mismo cuadro, por WhatsApp, correo o el formulario. No hay nada que comprar en la pantalla: ampliar un tope es una conversación.' },
 
         { t: 'h2', id: 'role', text: 'Tu rol no puede hacer esto' },
         { t: 'p', text: '**Lo que ves:** «Tu rol no puede hacer esto. Pídele a un administrador de tu empresa que lo haga, o que te cambie el rol.»' },
-        { t: 'p', text: '**Por qué:** con rol de **solo lectura** ves todo pero no cambias nada: no subes archivos, no entrenas, no editas stock, no registras pedidos. Un **analista** hace todo eso, pero no administra usuarios. Ver [Usuarios y roles](/docs/administracion/usuarios-y-roles).' },
+        { t: 'p', text: '**Por qué:** con rol de **solo lectura** ves todo pero no cambias nada: no subes archivos, no entrenas, no editas stock, no registras pedidos. Un **analista** hace todo eso, pero no administra usuarios. Ver [Usuarios y roles](/docs/tutorial-administracion/usuarios).' },
         { t: 'p', text: '**Qué hacer:** pídele a un administrador de tu empresa que haga la acción o que te cambie el rol en Usuarios.' },
 
         { t: 'h2', id: 'too-many-attempts', text: 'Demasiados intentos' },
@@ -165,7 +165,7 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
         { t: 'h2', id: 'assistant-unavailable', text: 'El asistente no está disponible' },
         { t: 'p', text: '**Lo que ves:** en el asistente, «Esta instalación no tiene configurado un modelo de lenguaje, así que el asistente no puede responder…».' },
         { t: 'p', text: '**Por qué:** el asistente necesita una llave de DeepSeek en la instalación, y esta no la tiene. El resto de StockAI — pronósticos, semáforo y órdenes de compra — no depende de él y funciona igual.' },
-        { t: 'p', text: '**Qué hacer:** quien administra el servidor la activa en [Instalación](/docs/administracion/instalacion), en la tarjeta del asistente.' },
+        { t: 'p', text: '**Qué hacer:** quien administra el servidor la activa en [Instalación](/docs/tutorial-administracion/instalacion), en la tarjeta del asistente.' },
 
         { t: 'h2', id: 'not-operator', text: 'Esta cuenta no opera la instalación' },
         { t: 'p', text: '**Lo que ves:** en Instalación, pestaña «Esta instalación», el aviso «Esta cuenta no opera la instalación».' },
@@ -244,12 +244,12 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
         { t: 'h2', id: 'no-stock', text: 'Its stock was never recorded' },
         { t: 'p', text: '**What you see:** "No data" in the signal and "No record" in the stock column.' },
         { t: 'p', text: '**Why:** StockAI does not invent zeros. An invented zero is indistinguishable from a counted one and would turn a full warehouse red, so until you say how much you hold, the product stays without a signal.' },
-        { t: 'p', text: '**What to do:** load the stock under [Set up my inventory](app:/configurar-inventario), by uploading your system\'s file or by filling it in under "Start with these". You can also edit it on the product card under Inventory. See [Set up your inventory](/docs/primeros-pasos/configurar-inventario).' },
+        { t: 'p', text: '**What to do:** load the stock under [Set up my inventory](app:/configurar-inventario), by uploading your system\'s file or by filling it in under "Start with these". You can also edit it on the product card under Inventory. See [Set up your inventory](/docs/tutorial-inventario/configurar-inventario).' },
 
         { t: 'h2', id: 'no-stock-warehouse', text: 'It has no stock recorded in that warehouse' },
         { t: 'p', text: '**What you see:** when looking at one warehouse, "No data" with the note "Stock for this product was never recorded in this warehouse. That is not the same as zero: we do not know."' },
         { t: 'p', text: '**Why:** with several warehouses, stock is recorded per warehouse. If your file or system only carries the main warehouse\'s stock, the others have no figure. That used to be read as zero, and StockAI suggested restocking every branch while the goods sat in the main one; now it shows as what it is: a missing figure.' },
-        { t: 'p', text: '**What to do:** record that product\'s stock in that warehouse, even if it is zero when it really is empty. See [Warehouses and transfers](/docs/uso-diario/bodegas-y-traslados).' },
+        { t: 'p', text: '**What to do:** record that product\'s stock in that warehouse, even if it is zero when it really is empty. See [Warehouses and transfers](/docs/tutorial-inventario/inventario#warehouses).' },
 
         { t: 'h2', id: 'no-forecast', text: 'It has no forecast' },
         { t: 'p', text: '**What you see:** "No data" on a product that does have stock.' },
@@ -259,7 +259,7 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
           'It was not in the sales file the active run trained on (for example, a new product you added afterwards).',
           'A reliable forecast could not be produced for it.',
         ] },
-        { t: 'p', text: '**What to do:** for a new product, include it in your next sales upload. If it lacks history, wait for it or try a weekly or monthly detail level ([Granularity](/docs/conceptos/granularidad)). If you believe it should be there, check under [History](/docs/analisis/historial) which file the active run used.' },
+        { t: 'p', text: '**What to do:** for a new product, include it in your next sales upload. If it lacks history, wait for it or try a weekly or monthly detail level ([Granularity](/docs/conceptos/granularidad)). If you believe it should be there, check under [History](/docs/tutorial-datos-y-analisis/historial) which file the active run used.' },
 
         { t: 'h2', id: 'estimated', text: 'The "estimated" label' },
         { t: 'p', text: 'This is not the same as "No data". A product with a signal can carry values marked **"estimated"**: they are StockAI\'s assumptions because nobody set them. The most common:' },
@@ -312,11 +312,11 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
         { t: 'h2', id: 'plan-limit', text: 'You reached your plan limit' },
         { t: 'p', text: '**What you see:** the dialog "You reached your plan limit", or a message saying how much you have used of how much and asking you to write to us to raise it. If you see a feature-unavailable card instead (or a message saying the API is not enabled), it is not a room ceiling: your account does not have that feature enabled.' },
         { t: 'p', text: '**Why:** each account has ceilings on how much fits (products, users, warehouses, saved forecasts, API keys and file size). See [Usage limits](/docs/administracion/limites-del-plan).' },
-        { t: 'p', text: '**What to do:** free up room (for example, delete a saved forecast you no longer use under [History](/docs/analisis/historial)) or write to us from the same dialog, by WhatsApp, email or the form. There is nothing to buy on screen: raising a ceiling is a conversation.' },
+        { t: 'p', text: '**What to do:** free up room (for example, delete a saved forecast you no longer use under [History](/docs/tutorial-datos-y-analisis/historial)) or write to us from the same dialog, by WhatsApp, email or the form. There is nothing to buy on screen: raising a ceiling is a conversation.' },
 
         { t: 'h2', id: 'role', text: 'Your role cannot do this' },
         { t: 'p', text: '**What you see:** "Your role cannot do this. Ask an administrator at your company to do it, or to change your role."' },
-        { t: 'p', text: '**Why:** with the **read-only** role you see everything but change nothing: no uploads, no training, no stock edits, no orders logged. An **analyst** does all of that but does not manage users. See [Users and roles](/docs/administracion/usuarios-y-roles).' },
+        { t: 'p', text: '**Why:** with the **read-only** role you see everything but change nothing: no uploads, no training, no stock edits, no orders logged. An **analyst** does all of that but does not manage users. See [Users and roles](/docs/tutorial-administracion/usuarios).' },
         { t: 'p', text: '**What to do:** ask an administrator at your company to do it, or to change your role under Users.' },
 
         { t: 'h2', id: 'too-many-attempts', text: 'Too many attempts' },
@@ -327,7 +327,7 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
         { t: 'h2', id: 'assistant-unavailable', text: 'The assistant is unavailable' },
         { t: 'p', text: '**What you see:** in the assistant, "This installation has no language model configured, so the assistant cannot answer…".' },
         { t: 'p', text: '**Why:** the assistant needs a DeepSeek key on the installation, and this one has none. The rest of StockAI — forecasts, the stock signal and purchase orders — does not depend on it and works as usual.' },
-        { t: 'p', text: '**What to do:** whoever administers the server turns it on under [Installation](/docs/administracion/instalacion), on the assistant\'s card.' },
+        { t: 'p', text: '**What to do:** whoever administers the server turns it on under [Installation](/docs/tutorial-administracion/instalacion), on the assistant\'s card.' },
 
         { t: 'h2', id: 'not-operator', text: 'This account does not operate the installation' },
         { t: 'p', text: '**What you see:** under Installation, on the "This installation" tab, the notice "This account does not operate the installation".' },

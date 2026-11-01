@@ -285,6 +285,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         ] },
         { t: 'note', tone: 'warn', title: 'Qué no se puede deshacer', text: 'Un mensaje ya enviado al proveedor no se recupera. Una orden pagada no se puede marcar como no enviada ni cancelar hasta que desmarques el pago.' },
 
+        { t: 'note', tone: 'warn', title: 'Una orden guardada no se borra', text: 'No existe «eliminar orden». Si la generaste por error, cancélala: así deja de contar como en camino y queda el registro de lo que pasó.' },
         { t: 'h2', id: 'confirmations', text: 'La respuesta del proveedor' },
         { t: 'p', text: 'Si enviaste con **«Pedir confirmación al proveedor»**, la fila muestra una marca con su respuesta. Al pulsarla se abre **«Confirmación del proveedor»**, línea por línea: fecha prometida, cantidad propuesta, nota del proveedor o «El proveedor no puede surtir esta línea».' },
         { t: 'dl', items: [
@@ -342,7 +343,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           ['Recibida', 'Llegó todo. Un administrador puede **«Revertir»** una recibida o parcial con un **Motivo (obligatorio)**: todo vuelve al origen, salvo que parte ya haya salido del destino.'],
           ['Cancelada / Rechazada / Revertida / Cerrada con faltante', 'Estados finales.'],
         ] },
-        { t: 'p', text: 'Ver [Bodegas y traslados](/docs/uso-diario/bodegas-y-traslados).' },
+        { t: 'p', text: 'Ver [Bodegas y traslados](/docs/tutorial-inventario/inventario#warehouses).' },
         { t: 'p', text: 'En el celular, Pedidos es una lista de tarjetas: tocas una orden y sus acciones salen en una hoja inferior.' },
       ],
     },
@@ -471,6 +472,8 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         ] },
         { t: 'note', tone: 'warn', title: 'Eliminar un proveedor', text: 'La papelera pide confirmación («Esta acción es irreversible.»). El proveedor desaparece de la lista y de los selectores, y su nombre queda reservado: crear otro con el mismo nombre se rechaza.' },
 
+        { t: 'h3', id: 'payment-terms', text: 'Cómo se leen los términos de pago' },
+        { t: 'p', text: 'El calendario de caja interpreta el texto: «contado», «contra entrega», «anticipo», «prepago» y «COD» son 0 días; «N meses» son N × 30; «quincenal» son 15; y en textos como «30 días» o «net 30» se toma el primer número. Lo que no se entiende —cuotas como «2x30» o «30/60/90», rangos como «30-45 días», «a convenir»— queda como término desconocido y se reporta así, en vez de inventar un número.' },
         { t: 'h2', id: 'price-breaks', text: 'Escalas de precio' },
         { t: 'p', text: 'A partir de cierta cantidad, cada unidad cuesta menos. Con escalas registradas, el Panel de compras te avisa cuándo [conviene subir la cantidad](/docs/tutorial-compras/panel-de-compras#cart-panels).' },
         img('es', 'proveedores-03-escalas', 'Fila de un proveedor con «Escalas de precio» desplegado: tabla de escalas y formulario para agregar una', 'Las escalas de precio de un proveedor.'),
@@ -516,6 +519,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           ['Última recepción', 'La fecha de la última llegada.'],
         ] },
         { t: 'p', text: 'Si algún proveedor se desvió, arriba de la tabla se lee «N proveedores se han desviado de su tiempo de entrega histórico», detectado con una regla de control estadístico de 3 sigma sobre el historial de cada proveedor.' },
+        { t: 'note', tone: 'info', title: 'Más estricto para acusar que para ajustar', text: 'Bastan 3 recepciones para aprender un tiempo de entrega, pero la columna «Tendencia» exige al menos 6 (2 recientes y 4 de base) antes de señalar a un proveedor por venir tarde. Cuando alguno se desvía, el Panel y Pedidos muestran «Proveedores tardando más de lo habitual».' },
         { t: 'h2', id: 'empty', text: 'Cuando está vacío' },
         { t: 'dl', items: [
           ['Aún no hay recepciones registradas', 'Todavía no registraste ninguna llegada. Hazlo desde [Pedidos](/docs/tutorial-compras/pedidos#receive).'],
@@ -576,9 +580,11 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         ] },
         { t: 'p', text: 'Tus mensajes van a la derecha en color; los de la otra persona, a la izquierda. La conversación se actualiza sola cada pocos segundos y la lista cada 15 segundos. Al abrir una conversación, sus mensajes quedan como leídos.' },
 
+        { t: 'p', text: 'Al abrir una conversación, lo que te habían enviado queda marcado como leído y el contador desaparece, también el del sobre.' },
         { t: 'h2', id: 'heads-up', text: 'Aviso cuando no estás' },
         { t: 'p', text: 'En [Mi cuenta](app:/mi-cuenta), **«Mensajes del equipo»** tiene el interruptor **«Recibir aviso cuando te escriban»**. Con él encendido y tu WhatsApp vinculado, si alguien te escribe y no estás en StockAI, te avisamos por WhatsApp (o por SMS si WhatsApp no está disponible). No se repite mientras ya tengas mensajes de esa persona sin leer o leídos hace menos de 10 minutos.' },
         { t: 'note', tone: 'info', title: 'Lo que no hace', text: 'No hay mensajes de grupo, adjuntos ni borrado de mensajes. Para hablar con un proveedor, usa el envío de órdenes en [Pedidos](/docs/tutorial-compras/pedidos#send).' },
+        { t: 'note', tone: 'info', title: 'Detalles que conviene saber', text: 'La lista se actualiza sola cada 15 segundos y el hilo abierto cada 5, así que un mensaje nuevo puede tardar unos segundos en aparecer. No hay «escribiendo…» ni confirmación de lectura. Los usuarios de solo lectura también pueden escribir y recibir mensajes: el límite es la empresa, no el rol.' },
         { t: 'p', text: 'En el celular, la lista y la conversación ocupan la pantalla por turnos; la flecha vuelve a la lista.' },
       ],
     },
@@ -802,6 +808,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         ] },
         { t: 'note', tone: 'warn', title: 'What cannot be undone', text: 'A message already sent to the supplier cannot be recalled. A paid order cannot be marked as not sent or cancelled until you unmark the payment.' },
 
+        { t: 'note', tone: 'warn', title: 'A saved order is not deleted', text: 'There is no "delete order". If you created one by mistake, cancel it: it stops counting as on the way and the record of what happened stays.' },
         { t: 'h2', id: 'confirmations', text: 'The supplier’s answer' },
         { t: 'p', text: 'If you sent with **"Ask the supplier to confirm"**, the row shows a mark with their answer. Clicking it opens **"Supplier confirmation"**, line by line: promised date, proposed quantity, the supplier’s note, or "The supplier cannot supply this line".' },
         { t: 'dl', items: [
@@ -859,7 +866,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           ['Received', 'Everything arrived. An administrator can **"Reverse"** a received or partial one with a **Reason (required)**: everything goes back to the source, unless part has already left the destination.'],
           ['Cancelled / Rejected / Reversed / Closed with loss', 'Final states.'],
         ] },
-        { t: 'p', text: 'See [Warehouses and transfers](/docs/uso-diario/bodegas-y-traslados).' },
+        { t: 'p', text: 'See [Warehouses and transfers](/docs/tutorial-inventario/inventario#warehouses).' },
         { t: 'p', text: 'On a phone, Orders is a list of cards: tap an order and its actions open in a bottom sheet.' },
       ],
     },
@@ -988,6 +995,8 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         ] },
         { t: 'note', tone: 'warn', title: 'Deleting a supplier', text: 'The bin asks for confirmation ("This action is irreversible."). The supplier disappears from the list and the pickers, and its name stays reserved: creating another one with the same name is refused.' },
 
+        { t: 'h3', id: 'payment-terms', text: 'How payment terms are read' },
+        { t: 'p', text: 'The cash calendar interprets the text: "contado", "contra entrega", "anticipo", "prepago" and "COD" mean 0 days; "N meses" means N × 30; "quincenal" means 15; and in text like "30 días" or "net 30" the first number is taken. What is not understood — instalments like "2x30" or "30/60/90", ranges like "30-45 días", "a convenir" — stays as an unknown term and is reported as such, rather than filled with an invented number.' },
         { t: 'h2', id: 'price-breaks', text: 'Price breaks' },
         { t: 'p', text: 'From a certain quantity on, each unit costs less. With breaks on file, the purchasing panel tells you when it is [worth increasing the quantity](/docs/tutorial-compras/panel-de-compras#cart-panels).' },
         img('en', 'proveedores-03-escalas', 'Supplier row with "Price breaks" open: the table of breaks and the form to add one', 'A supplier’s price breaks.'),
@@ -1033,6 +1042,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           ['Last reception', 'The date of the latest arrival.'],
         ] },
         { t: 'p', text: 'If any supplier drifted, above the table you read "N suppliers have drifted from their historical lead time", detected with a 3-sigma statistical control rule over each supplier’s own history.' },
+        { t: 'note', tone: 'info', title: 'Stricter about accusing than adjusting', text: '3 receptions are enough to learn a lead time, but the "Trend" column needs at least 6 (2 recent and 4 baseline) before it flags a supplier for running late. When one drifts, the Panel and Orders show "Suppliers taking longer than usual".' },
         { t: 'h2', id: 'empty', text: 'When it is empty' },
         { t: 'dl', items: [
           ['No receptions recorded yet', 'You have not logged any arrival yet. Do it from [Orders](/docs/tutorial-compras/pedidos#receive).'],
@@ -1093,9 +1103,11 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         ] },
         { t: 'p', text: 'Your messages sit on the right, in colour; the other person’s on the left. The conversation refreshes by itself every few seconds and the list every 15 seconds. Opening a conversation marks its messages as read.' },
 
+        { t: 'p', text: 'When you open a conversation, what they sent you is marked as read and the counter disappears, the envelope’s too.' },
         { t: 'h2', id: 'heads-up', text: 'A heads-up when you are away' },
         { t: 'p', text: 'In [My account](app:/mi-cuenta), **"Team messages"** has the **"Get a heads-up when someone writes to you"** switch. With it on and your WhatsApp linked, if someone writes while you are away from StockAI, we notify you on WhatsApp (or by SMS if WhatsApp is unavailable). It is not repeated while you already have messages from that person unread or read less than 10 minutes ago.' },
         { t: 'note', tone: 'info', title: 'What it does not do', text: 'There are no group messages, attachments or message deletion. To talk to a supplier, use order sending in [Orders](/docs/tutorial-compras/pedidos#send).' },
+        { t: 'note', tone: 'info', title: 'Details worth knowing', text: 'The list refreshes by itself every 15 seconds and the open thread every 5, so a new message can take a few seconds to show. There is no "typing…" and no read receipt. Read-only users can also send and receive messages: the boundary is the company, not the role.' },
         { t: 'p', text: 'On a phone, the list and the conversation take the screen in turns; the arrow goes back to the list.' },
       ],
     },

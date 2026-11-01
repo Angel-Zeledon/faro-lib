@@ -15,10 +15,13 @@ function img(lang: Lang, src: string, alt: string, caption?: string): DocBlock {
   return { t: 'img', src, size, alt, ...(caption ? { caption } : {}) }
 }
 
-export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-portales'>> = {
+// Account creation is written here, with the other doors in, but it is the
+// second step of "Primeros pasos" and lives at that URL: the help center
+// explains each screen once (2026-10-31).
+export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-portales'> | 'primeros-pasos/crear-tu-cuenta'> = {
   es: {
     // ── Crear cuenta ─────────────────────────────────────────────────────────
-    'tutorial-acceso-y-portales/crear-cuenta': {
+    'primeros-pasos/crear-tu-cuenta': {
       title: 'Crear tu cuenta',
       description:
         'Cómo crear tu espacio de trabajo en StockAI campo por campo, qué pasa con el correo de verificación, qué hacer si el enlace no llega o venció, y cómo probar StockAI sin registrarte.',
@@ -110,7 +113,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           ['Iniciar sesión', 'Entra. Mientras comprueba muestra «Entrando…».'],
           ['o continúa con · Continuar con Google', 'Botón apagado con «Próximamente» mientras la instalación no active el acceso con Google. El acceso con cuentas sociales viene apagado por defecto; cuando una instalación lo activa, el botón lleva a la página de Google y vuelve con tu sesión abierta. La primera vez que entras así se crea tu cuenta, por eso debajo dice «Al continuar aceptas los Términos del servicio y la Política de privacidad de StockAI».'],
           ['Entrar con tu empresa', 'Solo aparece si la instalación activó el inicio de sesión de empresa (SSO). Ver [más abajo](#sso).'],
-          ['¿Aún no tienes cuenta? Crear una cuenta', 'Abre [Crear tu cuenta](/docs/tutorial-acceso-y-portales/crear-cuenta).'],
+          ['¿Aún no tienes cuenta? Crear una cuenta', 'Abre [Crear tu cuenta](/docs/primeros-pasos/crear-tu-cuenta).'],
         ] },
         { t: 'h2', id: 'steps', text: 'Entrar paso a paso' },
         { t: 'steps', items: [
@@ -178,7 +181,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           ['Ya los guardé', 'Casilla obligatoria para habilitar la entrada.'],
           ['Entrar a la demo', 'Inicia sesión con la cuenta de prueba y te lleva a Mis ventas con la carga de ejemplo en marcha.'],
           ['Al entrar aceptas los Términos del servicio y la Política de privacidad.', 'La aceptación queda registrada al crear la cuenta.'],
-          ['¿Prefieres tu propia cuenta? Crear una cuenta', 'Abre [Crear tu cuenta](/docs/tutorial-acceso-y-portales/crear-cuenta).'],
+          ['¿Prefieres tu propia cuenta? Crear una cuenta', 'Abre [Crear tu cuenta](/docs/primeros-pasos/crear-tu-cuenta).'],
         ] },
         { t: 'h2', id: 'steps', text: 'Entrar a la demo paso a paso' },
         { t: 'steps', items: [
@@ -406,7 +409,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
 
   en: {
     // ── Create account ───────────────────────────────────────────────────────
-    'tutorial-acceso-y-portales/crear-cuenta': {
+    'primeros-pasos/crear-tu-cuenta': {
       title: 'Create your account',
       description:
         'How to create your StockAI workspace field by field, what happens with the verification email, what to do if the link does not arrive or has expired, and how to try StockAI without signing up.',
@@ -498,7 +501,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           ['Sign in', 'Signs you in. While it checks it shows «Signing in…».'],
           ['or continue with · Continue with Google', 'A switched-off button tagged «Coming soon» until the installation enables Google sign-in. Social sign-in is off by default; when an installation enables it, the button goes to Google\'s page and comes back signed in. The first time you sign in that way your account is created, which is why the line below reads «By continuing you accept StockAI\'s Terms of Service and Privacy Policy».'],
           ['Sign in with your company', 'Only shows if the installation enabled company sign-in (SSO). See [below](#sso).'],
-          ['Don\'t have an account? Create an account', 'Opens [Create your account](/docs/tutorial-acceso-y-portales/crear-cuenta).'],
+          ['Don\'t have an account? Create an account', 'Opens [Create your account](/docs/primeros-pasos/crear-tu-cuenta).'],
         ] },
         { t: 'h2', id: 'steps', text: 'Signing in step by step' },
         { t: 'steps', items: [
@@ -566,7 +569,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           ['I saved them', 'Required box to enable entering.'],
           ['Enter the demo', 'Signs in with the trial account and takes you to My sales with the sample load under way.'],
           ['By entering you accept the Terms of Service and the Privacy Policy.', 'The acceptance is recorded when the account is created.'],
-          ['Prefer your own account? Create an account', 'Opens [Create your account](/docs/tutorial-acceso-y-portales/crear-cuenta).'],
+          ['Prefer your own account? Create an account', 'Opens [Create your account](/docs/primeros-pasos/crear-tu-cuenta).'],
         ] },
         { t: 'h2', id: 'steps', text: 'Entering the demo step by step' },
         { t: 'steps', items: [

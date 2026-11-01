@@ -19,7 +19,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
       blocks: [
         { t: 'p', text: "[Inventario](app:/inventario) junta el pronóstico de ventas con tu stock actual y pinta cada producto con un color del semáforo: **Pedir YA**, **Pedir pronto**, **OK**, **Sobra mercadería** o **Sin datos**. Es también donde mantienes el stock al día: a mano, con un archivo, por bodega o con un conteo físico." },
         { t: 'img', src: 'inventario-01-que-pedir', size: [2880, 2000], alt: "Pantalla Inventario en la pestaña Qué pedir, con las seis tarjetas de resumen arriba y la lista de productos ordenada por decisión", caption: "La pestaña «Qué pedir»: arriba las tarjetas de resumen, abajo los productos que necesitan una decisión primero." },
-        { t: 'note', tone: 'info', title: 'Quién puede hacer qué', text: "Cualquier usuario ve todo. Solo un **analista** o un **administrador** ve el botón «Actualizar stock», importa archivos, registra salidas, abre el conteo físico y la sincronización, crea bodegas y transferencias. Aprobar, rechazar y revertir transferencias, y asignar entidades legales a las bodegas, es solo del **administrador**. Ver [Usuarios y roles](/docs/administracion/usuarios-y-roles)." },
+        { t: 'note', tone: 'info', title: 'Quién puede hacer qué', text: "Cualquier usuario ve todo. Solo un **analista** o un **administrador** ve el botón «Actualizar stock», importa archivos, registra salidas, abre el conteo físico y la sincronización, crea bodegas y transferencias. Aprobar, rechazar y revertir transferencias, y asignar entidades legales a las bodegas, es solo del **administrador**. Ver [Usuarios y roles](/docs/tutorial-administracion/usuarios)." },
 
         { t: 'h2', id: 'header', text: 'La barra de arriba' },
         { t: 'p', text: "A la izquierda, en escritorio, la línea **«Semáforo de stock · Recomendaciones de compra»**. A la derecha, de izquierda a derecha:" },
@@ -159,6 +159,16 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
         ] },
         { t: 'note', tone: 'warn', title: 'Cuándo no se puede revertir', text: "Si parte de lo recibido ya salió del destino (se vendió o se movió), la reversión completa se rechaza y no cambia nada. Una transferencia revertida no se puede volver a recibir ni revertir: queda en el historial con quién, cuándo y por qué. Nada se borra." },
 
+        { t: 'h2', id: 'suggestions', text: 'Sugerencias de traslado' },
+        { t: 'p', text: 'En el [Panel de compras](/docs/tutorial-compras/panel-de-compras), antes de las compras, aparece «{n} se resuelven moviendo stock, sin comprar»: otra bodega tiene excedente de esos productos. Cada línea dice cuánto mover, de dónde a dónde y con cuánta cobertura queda la bodega de origen. En Inventario, al mirar una bodega, la fila puede proponer «Transferir N desde X» o «Mover N desde X y comprar las otras M».' },
+        { t: 'steps', items: [
+          'Pulsa **«Crear transferencia»** en la sugerencia.',
+          'La transferencia nace **En tránsito**: la bodega de origen pierde las unidades en ese momento.',
+          'Las unidades cuentan como en camino para la bodega de destino (no para la de origen), así que su semáforo no vuelve a pedirlas.',
+          'Cuando lleguen, registra la llegada en Pedidos, pestaña **«Transferencias»**.',
+        ] },
+        { t: 'h2', id: 'po-destination', text: 'Órdenes de compra con destino' },
+        { t: 'p', text: 'Con varias bodegas, el carrito del Panel de compras pregunta **«Entregar en»** y la orden manual pide **«Bodega de destino»**. Al registrar la llegada, el stock sube en esa bodega. Al importar stock por CSV, las filas entran en la bodega que estés mirando, salvo que el archivo traiga su propia columna de bodega.' },
         { t: 'h2', id: 'analysis', text: 'Las vistas de Análisis' },
         { t: 'h3', id: 'dead-capital', text: 'Dinero parado' },
         { t: 'p', text: "Productos cuyo stock lleva quieto al menos los días que pongas en **«Días mínimos sin moverse»** (7 a 365, por defecto 90), del que más dinero tiene atrapado al que menos. No necesita pronóstico: lee el historial real de tu stock. Arriba: el total en dinero, cuántos productos y cuántos no tienen costo (quedan fuera del total). Columnas: **Producto**, **Días quieto**, **Stock**, **Valor**, **Categoría** y **Estado**. Abajo se dice cuántos productos quedaron fuera por falta de historia o por haberse movido hace poco." },
@@ -505,7 +515,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
       blocks: [
         { t: 'p', text: "[Inventory](app:/inventario) puts the sales forecast next to your current stock and gives each product a colour: **Order NOW**, **Order soon**, **OK**, **Overstock** or **No data**. It is also where you keep stock up to date: by hand, from a file, per warehouse or with a physical count." },
         { t: 'img', src: 'inventario-01-que-pedir', size: [2880, 2000], alt: "Inventory screen on the What to order tab, with the six summary cards on top and the product list ordered by decision", caption: "The “What to order” tab: summary cards on top, the products that need a decision first below." },
-        { t: 'note', tone: 'info', title: 'Who can do what', text: "Every user sees everything. Only an **analyst** or an **administrator** sees the “Update stock” button, imports files, logs stock-outs, opens the stock count and the sync, and creates warehouses and transfers. Approving, rejecting and reversing transfers, and assigning legal entities to warehouses, is for the **administrator** only. See [Users and roles](/docs/administracion/usuarios-y-roles)." },
+        { t: 'note', tone: 'info', title: 'Who can do what', text: "Every user sees everything. Only an **analyst** or an **administrator** sees the “Update stock” button, imports files, logs stock-outs, opens the stock count and the sync, and creates warehouses and transfers. Approving, rejecting and reversing transfers, and assigning legal entities to warehouses, is for the **administrator** only. See [Users and roles](/docs/tutorial-administracion/usuarios)." },
 
         { t: 'h2', id: 'header', text: 'The top bar' },
         { t: 'p', text: "On the left, on desktop, the line **“Stock signal · Purchase recommendations”**. On the right, from left to right:" },
@@ -645,6 +655,16 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
         ] },
         { t: 'note', tone: 'warn', title: 'When it cannot be reversed', text: "If part of what arrived has already left the destination (sold or moved), the whole reversal is refused and nothing changes. A reversed transfer cannot be received or reversed again: it stays in the history with who, when and why. Nothing is deleted." },
 
+        { t: 'h2', id: 'suggestions', text: 'Transfer suggestions' },
+        { t: 'p', text: 'On the [Purchasing Panel](/docs/tutorial-compras/panel-de-compras), before the purchases, you see how many products can be solved by moving stock instead of buying: another warehouse has a surplus of them. Each line says how much to move, from where to where and how much coverage the origin keeps. In Inventory, when looking at one warehouse, the row can offer to transfer N from another warehouse, or to move N and buy the rest.' },
+        { t: 'steps', items: [
+          'Press **"Create transfer"** on the suggestion.',
+          'The transfer starts **In transit**: the origin warehouse loses the units at that moment.',
+          'The units count as on the way for the destination warehouse (not the origin), so its signal does not ask for them again.',
+          'When they arrive, record the arrival in Orders, **"Transfers"** tab.',
+        ] },
+        { t: 'h2', id: 'po-destination', text: 'Purchase orders with a destination' },
+        { t: 'p', text: 'With several warehouses, the Purchasing Panel’s cart asks **"Deliver to"** and the manual order asks for a **"Destination warehouse"**. When you record the arrival, the stock rises in that warehouse. When you import stock by CSV, rows go into the warehouse you are looking at, unless the file carries its own warehouse column.' },
         { t: 'h2', id: 'analysis', text: 'The Analysis views' },
         { t: 'h3', id: 'dead-capital', text: 'Money not moving' },
         { t: 'p', text: "Products whose stock has not moved for at least the days you set in **“Minimum days without moving”** (7 to 365, 90 by default), from the most money trapped to the least. It needs no forecast: it reads your stock's real history. On top: the total in money, how many products and how many have no cost (left out of the total). Columns: **Product**, **Days still**, **Stock**, **Value**, **Category** and **Status**. Below, how many products were left out for lack of history or for having moved recently." },
