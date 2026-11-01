@@ -13,12 +13,17 @@ use sqlx::PgPool;
 use crate::pycompat::truthy;
 
 pub const FREE: &str = "free";
-pub const PAID: &str = "paid";
+/// The Full plan until 2026-10-31 (`paid`), same ceilings.
+pub const PRO: &str = "pro";
+/// The second self-serve plan (2026-10-31).
+pub const MAX: &str = "max";
+/// `LEGACY_TIERS` in plans.py: a stored value from before the rename.
+pub const LEGACY_PAID: &str = "paid";
 pub const CORPORATE: &str = "corporate";
 pub const DEMO: &str = "demo";
 pub const DEFAULT_TIER: &str = FREE;
 /// The cheapest tier that includes every paid-only feature (`required_plan`).
-pub const FEATURE_REQUIRED_PLAN: &str = PAID;
+pub const FEATURE_REQUIRED_PLAN: &str = PRO;
 
 #[derive(Debug, Clone, Copy)]
 pub struct PlanDef {
@@ -55,7 +60,7 @@ pub fn plan(tier: &str) -> Option<PlanDef> {
             mcp_access: false,
             whatsapp_bot: false,
         },
-        PAID => PlanDef {
+        PRO => PlanDef {
             max_skus: Some(1000),
             max_users: Some(5),
             max_locations: Some(3),
@@ -65,6 +70,20 @@ pub fn plan(tier: &str) -> Option<PlanDef> {
             max_concurrent_jobs: Some(MAX_CONCURRENT_JOBS),
             max_dataset_size_mb: Some(100),
             max_trainings_per_day: Some(10),
+            api_access: true,
+            mcp_access: true,
+            whatsapp_bot: true,
+        },
+        MAX => PlanDef {
+            max_skus: Some(10_000),
+            max_users: Some(20),
+            max_locations: Some(10),
+            max_sessions: Some(100),
+            max_api_keys: Some(10),
+            max_api_calls_per_day: Some(20_000),
+            max_concurrent_jobs: Some(MAX_CONCURRENT_JOBS),
+            max_dataset_size_mb: Some(500),
+            max_trainings_per_day: Some(40),
             api_access: true,
             mcp_access: true,
             whatsapp_bot: true,
@@ -154,11 +173,13 @@ impl TenantRow {
     }
 }
 
-/// `tenant_tier`: anything unrecognised resolves to free, never to paid.
+/// `tenant_tier`: the legacy `paid` reads as Pro; anything else unrecognised
+/// resolves to free, never to a paid tier.
 pub fn tenant_tier(t: &TenantRow) -> &'static str {
     match t.tier.as_deref() {
         Some(FREE) => FREE,
-        Some(PAID) => PAID,
+        Some(PRO) | Some(LEGACY_PAID) => PRO,
+        Some(MAX) => MAX,
         Some(CORPORATE) => CORPORATE,
         Some(DEMO) => DEMO,
         _ => DEFAULT_TIER,
@@ -266,8 +287,15 @@ mod tests {
             "max_skus": 100, "max_users": 2, "max_locations": 1, "max_sessions": 3,
             "max_api_keys": 0, "max_api_calls_per_day": 0, "max_concurrent_jobs": 8,
             "max_dataset_size_mb": 25, "max_trainings_per_day": 1}));
-        let paid = tenant_limits(&tenant("paid", json!({})));
-        assert_eq!(Value::Object(paid), json!({
+        let pro = tenant_limits(&tenant("pro", json!({})));
+        // A row the rename migration has not reached yet still says `paid`.
+        assert_eq!(tenant_limits(&tenant("paid", json!({}))), pro);
+        let max = tenant_limits(&tenant("max", json!({})));
+        assert_eq!(Value::Object(max), json!({
+            "max_skus": 10000, "max_users": 20, "max_locations": 10, "max_sessions": 100,
+            "max_api_keys": 10, "max_api_calls_per_day": 20000, "max_concurrent_jobs": 8,
+            "max_dataset_size_mb": 500, "max_trainings_per_day": 40}));
+        assert_eq!(Value::Object(pro), json!({
             "max_skus": 1000, "max_users": 5, "max_locations": 3, "max_sessions": 20,
             "max_api_keys": 3, "max_api_calls_per_day": 2000, "max_concurrent_jobs": 8,
             "max_dataset_size_mb": 100, "max_trainings_per_day": 10}));
@@ -288,7 +316,7 @@ mod tests {
     fn plan_table_matches_the_python_source() {
         let src = include_str!("../../backend/entitlements/plans.py");
         let body = src.split("PLANS: dict[str, PlanDef] = {").nth(1).unwrap();
-        for (py_name, tier) in [("FREE", FREE), ("PAID", PAID), ("CORPORATE", CORPORATE), ("DEMO", DEMO)] {
+        for (py_name, tier) in [("FREE", FREE), ("PRO", PRO), ("MAX", MAX), ("CORPORATE", CORPORATE), ("DEMO", DEMO)] {
             let block = body.split(&format!("{py_name}: PlanDef(")).nth(1).unwrap().split("
     ),").next().unwrap();
             let p = plan(tier).unwrap();
@@ -299,7 +327,7 @@ mod tests {
                 let py = match raw {
                     "None" => None,
                     "_MAX_CONCURRENT_JOBS" => Some(MAX_CONCURRENT_JOBS),
-                    n => Some(n.parse::<i64>().unwrap()),
+                    n => Some(n.replace('_', "").parse::<i64>().unwrap()),
                 };
                 assert_eq!(py, value, "{tier}.{field}");
                 seen += 1;
@@ -344,6 +372,6 @@ mod tests {
         let e = feature_locked_error("api", "Extra words.");
         assert_eq!(e.status.as_u16(), 403);
         assert_eq!(e.body["detail"], "The api feature is not included in this plan. Extra words.");
-        assert_eq!(e.body["error_params"], json!({"feature": "api", "required_plan": "paid"}));
+        assert_eq!(e.body["error_params"], json!({"feature": "api", "required_plan": "pro"}));
     }
 }
