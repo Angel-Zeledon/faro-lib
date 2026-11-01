@@ -20,6 +20,7 @@ import httpx
 from backend.billing.providers import (
     HTTP_TIMEOUT_SECONDS, PAYPAL, BillingConfig, ProviderError,
 )
+from backend.entitlements.plans import PRO
 
 log = logging.getLogger(__name__)
 
@@ -76,7 +77,7 @@ def _auth(token: str) -> dict:
 
 def create_subscription(
     cfg: BillingConfig, *, tenant_id: str, return_url: str, cancel_url: str,
-    request_id: str, brand_name: str = "StockAI",
+    request_id: str, brand_name: str = "StockAI", plan: str = PRO,
 ) -> dict:
     """A subscription awaiting the buyer's approval. Returns {'id', 'url'},
     where `url` is PayPal's approval page the browser is sent to.
@@ -86,7 +87,7 @@ def create_subscription(
     """
     token = access_token(cfg)
     payload = {
-        "plan_id": cfg.value("paypal_plan_id_full"),
+        "plan_id": cfg.plan_id_for(PAYPAL, plan),
         "custom_id": tenant_id,
         "application_context": {
             "brand_name": brand_name[:127],

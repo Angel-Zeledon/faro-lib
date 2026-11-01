@@ -793,7 +793,7 @@ class TestSeatCeiling:
 
     def test_a_paid_tenant_has_no_such_ceiling(self, client, configured, idp, monkeypatch):
         monkeypatch.setattr("backend.config.settings.testing_mode", False)
-        execute("UPDATE tenants SET tier = 'paid' WHERE id = %s", (configured.tid,))
+        execute("UPDATE tenants SET tier = 'pro' WHERE id = %s", (configured.tid,))
         configured.person("second")
         assert _handoff(_sign_in(configured, idp, f"third@{configured.domain}"))
 

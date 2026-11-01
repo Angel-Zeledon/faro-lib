@@ -25,7 +25,7 @@ from backend.billing.entitlement import (
     grace_until,
 )
 from backend.db.connection import execute, query, query_one, transaction
-from backend.entitlements.plans import FREE, PAID
+from backend.entitlements.plans import FREE, PAID_TIERS
 from backend.utils.ids import generate_id
 
 log = logging.getLogger(__name__)
@@ -83,14 +83,22 @@ def event_seen(provider: str, event_id: str) -> bool:
     ) is not None
 
 
-def state_of(row: dict) -> SubscriptionState:
-    return SubscriptionState(
+def state_of(row: dict, cfg=None) -> SubscriptionState:
+    """A stored subscription as the pure rule reads it.
+
+    `cfg` (a `providers.BillingConfig`) is what places the subscription on Pro
+    or Max from its stored price / plan ID. Without it the tier is left at the
+    default (Pro): fine for access questions, which do not depend on the plan.
+    """
+    tier = cfg.tier_for_plan_id(row.get("provider") or "", row.get("plan")) if cfg else None
+    state = SubscriptionState(
         status=row.get("status") or "",
         current_period_end=row.get("current_period_end"),
         cancel_at_period_end=bool(row.get("cancel_at_period_end")),
         past_due_since=row.get("past_due_since"),
         ended_at=row.get("ended_at"),
     )
+    return state if tier is None else SubscriptionState(**{**state.__dict__, "tier": tier})
 
 
 def governing_subscription(rows: list[dict], now: datetime) -> Optional[dict]:
@@ -105,12 +113,12 @@ def governing_subscription(rows: list[dict], now: datetime) -> Optional[dict]:
     return rows[0] if rows else None
 
 
-def describe(row: Optional[dict], now: datetime) -> Optional[dict]:
+def describe(row: Optional[dict], now: datetime, cfg=None) -> Optional[dict]:
     """A subscription row as the status endpoint shows it. No provider ids
     beyond the provider's name: nothing a person needs, nothing to leak."""
     if not row:
         return None
-    state = state_of(row)
+    state = state_of(row, cfg)
     until = access_until(state, now)
     grace = grace_until(state, now)
 
@@ -118,6 +126,8 @@ def describe(row: Optional[dict], now: datetime) -> Optional[dict]:
         return v.isoformat() if v else None
     return {
         "provider": row["provider"],
+        # Which plan it buys ('pro' / 'max'); None when no config was given.
+        "plan": state.tier if cfg else None,
         "status": state.status,
         "current_period_end": iso(row.get("current_period_end")),
         "cancel_at_period_end": state.cancel_at_period_end,
@@ -158,15 +168,18 @@ def link_customer(tenant_id: str, provider: str, customer_id: str, conn=None) ->
     return True
 
 
-def record_pending_subscription(tenant_id: str, provider: str, subscription_id: str) -> None:
+def record_pending_subscription(tenant_id: str, provider: str, subscription_id: str,
+                                plan_id: str = "") -> None:
     """A PayPal subscription created and awaiting approval. Pending grants
-    nothing and revokes nothing; it only lets the webhook find the tenant."""
+    nothing and revokes nothing; it only lets the webhook find the tenant.
+    `plan_id` is the provider plan it was opened on ('full' when unknown,
+    which reads as Pro)."""
     execute(
         """INSERT INTO billing_subscriptions
                (id, tenant_id, provider, provider_subscription_id, status, plan)
-           VALUES (%s, %s, %s, %s, 'approval_pending', 'full')
+           VALUES (%s, %s, %s, %s, 'approval_pending', %s)
            ON CONFLICT (provider, provider_subscription_id) DO NOTHING""",
-        (generate_id("bsub"), tenant_id, provider, subscription_id),
+        (generate_id("bsub"), tenant_id, provider, subscription_id, plan_id or "full"),
     )
 
 
@@ -216,10 +229,14 @@ def record_unattributed(provider: str, event_id: str, event_type: str,
 
 
 def _apply_tier(conn, tenant_id: str, tenant: dict, now: datetime) -> tuple[TierDecision, Optional[str]]:
+    from backend.billing import providers
+    from backend.entitlements.plans import LEGACY_TIERS
+    cfg = providers.load()
     rows = subscriptions_for(tenant_id, conn=conn)
+    current = tenant.get("tier") or FREE
     decision = decide_tier(
-        tenant.get("tier") or FREE, tenant.get("tier_source"),
-        [state_of(r) for r in rows], now,
+        LEGACY_TIERS.get(current, current), tenant.get("tier_source"),
+        [state_of(r, cfg) for r in rows], now,
     )
     previous = tenant.get("tier")
     if decision.changed:
@@ -362,7 +379,7 @@ def _announce(provider: Optional[str], result: Outcome, event_type: str) -> None
         return
     d = result.decision
     resource = provider or "billing"
-    if d.changed and d.tier == PAID:
+    if d.changed and d.tier in PAID_TIERS:
         record_event(tenant_id, "system", "billing.plan_activated", resource=resource,
                      details={"provider": provider, "tier": d.tier,
                               "previous_tier": result.previous_tier},
@@ -417,8 +434,8 @@ def reconcile_all(now: Optional[datetime] = None) -> int:
     rows = query(
         """SELECT DISTINCT t.id FROM tenants t
              JOIN billing_subscriptions s ON s.tenant_id = t.id
-            WHERE t.tier_source = %s AND t.tier = %s""",
-        (SOURCE_BILLING, PAID),
+            WHERE t.tier_source = %s AND t.tier = ANY(%s)""",
+        (SOURCE_BILLING, list(PAID_TIERS)),
     )
     changed = 0
     for row in rows:

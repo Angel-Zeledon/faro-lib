@@ -316,6 +316,11 @@ class Settings(BaseSettings):
     paypal_plan_id_full: str = ""
     paypal_mode: str = "sandbox"
     billing_price_usd_full: float = 59.0
+    # The Max plan (2026-10-31). Optional: with these empty only Pro is sold
+    # online, exactly as before. `*_full` above are Pro's (the old name).
+    stripe_price_id_max: str = ""
+    paypal_plan_id_max: str = ""
+    billing_price_usd_max: float = 199.0
 
     # Fernet key for every secret `/instalacion` stores. The name is
     # historical — renaming it would orphan every deployment's stored secrets.

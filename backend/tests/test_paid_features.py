@@ -46,7 +46,7 @@ def _assert_locked(resp, feature: str) -> None:
     assert resp.status_code == 403, resp.text
     body = resp.json()
     assert body["error_code"] == "plan_feature_locked"
-    assert body["error_params"] == {"feature": feature, "required_plan": "paid"}
+    assert body["error_params"] == {"feature": feature, "required_plan": "pro"}
 
 
 @pytest.fixture
@@ -68,7 +68,7 @@ def test_key_creation_is_refused_without_the_api_and_nothing_is_written(
     assert _key_count(tenant_id) == 0
 
 
-@pytest.mark.parametrize("tier", ["paid", "corporate"])
+@pytest.mark.parametrize("tier", ["pro", "corporate"])
 def test_key_creation_is_allowed_on_paid_and_corporate(
     tier, real_limits, make_tenant_user_headers, client,
 ):
@@ -86,7 +86,7 @@ def test_key_creation_permission_pair_is_unchanged(
     """Viewer denied with state unchanged, analyst allowed — on a paid tenant,
     so the plan is not what is being measured."""
     v_headers, tenant_id = make_tenant_user_headers(role="viewer", return_tenant_id=True)
-    _set_tier(tenant_id, "paid")
+    _set_tier(tenant_id, "pro")
     denied = client.post("/api/v1/api-keys", json={"name": "k", "role": "viewer"},
                          headers=v_headers)
     assert denied.status_code == 403
@@ -94,7 +94,7 @@ def test_key_creation_permission_pair_is_unchanged(
     assert _key_count(tenant_id) == 0
 
     a_headers, a_tenant = make_tenant_user_headers(role="analyst", return_tenant_id=True)
-    _set_tier(a_tenant, "paid")
+    _set_tier(a_tenant, "pro")
     ok = client.post("/api/v1/api-keys", json={"name": "k", "role": "viewer"},
                      headers=a_headers)
     assert ok.status_code in (200, 201), ok.text
@@ -116,11 +116,11 @@ def test_an_existing_key_of_a_free_tenant_stops_working_and_says_why(
                      "WHERE tenant_id = %s", (test_tenant["id"],))["n"] == 0
     # The key itself is untouched — nothing is deleted, it works again on paid.
     assert _key_count(test_tenant["id"]) == 1
-    _set_tier(test_tenant["id"], "paid")
+    _set_tier(test_tenant["id"], "pro")
     assert client.get("/api/v1/inventory/stock", headers=_bearer(raw)).status_code == 200
 
 
-@pytest.mark.parametrize("tier", ["paid", "corporate"])
+@pytest.mark.parametrize("tier", ["pro", "corporate"])
 def test_an_existing_key_works_on_paid_and_corporate(
     tier, real_limits, test_tenant, client,
 ):
@@ -159,7 +159,7 @@ def test_mcp_is_refused_for_a_free_tenants_browser_session(
 def test_mcp_is_refused_when_the_plan_has_api_but_the_override_removes_mcp(
     real_limits, test_tenant, client,
 ):
-    _set_tier(test_tenant["id"], "paid")
+    _set_tier(test_tenant["id"], "pro")
     execute("""UPDATE tenants SET quota = '{"mcp_access": false}'::jsonb WHERE id = %s""",
             (test_tenant["id"],))
     raw = _mint(test_tenant["id"])
@@ -167,7 +167,7 @@ def test_mcp_is_refused_when_the_plan_has_api_but_the_override_removes_mcp(
     _assert_locked(client.post(MCP, json=_RPC, headers=_bearer(raw)), "mcp")
 
 
-@pytest.mark.parametrize("tier", ["paid", "corporate"])
+@pytest.mark.parametrize("tier", ["pro", "corporate"])
 def test_mcp_is_allowed_on_paid_and_corporate(tier, real_limits, test_tenant, client):
     _set_tier(test_tenant["id"], tier)
     raw = _mint(test_tenant["id"])
@@ -182,7 +182,7 @@ def test_mcp_is_allowed_on_paid_and_corporate(tier, real_limits, test_tenant, cl
     ("free", {"api": False, "mcp": False, "whatsapp_bot": False}),
     # The demo has the API and MCP, never the WhatsApp bot.
     ("demo", {"api": True, "mcp": True, "whatsapp_bot": False}),
-    ("paid", {"api": True, "mcp": True, "whatsapp_bot": True}),
+    ("pro", {"api": True, "mcp": True, "whatsapp_bot": True}),
     ("corporate", {"api": True, "mcp": True, "whatsapp_bot": True}),
 ])
 def test_entitlements_endpoint_reports_tier_and_features(
@@ -216,7 +216,7 @@ def test_a_gated_whatsapp_send_is_skipped_for_free_and_attempted_for_paid(
     assert attempts == []
     assert wa.failure_reason(test_tenant["id"]) == "plan_feature_locked"
 
-    _set_tier(test_tenant["id"], "paid")
+    _set_tier(test_tenant["id"], "pro")
     assert wa.send_whatsapp("+573001112233", "alert", tenant_id=test_tenant["id"],
                             plan_gated=True) is True
     assert len(attempts) == 1

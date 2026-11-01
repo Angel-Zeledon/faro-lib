@@ -56,7 +56,7 @@ def _stock_body(**over):
 
 def test_free_and_paid_limits_are_short_and_corporate_limits_are_open():
     free = tenant_limits({"tier": "free"})
-    paid = tenant_limits({"tier": "paid"})
+    paid = tenant_limits({"tier": "pro"})
     corporate = tenant_limits({"tier": "corporate"})
     for key in ("max_skus", "max_users", "max_locations", "max_sessions",
                 "max_api_keys", "max_api_calls_per_day"):
@@ -72,7 +72,7 @@ def test_free_and_paid_limits_are_short_and_corporate_limits_are_open():
 
 
 def test_unknown_or_missing_tier_falls_back_to_free():
-    """The dangerous default is 'paid'. A NULL column, a typo somebody put in
+    """The dangerous default is 'pro'. A NULL column, a typo somebody put in
     psql, a row that predates the migration — all of them must land on the
     narrow tier, because an accidentally-unlimited account is invisible."""
     assert tenant_tier({}) == "free"
@@ -86,7 +86,7 @@ def test_quota_override_beats_the_tier_in_both_directions():
     assert widened["max_skus"] == 5000
     assert widened["max_users"] == PLANS["free"].max_users  # untouched keys stay
 
-    narrowed = tenant_limits({"tier": "paid", "quota": {"max_skus": 10}})
+    narrowed = tenant_limits({"tier": "pro", "quota": {"max_skus": 10}})
     assert narrowed["max_skus"] == 10
 
 
@@ -130,7 +130,7 @@ def test_paid_tenant_sails_past_the_same_ceiling(
     `None` means unlimited somewhere upstream."""
     monkeypatch.setattr("backend.config.settings.testing_mode", False)
     headers, tenant_id = make_tenant_user_headers(role="analyst", return_tenant_id=True)
-    _set_tier(tenant_id, "paid")
+    _set_tier(tenant_id, "pro")
 
     for sku in ("SKU-A", "SKU-B", "SKU-C"):
         r = client.put(f"/api/v1/inventory/stock/{sku}", json=_stock_body(), headers=headers)
@@ -143,7 +143,7 @@ def test_paid_tenant_hits_its_api_key_ceiling_and_corporate_does_not(
 ):
     monkeypatch.setattr("backend.config.settings.testing_mode", False)
     headers, tenant_id = make_tenant_user_headers(role="analyst", return_tenant_id=True)
-    _set_tier(tenant_id, "paid")
+    _set_tier(tenant_id, "pro")
     _set_quota(tenant_id, {"max_api_keys": 1})   # 1 instead of 3, so the test is cheap
 
     first = client.post("/api/v1/api-keys", json={"name": "erp", "role": "viewer"},
@@ -187,7 +187,7 @@ def test_free_tier_daily_api_ceiling_stops_a_key_the_minute_window_would_allow(
     )
 
     # Same key, a tenant with no daily ceiling: the minute window alone decides.
-    _set_tier(tenant_id, "paid")
+    _set_tier(tenant_id, "pro")
     _set_quota(tenant_id, {})
     assert api_key_auth.check_rate(f"tier-day-{uuid4().hex[:8]}", tenant_id) is True
 

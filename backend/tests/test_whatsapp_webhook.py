@@ -216,7 +216,7 @@ def test_rate_limit_blocks_without_llm(client, twilio_token, registered_user, mo
     monkeypatch.setattr(settings, "testing_mode", False)
     # The bot is paid-only: with testing_mode off a free tenant is answered with
     # the locked notice instead of reaching the limiter this test is about.
-    execute("UPDATE tenants SET tier = 'paid' WHERE id = %s", (registered_user["tenant"]["id"],))
+    execute("UPDATE tenants SET tier = 'pro' WHERE id = %s", (registered_user["tenant"]["id"],))
     num = _verified_number(registered_user, "+573006660000")
     # auth_rate_events has no tenant FK, so rows survive tenant teardown; clear
     # this key so a previous run's events don't pre-fill the window.
@@ -356,7 +356,7 @@ def test_paid_sender_is_not_told_the_plan_is_locked(
     from backend.notifications.locale import render_es
     monkeypatch.setattr(settings, "testing_mode", False)
     tid = registered_user["tenant"]["id"]
-    execute("UPDATE tenants SET tier = 'paid' WHERE id = %s", (tid,))
+    execute("UPDATE tenants SET tier = 'pro' WHERE id = %s", (tid,))
     num = _verified_number(registered_user, "+573007772222")
     fake = _FakeLLM([json.dumps({"tool": None, "args": {}, "reply": "hola"})])
     with mock.patch("backend.ai.local_llm.get_local_llm_client", return_value=fake):

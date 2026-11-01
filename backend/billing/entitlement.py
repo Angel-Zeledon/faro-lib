@@ -9,12 +9,14 @@ The rules, in the order they are applied:
 
 1. **`corporate` and `demo` are never touched.** Corporate is quoted and set by
    hand; demo is a throwaway trial that cannot buy.
-2. **A `paid` tier somebody set by hand stays.** Only a tenant whose tier was
+2. **A paid tier (`pro`, `max`) somebody set by hand stays.** Only a tenant whose tier was
    set by billing (`tier_source = 'billing'`) is managed by billing — the
    grandfather rule. An operator's handshake deal is not undone by a webhook.
 3. **Any one subscription that grants access is enough.** A tenant that moved
    from PayPal to Stripe has a cancelled one and an active one; the active one
-   decides.
+   decides. Each subscription buys a tier (`SubscriptionState.tier`, read from
+   its price / plan ID); when several grant, the biggest tier wins. Switching
+   Pro <-> Max in the provider's portal therefore moves the tier both ways.
 4. What grants access:
 
    ===========================  ==========================================
@@ -27,7 +29,7 @@ The rules, in the order they are applied:
    unpaid, expired, refunded,   no
    incomplete_expired, paused
    incomplete, approval_pending undecided: never changes the tier
-   anything else                no (fail closed: never hand out paid)
+   anything else                no (fail closed: never hand out a paid tier)
    ===========================  ==========================================
 
 5. **Losing access is a downgrade to `free`, never a deletion.** The ceilings
@@ -42,7 +44,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 
-from backend.entitlements.plans import CORPORATE, DEMO, FREE, PAID
+from backend.entitlements.plans import CORPORATE, DEMO, FREE, PAID_TIERS, PRO
 
 GRACE_DAYS = 7
 
@@ -56,7 +58,7 @@ LAPSED_STATUSES = frozenset({
     "unpaid", "expired", "refunded", "incomplete_expired", "paused",
 })
 # A checkout that has not been paid yet. It must neither grant nor revoke:
-# a tenant on `paid` that opens a second checkout and abandons it keeps paid.
+# a tenant on Pro that opens a second checkout and abandons it keeps Pro.
 PENDING_STATUSES = frozenset({"incomplete", "approval_pending"})
 
 KNOWN_STATUSES = (
@@ -74,6 +76,9 @@ class SubscriptionState:
     cancel_at_period_end: bool = False
     past_due_since: Optional[datetime] = None
     ended_at: Optional[datetime] = None
+    # The tier this subscription buys (`pro` or `max`). Pro by default: the
+    # smaller plan is the safe reading of a subscription we cannot place.
+    tier: str = PRO
 
 
 @dataclass(frozen=True)
@@ -147,7 +152,7 @@ def purchase_block(
     - billing_not_configured       no provider is configured on this installation
     - billing_trial_account        a throwaway trial: register a real account first
     - billing_corporate_plan       corporate is quoted, never bought online
-    - billing_plan_managed_manually  `paid` set by hand: nothing to buy
+    - billing_plan_managed_manually  `pro` / `max` set by hand: nothing to buy
     - billing_subscription_active  already paying: manage it instead
     """
     if not providers_enabled:
@@ -156,7 +161,7 @@ def purchase_block(
         return "billing_trial_account"
     if current_tier == CORPORATE:
         return "billing_corporate_plan"
-    if current_tier == PAID and (tier_source or SOURCE_MANUAL) != SOURCE_BILLING:
+    if current_tier in PAID_TIERS and (tier_source or SOURCE_MANUAL) != SOURCE_BILLING:
         return "billing_plan_managed_manually"
     if has_access:
         return "billing_subscription_active"
@@ -175,10 +180,10 @@ def decide_tier(
 
     if current_tier in (CORPORATE, DEMO):
         return unchanged("tier_not_managed")
-    if current_tier not in (FREE, PAID):
+    if current_tier != FREE and current_tier not in PAID_TIERS:
         # A drifted column. Not ours to repair, and never ours to upgrade.
         return unchanged("tier_not_managed")
-    if current_tier == PAID and source != SOURCE_BILLING:
+    if current_tier in PAID_TIERS and source != SOURCE_BILLING:
         return unchanged("manual_grant")
 
     decisive = [s for s in subscriptions if s.status not in PENDING_STATUSES]
@@ -193,12 +198,16 @@ def decide_tier(
             reason = "subscription_in_grace"
         else:
             reason = "paid_until_period_end"
-        if current_tier == PAID:
-            return TierDecision(PAID, SOURCE_BILLING, False, reason)
-        return TierDecision(PAID, SOURCE_BILLING, True, reason)
+        # The biggest plan any granting subscription buys. An unknown value
+        # reads as Pro, never as something bigger.
+        target = max(
+            (s.tier if s.tier in PAID_TIERS else PRO for s in granting),
+            key=PAID_TIERS.index,
+        )
+        return TierDecision(target, SOURCE_BILLING, target != current_tier, reason)
 
     if current_tier == FREE:
         return unchanged("subscription_lapsed")
-    # Billing-managed paid, and nothing grants any more: back to free. The data
+    # A billing-managed paid tier, and nothing grants any more: back to free. The data
     # stays; only new creation above the free ceilings is refused.
     return TierDecision(FREE, SOURCE_BILLING, True, "subscription_lapsed")

@@ -12,7 +12,8 @@
   "per_day_per_key": {
    "demo": 200,
    "free": 0,
-   "paid": 2000,
+   "pro": 2000,
+   "max": 20000,
    "corporate": null
   }
  },

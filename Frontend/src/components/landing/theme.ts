@@ -421,6 +421,35 @@ section[id], #demo { scroll-margin-top: 88px; }
 .price-amount { font-family: var(--font-brand), system-ui, sans-serif; font-size: 28px; font-weight: 600; color: var(--lp-text); letter-spacing: -0.03em; margin-bottom: 6px; line-height: 1.1; }
 .price-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--lp-body); border-bottom: 1px solid var(--lp-border); padding-bottom: 9px; }
 .price-row:last-child { border-bottom: none; }
+/* Free / Pro / Max / Corporate: four cards in a row, two on a tablet, one on
+   a phone. Each card is a column so its button sits on the same line as its
+   neighbours' whatever the tagline's length. Pro wears the petroleum
+   "is-paid" surface: it is the plan most companies start paying on. */
+.plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 8px 0 28px; align-items: stretch; }
+.plan-grid .price-card { display: flex; flex-direction: column; padding: 26px 22px; }
+.sec-alt .plan-grid .lp-card.price-card.is-paid, .plan-grid .lp-card.price-card.is-paid { padding: 26px 22px; }
+.plan-name { font-size: 13px; font-weight: 700; color: var(--lp-accent); margin-bottom: 10px; letter-spacing: 0.01em; }
+.price-card.is-paid .plan-name { color: var(--lp-beam); }
+.plan-tagline { font-size: 13.5px; line-height: 1.6; color: var(--lp-body); margin: 6px 0 16px; min-height: 4.8em; }
+.price-card.is-paid .plan-tagline { color: rgba(231,240,239,0.8); }
+.plan-sub { font-size: 12.5px; font-weight: 700; color: var(--lp-accent); margin: 2px 0 0; }
+.price-card.is-paid .plan-sub { color: var(--lp-beam); }
+.plan-facts { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 9px; flex: 1; }
+.plan-facts li { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--lp-text); }
+.price-card.is-paid .plan-facts li { color: #fff; }
+.plan-facts li svg { flex: none; margin-top: 2px; }
+.plan-cta { display: grid; gap: 8px; }
+.plan-cta .btn-primary, .plan-cta .btn-ghost { width: 100%; justify-content: center; text-align: center; box-sizing: border-box; }
+.plan-note { font-size: 12px; line-height: 1.55; color: var(--lp-muted); margin: 4px 0 0; }
+.price-card.is-paid .plan-note { color: rgba(231,240,239,0.7); }
+.plan-table-title { margin: 8px 0 14px; }
+.plan-table .lp-table-head, .plan-table .lp-table-row { display: grid; grid-template-columns: minmax(170px, 1.3fr) repeat(4, minmax(0, 1fr)); gap: 12px; }
+.plan-table .lp-table-row span { font-size: 13.5px; color: var(--lp-body); }
+.plan-table .lp-table-row span:first-child { font-weight: 600; color: var(--lp-text); }
+.plan-table .is-no { color: var(--lp-muted); }
+.src-card { max-width: 920px; margin-top: 8px; }
+@media (max-width: 1100px) { .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .plan-grid { grid-template-columns: minmax(0, 1fr); } .plan-tagline { min-height: 0; } }
 
 /* ── FAQ ── */
 .faq-q {

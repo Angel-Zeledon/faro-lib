@@ -26,7 +26,10 @@ export default function LimitsSection() {
   if (!ent) return null
   // A trial account has ceilings like the free tier, so it is drawn like one.
   const free = ent.tier === 'free' || ent.tier === 'demo'
-  const tierKey = ent.tier === 'demo' ? 'trial' : ent.tier === 'corporate' ? 'corporate' : free ? 'free' : 'paid'
+  const tierKey = ent.tier === 'demo' ? 'trial' : ent.tier === 'corporate' ? 'corporate'
+    : free ? 'free' : ent.tier === 'max' ? 'max' : 'pro'
+  // Pro and Max share one subtitle: the same channels, different room.
+  const subtitleKey = tierKey === 'pro' || tierKey === 'max' ? 'paid' : tierKey
 
   return (
     <div>
@@ -42,7 +45,7 @@ export default function LimitsSection() {
         </span>
       </div>
       <p style={{ margin: '0 0 18px', fontSize: 12.5, lineHeight: 1.6, color: 'var(--dim)' }}>
-        {t(`limits.section.subtitle_${tierKey}`)}
+        {t(`limits.section.subtitle_${subtitleKey}`)}
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

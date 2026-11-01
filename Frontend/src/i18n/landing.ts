@@ -113,9 +113,44 @@ export interface LandingCopy {
   cases: { tag: string; title: string; lead: string; doesLabel: string; items: Case[] }
   compare: { tag: string; title: string; lead: string; head: [string, string, string, string]; rows: Compare[] }
   start: { tag: string; title: string; lead: string; needTitle: string; need: string[]; notNeedTitle: string; notNeed: string[] }
-  // The only commercial offer shown on the landing (owner, 2026-10-06): the
-  // source code, one price. The plans (free / Full / corporate) still exist in
-  // the product; the landing just does not sell them any more.
+  // Free / Pro / Max (owner, 2026-10-31), with Corporate above them, quoted.
+  // Every figure (price, ceiling) comes from components/landing/pricingModel.ts:
+  // these strings carry `{n}` / `{price}` placeholders and never a number.
+  pricing: {
+    tag: string; title: string; lead: string
+    // Per plan: its name, who it is for, and the button under its card.
+    plans: Record<'free' | 'pro' | 'max' | 'corporate', { label: string; tagline: string; cta: string }>
+    perMonth: string; from: string; annual: string; forever: string
+    // The line on the paid cards naming the three channels they add.
+    channels: string
+    // The comparison table: one label per row, then how a value is written.
+    tableTitle: string
+    rows: Record<'skus' | 'users' | 'warehouses' | 'savedForecasts' | 'trainingsPerDay' | 'apiKeys' | 'apiCallsPerDay' | 'mcp' | 'whatsappBot' | 'uploadMb', string>
+    agreed: string; notIncluded: string; included: string
+    perDayPerKey: string; keys: string; mb: string
+    // Short, checkable promises shown as ticks. "No checkout" is only true
+    // while this installation sells nothing online, so the list is swapped
+    // when GET /billing/offer says Pro or Max can be bought at the price shown.
+    noStrings: string[]; noStringsCheckout: string[]
+    // Under a "Start Pro / Max" button: where and how the payment happens.
+    startNote: string
+    // Pro / Max when they cannot be bought online here: write to us. `{plan}`
+    // is the plan's label.
+    planWaPrefill: string; planMailSubject: string
+    closing: string; ctaSignup: string; ctaWhatsapp: string; ctaEmail: string
+    // Prefilled text of the general WhatsApp message and email subject line.
+    waPrefill: string; mailSubject: string
+    // The corporate band (owner, 2026-10-05): a position for large accounts,
+    // never a different product. Only things that exist today may be listed
+    // in `items`; anything else is discussed and written into the quote.
+    corporate: {
+      lead: string; itemsTitle: string; items: string[]
+      pending: string; footnote: string
+      waPrefill: string; mailSubject: string
+    }
+  }
+  // The source code, sold once (owner, 2026-10-06), shown under the plans
+  // for a company that wants StockAI on its own servers.
   source: {
     tag: string; title: string; lead: string
     price: string; priceNote: string
@@ -125,71 +160,6 @@ export interface LandingCopy {
     // Prefilled WhatsApp text and email subject for asking about the purchase.
     waPrefill: string; mailSubject: string
   }
-  pricing: {
-    tag: string; title: string; lead: string
-    // What the price is weighed against. Qualitative on purpose: no figure
-    // for a stockout's cost or a saving is ever invented here (stability.md §4.5).
-    valueTitle: string; value: Titled[]
-    freeLabel: string; freePrice: string; freeNote: string
-    paidLabel: string; paidNote: string
-    // [label, what the free tier gets, what the paid tier gets]. The paid
-    // column used to render `unlimited` for every row, which told a paying
-    // customer their upload size was uncapped when entitlements/plans.py
-    // bounds it at 2000 MB — the one ceiling that survives on a paid tenant,
-    // because an upload is read into memory before it is anything else.
-    // Carrying both values per row makes the type refuse a row that does not
-    // say what each tier actually gets.
-    limits: [string, string, string][]
-    closing: string; ctaSignup: string; ctaWhatsapp: string; ctaEmail: string
-    // How a free tenant becomes a paid one: a conversation, never a checkout
-    // (backend/entitlements/plans.py — `tenants.tier` is set by hand). The
-    // steps are a real sequence, so they are numbered.
-    upgradeTitle: string; upgradeSteps: Titled[]
-    // Short, checkable promises shown as ticks. Each must stay true: no card
-    // is ever asked for, there is no checkout, and no feature is gated.
-    noStrings: string[]
-    // The same promises when this installation sells the Full plan online
-    // (GET /billing/offer says so AND its price matches pricingModel.ts). "No
-    // checkout" would then be false, so a different, still-true list is shown.
-    noStringsCheckout: string[]
-    // The "start the Full plan" button on the paid card, shown only in that
-    // same case. It links to sign-up (the purchase happens inside the app, on
-    // the provider's hosted page); `ctaFullNote` says so under it.
-    ctaFull: string; ctaFullNote: string
-    // Prefilled text of the WhatsApp message and the email subject line.
-    waPrefill: string; mailSubject: string
-    // The full plan's "from" price. `{price}` is filled from
-    // components/landing/pricingModel.ts — no price is ever written here.
-    paidFrom: string; perMonth: string; calcLink: string
-    // The corporate band (owner, 2026-10-05): a position for large accounts,
-    // never a different product. `{price}` in `from` is filled from
-    // CORPORATE_PLAN in components/landing/pricingModel.ts. Only things that
-    // exist today may be listed in `items`; what is still being built goes in
-    // `pending`, worded as not yet available.
-    corporate: {
-      label: string; from: string; perMonth: string; billing: string
-      lead: string; itemsTitle: string; items: string[]
-      pending: string; footnote: string
-      waPrefill: string; mailSubject: string
-    }
-  }
-  // The estimate calculator on /precios. Every figure comes from
-  // pricingModel.ts; these strings only carry `{n}`/`{price}` placeholders.
-  calc: {
-    tag: string; title: string; lead: string
-    inputs: Record<'skus' | 'users' | 'warehouses' | 'apiCalls', { label: string; included: string }>
-    resultTitle: string; base: string; noExtras: string
-    lines: Record<'skus' | 'users' | 'warehouses' | 'apiCalls', string>
-    freeFits: string; freeFitsNote: string
-    // Under the $0 when everything fits the free plan; `{total}` is the full plan's price.
-    fullWouldBe: string
-    note: string
-    ctaEmail: string; ctaWhatsapp: string; ctaForm: string
-    mailSubject: string; mailBody: string; waPrefill: string
-    form: { title: string; lead: string; name: string; company: string; phone: string; message: string; submit: string; hint: string }
-  }
-  // Per-call API pricing, explained. `{n}` placeholders come from pricingModel.ts.
-  api: { tag: string; title: string; lead: string; points: string[]; devLink: string }
   // Trust block. Every item is a property of the code, not a promise of
   // service — see the comment beside the block in app/page.tsx for the file
   // that backs each one. No figures, logos, testimonials or certifications.
@@ -600,10 +570,72 @@ const es: LandingCopy = {
       'No necesitas un mínimo de productos. Funciona igual con 80 códigos que con 4.000.',
     ],
   },
-  source: {
+  pricing: {
     tag: 'Precio',
-    title: 'StockAI se vende como código fuente.',
-    lead: 'Una sola oferta: el código fuente completo de StockAI, para instalarlo en tu propia infraestructura y operarlo como tuyo.',
+    title: 'El mismo motor completo en todos los planes. Cambia el espacio.',
+    lead: 'El pronóstico con IA, el semáforo, las órdenes de compra, las bodegas, el optimizador, el simulador, las alertas y el analista vienen completos desde el plan Gratis. Lo que crece de un plan a otro es el espacio: productos, usuarios, bodegas. La API, el servidor MCP y el bot de WhatsApp empiezan en Pro.',
+    plans: {
+      free: { label: 'Gratis', tagline: 'Para empezar y para un negocio chico. Sin tarjeta y sin vencimiento.', cta: 'Crear mi cuenta' },
+      pro: { label: 'Pro', tagline: 'Para el distribuidor que ya creció: un equipo, varias bodegas y su sistema conectado por API.', cta: 'Empezar Pro' },
+      max: { label: 'Max', tagline: 'Para un catálogo grande y un equipo de compras repartido en una red de bodegas.', cta: 'Empezar Max' },
+      corporate: { label: 'Corporativo', tagline: 'Para empresas que compran con meses o años de anticipación, sin techos.', cta: 'Pedir cotización' },
+    },
+    perMonth: 'al mes',
+    from: 'Desde {price}',
+    annual: 'Contrato anual',
+    forever: 'Para siempre',
+    channels: 'Con API, servidor MCP y bot de WhatsApp',
+    tableTitle: 'Qué incluye cada plan',
+    rows: {
+      skus: 'Productos (SKUs)',
+      users: 'Usuarios',
+      warehouses: 'Bodegas',
+      savedForecasts: 'Pronósticos guardados',
+      trainingsPerDay: 'Entrenamientos al día',
+      apiKeys: 'API y llaves de API',
+      apiCallsPerDay: 'Llamadas a la API',
+      mcp: 'Servidor MCP',
+      whatsappBot: 'Bot de WhatsApp',
+      uploadMb: 'Tamaño de archivo',
+    },
+    agreed: 'Según cotización',
+    notIncluded: 'No incluido',
+    included: 'Incluido',
+    perDayPerKey: '{n} al día por llave',
+    keys: '{n} llaves',
+    mb: '{n} MB',
+    noStrings: ['Sin tarjeta para el plan Gratis', 'El plan Gratis no vence', 'Cambias de plan sin migrar datos'],
+    noStringsCheckout: ['Sin tarjeta para el plan Gratis', 'Pro y Max se cancelan cuando quieras', 'Cambias de plan sin migrar datos'],
+    startNote: 'Crea tu cuenta y contrátalo desde la app, con tarjeta o PayPal. El pago lo procesa Stripe o PayPal en su propia página.',
+    planWaPrefill: 'Hola, quiero el plan {plan} de StockAI.',
+    planMailSubject: 'StockAI — plan {plan}',
+    closing: 'Empieza gratis hoy. Cuando te quede corto — un catálogo que creció, una segunda bodega, un tercero en el equipo — pasas a Pro o a Max en la misma cuenta, sin migrar nada.',
+    ctaSignup: 'Crear mi cuenta',
+    ctaWhatsapp: 'Escríbenos por WhatsApp',
+    ctaEmail: 'Escríbenos por correo',
+    waPrefill: 'Hola, quiero saber más de StockAI.',
+    mailSubject: 'StockAI — consulta',
+    corporate: {
+      lead: 'No es otro producto: lo incluye todo, con los techos levantados y acordados en la cotización.',
+      itemsTitle: 'Qué incluye',
+      items: [
+        'Todo lo de Max (API, servidor MCP y bot de WhatsApp), con los techos acordados en la cotización',
+        'Muchas bodegas y muchos usuarios, con flujo de aprobación de pedidos y registro de auditoría',
+        'Inicio de sesión único (SSO) de tu empresa, conteo físico de inventario, ingreso de datos por correo y API',
+        'Pedidos comprometidos de tus clientes, con fecha, cantidad y probabilidad, sumados al pronóstico',
+        'Acompañamiento en el arranque y una persona de contacto con nombre',
+      ],
+      // Committed demand shipped (backend/inventory/committed_demand_service.py).
+      pending: 'Lo que no aparece en esta lista no se promete: se conversa y queda por escrito en la cotización.',
+      footnote: 'El precio de partida es una referencia: la cotización final se acuerda contigo, hablando.',
+      waPrefill: 'Hola, quiero cotizar el plan corporativo de StockAI.',
+      mailSubject: 'StockAI — cotización corporativa',
+    },
+  },
+  source: {
+    tag: 'Código fuente',
+    title: '¿Lo quieres en tus propios servidores?',
+    lead: 'También vendemos el código fuente completo de StockAI, para instalarlo en tu infraestructura y operarlo como tuyo, sin planes ni techos.',
     price: '$14.999',
     priceNote: 'USD · pago único',
     itemsTitle: 'Qué recibes',
@@ -617,125 +649,6 @@ const es: LandingCopy = {
     cta: 'Quiero el código fuente',
     waPrefill: 'Hola, quiero comprar el código fuente de StockAI.',
     mailSubject: 'StockAI — compra del código fuente',
-  },
-  pricing: {
-    tag: 'Precio',
-    title: 'Un motor de IA completo. Desde el primer día, también gratis.',
-    lead: 'El pronóstico con IA, el semáforo, las órdenes de compra, las bodegas, el optimizador, el simulador, las alertas y el analista vienen completos desde el primer día, también en el plan gratis; lo que cambia es el espacio. La API, el servidor MCP y el bot de WhatsApp empiezan en el plan Completo. Cuando tu operación crece, el plan Completo le da más espacio, y el corporativo, el que necesite.',
-    valueTitle: 'Contra qué se mide el precio',
-    value: [
-      { title: 'Un quiebre que no pasa', desc: 'La venta que no pierdes, el cliente que no se va a la competencia y el flete de emergencia que no pagas. StockAI te avisa antes, producto por producto, todos los días.' },
-      { title: 'Un pedido de más que no haces', desc: 'Capital que no se queda meses parado en bodega ni termina en liquidación. El sobrestock se marca antes de que se convierta en pérdida.' },
-      { title: 'Las horas de tu comprador', desc: 'La lista llega ordenada por urgencia y la orden sale armada por proveedor. Tu equipo deja de revisar fila por fila y se dedica a negociar.' },
-    ],
-    freeLabel: 'Gratis',
-    freePrice: '$0',
-    freeNote: 'Para siempre, sin tarjeta. El motor completo, con techos pensados para un negocio chico y sin API, MCP ni bot de WhatsApp.',
-    paidLabel: 'Completo',
-    paidNote: 'Para la operación que ya creció. Es el primer plan con la API, el servidor MCP y el bot de WhatsApp. La base mensual incluye {skus} productos, {users} usuarios y {warehouses} bodegas; lo que pase de ahí se suma por bloques. No hay checkout: escríbenos y lo cerramos con tus números.',
-    limits: [
-      ['Productos (SKUs)', '100', '1.000'],
-      ['Usuarios', '2', '5'],
-      ['Bodegas', '1', '3'],
-      ['Pronósticos guardados', '3', '20'],
-      ['Entrenamientos al día', '1', '10'],
-      ['API y llaves de API', 'No incluida', '3 llaves'],
-      ['Llamadas a la API', 'No incluida', '2.000 al día por llave'],
-      ['Servidor MCP', 'No incluido', 'Incluido'],
-      ['Bot de WhatsApp', 'No incluido', 'Incluido'],
-      ['Tamaño de archivo', '25 MB', '100 MB'],
-    ],
-    closing: 'Empieza gratis hoy. Cuando te quede corto — un catálogo que creció, una segunda bodega, un tercero en el equipo — escríbenos y lo ampliamos. Te respondemos en menos de 24 horas.',
-    ctaSignup: 'Crear mi cuenta',
-    ctaWhatsapp: 'Escríbenos por WhatsApp',
-    ctaEmail: 'Escríbenos por correo',
-    upgradeTitle: 'Cómo se amplía',
-    upgradeSteps: [
-      { title: 'Crea tu cuenta gratis', desc: 'Con el motor completo y sin tarjeta. El plan gratis no vence.' },
-      { title: 'Escríbenos cuando te quede corto', desc: 'Por WhatsApp o por correo, cuando el catálogo, las bodegas o el equipo ya no caben, o cuando quieres la API, el MCP o el bot de WhatsApp. Te respondemos en menos de 24 horas.' },
-      { title: 'Lo ampliamos con tus números', desc: 'Acordamos el precio sobre tu operación y ampliamos tu misma cuenta: sin migrar datos ni empezar de cero.' },
-    ],
-    noStrings: ['Sin tarjeta', 'Sin checkout', 'El plan gratis no vence'],
-    noStringsCheckout: ['El plan gratis no pide tarjeta', 'El plan gratis no vence', 'El plan completo se cancela cuando quieras'],
-    ctaFull: 'Empezar el plan completo',
-    ctaFullNote: 'Crea tu cuenta y contrátalo desde la app, con tarjeta o PayPal. El pago lo procesa Stripe o PayPal en su propia página.',
-    waPrefill: 'Hola, quiero comprar el código fuente de StockAI.',
-    mailSubject: 'StockAI — compra del código fuente',
-    paidFrom: 'Desde {price}',
-    perMonth: 'al mes',
-    calcLink: 'Calcula tu estimado',
-    corporate: {
-      label: 'Corporativo',
-      from: 'Desde {price}',
-      perMonth: 'al mes',
-      billing: 'Contrato anual',
-      lead: 'Para empresas que piden y compran con meses o años de anticipación, con muchas bodegas y muchos usuarios. No es otro producto: lo incluye todo, con los topes levantados y acordados en la cotización.',
-      itemsTitle: 'Qué incluye',
-      items: [
-        'Todo lo del plan Completo (API, servidor MCP y bot de WhatsApp), con los topes levantados y acordados en la cotización',
-        'Muchas bodegas y muchos usuarios, con flujo de aprobación de pedidos y registro de auditoría',
-        'Inicio de sesión único (SSO) de tu empresa, conteo físico de inventario, ingreso de datos por correo y API',
-        'Pedidos comprometidos de tus clientes, con fecha, cantidad y probabilidad, sumados al pronóstico',
-        'Acompañamiento en el arranque y una persona de contacto con nombre',
-      ],
-      // Committed demand shipped (backend/inventory/committed_demand_service.py),
-      // so it moved from `pending` into `items`.
-      pending: 'Lo que no aparece en esta lista no se promete: se conversa y queda por escrito en la cotización.',
-      footnote: 'El precio de partida es una referencia: la cotización final se acuerda contigo, hablando.',
-      waPrefill: 'Hola, quiero cotizar el plan corporativo de StockAI.',
-      mailSubject: 'StockAI — cotización corporativa',
-    },
-  },
-  calc: {
-    tag: 'Calculadora',
-    title: 'Cuánto te costaría el plan completo.',
-    lead: 'Pon los números de tu operación y te mostramos un estimado mensual con el desglose. Es el punto de partida de la conversación, no una factura.',
-    inputs: {
-      skus: { label: 'Productos (SKUs)', included: 'La base incluye {n}; luego {price} por cada {per} más.' },
-      users: { label: 'Usuarios', included: 'La base incluye {n}; luego {price} por cada usuario más.' },
-      warehouses: { label: 'Bodegas', included: 'La base incluye {n}; luego {price} por cada bodega más.' },
-      apiCalls: { label: 'Llamadas a la API al día, por llave', included: 'La base incluye {n} al día por llave; luego {price} por cada {per} llamadas al mes de más.' },
-    },
-    resultTitle: 'Estimado mensual',
-    base: 'Plan completo, base',
-    noExtras: 'Todo cabe en la base',
-    lines: {
-      skus: 'Productos sobre la base: {n}',
-      users: 'Usuarios sobre la base: {n}',
-      warehouses: 'Bodegas sobre la base: {n}',
-      apiCalls: 'Llamadas sobre la base: {n} al día',
-    },
-    freeFits: 'Esto cabe en el plan gratis',
-    fullWouldBe: 'Con estos números, el plan completo serían {total} al mes. Este es su desglose:',
-    freeFitsNote: 'Con estos números no pagas nada, y el plan gratis no vence. El plan gratis no incluye la API: si la necesitas, empieza en el plan completo.',
-    note: 'Estimado. El precio final lo acordamos contigo; no hay checkout ni tarjeta.',
-    ctaEmail: 'Enviar este estimado por correo',
-    ctaWhatsapp: 'Conversarlo por WhatsApp',
-    ctaForm: 'Prefiero que me contacten',
-    mailSubject: 'StockAI — estimado del plan completo',
-    mailBody: 'Hola, armé este estimado en la calculadora de StockAI:\n\n{summary}\n\nMe gustaría conversarlo.',
-    waPrefill: 'Hola, armé un estimado de {total} al mes en la calculadora de StockAI y me gustaría conversarlo.',
-    form: {
-      title: 'Déjanos tus datos',
-      lead: 'Con esto se arma un correo con tu estimado, listo para enviar desde tu propia cuenta.',
-      name: 'Nombre',
-      company: 'Empresa',
-      phone: 'Teléfono',
-      message: 'Algo que debamos saber (opcional)',
-      submit: 'Preparar el correo',
-      hint: 'Se abre tu aplicación de correo con todo escrito. Nada se envía hasta que tú lo mandes.',
-    },
-  },
-  api: {
-    tag: 'API',
-    title: 'La API viene desde el plan Completo.',
-    lead: 'Tu sistema puede subir ventas y existencias y llevarse el semáforo sin que nadie abra StockAI. El plan completo incluye {included} llamadas al día por llave; para más volumen, {price} por cada {per} llamadas al mes de más.',
-    points: [
-      'Lecturas y escrituras cuentan igual: una llamada es una llamada.',
-      'El plan gratis no incluye la API, el servidor MCP ni el bot de WhatsApp: empiezan en el plan Completo.',
-      'El servidor MCP para asistentes de IA usa las mismas llaves y cuenta contra el mismo límite.',
-    ],
-    devLink: 'Ver la documentación para desarrolladores',
   },
   trust: {
     tag: 'Confianza',
@@ -1221,10 +1134,71 @@ const en: LandingCopy = {
       'You do not need a minimum number of products. It works the same with 80 codes as with 4,000.',
     ],
   },
-  source: {
+  pricing: {
     tag: 'Pricing',
-    title: 'StockAI is sold as source code.',
-    lead: 'One offer: the complete StockAI source code, to install on your own infrastructure and run as your own.',
+    title: 'The same complete engine on every plan. What changes is the room.',
+    lead: 'AI forecasting, the signal, purchase orders, warehouses, the optimiser, the simulator, the alerts and the analyst are all complete from the Free plan up. What grows from one plan to the next is the room: products, users, warehouses. The API, the MCP server and the WhatsApp bot start on Pro.',
+    plans: {
+      free: { label: 'Free', tagline: 'To get started, and for a small business. No card, no expiry.', cta: 'Create my account' },
+      pro: { label: 'Pro', tagline: 'For the distributor that has grown: a team, a few warehouses and its own system plugged in through the API.', cta: 'Start Pro' },
+      max: { label: 'Max', tagline: 'For a large catalogue and a purchasing team spread across a network of warehouses.', cta: 'Start Max' },
+      corporate: { label: 'Corporate', tagline: 'For companies that buy months or years ahead, with no ceilings.', cta: 'Ask for a quote' },
+    },
+    perMonth: 'a month',
+    from: 'From {price}',
+    annual: 'Annual contract',
+    forever: 'Forever',
+    channels: 'With the API, the MCP server and the WhatsApp bot',
+    tableTitle: 'What each plan includes',
+    rows: {
+      skus: 'Products (SKUs)',
+      users: 'Users',
+      warehouses: 'Warehouses',
+      savedForecasts: 'Saved forecasts',
+      trainingsPerDay: 'Trainings a day',
+      apiKeys: 'API and API keys',
+      apiCallsPerDay: 'API calls',
+      mcp: 'MCP server',
+      whatsappBot: 'WhatsApp bot',
+      uploadMb: 'File size',
+    },
+    agreed: 'Agreed in the quote',
+    notIncluded: 'Not included',
+    included: 'Included',
+    perDayPerKey: '{n} a day per key',
+    keys: '{n} keys',
+    mb: '{n} MB',
+    noStrings: ['No card for the Free plan', 'The Free plan does not expire', 'Change plans without migrating data'],
+    noStringsCheckout: ['No card for the Free plan', 'Cancel Pro or Max whenever you like', 'Change plans without migrating data'],
+    startNote: 'Create your account and subscribe from inside the app, by card or PayPal. Stripe or PayPal handles the payment on its own page.',
+    planWaPrefill: 'Hi, I would like the StockAI {plan} plan.',
+    planMailSubject: 'StockAI — {plan} plan',
+    closing: 'Start free today. When you outgrow it — a catalogue that grew, a second warehouse, a third person on the team — move to Pro or Max on the same account, with nothing to migrate.',
+    ctaSignup: 'Create my account',
+    ctaWhatsapp: 'Message us on WhatsApp',
+    ctaEmail: 'Email us',
+    waPrefill: 'Hi, I would like to know more about StockAI.',
+    mailSubject: 'StockAI — enquiry',
+    corporate: {
+      lead: 'It is not a different product: it includes everything, with the ceilings lifted and agreed in the quote.',
+      itemsTitle: 'What it includes',
+      items: [
+        'Everything in Max (API, MCP server and WhatsApp bot), with the ceilings agreed in the quote',
+        'Many warehouses and many users, with a purchase-order approval workflow and an audit trail',
+        "Your company's single sign-on (SSO), physical stock counts, data intake by e-mail and the API",
+        'Your customers’ committed orders, with date, quantity and probability, added to the forecast',
+        'Onboarding support and a named contact person',
+      ],
+      pending: 'Anything not on this list is not promised: it is discussed and written into the quote.',
+      footnote: 'The starting price is a reference: the final quote is agreed with you, in a conversation.',
+      waPrefill: 'Hi, I would like a quote for the StockAI corporate plan.',
+      mailSubject: 'StockAI — corporate quote',
+    },
+  },
+  source: {
+    tag: 'Source code',
+    title: 'Want it on your own servers?',
+    lead: 'We also sell the complete StockAI source code, to install on your own infrastructure and run as your own, with no plans and no ceilings.',
     price: '$14,999',
     priceNote: 'USD · one-time payment',
     itemsTitle: 'What you get',
@@ -1238,123 +1212,6 @@ const en: LandingCopy = {
     cta: 'I want the source code',
     waPrefill: 'Hi, I would like to buy the StockAI source code.',
     mailSubject: 'StockAI — source code purchase',
-  },
-  pricing: {
-    tag: 'Pricing',
-    title: 'A complete AI engine. From day one, free plan included.',
-    lead: 'AI forecasting, the signal, purchase orders, warehouses, the optimiser, the simulator, the alerts and the analyst are all complete from day one, on the free plan too; what changes is the room. The API, the MCP server and the WhatsApp bot start on the Full plan. When your operation grows, the Full plan gives it more room, and the corporate plan as much as it needs.',
-    valueTitle: 'What the price is weighed against',
-    value: [
-      { title: 'A stockout that never happens', desc: 'The sale you keep, the customer who does not go to the competition and the emergency freight you do not pay. StockAI warns you first, product by product, every day.' },
-      { title: 'An over-order you never place', desc: 'Capital that does not sit in the warehouse for months or end up in a clearance sale. Overstock is flagged before it becomes a loss.' },
-      { title: 'Your buyer’s hours', desc: 'The list arrives sorted by urgency and the order comes out grouped by supplier. Your team stops checking row by row and gets on with negotiating.' },
-    ],
-    freeLabel: 'Free',
-    freePrice: '$0',
-    freeNote: 'Forever, no card. The whole engine, with ceilings sized for a small operation and no API, MCP or WhatsApp bot.',
-    paidLabel: 'Full',
-    paidNote: 'For the operation that has grown. It is the first plan with the API, the MCP server and the WhatsApp bot. The monthly base includes {skus} products, {users} users and {warehouses} warehouses; anything past that is added in blocks. No checkout: write to us and we settle it with your numbers.',
-    limits: [
-      ['Products (SKUs)', '100', '1,000'],
-      ['Users', '2', '5'],
-      ['Warehouses', '1', '3'],
-      ['Saved forecasts', '3', '20'],
-      ['Trainings a day', '1', '10'],
-      ['API and API keys', 'Not included', '3 keys'],
-      ['API calls', 'Not included', '2,000 a day per key'],
-      ['MCP server', 'Not included', 'Included'],
-      ['WhatsApp bot', 'Not included', 'Included'],
-      ['File size', '25 MB', '100 MB'],
-    ],
-    closing: 'Start free today. When you outgrow it — a catalogue that grew, a second warehouse, a third person on the team — write to us and we lift it. We answer within 24 hours.',
-    ctaSignup: 'Create my account',
-    ctaWhatsapp: 'Message us on WhatsApp',
-    ctaEmail: 'Email us',
-    upgradeTitle: 'How it grows',
-    upgradeSteps: [
-      { title: 'Create your free account', desc: 'The whole engine, no card. The free plan does not expire.' },
-      { title: 'Write to us when you outgrow it', desc: 'On WhatsApp or by email, when the catalogue, the warehouses or the team no longer fit, or when you want the API, MCP or the WhatsApp bot. We answer within 24 hours.' },
-      { title: 'We lift it, with your numbers', desc: 'We agree the price around your operation and lift the limits on the same account: no data to migrate, no starting over.' },
-    ],
-    noStrings: ['No card', 'No checkout', 'The free plan does not expire'],
-    noStringsCheckout: ['The free plan asks for no card', 'The free plan does not expire', 'Cancel the full plan whenever you like'],
-    ctaFull: 'Start the full plan',
-    ctaFullNote: 'Create your account and subscribe from inside the app, by card or PayPal. Stripe or PayPal handles the payment on its own page.',
-    waPrefill: 'Hi, I would like to buy the StockAI source code.',
-    mailSubject: 'StockAI — source code purchase',
-    paidFrom: 'From {price}',
-    perMonth: 'a month',
-    calcLink: 'Work out your estimate',
-    corporate: {
-      label: 'Corporate',
-      from: 'From {price}',
-      perMonth: 'a month',
-      billing: 'Annual contract',
-      lead: 'For companies that order and buy months or years ahead, with many warehouses and many users. It is not a different product: it includes everything, with the ceilings lifted and agreed in the quote.',
-      itemsTitle: 'What it includes',
-      items: [
-        'Everything in the Full plan (API, MCP server and WhatsApp bot), with the ceilings lifted and agreed in the quote',
-        'Many warehouses and many users, with a purchase-order approval workflow and an audit trail',
-        "Your company's single sign-on (SSO), physical stock counts, data intake by e-mail and the API",
-        'Your customers’ committed orders, with date, quantity and probability, added to the forecast',
-        'Onboarding support and a named contact person',
-      ],
-      pending: 'Anything not on this list is not promised: it is discussed and written into the quote.',
-      footnote: 'The starting price is a reference: the final quote is agreed with you, in a conversation.',
-      waPrefill: 'Hi, I would like a quote for the StockAI corporate plan.',
-      mailSubject: 'StockAI — corporate quote',
-    },
-  },
-  calc: {
-    tag: 'Calculator',
-    title: 'What the full plan would cost you.',
-    lead: 'Put in your operation’s numbers and we show you a monthly estimate with the breakdown. It is where the conversation starts, not an invoice.',
-    inputs: {
-      skus: { label: 'Products (SKUs)', included: 'The base includes {n}; then {price} per {per} more.' },
-      users: { label: 'Users', included: 'The base includes {n}; then {price} per extra user.' },
-      warehouses: { label: 'Warehouses', included: 'The base includes {n}; then {price} per extra warehouse.' },
-      apiCalls: { label: 'API calls per day, per key', included: 'The base includes {n} a day per key; then {price} per {per} extra calls a month.' },
-    },
-    resultTitle: 'Monthly estimate',
-    base: 'Full plan, base',
-    noExtras: 'Everything fits in the base',
-    lines: {
-      skus: 'Products over the base: {n}',
-      users: 'Users over the base: {n}',
-      warehouses: 'Warehouses over the base: {n}',
-      apiCalls: 'Calls over the base: {n} a day',
-    },
-    freeFits: 'This fits the free plan',
-    fullWouldBe: 'With these numbers the full plan would be {total} a month. Its breakdown:',
-    freeFitsNote: 'With these numbers you pay nothing, and the free plan does not expire. The free plan does not include the API: if you need it, it starts on the full plan.',
-    note: 'An estimate. We agree the final price with you; there is no checkout and no card.',
-    ctaEmail: 'Email this estimate',
-    ctaWhatsapp: 'Talk it over on WhatsApp',
-    ctaForm: 'I would rather you contact me',
-    mailSubject: 'StockAI — full plan estimate',
-    mailBody: 'Hi, I put this estimate together in the StockAI calculator:\n\n{summary}\n\nI would like to talk it over.',
-    waPrefill: 'Hi, I worked out an estimate of {total} a month in the StockAI calculator and would like to talk it over.',
-    form: {
-      title: 'Leave us your details',
-      lead: 'This builds an email with your estimate, ready to send from your own account.',
-      name: 'Name',
-      company: 'Company',
-      phone: 'Phone',
-      message: 'Anything we should know (optional)',
-      submit: 'Prepare the email',
-      hint: 'Your email app opens with everything written. Nothing is sent until you send it.',
-    },
-  },
-  api: {
-    tag: 'API',
-    title: 'The API comes with the Full plan.',
-    lead: 'Your system can push sales and stock and take the signal back without anyone opening StockAI. The full plan includes {included} calls a day per key; for more volume, {price} per {per} extra calls a month.',
-    points: [
-      'Reads and writes count the same: a call is a call.',
-      'The free plan does not include the API, the MCP server or the WhatsApp bot: they start on the Full plan.',
-      'The MCP server for AI assistants uses the same keys and counts against the same limit.',
-    ],
-    devLink: 'Read the developer documentation',
   },
   trust: {
     tag: 'Trust',

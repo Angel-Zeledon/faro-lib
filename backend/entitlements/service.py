@@ -17,7 +17,7 @@ from dataclasses import fields
 from datetime import datetime, timezone
 
 from backend.entitlements.plans import (
-    DEFAULT_TIER, FEATURE_FIELDS, FEATURE_REQUIRED_PLAN, PLANS, PlanDef,
+    DEFAULT_TIER, FEATURE_FIELDS, FEATURE_REQUIRED_PLAN, LEGACY_TIERS, PLANS, PlanDef,
 )
 
 log = logging.getLogger(__name__)
@@ -30,14 +30,16 @@ _LIMIT_FIELDS = tuple(
 
 
 def tenant_tier(tenant: dict) -> str:
-    """The tier this tenant runs on: 'free', 'paid', 'corporate' or 'demo'.
+    """The tier this tenant runs on: 'free', 'pro', 'max', 'corporate' or 'demo'.
 
-    Anything unrecognised — a NULL column on a row that predates the migration,
+    A legacy value (`paid`) means what it means now (`pro`). Anything else
+    unrecognised — a NULL column on a row that predates the migration,
     a typo somebody typed into psql — resolves to free. Failing to the paid
     tier would silently hand out an unlimited account, which is the one failure
     mode nobody would notice.
     """
     tier = (tenant or {}).get("tier")
+    tier = LEGACY_TIERS.get(tier, tier)
     return tier if tier in PLANS else DEFAULT_TIER
 
 

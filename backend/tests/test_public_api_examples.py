@@ -430,7 +430,7 @@ def test_the_in_app_console_states_the_real_limits():
         forms = {str(n), f"{n:,}", f"{n:,}".replace(",", ".")}
         return any(re.search(rf"(?<![\d.,]){re.escape(f)}(?![\d]|[.,]\d)", line) for f in forms)
 
-    paid_day = limits["per_day_per_key"]["paid"]
+    paid_day = limits["per_day_per_key"]["pro"]
     assert paid_day, "the paid plan is the first with API access: it must have a daily ceiling"
     for lang_marker in ("'apidocs.limits_desc':", "'apidocs.spec_rate_value':"):
         lines = [ln for ln in translations.splitlines() if lang_marker in ln]

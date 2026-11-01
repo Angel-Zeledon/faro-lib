@@ -4,6 +4,7 @@ import { SUBPAGE_PATHS, type SubpageKey } from '@/components/landing/subpagePath
 import { localizeHref } from '@/components/landing/sitePaths'
 import { OG_IMAGE } from '@/components/landing/subpageMetadata'
 import type { Lang } from '@/i18n/translations'
+import { CURRENCY, FREE_PLAN, MAX_PLAN, PRO_PLAN, SOURCE_CODE } from '@/components/landing/pricingModel'
 
 // schema.org data for the landing and its subpages, rendered on the server so
 // a crawler reads it without running the page's JavaScript. Spanish, like the
@@ -12,9 +13,10 @@ import type { Lang } from '@/i18n/translations'
 // publishes the same data from the English catalogue, with English URLs.
 //
 // Only what the pages themselves already say. The FAQ is read from the same
-// catalogue the page renders, so the two cannot disagree. The one offer is the
-// source code at a single one-time price (owner, 2026-10-06), the same figure
-// as L.source.price on the page.
+// catalogue the page renders, so the two cannot disagree. The offers are the
+// plans with a list price (Free, Pro, Max — owner, 2026-10-31; Corporate is a
+// quote, not a price) and the source code at a one-time price (2026-10-06),
+// every figure read from pricingModel.ts, as the pricing page does.
 
 // A catalogue href (`#anchor` on the home page, or `/slug`) as an absolute URL
 // on the page's language version of the site.
@@ -142,11 +144,27 @@ export default function StructuredData({ lang = 'es' }: { lang?: Lang }) {
       image: `${SITE_URL}${OG_IMAGE[lang]}`,
       publisher: { '@id': `${SITE_URL}/#organization` },
       offers: [
+        ...[FREE_PLAN, PRO_PLAN, MAX_PLAN].map(plan => ({
+          '@type': 'Offer',
+          name: `StockAI ${L.pricing.plans[plan.key].label}`,
+          price: String(plan.monthly),
+          priceCurrency: CURRENCY,
+          description: L.pricing.plans[plan.key].tagline,
+          url: absolute(SUBPAGE_PATHS.pricing, lang),
+          ...(plan.monthly > 0 ? {
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              price: String(plan.monthly),
+              priceCurrency: CURRENCY,
+              unitCode: 'MON',
+            },
+          } : {}),
+        })),
         {
           '@type': 'Offer',
           name: L.source.title,
-          price: '14999',
-          priceCurrency: 'USD',
+          price: String(SOURCE_CODE.price),
+          priceCurrency: CURRENCY,
           description: L.source.lead,
           url: absolute(SUBPAGE_PATHS.pricing, lang),
         },

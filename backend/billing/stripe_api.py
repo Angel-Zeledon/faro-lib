@@ -20,6 +20,7 @@ import httpx
 from backend.billing.providers import (
     HTTP_TIMEOUT_SECONDS, STRIPE, STRIPE_API_BASE, BillingConfig, ProviderError,
 )
+from backend.entitlements.plans import PRO
 
 log = logging.getLogger(__name__)
 
@@ -57,9 +58,9 @@ def _request(cfg: BillingConfig, method: str, path: str, operation: str, *,
 def create_checkout_session(
     cfg: BillingConfig, *, tenant_id: str, success_url: str, cancel_url: str,
     customer_id: Optional[str] = None, customer_email: Optional[str] = None,
-    idempotency_key: Optional[str] = None,
+    idempotency_key: Optional[str] = None, plan: str = PRO,
 ) -> dict:
-    """A hosted Checkout Session for the Full plan. Returns {'id', 'url'}.
+    """A hosted Checkout Session for `plan` (Pro or Max). Returns {'id', 'url'}.
 
     The tenant id travels three ways — `client_reference_id`, the session's
     metadata and the SUBSCRIPTION's metadata — because the subscription
@@ -67,7 +68,7 @@ def create_checkout_session(
     """
     data: list[tuple[str, str]] = [
         ("mode", "subscription"),
-        ("line_items[0][price]", cfg.value("stripe_price_id_full")),
+        ("line_items[0][price]", cfg.plan_id_for(STRIPE, plan)),
         ("line_items[0][quantity]", "1"),
         ("success_url", success_url),
         ("cancel_url", cancel_url),

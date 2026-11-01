@@ -23,8 +23,14 @@ const GIVE_UP_MS = 90_000
 
 type Phase = 'idle' | 'confirming' | 'confirmed' | 'slow' | 'cancelled'
 
-function isPaidByBilling(s: BillingStatus | null): boolean {
-  return !!s && s.tier === 'paid' && s.tier_source === 'billing'
+// The checkout's return URL names the plan bought (`&plan=pro|max`). The
+// purchase is confirmed when billing has put the tenant on THAT plan — a
+// tenant already on Pro who buys Max is not "confirmed" by still being on Pro.
+// A return URL without a plan (an older link) accepts either paid plan.
+function isPaidByBilling(s: BillingStatus | null, plan: string | null): boolean {
+  if (!s || s.tier_source !== 'billing') return false
+  if (plan === 'pro' || plan === 'max') return s.tier === plan
+  return s.tier === 'pro' || s.tier === 'max'
 }
 
 export default function BillingPage() {
@@ -38,6 +44,7 @@ export default function BillingPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const result = params.get('checkout')
+    const boughtPlan = params.get('plan')
     let stopped = false
     const started = Date.now()
 
@@ -55,7 +62,7 @@ export default function BillingPage() {
     async function poll() {
       const s = await load()
       if (stopped) return
-      if (isPaidByBilling(s)) {
+      if (isPaidByBilling(s, boughtPlan)) {
         setPhase('confirmed')
         void refresh()
         return
@@ -84,7 +91,7 @@ export default function BillingPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 680 }}>
-      {phase !== 'idle' && <ResultNotice phase={phase} />}
+      {phase !== 'idle' && <ResultNotice phase={phase} tier={status?.tier} />}
       <Card>
         <h2 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
           {t('billing.page.title')}
@@ -104,8 +111,9 @@ export default function BillingPage() {
   )
 }
 
-function ResultNotice({ phase }: { phase: Phase }) {
+function ResultNotice({ phase, tier }: { phase: Phase; tier?: string }) {
   const { t } = useLanguage()
+  const plan = t(`billing.plan.${tier === 'max' ? 'max' : 'pro'}`)
   const tone = phase === 'confirmed' ? 'var(--accent)' : phase === 'slow' ? '#B7791F' : 'var(--border)'
   const Icon = phase === 'confirmed' ? CheckCircle2 : phase === 'confirming' ? Loader2 : Info
   return (
@@ -124,7 +132,7 @@ function ResultNotice({ phase }: { phase: Phase }) {
       />
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>
-          {t(`billing.result.${phase}.title`)}
+          {t(`billing.result.${phase}.title`, { plan })}
         </div>
         <p style={{ margin: '3px 0 0', fontSize: 12.5, lineHeight: 1.55, color: 'var(--dim)' }}>
           {t(`billing.result.${phase}.body`)}

@@ -63,14 +63,18 @@ export default function BillingSection({ status }: { status: BillingStatus | nul
   }
 
   // Who decides how this plan is paid, in one sentence.
+  const paidTier = status.tier === 'pro' || status.tier === 'max'
+  // The plan named in the sentence: the tenant's own, else what the
+  // subscription buys (a lapsing subscription on a tenant already back on free).
+  const plan = t(`billing.plan.${status.tier === 'max' || (!paidTier && sub?.plan === 'max') ? 'max' : 'pro'}`)
   let line: string
   if (status.tier === 'corporate') line = t('billing.line.corporate')
   else if (status.tier === 'demo') line = t('billing.line.trial')
-  else if (status.tier === 'paid' && status.tier_source === 'manual') line = t('billing.line.manual')
-  else if (renewing && sub) line = t('billing.line.renews', { date: fmt(sub.current_period_end), provider: t(`billing.provider.${sub.provider}`) })
-  else if (ending && sub) line = t('billing.line.ends', { date: fmt(sub.access_until) })
+  else if (paidTier && status.tier_source === 'manual') line = t('billing.line.manual', { plan })
+  else if (renewing && sub) line = t('billing.line.renews', { plan, date: fmt(sub.current_period_end), provider: t(`billing.provider.${sub.provider}`) })
+  else if (ending && sub) line = t('billing.line.ends', { plan, date: fmt(sub.access_until) })
   else if (status.tier === 'free') line = t('billing.line.free')
-  else line = t('billing.line.paid')
+  else line = t('billing.line.paid', { plan })
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -87,7 +91,7 @@ export default function BillingSection({ status }: { status: BillingStatus | nul
               {t('billing.past_due.title')}
             </div>
             <p style={{ margin: '3px 0 0', fontSize: 12.5, lineHeight: 1.55, color: 'var(--text)' }}>
-              {t('billing.past_due.body', { date: fmt(sub.grace_until) })}
+              {t('billing.past_due.body', { plan, date: fmt(sub.grace_until) })}
             </p>
           </div>
         </div>

@@ -1,11 +1,19 @@
 """The limits and entitlements a tenant runs under.
 
+**2026-10-31 owner decision: three public plans, Free / Pro / Max.** `pro` is
+the old `paid` ("Full") plan under its new name, same ceilings; `max` is a
+second, bigger tier sold the same way; `corporate` stays above both, quoted,
+never bought online. A row still holding the old value `paid` resolves to
+`pro` (`LEGACY_TIERS`), and a migration rewrites it. Prices live with the
+landing (`Frontend/src/components/landing/pricingModel.ts`) and the billing
+configuration, never here.
+
 **2026-10-05 owner decision (supersedes the "every tenant gets every feature"
 rule below):** three things are paid-only — API access (`sk_live_*` keys), MCP
 access and the WhatsApp bot. Everything else is still on every tier. They are
 the boolean fields `api_access` / `mcp_access` / `whatsapp_bot` on `PlanDef`;
-`free` and `demo` have none, `paid` (the "Full" plan, with LIMITED ceilings)
-and `corporate` (every commercial ceiling lifted) have all three. The single
+`free` and `demo` have none, `pro` and `max` (LIMITED ceilings) and
+`corporate` (every commercial ceiling lifted) have all three. The single
 check is `entitlements.service.ensure_feature`, which raises the structured
 403 `plan_feature_locked`. The historical text that follows describes the
 older, simpler model; read it with that exception in mind.
@@ -40,9 +48,20 @@ and we set `tenants.tier`. That is the whole billing system, on purpose.
 from dataclasses import dataclass
 
 FREE = "free"
-PAID = "paid"
+PRO = "pro"
+MAX = "max"
 CORPORATE = "corporate"
 DEMO = "demo"
+
+# The tiers somebody pays for in a self-serve way, cheapest first. Billing
+# manages only these (and only when it set them, `tier_source = 'billing'`).
+PAID_TIERS: tuple[str, ...] = (PRO, MAX)
+
+# Stored values from before a rename, and the tier they mean now. `paid` was
+# the Full plan until 2026-10-31; the migration rewrites it, and this keeps a
+# row written by an older process (or by hand from an old runbook) from
+# falling to free in the meantime.
+LEGACY_TIERS: dict[str, str] = {"paid": PRO}
 
 
 @dataclass(frozen=True)
@@ -79,7 +98,7 @@ FEATURE_FIELDS: dict[str, str] = {
 
 # The cheapest tier that includes every feature above (error param
 # `required_plan`).
-FEATURE_REQUIRED_PLAN = PAID
+FEATURE_REQUIRED_PLAN = PRO
 
 
 # Infrastructure ceilings — the same on both tiers, because they are not for
@@ -110,16 +129,16 @@ PLANS: dict[str, PlanDef] = {
         # One training a day: enough to retrain after loading the day's sales.
         max_trainings_per_day=1,
     ),
-    # The "Full" plan: first tier with API + MCP + the WhatsApp bot, and still
-    # LIMITED. Proposed numbers, easy to edit. A mid-size distributor fits in
+    # Pro (the "Full" plan until 2026-10-31): first tier with API + MCP + the
+    # WhatsApp bot, and still LIMITED. Proposed numbers, easy to edit. A mid-size distributor fits in
     # 1,000 SKUs (owner decision 2026-10-05, raised from 500); five seats and
     # three warehouses are a team with a few sites; twenty saved runs is a year
     # of monthly retrains for a few variants; 3 keys is ERP + BI + an AI client;
     # 2000 calls/day per key is a nightly push plus polling every minute during
     # business hours; 100 MB is ~5 years of daily sales over 500 SKUs; ten
     # trainings a day is a scheduled retrain plus several manual experiments.
-    # Past this is `corporate`.
-    PAID: PlanDef(
+    # Past this is `max`.
+    PRO: PlanDef(
         max_skus=1000,
         max_users=5,
         max_locations=3,
@@ -133,7 +152,30 @@ PLANS: dict[str, PlanDef] = {
         mcp_access=True,
         whatsapp_bot=True,
     ),
-    # Every commercial ceiling lifted (the old `paid`). Infrastructure stays.
+    # Max: the same product with roughly ten times Pro's room, for a
+    # distributor with a real catalogue and several sites. 10,000 SKUs is a
+    # large wholesaler's whole catalogue; twenty seats and ten warehouses are a
+    # purchasing team across a regional network; a hundred saved runs is
+    # several variants retrained monthly for years; forty trainings a day is an
+    # hourly schedule plus experiments; ten keys is every system a company of
+    # that size plugs in; 20,000 calls a day per key is minute-level polling
+    # all day; 500 MB is ~5 years of daily sales over 10,000 SKUs. Past this is
+    # `corporate`, quoted.
+    MAX: PlanDef(
+        max_skus=10_000,
+        max_users=20,
+        max_locations=10,
+        max_sessions=100,
+        max_api_keys=10,
+        max_api_calls_per_day=20_000,
+        max_concurrent_jobs=_MAX_CONCURRENT_JOBS,
+        max_dataset_size_mb=500,
+        max_trainings_per_day=40,
+        api_access=True,
+        mcp_access=True,
+        whatsapp_bot=True,
+    ),
+    # Every commercial ceiling lifted. Infrastructure stays.
     CORPORATE: PlanDef(
         max_skus=None,
         max_users=None,

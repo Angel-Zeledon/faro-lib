@@ -56,7 +56,7 @@ def key_headers(client, auth_headers, test_tenant):
     On the paid tier: API and MCP are paid-only, and a few tests here turn
     testing_mode off, which makes the plan check real."""
     from backend.db.connection import execute
-    execute("UPDATE tenants SET tier = 'paid' WHERE id = %s", (test_tenant["id"],))
+    execute("UPDATE tenants SET tier = 'pro' WHERE id = %s", (test_tenant["id"],))
     r = client.post("/api/v1/api-keys",
                     json={"name": "claude-desktop-test", "role": "analyst"},
                     headers=auth_headers)
@@ -67,7 +67,7 @@ def key_headers(client, auth_headers, test_tenant):
 @pytest.fixture
 def viewer_key_headers(client, auth_headers, test_tenant):
     from backend.db.connection import execute
-    execute("UPDATE tenants SET tier = 'paid' WHERE id = %s", (test_tenant["id"],))
+    execute("UPDATE tenants SET tier = 'pro' WHERE id = %s", (test_tenant["id"],))
     r = client.post("/api/v1/api-keys",
                     json={"name": "claude-readonly-test", "role": "viewer"},
                     headers=auth_headers)

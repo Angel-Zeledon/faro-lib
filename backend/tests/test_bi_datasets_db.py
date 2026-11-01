@@ -408,7 +408,7 @@ class TestPlanLock:
         assert r.status_code == 403, r.text
         body = r.json()
         assert body["error_code"] == "plan_feature_locked"
-        assert body["error_params"] == {"feature": "api", "required_plan": "paid"}
+        assert body["error_params"] == {"feature": "api", "required_plan": "pro"}
 
     @pytest.mark.parametrize("name", list(DATASETS) + ["schema"])
     def test_a_free_tenant_is_refused_on_every_dataset_with_a_person_login(
@@ -425,7 +425,7 @@ class TestPlanLock:
         self._locked(_get(world, name, _bearer(raw)))
         assert _calls(world.tid) == before
 
-    @pytest.mark.parametrize("tier", ["paid", "corporate"])
+    @pytest.mark.parametrize("tier", ["pro", "corporate"])
     def test_paid_and_corporate_get_the_data(self, world, real_limits, tier):
         execute("UPDATE tenants SET tier = %s WHERE id = %s", (tier, world.tid))
         assert len(_items(_get(world, "purchase-order-lines", world.admin_h))) == 3

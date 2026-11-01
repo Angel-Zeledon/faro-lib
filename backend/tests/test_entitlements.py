@@ -34,12 +34,12 @@ def test_the_infrastructure_ceiling_is_not_for_sale():
     """Concurrent jobs protect the server, not a price list, so both tiers get
     the same number. Upload size is the one commercial ceiling that survives on
     paid, because an upload is read into memory before it is anything else."""
-    assert PLANS["free"].max_concurrent_jobs == PLANS["paid"].max_concurrent_jobs == 8
+    assert PLANS["free"].max_concurrent_jobs == PLANS["pro"].max_concurrent_jobs == 8
     assert PLANS["corporate"].max_concurrent_jobs == 8
     assert PLANS["corporate"].max_dataset_size_mb == 2000
 
 
-def _tenant(trial_ends_at=None, quota=None, tier="paid"):
+def _tenant(trial_ends_at=None, quota=None, tier="pro"):
     """A tenant dict for the pure-function tests. Defaults to `paid` so these
     exercise limit MERGING rather than re-asserting the free ceilings, which
     test_tiers.py owns."""
@@ -53,8 +53,8 @@ def test_tenant_limits_merge_override():
     assert limits["max_skus"] == 999          # the agreement with one customer
     # Everything else stays the plan's own ceiling: `paid` is the limited Full
     # plan since 2026-10-05, so the override changes ONE number and no other.
-    assert limits["max_users"] == PLANS["paid"].max_users
-    assert limits["max_dataset_size_mb"] == PLANS["paid"].max_dataset_size_mb
+    assert limits["max_users"] == PLANS["pro"].max_users
+    assert limits["max_dataset_size_mb"] == PLANS["pro"].max_dataset_size_mb
 
 
 @pytest.mark.offline

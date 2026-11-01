@@ -93,7 +93,7 @@ def test_the_password_is_stored_hashed_only(trial):
 
 
 def test_demo_tier_ceilings_stay_small():
-    demo, free, paid = PLANS[DEMO], PLANS["free"], PLANS["paid"]
+    demo, free, paid = PLANS[DEMO], PLANS["free"], PLANS["pro"]
     # The catalogue and the saved runs stay under the free plan's.
     for key in ("max_skus", "max_sessions"):
         assert getattr(demo, key) <= getattr(free, key), key

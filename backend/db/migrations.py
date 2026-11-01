@@ -1511,6 +1511,11 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
      "ALTER TABLE tenants ALTER COLUMN tier SET DEFAULT 'free'"),
     ("tenants_tier_not_null",
      "ALTER TABLE tenants ALTER COLUMN tier SET NOT NULL"),
+    # Free / Pro / Max (2026-10-31): the Full plan's stored value `paid` is now
+    # `pro`, same ceilings. Idempotent: after the first boot no row matches.
+    # `entitlements.plans.LEGACY_TIERS` reads `paid` as `pro` until then.
+    ("rename_tier_paid_to_pro",
+     "UPDATE tenants SET tier = 'pro' WHERE tier = 'paid'"),
 
     # Who asked to pay. There is no checkout, so this IS the funnel: the row is
     # written when a tenant asks for more room, and we answer it by hand. It

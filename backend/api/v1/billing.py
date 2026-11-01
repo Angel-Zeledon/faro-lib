@@ -1,4 +1,4 @@
-"""Buying the Full plan online: status, checkout, manage — and the webhooks.
+"""Buying the Pro or Max plan online: status, checkout, manage — and the webhooks.
 
 Hosted pages only. `POST /billing/checkout` answers a provider URL the browser
 is sent to; no card number, CVC or PayPal password ever reaches this server or
@@ -34,7 +34,7 @@ from backend.billing import paypal_api, providers, service, stripe_api, webhooks
 from backend.billing.entitlement import grants_access, purchase_block
 from backend.billing.providers import PAYPAL, STRIPE, ProviderError
 from backend.db.connection import query_one
-from backend.entitlements.plans import FREE
+from backend.entitlements.plans import FREE, LEGACY_TIERS, PRO
 from backend.errors import AppError
 from backend.schemas.common import ok
 
@@ -53,9 +53,12 @@ def _frontend_base() -> str:
 
 
 def _tenant(tenant_id: str) -> dict:
-    return query_one(
+    row = query_one(
         "SELECT id, name, tier, tier_source FROM tenants WHERE id = %s", (tenant_id,),
     ) or {"tier": FREE, "tier_source": "manual"}
+    # A row the rename migration has not reached yet still says 'paid'.
+    row["tier"] = LEGACY_TIERS.get(row.get("tier"), row.get("tier"))
+    return row
 
 
 def _payments(cfg: providers.BillingConfig, *, show_missing: bool) -> dict:
@@ -68,7 +71,10 @@ def _payments(cfg: providers.BillingConfig, *, show_missing: bool) -> dict:
         # endpoint draws: a viewer learns "off", not which credential is absent.
         "missing": ({p: cfg.missing(p) for p in providers.PROVIDERS}
                     if show_missing else None),
+        # Pro's price, under the name it had when Pro was the only plan sold.
         "price_usd_monthly": cfg.price_usd_full if cfg.price_ok else None,
+        # Per plan: {"pro": {available, providers, price_usd_monthly}, "max": ...}
+        "plans": cfg.plans_offered(),
         "currency": providers.CURRENCY,
     }
 
@@ -93,7 +99,7 @@ def _status(tenant_id: str, *, show_missing: bool = False) -> dict:
         "payments": payments,
         "can_purchase": block is None,
         "purchase_block": block,
-        "subscription": service.describe(governing, now),
+        "subscription": service.describe(governing, now, cfg),
         "can_manage": bool(manageable),
     }
 
@@ -107,6 +113,9 @@ def billing_status(user: CurrentUser = Depends(get_current_user)):
 
 class CheckoutRequest(BaseModel):
     provider: Literal["stripe", "paypal"]
+    # Pro unless said otherwise: a client older than Max sends no plan and
+    # meant the one plan there was.
+    plan: Literal["pro", "max"] = PRO
 
 
 def _idempotency_key(*parts: str) -> str:
@@ -140,6 +149,12 @@ def create_checkout(
             status_code=409,
             params={"provider": body.provider, "missing": cfg.missing(body.provider)},
         )
+    if not cfg.plan_available(body.provider, body.plan):
+        raise AppError(
+            "billing_plan_not_available",
+            "This plan cannot be bought online through this provider on this installation.",
+            status_code=409, params={"provider": body.provider, "plan": body.plan},
+        )
     status_now = _status(user.tenant_id)
     if status_now["purchase_block"]:
         raise AppError(
@@ -148,9 +163,9 @@ def create_checkout(
             status_code=409, params={"tier": status_now["tier"]},
         )
     base = _frontend_base()
-    success_url = f"{base}/facturacion?checkout=success&provider={body.provider}"
-    cancel_url = f"{base}/facturacion?checkout=cancelled&provider={body.provider}"
-    key = _idempotency_key(user.tenant_id, user.user_id, body.provider)
+    success_url = f"{base}/facturacion?checkout=success&provider={body.provider}&plan={body.plan}"
+    cancel_url = f"{base}/facturacion?checkout=cancelled&provider={body.provider}&plan={body.plan}"
+    key = _idempotency_key(user.tenant_id, user.user_id, body.provider, body.plan)
 
     try:
         if body.provider == STRIPE:
@@ -159,23 +174,25 @@ def create_checkout(
                 cfg, tenant_id=user.tenant_id,
                 success_url=success_url, cancel_url=cancel_url,
                 customer_id=service.customer_id_for(user.tenant_id, STRIPE),
-                customer_email=who.get("email"), idempotency_key=key,
+                customer_email=who.get("email"), idempotency_key=key, plan=body.plan,
             )
             url = session["url"]
         else:
             created = paypal_api.create_subscription(
                 cfg, tenant_id=user.tenant_id,
                 return_url=success_url, cancel_url=cancel_url, request_id=key,
+                plan=body.plan,
             )
             # Pending until PayPal's webhook says otherwise; it lets that
             # webhook find this tenant even before the buyer approves.
-            service.record_pending_subscription(user.tenant_id, PAYPAL, created["id"])
+            service.record_pending_subscription(
+                user.tenant_id, PAYPAL, created["id"], cfg.plan_id_for(PAYPAL, body.plan))
             url = created["url"]
     except ProviderError as exc:
         raise _provider_unavailable(exc.provider) from None
 
-    audit.note(request, label=body.provider, after={"provider": body.provider})
-    return ok({"provider": body.provider, "url": url})
+    audit.note(request, label=body.provider, after={"provider": body.provider, "plan": body.plan})
+    return ok({"provider": body.provider, "plan": body.plan, "url": url})
 
 
 class PortalRequest(BaseModel):
@@ -227,15 +244,17 @@ def open_portal(
 
 @webhook_router.get("/offer")
 def billing_offer():
-    """Whether the Full plan can be bought online on this installation, and at
-    what monthly price. Unauthenticated: the landing reads it to decide whether
-    a 'start the Full plan' button would be telling the truth."""
+    """Which plans can be bought online on this installation, and at what
+    monthly price. Unauthenticated: the landing reads it to decide whether a
+    'start Pro' / 'start Max' button would be telling the truth."""
     cfg = providers.load()
     enabled = cfg.enabled_providers()
     return ok({
         "online_checkout": bool(enabled),
         "providers": enabled,
+        # Pro's, kept under its old name for clients that read only this.
         "price_usd_monthly": cfg.price_usd_full if (enabled and cfg.price_ok) else None,
+        "plans": cfg.plans_offered(),
         "currency": providers.CURRENCY,
     })
 

@@ -310,7 +310,7 @@ class TestStripeWebhooks:
         r = _send_stripe(client, event_id="evt_up_" + sid, etype="customer.subscription.created",
                          sub_id=sid)
         assert r.status_code == 200, r.text
-        assert _tier(tid) == {"tier": "paid", "tier_source": "billing"}
+        assert _tier(tid) == {"tier": "pro", "tier_source": "billing"}
         sub = query_one("SELECT * FROM billing_subscriptions WHERE provider_subscription_id = %s", (sid,))
         assert sub["tenant_id"] == tid and sub["status"] == "active"
         ev = _events(tid)
@@ -334,7 +334,7 @@ class TestStripeWebhooks:
         r = _send_stripe(client, event_id=eid, etype="customer.subscription.created", sub_id=sid)
         assert r.status_code == 200
         assert r.json()["outcome"] == "duplicate"
-        assert _tier(tid)["tier"] == "paid"
+        assert _tier(tid)["tier"] == "pro"
         assert len(_events(tid)) == 1
         after = query_one("SELECT status, updated_at FROM billing_subscriptions "
                           "WHERE provider_subscription_id = %s", (sid,))
@@ -349,7 +349,7 @@ class TestStripeWebhooks:
         stripe_fake.set(sid, tid, status="active")
         assert _send_stripe(client, event_id="evt_new_" + sid, etype="customer.subscription.updated",
                             sub_id=sid, created=now).status_code == 200
-        assert _tier(tid)["tier"] == "paid"
+        assert _tier(tid)["tier"] == "pro"
         # An older event arrives late, and the object it is checked against
         # claims the subscription lapsed: it must not downgrade anybody.
         stripe_fake.set(sid, tid, status="unpaid")
@@ -357,7 +357,7 @@ class TestStripeWebhooks:
                          sub_id=sid, created=now - 600)
         assert r.status_code == 200
         assert r.json()["outcome"] == "stale_ignored"
-        assert _tier(tid)["tier"] == "paid"
+        assert _tier(tid)["tier"] == "pro"
         assert query_one("SELECT status FROM billing_subscriptions WHERE provider_subscription_id = %s",
                          (sid,))["status"] == "active"
         outcomes = {e["event_id"]: e["outcome"] for e in _events(tid)}
@@ -398,12 +398,12 @@ class TestStripeWebhooks:
         self, client, registered_user, billing_on, stripe_fake,
     ):
         tid = registered_user["tenant"]["id"]
-        execute("UPDATE tenants SET tier = 'paid', tier_source = 'manual' WHERE id = %s", (tid,))
+        execute("UPDATE tenants SET tier = 'pro', tier_source = 'manual' WHERE id = %s", (tid,))
         sid = _sid()
         stripe_fake.set(sid, tid, status="unpaid")
         assert _send_stripe(client, event_id="evt_m_" + sid, etype="customer.subscription.updated",
                             sub_id=sid).status_code == 200
-        assert _tier(tid) == {"tier": "paid", "tier_source": "manual"}
+        assert _tier(tid) == {"tier": "pro", "tier_source": "manual"}
 
     def test_corporate_is_untouched_by_any_event(
         self, client, registered_user, billing_on, stripe_fake,
@@ -430,7 +430,7 @@ class TestStripeWebhooks:
 
         stripe_fake.set(sid, tid, cancel_at_period_end=True)
         _send_stripe(client, event_id="evt_b_" + sid, etype="customer.subscription.updated", sub_id=sid)
-        assert _tier(tid)["tier"] == "paid"
+        assert _tier(tid)["tier"] == "pro"
 
         later = FUTURE + timedelta(hours=1)
         decision = billing_svc.reconcile_tenant(tid, now=later)
@@ -454,7 +454,7 @@ class TestStripeWebhooks:
         row = query_one("SELECT past_due_since FROM billing_subscriptions "
                         "WHERE provider_subscription_id = %s", (sid,))
         assert row["past_due_since"] is not None
-        assert _tier(tid)["tier"] == "paid"
+        assert _tier(tid)["tier"] == "pro"
         assert query("SELECT 1 FROM activity_logs WHERE tenant_id = %s "
                      "AND action = 'billing.payment_failed'", (tid,))
         assert not billing_svc.reconcile_tenant(
@@ -493,6 +493,129 @@ class TestStripeWebhooks:
         row = query_one("SELECT outcome, tenant_id FROM billing_events WHERE event_id = %s",
                         ("evt_ghost_" + sid,))
         assert row["outcome"] == "ignored_unknown_tenant" and row["tenant_id"] is None
+
+
+# ── Pro and Max (2026-10-31) ─────────────────────────────────────────────────
+
+MAX_PRICE = "price_pytest_max"
+
+
+@pytest.fixture
+def max_on(monkeypatch, billing_on):
+    monkeypatch.setattr("backend.config.settings.stripe_price_id_max", MAX_PRICE)
+    monkeypatch.setattr("backend.config.settings.paypal_plan_id_max", "P-PYTEST-MAX")
+    monkeypatch.setattr("backend.config.settings.billing_price_usd_max", 199.0)
+    return True
+
+
+def _with_price(price_id):
+    return {"items": {"data": [{"price": {"id": price_id},
+                                "current_period_end": int(FUTURE.timestamp())}]}}
+
+
+class TestProAndMax:
+
+    def test_max_is_not_offered_until_its_own_price_is_configured(self, client, billing_on):
+        data = client.get(f"{API}/offer").json()["data"]
+        assert data["plans"]["pro"]["available"] is True
+        assert data["plans"]["pro"]["price_usd_monthly"] == 59.0
+        assert data["plans"]["max"] == {"available": False, "providers": [], "price_usd_monthly": None}
+
+    def test_buying_max_where_it_is_not_configured_is_refused_and_calls_nobody(
+        self, client, auth_headers, registered_user, billing_on, stripe_fake,
+    ):
+        tid = registered_user["tenant"]["id"]
+        r = client.post(f"{API}/checkout", json={"provider": "stripe", "plan": "max"},
+                        headers=auth_headers)
+        assert r.status_code == 409
+        assert r.json()["error_code"] == "billing_plan_not_available"
+        assert stripe_fake.calls == []
+        assert _tier(tid)["tier"] == "free"
+
+    def test_a_max_checkout_sends_the_max_price_and_does_not_move_the_tier(
+        self, client, auth_headers, registered_user, max_on, stripe_fake, monkeypatch,
+    ):
+        tid = registered_user["tenant"]["id"]
+        sent = {}
+        real = stripe_fake._checkout
+
+        def _capture(cfg, **kw):
+            sent["price"] = cfg.plan_id_for("stripe", kw["plan"])
+            return real(cfg, **kw)
+        monkeypatch.setattr(stripe_api, "create_checkout_session", _capture)
+        r = client.post(f"{API}/checkout", json={"provider": "stripe", "plan": "max"},
+                        headers=auth_headers)
+        assert r.status_code == 200, r.text
+        assert sent["price"] == MAX_PRICE
+        assert "plan=max" in stripe_fake.last_checkout["success_url"]
+        assert _tier(tid)["tier"] == "free"
+
+    def test_a_viewer_cannot_buy_max(
+        self, client, viewer_headers, viewer_user, max_on, stripe_fake,
+    ):
+        tid = viewer_user["tenant"]["id"]
+        r = client.post(f"{API}/checkout", json={"provider": "stripe", "plan": "max"},
+                        headers=viewer_headers)
+        assert r.status_code == 403
+        assert stripe_fake.calls == []
+        assert _tier(tid)["tier"] == "free"
+
+    def test_a_subscription_on_the_max_price_puts_the_tenant_on_max(
+        self, client, registered_user, max_on, stripe_fake,
+    ):
+        tid = registered_user["tenant"]["id"]
+        sid = _sid()
+        stripe_fake.set(sid, tid, **_with_price(MAX_PRICE))
+        r = _send_stripe(client, event_id="evt_max_" + sid,
+                         etype="customer.subscription.created", sub_id=sid)
+        assert r.status_code == 200, r.text
+        assert _tier(tid) == {"tier": "max", "tier_source": "billing"}
+        assert query_one("SELECT plan FROM billing_subscriptions WHERE provider_subscription_id = %s",
+                         (sid,))["plan"] == MAX_PRICE
+
+    def test_switching_from_max_to_pro_in_the_portal_moves_the_tier_down(
+        self, client, registered_user, max_on, stripe_fake,
+    ):
+        tid = registered_user["tenant"]["id"]
+        sid = _sid()
+        stripe_fake.set(sid, tid, **_with_price(MAX_PRICE))
+        _send_stripe(client, event_id="evt_m1_" + sid, etype="customer.subscription.created",
+                     sub_id=sid)
+        assert _tier(tid)["tier"] == "max"
+        stripe_fake.set(sid, tid, **_with_price("price_pytest"))
+        r = _send_stripe(client, event_id="evt_m2_" + sid, etype="customer.subscription.updated",
+                         sub_id=sid, created=int(time.time()) + 5)
+        assert r.status_code == 200, r.text
+        assert _tier(tid) == {"tier": "pro", "tier_source": "billing"}
+
+    def test_an_unknown_price_is_read_as_pro_never_as_max(
+        self, client, registered_user, max_on, stripe_fake,
+    ):
+        tid = registered_user["tenant"]["id"]
+        sid = _sid()
+        stripe_fake.set(sid, tid, **_with_price("price_somebody_else"))
+        _send_stripe(client, event_id="evt_unk_" + sid, etype="customer.subscription.created",
+                     sub_id=sid)
+        assert _tier(tid) == {"tier": "pro", "tier_source": "billing"}
+
+    def test_a_manual_max_is_never_touched_by_billing(
+        self, client, registered_user, max_on, stripe_fake,
+    ):
+        tid = registered_user["tenant"]["id"]
+        execute("UPDATE tenants SET tier = 'max', tier_source = 'manual' WHERE id = %s", (tid,))
+        sid = _sid()
+        stripe_fake.set(sid, tid, status="canceled", **_with_price("price_pytest"))
+        _send_stripe(client, event_id="evt_man_" + sid, etype="customer.subscription.deleted",
+                     sub_id=sid)
+        assert _tier(tid) == {"tier": "max", "tier_source": "manual"}
+
+    def test_a_row_still_saying_paid_is_read_as_pro(self, client, auth_headers, registered_user):
+        tid = registered_user["tenant"]["id"]
+        execute("UPDATE tenants SET tier = 'paid' WHERE id = %s", (tid,))
+        ent = client.get("/api/v1/entitlements", headers=auth_headers).json()["data"]
+        assert ent["tier"] == "pro"
+        assert ent["limits"]["max_skus"] == 1000
+        assert ent["features"]["api"] is True
 
 
 # ── Erasure, export and the API-key wall ─────────────────────────────────────

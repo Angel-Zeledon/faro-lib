@@ -3,12 +3,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { CreditCard } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import {
-  getBillingStatus, startCheckout, type BillingProvider, type BillingStatus,
+  getBillingStatus, startCheckout, type BillingPlan, type BillingProvider, type BillingStatus,
 } from '@/lib/api'
 import { getUser } from '@/lib/auth'
+import { MAX_PLAN, PRO_PLAN } from '@/components/landing/pricingModel'
 
 /**
- * Buying the Full plan online, from wherever a ceiling or a locked feature
+ * Buying Pro or Max online, from wherever a ceiling or a locked feature
  * sends somebody — and, on an installation without payments, the same choice
  * drawn inert so the shape of it is already there.
  *
@@ -26,6 +27,11 @@ import { getUser } from '@/lib/auth'
  *
  * Enabling a provider later is configuration, not new UI: the same component
  * switches from placeholder to live when /billing/status says so.
+ *
+ * Free / Pro / Max (2026-10-31): when more than one plan is sold online the
+ * buyer picks one first (Pro preselected: the smaller step), and the methods
+ * shown are the ones that sell THAT plan. An older backend that reports no
+ * per-plan offer is read as "Pro only", which is what it sold.
  */
 
 /** Billing status, read once and silently: a failure reads as "not live". */
@@ -62,9 +68,31 @@ export function formatPrice(amount: number | null, currency: string, lang: strin
   }
 }
 
+/** The plans this installation sells online, cheapest first, each with the
+ *  providers that sell it and its monthly price. */
+export function plansOnSale(status: BillingStatus | null): {
+  plan: BillingPlan; providers: BillingProvider[]; price: number | null
+}[] {
+  if (!status?.payments.enabled) return []
+  const offered = status.payments.plans
+  if (!offered) {
+    // A backend from before Max: its one plan was Pro.
+    return [{ plan: 'pro', providers: status.payments.providers, price: status.payments.price_usd_monthly }]
+  }
+  return (['pro', 'max'] as const)
+    .filter(p => offered[p]?.available)
+    .map(p => ({ plan: p, providers: offered[p].providers, price: offered[p].price_usd_monthly }))
+}
+
 /** True when this tenant can buy online right now. */
 export function canBuyOnline(status: BillingStatus | null): boolean {
-  return !!status?.can_purchase && status.payments.providers.length > 0
+  return !!status?.can_purchase && plansOnSale(status).length > 0
+}
+
+// What each plan holds, from the same figures the pricing page prints.
+const ROOM: Record<BillingPlan, typeof PRO_PLAN.limits> = {
+  pro: PRO_PLAN.limits,
+  max: MAX_PLAN.limits,
 }
 
 /** True when the inert payment choice should be drawn: payments are not
@@ -93,29 +121,33 @@ export default function UpgradeToFull({ status, compact = false }: {
   const { t, lang } = useLanguage()
   const [busy, setBusy] = useState<Method | null>(null)
   const [failed, setFailed] = useState(false)
+  const [chosen, setChosen] = useState<BillingPlan>('pro')
   const isAdmin = getUser()?.role === 'admin'
 
   const live = canBuyOnline(status)
   if (!live && !showPaymentPlaceholder(status)) return null
 
-  const price = live && status
-    ? formatPrice(status.payments.price_usd_monthly, status.payments.currency, lang)
-    : ''
+  const onSale = live ? plansOnSale(status) : []
+  // The chosen plan if it is on sale, else the first that is.
+  const current = onSale.find(p => p.plan === chosen) ?? onSale[0]
+  const currency = status?.payments.currency ?? 'USD'
+  const price = current ? formatPrice(current.price, currency, lang) : ''
 
   if (live && !isAdmin) {
     // Paying is the account owner's decision; say who can make it rather than
     // offering a button that answers 403.
     return (
       <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: 'var(--dim)' }}>
-        {t('billing.upgrade.ask_admin', { price })}
+        {t('billing.upgrade.ask_admin', { price: formatPrice(onSale[0]?.price ?? null, currency, lang) })}
       </p>
     )
   }
 
   async function go(method: Method, provider: BillingProvider) {
+    if (!current) return
     setBusy(method); setFailed(false)
     try {
-      const { url } = await startCheckout(provider)
+      const { url } = await startCheckout(provider, current.plan)
       window.location.assign(url)
     } catch {
       // The api layer already toasted the specific reason (errors.billing_*).
@@ -124,8 +156,13 @@ export default function UpgradeToFull({ status, compact = false }: {
     }
   }
 
-  const configured = new Set(status?.payments.providers ?? [])
+  const configured = new Set(current?.providers ?? [])
   const methods = live ? METHODS.filter(m => configured.has(m.via)) : METHODS
+  const room = (plan: BillingPlan) => t('billing.upgrade.room', {
+    skus: (ROOM[plan].skus ?? 0).toLocaleString('en-US').replace(/,/g, lang === 'es' ? '.' : ','),
+    users: ROOM[plan].users ?? 0,
+    warehouses: ROOM[plan].warehouses ?? 0,
+  })
   const soonTip = t('billing.placeholder.tooltip')
 
   return (
@@ -140,12 +177,48 @@ export default function UpgradeToFull({ status, compact = false }: {
         <span style={{ fontSize: 13.5, fontWeight: 700, color: live ? 'var(--text)' : 'var(--dim)' }}>
           {t('billing.upgrade.title')}
         </span>
-        {price && (
+        {price && onSale.length < 2 && current && (
           <span style={{ fontSize: 13, color: 'var(--dim)', fontVariantNumeric: 'tabular-nums' }}>
-            {t('billing.upgrade.price', { price })}
+            {t(`billing.plan.${current.plan}`)} · {t('billing.upgrade.price', { price })}
           </span>
         )}
       </div>
+
+      {onSale.length > 1 && (
+        <div role="radiogroup" aria-label={t('billing.upgrade.plans_label')} style={{
+          display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+        }}>
+          {onSale.map(p => {
+            const on = p.plan === current?.plan
+            return (
+              <button
+                key={p.plan}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={busy !== null}
+                onClick={() => setChosen(p.plan)}
+                style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2,
+                  padding: '10px 12px', borderRadius: 8, textAlign: 'left', cursor: 'pointer',
+                  background: on ? 'color-mix(in srgb, var(--accent) 10%, var(--surface))' : 'var(--surface)',
+                  border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
+                  boxShadow: on ? '0 0 0 1px var(--accent)' : 'none',
+                  color: 'var(--text)',
+                }}
+              >
+                <span style={{ fontSize: 13.5, fontWeight: 700 }}>
+                  {t(`billing.plan.${p.plan}`)}
+                  <span style={{ fontWeight: 500, color: 'var(--dim)', fontVariantNumeric: 'tabular-nums' }}>
+                    {' · '}{t('billing.upgrade.price', { price: formatPrice(p.price, currency, lang) })}
+                  </span>
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--dim)' }}>{room(p.plan)}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       <div
         role="group"

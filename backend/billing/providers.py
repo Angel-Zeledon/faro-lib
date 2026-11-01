@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from backend.entitlements.plans import MAX, PAID_TIERS, PRO
+
 STRIPE = "stripe"
 PAYPAL = "paypal"
 PROVIDERS: tuple[str, ...] = (STRIPE, PAYPAL)
@@ -26,6 +28,20 @@ REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     STRIPE: ("stripe_secret_key", "stripe_webhook_secret", "stripe_price_id_full"),
     PAYPAL: ("paypal_client_id", "paypal_client_secret", "paypal_webhook_id",
              "paypal_plan_id_full", "paypal_mode"),
+}
+
+# Which configured ID sells which plan, per provider, and the price the app
+# shows for it. Pro's fields keep the `_full` names they had when Pro was the
+# Full plan, so an installation that already sells it changes nothing. A
+# provider is ON when Pro is complete (REQUIRED_FIELDS above); Max is offered
+# on top only once its own ID and price are set too.
+PLAN_ID_FIELDS: dict[str, dict[str, str]] = {
+    PRO: {STRIPE: "stripe_price_id_full", PAYPAL: "paypal_plan_id_full"},
+    MAX: {STRIPE: "stripe_price_id_max", PAYPAL: "paypal_plan_id_max"},
+}
+PLAN_PRICE_FIELDS: dict[str, str] = {
+    PRO: "billing_price_usd_full",
+    MAX: "billing_price_usd_max",
 }
 
 PAYPAL_MODES = ("sandbox", "live")
@@ -75,6 +91,9 @@ class BillingConfig:
     paypal_plan_id_full: str
     paypal_mode: str
     price_usd_full: float
+    stripe_price_id_max: str = ""
+    paypal_plan_id_max: str = ""
+    price_usd_max: float = 0.0
 
     def value(self, field: str) -> str:
         return str(getattr(self, field) or "").strip()
@@ -109,6 +128,51 @@ class BillingConfig:
     def enabled_providers(self) -> list[str]:
         return [p for p in PROVIDERS if self.is_configured(p)]
 
+    def price_for(self, plan: str) -> Optional[float]:
+        """The monthly price the app shows for `plan`, or None when unset."""
+        raw = self.price_usd_full if plan == PRO else self.price_usd_max if plan == MAX else 0
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return None
+        return value if value > 0 else None
+
+    def plan_id_for(self, provider: str, plan: str) -> str:
+        """The provider's price / plan ID that sells `plan` ('' when unset)."""
+        return self.value(PLAN_ID_FIELDS.get(plan, {}).get(provider, ""))
+
+    def plan_available(self, provider: str, plan: str) -> bool:
+        """Whether `plan` can be bought through `provider` right now."""
+        return (plan in PAID_TIERS and self.is_configured(provider)
+                and bool(self.plan_id_for(provider, plan))
+                and self.price_for(plan) is not None)
+
+    def plans_offered(self) -> dict[str, dict]:
+        """{plan: {available, providers, price_usd_monthly}} for Pro and Max."""
+        out = {}
+        for plan in PAID_TIERS:
+            via = [p for p in PROVIDERS if self.plan_available(p, plan)]
+            out[plan] = {
+                "available": bool(via),
+                "providers": via,
+                "price_usd_monthly": self.price_for(plan) if via else None,
+            }
+        return out
+
+    def tier_for_plan_id(self, provider: str, plan_id: Optional[str]) -> str:
+        """The tier a subscription on `plan_id` buys.
+
+        Max only on an exact match with the configured Max ID; anything else —
+        Pro's ID, the placeholder 'full' a pending row is stored with, an ID
+        that was rotated since — is Pro. A wrong ID can cost a customer the
+        bigger plan until somebody looks; it can never hand the bigger plan
+        to somebody who paid for the smaller one.
+        """
+        max_id = self.plan_id_for(provider, MAX)
+        if max_id and (plan_id or "").strip() == max_id:
+            return MAX
+        return PRO
+
     @property
     def paypal_api_base(self) -> str:
         return PAYPAL_API_BASE.get(self.value("paypal_mode").lower(), PAYPAL_API_BASE["sandbox"])
@@ -123,10 +187,11 @@ def load(cfg: Optional[object] = None) -> BillingConfig:
     if cfg is None:
         from backend.service_config.resolver import effective
         cfg = effective()
-    try:
-        price = float(getattr(cfg, "billing_price_usd_full") or 0)
-    except (TypeError, ValueError):
-        price = 0.0
+    def _price(field: str) -> float:
+        try:
+            return float(getattr(cfg, field, 0) or 0)
+        except (TypeError, ValueError):
+            return 0.0
     return BillingConfig(
         stripe_secret_key=getattr(cfg, "stripe_secret_key") or "",
         stripe_webhook_secret=getattr(cfg, "stripe_webhook_secret") or "",
@@ -136,5 +201,8 @@ def load(cfg: Optional[object] = None) -> BillingConfig:
         paypal_webhook_id=getattr(cfg, "paypal_webhook_id") or "",
         paypal_plan_id_full=getattr(cfg, "paypal_plan_id_full") or "",
         paypal_mode=getattr(cfg, "paypal_mode") or "",
-        price_usd_full=price,
+        price_usd_full=_price("billing_price_usd_full"),
+        stripe_price_id_max=getattr(cfg, "stripe_price_id_max", "") or "",
+        paypal_plan_id_max=getattr(cfg, "paypal_plan_id_max", "") or "",
+        price_usd_max=_price("billing_price_usd_max"),
     )

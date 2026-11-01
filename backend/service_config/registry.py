@@ -614,9 +614,9 @@ BILLING = Service(
         ("paypal_client_id", "paypal_client_secret", "paypal_webhook_id",
          "paypal_plan_id_full"),
     ),
-    summary="Buy the Full plan online — Stripe (card) and PayPal, hosted pages only.",
+    summary="Buy the Pro and Max plans online — Stripe (card) and PayPal, hosted pages only.",
     what_breaks=(
-        "The 'Upgrade to Full' button and the billing section's checkout "
+        "The 'Upgrade' buttons and the billing section's checkout "
         "disappear; GET /billing/status says payments are off and names the "
         "variables to set. Everything else is unchanged: tenants reach you "
         "through the 'write to us' dialog and you set the tier by hand, as "
@@ -638,10 +638,16 @@ BILLING = Service(
         "created / updated / deleted, invoice.paid, invoice.payment_failed. "
         "PayPal events: BILLING.SUBSCRIPTION.ACTIVATED / CANCELLED / SUSPENDED "
         "/ EXPIRED / PAYMENT.FAILED and PAYMENT.SALE.COMPLETED.\n\n"
-        "Only the Full plan (`paid`) is sold, monthly; corporate is never "
-        "purchasable. A past-due subscription keeps the plan for 7 days; a "
-        "lapsed one moves the tenant to `free` and deletes nothing. A tenant "
-        "whose `paid` tier was set by hand is never touched by billing."
+        "Pro (`pro`, the old Full plan) and Max (`max`) are sold, monthly; "
+        "Max only once its own price ID and price are set. Corporate is never "
+        "purchasable. Which plan a subscription buys is read from its Stripe "
+        "Price / PayPal plan ID: the Max ID means Max, anything else means "
+        "Pro, so a misconfigured ID can never hand out the bigger plan. "
+        "Switching between Pro and Max is done in the Stripe Customer Portal "
+        "(enable plan switching there with both prices). A past-due "
+        "subscription keeps the plan for 7 days; a lapsed one moves the tenant "
+        "to `free` and deletes nothing. A tenant whose paid tier was set by "
+        "hand is never touched by billing."
     ),
     fields=(
         ConfigField(
@@ -661,8 +667,9 @@ BILLING = Service(
         ),
         ConfigField(
             key="stripe_price_id_full", env="STRIPE_PRICE_ID_FULL",
-            doc="ID of the recurring MONTHLY Stripe Price of the Full plan. Its "
-                "amount must equal BILLING_PRICE_USD_FULL.",
+            doc="ID of the recurring MONTHLY Stripe Price of the Pro plan "
+                "(named FULL, its old name). Its amount must equal "
+                "BILLING_PRICE_USD_FULL.",
             example="price_...",
         ),
         ConfigField(
@@ -686,8 +693,9 @@ BILLING = Service(
         ),
         ConfigField(
             key="paypal_plan_id_full", env="PAYPAL_PLAN_ID_FULL",
-            doc="ID of the PayPal billing plan (monthly) of the Full plan. Its "
-                "price must equal BILLING_PRICE_USD_FULL.",
+            doc="ID of the PayPal billing plan (monthly) of the Pro plan "
+                "(named FULL, its old name). Its price must equal "
+                "BILLING_PRICE_USD_FULL.",
             example="P-...",
         ),
         ConfigField(
@@ -698,11 +706,32 @@ BILLING = Service(
         ),
         ConfigField(
             key="billing_price_usd_full", env="BILLING_PRICE_USD_FULL", kind="float",
-            doc="Monthly price of the Full plan in USD, as the app SHOWS it. "
+            doc="Monthly price of the Pro plan in USD, as the app SHOWS it. "
                 "What is charged is the Stripe Price / PayPal plan; keep them "
                 "equal. The pricing page offers online purchase only while this "
                 "matches its own figure.",
             default="59.0", example="59",
+        ),
+        ConfigField(
+            key="stripe_price_id_max", env="STRIPE_PRICE_ID_MAX",
+            doc="ID of the recurring MONTHLY Stripe Price of the Max plan. Its "
+                "amount must equal BILLING_PRICE_USD_MAX. Empty: Max is not "
+                "sold through Stripe (Pro still is).",
+            example="price_...",
+        ),
+        ConfigField(
+            key="paypal_plan_id_max", env="PAYPAL_PLAN_ID_MAX",
+            doc="ID of the PayPal billing plan (monthly) of the Max plan. Its "
+                "price must equal BILLING_PRICE_USD_MAX. Empty: Max is not sold "
+                "through PayPal (Pro still is).",
+            example="P-...",
+        ),
+        ConfigField(
+            key="billing_price_usd_max", env="BILLING_PRICE_USD_MAX", kind="float",
+            doc="Monthly price of the Max plan in USD, as the app SHOWS it. "
+                "Same rule as BILLING_PRICE_USD_FULL: keep it equal to what the "
+                "provider charges.",
+            default="199.0", example="199",
         ),
     ),
 )

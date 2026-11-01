@@ -11,6 +11,9 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { T } from '@/components/landing/theme'
 import { Section, Tag, H2, H3, Lead, Check, Scroller } from '@/components/landing/primitives'
 import { mailHref, waHref, CONTACT_EMAIL, CONTACT_PHONE_HREF, CONTACT_PHONE_LABEL } from '@/components/landing/contact'
+import { PLANS, type PlanDef } from '@/components/landing/pricingModel'
+import { useOnlineCheckout } from '@/components/landing/billingOffer'
+import type { Lang } from '@/i18n/translations'
 
 function useCopy() {
   const { lang } = useLanguage()
@@ -134,21 +137,171 @@ export function FeaturesSection({ alt = false, plainChecks = false }: { alt?: bo
 }
 
 // ── Price ─────────────────────────────────────────────────────────────────────
-// The only commercial offer on the landing (owner, 2026-10-06): the source
-// code at one price. The plans still exist in the product (entitlements/
-// plans.py, billing); the landing just does not sell them any more. The props
-// are kept so the pages that mount this section did not have to change.
+// Free / Pro / Max, with Corporate above them (owner, 2026-10-31), then the
+// source code (owner, 2026-10-06) for a company that wants StockAI on its own
+// servers. Every figure comes from pricingModel.ts; every word from
+// L.pricing / L.source. Pro and Max say "Start" only where this installation
+// sells them online at the printed price (billingOffer.ts); otherwise their
+// button is a conversation, which is then the true path.
+// The props are kept so the pages that mount this section did not change.
+function formatCount(n: number, lang: Lang): string {
+ const en = Math.round(n).toLocaleString('en-US')
+ // Spanish groups thousands with a dot, from 1.000 up (es-ES leaves 4-digit
+ // numbers ungrouped, which reads oddly beside 10.000).
+ return lang === 'es' ? en.replace(/,/g, '.') : en
+}
+
+function formatUsd(n: number, lang: Lang): string {
+ return `$${formatCount(n, lang)}`
+}
+
 export function PricingSection({ part = 'all' }: { calcHref?: string; showCorporate?: boolean; part?: 'all' | 'plans' | 'why' }) {
- const { L } = useCopy()
+ const { L, lang } = useCopy()
+ const online = useOnlineCheckout()
  // /precios used to mount this twice (plans, then why); the offer shows once.
  if (part === 'why') return null
+ const P = L.pricing
  const S = L.source
+ const anyOnline = online.pro || online.max
+ const n = (v: number) => formatCount(v, lang)
+
+ // One cell of the comparison table, or one fact on a card.
+ const cell = (plan: PlanDef, row: keyof typeof P.rows): { text: string; no: boolean } => {
+  const l = plan.limits
+  const agreed = { text: P.agreed, no: false }
+  const no = { text: P.notIncluded, no: true }
+  switch (row) {
+   case 'mcp': return plan.mcp ? { text: P.included, no: false } : no
+   case 'whatsappBot': return plan.whatsappBot ? { text: P.included, no: false } : no
+   case 'apiKeys':
+    if (!plan.api) return no
+    return l.apiKeys === null ? agreed : { text: P.keys.replace('{n}', n(l.apiKeys)), no: false }
+   case 'apiCallsPerDay':
+    if (!plan.api) return no
+    return l.apiCallsPerDay === null ? agreed : { text: P.perDayPerKey.replace('{n}', n(l.apiCallsPerDay)), no: false }
+   case 'uploadMb': return { text: P.mb.replace('{n}', n(l.uploadMb)), no: false }
+   default: {
+    const v = l[row]
+    return v === null ? agreed : { text: n(v), no: false }
+   }
+  }
+ }
+ const CARD_ROWS = ['skus', 'users', 'warehouses'] as const
+ const TABLE_ROWS = Object.keys(P.rows) as (keyof typeof P.rows)[]
+
+ const talk = (plan: PlanDef) => {
+  const label = P.plans[plan.key].label
+  return plan.key === 'corporate'
+   ? { wa: P.corporate.waPrefill, mail: P.corporate.mailSubject }
+   : { wa: P.planWaPrefill.replace('{plan}', label), mail: P.planMailSubject.replace('{plan}', label) }
+ }
+
+ const button = (plan: PlanDef, primary: boolean) => {
+  const cls = `${primary ? 'btn-primary' : 'btn-ghost'} btn-sm`
+  const copy = P.plans[plan.key]
+  if (plan.key === 'free') {
+   return <Link href={appHref('/signup')} className={cls}>{copy.cta}</Link>
+  }
+  if ((plan.key === 'pro' || plan.key === 'max') && online[plan.key]) {
+   return (
+    <>
+     <Link href={appHref('/signup')} className={cls}>{copy.cta}</Link>
+     <p className="plan-note">{P.startNote}</p>
+    </>
+   )
+  }
+  const { wa, mail } = talk(plan)
+  return (
+   <>
+    <a href={waHref(wa)} target="_blank" rel="noopener noreferrer" className={cls}>
+     {plan.key === 'corporate' ? copy.cta : P.ctaWhatsapp}
+    </a>
+    <a href={mailHref(mail)} className="btn-ghost btn-sm">{P.ctaEmail}</a>
+   </>
+  )
+ }
+
  return (
+ <>
  <Section id="precio" alt>
+ <Tag>{P.tag}</Tag>
+ <H2>{P.title}</H2>
+ <Lead maxWidth={760}>{P.lead}</Lead>
+
+ <ul className="no-strings" style={{ marginTop: 0 }}>
+  {(anyOnline ? P.noStringsCheckout : P.noStrings).map(s => (
+   <li key={s}><Check /><span>{s}</span></li>
+  ))}
+ </ul>
+
+ <div className="plan-grid" data-reveal>
+  {PLANS.map(plan => {
+   const copy = P.plans[plan.key]
+   const highlight = plan.key === 'pro'
+   return (
+    <section key={plan.key} aria-label={copy.label}
+     className={`lp-card price-card${highlight ? ' is-paid' : ''}`}>
+     <div className="plan-name">{copy.label}</div>
+     <div className="price-amount">
+      {plan.from ? P.from.replace('{price}', formatUsd(plan.monthly, lang)) : formatUsd(plan.monthly, lang)}
+      {plan.monthly > 0 && <span className="price-per"> {P.perMonth}</span>}
+     </div>
+     <p className="plan-sub">{plan.annualContract ? P.annual : plan.monthly === 0 ? P.forever : ' '}</p>
+     <p className="plan-tagline">{copy.tagline}</p>
+     <ul className="plan-facts">
+      {CARD_ROWS.map(row => (
+       <li key={row}><Check /><span>{P.rows[row]}: <strong>{cell(plan, row).text}</strong></span></li>
+      ))}
+      {plan.api && <li><Check /><span>{P.channels}</span></li>}
+     </ul>
+     <div className="plan-cta">{button(plan, plan.key !== 'corporate')}</div>
+    </section>
+   )
+  })}
+ </div>
+
+ <h3 className="lp-h3 plan-table-title">{P.tableTitle}</h3>
+ <Scroller minWidth={760}>
+  <div className="lp-table plan-table" role="table" aria-label={P.tableTitle}>
+   <div className="lp-table-head" role="row">
+    <span className="lp-label" role="columnheader" />
+    {PLANS.map(plan => <span key={plan.key} className="lp-label" role="columnheader">{P.plans[plan.key].label}</span>)}
+   </div>
+   {TABLE_ROWS.map(row => (
+    <div key={row} className="lp-table-row" role="row">
+     <span role="rowheader">{P.rows[row]}</span>
+     {PLANS.map(plan => {
+      const c = cell(plan, row)
+      return <span key={plan.key} role="cell" className={c.no ? 'is-no' : undefined}>{c.text}</span>
+     })}
+    </div>
+   ))}
+  </div>
+ </Scroller>
+
+ <div className="lp-card corp-card" style={{ marginTop: 28 }}>
+  <div>
+   <div className="plan-name">{P.plans.corporate.label}</div>
+   <p className="corp-lead">{P.plans.corporate.tagline} {P.corporate.lead}</p>
+  </div>
+  <div>
+   <h4 className="lp-label" style={{ margin: '0 0 12px' }}>{P.corporate.itemsTitle}</h4>
+   <ul className="corp-items">
+    {P.corporate.items.map(item => <li key={item}><Check /><span>{item}</span></li>)}
+   </ul>
+   <p className="corp-pending">{P.corporate.pending}</p>
+   <p className="corp-foot">{P.corporate.footnote}</p>
+  </div>
+ </div>
+
+ <p className="lp-card-body" style={{ maxWidth: 760, margin: '8px 0 0' }}>{P.closing}</p>
+ </Section>
+
+ <Section id="codigo-fuente">
  <Tag>{S.tag}</Tag>
  <H2>{S.title}</H2>
  <Lead maxWidth={720}>{S.lead}</Lead>
- <div data-reveal className="lp-card" style={{ maxWidth: 720, marginTop: 28 }}>
+ <div data-reveal className="lp-card src-card">
  <div className="price-amount">{S.price}</div>
  <div className="lp-card-body" style={{ marginBottom: 18 }}>{S.priceNote}</div>
  <h3 className="lp-h3" style={{ marginBottom: 12 }}>{S.itemsTitle}</h3>
@@ -160,10 +313,11 @@ export function PricingSection({ part = 'all' }: { calcHref?: string; showCorpor
  <p className="lp-card-body" style={{ margin: '18px 0' }}>{S.closing}</p>
  <div className="upg-foot">
  <a href={waHref(S.waPrefill)} target="_blank" rel="noopener noreferrer" className="btn-primary btn-sm">{S.cta}</a>
- <a href={mailHref(S.mailSubject)} className="btn-ghost btn-sm">{L.pricing.ctaEmail}</a>
+ <a href={mailHref(S.mailSubject)} className="btn-ghost btn-sm">{P.ctaEmail}</a>
  </div>
  </div>
  </Section>
+ </>
  )
 }
 

@@ -256,13 +256,13 @@ class TestNoCleanupPathErasesRealSessions:
 
         def _upgraded_after_listing(sql, params=None, *a, **k):
             rows = real_query(sql, params, *a, **k)
-            execute("UPDATE tenants SET tier = 'paid' WHERE id = %s", (tid,))
+            execute("UPDATE tenants SET tier = 'pro' WHERE id = %s", (tid,))
             return rows
 
         monkeypatch.setattr(trial_svc, "query", _upgraded_after_listing)
         trial_svc.reap_expired_trials()
         assert query_one("SELECT 1 AS x FROM sessions WHERE id = %s", (completed_session["id"],))
-        assert query_one("SELECT tier FROM tenants WHERE id = %s", (tid,))["tier"] == "paid"
+        assert query_one("SELECT tier FROM tenants WHERE id = %s", (tid,))["tier"] == "pro"
 
     def test_trial_reaper_still_erases_an_expired_demo_tenant(self, client):
         from backend.tenants.data_export import delete_tenant

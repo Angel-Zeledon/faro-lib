@@ -110,7 +110,7 @@ def test_a_free_tenant_is_refused_its_second_training_and_nothing_is_created(
     assert exc.value.detail["current"] == 1 and exc.value.detail["max"] == 1
     assert query_one("SELECT COUNT(*) AS c FROM jobs WHERE tenant_id = %s", (t,))["c"] == jobs_before
 
-    _set_tier(t, "paid")                                   # 10 a day
+    _set_tier(t, "pro")                                   # 10 a day
     daily_cap.ensure_can_train(t)
     _set_tier(t, "corporate")                              # unlimited
     daily_cap.ensure_can_train(t)

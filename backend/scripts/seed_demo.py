@@ -190,7 +190,7 @@ def _create_tenant_and_user() -> str:
     # somebody talked to the owner and the column was set.
     execute(
         """INSERT INTO tenants (id, name, slug, status, quota, settings, tier, created_at)
-           VALUES (%s, %s, %s, 'active', '{}', '{}', 'paid', NOW())""",
+           VALUES (%s, %s, %s, 'active', '{}', '{}', 'pro', NOW())""",
         (DEMO_TENANT_ID, "StockAI Demo", "faro-demo"),
     )
     user_id = generate_id("usr")

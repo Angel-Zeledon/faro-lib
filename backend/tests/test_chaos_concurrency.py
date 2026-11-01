@@ -241,7 +241,7 @@ def test_the_api_key_ceiling_holds_under_simultaneous_creates(
     to revoke when it leaks. Paid tier (the API is paid-only) narrowed to one."""
     monkeypatch.setattr("backend.config.settings.testing_mode", False)
     headers, tenant_id = make_tenant_user_headers(role="analyst", return_tenant_id=True)
-    _set_tier(tenant_id, "paid")
+    _set_tier(tenant_id, "pro")
     _set_quota(tenant_id, {"max_api_keys": 1})
 
     _fire(

@@ -100,25 +100,25 @@ class TestDecideTier:
 
     def test_an_active_subscription_moves_free_to_paid_and_marks_it_billing(self):
         d = ent.decide_tier("free", "manual", [S("active", FUTURE)], NOW)
-        assert (d.tier, d.tier_source, d.changed) == ("paid", "billing", True)
+        assert (d.tier, d.tier_source, d.changed) == ("pro", "billing", True)
         assert d.reason == "subscription_active"
 
     def test_trialing_grants_like_active(self):
         d = ent.decide_tier("free", "manual", [S("trialing", FUTURE)], NOW)
-        assert d.tier == "paid" and d.changed
+        assert d.tier == "pro" and d.changed
 
     def test_billing_paid_with_active_is_unchanged(self):
-        d = ent.decide_tier("paid", "billing", [S("active", FUTURE)], NOW)
-        assert (d.tier, d.changed) == ("paid", False)
+        d = ent.decide_tier("pro", "billing", [S("active", FUTURE)], NOW)
+        assert (d.tier, d.changed) == ("pro", False)
 
     def test_past_due_inside_the_grace_keeps_paid(self):
         sub = S("past_due", FUTURE, past_due_since=NOW - timedelta(days=6, hours=23))
-        d = ent.decide_tier("paid", "billing", [sub], NOW)
-        assert (d.tier, d.changed, d.reason) == ("paid", False, "subscription_in_grace")
+        d = ent.decide_tier("pro", "billing", [sub], NOW)
+        assert (d.tier, d.changed, d.reason) == ("pro", False, "subscription_in_grace")
 
     def test_past_due_past_the_grace_drops_to_free(self):
         sub = S("past_due", FUTURE, past_due_since=NOW - timedelta(days=7, seconds=1))
-        d = ent.decide_tier("paid", "billing", [sub], NOW)
+        d = ent.decide_tier("pro", "billing", [sub], NOW)
         assert (d.tier, d.changed, d.reason) == ("free", True, "subscription_lapsed")
 
     def test_grace_is_exactly_seven_days(self):
@@ -135,35 +135,35 @@ class TestDecideTier:
 
     def test_cancel_at_period_end_stays_paid_until_the_period_ends(self):
         sub = S("active", FUTURE, cancel_at_period_end=True)
-        d = ent.decide_tier("paid", "billing", [sub], NOW)
-        assert (d.tier, d.changed, d.reason) == ("paid", False, "paid_until_period_end")
+        d = ent.decide_tier("pro", "billing", [sub], NOW)
+        assert (d.tier, d.changed, d.reason) == ("pro", False, "paid_until_period_end")
 
     def test_cancel_at_period_end_after_the_period_drops_to_free(self):
         sub = S("active", PAST, cancel_at_period_end=True)
-        d = ent.decide_tier("paid", "billing", [sub], NOW)
+        d = ent.decide_tier("pro", "billing", [sub], NOW)
         assert (d.tier, d.changed) == ("free", True)
 
     def test_canceled_keeps_paid_until_ended_at(self):
         sub = S("canceled", FUTURE, ended_at=FUTURE)
-        assert ent.decide_tier("paid", "billing", [sub], NOW).tier == "paid"
+        assert ent.decide_tier("pro", "billing", [sub], NOW).tier == "pro"
 
     def test_canceled_immediately_ends_at_ended_at_not_at_period_end(self):
         sub = S("canceled", FUTURE, ended_at=PAST)
-        d = ent.decide_tier("paid", "billing", [sub], NOW)
+        d = ent.decide_tier("pro", "billing", [sub], NOW)
         assert (d.tier, d.changed) == ("free", True)
 
     def test_canceled_without_ended_at_uses_the_paid_period(self):
-        assert ent.decide_tier("paid", "billing", [S("canceled", FUTURE)], NOW).tier == "paid"
-        assert ent.decide_tier("paid", "billing", [S("canceled", PAST)], NOW).tier == "free"
+        assert ent.decide_tier("pro", "billing", [S("canceled", FUTURE)], NOW).tier == "pro"
+        assert ent.decide_tier("pro", "billing", [S("canceled", PAST)], NOW).tier == "free"
 
     def test_canceled_with_no_dates_at_all_grants_nothing(self):
-        assert ent.decide_tier("paid", "billing", [S("canceled")], NOW).tier == "free"
+        assert ent.decide_tier("pro", "billing", [S("canceled")], NOW).tier == "free"
 
     @pytest.mark.parametrize("status", [
         "unpaid", "expired", "refunded", "incomplete_expired", "paused",
     ])
     def test_lapsed_statuses_drop_billing_paid_to_free(self, status):
-        d = ent.decide_tier("paid", "billing", [S(status, FUTURE)], NOW)
+        d = ent.decide_tier("pro", "billing", [S(status, FUTURE)], NOW)
         assert (d.tier, d.changed, d.tier_source) == ("free", True, "billing")
 
     @pytest.mark.parametrize("status", ["mystery", "", "ACTIVE"])
@@ -175,17 +175,17 @@ class TestDecideTier:
     @pytest.mark.parametrize("status", ["incomplete", "approval_pending"])
     def test_a_pending_checkout_neither_grants_nor_revokes(self, status):
         assert not ent.decide_tier("free", "manual", [S(status, FUTURE)], NOW).changed
-        d = ent.decide_tier("paid", "billing", [S(status, FUTURE)], NOW)
-        assert (d.tier, d.changed) == ("paid", False)
+        d = ent.decide_tier("pro", "billing", [S(status, FUTURE)], NOW)
+        assert (d.tier, d.changed) == ("pro", False)
 
     def test_an_abandoned_second_checkout_does_not_revoke_a_live_one(self):
         subs = [S("active", FUTURE), S("incomplete_expired")]
-        assert ent.decide_tier("paid", "billing", subs, NOW).tier == "paid"
+        assert ent.decide_tier("pro", "billing", subs, NOW).tier == "pro"
 
     def test_any_one_granting_subscription_is_enough(self):
         subs = [S("canceled", PAST, ended_at=PAST), S("active", FUTURE)]
         d = ent.decide_tier("free", "billing", subs, NOW)
-        assert (d.tier, d.changed) == ("paid", True)
+        assert (d.tier, d.changed) == ("pro", True)
 
     @pytest.mark.parametrize("tier", ["corporate", "demo"])
     @pytest.mark.parametrize("subs", [[S("active", FUTURE)], [S("unpaid")], []])
@@ -198,20 +198,52 @@ class TestDecideTier:
         """Set to paid by the operator, no subscription: a lapsed (or any)
         subscription state must not undo the handshake deal."""
         for subs in ([], [S("unpaid")], [S("canceled", PAST)]):
-            d = ent.decide_tier("paid", "manual", subs, NOW)
-            assert (d.tier, d.changed, d.reason) == ("paid", False, "manual_grant")
+            d = ent.decide_tier("pro", "manual", subs, NOW)
+            assert (d.tier, d.changed, d.reason) == ("pro", False, "manual_grant")
 
     def test_a_missing_tier_source_reads_as_manual(self):
-        d = ent.decide_tier("paid", None, [S("unpaid")], NOW)
-        assert (d.tier, d.changed) == ("paid", False)
+        d = ent.decide_tier("pro", None, [S("unpaid")], NOW)
+        assert (d.tier, d.changed) == ("pro", False)
 
     def test_a_drifted_tier_is_left_alone(self):
         d = ent.decide_tier("enterprise", "billing", [S("active", FUTURE)], NOW)
         assert (d.tier, d.changed) == ("enterprise", False)
 
+    def test_a_max_subscription_moves_free_to_max(self):
+        d = ent.decide_tier("free", "billing", [S("active", FUTURE, tier="max")], NOW)
+        assert (d.tier, d.tier_source, d.changed) == ("max", "billing", True)
+
+    def test_switching_pro_to_max_and_back_moves_the_tier_both_ways(self):
+        up = ent.decide_tier("pro", "billing", [S("active", FUTURE, tier="max")], NOW)
+        assert (up.tier, up.changed) == ("max", True)
+        down = ent.decide_tier("max", "billing", [S("active", FUTURE, tier="pro")], NOW)
+        assert (down.tier, down.changed) == ("pro", True)
+
+    def test_the_biggest_granting_plan_wins(self):
+        subs = [S("active", FUTURE, tier="pro"), S("active", FUTURE, tier="max")]
+        assert ent.decide_tier("free", "billing", subs, NOW).tier == "max"
+
+    def test_a_lapsed_max_does_not_count_next_to_a_live_pro(self):
+        subs = [S("unpaid", FUTURE, tier="max"), S("active", FUTURE, tier="pro")]
+        d = ent.decide_tier("max", "billing", subs, NOW)
+        assert (d.tier, d.changed) == ("pro", True)
+
+    def test_an_unknown_plan_reads_as_pro_never_bigger(self):
+        d = ent.decide_tier("free", "billing", [S("active", FUTURE, tier="corporate")], NOW)
+        assert d.tier == "pro"
+
+    def test_billing_max_lapsing_falls_to_free(self):
+        d = ent.decide_tier("max", "billing", [S("unpaid", tier="max")], NOW)
+        assert (d.tier, d.changed) == ("free", True)
+
+    def test_a_manual_max_is_grandfathered_too(self):
+        d = ent.decide_tier("max", "manual", [S("unpaid", tier="max")], NOW)
+        assert (d.tier, d.changed, d.reason) == ("max", False, "manual_grant")
+        assert ent.purchase_block("max", "manual", False, True) == "billing_plan_managed_manually"
+
     def test_no_subscription_changes_nothing(self):
         assert not ent.decide_tier("free", "manual", [], NOW).changed
-        assert ent.decide_tier("paid", "billing", [], NOW).tier == "paid"
+        assert ent.decide_tier("pro", "billing", [], NOW).tier == "pro"
 
     def test_lapsing_while_already_free_is_no_change(self):
         d = ent.decide_tier("free", "billing", [S("unpaid")], NOW)
@@ -245,13 +277,13 @@ class TestPurchaseBlock:
         assert ent.purchase_block("corporate", "manual", False, True) == "billing_corporate_plan"
 
     def test_a_manually_paid_tenant_has_nothing_to_buy(self):
-        assert ent.purchase_block("paid", "manual", False, True) == "billing_plan_managed_manually"
+        assert ent.purchase_block("pro", "manual", False, True) == "billing_plan_managed_manually"
 
     def test_a_paying_tenant_manages_instead_of_buying_twice(self):
-        assert ent.purchase_block("paid", "billing", True, True) == "billing_subscription_active"
+        assert ent.purchase_block("pro", "billing", True, True) == "billing_subscription_active"
 
     def test_a_billing_paid_tenant_whose_access_ended_may_buy_again(self):
-        assert ent.purchase_block("paid", "billing", False, True) is None
+        assert ent.purchase_block("pro", "billing", False, True) is None
 
 
 # ── Provider config ──────────────────────────────────────────────────────────
@@ -274,6 +306,36 @@ PAYPAL_ON = dict(paypal_client_id="cid", paypal_client_secret="csecret",
 
 
 class TestProviderConfig:
+
+    def test_max_is_offered_only_once_its_own_id_and_price_are_set(self):
+        pro_only = providers.load(_Cfg(**STRIPE_ON))
+        assert pro_only.plan_available("stripe", "pro")
+        assert not pro_only.plan_available("stripe", "max")
+        offered = pro_only.plans_offered()
+        assert offered["pro"] == {"available": True, "providers": ["stripe"], "price_usd_monthly": 59.0}
+        assert offered["max"] == {"available": False, "providers": [], "price_usd_monthly": None}
+
+        both = providers.load(_Cfg(**STRIPE_ON, stripe_price_id_max="price_max",
+                                   billing_price_usd_max=199.0))
+        assert both.plan_available("stripe", "max")
+        assert both.plans_offered()["max"]["price_usd_monthly"] == 199.0
+        # Max needs Pro's provider to be ON: its ID alone sells nothing.
+        lone = providers.load(_Cfg(stripe_price_id_max="price_max", billing_price_usd_max=199.0))
+        assert not lone.plan_available("stripe", "max")
+        # A Max with no price is not offered: the app would show no figure.
+        no_price = providers.load(_Cfg(**STRIPE_ON, stripe_price_id_max="price_max",
+                                       billing_price_usd_max=0))
+        assert not no_price.plan_available("stripe", "max")
+
+    def test_only_the_exact_max_id_buys_max(self):
+        cfg = providers.load(_Cfg(**STRIPE_ON, **PAYPAL_ON, stripe_price_id_max="price_max",
+                                  paypal_plan_id_max="P-MAX", billing_price_usd_max=199.0))
+        assert cfg.tier_for_plan_id("stripe", "price_max") == "max"
+        assert cfg.tier_for_plan_id("paypal", "P-MAX") == "max"
+        for other in ("price_x", "full", "", None, "P-MAX"):
+            assert cfg.tier_for_plan_id("stripe", other) == "pro", other
+        # No Max configured: nothing, not even an empty ID, reads as Max.
+        assert providers.load(_Cfg(**STRIPE_ON)).tier_for_plan_id("stripe", "") == "pro"
 
     def test_nothing_set_means_both_off_and_named(self):
         cfg = providers.load(_Cfg())
