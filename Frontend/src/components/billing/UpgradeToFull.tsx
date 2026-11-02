@@ -4,9 +4,11 @@ import { CreditCard } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import {
   getBillingStatus, startCheckout, type BillingPlan, type BillingProvider, type BillingStatus,
+  type OnvoCheckout,
 } from '@/lib/api'
 import { getUser } from '@/lib/auth'
 import { MAX_PLAN, PRO_PLAN } from '@/components/landing/pricingModel'
+import OnvoPayDialog from './OnvoPayDialog'
 
 /**
  * Buying Pro or Max online, from wherever a ceiling or a locked feature
@@ -18,9 +20,11 @@ import { MAX_PLAN, PRO_PLAN } from '@/components/landing/pricingModel'
  * - **live**: the backend says this tenant can buy (a provider is configured,
  *   the tenant is on free, not a trial, not corporate, not already paying).
  *   One button per CONFIGURED method — card (Stripe), Link (Stripe's one-click
- *   wallet, offered on the same Stripe checkout, so only with Stripe) and
- *   PayPal. A click asks our backend for the provider's hosted URL and the
- *   browser leaves for it. No card field ever renders here.
+ *   wallet, offered on the same Stripe checkout, so only with Stripe), PayPal
+ *   and ONVO. A Stripe / PayPal click asks our backend for the provider's
+ *   hosted URL and the browser leaves for it; an ONVO click opens ONVO's own
+ *   payment iframe in a dialog (OnvoPayDialog). No card field of ours ever
+ *   renders here.
  * - **placeholder**: nothing is configured. The three methods render disabled
  *   with a "coming soon" tag and a tooltip saying payments are not active yet;
  *   "write to us" around it stays the action that works.
@@ -107,11 +111,12 @@ export function showPaymentPlaceholder(status: BillingStatus | null): boolean {
 
 // The methods, in the order a buyer expects them. `via` is the backend
 // provider that actually takes the payment.
-type Method = 'card' | 'link' | 'paypal'
+type Method = 'card' | 'link' | 'paypal' | 'onvo'
 const METHODS: { key: Method; via: BillingProvider }[] = [
   { key: 'card', via: 'stripe' },
   { key: 'link', via: 'stripe' },
   { key: 'paypal', via: 'paypal' },
+  { key: 'onvo', via: 'onvo' },
 ]
 
 export default function UpgradeToFull({ status, compact = false }: {
@@ -122,6 +127,7 @@ export default function UpgradeToFull({ status, compact = false }: {
   const [busy, setBusy] = useState<Method | null>(null)
   const [failed, setFailed] = useState(false)
   const [chosen, setChosen] = useState<BillingPlan>('pro')
+  const [onvo, setOnvo] = useState<OnvoCheckout | null>(null)
   const isAdmin = getUser()?.role === 'admin'
 
   const live = canBuyOnline(status)
@@ -147,8 +153,14 @@ export default function UpgradeToFull({ status, compact = false }: {
     if (!current) return
     setBusy(method); setFailed(false)
     try {
-      const { url } = await startCheckout(provider, current.plan)
-      window.location.assign(url)
+      const started = await startCheckout(provider, current.plan)
+      if (started.onvo) {
+        setOnvo({ ...started.onvo, plan: started.plan })
+        setBusy(null)
+        return
+      }
+      if (!started.url) throw new Error('checkout without a destination')
+      window.location.assign(started.url)
     } catch {
       // The api layer already toasted the specific reason (errors.billing_*).
       setFailed(true)
@@ -268,6 +280,7 @@ export default function UpgradeToFull({ status, compact = false }: {
       <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--muted)' }}>
         {live ? t('billing.upgrade.hosted_note') : soonTip}
       </p>
+      {onvo && <OnvoPayDialog checkout={onvo} onClose={() => setOnvo(null)} />}
       {failed && (
         <p role="alert" style={{ margin: 0, fontSize: 12.5, color: '#C0504D' }}>
           {t('billing.upgrade.failed')}
@@ -285,6 +298,7 @@ const BRAND: Record<Method, string> = {
   card: '#635BFF',   // Stripe's indigo
   link: '#00A85A',   // Link's green, darkened enough to read on white
   paypal: '#003087', // PayPal's navy
+  onvo: '#0E7C66',   // a neutral teal accent; ONVO's mark is set in type
 }
 
 function methodStyle(method: Method, live: boolean): React.CSSProperties {
@@ -305,6 +319,14 @@ function MethodMark({ method, label }: { method: Method; label: string }) {
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
         <CreditCard size={15} aria-hidden="true" style={{ color: BRAND.card, flexShrink: 0 }} />
+        <span>{label}</span>
+      </span>
+    )
+  }
+  if (method === 'onvo') {
+    return (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+        <CreditCard size={15} aria-hidden="true" style={{ color: BRAND.onvo, flexShrink: 0 }} />
         <span>{label}</span>
       </span>
     )

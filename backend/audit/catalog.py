@@ -145,6 +145,10 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
     # webhook as a `billing.*` event (LEGACY below), with "system" as actor.
     ("POST", "/billing/checkout"):                  _r("billing.checkout_started", "billing"),
     ("POST", "/billing/portal"):                    _r("billing.portal_opened", "billing"),
+    # ONVO: who asked us to read a payment back, and who scheduled or undid
+    # the end of the subscription (ONVO has no portal: the app is it).
+    ("POST", "/billing/onvo/confirm"):              _r("billing.payment_checked", "billing"),
+    ("POST", "/billing/onvo/cancel"):               _r("billing.cancellation_changed", "billing"),
     # Scheduled management reports (served by the Rust API; the catalogue is
     # shared data). Who defined, changed, paused or removed a recurring report,
     # and which external address an admin allowed to receive them.

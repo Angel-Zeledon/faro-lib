@@ -49,7 +49,8 @@ def _billing_rows_are_removed(client):
 def billing_off(monkeypatch):
     for key in ("stripe_secret_key", "stripe_webhook_secret", "stripe_price_id_full",
                 "paypal_client_id", "paypal_client_secret", "paypal_webhook_id",
-                "paypal_plan_id_full"):
+                "paypal_plan_id_full", "onvo_secret_key", "onvo_publishable_key",
+                "onvo_webhook_secret", "onvo_price_id_full"):
         monkeypatch.setattr(f"backend.config.settings.{key}", "")
     monkeypatch.setattr("backend.config.settings.paypal_mode", "sandbox")
 
@@ -65,6 +66,11 @@ def billing_on(monkeypatch):
     monkeypatch.setattr("backend.config.settings.paypal_plan_id_full", "P-PYTEST")
     monkeypatch.setattr("backend.config.settings.paypal_mode", "sandbox")
     monkeypatch.setattr("backend.config.settings.billing_price_usd_full", 59.0)
+    # ONVO stays off here whatever the local .env says: these tests are about
+    # Stripe and PayPal (test_billing_onvo.py switches ONVO on).
+    for key in ("onvo_secret_key", "onvo_publishable_key", "onvo_webhook_secret",
+                "onvo_price_id_full"):
+        monkeypatch.setattr(f"backend.config.settings.{key}", "")
     return True
 
 

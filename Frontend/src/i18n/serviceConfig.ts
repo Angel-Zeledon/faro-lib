@@ -42,6 +42,9 @@ export type FieldKey =
   | 'stripe_secret_key' | 'stripe_webhook_secret' | 'stripe_price_id_full'
   | 'paypal_client_id' | 'paypal_client_secret' | 'paypal_webhook_id'
   | 'paypal_plan_id_full' | 'paypal_mode' | 'billing_price_usd_full'
+  | 'onvo_secret_key' | 'onvo_publishable_key' | 'onvo_webhook_secret' | 'onvo_price_id_full'
+  | 'onvo_price_id_max'
+  | 'stripe_price_id_max' | 'paypal_plan_id_max' | 'billing_price_usd_max'
   | 'social_login_enabled' | 'google_oauth_client_id' | 'google_oauth_client_secret'
   | 'microsoft_oauth_client_id' | 'microsoft_oauth_client_secret'
   | 'apple_oauth_service_id' | 'apple_oauth_team_id' | 'apple_oauth_key_id'
@@ -213,10 +216,10 @@ const es: ServiceConfigCopy = {
       note: 'Un canal vacío se OCULTA en vez de mostrarse roto: un botón que abre un enlace de WhatsApp en blanco es peor que ningún botón. Configura al menos uno.',
     },
     billing: {
-      name: 'Pago en línea (Stripe y PayPal)',
-      summary: 'Contratar el plan completo en línea, con tarjeta (Stripe) o PayPal, en sus propias páginas.',
+      name: 'Pago en línea (Stripe, PayPal y ONVO)',
+      summary: 'Contratar el plan completo en línea: con tarjeta (Stripe) o PayPal en sus propias páginas, o con tarjeta en el recuadro de pago de ONVO.',
       whatBreaks: 'Desaparecen «Pasar al plan completo» y el pago de la sección Plan y pago; el estado dice que el pago en línea está apagado y qué variables faltan. Todo lo demás sigue igual: los clientes te escriben y tú cambias el plan a mano, como antes. Las suscripciones ya vendidas conservan su plan, pero si borras el secreto del webhook sus renovaciones y cancelaciones dejan de aplicarse: nunca vacíes un proveedor que tiene clientes.',
-      note: 'Solo páginas alojadas: ningún número de tarjeta, CVC ni contraseña de PayPal pasa por este servidor ni por el JavaScript de la app. Lo ÚNICO que cambia el plan de una empresa es un webhook con firma verificada (Stripe: HMAC-SHA256 de Stripe-Signature, 5 minutos de tolerancia; PayPal: la API verify-webhook-signature). URLs de webhook para registrar: <FRONTEND_URL>/api/v1/billing/stripe/webhook y <FRONTEND_URL>/api/v1/billing/paypal/webhook. Solo se vende el plan completo, mensual; el corporativo nunca se compra en línea. Con un pago vencido se conserva el plan 7 días; cuando la suscripción termina la empresa pasa al plan gratis y no se borra nada. Un plan completo puesto a mano nunca lo toca el pago en línea.',
+      note: 'Ningún número de tarjeta, CVC ni contraseña de PayPal pasa por este servidor ni por el JavaScript de la app: Stripe y PayPal son sus propias páginas; ONVO, que no tiene página alojada para suscripciones, es su propio recuadro de pago (un iframe de sdk.onvopay.com) dentro de /facturacion. Lo ÚNICO que cambia el plan de una empresa es un estado verificado del proveedor: un webhook con firma verificada (Stripe: HMAC-SHA256 de Stripe-Signature, 5 minutos de tolerancia; PayPal: la API verify-webhook-signature) o, en ONVO, la suscripción leída de la API de ONVO con la llave secreta — al volver del pago, cuando llega su webhook (con X-Webhook-Secret) y en la revisión de cada hora. URLs de webhook para registrar: <FRONTEND_URL>/api/v1/billing/stripe/webhook, <FRONTEND_URL>/api/v1/billing/paypal/webhook y <FRONTEND_URL>/api/v1/billing/onvo/webhook. Solo se vende el plan completo, mensual; el corporativo nunca se compra en línea. Con un pago vencido se conserva el plan 7 días; cuando la suscripción termina la empresa pasa al plan gratis y no se borra nada. Un plan completo puesto a mano nunca lo toca el pago en línea.',
     },
     social_login: {
       name: 'Inicio de sesión con Google, Microsoft y Apple',
@@ -319,7 +322,15 @@ const es: ServiceConfigCopy = {
     paypal_webhook_id: 'ID que PayPal le da al webhook registrado en <FRONTEND_URL>/api/v1/billing/paypal/webhook. Cada evento se verifica contra él con la API verify-webhook-signature de PayPal.',
     paypal_plan_id_full: 'ID del plan de facturación (mensual) del plan completo en PayPal. Su precio debe ser igual a BILLING_PRICE_USD_FULL.',
     paypal_mode: '«sandbox» o «live». Decide a qué API de PayPal pertenecen las credenciales de arriba; cualquier otro valor apaga PayPal.',
-    billing_price_usd_full: 'Precio mensual del plan completo en USD, tal como lo MUESTRA la app. Lo que se cobra es el precio de Stripe o el plan de PayPal: mantenlos iguales. La página de precios solo ofrece la compra en línea mientras coincida con su propia cifra.',
+    onvo_secret_key: 'Llave secreta de la API de ONVO (onvo_live_secret_key_… u onvo_test_secret_key_… en modo de prueba; el prefijo ES el modo). Crea el cliente y la suscripción que paga el recuadro de pago, y lee de vuelta cada suscripción de ONVO.',
+    onvo_publishable_key: 'Llave publicable de ONVO, del MISMO modo que la secreta. Se envía al navegador a propósito: solo permite que el recuadro de pago de ONVO cobre una suscripción que creamos nosotros.',
+    onvo_webhook_secret: 'Secreto que ONVO muestra para el webhook registrado en <FRONTEND_URL>/api/v1/billing/onvo/webhook (llega como X-Webhook-Secret). Opcional: sin él el webhook rechaza todo y las renovaciones y fallos de ONVO se aplican en la revisión de cada hora en vez de en segundos.',
+    onvo_price_id_full: 'ID del precio recurrente MENSUAL del plan Pro en ONVO, en USD. Su monto debe ser igual a BILLING_PRICE_USD_FULL.',
+    onvo_price_id_max: 'ID del precio recurrente MENSUAL del plan Max en ONVO, en USD. Su monto debe ser igual a BILLING_PRICE_USD_MAX. Vacío: Max no se ofrece con ONVO.',
+    stripe_price_id_max: 'ID del precio recurrente MENSUAL del plan Max en Stripe. Su monto debe ser igual a BILLING_PRICE_USD_MAX. Vacío: Max no se vende con Stripe (Pro sí).',
+    paypal_plan_id_max: 'ID del plan de facturación (mensual) del plan Max en PayPal. Su precio debe ser igual a BILLING_PRICE_USD_MAX. Vacío: Max no se vende con PayPal (Pro sí).',
+    billing_price_usd_max: 'Precio mensual del plan Max en USD, tal como lo MUESTRA la app. La misma regla que BILLING_PRICE_USD_FULL: mantenlo igual a lo que cobra el proveedor.',
+    billing_price_usd_full: 'Precio mensual del plan completo en USD, tal como lo MUESTRA la app. Lo que se cobra es el precio de Stripe, el plan de PayPal o el precio de ONVO: mantenlos iguales. La página de precios solo ofrece la compra en línea mientras coincida con su propia cifra.',
     enterprise_sso_enabled: 'Interruptor general del inicio de sesión de empresa. En false oculta la opción y suspende el proveedor y el «exigir» de cada empresa sin borrarlos.',
     social_login_enabled: 'Interruptor general. En false oculta todos los botones sin borrar las credenciales de abajo, para pausar y reanudar la función.',
     google_oauth_client_id: 'ID de cliente OAuth de tipo «Aplicación web» en Google Cloud Console. URI de redirección autorizado: <FRONTEND_URL>/api/v1/auth/oauth/google/callback.',
@@ -509,10 +520,10 @@ const en: ServiceConfigCopy = {
       note: 'An empty channel is HIDDEN rather than shown broken: a button opening a blank WhatsApp link is worse than no button. Configure at least one.',
     },
     billing: {
-      name: 'Online payment (Stripe and PayPal)',
-      summary: 'Buy the full plan online, by card (Stripe) or PayPal, on their own pages.',
+      name: 'Online payment (Stripe, PayPal and ONVO)',
+      summary: 'Buy the full plan online: by card (Stripe) or PayPal on their own pages, or by card in ONVO\'s payment frame.',
       whatBreaks: 'The "Move to the full plan" button and the checkout in Plan and payment disappear; the status says online payment is off and which variables are missing. Everything else is unchanged: customers write to you and you set the plan by hand, as before. Subscriptions already sold keep their plan, but if you remove the webhook secret their renewals and cancellations stop being applied: never empty a provider that has customers.',
-      note: 'Hosted pages only: no card number, CVC or PayPal password ever passes through this server or the app\'s JavaScript. The ONLY thing that changes a company\'s plan is a webhook with a verified signature (Stripe: HMAC-SHA256 of Stripe-Signature, 5-minute tolerance; PayPal: the verify-webhook-signature API). Webhook URLs to register: <FRONTEND_URL>/api/v1/billing/stripe/webhook and <FRONTEND_URL>/api/v1/billing/paypal/webhook. Only the full plan is sold, monthly; corporate is never bought online. A past-due payment keeps the plan for 7 days; when the subscription ends the company moves to the free plan and nothing is deleted. A full plan set by hand is never touched by online payment.',
+      note: 'No card number, CVC or PayPal password ever passes through this server or the app\'s JavaScript: Stripe and PayPal are their own pages; ONVO, which has no hosted page for subscriptions, is its own payment frame (an iframe from sdk.onvopay.com) inside /facturacion. The ONLY thing that changes a company\'s plan is verified provider state: a webhook with a verified signature (Stripe: HMAC-SHA256 of Stripe-Signature, 5-minute tolerance; PayPal: the verify-webhook-signature API) or, for ONVO, the subscription read from ONVO\'s API with the secret key — on return from the payment, when its webhook arrives (with X-Webhook-Secret) and in the hourly sweep. Webhook URLs to register: <FRONTEND_URL>/api/v1/billing/stripe/webhook, <FRONTEND_URL>/api/v1/billing/paypal/webhook and <FRONTEND_URL>/api/v1/billing/onvo/webhook. Only the full plan is sold, monthly; corporate is never bought online. A past-due payment keeps the plan for 7 days; when the subscription ends the company moves to the free plan and nothing is deleted. A full plan set by hand is never touched by online payment.',
     },
     social_login: {
       name: 'Sign in with Google, Microsoft and Apple',
@@ -615,7 +626,15 @@ const en: ServiceConfigCopy = {
     paypal_webhook_id: 'ID PayPal gives the webhook registered at <FRONTEND_URL>/api/v1/billing/paypal/webhook. Every event is verified against it with PayPal\'s verify-webhook-signature API.',
     paypal_plan_id_full: 'ID of the full plan\'s (monthly) PayPal billing plan. Its price must equal BILLING_PRICE_USD_FULL.',
     paypal_mode: '"sandbox" or "live". Decides which PayPal API the credentials above belong to; any other value turns PayPal off.',
-    billing_price_usd_full: 'Monthly price of the full plan in USD, as the app SHOWS it. What is charged is the Stripe price or PayPal plan: keep them equal. The pricing page offers online purchase only while this matches its own figure.',
+    onvo_secret_key: 'ONVO secret API key (onvo_live_secret_key_… or onvo_test_secret_key_… for test mode; the prefix IS the mode). Creates the customer and the subscription the payment frame pays, and reads every ONVO subscription back.',
+    onvo_publishable_key: 'ONVO publishable key, of the SAME mode as the secret key. Sent to the browser on purpose: it only lets ONVO\'s own payment frame charge a subscription we created.',
+    onvo_webhook_secret: 'Secret ONVO shows for the webhook registered at <FRONTEND_URL>/api/v1/billing/onvo/webhook (sent as X-Webhook-Secret). Optional: without it the webhook refuses everything and ONVO renewals and failures are applied by the hourly sweep instead of within seconds.',
+    onvo_price_id_full: 'ID of the recurring MONTHLY ONVO price of the Pro plan, in USD. Its amount must equal BILLING_PRICE_USD_FULL.',
+    onvo_price_id_max: 'ID of the recurring MONTHLY ONVO price of the Max plan, in USD. Its amount must equal BILLING_PRICE_USD_MAX. Empty: Max is not offered through ONVO.',
+    stripe_price_id_max: 'ID of the recurring MONTHLY Stripe Price of the Max plan. Its amount must equal BILLING_PRICE_USD_MAX. Empty: Max is not sold through Stripe (Pro still is).',
+    paypal_plan_id_max: 'ID of the PayPal billing plan (monthly) of the Max plan. Its price must equal BILLING_PRICE_USD_MAX. Empty: Max is not sold through PayPal (Pro still is).',
+    billing_price_usd_max: 'Monthly price of the Max plan in USD, as the app SHOWS it. Same rule as BILLING_PRICE_USD_FULL: keep it equal to what the provider charges.',
+    billing_price_usd_full: 'Monthly price of the full plan in USD, as the app SHOWS it. What is charged is the Stripe price, PayPal plan or ONVO price: keep them equal. The pricing page offers online purchase only while this matches its own figure.',
     enterprise_sso_enabled: 'Master switch for company sign-in. False hides the option and suspends every company\'s provider and "require" setting without deleting them.',
     social_login_enabled: 'Master switch. False hides every social button without deleting the credentials below, so the feature can be paused and resumed.',
     google_oauth_client_id: 'OAuth client ID of a "Web application" client in Google Cloud Console. Authorized redirect URI: <FRONTEND_URL>/api/v1/auth/oauth/google/callback.',

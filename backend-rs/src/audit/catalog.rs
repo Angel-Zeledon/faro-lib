@@ -91,6 +91,8 @@ pub const ROUTES: &[AuditRoute] = &[
     r("GET", "/audit/export", "export.audit_log", "audit_log", None),
     r("POST", "/billing/checkout", "billing.checkout_started", "billing", None),
     r("POST", "/billing/portal", "billing.portal_opened", "billing", None),
+    r("POST", "/billing/onvo/confirm", "billing.payment_checked", "billing", None),
+    r("POST", "/billing/onvo/cancel", "billing.cancellation_changed", "billing", None),
     r("POST", "/scheduled-reports", "report_schedule.created", "report_schedule", None),
     r("PATCH", "/scheduled-reports/{schedule_id}", "report_schedule.updated", "report_schedule", Some("schedule_id")),
     r("DELETE", "/scheduled-reports/{schedule_id}", "report_schedule.deleted", "report_schedule", Some("schedule_id")),

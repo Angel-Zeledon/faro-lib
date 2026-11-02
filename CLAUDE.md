@@ -134,6 +134,19 @@ Do NOT run `npm run build` while `next dev` is running — it corrupts the dev s
   render `Frontend/src/data/public-api.json`, exported by
   `backend/scripts/export_public_api.py` (a test fails when it is stale).
   `PUBLIC_API_ONLY=true` prunes the app to the key-callable routes.
+- **ONVO payments** (2026-11-02, owner's decision): a third billing provider
+  next to Stripe and PayPal (`backend/billing/onvo_api.py`). ONVO has no hosted
+  page that starts a subscription, so the owner chose ONVO's embedded widget:
+  a cross-origin iframe from `sdk.onvopay.com` (the only origin the CSP allows
+  for it) in a dialog on /facturacion — the card is typed into ONVO's frame,
+  never into our JS. ONVO webhooks carry only a static `X-Webhook-Secret`, so
+  an ONVO event is only a hint: the tier changes from the subscription READ
+  BACK from ONVO's API with the secret key (`webhooks.sync_onvo`), triggered by
+  the payer's return (`POST /billing/onvo/confirm`), the webhook, or the hourly
+  sweep — keyed by ONVO's `updatedAt`, so all three apply a state once. The
+  webhook secret is optional (sweep covers it). A subscription we never opened
+  to another price is ignored (the ONVO account may sell other products).
+  Cancel is in-app (`POST /billing/onvo/cancel`, period end only, never at once).
 - **Social login** (Google/Microsoft/Apple, `backend/auth/social/`): OFF by
   default — the source-code distribution shows only email+password. Enabled
   per installation by `SOCIAL_LOGIN_ENABLED` + each provider's credentials in

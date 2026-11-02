@@ -294,6 +294,8 @@ class _Cfg:
             stripe_secret_key="", stripe_webhook_secret="", stripe_price_id_full="",
             paypal_client_id="", paypal_client_secret="", paypal_webhook_id="",
             paypal_plan_id_full="", paypal_mode="sandbox", billing_price_usd_full=59.0,
+            onvo_secret_key="", onvo_publishable_key="", onvo_webhook_secret="",
+            onvo_price_id_full="",
         )
         base.update(kw)
         self.__dict__.update(base)

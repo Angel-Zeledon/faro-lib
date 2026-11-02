@@ -40,11 +40,18 @@ export default function BillingPage() {
   const [phase, setPhase] = useState<Phase>('idle')
   const [loadFailed, setLoadFailed] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Read ONCE, into state. The effect below drops the query from the URL;
+  // reading it inside the effect meant a second run of the effect (React
+  // StrictMode runs every effect twice in development, and any re-run does the
+  // same) found no `?checkout=` any more, never polled, and left
+  // "Confirming your payment" spinning forever over a plan already active.
+  const [{ result, boughtPlan }] = useState<{ result: string | null; boughtPlan: string | null }>(() => {
+    if (typeof window === 'undefined') return { result: null, boughtPlan: null }
+    const params = new URLSearchParams(window.location.search)
+    return { result: params.get('checkout'), boughtPlan: params.get('plan') }
+  })
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const result = params.get('checkout')
-    const boughtPlan = params.get('plan')
     let stopped = false
     const started = Date.now()
 
@@ -87,7 +94,7 @@ export default function BillingPage() {
       stopped = true
       if (timer.current) clearTimeout(timer.current)
     }
-  }, [refresh])
+  }, [refresh, result, boughtPlan])
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 680 }}>

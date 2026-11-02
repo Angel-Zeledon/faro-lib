@@ -31,6 +31,7 @@
     {"class": "write", "prefix": "/scim", "permission": "open"},
     {"class": "write", "prefix": "/billing/stripe", "permission": "open"},
     {"class": "write", "prefix": "/billing/paypal", "permission": "open"},
+    {"class": "write", "prefix": "/billing/onvo/webhook", "permission": "open"},
     {"class": "write", "prefix": "/inbound/email", "permission": "open"},
     {"class": "write", "prefix": "/whatsapp", "permission": "open"},
     {"class": "write", "prefix": "/supplier-portal", "permission": "open"},

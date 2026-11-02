@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { openBillingPortal, type BillingStatus } from '@/lib/api'
+import { openBillingPortal, setOnvoCancelAtPeriodEnd, type BillingStatus } from '@/lib/api'
 import { getUser } from '@/lib/auth'
 import Button from '@/components/ui/Button'
 import UpgradeToFull, { useBillingStatus } from './UpgradeToFull'
@@ -33,12 +33,16 @@ export function BillingPanel() {
  * design: an account nobody pays for online (free with no billing configured,
  * corporate, or a paid tier we set by hand) reads one line and no buttons.
  */
-export default function BillingSection({ status }: { status: BillingStatus | null }) {
+export default function BillingSection({ status: initial }: { status: BillingStatus | null }) {
   const { t, lang } = useLanguage()
   const [opening, setOpening] = useState(false)
   const [failed, setFailed] = useState(false)
+  // ONVO's cancel / resume answers the fresh status; it replaces the one the
+  // page passed in, so the line and the button change without a reload.
+  const [updated, setUpdated] = useState<BillingStatus | null>(null)
   const isAdmin = getUser()?.role === 'admin'
 
+  const status = updated ?? initial
   if (!status) return null
   const sub = status.subscription
   const fmt = (iso: string | null) => iso
@@ -53,6 +57,18 @@ export default function BillingSection({ status }: { status: BillingStatus | nul
 
   async function manage() {
     setOpening(true); setFailed(false)
+    if (sub?.provider === 'onvo') {
+      // ONVO has no portal: the button IS the switch. End at the period's
+      // end (never at once), or undo that.
+      try {
+        setUpdated(await setOnvoCancelAtPeriodEnd(!sub.cancel_at_period_end))
+      } catch {
+        setFailed(true)
+      } finally {
+        setOpening(false)
+      }
+      return
+    }
     try {
       const { url } = await openBillingPortal(sub?.provider)
       window.location.assign(url)
@@ -107,11 +123,18 @@ export default function BillingSection({ status }: { status: BillingStatus | nul
 
       {status.can_manage && isAdmin && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Button variant={pastDue ? 'primary' : 'secondary'} loading={opening} onClick={manage}>
-            {t(pastDue ? 'billing.manage.fix_payment' : 'billing.manage.cta')}
+          <Button variant={pastDue && sub?.provider !== 'onvo' ? 'primary' : 'secondary'} loading={opening} onClick={manage}>
+            {sub?.provider === 'onvo'
+              ? t(sub.cancel_at_period_end ? 'billing.manage.onvo_resume' : 'billing.manage.onvo_cancel')
+              : t(pastDue ? 'billing.manage.fix_payment' : 'billing.manage.cta')}
           </Button>
           {sub?.provider === 'paypal' && (
             <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{t('billing.manage.paypal_note')}</span>
+          )}
+          {sub?.provider === 'onvo' && (pastDue || !sub.cancel_at_period_end) && (
+            <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+              {t(pastDue ? 'billing.manage.onvo_past_due_note' : 'billing.manage.onvo_note')}
+            </span>
           )}
         </div>
       )}
@@ -130,6 +153,7 @@ export default function BillingSection({ status }: { status: BillingStatus | nul
           {t('billing.off_admin_hint', {
             stripe: (status.payments.missing.stripe ?? []).join(', '),
             paypal: (status.payments.missing.paypal ?? []).join(', '),
+            onvo: (status.payments.missing.onvo ?? []).join(', '),
           })}
         </p>
       )}

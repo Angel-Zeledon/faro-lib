@@ -613,8 +613,13 @@ BILLING = Service(
         ("stripe_secret_key", "stripe_webhook_secret", "stripe_price_id_full"),
         ("paypal_client_id", "paypal_client_secret", "paypal_webhook_id",
          "paypal_plan_id_full"),
+        # ONVO's webhook secret is optional: ONVO subscriptions are also read
+        # back from ONVO's API (payer's return + hourly sweep), so a sale is
+        # confirmed without it. See billing/providers.py REQUIRED_FIELDS.
+        ("onvo_secret_key", "onvo_publishable_key", "onvo_price_id_full"),
     ),
-    summary="Buy the Pro and Max plans online — Stripe (card) and PayPal, hosted pages only.",
+    summary=("Buy the Pro and Max plans online — Stripe (card) and PayPal on "
+             "their hosted pages, ONVO (card) in its own embedded payment frame."),
     what_breaks=(
         "The 'Upgrade' buttons and the billing section's checkout "
         "disappear; GET /billing/status says payments are off and names the "
@@ -626,22 +631,31 @@ BILLING = Service(
         "while it has customers."
     ),
     docs_note=(
-        "Hosted checkout only: no card number, CVC or PayPal password ever "
-        "reaches this server or the app's JavaScript. The ONLY thing that "
-        "changes a tenant's tier is a webhook whose signature was verified "
-        "(Stripe: HMAC-SHA256 of the Stripe-Signature header, 5-minute "
-        "tolerance; PayPal: the verify-webhook-signature API). Webhook URLs to "
-        "register at each provider:\n\n"
+        "No card number, CVC or PayPal password ever reaches this server or "
+        "the app's JavaScript: Stripe and PayPal are their own hosted pages; "
+        "ONVO, which has no hosted page that starts a subscription, is its "
+        "own payment iframe (sdk.onvopay.com) embedded in /facturacion. The "
+        "ONLY thing that changes a tenant's tier is provider state that was "
+        "verified: a webhook whose signature was checked (Stripe: HMAC-SHA256 "
+        "of the Stripe-Signature header, 5-minute tolerance; PayPal: the "
+        "verify-webhook-signature API), or, for ONVO, the subscription read "
+        "back from ONVO's API with the secret key — when the payer returns "
+        "from the payment, when an ONVO webhook names it (X-Webhook-Secret "
+        "checked first) and in the hourly sweep. Webhook URLs to register at "
+        "each provider:\n\n"
         f"    {_BILLING_WEBHOOK.format(provider='stripe')}\n"
-        f"    {_BILLING_WEBHOOK.format(provider='paypal')}\n\n"
+        f"    {_BILLING_WEBHOOK.format(provider='paypal')}\n"
+        f"    {_BILLING_WEBHOOK.format(provider='onvo')}\n\n"
         "Stripe events: checkout.session.completed, customer.subscription."
         "created / updated / deleted, invoice.paid, invoice.payment_failed. "
         "PayPal events: BILLING.SUBSCRIPTION.ACTIVATED / CANCELLED / SUSPENDED "
-        "/ EXPIRED / PAYMENT.FAILED and PAYMENT.SALE.COMPLETED.\n\n"
+        "/ EXPIRED / PAYMENT.FAILED and PAYMENT.SALE.COMPLETED. ONVO events: "
+        "subscription.renewal.succeeded / failed, payment-intent.succeeded / "
+        "failed.\n\n"
         "Pro (`pro`, the old Full plan) and Max (`max`) are sold, monthly; "
         "Max only once its own price ID and price are set. Corporate is never "
         "purchasable. Which plan a subscription buys is read from its Stripe "
-        "Price / PayPal plan ID: the Max ID means Max, anything else means "
+        "Price / PayPal plan / ONVO price ID: the Max ID means Max, anything else means "
         "Pro, so a misconfigured ID can never hand out the bigger plan. "
         "Switching between Pro and Max is done in the Stripe Customer Portal "
         "(enable plan switching there with both prices). A past-due "
@@ -705,10 +719,48 @@ BILLING = Service(
             default="sandbox", example="sandbox",
         ),
         ConfigField(
+            key="onvo_secret_key", env="ONVO_SECRET_KEY", secret=True,
+            doc="ONVO secret API key (onvo_live_secret_key_... or "
+                "onvo_test_secret_key_... for test mode; the prefix IS the "
+                "mode). Creates the customer and the subscription the payment "
+                "frame pays, and reads every ONVO subscription back.",
+            example="onvo_test_secret_key_...",
+        ),
+        ConfigField(
+            key="onvo_publishable_key", env="ONVO_PUBLISHABLE_KEY",
+            doc="ONVO publishable key, of the SAME mode as the secret key. "
+                "Sent to the browser on purpose: it only lets ONVO's own "
+                "payment frame collect a card for a subscription we created.",
+            example="onvo_test_publishable_key_...",
+        ),
+        ConfigField(
+            key="onvo_webhook_secret", env="ONVO_WEBHOOK_SECRET", secret=True,
+            doc="Secret ONVO shows for the webhook registered at "
+                + _BILLING_WEBHOOK.format(provider="onvo")
+                + " (sent as X-Webhook-Secret). Optional: without it the "
+                "webhook endpoint refuses every delivery and ONVO renewals "
+                "and failures are picked up by the hourly sweep instead of "
+                "within seconds.",
+            example="webhook_secret_...",
+        ),
+        ConfigField(
+            key="onvo_price_id_full", env="ONVO_PRICE_ID_FULL",
+            doc="ID of the recurring MONTHLY ONVO price of the Pro plan, in "
+                "USD. Its amount must equal BILLING_PRICE_USD_FULL.",
+            example="cm...",
+        ),
+        ConfigField(
+            key="onvo_price_id_max", env="ONVO_PRICE_ID_MAX",
+            doc="ID of the recurring MONTHLY ONVO price of the Max plan, in "
+                "USD. Its amount must equal BILLING_PRICE_USD_MAX. Empty: Max "
+                "is not offered through ONVO.",
+            example="cm...",
+        ),
+        ConfigField(
             key="billing_price_usd_full", env="BILLING_PRICE_USD_FULL", kind="float",
             doc="Monthly price of the Pro plan in USD, as the app SHOWS it. "
-                "What is charged is the Stripe Price / PayPal plan; keep them "
-                "equal. The pricing page offers online purchase only while this "
+                "What is charged is the Stripe Price / PayPal plan / ONVO "
+                "price; keep them equal. The pricing page offers online purchase only while this "
                 "matches its own figure.",
             default="59.0", example="59",
         ),

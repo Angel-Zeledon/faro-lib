@@ -25,9 +25,15 @@ const BUILD_ID = process.env.BUILD_ID || process.env.GIT_SHA || Date.now().toStr
 // to the environment, the worker processes it spawns inherit the same id.
 process.env.BUILD_ID = BUILD_ID
 
+// ONVO's payment widget (components/billing/OnvoPayDialog.tsx): its script and
+// the cross-origin iframe the card is typed into, both on sdk.onvopay.com.
+// Nothing else of ONVO's is allowed; the card never touches this origin.
+const ONVO_SDK = 'https://sdk.onvopay.com'
+
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${ONVO_SDK}`,
+  `frame-src ${ONVO_SDK}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",

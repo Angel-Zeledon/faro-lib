@@ -49,6 +49,8 @@ UNAUTHENTICATED = {
     "GET /api/v1/billing/offer": "the public price shown on the pricing page",
     "POST /api/v1/billing/stripe/webhook": "authenticated by the provider's signature over the raw body",
     "POST /api/v1/billing/paypal/webhook": "authenticated by PayPal's verify-webhook-signature call",
+    "POST /api/v1/billing/onvo/webhook": "authenticated by ONVO's X-Webhook-Secret; only names a subscription, "
+                                         "whose state is then read from ONVO's API",
     "POST /api/v1/inbound/email": "authenticated by the shared secret and the per-tenant secret address",
     "GET /api/v1/scim/v2/ServiceProviderConfig": "authenticated by the per-tenant SCIM bearer token, never a user JWT",
     "GET /api/v1/scim/v2/ResourceTypes": "authenticated by the per-tenant SCIM bearer token, never a user JWT",

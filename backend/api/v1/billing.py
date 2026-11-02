@@ -1,8 +1,10 @@
 """Buying the Pro or Max plan online: status, checkout, manage — and the webhooks.
 
-Hosted pages only. `POST /billing/checkout` answers a provider URL the browser
-is sent to; no card number, CVC or PayPal password ever reaches this server or
-the app's JavaScript. The tier changes ONLY in `backend/billing/service.py`,
+`POST /billing/checkout` answers a Stripe / PayPal URL the browser is sent to,
+or — for ONVO, which has no hosted page that starts a subscription (owner's
+decision, 2026-11-02) — the ids ONVO's own payment iframe needs. Either way no
+card number, CVC or PayPal password ever reaches this server or the app's
+JavaScript: ONVO's card fields live in ONVO's frame, on sdk.onvopay.com. The tier changes ONLY in `backend/billing/service.py`,
 reached from a webhook whose signature was verified (or from the hourly sweep
 applying what such a webhook already stored).
 
@@ -30,9 +32,13 @@ from backend import audit
 from backend.auth.guards import (
     CurrentUser, get_current_user, require_admin, require_verified_admin,
 )
-from backend.billing import paypal_api, providers, service, stripe_api, webhooks
-from backend.billing.entitlement import grants_access, purchase_block
-from backend.billing.providers import PAYPAL, STRIPE, ProviderError
+from backend.billing import (
+    onvo_api, paypal_api, providers, service, stripe_api, webhooks,
+)
+from backend.billing.entitlement import (
+    ENTITLED_STATUSES, GRACE_STATUSES, grants_access, purchase_block,
+)
+from backend.billing.providers import ONVO, PAYPAL, STRIPE, ProviderError
 from backend.db.connection import query_one
 from backend.entitlements.plans import FREE, LEGACY_TIERS, PRO
 from backend.errors import AppError
@@ -92,6 +98,9 @@ def _status(tenant_id: str, *, show_missing: bool = False) -> dict:
     manageable = bool(governing) and (
         (governing["provider"] == STRIPE and service.customer_id_for(tenant_id, STRIPE))
         or (governing["provider"] == PAYPAL and governing.get("status") != "approval_pending")
+        # ONVO has no portal: managing it is the cancel / resume switch here.
+        or (governing["provider"] == ONVO
+            and governing.get("status") in ENTITLED_STATUSES | GRACE_STATUSES)
     )
     return {
         "tier": tenant.get("tier") or FREE,
@@ -112,7 +121,7 @@ def billing_status(user: CurrentUser = Depends(get_current_user)):
 
 
 class CheckoutRequest(BaseModel):
-    provider: Literal["stripe", "paypal"]
+    provider: Literal["stripe", "paypal", "onvo"]
     # Pro unless said otherwise: a client older than Max sends no plan and
     # meant the one plan there was.
     plan: Literal["pro", "max"] = PRO
@@ -167,6 +176,9 @@ def create_checkout(
     cancel_url = f"{base}/facturacion?checkout=cancelled&provider={body.provider}&plan={body.plan}"
     key = _idempotency_key(user.tenant_id, user.user_id, body.provider, body.plan)
 
+    if body.provider == ONVO:
+        return ok(_onvo_checkout(cfg, request, user, body.plan))
+
     try:
         if body.provider == STRIPE:
             who = query_one("SELECT email FROM users WHERE id = %s", (user.user_id,)) or {}
@@ -195,8 +207,139 @@ def create_checkout(
     return ok({"provider": body.provider, "plan": body.plan, "url": url})
 
 
+def _onvo_checkout(cfg: providers.BillingConfig, request: Request, user: CurrentUser,
+                   plan: str) -> dict:
+    """An `incomplete` ONVO subscription for the payment frame to pay.
+
+    A second click within half an hour pays the SAME subscription — unless
+    ONVO says it is no longer waiting for a payment, in which case what ONVO
+    says is applied first (it may already be paid: then there is nothing to
+    buy and the answer is the usual `billing_subscription_active`).
+    """
+    tenant_id = user.tenant_id
+    price_id = cfg.plan_id_for(ONVO, plan)
+    try:
+        sub_id = service.recent_pending_subscription(tenant_id, ONVO, price_id)
+        if sub_id:
+            current = onvo_api.normalize_subscription(onvo_api.get_subscription(cfg, sub_id))
+            if current["status"] != "incomplete":
+                webhooks.sync_onvo(cfg, sub_id, "checkout", expected_tenant=tenant_id)
+                block = _status(tenant_id)["purchase_block"]
+                if block:
+                    raise AppError(block, "This account cannot start a checkout right now.",
+                                   status_code=409)
+                sub_id = None
+        customer = service.customer_id_for(tenant_id, ONVO)
+        if not customer:
+            who = query_one("SELECT email FROM users WHERE id = %s", (user.user_id,)) or {}
+            customer = onvo_api.create_customer(
+                cfg, name=_tenant(tenant_id).get("name") or "", email=who.get("email"))
+            if not service.link_customer(tenant_id, ONVO, customer):
+                raise ProviderError(ONVO, "customer", kind="malformed")
+        if not sub_id:
+            created = onvo_api.create_subscription(cfg, tenant_id=tenant_id,
+                                                   customer_id=customer, price_id=price_id)
+            sub_id = created["id"]
+            service.record_pending_subscription(tenant_id, ONVO, sub_id, price_id,
+                                                status="incomplete")
+    except (ProviderError, webhooks.RetryLater):
+        raise _provider_unavailable(ONVO) from None
+
+    audit.note(request, label=ONVO, after={"provider": ONVO, "plan": plan})
+    return {
+        "provider": ONVO,
+        "plan": plan,
+        "url": None,
+        # Everything ONVO's widget needs, nothing more. The publishable key is
+        # public by design: it can only pay a subscription we created.
+        "onvo": {
+            "public_key": cfg.value("onvo_publishable_key"),
+            "subscription_id": sub_id,
+            "customer_id": customer,
+            "sdk_url": providers.ONVO_SDK_URL,
+            "mode": cfg.onvo_mode,
+        },
+    }
+
+
+class OnvoSubscriptionRequest(BaseModel):
+    subscription_id: str
+
+
+def _onvo_sync_for(user: CurrentUser, subscription_id: str, trigger: str) -> str:
+    cfg = providers.load()
+    if not cfg.is_configured(ONVO):
+        raise AppError(
+            "billing_provider_not_configured",
+            "This payment provider is not configured on this installation.",
+            status_code=409, params={"provider": ONVO, "missing": cfg.missing(ONVO)},
+        )
+    try:
+        outcome = webhooks.sync_onvo(cfg, subscription_id, trigger,
+                                     expected_tenant=user.tenant_id)
+    except webhooks.RetryLater:
+        raise _provider_unavailable(ONVO) from None
+    if outcome in ("ignored_tenant_mismatch", "ignored_no_subscription"):
+        raise AppError("billing_no_subscription",
+                       "This account has no such subscription.", status_code=404)
+    return outcome
+
+
+@router.post("/onvo/confirm")
+def confirm_onvo(
+    body: OnvoSubscriptionRequest, request: Request,
+    user: CurrentUser = Depends(require_admin),
+):
+    """The payer is back from ONVO's payment frame: read the subscription from
+    ONVO and apply what ONVO says. The browser's word that it paid is never
+    the evidence — the status ONVO answers is. Only a subscription this tenant
+    opened can be confirmed."""
+    outcome = _onvo_sync_for(user, body.subscription_id, "confirm")
+    audit.note(request, label=ONVO, after={"outcome": outcome})
+    return ok({"outcome": outcome, **_status(user.tenant_id)})
+
+
+class OnvoCancelRequest(BaseModel):
+    # True: end at the end of the paid period. False: keep renewing (undo).
+    cancel_at_period_end: bool
+
+
+@router.post("/onvo/cancel")
+def cancel_onvo(
+    body: OnvoCancelRequest, request: Request,
+    user: CurrentUser = Depends(require_admin),
+):
+    """ONVO has no customer portal, so this is it: schedule the end of the
+    ONVO subscription at the end of the paid period, or undo that. Never an
+    immediate cancellation. The tier follows what ONVO then says."""
+    cfg = providers.load()
+    if not cfg.is_configured(ONVO):
+        raise AppError(
+            "billing_provider_not_configured",
+            "This payment provider is not configured on this installation.",
+            status_code=409, params={"provider": ONVO, "missing": cfg.missing(ONVO)},
+        )
+    now = service.utcnow()
+    rows = [r for r in service.subscriptions_for(user.tenant_id)
+            if r["provider"] == ONVO
+            and r.get("status") in ENTITLED_STATUSES | GRACE_STATUSES]
+    governing = service.governing_subscription(rows, now)
+    if not governing:
+        raise AppError("billing_no_subscription",
+                       "This account has no subscription to manage.", status_code=404)
+    sub_id = governing["provider_subscription_id"]
+    try:
+        onvo_api.set_cancel_at_period_end(cfg, sub_id, body.cancel_at_period_end)
+    except ProviderError:
+        raise _provider_unavailable(ONVO) from None
+    outcome = _onvo_sync_for(user, sub_id, "cancel" if body.cancel_at_period_end else "resume")
+    audit.note(request, label=ONVO,
+               after={"cancel_at_period_end": body.cancel_at_period_end})
+    return ok({"outcome": outcome, **_status(user.tenant_id)})
+
+
 class PortalRequest(BaseModel):
-    provider: Optional[Literal["stripe", "paypal"]] = None
+    provider: Optional[Literal["stripe", "paypal", "onvo"]] = None
 
 
 @router.post("/portal")
@@ -224,6 +367,11 @@ def open_portal(
             "This payment provider is not configured on this installation.",
             status_code=409, params={"provider": provider, "missing": cfg.missing(provider)},
         )
+    if provider == ONVO:
+        # No portal at ONVO: the app's own cancel / resume switch manages it.
+        raise AppError("billing_manage_in_app",
+                       "This subscription is managed from the billing page.",
+                       status_code=409, params={"provider": ONVO})
     if provider == STRIPE:
         customer = service.customer_id_for(user.tenant_id, STRIPE)
         if not customer:
@@ -317,3 +465,12 @@ async def paypal_webhook(request: Request):
     headers = dict(request.headers)
     return await run_in_threadpool(
         _run_webhook, PAYPAL, lambda: webhooks.handle_paypal(cfg, body, headers))
+
+
+@webhook_router.post("/onvo/webhook")
+async def onvo_webhook(request: Request):
+    body = await _read_capped(request)
+    secret = request.headers.get("x-webhook-secret")
+    cfg = providers.load()
+    return await run_in_threadpool(
+        _run_webhook, ONVO, lambda: webhooks.handle_onvo(cfg, body, secret))

@@ -19,7 +19,8 @@ from backend.entitlements.plans import MAX, PAID_TIERS, PRO
 
 STRIPE = "stripe"
 PAYPAL = "paypal"
-PROVIDERS: tuple[str, ...] = (STRIPE, PAYPAL)
+ONVO = "onvo"
+PROVIDERS: tuple[str, ...] = (STRIPE, PAYPAL, ONVO)
 
 # Every field a provider needs before it may be offered. The webhook secret /
 # id is in the list on purpose: a checkout we could sell but never confirm
@@ -28,6 +29,13 @@ REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     STRIPE: ("stripe_secret_key", "stripe_webhook_secret", "stripe_price_id_full"),
     PAYPAL: ("paypal_client_id", "paypal_client_secret", "paypal_webhook_id",
              "paypal_plan_id_full", "paypal_mode"),
+    # ONVO's webhook secret is NOT in this list, unlike the other two. ONVO
+    # subscriptions are read back from ONVO's API by the payer's own return
+    # (`POST /billing/onvo/confirm`) and by the hourly sweep, so a sale is
+    # always confirmed even with no webhook at all; the webhook only makes a
+    # renewal or a failure show up sooner. Without its secret the webhook
+    # endpoint refuses every delivery.
+    ONVO: ("onvo_secret_key", "onvo_publishable_key", "onvo_price_id_full"),
 }
 
 # Which configured ID sells which plan, per provider, and the price the app
@@ -36,8 +44,10 @@ REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
 # provider is ON when Pro is complete (REQUIRED_FIELDS above); Max is offered
 # on top only once its own ID and price are set too.
 PLAN_ID_FIELDS: dict[str, dict[str, str]] = {
-    PRO: {STRIPE: "stripe_price_id_full", PAYPAL: "paypal_plan_id_full"},
-    MAX: {STRIPE: "stripe_price_id_max", PAYPAL: "paypal_plan_id_max"},
+    PRO: {STRIPE: "stripe_price_id_full", PAYPAL: "paypal_plan_id_full",
+          ONVO: "onvo_price_id_full"},
+    MAX: {STRIPE: "stripe_price_id_max", PAYPAL: "paypal_plan_id_max",
+          ONVO: "onvo_price_id_max"},
 }
 PLAN_PRICE_FIELDS: dict[str, str] = {
     PRO: "billing_price_usd_full",
@@ -58,6 +68,15 @@ PAYPAL_MANAGE_URL = {
 }
 
 STRIPE_API_BASE = "https://api.stripe.com"
+ONVO_API_BASE = "https://api.onvopay.com"
+# The embedded payment widget (an iframe served from sdk.onvopay.com: the card
+# number is typed into ONVO's own frame, never into this app's page). The CSP
+# in Frontend/next.config.mjs allows exactly this origin.
+ONVO_SDK_URL = "https://sdk.onvopay.com/sdk.js"
+# ONVO keys say their mode in their prefix; a key of either kind with any
+# other prefix is not an ONVO key.
+ONVO_SECRET_PREFIXES = ("onvo_test_secret_key_", "onvo_live_secret_key_")
+ONVO_PUBLISHABLE_PREFIXES = ("onvo_test_publishable_key_", "onvo_live_publishable_key_")
 CURRENCY = "USD"
 HTTP_TIMEOUT_SECONDS = 15.0
 
@@ -94,6 +113,11 @@ class BillingConfig:
     stripe_price_id_max: str = ""
     paypal_plan_id_max: str = ""
     price_usd_max: float = 0.0
+    onvo_secret_key: str = ""
+    onvo_publishable_key: str = ""
+    onvo_webhook_secret: str = ""
+    onvo_price_id_full: str = ""
+    onvo_price_id_max: str = ""
 
     def value(self, field: str) -> str:
         return str(getattr(self, field) or "").strip()
@@ -111,6 +135,16 @@ class BillingConfig:
             raw = self.value(field)
             if not raw or (field == "paypal_mode" and raw.lower() not in PAYPAL_MODES):
                 out.append(registry[field].env)
+            elif field == "onvo_secret_key" and not raw.startswith(ONVO_SECRET_PREFIXES):
+                out.append(registry[field].env)
+            elif (field == "onvo_publishable_key"
+                  and not raw.startswith(ONVO_PUBLISHABLE_PREFIXES)):
+                out.append(registry[field].env)
+        if provider == ONVO and not out and self.onvo_mode_mismatch:
+            # A test secret with a live publishable key (or the reverse) makes
+            # a subscription the widget cannot pay: both keys are named.
+            out.extend([registry["onvo_secret_key"].env,
+                        registry["onvo_publishable_key"].env])
         if not self.price_ok:
             out.append(registry["billing_price_usd_full"].env)
         return out
@@ -174,6 +208,23 @@ class BillingConfig:
         return PRO
 
     @property
+    def onvo_mode(self) -> str:
+        """'test' or 'live', from the secret key's prefix ('' when unknown)."""
+        key = self.value("onvo_secret_key")
+        if key.startswith("onvo_test_"):
+            return "test"
+        if key.startswith("onvo_live_"):
+            return "live"
+        return ""
+
+    @property
+    def onvo_mode_mismatch(self) -> bool:
+        secret, public = self.value("onvo_secret_key"), self.value("onvo_publishable_key")
+        if not secret or not public:
+            return False
+        return secret.startswith("onvo_test_") != public.startswith("onvo_test_")
+
+    @property
     def paypal_api_base(self) -> str:
         return PAYPAL_API_BASE.get(self.value("paypal_mode").lower(), PAYPAL_API_BASE["sandbox"])
 
@@ -205,4 +256,9 @@ def load(cfg: Optional[object] = None) -> BillingConfig:
         stripe_price_id_max=getattr(cfg, "stripe_price_id_max", "") or "",
         paypal_plan_id_max=getattr(cfg, "paypal_plan_id_max", "") or "",
         price_usd_max=_price("billing_price_usd_max"),
+        onvo_secret_key=getattr(cfg, "onvo_secret_key", "") or "",
+        onvo_publishable_key=getattr(cfg, "onvo_publishable_key", "") or "",
+        onvo_webhook_secret=getattr(cfg, "onvo_webhook_secret", "") or "",
+        onvo_price_id_full=getattr(cfg, "onvo_price_id_full", "") or "",
+        onvo_price_id_max=getattr(cfg, "onvo_price_id_max", "") or "",
     )

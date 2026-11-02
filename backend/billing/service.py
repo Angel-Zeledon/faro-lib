@@ -169,18 +169,64 @@ def link_customer(tenant_id: str, provider: str, customer_id: str, conn=None) ->
 
 
 def record_pending_subscription(tenant_id: str, provider: str, subscription_id: str,
-                                plan_id: str = "") -> None:
-    """A PayPal subscription created and awaiting approval. Pending grants
-    nothing and revokes nothing; it only lets the webhook find the tenant.
-    `plan_id` is the provider plan it was opened on ('full' when unknown,
-    which reads as Pro)."""
+                                plan_id: str = "", status: str = "approval_pending") -> None:
+    """A subscription created and not paid yet: PayPal's awaiting approval,
+    ONVO's `incomplete` awaiting the payment frame. Pending grants nothing and
+    revokes nothing; it only lets a later event find the tenant. `plan_id` is
+    the provider price / plan it was opened on ('full' when unknown, which
+    reads as Pro)."""
+    from backend.billing.entitlement import PENDING_STATUSES
+    if status not in PENDING_STATUSES:
+        raise ValueError(f"not a pending status: {status}")
     execute(
         """INSERT INTO billing_subscriptions
                (id, tenant_id, provider, provider_subscription_id, status, plan)
-           VALUES (%s, %s, %s, %s, 'approval_pending', %s)
+           VALUES (%s, %s, %s, %s, %s, %s)
            ON CONFLICT (provider, provider_subscription_id) DO NOTHING""",
-        (generate_id("bsub"), tenant_id, provider, subscription_id, plan_id or "full"),
+        (generate_id("bsub"), tenant_id, provider, subscription_id, status,
+         plan_id or "full"),
     )
+
+
+def recent_pending_subscription(tenant_id: str, provider: str, plan_id: str,
+                                max_age_minutes: int = 30) -> Optional[str]:
+    """The newest still-pending subscription this tenant opened at `provider`
+    in the last `max_age_minutes`, so a second click pays the same one
+    instead of piling up unpaid subscriptions at the provider. Only one
+    opened on the same price: a click on Max never pays a pending Pro."""
+    row = query_one(
+        """SELECT provider_subscription_id FROM billing_subscriptions
+            WHERE tenant_id = %s AND provider = %s AND plan = %s
+              AND status IN ('incomplete', 'approval_pending')
+              AND created_at > NOW() - make_interval(mins => %s)
+            ORDER BY created_at DESC LIMIT 1""",
+        (tenant_id, provider, plan_id, int(max_age_minutes)),
+    )
+    return row["provider_subscription_id"] if row else None
+
+
+def subscriptions_to_refresh(provider: str, pending_max_age_hours: int = 48) -> list[dict]:
+    """Subscriptions whose state at `provider` can still change: every one not
+    in a final state, plus pending ones young enough that somebody may still
+    be paying them. Used by the sweep for providers whose webhooks we do not
+    rely on (ONVO)."""
+    return query(
+        """SELECT tenant_id, provider_subscription_id FROM billing_subscriptions
+            WHERE provider = %s
+              AND (status IN ('active', 'trialing', 'past_due', 'unpaid')
+                   OR (status IN ('incomplete', 'approval_pending')
+                       AND created_at > NOW() - make_interval(hours => %s)))
+            ORDER BY updated_at""",
+        (provider, int(pending_max_age_hours)),
+    )
+
+
+def has_subscription(tenant_id: str, provider: str, subscription_id: str) -> bool:
+    return query_one(
+        "SELECT 1 AS hit FROM billing_subscriptions "
+        "WHERE tenant_id = %s AND provider = %s AND provider_subscription_id = %s",
+        (tenant_id, provider, subscription_id),
+    ) is not None
 
 
 # ── Webhook application ──────────────────────────────────────────────────────

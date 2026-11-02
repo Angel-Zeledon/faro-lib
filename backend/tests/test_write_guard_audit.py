@@ -47,6 +47,8 @@ PUBLIC = {
     "DELETE /api/v1/scim/v2/Groups/{group_id}": "authenticated by the per-tenant SCIM bearer token, never a user JWT",
     "POST /api/v1/billing/stripe/webhook": "authenticated by the provider's signature (HMAC) over the raw body",
     "POST /api/v1/billing/paypal/webhook": "authenticated by PayPal's verify-webhook-signature call",
+    "POST /api/v1/billing/onvo/webhook": "authenticated by ONVO's X-Webhook-Secret; the state applied is read "
+                                         "back from ONVO's API with the secret key",
     "POST /api/v1/auth/login": "you cannot be authorised before you log in",
     "POST /api/v1/auth/mfa/verify": "second step of a password login, before any session exists: the single-use "
                                     "challenge token minted by /auth/login is the credential (attempt-counted, "

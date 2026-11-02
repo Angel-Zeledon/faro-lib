@@ -104,7 +104,8 @@ class TestEveryMutatingRouteIsDeclared:
         open_writes = sorted(r["prefix"] for r in perms._DATA["rules"]
                              if r["class"] == "write" and r["permission"] == "open")
         assert open_writes == sorted([
-            "/auth", "/scim", "/billing/stripe", "/billing/paypal", "/inbound/email",
+            "/auth", "/scim", "/billing/stripe", "/billing/paypal", "/billing/onvo/webhook",
+            "/inbound/email",
             "/whatsapp", "/supplier-portal", "/trial", "/feedback", "/me", "/users/me",
             "/alerts", "/messages", "/entitlements", "/mcp",
             # No person behind these: a signed token in the URL, or the HMAC

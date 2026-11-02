@@ -315,6 +315,11 @@ class Settings(BaseSettings):
     paypal_webhook_id: str = ""
     paypal_plan_id_full: str = ""
     paypal_mode: str = "sandbox"
+    onvo_secret_key: str = ""
+    onvo_publishable_key: str = ""
+    onvo_webhook_secret: str = ""
+    onvo_price_id_full: str = ""
+    onvo_price_id_max: str = ""
     billing_price_usd_full: float = 59.0
     # The Max plan (2026-10-31). Optional: with these empty only Pro is sold
     # online, exactly as before. `*_full` above are Pro's (the old name).

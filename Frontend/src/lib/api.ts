@@ -2878,9 +2878,11 @@ export const getEntitlements = () =>
   request<Entitlements>('GET', '/entitlements')
 
 // ── Buying Pro or Max online (backend/api/v1/billing.py) ─────────────────────
-// Hosted pages only: `startCheckout` answers a Stripe / PayPal URL the browser
-// is sent to. No card data ever passes through this app.
-export type BillingProvider = 'stripe' | 'paypal'
+// `startCheckout` answers a Stripe / PayPal URL the browser is sent to, or —
+// for ONVO, which has no hosted subscription page — the ids ONVO's own payment
+// iframe needs (components/billing/OnvoPayDialog.tsx). No card data ever
+// passes through this app's code.
+export type BillingProvider = 'stripe' | 'paypal' | 'onvo'
 /** The plans sold online. Corporate is quoted, never bought here. */
 export type BillingPlan = 'pro' | 'max'
 
@@ -2926,8 +2928,41 @@ export interface BillingStatus {
 export const getBillingStatus = (opts: RequestOpts = {}) =>
   request<BillingStatus>('GET', '/billing/status', undefined, opts)
 
+/** What ONVO's payment frame needs. The publishable key is public by design. */
+export interface OnvoCheckout {
+  public_key: string
+  subscription_id: string
+  customer_id: string
+  sdk_url: string
+  mode: 'test' | 'live' | ''
+  /** Set by the caller from the checkout answer: which plan is being paid. */
+  plan?: BillingPlan
+}
+
+export interface CheckoutStart {
+  provider: BillingProvider
+  plan: BillingPlan
+  /** Stripe / PayPal: the hosted page. ONVO: null (see `onvo`). */
+  url: string | null
+  onvo?: OnvoCheckout
+}
+
 export const startCheckout = (provider: BillingProvider, plan: BillingPlan = 'pro') =>
-  request<{ provider: BillingProvider; plan: BillingPlan; url: string }>('POST', '/billing/checkout', { provider, plan })
+  request<CheckoutStart>('POST', '/billing/checkout', { provider, plan })
+
+/** Back from ONVO's payment frame: the backend reads the subscription from
+ *  ONVO and applies what ONVO says. Answers the fresh billing status. */
+export const confirmOnvoPayment = (subscriptionId: string) =>
+  request<BillingStatus & { outcome: string }>(
+    'POST', '/billing/onvo/confirm', { subscription_id: subscriptionId }, { silent: true },
+  )
+
+/** ONVO has no portal: schedule (true) or undo (false) the end of the
+ *  subscription at the end of the paid period. */
+export const setOnvoCancelAtPeriodEnd = (cancel: boolean) =>
+  request<BillingStatus & { outcome: string }>(
+    'POST', '/billing/onvo/cancel', { cancel_at_period_end: cancel },
+  )
 
 export const openBillingPortal = (provider?: BillingProvider) =>
   request<{ provider: BillingProvider; url: string }>(

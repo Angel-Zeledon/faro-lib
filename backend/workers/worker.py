@@ -591,6 +591,13 @@ def _billing_sweep_loop() -> None:
     log.info("Billing sweep loop started")
     while True:
         try:
+            # ONVO first: its renewals and failures are read from ONVO's API
+            # here (its webhooks are only a faster hint), then the rule runs.
+            from backend.billing import providers as billing_providers
+            from backend.billing.webhooks import refresh_onvo_all
+            refreshed = refresh_onvo_all(billing_providers.load())
+            if refreshed:
+                log.info("Billing sweep: %d ONVO subscription(s) updated", refreshed)
             from backend.billing.service import reconcile_all
             changed = reconcile_all()
             if changed:
