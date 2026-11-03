@@ -251,7 +251,12 @@ export function SkuList({
               const style = row.signal ? SIGNAL_STYLES[row.signal] : undefined
               const subtitle = sort === 'accuracy' && row.accuracy != null
                 ? t('skus.list_accuracy', { pct: row.accuracy })
-                : row.name && row.name !== sku ? row.name : style ? t(style.labelKey) : ''
+                : row.name && row.name !== sku ? row.name
+                // Every product in this list HAS a forecast, so its SIN_DATOS can only
+                // mean its stock is missing. "Sin datos" read as "no sales data" for a
+                // product that had just been forecast (2026-11-03).
+                : row.signal === 'SIN_DATOS' ? t('skus.list_needs_stock')
+                : style ? t(style.labelKey) : ''
               return (
                 <div
                   key={sku}

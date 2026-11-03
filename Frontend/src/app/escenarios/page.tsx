@@ -7,14 +7,16 @@
  * every number comes from `/sessions/{id}/scenarios/preview|run`, which reuses
  * the same semáforo the rest of the app shows.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { FlaskConical, Plus, Play, Save, Trash2, X, ChevronLeft } from 'lucide-react'
 import {
-  createScenario, deleteScenario, listScenarios, previewScenario, runScenario,
+  createScenario, deleteScenario, getInventoryStatus, listScenarios, previewScenario, runScenario,
 } from '@/lib/api'
 import { formatMoney } from '@/lib/currency'
 import type {
   Scenario, ScenarioChangeRow, ScenarioRule, ScenarioRuleType, ScenarioRunResult, InventorySignal,
+  InventoryStatusItem,
 } from '@/lib/types'
 import { useAutoSession } from '@/hooks/useAutoSession'
 import Card from '@/components/ui/Card'
@@ -30,6 +32,8 @@ import {
   BottomSheet, MobileCard, MobileList, MobileSection, StickyActionBar, signalTone,
 } from '@/components/mobile'
 import { SIGNAL_STYLES } from '@/components/ui/SignalBadge'
+import ScreenExplainer from '@/components/ui/ScreenExplainer'
+import ScopePicker, { type ScopeOption } from '@/components/ui/ScopePicker'
 
 const C = {
   surface: 'var(--surface)', border: 'var(--border)',
@@ -87,6 +91,72 @@ const deltaColor = (n: number) =>
 const btnStyle: React.CSSProperties = {
   all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
   gap: 7, padding: '8px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
+}
+
+// ── Scope options ────────────────────────────────────────────────────────────
+//
+// What a rule can target, read from the session's own inventory status: the
+// products the forecast covers, and the categories / suppliers on the stock
+// rows (the backend matches those two against stock rows, so that is the only
+// list that can match). Owner's request, 2026-11-03: the product used to be
+// typed by hand, and a code typed slightly wrong silently reached nothing.
+
+type ScopeKind = 'sku' | 'category' | 'supplier'
+interface ScopeLists { status: 'loading' | 'ready' | 'failed'; sku: ScopeOption[]; category: ScopeOption[]; supplier: ScopeOption[] }
+const EMPTY_SCOPES: ScopeLists = { status: 'loading', sku: [], category: [], supplier: [] }
+const ScopeContext = createContext<ScopeLists>(EMPTY_SCOPES)
+
+function buildScopeLists(items: InventoryStatusItem[], t: (k: string) => string): ScopeLists {
+  const skus = new Map<string, ScopeOption>()
+  const cats = new Set<string>()
+  const sups = new Set<string>()
+  for (const it of items) {
+    if (it.has_forecast && !skus.has(it.sku)) {
+      const name = it.display_name?.trim()
+      const hint = [name ? it.sku : '', it.has_stock ? '' : t('skus.list_needs_stock')].filter(Boolean).join(' · ')
+      skus.set(it.sku, { value: it.sku, label: name || it.sku, hint: hint || undefined })
+    }
+    if (it.has_stock) {
+      if (it.category?.trim()) cats.add(it.category.trim())
+      if (it.supplier?.trim()) sups.add(it.supplier.trim())
+    }
+  }
+  const byLabel = (a: ScopeOption, b: ScopeOption) => a.label.localeCompare(b.label)
+  const plain = (set: Set<string>) => Array.from(set).map(v => ({ value: v, label: v })).sort(byLabel)
+  return { status: 'ready', sku: Array.from(skus.values()).sort(byLabel), category: plain(cats), supplier: plain(sups) }
+}
+
+function ScopeField({ kind, value, onChange, touch, id }: {
+  kind: ScopeKind
+  value: string
+  onChange: (v: string) => void
+  touch?: boolean
+  id?: string
+}) {
+  const { t } = useLanguage()
+  const lists = useContext(ScopeContext)
+  const allLabel = t(`scenarios.scope_all_${kind}`)
+  // Without the list (the status call failed) the field falls back to typing:
+  // the backend refuses, by name, a value that reaches nothing.
+  if (lists.status === 'failed') {
+    return (
+      <Input id={id} value={value} placeholder={allLabel} onChange={e => onChange(e.target.value)}
+        size={touch ? undefined : 'sm'} tone="bg" style={touch ? TOUCH_FIELD : undefined} />
+    )
+  }
+  const options = lists[kind]
+  return (
+    <ScopePicker
+      value={value}
+      onChange={onChange}
+      options={options}
+      allLabel={allLabel}
+      placeholder={lists.status === 'loading' ? t('common.loading') : allLabel}
+      ariaLabel={t(`scenarios.field_${kind}`)}
+      noMatchLabel={options.length ? t('scenarios.picker_no_match') : t(`scenarios.picker_none_${kind}`)}
+      moreLabel={n => t('scenarios.picker_more', { n })}
+    />
+  )
 }
 
 // ── Rule editor ──────────────────────────────────────────────────────────────
@@ -148,22 +218,16 @@ function RuleEditor({ rule, onChange, onRemove, tourAnchor }: {
             </div>
             <div>
               <FieldLabel variant="eyebrow">{t('scenarios.field_sku')}</FieldLabel>
-              <Input
-                value={rule.sku ?? ''} placeholder={t('scenarios.scope_all')}
-                onChange={e => set({ sku: e.target.value, category: '' })}
-                size="sm" tone="bg"
-              />
+              <ScopeField kind="sku" value={rule.sku ?? ''}
+                onChange={v => set({ sku: v, category: '' })} />
             </div>
             {/* The scope/date anchors sit on the SECOND field of each pair, so the
                 tour card — which opens below the highlight — never hides the
                 other half of the pair the step is talking about. */}
             <div data-tour={tourAnchor ? 'sc.scope' : undefined}>
               <FieldLabel variant="eyebrow">{t('scenarios.field_category')}</FieldLabel>
-              <Input
-                value={rule.category ?? ''} placeholder={t('scenarios.scope_all')}
-                onChange={e => set({ category: e.target.value, sku: '' })}
-                size="sm" tone="bg"
-              />
+              <ScopeField kind="category" value={rule.category ?? ''}
+                onChange={v => set({ category: v, sku: '' })} />
             </div>
             <div>
               <FieldLabel variant="eyebrow">{t('scenarios.field_date_from')}</FieldLabel>
@@ -197,11 +261,8 @@ function RuleEditor({ rule, onChange, onRemove, tourAnchor }: {
             </div>
             <div>
               <FieldLabel variant="eyebrow">{t('scenarios.field_supplier')}</FieldLabel>
-              <Input
-                value={rule.supplier ?? ''} placeholder={t('scenarios.scope_all')}
-                onChange={e => set({ supplier: e.target.value })}
-                size="sm" tone="bg"
-              />
+              <ScopeField kind="supplier" value={rule.supplier ?? ''}
+                onChange={v => set({ supplier: v })} />
             </div>
           </>
         )}
@@ -380,7 +441,8 @@ function Reading({ result }: { result: ScenarioRunResult }) {
     lines.length = 0
     lines.push(t('scenarios.reading_no_stock'))
   } else if (!lines.length) {
-    lines.push(t('scenarios.reading_none'))
+    // A change that only reached stock-less products is not "nothing changes".
+    lines.push(t((result.without_stock_count ?? 0) > 0 ? 'scenarios.reading_only_without_stock' : 'scenarios.reading_none'))
   }
 
   return (
@@ -441,6 +503,38 @@ function MetricTile({ label, unit, base, scenario, money }: {
   )
 }
 
+/** Products the scenario changed whose stock is not loaded: their forecast
+ *  moved, but with no stock the semáforo cannot say what to order, so they are
+ *  in none of the figures. Without this a ×3 on a product read "nothing
+ *  changes" when the product simply had no stock row. */
+function WithoutStockNotice({ result }: { result: ScenarioRunResult }) {
+  const { t } = useLanguage()
+  const total = result.without_stock_count ?? 0
+  const rows = result.without_stock ?? []
+  if (!total) return null
+  const names = rows.map(r => r.display_name || r.sku)
+  return (
+    <div role="status" style={{
+      borderLeft: '3px solid var(--signal-order-soon-fg)', background: 'var(--surface-2)',
+      borderRadius: 8, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 6,
+    }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>
+        {t('scenarios.without_stock_title', { n: fmtNum(total) })}
+      </div>
+      <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.55 }}>{t('scenarios.without_stock_body')}</div>
+      {names.length > 0 && (
+        <div style={{ fontSize: 12, color: C.dim, lineHeight: 1.5 }}>
+          {names.join(', ')}
+          {total > names.length && ` ${t('scenarios.without_stock_more', { n: fmtNum(total - names.length) })}`}
+        </div>
+      )}
+      <Link href="/inventario" style={{ fontSize: 12.5, fontWeight: 600, color: C.accent, alignSelf: 'flex-start' }}>
+        {t('scenarios.without_stock_cta')}
+      </Link>
+    </div>
+  )
+}
+
 function ResultPanel({ result, busy }: { result: ScenarioRunResult; busy: boolean }) {
   const { t } = useLanguage()
   const { base, scenario } = result
@@ -480,6 +574,7 @@ function ResultPanel({ result, busy }: { result: ScenarioRunResult; busy: boolea
         </div>
 
         <Reading result={result} />
+        <div style={{ marginTop: 10 }}><WithoutStockNotice result={result} /></div>
 
         <div style={{
           display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
@@ -611,6 +706,22 @@ export default function ScenariosPage() {
   }, [])
 
   useEffect(() => { reloadSaved(sessionId) }, [sessionId, reloadSaved])
+
+  const [scopeItems, setScopeItems] = useState<InventoryStatusItem[] | null | 'failed'>(null)
+  useEffect(() => {
+    if (!sessionId) { setScopeItems(null); return }
+    let alive = true
+    setScopeItems(null)
+    getInventoryStatus(sessionId, 0.95, { silent: true })
+      .then(r => { if (alive) setScopeItems(r.items) })
+      .catch(() => { if (alive) setScopeItems('failed') })
+    return () => { alive = false }
+  }, [sessionId])
+  const scopeLists = useMemo<ScopeLists>(() => (
+    scopeItems === 'failed' ? { ...EMPTY_SCOPES, status: 'failed' }
+      : scopeItems === null ? EMPTY_SCOPES
+      : buildScopeLists(scopeItems, t)
+  ), [scopeItems, t])
   // A different session means a different forecast: the old comparison would be
   // stale numbers under a new title.
   useEffect(() => { setResult(null) }, [sessionId])
@@ -701,6 +812,7 @@ export default function ScenariosPage() {
 
   if (narrow) {
     return (
+      <ScopeContext.Provider value={scopeLists}>
       <ScenariosMobile
         sessionId={sessionId}
         onSession={setSessionId}
@@ -720,11 +832,13 @@ export default function ScenariosPage() {
         onLoad={load}
         onRemove={remove}
       />
+      </ScopeContext.Provider>
     )
   }
 
   return (
-    <div className="sim-page" style={{ padding: '22px 28px', maxWidth: 1240, margin: '0 auto' }}>
+    <ScopeContext.Provider value={scopeLists}>
+    <div className="sim-page"style={{ padding: '22px 28px', maxWidth: 1240, margin: '0 auto' }}>
       {/* Header + session picker */}
       <div style={{
         display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
@@ -735,6 +849,7 @@ export default function ScenariosPage() {
           <p style={{ fontSize: 13, color: C.dim, margin: '6px 0 0', maxWidth: 640, lineHeight: 1.55 }}>
             {t('scenarios.subtitle')}
           </p>
+            <ScreenExplainer screen="scenarios" />
         </div>
         <div data-tour="sc.session" className="sim-session">
           <FieldLabel variant="eyebrow" htmlFor="scenario-session">{t('scenarios.session_label')}</FieldLabel>
@@ -902,6 +1017,7 @@ export default function ScenariosPage() {
         </div>
       </div>
     </div>
+    </ScopeContext.Provider>
   )
 }
 
@@ -964,12 +1080,12 @@ function RuleFieldsMobile({ rule, onChange }: { rule: ScenarioRule; onChange: (r
               tone="bg" style={TOUCH_FIELD} />
           ))}
           {field('m-sku', t('scenarios.field_sku'), (
-            <Input id="m-sku" value={rule.sku ?? ''} placeholder={t('scenarios.scope_all')}
-              onChange={e => set({ sku: e.target.value, category: '' })} tone="bg" style={TOUCH_FIELD} />
+            <ScopeField id="m-sku" kind="sku" touch value={rule.sku ?? ''}
+              onChange={v => set({ sku: v, category: '' })} />
           ))}
           {field('m-cat', t('scenarios.field_category'), (
-            <Input id="m-cat" value={rule.category ?? ''} placeholder={t('scenarios.scope_all')}
-              onChange={e => set({ category: e.target.value, sku: '' })} tone="bg" style={TOUCH_FIELD} />
+            <ScopeField id="m-cat" kind="category" touch value={rule.category ?? ''}
+              onChange={v => set({ category: v, sku: '' })} />
           ))}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             {field('m-from', t('scenarios.field_date_from'), (
@@ -992,8 +1108,8 @@ function RuleFieldsMobile({ rule, onChange }: { rule: ScenarioRule; onChange: (r
               tone="bg" style={TOUCH_FIELD} />
           ))}
           {field('m-sup', t('scenarios.field_supplier'), (
-            <Input id="m-sup" value={rule.supplier ?? ''} placeholder={t('scenarios.scope_all')}
-              onChange={e => set({ supplier: e.target.value })} tone="bg" style={TOUCH_FIELD} />
+            <ScopeField id="m-sup" kind="supplier" touch value={rule.supplier ?? ''}
+              onChange={v => set({ supplier: v })} />
           ))}
         </>
       )}
@@ -1089,6 +1205,7 @@ function ScenariosMobile({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
       <div>
         <p style={{ fontSize: 13.5, color: C.dim, margin: 0, lineHeight: 1.5 }}>{t('scenarios.subtitle')}</p>
+        <ScreenExplainer screen="scenarios" />
       </div>
 
       <div data-tour="sc.session" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1137,6 +1254,7 @@ function ScenariosMobile({
         ) : (
           <>
             <Reading result={result} />
+            <WithoutStockNotice result={result} />
 
             <MobileSection
               title={t('scenarios.compare_title')}

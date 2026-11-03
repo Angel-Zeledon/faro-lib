@@ -5,7 +5,6 @@ import type {
 } from '@/lib/types'
 import SignalBadge, { signalColor } from '@/components/ui/SignalBadge'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { modelLabel } from '@/lib/modelLabel'
 import { coverageUnitShort } from '@/lib/period'
 import { formatMoney } from '@/lib/currency'
 import { ACTION_SIGNAL, pct, fmtK } from './shared'
@@ -98,7 +97,8 @@ export function InventoryPanel({ inv, live, coverageUnit, policy, risk }: {
           a buyer ends up distrusting a number that was the more honest one. */}
       {risk && (
         <div style={{ fontSize: 11, color: 'var(--dim)', lineHeight: 1.55 }}>
-          {t('skus.risk_measured_caption', { model: modelLabel(t, risk.model) })}
+          {/* No model name (owner, 2026-11-03): "Modelo 2" means nothing to a buyer. */}
+          {t('skus.risk_measured_caption')}
         </div>
       )}
 

@@ -178,27 +178,38 @@ export function StatsStrip({ data, quality, showTechnical }: {
   // What a buyer acts on: what it usually sells, the range it moves in, and
   // whether to trust the curve — always on screen.
   const primaryItems = [
-    { label: t('skus.stat_avg_sales'), value: fmtK(stats?.mean) },
-    { label: t('skus.stat_likely_range'), value: likelyRange },
-    { label: t('skus.stat_reliability'), value: reliability?.label ?? '—', color: reliability?.color },
+    { label: t('skus.stat_avg_sales'), value: fmtK(stats?.mean), help: t('skus.stat_avg_sales_help') },
+    { label: t('skus.stat_likely_range'), value: likelyRange, help: t('skus.stat_likely_range_help') },
+    { label: t('skus.stat_reliability'), value: reliability?.label ?? '—', color: reliability?.color, help: t('skus.stat_reliability_help') },
   ]
 
   // An analyst's instrument panel — behind the technical-detail toggle.
   const technicalItems = [
-    { label: t('skus.stat_variability'), value: fmtK(stats?.std) },
-    { label: t('skus.stat_historical_points'), value: historical.length.toString() },
-    { label: t('skus.stat_forecast_steps'), value: forecast.length.toString() },
+    { label: t('skus.stat_variability'), value: fmtK(stats?.std), help: t('skus.stat_variability_help') },
+    { label: t('skus.stat_historical_points'), value: historical.length.toString(), help: t('skus.stat_historical_points_help') },
+    { label: t('skus.stat_forecast_steps'), value: forecast.length.toString(), help: t('skus.stat_forecast_steps_help') },
     // NOT "best WAPE", which is what this tile claimed while showing the WAPE
     // of the CHAMPION — chosen by asymmetric cost, not by WAPE. On a real
     // session it read "Mejor WAPE 24.6%" directly above a table whose own rows
     // showed 17.9% and 21.5%, so the screen contradicted itself in one glance.
     // The value is the right one to show — it is the error of the forecast the
     // orders come from — so the fix is the label, not the number.
-    { label: t('skus.stat_champion_wape'), value: bestMetric?.wape != null ? pct(bestMetric.wape) : '—' },
-    { label: t('skus.stat_best_model'), value: modelLabel(t, bestMetric?.model) },
+    { label: t('skus.stat_champion_wape'), value: bestMetric?.wape != null ? pct(bestMetric.wape) : '—', help: t('skus.stat_champion_wape_help') },
+    // Which model won is not shown (owner, 2026-11-03): "Modelo 2" means
+    // nothing to a buyer; the model comparison stays in the technical table.
   ]
 
-  const row = (items: { label: string; value: string; color?: string }[]) => (
+  // Collapsed until asked for (owner, 2026-11-03), remembered per browser;
+  // open, every number says what it is in plain words.
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem('stockai.sku_stats_open') === '1' } catch { return false }
+  })
+  const toggle = () => setOpen(v => {
+    try { localStorage.setItem('stockai.sku_stats_open', v ? '0' : '1') } catch { /* storage blocked */ }
+    return !v
+  })
+
+  const row = (items: { label: string; value: string; color?: string; help?: string }[]) => (
     <div style={{
       display: 'flex', gap: 0,
       borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)',
@@ -214,7 +225,8 @@ export function StatsStrip({ data, quality, showTechnical }: {
           ...(narrow ? { minWidth: 0, boxSizing: 'border-box' as const, overflowWrap: 'anywhere' as const } : {}),
         }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: item.color ?? 'var(--fg)', lineHeight: 1.2 }}>{item.value}</div>
-          <div style={{ fontSize: 10, color: 'var(--dim)', marginTop: 1 }}>{item.label}</div>
+          <div style={{ fontSize: 10.5, color: 'var(--text)', fontWeight: 600, marginTop: 2 }}>{item.label}</div>
+          {item.help && <div style={{ fontSize: 10.5, color: 'var(--dim)', marginTop: 3, lineHeight: 1.4, textAlign: 'left' }}>{item.help}</div>}
         </div>
       ))}
     </div>
@@ -222,8 +234,16 @@ export function StatsStrip({ data, quality, showTechnical }: {
 
   return (
     <>
-      {row(primaryItems)}
-      {showTechnical && row(technicalItems)}
+      <button type="button" onClick={toggle} aria-expanded={open} className="confirm-btn" style={{
+        all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+        padding: '7px 12px', fontSize: 12, fontWeight: 600, color: 'var(--dim)',
+        borderTop: '1px solid var(--border)', width: '100%', boxSizing: 'border-box',
+      }}>
+        <ChevronDown size={13} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
+        {open ? t('skus.stats_hide') : t('skus.stats_show')}
+      </button>
+      {open && row(primaryItems)}
+      {open && showTechnical && row(technicalItems)}
     </>
   )
 }
@@ -1367,7 +1387,6 @@ export function ChartPanel({ sessionId, sku, isDark, tourAnchor, quality, showTe
             <span>{t('skus.footer_freq')}: <strong>{data.original_freq}</strong></span>
             <span>{t('skus.footer_view')}: <strong>{data.applied_granularity}</strong></span>
             <span>{data.historical.length} {t('skus.footer_historical')} · {data.forecast.length} {t('skus.footer_forecast')}</span>
-            {data.model && <span>{t('skus.footer_model')}: <strong>{modelLabel(t, data.model)}</strong></span>}
           </>
         )}
         {gaps.length > 0 && (

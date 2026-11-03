@@ -249,12 +249,28 @@ def _build_demand_rules(rules: list[dict], forecasts: dict, stock_rows: list[dic
         label = rule.get("label") or rule["type"]
         date_from, date_to = rule.get("date_from"), rule.get("date_to")
 
+        # A rule that reaches nothing used to change nothing in silence: the
+        # screen then said "no change" for a product that was simply not in
+        # this forecast, or for a category with no product in the inventory
+        # (2026-11-03). Say which, instead of answering zeros.
         if rule.get("sku"):
             targets = _series_keys_for(forecasts, {str(rule["sku"])})
+            if not targets:
+                raise AppError(
+                    "scenario_sku_not_in_forecast",
+                    f"Product {rule['sku']} is not in this forecast.",
+                    status_code=400, params={"sku": str(rule["sku"])},
+                )
         elif rule.get("category"):
             targets = _series_keys_for(
                 forecasts, _skus_in_category(stock_rows, str(rule["category"]))
             )
+            if not targets:
+                raise AppError(
+                    "scenario_category_empty",
+                    f"No product of category {rule['category']} is in this forecast with stock loaded.",
+                    status_code=400, params={"category": str(rule["category"])},
+                )
         else:
             targets = [None]  # every series
 
@@ -267,6 +283,22 @@ def _build_demand_rules(rules: list[dict], forecasts: dict, stock_rows: list[dic
                 label=label,
             ))
     return core_rules
+
+
+def _touched_without_stock(core_rules: list[dict], forecasts: dict, items: list[dict]) -> list[dict]:
+    """The products a demand rule reached that the semáforo could not judge
+    for lack of stock (SIN_DATOS), sorted by code."""
+    from backend.inventory.series import split_key
+
+    if not core_rules:
+        return []
+    if any(r.get("sku") is None for r in core_rules):
+        touched = {split_key(str(k))[0] for k in forecasts}
+    else:
+        touched = {split_key(str(r["sku"]))[0] for r in core_rules}
+    rows = [{"sku": i["sku"], "display_name": i.get("display_name")}
+            for i in items if i.get("signal") == "SIN_DATOS" and i["sku"] in touched]
+    return sorted(rows, key=lambda r: r["sku"])
 
 
 def _series_touched(core_rules: list[dict], forecasts: dict) -> int:
@@ -350,6 +382,16 @@ def _apply_supply_rules(
             if extra <= 0:
                 continue
             target = (rule.get("supplier") or "").strip().lower() or None
+            # A supplier no stock row names delays nothing: the comparison
+            # came back identical and read as "a 7-day delay changes nothing".
+            if target is not None and not any(
+                (r.get("supplier") or "").strip().lower() == target for r in rows
+            ):
+                raise AppError(
+                    "scenario_supplier_unknown",
+                    f"No product with stock loaded has supplier {rule.get('supplier')}.",
+                    status_code=400, params={"supplier": str(rule.get("supplier"))},
+                )
             for row in rows:
                 supplier = (row.get("supplier") or "").strip().lower()
                 if target is None or supplier == target:
@@ -510,6 +552,7 @@ def run_scenario(
 
     base_summary = _summarize(base_items)
     scenario_summary = _summarize(scenario_items)
+    without_stock = _touched_without_stock(core_rules, forecasts, scenario_items)
 
     return {
         "scenario_id": scenario_id,
@@ -520,6 +563,12 @@ def run_scenario(
         "scenario":     scenario_summary,
         "delta":        _deltas(base_summary, scenario_summary),
         "changes":      _changed_rows(base_items, scenario_items, top_changes),
+        # Products the rules reached whose stock is not loaded: their forecast
+        # DID change, but without knowing what is on hand no order can be
+        # computed, so they never show in `changes`. Listed so the screen says
+        # why instead of showing zeros.
+        "without_stock": without_stock[:top_changes],
+        "without_stock_count": len(without_stock),
         "applied": {
             "demand_rules":   sum(1 for r in clean_rules if r["type"] in DEMAND_RULE_TYPES),
             "series_adjusted": series_adjusted,

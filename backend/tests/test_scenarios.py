@@ -179,11 +179,50 @@ class TestDemandMultiplier:
         assert sorted(c["sku"] for c in data["changes"]) == ["SCN_B", "SCN_C"]
         assert next(c for c in data["changes"] if c["sku"] == "SCN_C")["scenario_daily_demand"] == 30.0
 
-    def test_unknown_category_matches_nothing(self, client, auth_headers, scenario_session):
+    def test_unknown_category_is_refused_not_answered_with_zeros(self, client, auth_headers, scenario_session):
+        # It used to "match nothing" and answer zeros, which the screen showed
+        # as "no change" (2026-11-03). A rule that reaches nothing says so.
+        resp = client.post(
+            f"/api/v1/sessions/{scenario_session['session_id']}/scenarios/preview",
+            json={"rules": [{"type": "demand_multiplier", "multiplier": 3.0, "category": "No Existe"}]},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 400, resp.text
+        assert resp.json()["error_code"] == "scenario_category_empty"
+
+    def test_a_product_not_in_the_forecast_is_refused(self, client, auth_headers, scenario_session):
+        resp = client.post(
+            f"/api/v1/sessions/{scenario_session['session_id']}/scenarios/preview",
+            json={"rules": [{"type": "demand_multiplier", "multiplier": 3.0, "sku": "scn_a"}]},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 400, resp.text
+        assert resp.json()["error_code"] == "scenario_sku_not_in_forecast"
+        assert resp.json()["error_params"]["sku"] == "scn_a"
+
+    def test_a_product_without_stock_is_named_instead_of_showing_no_change(
+        self, client, auth_headers, scenario_session,
+    ):
+        # Owner, 2026-11-03: x3 on a product "threw everything to zeros". Its
+        # stock was not loaded: the forecast changed, no order could be computed.
+        from backend.db import session_store
+        tid, sid = scenario_session["tenant_id"], scenario_session["session_id"]
+        forecasts = session_store.get_forecasts(tid, sid)
+        forecasts["SCN_NOSTOCK"] = {"lightgbm": _forecast_series()}
+        session_store.set_forecasts(tid, sid, forecasts)
+
+        data = _run(client, auth_headers, sid,
+                    [{"type": "demand_multiplier", "multiplier": 3.0, "sku": "SCN_NOSTOCK"}])
+        assert data["applied"]["series_adjusted"] == 1
+        assert data["changes"] == []
+        assert data["without_stock_count"] == 1
+        assert [r["sku"] for r in data["without_stock"]] == ["SCN_NOSTOCK"]
+
+    def test_products_with_stock_are_not_listed_as_without_stock(self, client, auth_headers, scenario_session):
         data = _run(client, auth_headers, scenario_session["session_id"],
-                    [{"type": "demand_multiplier", "multiplier": 3.0, "category": "No Existe"}])
-        assert data["applied"]["series_adjusted"] == 0
-        assert data["delta"]["total_units_to_order"] == 0.0
+                    [{"type": "demand_multiplier", "multiplier": 2.0, "sku": "SCN_A"}])
+        assert data["without_stock_count"] == 0
+        assert data["without_stock"] == []
 
 
 class TestPromoWindow:
@@ -233,11 +272,18 @@ class TestSupplierDelay:
         assert row["base_lead_time_days"] == _LEAD_TIME
         assert row["scenario_lead_time_days"] == _LEAD_TIME + 10
 
-    def test_delay_scoped_to_another_supplier_is_a_no_op(self, client, auth_headers, scenario_session):
-        data = _run(client, auth_headers, scenario_session["session_id"],
-                    [{"type": "supplier_delay", "extra_days": 30, "supplier": "Proveedor Fantasma"}])
-        assert data["delta"]["total_units_to_order"] == 0.0
-        assert data["changes"] == []
+    def test_delay_for_a_supplier_no_product_has_is_refused(self, client, auth_headers, scenario_session):
+        # It used to answer with an identical comparison, which read as "a
+        # 30-day delay changes nothing" when the name simply matched no row.
+        resp = client.post(
+            f"/api/v1/sessions/{scenario_session['session_id']}/scenarios/preview",
+            json={"rules": [{"type": "supplier_delay", "extra_days": 30, "supplier": "Proveedor Fantasma"}]},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 400, resp.text
+        body = resp.json()
+        assert body["error_code"] == "scenario_supplier_unknown", body
+        assert body["error_params"]["supplier"] == "Proveedor Fantasma"
 
     def test_delay_scoped_to_the_right_supplier_applies(self, client, auth_headers, scenario_session):
         data = _run(client, auth_headers, scenario_session["session_id"],

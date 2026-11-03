@@ -3980,6 +3980,11 @@ export interface ScenarioRunResult {
   scenario:    ScenarioTotals
   delta:       ScenarioDelta
   changes:     ScenarioChangeRow[]
+  /** Products a demand rule changed whose stock is not loaded (SIN_DATOS):
+   *  their forecast moved, but with no stock there is nothing to order, so
+   *  they never show in `changes`. The first ones, and how many in all. */
+  without_stock?:       { sku: string; display_name: string | null }[]
+  without_stock_count?: number
   applied: {
     demand_rules:    number
     series_adjusted: number

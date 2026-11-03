@@ -42,6 +42,14 @@ const NAMED_LABEL_KEYS: Record<string, string> = {
   historical_avg: 'skus.model_baseline_average',
 }
 
+// The algorithm's own name, shown next to its number (owner, 2026-11-03): when
+// something fails — "not enough data for model 6" — the number alone left the
+// user unable to say which one. Proper names, never translated.
+const MODEL_NAMES: Record<string, string> = {
+  lightgbm: 'LightGBM', xgboost: 'XGBoost', prophet: 'Prophet', arima: 'ARIMA', ets: 'ETS',
+  croston: 'Croston', sarimax: 'SARIMAX', lstm: 'LSTM', global_lgbm: 'LightGBM global', tsb: 'TSB',
+}
+
 export function modelLabel(t: Translate, id: string | null | undefined): string {
   if (!id) return '—'
   const key = id.toLowerCase()
@@ -53,5 +61,5 @@ export function modelLabel(t: Translate, id: string | null | undefined): string 
   // signal to append the id to MODEL_ORDER; minting a number on the fly would
   // be worse, because such a number could not survive the next release.
   if (idx < 0) return t('skus.model_other')
-  return t('skus.model_numbered', { n: idx + 1 })
+  return t('skus.model_numbered', { n: idx + 1, name: MODEL_NAMES[key] ?? key })
 }

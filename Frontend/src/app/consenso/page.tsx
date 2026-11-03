@@ -34,6 +34,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { usePlanning } from '@/contexts/PlanningContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { getUser } from '@/lib/auth'
+import ScreenExplainer from '@/components/ui/ScreenExplainer'
 
 const C = {
   border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)',
@@ -297,6 +298,7 @@ export default function ConsensusPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <p style={{ margin: 0, fontSize: 12.5, color: C.dim, lineHeight: 1.5 }}>{t('consensus.intro')}</p>
+      <ScreenExplainer screen="consensus" />
       <div role="note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 14px', borderRadius: 8,
         border: `1px solid ${C.border}`, background: C.card, fontSize: 12.5, color: C.text }}>
         <Info size={14} color="var(--accent)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />

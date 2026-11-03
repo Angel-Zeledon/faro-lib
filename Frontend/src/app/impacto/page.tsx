@@ -11,6 +11,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { formatMoney } from '@/lib/currency'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { BottomSheet, MobileList, MobileCard } from '@/components/mobile'
+import ScreenExplainer from '@/components/ui/ScreenExplainer'
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const C = {
@@ -516,6 +517,7 @@ export default function ROIPage() {
 
       {/* The top bar already names the screen: only the one-line purpose. */}
       <p style={{ margin: 0, fontSize: 12, color: C.dim }}>{t('roi.page_subtitle')}</p>
+      <ScreenExplainer screen="impact" />
 
       {/* Error */}
       {error && (

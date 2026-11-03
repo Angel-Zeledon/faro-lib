@@ -19,6 +19,7 @@
 // localized too.
 
 import { translations, type Lang } from '@/i18n/translations'
+import { modelLabel } from './modelLabel'
 
 export interface FieldErrorLike {
   field: string
@@ -118,10 +119,18 @@ function catalogueKeys(code: string, params: Record<string, unknown>): string[] 
     : [`errors.${code}`, `errors.${code.toLowerCase()}`]
 }
 
+// A model id in an error ("for croston") is shown the way every other screen
+// shows it: "Modelo 6 (Croston)". One numbering, lib/modelLabel.ts.
+function withModelLabels(params: Record<string, unknown>, lang: Lang): Record<string, unknown> {
+  if (typeof params.model !== 'string' || !params.model) return params
+  const t = (k: string, p?: Record<string, unknown>) => fill(lookup(k, lang) ?? k, p ?? {})
+  return { ...params, model: modelLabel(t, params.model) }
+}
+
 export function translateErrorParts(parts: ErrorParts, lang: Lang = activeLang): string {
   for (const key of catalogueKeys(parts.code, parts.params)) {
     const text = lookup(key, lang)
-    if (text) return fill(text, parts.params)
+    if (text) return fill(text, withModelLabels(parts.params, lang))
   }
   if (parts.fieldErrors.length) {
     const sentences = parts.fieldErrors.map(fe => fieldErrorSentence(fe, lang)).filter(Boolean)

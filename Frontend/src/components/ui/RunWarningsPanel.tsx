@@ -78,6 +78,13 @@ function Group({ group }: { group: RunWarningGroup }) {
   const title   = codeText(group.code, 'title', group.samples[0]?.message || group.code)
   const what    = codeText(group.code, 'what')
   const fix     = codeText(group.code, 'fix')
+  // Which models, by number AND name (owner, 2026-11-03): "a model could not be
+  // used" left the user unable to say which. Read from the samples, which are
+  // a capped subset — so the line says "in the examples", never "all".
+  const models = Array.from(new Set(group.samples
+    .map(s => (s.context as Record<string, unknown> | undefined)?.model)
+    .filter((m): m is string => typeof m === 'string' && m !== '')))
+    .map(m => modelLabel(t, m))
 
   return (
     <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 12 }}>
@@ -94,6 +101,11 @@ function Group({ group }: { group: RunWarningGroup }) {
         )}
       </div>
 
+      {models.length > 0 && (
+        <div style={{ fontSize: 12.5, color: 'var(--text)', marginTop: 5, lineHeight: 1.55 }}>
+          <strong>{t('runwarn.models_in_samples')}</strong> {models.join(', ')}
+        </div>
+      )}
       {what && (
         <div style={{ fontSize: 12.5, color: 'var(--text)', marginTop: 5, lineHeight: 1.55 }}>
           {what}
