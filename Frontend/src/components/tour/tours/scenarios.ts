@@ -4,7 +4,9 @@ export const scenariosTour: TourDefinition = {
   id: 'scenarios-v4',
   route: '/escenarios',
   name: 'name',
-  autoStart: true,
+  // Not on its own any more: the screen opens with its "what is this and how is
+  // it used" panel (ScreenExplainer), and a 14-step tour on top of it said the
+  // same twice (2026-11-03). The "?" button still starts it.
   steps: [
     { title: 'intro_title', body: 'intro_body' },
     { anchor: 'sc.session', title: 'session_title', body: 'session_body' },
