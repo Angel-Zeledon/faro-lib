@@ -9595,6 +9595,10 @@ export const translations = {
     'qs.stock_refresh_body': 'Tienes {n} filas de stock cargadas. Un archivo nuevo actualiza solo los productos que trae.',
     'qs.stock_done_title': 'Inventario cargado',
     'qs.stock_done_body': 'Listo: ahora hay {n} filas de stock. El semáforo las usará en cuanto termine el entrenamiento.',
+    'audit.action.data.inventory_cleared': 'Vació el inventario',
+    'audit.action.data.suppliers_cleared': 'Vació los proveedores',
+    'audit.action.data.cleanup_restored': 'Restauró datos vaciados',
+    'audit.target.data_cleanup': 'Limpieza de datos',
   },
   en: {
     // ── Auth screens (pre-login) — see the `es` block.
@@ -19036,6 +19040,10 @@ export const translations = {
     'qs.stock_refresh_body': 'You have {n} stock rows loaded. A new file updates only the products it carries.',
     'qs.stock_done_title': 'Inventory loaded',
     'qs.stock_done_body': 'Done: there are now {n} stock rows. The traffic light will use them as soon as training ends.',
+    'audit.action.data.inventory_cleared': 'Cleared the inventory',
+    'audit.action.data.suppliers_cleared': 'Cleared the suppliers',
+    'audit.action.data.cleanup_restored': 'Restored cleared data',
+    'audit.target.data_cleanup': 'Data cleanup',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -28188,6 +28196,10 @@ export const translations = {
     "qs.stock_refresh_body": "Você tem {n} linhas de estoque cadastradas. Um arquivo novo atualiza só os produtos que traz.",
     "qs.stock_done_title": "Estoque cadastrado",
     "qs.stock_done_body": "Pronto: agora há {n} linhas de estoque. O semáforo vai usá-las assim que o treinamento terminar.",
+    "audit.action.data.inventory_cleared": "Esvaziou o estoque",
+    "audit.action.data.suppliers_cleared": "Esvaziou os fornecedores",
+    "audit.action.data.cleanup_restored": "Restaurou dados esvaziados",
+    "audit.target.data_cleanup": "Limpeza de dados",
   },
 } as const
 
