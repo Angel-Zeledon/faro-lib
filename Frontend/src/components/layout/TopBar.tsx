@@ -20,9 +20,8 @@ import { useLanguage } from '@/contexts/LanguageContext'
 
 // Titles resolved via i18n so they follow the language toggle.
 const PAGE_TITLE_KEYS: Record<string, string> = {
-  // One title for the pair: /ventas and /archivos are two tabs of the same
-  // sidebar entry, so the bar names the section and the tabs name the tab.
-  '/archivos':      'topbar.title_data',
+  // Two screens since 2026-11-03, each named for itself.
+  '/archivos':      'data.page_title',
   '/ventas':        'topbar.title_data',
   '/asistente':     'topbar.title_analyst',
   '/configuracion': 'nav.config',

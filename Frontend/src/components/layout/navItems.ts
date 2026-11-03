@@ -87,8 +87,8 @@ export const SCREENS: Screen[] = [
   // The plan and its payment; where Stripe / PayPal send the buyer back to.
   { href: '/facturacion',           labelKey: 'nav.billing',         Icon: CreditCard,   parent: SETTINGS_HREF },
   { href: '/usuarios',              labelKey: 'nav.users',           Icon: Users,        parent: SETTINGS_HREF, adminOnly: true },
-  // "Subir mis ventas" and "mis archivos" are one errand; the two routes are
-  // tabs of each other (components/layout/DataTabs.tsx).
+  // "Mis ventas" (load and train) and "Fuentes de datos" (the files and
+  // connections) are two screens since 2026-11-03, each with its own entry.
   { href: '/ventas',                labelKey: 'nav.data',            Icon: Upload,       parent: SETTINGS_HREF },
   { href: '/archivos',              labelKey: 'data.page_title',     Icon: Database,     parent: SETTINGS_HREF },
   // Who must approve which purchase orders. A row in the hub, never in the
@@ -125,7 +125,7 @@ const PRIMARY = ['/compras', '/pedidos', '/inventario', '/proveedores', '/pronos
 /** Standalone tools that belong to no single flow (a what-if, an upload, the
  *  inbox, the activity log). The desktop sidebar lists them under the daily
  *  screens; each lights itself when open. */
-const TOOLS = ['/ventas', '/escenarios', '/mensajes', '/actividad']
+const TOOLS = ['/ventas', '/archivos', '/escenarios', '/mensajes', '/actividad']
 
 const byHref = (href: string) => SCREENS.find(s => s.href === href)!
 

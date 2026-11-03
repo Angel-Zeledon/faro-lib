@@ -72,7 +72,7 @@ export default function UploadGuide({ kind, defaultOpen = true }: { kind: Upload
   useEffect(() => {
     if (defaultOpen && window.matchMedia?.(NARROW_MEDIA_QUERY).matches) setOpen(false)
   }, [defaultOpen])
-  const [checked, setChecked] = useState<Record<string, boolean>>({})
+
   const cols = kind === 'sales' ? SALES_COLS : STOCK_COLS
   const required = cols.filter(c => c.required)
   const optional = cols.filter(c => !c.required)
@@ -169,19 +169,15 @@ export default function UploadGuide({ kind, defaultOpen = true }: { kind: Upload
             rows={exampleRows}
           />
 
-          <div style={{ margin: '14px 0 6px', fontSize: 12, fontWeight: 650, color: 'var(--text)' }}>{t('upload_guide.checklist')}</div>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+          {/* Tips, not a form: nothing here is ticked off (owner, 2026-11-03 —
+              the checkboxes read as something the app required). The importer
+              checks every one of these itself and names the row that fails. */}
+          <div style={{ margin: '14px 0 6px', fontSize: 12, fontWeight: 650, color: 'var(--text)' }}>{t('upload_guide.tips')}</div>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
             {CHECKLIST[kind].map(k => (
-              <li key={k}>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer', fontSize: 12.5, color: checked[k] ? 'var(--dim)' : 'var(--text)', lineHeight: 1.45 }}>
-                  <input
-                    type="checkbox" checked={!!checked[k]}
-                    onChange={e => setChecked(c => ({ ...c, [k]: e.target.checked }))}
-                    style={{ marginTop: 2, accentColor: 'var(--accent)' }}
-                  />
-                  <span>{t(`upload_guide.${kind}.check.${k}`)}</span>
-                  {checked[k] && <Check size={13} aria-hidden="true" style={{ color: 'var(--accent)', marginTop: 2 }} />}
-                </label>
+              <li key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.45 }}>
+                <Check size={13} aria-hidden="true" style={{ color: 'var(--accent)', marginTop: 3, flexShrink: 0 }} />
+                <span>{t(`upload_guide.${kind}.check.${k}`)}</span>
               </li>
             ))}
           </ul>

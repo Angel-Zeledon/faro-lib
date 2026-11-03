@@ -9516,6 +9516,15 @@ export const translations = {
     'hub.search_empty': 'Nada coincide con esa palabra. Prueba con otra, por ejemplo «usuarios», «stock» o «correo».',
     'hub.search_in': 'En {place}',
     'hub.search_in_menu': 'En el menú principal',
+    'qs.go_sources': 'Ver mis archivos y conexiones →',
+    'qs.stage_read': 'Leer y revisar tus ventas',
+    'qs.stage_train': 'Entrenar los modelos de pronóstico',
+    'qs.stage_plan': 'Calcular qué y cuánto pedir',
+    'qs.keep_working': 'Puedes seguir usando la app: el entrenamiento sigue en el servidor y la barra de arriba te avisa cuando termine.',
+    'upload_guide.tips': 'Para que salga bien a la primera',
+    'data.sources_intro': 'Aquí están los archivos de ventas que subiste y tus conexiones a bases de datos: revísalos, corrígelos o reemplázalos. Para entrenar un pronóstico nuevo ve a Mis ventas.',
+    'data.go_train': 'Ir a Mis ventas →',
+    'data.go_train_btn': 'Subir ventas y entrenar',
   },
   en: {
     // ── Auth screens (pre-login) — see the `es` block.
@@ -18878,6 +18887,15 @@ export const translations = {
     'hub.search_empty': 'Nothing matches that word. Try another one, for example "users", "stock" or "email".',
     'hub.search_in': 'In {place}',
     'hub.search_in_menu': 'In the main menu',
+    'qs.go_sources': 'See my files and connections →',
+    'qs.stage_read': 'Read and check your sales',
+    'qs.stage_train': 'Train the forecast models',
+    'qs.stage_plan': 'Work out what and how much to order',
+    'qs.keep_working': 'You can keep using the app: training continues on the server and the bar at the top tells you when it finishes.',
+    'upload_guide.tips': 'To get it right the first time',
+    'data.sources_intro': 'Here are the sales files you uploaded and your database connections: review, fix or replace them. To train a new forecast, go to My sales.',
+    'data.go_train': 'Go to My sales →',
+    'data.go_train_btn': 'Upload sales and train',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -27951,6 +27969,15 @@ export const translations = {
     "hub.search_empty": "Nada corresponde a essa palavra. Tente outra, por exemplo \"usuários\", \"estoque\" ou \"e-mail\".",
     "hub.search_in": "Em {place}",
     "hub.search_in_menu": "No menu principal",
+    "qs.go_sources": "Ver meus arquivos e conexões →",
+    "qs.stage_read": "Ler e revisar suas vendas",
+    "qs.stage_train": "Treinar os modelos de previsão",
+    "qs.stage_plan": "Calcular o que e quanto pedir",
+    "qs.keep_working": "Você pode continuar usando o app: o treinamento continua no servidor e a barra no topo avisa quando terminar.",
+    "upload_guide.tips": "Para dar certo de primeira",
+    "data.sources_intro": "Aqui estão os arquivos de vendas que você enviou e suas conexões com bancos de dados: revise, corrija ou substitua. Para treinar uma nova previsão, vá para Minhas vendas.",
+    "data.go_train": "Ir para Minhas vendas →",
+    "data.go_train_btn": "Enviar vendas e treinar",
   },
 } as const
 

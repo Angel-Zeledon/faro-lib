@@ -29,7 +29,6 @@ import {
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useErrorDetail } from '@/components/ui/States'
 import { useToast } from '@/contexts/ToastContext'
-import DataTabs from '@/components/layout/DataTabs'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { MobileList, MobileCard, MobileTabs, useMobileHeader } from '@/components/mobile'
 import StickyActionBar from '@/components/mobile/StickyActionBar'
@@ -2259,7 +2258,12 @@ export default function DataPage() {
   </div>
  ) : (
   <>
-  <DataTabs style={{ marginBottom: 14 }} />
+  {/* Its own screen now (owner, 2026-11-03): loading sales and training is
+      Mis ventas; this one keeps the files and connections those runs read. */}
+  <p style={{ margin: '0 0 12px', fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>
+   {t('data.sources_intro')}{' '}
+   <Link href="/ventas" style={{ color: C.green, fontWeight: 600, textDecoration: 'none' }}>{t('data.go_train')}</Link>
+  </p>
   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
    <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
    <Search size={15} aria-hidden="true" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: C.dim, pointerEvents: 'none' }} />
@@ -2315,8 +2319,20 @@ export default function DataPage() {
  <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 52px)',
  margin: '-24px', background: C.bg, color: C.text, overflow: 'hidden' }}>
 
- {/* Same nav entry as /quick-start — the two routes are tabs of each other. */}
- <DataTabs style={{ background: C.surface, padding: '0 12px', flexShrink: 0 }} />
+ {/* Its own screen now (owner, 2026-11-03): loading sales and training is
+     Mis ventas; this one keeps the files and connections those runs read. */}
+ <div style={{
+ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap',
+ padding: '12px 20px', background: C.surface, borderBottom: `1px solid ${C.border}`, flexShrink: 0,
+ }}>
+ <p style={{ margin: 0, fontSize: 13, color: C.muted, lineHeight: 1.5, maxWidth: 760 }}>{t('data.sources_intro')}</p>
+ <Link href="/ventas" style={{
+ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8,
+ background: C.green, color: '#fff', fontSize: 13, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap',
+ }}>
+ <Upload size={14} aria-hidden="true" /> {t('data.go_train_btn')}
+ </Link>
+ </div>
 
  <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
 

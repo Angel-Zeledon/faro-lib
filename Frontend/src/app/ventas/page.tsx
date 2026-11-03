@@ -17,7 +17,7 @@ import { validateSalesCsv } from '@/lib/csvCheck'
 import type { CsvIssueGroup } from '@/lib/csvCheck'
 import UploadGuide from '@/components/upload/UploadGuide'
 import GuidedReading from '@/components/upload/GuidedReading'
-import CsvIssueReport, { CsvTemplateButton } from '@/components/ui/CsvIssueReport'
+import CsvIssueReport from '@/components/ui/CsvIssueReport'
 import DataIssuesPanel from '@/components/ui/DataIssuesPanel'
 import RemediationChoices from '@/components/ui/RemediationChoices'
 import type {
@@ -26,7 +26,7 @@ import type {
 } from '@/lib/types'
 import HelpTip from '@/components/ui/HelpTip'
 import { useErrorDetail } from '@/components/ui/States'
-import DataTabs from '@/components/layout/DataTabs'
+import Link from 'next/link'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import StickyActionBar from '@/components/mobile/StickyActionBar'
 import TrainingBudgetNote from '@/components/limits/TrainingBudgetNote'
@@ -102,50 +102,6 @@ function StepBar({ step }: { step: number }) {
 }
 
 // ── CSV example ────────────────────────────────────────────────────────────────
-function CsvExample() {
- const { t } = useLanguage()
- // Header names mirror the downloadable template (lib/csvCheck.ts) — the
- // canonical aliases the backend profiler auto-detects.
- const rows = [
- { sku: 'SKU-001', date: '2026-01-01', demand: '32' },
- { sku: 'SKU-001', date: '2026-01-02', demand: '28' },
- { sku: 'SKU-002', date: '2026-01-01', demand: '15' },
- ]
- return (
- <div data-tour="qs.example" style={{ marginTop: 20, overflowX: 'auto' }}>
- <p style={{ fontSize: 12, color: 'var(--dim)', marginBottom: 8 }}>
- {t('qs.csv_example')}
- </p>
- <table style={{
- borderCollapse: 'collapse', fontSize: 12, width: '100%',
- border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden',
- }}>
- <thead>
- <tr style={{ background: 'var(--surface-2, #f8fafc)' }}>
- {['sku', 'date', 'demand'].map(h => (
- <th key={h} style={{
- padding: '6px 12px', textAlign: 'left',
- borderBottom: '1px solid var(--border)',
- color: 'var(--dim)', fontWeight: 600,
- }}>
- {h}
- </th>
- ))}
- </tr>
- </thead>
- <tbody>
- {rows.map((r, i) => (
- <tr key={i} style={{ borderBottom: i < rows.length - 1 ? '1px solid var(--border)' : 'none' }}>
- <td style={{ padding: '6px 12px', color: 'var(--text)' }}>{r.sku}</td>
- <td style={{ padding: '6px 12px', color: 'var(--text)' }}>{r.date}</td>
- <td style={{ padding: '6px 12px', color: 'var(--text)' }}>{r.demand}</td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- )
-}
 
 // ── Drop zone ──────────────────────────────────────────────────────────────────
 function DropZone({ onFile, busy }: { onFile: (f: File) => void; busy: boolean }) {
@@ -328,52 +284,55 @@ function TrainingLoader({ message, pct: realPct, multiPeriod }: { message: strin
  const { t } = useLanguage()
  // Eased toward the last REAL value from the server — never ahead of it.
  const pct = useSmoothedPercent(realPct)
+ // Three stages read off the worker's own percent (the same number the bar
+ // shows), so the list never claims a stage the server has not reached.
+ const stage = pct == null ? 0 : pct < 15 ? 0 : pct < 85 ? 1 : 2
+ const stages = ['qs.stage_read', 'qs.stage_train', 'qs.stage_plan']
  return (
- <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, paddingTop: 20 }}>
- {/* Spinner */}
- <div style={{ position: 'relative', width: 72, height: 72 }}>
- <div style={{
- position: 'absolute', inset: 0,
- border: '4px solid var(--border)',
- borderTopColor: 'var(--accent)',
- borderRadius: '50%',
- animation: 'qs-spin 0.9s linear infinite',
- }} />
- {pct != null && (
- <div style={{
- position: 'absolute', inset: 0, display: 'flex',
- alignItems: 'center', justifyContent: 'center',
- fontSize: 16, fontWeight: 700, color: 'var(--text)',
- }}>
- {pct}%
- </div>
- )}
- </div>
- <div
- key={message}
- style={{
- fontSize: 16, fontWeight: 500, color: 'var(--text)',
- textAlign: 'center', minHeight: 28,
- animation: 'qs-fade 0.5s ease-out',
- }}
- >
+ <div style={{ display: 'flex', flexDirection: 'column', gap: 18, textAlign: 'left' }}>
+ <div>
+ <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+ <span key={message} style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text)', animation: 'qs-fade 0.5s ease-out' }}>
  {message || t('qs.msg_analyzing')}
+ </span>
+ <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>
+ {pct != null ? `${pct}%` : ''}
+ </span>
  </div>
- {/* Real progress bar (driven by the worker's emitted percent) */}
- {pct != null && (
- <div style={{ width: '100%', maxWidth: 340, height: 6, borderRadius: 6, background: 'var(--border)', overflow: 'hidden' }}>
- <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', transition: 'width 0.5s ease-out' }} />
- </div>
+ <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}
+ aria-label={t('qs.learning_title')}
+ style={{ width: '100%', height: 10, borderRadius: 10, background: 'var(--border)', overflow: 'hidden' }}>
+ {pct != null ? (
+ <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', borderRadius: 10, transition: 'width 0.5s ease-out' }} />
+ ) : (
+ <div style={{ width: '30%', height: '100%', background: 'var(--accent)', borderRadius: 10, animation: 'qs-indeterminate 1.4s ease-in-out infinite' }} />
  )}
- <div style={{ fontSize: 13, color: 'var(--dim)', textAlign: 'center', maxWidth: 340 }}>
- {t('qs.may_take')}
- <br />{t('qs.dont_close')}
  </div>
- {multiPeriod && (
- <div style={{ fontSize: 12, color: 'var(--dim)', textAlign: 'center', maxWidth: 340, opacity: 0.85 }}>
- {t('qs.family_note')}
  </div>
- )}
+
+ <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+ {stages.map((key, i) => {
+ const done = i < stage, now = i === stage
+ return (
+ <li key={key} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: done || now ? 'var(--text)' : 'var(--dim)', fontWeight: now ? 700 : 500 }}>
+ <span aria-hidden="true" style={{
+ width: 22, height: 22, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+ fontSize: 11.5, fontWeight: 700,
+ background: done ? 'var(--accent)' : 'transparent', color: done ? '#fff' : now ? 'var(--accent)' : 'var(--dim)',
+ border: `2px solid ${done || now ? 'var(--accent)' : 'var(--border)'}`,
+ }}>
+ {done ? '✓' : now ? <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)', animation: 'qs-pulse 1.2s ease-in-out infinite' }} /> : i + 1}
+ </span>
+ {t(key)}
+ </li>
+ )
+ })}
+ </ol>
+
+ <div style={{ fontSize: 12.5, color: 'var(--dim)', lineHeight: 1.55, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+ {t('qs.may_take')} {t('qs.keep_working')}
+ {multiPeriod && <><br />{t('qs.family_note')}</>}
+ </div>
  </div>
  )
 }
@@ -1797,6 +1756,15 @@ function QuickStartPageContent() {
  from { opacity: 0; transform: translateY(4px); }
  to { opacity: 1; transform: translateY(0); }
  }
+ @keyframes qs-pulse {
+ 0%, 100% { opacity: 1; } 50% { opacity: 0.35; }
+ }
+ @keyframes qs-indeterminate {
+ 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); }
+ }
+ @media (prefers-reduced-motion: reduce) {
+ [style*="qs-pulse"], [style*="qs-indeterminate"] { animation: none !important; }
+ }
  `}</style>
 
  <div style={{
@@ -1809,15 +1777,16 @@ function QuickStartPageContent() {
  }}>
  <div style={{ width: '100%', maxWidth: 580 }}>
 
- {/* Same nav entry as /data — the two routes are tabs of each other. */}
- <DataTabs style={{ marginBottom: narrow ? 18 : 32 }} />
-
- {/* Header */}
- <div style={{ textAlign: 'center', marginBottom: narrow ? 20 : 32 }}>
- {/* The top bar says "Mis ventas" and the tab strip "Cargar ventas": only the promise here. */}
+ {/* Header. Loading sales and training is its own screen; the files and
+ database connections live in "Fuentes de datos" (owner, 2026-11-03:
+ two screens, not two tabs of one). */}
+ <div style={{ textAlign: 'center', marginBottom: narrow ? 20 : 28 }}>
  <p style={{ fontSize: 14, color: 'var(--dim)', margin: 0 }}>
  {t('qs.subtitle')}
  </p>
+ <Link href="/archivos" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--accent)', textDecoration: 'none' }}>
+ {t('qs.go_sources')}
+ </Link>
  </div>
 
  {/* Step bar */}
@@ -1885,7 +1854,8 @@ function QuickStartPageContent() {
  <DatasetPicker datasets={datasets} onPick={handlePickExisting} busy={busy} />
  ) : (
  <>
- <UploadGuide kind="sales" />
+ {/* The file first: it is the one thing this step asks for. What the
+ file must look like folds away below it. */}
  <DropZone onFile={handleFile} busy={busy} />
 
  {fileName && !error && (
@@ -1898,6 +1868,10 @@ function QuickStartPageContent() {
  ✓ {t('qs.file_selected')} {fileName}
  </div>
  )}
+
+ <div style={{ marginTop: 14 }}>
+ <UploadGuide kind="sales" defaultOpen={false} />
+ </div>
  </>
  )}
 
@@ -1959,13 +1933,6 @@ function QuickStartPageContent() {
  {/* Row-level findings: "fila 214: fecha inválida — se esperaba AAAA-MM-DD" */}
  <CsvIssueReport groups={csvIssues} fileName={fileName} />
 
- {/* The report embeds its own template button — don't show two */}
- {csvIssues.length === 0 && (
- <div style={{ marginTop: 14 }}>
- <CsvTemplateButton />
- </div>
- )}
-
  {/* One-click demo: see the semaphore without preparing any file */}
  <div data-tour="qs.demo" style={{
  marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--border)',
@@ -1995,8 +1962,6 @@ function QuickStartPageContent() {
  {t('qs.demo_hint')}
  </p>
  </div>
-
- <CsvExample />
  </>}
  </div>
  )}
@@ -2270,17 +2235,15 @@ function QuickStartPageContent() {
 
  {/* ── Step 3 ──────────────────────────────────────────────────────── */}
  {step === 3 && (
- <div style={{ textAlign: 'center' }}>
- <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', margin: '0 0 6px' }}>
+ <div>
+ <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', margin: '0 0 4px' }}>
  {t('qs.learning_title')}
  </h2>
- <p style={{ fontSize: 14, color: 'var(--dim)', margin: '0 0 32px', lineHeight: 1.6 }}>
- {t('qs.learning_desc')}
- <br />
+ <p style={{ fontSize: 13.5, color: 'var(--dim)', margin: '0 0 22px', lineHeight: 1.55 }}>
  {t('qs.learning_desc2')}
  </p>
  {guidedApplied && (
- <p style={{ fontSize: 12.5, color: 'var(--dim)', margin: '-20px 0 24px', lineHeight: 1.5 }}>
+ <p style={{ fontSize: 12.5, color: 'var(--dim)', margin: '-14px 0 18px', lineHeight: 1.5 }}>
  {t('guide.applied_note', { n: guidedApplied.fixes.length })}
  </p>
  )}
