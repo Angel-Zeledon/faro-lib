@@ -184,6 +184,38 @@ def run_probe(cfg: dict, *, tenant_id: Optional[str]) -> dict:
     return report.finish(**extra)
 
 
+_TLS_REQUIRED = ("require", "verify-ca", "verify-full")
+
+
+def tls_verdict(engine: str, mode: str, tls: dict) -> tuple:
+    """(status, code, params, detail) of the tls stage, from the server's own
+    view of the session (`catalog.tls_state`) and the mode we connected with.
+
+    PostgreSQL behind a connection pooler (Supabase's Supavisor, PgBouncer, RDS
+    Proxy) is the case this exists for. `pg_stat_ssl` describes the server
+    backend's connection, which behind a pooler is the POOLER's hop to the
+    database, not ours, and is often unencrypted inside the provider's network.
+    Our own link is guaranteed by the driver: in require / verify-* libpq
+    refuses to connect at all without TLS, so having connected proves it. It
+    used to report "not negotiated" and stop there, so no company on Supabase
+    could connect (found 2026-11-03 against a real Supabase pooler, where psql
+    with sslmode=require connected encrypted to the same address).
+    """
+    encrypted = tls.get("encrypted")
+    if encrypted is True:
+        return OK, None, None, {"mode": mode, "cipher": tls.get("detail")}
+    if encrypted is False and mode in _TLS_REQUIRED:
+        if engine == "postgresql":
+            return OK, None, None, {"mode": mode, "via_pooler": True}
+        return FAILED, "data_source_tls_failed", {"reason": "not_negotiated"}, None
+    if encrypted is False and mode == "prefer":
+        return WARNING, "data_source_tls_not_used", None, {"mode": mode}
+    if encrypted is False:
+        return WARNING, "data_source_tls_disabled", None, {"mode": mode}
+    return (OK if mode in _TLS_REQUIRED else SKIPPED,
+            None if mode != "disable" else "data_source_tls_disabled", None, {"mode": mode})
+
+
 def _probe_session(conn, spec, report: _Report, extra: dict, auth_started: float) -> None:
     import sqlalchemy
     engine = spec.engine
@@ -195,20 +227,8 @@ def _probe_session(conn, spec, report: _Report, extra: dict, auth_started: float
             tls = catalog.tls_state(conn, engine)
     except Exception:  # noqa: BLE001 - visibility of the TLS state is not a failure
         tls = {"encrypted": None, "detail": None}
-    mode = spec.ssl_mode
-    if tls["encrypted"] is True:
-        report.set("tls", OK, started, detail={"mode": mode, "cipher": tls["detail"]})
-    elif tls["encrypted"] is False and mode in ("require", "verify-ca", "verify-full"):
-        report.set("tls", FAILED, started, code="data_source_tls_failed",
-                   params={"reason": "not_negotiated"})
-    elif tls["encrypted"] is False and mode == "prefer":
-        report.set("tls", WARNING, started, code="data_source_tls_not_used", detail={"mode": mode})
-    elif tls["encrypted"] is False:
-        report.set("tls", WARNING, started, code="data_source_tls_disabled", detail={"mode": mode})
-    else:
-        report.set("tls", OK if mode in ("require", "verify-ca", "verify-full") else SKIPPED,
-                   started, code=None if mode != "disable" else "data_source_tls_disabled",
-                   detail={"mode": mode})
+    status, code, params, detail = tls_verdict(engine, spec.ssl_mode, tls)
+    report.set("tls", status, started, code=code, params=params, detail=detail)
     report.set("auth", OK, auth_started,
                detail={"user": spec.username, "database": spec.database})
     if report.failed():
