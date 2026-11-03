@@ -25,7 +25,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { seriesTypeLabel } from '@/lib/enumLabels'
 import {
   Package, RefreshCw,
-  GitCompare, FileSpreadsheet, Loader2,
+  GitCompare, FileSpreadsheet, Loader2, Target,
 } from 'lucide-react'
 // The screen's panels. They lived in this file until it passed 3,400 lines;
 // they moved out unchanged when the page was split into a buyer view and a
@@ -471,9 +471,16 @@ export default function SkusPage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between', paddingBottom: 16, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <ViewToggle value={view} onChange={setView} />
-          {showTechnical && (
-            <Link href="/precision" style={{ fontSize: 12, color: 'var(--accent)', textDecoration: 'none' }}>
-              {t('precision.link_from_forecasts')}
+          {/* Forecast vs reality, in both views: whether to trust a forecast is
+              the buyer's question as much as the analyst's (2026-11-03). It
+              opens on THIS run. */}
+          {sessionId && (
+            <Link href={`/precision?session=${encodeURIComponent(sessionId)}`} title={t('precision.link_hint')} style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8,
+              border: '1px solid var(--accent)', color: 'var(--accent)', fontSize: 12.5, fontWeight: 600,
+              textDecoration: 'none', background: 'var(--accent-dim, transparent)',
+            }}>
+              <Target size={14} aria-hidden="true" /> {t('precision.link_from_forecasts')}
             </Link>
           )}
         </div>

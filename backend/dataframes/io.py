@@ -320,3 +320,57 @@ def write_rows(path: str, columns: list[str], rows: list[dict],
         df.to_parquet(path, index=False)
     else:
         df.to_csv(path, index=False)
+
+
+def count_table(source: _Source, suffix: str) -> tuple[Optional[int], Optional[int]]:
+    """(data rows, columns) of a table file, cheaply, header excluded.
+
+    Every way a file enters StockAI stores these so Fuentes de datos can always
+    show them (owner, 2026-11-03: they were missing for any sales file whose
+    column step never finished, and for every old .xls). CSV is counted from
+    the bytes without parsing them (a 100 MB file takes a fraction of a
+    second); Excel reads the first sheet, the one training reads; Parquet reads
+    its footer. (None, None) when the file cannot be read: never a guess."""
+    import csv as _csv
+    import json as _json
+
+    suffix = (suffix or "").lower()
+    raw: Optional[bytes] = source if isinstance(source, bytes) else None
+    try:
+        if suffix in (".csv", ".txt", ".tsv", ""):
+            if raw is None:
+                with open(source, "rb") as fh:  # type: ignore[arg-type]
+                    raw = fh.read()
+            body = raw.lstrip(b"\xef\xbb\xbf")
+            lines = [ln for ln in body.splitlines() if ln.strip()]
+            if not lines:
+                return 0, 0
+            header = lines[0].decode("utf-8", "replace")
+            cols = len(next(_csv.reader([header], delimiter=sniff_separator(header))))
+            return max(0, len(lines) - 1), cols
+        if suffix in (".xlsx", ".xlsm"):
+            import openpyxl
+            wb = openpyxl.load_workbook(_io.BytesIO(raw) if raw is not None else source,
+                                        read_only=True, data_only=True)
+            try:
+                ws = wb.worksheets[0]
+                return max(0, (ws.max_row or 1) - 1), (ws.max_column or 0)
+            finally:
+                wb.close()
+        if suffix == ".xls":
+            df = pd.read_excel(_io.BytesIO(raw) if raw is not None else source)
+            return int(df.shape[0]), int(df.shape[1])
+        if suffix == ".parquet":
+            import pyarrow.parquet as pq
+            meta = pq.read_metadata(_io.BytesIO(raw) if raw is not None else source)
+            return int(meta.num_rows), int(meta.num_columns)
+        if suffix == ".json":
+            if raw is None:
+                with open(source, "rb") as fh:  # type: ignore[arg-type]
+                    raw = fh.read()
+            data = _json.loads(raw)
+            if isinstance(data, list):
+                return len(data), (len(data[0]) if data and isinstance(data[0], dict) else None)
+    except Exception:  # noqa: BLE001 - an unreadable file has no counts, not wrong ones
+        return None, None
+    return None, None

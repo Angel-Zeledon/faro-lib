@@ -139,6 +139,33 @@ def _read_only_rows(cfg: dict, sql: str, statement_timeout_ms: Optional[int] = N
         yield session.conn.execution_options(**options).exec_driver_sql(statement)
 
 
+# Files larger than this are not re-counted on a read (the count of such a file
+# is filled when it is uploaded or replaced).
+_BACKFILL_MAX_BYTES = 300 * 1024 * 1024
+
+
+def _fill_missing_counts(row: dict) -> dict:
+    """A file stored before rows and columns were counted on every path gets
+    them the first time it is read, once (the counts are written back)."""
+    if (row.get("source_type") or "file") != "file" or not row.get("file_path"):
+        return row
+    if row.get("row_count") is not None and row.get("column_count") is not None:
+        return row
+    path = Path(row["file_path"])
+    try:
+        if not path.exists() or path.stat().st_size > _BACKFILL_MAX_BYTES:
+            return row
+    except OSError:
+        return row
+    from backend.dataframes.io import count_table
+    rows, cols = count_table(str(path), path.suffix)
+    if rows is None:
+        return row
+    execute("UPDATE datasets SET row_count = %s, column_count = %s WHERE id = %s AND tenant_id = %s",
+            (rows, cols, row["id"], row["tenant_id"]))
+    return {**row, "row_count": rows, "column_count": cols}
+
+
 def _public(row: dict) -> dict:
     """Strip every secret before a row leaves the service.
 
@@ -147,7 +174,7 @@ def _public(row: dict) -> dict:
     CA certificate (subject, expiry, fingerprint)."""
     if not row:
         return row
-    out = dict(row)
+    out = _fill_missing_counts(dict(row))
     if out.get("sql_config"):
         cfg = dict(out["sql_config"])
         cfg["has_password"] = bool(cfg.pop("password_enc", None))
@@ -202,36 +229,8 @@ async def create_file_source(
     display_name = name or Path(file.filename or "upload").stem
 
     # Eagerly count rows so the UI shows a non-zero value immediately
-    row_count = None
-    col_count = None
-    try:
-        import io as _io
-        if suffix == ".csv":
-            row_count = max(0, content.count(b"\n") - 1)
-            import csv as _csv
-            header = content.split(b"\n", 1)[0].decode("utf-8", "replace")
-            if header.strip():
-                col_count = len(next(_csv.reader([header])))
-        elif suffix in (".xlsx", ".xls"):
-            import openpyxl
-            wb = openpyxl.load_workbook(_io.BytesIO(content), read_only=True, data_only=True)
-            row_count = sum((ws.max_row or 1) - 1 for ws in wb.worksheets)
-            col_count  = max((ws.max_column or 0) for ws in wb.worksheets) or None
-            wb.close()
-        elif suffix == ".parquet":
-            import pyarrow.parquet as pq
-            meta = pq.read_metadata(_io.BytesIO(content))
-            row_count = meta.num_rows
-            col_count = meta.num_columns
-        elif suffix == ".json":
-            import json as _json
-            data = _json.loads(content)
-            if isinstance(data, list):
-                row_count = len(data)
-                if data and isinstance(data[0], dict):
-                    col_count = len(data[0])
-    except Exception:
-        pass
+    from backend.dataframes.io import count_table
+    row_count, col_count = count_table(content, suffix)
 
     execute(
         """INSERT INTO datasets
@@ -302,36 +301,8 @@ async def replace_file_source(
     tmp_path.replace(file_path)
 
     # Eagerly count rows on replace so the UI shows a non-zero value immediately
-    row_count = None
-    col_count = None
-    try:
-        import io as _io
-        if suffix == ".csv":
-            row_count = max(0, content.count(b"\n") - 1)
-            import csv as _csv
-            header = content.split(b"\n", 1)[0].decode("utf-8", "replace")
-            if header.strip():
-                col_count = len(next(_csv.reader([header])))
-        elif suffix in (".xlsx", ".xls"):
-            import openpyxl
-            wb = openpyxl.load_workbook(_io.BytesIO(content), read_only=True, data_only=True)
-            row_count = sum((ws.max_row or 1) - 1 for ws in wb.worksheets)
-            col_count = max((ws.max_column or 0) for ws in wb.worksheets) or None
-            wb.close()
-        elif suffix == ".parquet":
-            import pyarrow.parquet as pq
-            meta = pq.read_metadata(_io.BytesIO(content))
-            row_count = meta.num_rows
-            col_count = meta.num_columns
-        elif suffix == ".json":
-            import json as _json_mod
-            data = _json_mod.loads(content)
-            if isinstance(data, list):
-                row_count = len(data)
-                if data and isinstance(data[0], dict):
-                    col_count = len(data[0])
-    except Exception:
-        pass
+    from backend.dataframes.io import count_table
+    row_count, col_count = count_table(content, suffix)
 
     execute(
         """UPDATE datasets

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Target } from 'lucide-react'
 import BiasWords from '@/components/precision/BiasWords'
 import { getForecastVsActual, getSessionLibrary, startBacktest } from '@/lib/api'
+import ScreenExplainer from '@/components/ui/ScreenExplainer'
 import type { ComparisonCandidate, ForecastVsActual, OverlapReading, RealizedPoint } from '@/lib/api'
 import { getUser } from '@/lib/auth'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
@@ -81,6 +82,24 @@ function CompareChart({ series, labels }: { series: RealizedPoint[]; labels: { f
 }
 
 const UNIT_KEY: Record<string, string> = { 'W-MON': 'weeks', MS: 'months' }
+// A sensible first hold-out per grain: a month of days, four weeks, a quarter.
+const DEFAULT_HOLDOUT: Record<string, number> = { days: 28, weeks: 4, months: 3 }
+
+/** The first held-out date and the last date the test trains on, counted the
+ *  way the back-test cuts the file (the last N periods of its own grain). */
+function holdoutSpan(lastIso: string, n: number, unitKey: string): { firstHidden: string; trainedUntil: string } | null {
+  const last = new Date(`${lastIso.slice(0, 10)}T00:00:00`)
+  if (isNaN(last.getTime()) || n < 1) return null
+  const back = (k: number) => {
+    const d = new Date(last)
+    if (unitKey === 'weeks') d.setDate(d.getDate() - 7 * k)
+    else if (unitKey === 'months') d.setMonth(d.getMonth() - k)
+    else d.setDate(d.getDate() - k)
+    return d
+  }
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return { firstHidden: iso(back(n - 1)), trainedUntil: iso(back(n)) }
+}
 
 /** One plain-language line about how a file's dates sit against the forecast. */
 function OverlapLine({ o, fmtDate }: { o: OverlapReading | null; fmtDate: (iso: string) => string }) {
@@ -128,7 +147,7 @@ function PrecisionInner() {
   const [loading, setLoading] = useState(false)
   const [sku, setSku] = useState<string | null>(null)
   const [showFiles, setShowFiles] = useState(false)
-  const [holdout, setHoldout] = useState('4')
+  const [holdout, setHoldout] = useState('')
   const [launching, setLaunching] = useState(false)
   const [launched, setLaunched] = useState<{ session_id: string; cutoff: string; holdout_periods: number } | null>(null)
 
@@ -173,10 +192,39 @@ function PrecisionInner() {
   const verdict = agg?.verdict
   const session = sessions?.find(s => s.session_id === sessionId) ?? null
   const trainingFile = data?.candidates.find(c => c.is_training_dataset) ?? null
-  const unit = t(`precision.unit_${UNIT_KEY[data?.target_freq ?? ''] ?? 'days'}`)
+  const unitKey = UNIT_KEY[data?.target_freq ?? ''] ?? 'days'
+  const unit = t(`precision.unit_${unitKey}`)
+  // The hold-out starts at a value that fits the run's grain until the person
+  // types one (4 days was a meaningless default for a monthly run).
+  const holdoutValue = holdout === '' ? String(DEFAULT_HOLDOUT[unitKey] ?? 4) : holdout
+  const span = trainingFile?.last_date ? holdoutSpan(trainingFile.last_date, parseInt(holdoutValue, 10), unitKey) : null
+
+  // Once a back-test is launched, watch for it to finish and open it here, so
+  // the person does not have to go and find it in the run list.
+  useEffect(() => {
+    if (!launched) return
+    let alive = true
+    const tick = async () => {
+      try {
+        const r = await getSessionLibrary({ status: ['COMPLETED'], archived: 'all', limit: 500, sort: 'created_at', order: 'desc' })
+        const items = r.items ?? []
+        if (!alive) return
+        if (items.some(s => s.session_id === launched.session_id)) {
+          setSessions(items)
+          setSessionId(launched.session_id)
+          setDatasetId(undefined)
+          setLaunched(null)
+          return
+        }
+      } catch { /* try again on the next tick */ }
+      if (alive) timer = setTimeout(tick, 15000)
+    }
+    let timer = setTimeout(tick, 15000)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [launched])
 
   const runBacktest = async () => {
-    const n = parseInt(holdout, 10)
+    const n = parseInt(holdoutValue, 10)
     if (!sessionId || !Number.isFinite(n) || n < 1 || launching) return
     setLaunching(true)
     try {
@@ -191,7 +239,10 @@ function PrecisionInner() {
 
   // The top bar already names the screen: only the one-line purpose here.
   const header = (
-    <p style={{ margin: 0, fontSize: 12, color: 'var(--dim)' }}>{t('precision.page_subtitle')}</p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <p style={{ margin: 0, fontSize: 12, color: 'var(--dim)' }}>{t('precision.page_subtitle')}</p>
+      <ScreenExplainer screen="precision" />
+    </div>
   )
 
   if (sessions === null) {
@@ -483,18 +534,15 @@ function PrecisionInner() {
         {launched ? (
           <div data-testid="precision-backtest-started" style={{ ...note, marginTop: 10, color: 'var(--text)' }}>
             {t('precision.backtest_started', { n: launched.holdout_periods, unit, date: fmtDate(launched.cutoff) })}
-            {' '}
-            <button onClick={() => router.push('/historial')} style={{ all: 'unset', cursor: 'pointer', color: 'var(--accent)' }}>
-              {t('precision.backtest_see_history')}
-            </button>
+            <div style={{ marginTop: 6, color: 'var(--dim)' }}>{t('precision.backtest_auto_open')}</div>
           </div>
         ) : canEdit ? (
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
             <label style={{ fontSize: 12, color: 'var(--dim)' }}>{t('precision.backtest_hold_out')}{' '}
-              <input type="number" min={1} max={90} value={holdout} onChange={e => setHoldout(e.target.value)}
+              <input type="number" min={1} max={90} value={holdoutValue} onChange={e => setHoldout(e.target.value)}
                      data-testid="precision-holdout" style={{ ...selectStyle, width: 70 }} /> {unit}
             </label>
-            <button className="btn-primary" disabled={launching || !(parseInt(holdout, 10) >= 1)} onClick={runBacktest}
+            <button className="btn-primary" disabled={launching || !(parseInt(holdoutValue, 10) >= 1)} onClick={runBacktest}
                     data-testid="precision-run-backtest"
                     style={{ ...selectStyle, background: 'var(--accent)', color: '#fff', border: 'none', cursor: launching ? 'wait' : 'pointer', fontWeight: 600 }}>
               {launching ? t('precision.backtest_starting') : t('precision.backtest_run')}
@@ -502,6 +550,13 @@ function PrecisionInner() {
           </div>
         ) : (
           <div style={{ ...note, marginTop: 8 }}>{t('precision.backtest_viewer')}</div>
+        )}
+        {!launched && canEdit && span && trainingFile?.last_date && (
+          <div data-testid="precision-holdout-span" style={{ ...note, marginTop: 8, color: 'var(--text)' }}>
+            {t('precision.backtest_span', {
+              n: holdoutValue, unit, until: fmtDate(span.trainedUntil),
+              from: fmtDate(span.firstHidden), to: fmtDate(trainingFile.last_date) })}
+          </div>
         )}
       </Card>
     </div>

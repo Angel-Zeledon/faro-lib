@@ -98,6 +98,31 @@ def _all_datasets(tenant_id: str) -> list[dict]:
     return out
 
 
+def _stored_range(tenant_id: str, d: dict, date_col: str) -> dict:
+    """A dataset's date range from its stored copy when the file is the same
+    size it was read at, else read once and stored."""
+    import os
+    from backend.db.connection import _json, execute
+    path = d.get("file_path") or ""
+    try:
+        size = os.stat(path).st_size
+    except OSError:
+        return {"error": "unreadable"}
+    saved = (d.get("date_ranges") or {}).get(date_col)
+    if isinstance(saved, dict) and saved.get("size") == size and saved.get("first_date"):
+        return {"first_date": saved["first_date"], "last_date": saved["last_date"]}
+    rng = dataset_date_range(path, date_col)
+    if "error" not in rng:
+        ranges = dict(d.get("date_ranges") or {})
+        ranges[date_col] = {**rng, "size": size}
+        try:
+            execute("UPDATE datasets SET date_ranges = %s WHERE id = %s AND tenant_id = %s",
+                    (_json(ranges), d["id"], tenant_id))
+        except Exception:  # noqa: BLE001 - storing is an optimisation, the range stands
+            log.debug("could not store the date range of %s", d["id"])
+    return rng
+
+
 def _iso(value) -> Optional[str]:
     return value.isoformat() if value is not None else None
 
@@ -113,8 +138,13 @@ def _candidates(
 
     created = session.get("created_at")
     deadline = time.monotonic() + RANGE_BUDGET_SECONDS
+    must = {session.get("dataset_id"), session.get("backtest_source_dataset_id")} - {None}
+    # The files this run is ABOUT come first and are always read: they used to
+    # sit wherever their upload date put them and, behind a few large newer
+    # files, ran out of the time budget ("trained on X, from — to —").
+    datasets = sorted(_all_datasets(tenant_id), key=lambda d: d["id"] not in must)
     out = []
-    for d in _all_datasets(tenant_id):
+    for d in datasets:
         entry = {
             "dataset_id": d["id"], "name": d["name"],
             "filename": d.get("original_filename"),
@@ -125,8 +155,8 @@ def _candidates(
             "overlap": None,
         }
         path = d.get("file_path")
-        if path and time.monotonic() < deadline:
-            rng = dataset_date_range(path, date_col)
+        if path and (d["id"] in must or time.monotonic() < deadline):
+            rng = _stored_range(tenant_id, d, date_col)
             if "error" in rng:
                 entry["range_error"] = rng["error"]
             else:

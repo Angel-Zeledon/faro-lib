@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { ChevronDown, HelpCircle } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 
-export default function ScreenExplainer({ screen }: { screen: 'impact' | 'scenarios' | 'demand_plan' | 'consensus' }) {
+export default function ScreenExplainer({ screen }: { screen: 'impact' | 'scenarios' | 'demand_plan' | 'consensus' | 'precision' }) {
   const { t } = useLanguage()
   const storeKey = `stockai.guide_closed.${screen}`
   const [open, setOpen] = useState(() => {

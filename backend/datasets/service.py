@@ -58,11 +58,17 @@ async def upload_dataset(
     with open(file_path, "wb") as f:
         f.write(content)
 
+    # Rows and columns are stored when the file lands. They used to be filled
+    # only by the column step of the wizard, so a file whose step never
+    # finished showed size and type but no rows or columns, forever.
+    from backend.dataframes.io import count_table
+    row_count, column_count = count_table(content, suffix)
+
     execute(
         """INSERT INTO datasets
            (id, tenant_id, name, original_filename, file_type, file_path,
-            size_bytes, uploaded_by, uploaded_at)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())""",
+            size_bytes, row_count, column_count, uploaded_by, uploaded_at)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())""",
         (
             dataset_id,
             tenant_id,
@@ -71,6 +77,8 @@ async def upload_dataset(
             suffix.lstrip("."),
             str(file_path),
             size_bytes,
+            row_count,
+            column_count,
             user_id,
         ),
     )
@@ -96,12 +104,14 @@ def list_datasets(tenant_id: str, skip: int = 0, limit: int = 50) -> list[dict]:
     # SQL connections are excluded on purpose: this list feeds the training
     # wizard's dataset picker, and a SQL source has no file to train on until
     # its query is materialized (which produces a normal 'file' row here).
-    return query(
+    from backend.datasources.service import _fill_missing_counts
+    rows = query(
         "SELECT * FROM datasets WHERE tenant_id = %s "
         "AND COALESCE(source_type, 'file') != 'sql' "
         "ORDER BY uploaded_at DESC LIMIT %s OFFSET %s",
         (tenant_id, limit, skip),
     )
+    return [_fill_missing_counts(r) for r in rows]
 
 
 def update_stats(tenant_id: str, dataset_id: str, row_count: int, column_count: int) -> None:

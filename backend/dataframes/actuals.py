@@ -125,7 +125,14 @@ def dataset_date_range(path: str, date_col: str) -> dict:
     if hit is not None:
         return hit
     try:
-        df = read_dataframe(path)
+        if path.lower().endswith((".csv", ".txt", ".tsv")):
+            from backend.dataframes.io import _csv_sep, read_csv_any_encoding
+            try:
+                df = read_csv_any_encoding(path, usecols=[date_col], sep=_csv_sep(path))
+            except ValueError:          # the column is not in the header
+                df = pd.DataFrame()
+        else:
+            df = read_dataframe(path)
         if date_col not in df.columns:
             out: dict = {"error": "columns_missing"}
         else:
