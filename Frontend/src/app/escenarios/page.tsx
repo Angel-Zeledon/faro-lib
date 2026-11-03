@@ -34,6 +34,7 @@ import {
 import { SIGNAL_STYLES } from '@/components/ui/SignalBadge'
 import ScreenExplainer from '@/components/ui/ScreenExplainer'
 import ScopePicker, { type ScopeOption } from '@/components/ui/ScopePicker'
+import ScenarioDemandChart from '@/components/scenarios/ScenarioDemandChart'
 
 const C = {
   surface: 'var(--surface)', border: 'var(--border)',
@@ -618,6 +619,13 @@ function ResultPanel({ result, busy }: { result: ScenarioRunResult; busy: boolea
         </details>
       </Card>
 
+      {(result.series?.length ?? 0) > 0 && (
+        <Card padding={18} style={{ opacity: busy ? 0.55 : 1, transition: 'opacity .15s' }}>
+          <h2 style={{ fontSize: 15, fontWeight: 700, color: C.text, margin: '0 0 4px' }}>{t('scenarios.series_title')}</h2>
+          <p style={{ fontSize: 12.5, color: C.dim, margin: '0 0 12px', lineHeight: 1.5 }}>{t('scenarios.series_sub')}</p>
+          <ScenarioDemandChart series={result.series ?? []} />
+        </Card>
+      )}
       <Card padding={18} data-tour="sc.changes" style={{ opacity: busy ? 0.55 : 1, transition: 'opacity .15s' }}>
         <h2 style={{ fontSize: 15, fontWeight: 700, color: C.text, margin: '0 0 8px' }}>
           {t('scenarios.changes_title')}
@@ -1279,6 +1287,11 @@ function ScenariosMobile({
               </div>
             </MobileSection>
 
+            {(result.series?.length ?? 0) > 0 && (
+              <MobileSection title={t('scenarios.series_title')} description={t('scenarios.series_sub')}>
+                <ScenarioDemandChart series={result.series ?? []} />
+              </MobileSection>
+            )}
             <MobileSection title={t('scenarios.changes_title')}>
               <div data-tour="sc.changes">
                 {result.changes.length === 0 ? (

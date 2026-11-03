@@ -502,6 +502,84 @@ def _session_period(tenant_id: str, session_id: str) -> str:
             or planning_service.get_planning(tenant_id).get("period", "daily"))
 
 
+SERIES_MAX_SKUS = 5
+SERIES_MAX_STEPS = 26
+
+
+def _demand_series(tenant_id: str, session_id: str, period: str, forecasts: dict,
+                   scenario_forecasts: dict, core_rules: list[dict], changes: list[dict],
+                   base_items: list[dict], scenario_items: list[dict]) -> list[dict]:
+    """Per period, what each changed product would sell normally and under the
+    scenario, with what the order is judged against (owner's request,
+    2026-11-03: see the variance the simulation makes, period by period, and
+    why it orders more or why it does not need to).
+
+    The curve is the one the semáforo plans on (`_avg_forecast_curve`, the
+    product's best model), so the chart and the quantities cannot disagree.
+    Products: the ones a rule names, else the biggest changes, at most five.
+    `window` is how many periods the lead time spans: the demand the order has
+    to cover before stock can be replenished.
+    """
+    from backend.inventory import service as inv_svc
+    from backend.inventory.series import rollup_by_sku, split_key
+
+    named = []
+    for r in core_rules:
+        sku = r.get("sku")
+        if sku is not None:
+            bare = split_key(str(sku))[0]
+            if bare not in named:
+                named.append(bare)
+    order = named or [c["sku"] for c in changes]
+    if not order:
+        # A rule over everything that changed no order: still show the largest
+        # sellers, so "nothing to order" can be explained with a chart.
+        order = [i["sku"] for i in sorted(base_items, key=lambda i: -(i.get("daily_demand") or 0))
+                 if i.get("has_forecast")]
+    base_by = {i["sku"]: i for i in base_items}
+    scen_by = {i["sku"]: i for i in scenario_items}
+    base_fc = rollup_by_sku(forecasts)
+    scen_fc = rollup_by_sku(scenario_forecasts)
+    best: dict = {}
+    try:
+        from backend.db import session_store
+        from backend.inventory.service import best_model_by_sku
+        res = session_store.get_training_result(tenant_id, session_id) or {}
+        best = best_model_by_sku((res.get("metrics") or {}).get("rows") or [])
+    except Exception:  # noqa: BLE001 - without it the curve averages the models
+        best = {}
+
+    out: list[dict] = []
+    for sku in order:
+        if len(out) >= SERIES_MAX_SKUS:
+            break
+        if sku not in base_fc or sku not in scen_fc:
+            continue
+        b_curve = inv_svc._avg_forecast_curve(base_fc[sku], SERIES_MAX_STEPS, best.get(sku))
+        s_curve = inv_svc._avg_forecast_curve(scen_fc[sku], SERIES_MAX_STEPS, best.get(sku))
+        if not b_curve:
+            continue
+        s_by_step = {p["step"]: p["value"] for p in s_curve}
+        b_item, s_item = base_by.get(sku) or {}, scen_by.get(sku) or {}
+        lead = b_item.get("lead_time_days") or 0
+        out.append({
+            "sku": sku,
+            "display_name": b_item.get("display_name"),
+            "points": [{"date": p["date"], "base": round(p["value"], 2),
+                        "scenario": round(s_by_step.get(p["step"], p["value"]), 2)} for p in b_curve],
+            "window": inv_svc._steps_for_lead_time(lead, period) if lead else 1,
+            "lead_time_days": lead,
+            "scenario_lead_time_days": s_item.get("lead_time_days"),
+            "current_stock": b_item.get("current_stock"),
+            "incoming_qty": b_item.get("incoming_qty") or 0,
+            "base_qty": b_item.get("recommended_qty") or 0,
+            "scenario_qty": s_item.get("recommended_qty") or 0,
+            "base_signal": b_item.get("signal"),
+            "scenario_signal": s_item.get("signal"),
+        })
+    return out
+
+
 def run_scenario(
     tenant_id: str,
     session_id: str,
@@ -570,6 +648,14 @@ def run_scenario(
     base_summary = _summarize(base_items)
     scenario_summary = _summarize(scenario_items)
     without_stock = _touched_without_stock(core_rules, forecasts, scenario_items)
+    changes = _changed_rows(base_items, scenario_items, top_changes)
+    try:
+        series = _demand_series(tenant_id, session_id, period, forecasts, scenario_forecasts,
+                                core_rules, changes,
+                                base_items, scenario_items)
+    except Exception:  # noqa: BLE001 - the chart is an explanation, never a reason to fail the run
+        log.exception("scenario: demand series failed for session=%s", session_id)
+        series = []
 
     return {
         "scenario_id": scenario_id,
@@ -579,7 +665,9 @@ def run_scenario(
         "base":         base_summary,
         "scenario":     scenario_summary,
         "delta":        _deltas(base_summary, scenario_summary),
-        "changes":      _changed_rows(base_items, scenario_items, top_changes),
+        "changes":      changes,
+        # Per period, normal vs scenario demand of the products that changed.
+        "series":       series,
         # Products the rules reached whose stock is not loaded: their forecast
         # DID change, but without knowing what is on hand no order can be
         # computed, so they never show in `changes`. Listed so the screen says

@@ -3974,6 +3974,16 @@ export interface ScenarioChangeRow {
   scenario_coverage_days:   number | null
 }
 
+export interface ScenarioSeries {
+  sku: string; display_name: string | null
+  points: { date: string | null; base: number; scenario: number }[]
+  /** Periods the supplier's lead time spans: what the order must cover. */
+  window: number; lead_time_days: number; scenario_lead_time_days: number | null
+  current_stock: number | null; incoming_qty: number
+  base_qty: number; scenario_qty: number
+  base_signal: string | null; scenario_signal: string | null
+}
+
 export interface ScenarioRunResult {
   scenario_id: string | null
   name:        string | null
@@ -3988,6 +3998,9 @@ export interface ScenarioRunResult {
    *  they never show in `changes`. The first ones, and how many in all. */
   without_stock?:       { sku: string; display_name: string | null }[]
   without_stock_count?: number
+  /** Per period, normal vs scenario demand of the products that changed (the
+   *  curve the semáforo planned on), and what the order is judged against. */
+  series?: ScenarioSeries[]
   applied: {
     demand_rules:    number
     series_adjusted: number

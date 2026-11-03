@@ -619,3 +619,25 @@ class TestStatusReadsTheRunsGrain:
         units = lambda items: round(sum(float(i.get("recommended_qty") or 0) for i in items), 2)
         assert units(weekly) != units(daily)
         assert units(body["items"]) == units(weekly)
+
+
+class TestDemandSeries:
+    """Per period, normal vs scenario demand of the products that changed: the
+    curve the chart draws must be the one the semáforo planned on."""
+
+    def test_a_named_product_comes_with_its_curve_scaled_by_the_rule(self, client, auth_headers, scenario_session):
+        data = _run(client, auth_headers, scenario_session["session_id"],
+                    [{"type": "demand_multiplier", "multiplier": 2.0, "sku": "SCN_A"}])
+        series = data["series"]
+        assert [s["sku"] for s in series] == ["SCN_A"]
+        pts = series[0]["points"]
+        assert pts and all(abs(p["scenario"] - 2 * p["base"]) < 1e-6 for p in pts)
+        assert series[0]["window"] >= 1
+        assert series[0]["scenario_qty"] >= series[0]["base_qty"]
+
+    def test_a_rule_that_changes_nothing_still_explains_with_a_flat_curve(self, client, auth_headers, scenario_session):
+        data = _run(client, auth_headers, scenario_session["session_id"],
+                    [{"type": "demand_multiplier", "multiplier": 1.0}])
+        assert data["series"], "even with no change the chart shows the main sellers"
+        assert all(p["scenario"] == p["base"] for s in data["series"] for p in s["points"])
+        assert len(data["series"]) <= 5
