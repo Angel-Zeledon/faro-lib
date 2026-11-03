@@ -59,7 +59,7 @@ export default function ContractRenewalsPanel({ onChanged, reloadToken }: { onCh
   }, [within])
   useEffect(() => { if (open) load() }, [open, load, reloadToken])
 
-  const fmt = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : 'es-CO', { maximumFractionDigits: 2 })
+  const fmt = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CO', { maximumFractionDigits: 2 })
   const btn = (primary = false, disabled = false): React.CSSProperties => ({
     all: 'unset', cursor: disabled ? 'default' : 'pointer', boxSizing: 'border-box', display: 'inline-flex',
     alignItems: 'center', gap: 5, padding: narrow ? '0 14px' : '5px 12px', minHeight: narrow ? 44 : undefined,

@@ -17,6 +17,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useErrorDetail } from '@/components/ui/States'
 import { getSqlSchema, getSqlTableColumns } from '@/lib/api'
 import type { SchemaColumns, SchemaTable, SchemaTables } from '@/lib/types'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = {
   surface: 'var(--surface)', card: 'var(--surface-2)', inset: 'var(--surface-3)',
@@ -72,9 +73,9 @@ export default function SchemaBrowser({ sourceId, onInsert, compact }: {
     return q ? all.filter(tb => `${tb.schema ?? ''}.${tb.name}`.toLowerCase().includes(q)) : all
   }, [data, filter])
 
-  const fmtN = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : 'es-CR')
+  const fmtN = (n: number) => n.toLocaleString(localeFor(lang))
   const readAt = data?.cached_at
-    ? new Date(data.cached_at).toLocaleTimeString(lang === 'en' ? 'en-US' : 'es-CR', { hour: '2-digit', minute: '2-digit' })
+    ? new Date(data.cached_at).toLocaleTimeString(localeFor(lang), { hour: '2-digit', minute: '2-digit' })
     : ''
 
   return (

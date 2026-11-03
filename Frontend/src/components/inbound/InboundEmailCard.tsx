@@ -13,6 +13,7 @@ import { useErrorDetail } from '@/components/ui/States'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Spinner from '@/components/ui/Spinner'
+import { localeFor } from '@/lib/numberLocale'
 
 const OUTCOME_VARIANT: Record<string, 'success' | 'warning' | 'danger' | 'muted'> = {
   ingested: 'success',
@@ -116,7 +117,7 @@ export default function InboundEmailCard() {
   }
 
   const when = (iso: string) =>
-    new Date(iso).toLocaleString(lang === 'es' ? 'es' : 'en', { dateStyle: 'short', timeStyle: 'short' })
+    new Date(iso).toLocaleString(localeFor(lang), { dateStyle: 'short', timeStyle: 'short' })
 
   return (
     <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>

@@ -22,6 +22,8 @@ import {
 } from '@/components/mobile'
 import MobileFormScope from '@/components/mobile/MobileFormScope'
 import Input, { Field, Select } from '@/components/ui/Input'
+import { localeFor } from '@/lib/numberLocale'
+import type { Lang } from '@/i18n/translations'
 
 const ROLES = ['admin', 'analyst', 'viewer']
 
@@ -38,9 +40,9 @@ function initials(u: AdminUser): string {
     .split(/[\s@.]+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()
 }
 
-function fmtDate(iso: string | null, lang: 'es' | 'en') {
+function fmtDate(iso: string | null, lang: Lang) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-CR', { month: 'short', day: 'numeric', year: 'numeric' })
+  return new Date(iso).toLocaleString(localeFor(lang), { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 function ErrorLine({ text }: { text: string }) {
@@ -276,7 +278,7 @@ function DetailSheet({ user, currentUser, onClose, onEdit, onDelete, onChanged, 
   onEdit: (u: AdminUser) => void
   onDelete: (u: AdminUser) => void
   onChanged: () => void
-  lang: 'es' | 'en'
+  lang: Lang
 }) {
   const { t } = useLanguage()
   const [statusBusy, setStatusBusy] = useState<string | null>(null)

@@ -9,6 +9,7 @@ import { INTRO_SEEN_KEY } from '@/components/layout/AppIntro'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useAuthErrorText } from '@/hooks/useAuthErrorText'
 import TermsSentence from '@/components/legal/TermsSentence'
+import { localeFor } from '@/lib/numberLocale'
 
 // The landing's "try it without signing up". Arriving here creates a throwaway
 // account (backend/trial/) and shows its user and password, which the visitor
@@ -142,7 +143,7 @@ export default function TrialPage() {
   }
 
   const expires = acct
-    ? new Date(acct.expires_at).toLocaleString(lang === 'es' ? 'es-CR' : 'en-US', {
+    ? new Date(acct.expires_at).toLocaleString(localeFor(lang), {
         weekday: 'long', hour: '2-digit', minute: '2-digit',
       }).replace(/\.$/, '')   // "p. m." already ends in a period; the sentence adds its own
     : ''

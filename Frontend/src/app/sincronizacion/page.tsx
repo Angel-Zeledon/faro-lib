@@ -30,6 +30,7 @@ import { translateErrorParts } from '@/lib/errorMessage'
 import { DevPanel, DoctorPanel, HealthPanel, PresetPicker, RunDetailPanel } from '@/components/sync/SyncPanels'
 import FileDropPanel from '@/components/sync/FileDropPanel'
 import SyncOverviewPanel from '@/components/sync/SyncOverviewPanel'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = {
   border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)',
@@ -266,7 +267,7 @@ export default function InventorySyncPage() {
   }, [t, lang])
 
   const when = useCallback((iso: string | null) =>
-    iso ? new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-CR', { dateStyle: 'medium', timeStyle: 'short' }) : '', [lang])
+    iso ? new Date(iso).toLocaleString(localeFor(lang), { dateStyle: 'medium', timeStyle: 'short' }) : '', [lang])
 
   const age = useCallback((s: number | null) => {
     if (s == null) return t('isync.never')

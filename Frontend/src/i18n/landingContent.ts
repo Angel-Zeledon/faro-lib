@@ -21,6 +21,7 @@
  * between. Change a number and recompute the row, or the example lies.
  */
 import type { Lang } from './translations'
+import { pt } from './landingContent.pt'
 
 export interface Titled { title: string; desc: string }
 
@@ -990,4 +991,4 @@ const en: ContentCopy = {
   },
 }
 
-export const LANDING_CONTENT: Record<Lang, ContentCopy> = { es, en }
+export const LANDING_CONTENT: Record<Lang, ContentCopy> = { es, en, pt }

@@ -12,6 +12,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { ArrowLeftRight, Check, PackageCheck, Undo2, XCircle } from 'lucide-react'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = {
   surface: 'var(--surface)', border: 'var(--border)',
@@ -209,14 +210,14 @@ export function TransfersPanel() {
                   {tr.from_warehouse} → {tr.to_warehouse}
                 </div>
                 <div style={{ fontSize: 11, color: C.dim }}>
-                  {new Date(tr.created_at).toLocaleDateString(lang === 'es' ? 'es-CR' : 'en-US')}
+                  {new Date(tr.created_at).toLocaleDateString(localeFor(lang))}
                   {' · '}{tr.items.length} SKU{tr.items.length !== 1 ? 's' : ''}
                   {/* ETA from the lane's lead time, frozen at send time.
                       Absent on transfers created before lanes existed. */}
                   {receivable && tr.expected_arrival && (
                     <>{' · '}{t('transfers.eta')
                       .replace('{date}', new Date(tr.expected_arrival)
-                        .toLocaleDateString(lang === 'es' ? 'es-CR' : 'en-US'))}</>
+                        .toLocaleDateString(localeFor(lang)))}</>
                   )}
                 </div>
               </div>

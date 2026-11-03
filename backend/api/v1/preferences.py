@@ -9,7 +9,7 @@ from backend.schemas.common import ok
 
 router = APIRouter(prefix="/me/preferences", tags=["preferences"])
 
-_VALID_LANG  = {"es", "en"}
+_VALID_LANG  = {"es", "en", "pt"}
 _VALID_THEME = {"dark", "light"}
 
 

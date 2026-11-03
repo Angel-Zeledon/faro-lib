@@ -30,6 +30,7 @@ import { EngineFlow, ModelsSection, ENGINE_CSS } from '@/components/landing/engi
 import { HomeTour, HomeAudience } from '@/components/landing/HomeExtras'
 import { LANDING_CONTENT } from '@/i18n/landingContent'
 import { CONTENT_PATHS, INDUSTRIES_HUB_PATH } from '@/components/landing/contentPaths'
+import { contentLang } from '@/i18n/lang'
 
 const HOME = { onHome: true } as const
 
@@ -198,7 +199,7 @@ export default function LandingPage() {
 
  {/* The screen guide is an opt-in deep dive (owner, 2026-10-01): a teaser
      here, the chapters in a dialog. See components/landing/ScreenGuide. */}
- <ScreenGuide tour={L.tour} manual={L.manual} lang={lang} primaryClass="btn-primary" />
+ <ScreenGuide tour={L.tour} manual={L.manual} lang={contentLang(lang)} primaryClass="btn-primary" />
  <Link href="/como-funciona" className="lp-more">{L.how.more}</Link>
  <br />
  <Link href={CONTENT_PATHS.method} className="lp-more">{HOME_LINKS.methodMore}</Link>

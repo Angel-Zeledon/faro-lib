@@ -468,7 +468,7 @@ function UsagePanel({ narrow }: { narrow: boolean }) {
   }, [])
 
   if (isAdmin === null) return null
-  const fmt = (n: number) => n.toLocaleString(lang === 'es' ? 'es-CR' : 'en-US')
+  const fmt = (n: number) => n.toLocaleString(localeFor(lang))
   const peak = usage ? Math.max(1, ...usage.by_day.map(d => d.calls)) : 1
 
   return (
@@ -1185,3 +1185,5 @@ export default function ApiDocsPage() {
     </div>
   )
 }
+
+import { localeFor } from '@/lib/numberLocale'

@@ -15,6 +15,7 @@ import AdjustmentValueCard from '@/components/precision/AdjustmentValueCard'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { usePlanning } from '@/contexts/PlanningContext'
 import { fmtNum } from '@/lib/numberLocale'
+import { localeFor } from '@/lib/numberLocale'
 
 // "Forecast vs. reality": what a finished run predicted for dates that have
 // since passed, graded against the sales uploaded afterwards. All the maths is
@@ -162,7 +163,7 @@ function PrecisionInner() {
 
   const fmtDate = (iso: string) => {
     const d = new Date(iso.length <= 10 ? `${iso}T00:00:00` : iso)
-    return isNaN(d.getTime()) ? '—' : d.toLocaleDateString(lang === 'es' ? 'es' : 'en', { day: 'numeric', month: 'short', year: 'numeric' })
+    return isNaN(d.getTime()) ? '—' : d.toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'short', year: 'numeric' })
   }
 
   const agg = data?.result?.aggregate

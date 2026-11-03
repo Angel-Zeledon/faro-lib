@@ -9,6 +9,7 @@
 // it is generated from the backend's OpenAPI into src/data/public-api.json and
 // stays in English, the language of the code it documents.
 import type { Lang } from '@/i18n/translations'
+import { pt } from './developers.pt'
 import type { SchemaLabels } from '@/components/apidocs/SchemaTree'
 
 export interface DevelopersCopy {
@@ -520,4 +521,5 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
       clear: 'Clear search',
     },
   },
+  pt,
 }

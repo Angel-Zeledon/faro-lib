@@ -28,6 +28,7 @@ import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { useWarehouses } from '@/components/inventory/WarehouseControls'
 import { formatMoney } from '@/lib/currency'
 import { getUser } from '@/lib/auth'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)', red: '#C0504D', amber: '#B7791F', green: '#2E8B62' }
 
@@ -131,7 +132,7 @@ export default function BudgetPanel({ sessionId, onNotes, reloadToken, onChanged
   useEffect(() => { load() }, [load, reloadToken])
 
   const money = (n: number | null | undefined) => formatMoney(n)
-  const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(lang === 'es' ? 'es' : 'en', { day: 'numeric', month: 'short' })
+  const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'short' })
 
   const field: React.CSSProperties = {
     width: '100%', boxSizing: 'border-box', fontSize: narrow ? 16 : 12.5, padding: narrow ? '10px 10px' : '6px 8px',

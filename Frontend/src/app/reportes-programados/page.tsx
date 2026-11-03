@@ -24,6 +24,7 @@ import { LoadingState, useErrorDetail } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)', red: '#C0504D' }
 
@@ -86,7 +87,7 @@ export default function ScheduledReportsPage() {
   }, [canEdit, load, errorDetail])
 
   const when = useCallback((iso: string | null) =>
-    iso ? new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-CR', { dateStyle: 'medium', timeStyle: 'short' }) : '', [lang])
+    iso ? new Date(iso).toLocaleString(localeFor(lang), { dateStyle: 'medium', timeStyle: 'short' }) : '', [lang])
 
   const everyone = useMemo(() => {
     const me = meId ? [{ id: meId, full_name: getUser()?.full_name ?? null, email: getUser()?.email ?? '', role: role ?? '' } as DmContact] : []

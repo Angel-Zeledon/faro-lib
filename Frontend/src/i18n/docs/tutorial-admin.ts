@@ -6,7 +6,7 @@
 // capture's height, so regenerate this table when you re-run the script.
 import type { DocBlock, DocSectionContent } from '@/i18n/docs/types'
 import type { DocPageIdOf } from '@/i18n/docs/tree'
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 
 const SIZE: Record<Lang, Record<string, [number, number]>> = {
   es: {

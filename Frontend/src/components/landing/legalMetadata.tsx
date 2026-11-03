@@ -6,6 +6,7 @@ import { subpageMetadata } from '@/components/landing/subpageMetadata'
 import { LEGAL_HUB_PATH, LEGAL_PATHS, type LegalKey } from '@/components/landing/legalPaths'
 import { EN_HOME_PATH, LEGAL_HUB_PATH_EN, LEGAL_PATHS_EN } from '@/components/landing/sitePaths'
 import type { Lang } from '@/i18n/translations'
+import { contentLang } from '@/i18n/lang'
 
 // Server-side head for a legal document: search metadata and schema.org data,
 // read from the same catalogue the page renders, in Spanish like every other
@@ -18,12 +19,12 @@ const docPath = (key: LegalKey, lang: Lang) => (lang === 'en' ? LEGAL_PATHS_EN :
 const hubPath = (lang: Lang) => (lang === 'en' ? LEGAL_HUB_PATH_EN : LEGAL_HUB_PATH)
 
 export function legalMetadata(key: LegalKey, lang: Lang = 'es') {
-  const doc = LEGAL[lang].docs[key]
+  const doc = LEGAL[contentLang(lang)].docs[key]
   return subpageMetadata(docPath(key, lang), `StockAI | ${doc.title}`, doc.intro)
 }
 
 export function LegalStructuredData({ doc: key, lang = 'es' }: { doc: LegalKey; lang?: Lang }) {
-  const doc = LEGAL[lang].docs[key]
+  const doc = LEGAL[contentLang(lang)].docs[key]
   const url = `${SITE_URL}${docPath(key, lang)}`
   return (
     <JsonLd
@@ -52,12 +53,12 @@ export function LegalStructuredData({ doc: key, lang = 'es' }: { doc: LegalKey; 
 
 // The /legal hub: the same head, from the catalogue's `hub` copy.
 export function legalHubMetadata(lang: Lang = 'es') {
-  const hub = LEGAL[lang].hub
+  const hub = LEGAL[contentLang(lang)].hub
   return subpageMetadata(hubPath(lang), `StockAI | ${hub.title}`, hub.intro)
 }
 
 export function LegalHubStructuredData({ lang = 'es' }: { lang?: Lang }) {
-  const hub = LEGAL[lang].hub
+  const hub = LEGAL[contentLang(lang)].hub
   const url = `${SITE_URL}${hubPath(lang)}`
   return (
     <JsonLd

@@ -28,7 +28,7 @@
  *   [label](href)  a link (internal path, `#anchor` or `mailto:`)
  *   **text**       emphasis
  */
-import type { Lang } from './translations'
+import type { ContentLang as Lang } from './lang'
 import type { LegalGroup, LegalKey } from '@/components/landing/legalPaths'
 import { LEGAL_EXTRA_EN, LEGAL_EXTRA_ES } from './legalExtra'
 

@@ -7,7 +7,7 @@
 import Link from '@/components/landing/SiteLink'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 import type { DocsChromeCopy } from '@/i18n/docs/chrome'
 import type { SearchEntry } from '@/i18n/docs/index'
 import { docHref, type DocPageId } from '@/i18n/docs/tree'

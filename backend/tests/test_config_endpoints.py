@@ -117,6 +117,24 @@ def test_update_preferences_language_es(client, cfg_headers):
     assert r.json()["data"]["language"] == "es"
 
 
+def test_update_preferences_language_pt_is_stored(client, cfg_headers, cfg_user):
+    """Brazilian Portuguese is a UI language (2026-11-03): the choice must reach
+    the database, or the next sign-in reverts the user to Spanish."""
+    from backend.db.connection import query_one
+    r = client.patch("/api/v1/me/preferences", json={"language": "pt"}, headers=cfg_headers)
+    assert r.status_code == 200, r.text
+    row = query_one("SELECT language FROM user_preferences WHERE user_id = %s", (cfg_user["user"]["id"],))
+    assert row is not None and row["language"] == "pt"
+
+
+def test_the_assistant_and_the_briefing_answer_in_portuguese():
+    """A pt UI must get a Portuguese answer, not the Spanish fallback."""
+    from backend.ai.narrative_service import _answer_language
+    from backend.assistant.core import LANGUAGE_NAMES
+    assert LANGUAGE_NAMES["pt"] == "Brazilian Portuguese"
+    assert _answer_language("pt") == "Brazilian Portuguese"
+
+
 def test_update_preferences_theme_light(client, cfg_headers):
     r = client.patch("/api/v1/me/preferences", json={"theme": "light"}, headers=cfg_headers)
     assert r.status_code == 200, r.text

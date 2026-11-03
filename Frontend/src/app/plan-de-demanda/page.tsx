@@ -40,7 +40,7 @@ const STATUS_COLOR: Record<DemandPlanStatus, string> = {
   draft: 'var(--muted)', submitted: '#B7791F', approved: '#2E8B62', rejected: '#C0504D', superseded: 'var(--dim)',
 }
 
-const localeFor = (lang: string) => (lang === 'en' ? 'en-US' : 'es-CR')
+const localeFor = (lang: string) => (lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CR')
 
 export default function DemandPlanPage() {
   const { t, lang } = useLanguage()

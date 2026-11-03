@@ -9,6 +9,7 @@ import {
 import { getUser } from '@/lib/auth'
 import { MAX_PLAN, PRO_PLAN } from '@/components/landing/pricingModel'
 import OnvoPayDialog from './OnvoPayDialog'
+import { localeFor } from '@/lib/numberLocale'
 
 /**
  * Buying Pro or Max online, from wherever a ceiling or a locked feature
@@ -64,7 +65,7 @@ export function useBillingStatus(): {
 export function formatPrice(amount: number | null, currency: string, lang: string): string {
   if (amount == null) return ''
   try {
-    return new Intl.NumberFormat(lang === 'es' ? 'es' : 'en', {
+    return new Intl.NumberFormat(localeFor(lang), {
       style: 'currency', currency, maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
     }).format(amount)
   } catch {
@@ -171,7 +172,7 @@ export default function UpgradeToFull({ status, compact = false }: {
   const configured = new Set(current?.providers ?? [])
   const methods = live ? METHODS.filter(m => configured.has(m.via)) : METHODS
   const room = (plan: BillingPlan) => t('billing.upgrade.room', {
-    skus: (ROOM[plan].skus ?? 0).toLocaleString('en-US').replace(/,/g, lang === 'es' ? '.' : ','),
+    skus: (ROOM[plan].skus ?? 0).toLocaleString('en-US').replace(/,/g, lang === 'en' ? ',' : '.'),
     users: ROOM[plan].users ?? 0,
     warehouses: ROOM[plan].warehouses ?? 0,
   })

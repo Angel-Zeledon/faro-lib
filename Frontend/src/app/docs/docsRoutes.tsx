@@ -6,7 +6,7 @@ import { DOCS_BASE_EN, EN_HOME_PATH, docHrefFor } from '@/components/landing/sit
 import { DOCS, docHeadings, neighbours } from '@/i18n/docs/index'
 import { DOCS_CHROME } from '@/i18n/docs/chrome'
 import { DOC_TREE, DOCS_BASE, sectionOf, type DocPageId } from '@/i18n/docs/tree'
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 import { navTitles } from '@/app/docs/navTitles'
 import { SITE_URL } from '@/lib/siteUrls'
 

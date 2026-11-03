@@ -1,7 +1,7 @@
 // Every help-center page in both languages, plus the pure helpers the route,
 // the renderer and the search index share. No React here: the search index
 // route (app/docs/search-index.json) runs it on the server at build time.
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 import type { DocBlock, DocPage } from '@/i18n/docs/types'
 import { DOC_ORDER, type DocPageId, type DocSectionSlug, sectionOf } from '@/i18n/docs/tree'
 import { START } from '@/i18n/docs/start'

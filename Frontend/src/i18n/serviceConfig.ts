@@ -18,6 +18,7 @@
  * not be about something else.
  */
 import type { Lang } from './translations'
+import { pt } from './serviceConfig.pt'
 
 /** Service keys, exactly as `backend/service_config/registry.py` declares them. */
 export type ServiceKey =
@@ -773,4 +774,4 @@ const en: ServiceConfigCopy = {
   },
 }
 
-export const SERVICE_CONFIG: Record<Lang, ServiceConfigCopy> = { es, en }
+export const SERVICE_CONFIG: Record<Lang, ServiceConfigCopy> = { es, en, pt }

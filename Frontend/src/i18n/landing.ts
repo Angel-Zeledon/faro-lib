@@ -39,6 +39,7 @@
  * than disappearing.
  */
 import type { Lang } from './translations'
+import { pt } from './landing.pt'
 
 export interface Titled { title: string; desc: string }
 export interface Case { label: string; title: string; desc: string; does: string[] }
@@ -1381,4 +1382,4 @@ const en: LandingCopy = {
   },
 }
 
-export const LANDING: Record<Lang, LandingCopy> = { es, en }
+export const LANDING: Record<Lang, LandingCopy> = { es, en, pt }

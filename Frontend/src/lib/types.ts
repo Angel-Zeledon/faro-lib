@@ -821,7 +821,7 @@ export interface ForecastSeries {
 
 // ── User Preferences ──────────────────────────────────────────────────────────
 export interface UserPreferences {
-  language:         'es' | 'en'
+  language:         import('@/i18n/translations').Lang
   theme:            'dark' | 'light'
   /** Forward new direct messages as an SMS to the user's linked number. */
   dm_sms_enabled:   boolean

@@ -20,6 +20,7 @@ import { LANDING } from '@/i18n/landing'
 import { LandingStyles } from '@/components/landing/primitives'
 import { Nav, Footer, type ChromeProps } from '@/components/landing/chrome'
 import { LEGAL_GROUPS, LEGAL_HUB_PATH, LEGAL_ORDER, LEGAL_PATHS, type LegalKey } from '@/components/landing/legalPaths'
+import { contentLang } from '@/i18n/lang'
 
 const CHROME: ChromeProps = { onHome: false, localAnchors: [] }
 
@@ -224,7 +225,8 @@ function Contents({ doc, head, active }: { doc: LegalDoc; head: string; active: 
 }
 
 export function LegalPage({ doc: key }: { doc: LegalKey }) {
-  const { lang } = useLanguage()
+  const { lang: uiLang } = useLanguage()
+  const lang = contentLang(uiLang)
   const C = LEGAL[lang]
   const L = LANDING[lang]
   const doc = C.docs[key]
@@ -319,7 +321,8 @@ export function LegalPage({ doc: key }: { doc: LegalKey }) {
 // /legal: every document, grouped, with its one-line description. Same hero
 // and reading width as a document, no table of contents (it IS one).
 export function LegalHub() {
-  const { lang } = useLanguage()
+  const { lang: uiLang } = useLanguage()
+  const lang = contentLang(uiLang)
   const C = LEGAL[lang]
   const L = LANDING[lang]
 

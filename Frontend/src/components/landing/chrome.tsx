@@ -25,6 +25,8 @@ import { BrandMark } from '@/components/brand/BrandMark'
 import { T } from '@/components/landing/theme'
 import { CONTACT_EMAIL, CONTACT_PHONE_HREF, CONTACT_PHONE_LABEL } from '@/components/landing/contact'
 import { counterpartPath, localizeHref } from '@/components/landing/sitePaths'
+import { contentLang } from '@/i18n/lang'
+import type { Lang } from '@/i18n/translations'
 
 export interface ChromeProps {
   // True only on `/`. Decides whether `#anchor` links stay on the page.
@@ -63,7 +65,7 @@ function LandingLink({ href, className, onClick, children, current }: {
 // opens in the language it was shared in. The click also stores the choice as
 // the app's default, which is all it remembers — nothing redirects a visitor
 // by it. On a page with no counterpart it switches the language in place.
-function LangToggle({ lang, setLang }: { lang: 'es' | 'en'; setLang: (l: 'es' | 'en') => void }) {
+function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
  const pathname = usePathname() ?? '/'
  const remember = (code: 'es' | 'en') => {
   try { localStorage.setItem('lang', code) } catch { /* storage blocked */ }
@@ -199,7 +201,8 @@ export function Nav(props: ChromeProps) {
 }
 
 export function Footer(props: ChromeProps) {
- const { lang } = useLanguage()
+ const { lang: uiLang } = useLanguage()
+ const lang = contentLang(uiLang)
  const L = LANDING[lang]
  return (
  <footer className="footer-shell" style={{ background: T.bg2, borderTop: `1px solid ${T.border}`, padding: '56px 48px 40px' }}>

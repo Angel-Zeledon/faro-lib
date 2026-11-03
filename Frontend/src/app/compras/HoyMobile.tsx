@@ -67,6 +67,7 @@ import {
   C, AllClear, StatusMark, SourceBadge, provenanceText, summarizeAssumptions,
   tOr, type ActionItem, IncomingNote, MoneyAtRiskNote, OrderedNote,
 } from './shared'
+import { localeFor } from '@/lib/numberLocale'
 
 // Thumb-sized: 44px is the smallest control a finger hits reliably. Every
 // tappable thing on this screen is at least this tall.
@@ -193,7 +194,7 @@ export default function HoyMobile(props: HoyMobileProps) {
           <p style={{ fontSize: 13, color: C.dim, margin: 0, lineHeight: 1.45 }}>
             {briefing
               ? <>
-                  {new Date(`${briefing.date}T12:00:00`).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                  {new Date(`${briefing.date}T12:00:00`).toLocaleDateString(localeFor(lang), { weekday: 'long', day: 'numeric', month: 'long' })}
                   {pendingDecisions > 0 && <> · {tOr(t, 'mobile.hoy_pending_decisions', `${pendingDecisions} to decide`, { n: pendingDecisions })}</>}
                   {overduePOs.length > 0 ? (
                     <>

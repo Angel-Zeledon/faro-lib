@@ -26,6 +26,7 @@ import Spinner from '@/components/ui/Spinner'
 import { ErrorState, InlineError, LoadingState } from '@/components/ui/States'
 import CountScan from './CountScan'
 import CountReview from './CountReview'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = {
   surface: 'var(--surface)', card: 'var(--surface-2)', border: 'var(--border)',
@@ -113,7 +114,7 @@ function CountList() {
 
   const active = counts.filter(c => c.status === 'open' || c.status === 'closed')
   const past = counts.filter(c => c.status === 'applied' || c.status === 'cancelled')
-  const when = (iso: string) => new Date(iso).toLocaleDateString(lang === 'en' ? 'en-US' : 'es', { day: 'numeric', month: 'short' })
+  const when = (iso: string) => new Date(iso).toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'short' })
 
   const row = (c: StockCount, i: number) => (
     <button

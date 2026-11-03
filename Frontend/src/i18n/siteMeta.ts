@@ -4,6 +4,7 @@
 // no English title does not build. Titles stay under ~65 characters, the
 // width a results page shows.
 import type { Lang } from '@/i18n/translations'
+import { pt } from './siteMeta.pt'
 import type { SubpageKey } from '@/components/landing/subpagePaths'
 
 export interface PageMeta { title: string; description: string }
@@ -151,4 +152,4 @@ const en: SiteMetaCopy = {
   },
 }
 
-export const SITE_META: Record<Lang, SiteMetaCopy> = { es, en }
+export const SITE_META: Record<Lang, SiteMetaCopy> = { es, en, pt }

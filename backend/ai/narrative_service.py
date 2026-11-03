@@ -65,7 +65,7 @@ ABSOLUTE PRINCIPLES:
 
 # The languages the UI can be set to, mapped to how the model should be told to
 # answer. An unknown value falls back to Spanish, the anchor market's language.
-_ANSWER_LANGUAGE = {"es": "Spanish", "en": "English"}
+_ANSWER_LANGUAGE = {"es": "Spanish", "en": "English", "pt": "Brazilian Portuguese"}
 
 
 def _answer_language(language: str | None) -> str:

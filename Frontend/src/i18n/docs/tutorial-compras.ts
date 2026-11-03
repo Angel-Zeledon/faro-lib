@@ -4,7 +4,7 @@
 // size each run printed, so a lazy image reserves its box.
 import type { DocBlock, DocSectionContent } from '@/i18n/docs/types'
 import type { DocPageIdOf } from '@/i18n/docs/tree'
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 
 const SIZES: Record<string, [number, number]> = {
   'es/panel-de-compras-07-solo-lectura': [1996, 366],

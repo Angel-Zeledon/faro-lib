@@ -11,7 +11,7 @@ import Link from '@/components/landing/SiteLink'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, ChevronLeft, PanelLeft, Search, X } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 import type { DocPage } from '@/i18n/docs/types'
 import { DOCS_CHROME, type DocsChromeCopy } from '@/i18n/docs/chrome'
 import { DOC_TREE, DOCS_BASE, docHref, sectionOf, type DocPageId, type DocSectionSlug } from '@/i18n/docs/tree'
@@ -21,6 +21,7 @@ import { Nav, Footer, type ChromeProps } from '@/components/landing/chrome'
 import { DocBody } from '@/components/docs/DocBody'
 import { DocsSearch } from '@/components/docs/DocsSearch'
 import { DOCS_CSS } from '@/components/docs/docsCss'
+import { contentLang } from '@/i18n/lang'
 
 const CHROME: ChromeProps = { onHome: false, localAnchors: [] }
 
@@ -165,7 +166,8 @@ function Toc({ C, headings }: { C: DocsChromeCopy; headings: DocHeading[] }) {
 
 // ── Shell ─────────────────────────────────────────────────────────────────────
 export default function DocsShell({ titles, page }: DocsShellProps) {
-  const { lang } = useLanguage()
+  const { lang: uiLang } = useLanguage()
+  const lang = contentLang(uiLang)
   const C = DOCS_CHROME[lang]
   const T = titles[lang]
   const [searchOpen, setSearchOpen] = useState(false)

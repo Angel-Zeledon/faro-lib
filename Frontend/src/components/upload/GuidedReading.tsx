@@ -26,6 +26,7 @@ import UploadGuide from '@/components/upload/UploadGuide'
 import type {
   GuidanceFinding, GuidanceOption, GuidanceReport, GuidedRecord,
 } from '@/lib/types'
+import { localeFor } from '@/lib/numberLocale'
 
 type Params = Record<string, string | number>
 type PreviewRow = NonNullable<GuidanceReport['preview']>['rows'][number]
@@ -54,11 +55,11 @@ function useCopy() {
     if (!iso) return ''
     const d = new Date(`${iso.slice(0, 10)}T00:00:00`)
     if (Number.isNaN(d.getTime())) return iso
-    return new Intl.DateTimeFormat(lang === 'es' ? 'es' : 'en', {
+    return new Intl.DateTimeFormat(localeFor(lang), {
       day: 'numeric', month: long ? 'long' : 'short', year: 'numeric',
     }).format(d)
   }
-  const num = (n: number) => new Intl.NumberFormat(lang === 'es' ? 'es' : 'en', { maximumFractionDigits: 3 }).format(n)
+  const num = (n: number) => new Intl.NumberFormat(localeFor(lang), { maximumFractionDigits: 3 }).format(n)
   return { t: tr, date, num }
 }
 

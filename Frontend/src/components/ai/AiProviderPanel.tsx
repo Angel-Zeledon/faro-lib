@@ -31,6 +31,7 @@ import { useCapabilities } from '@/lib/capabilities'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Spinner from '@/components/ui/Spinner'
+import { localeFor } from '@/lib/numberLocale'
 
 type Busy = null | 'save' | 'test' | 'reset'
 
@@ -118,11 +119,11 @@ export default function AiProviderPanel() {
       : cat?.providers.find(p => p.key === key)?.label ?? key ?? ''
 
   const when = (iso: string | null | undefined) =>
-    iso ? new Date(iso).toLocaleString(lang === 'es' ? 'es' : 'en', { dateStyle: 'short', timeStyle: 'short' })
+    iso ? new Date(iso).toLocaleString(localeFor(lang), { dateStyle: 'short', timeStyle: 'short' })
       : t('aiProvider.never')
 
-  const num = (n: number) => n.toLocaleString(lang === 'es' ? 'es' : 'en')
-  const usd = (n: number) => n.toLocaleString(lang === 'es' ? 'es' : 'en',
+  const num = (n: number) => n.toLocaleString(localeFor(lang))
+  const usd = (n: number) => n.toLocaleString(localeFor(lang),
     { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
   const pick = (key: string) => {

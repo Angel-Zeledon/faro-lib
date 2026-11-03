@@ -23,7 +23,7 @@ const C = {
 // Map the active UI language to a concrete BCP-47 locale so dates render in the
 // user's language instead of a hardcoded one. Anchored to Costa Rica for es.
 function localeFor(lang: string): string {
-  return lang === 'en' ? 'en-US' : 'es-CR'
+  return lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CR'
 }
 
 function fmtDate(iso: string | null, lang: string): string {

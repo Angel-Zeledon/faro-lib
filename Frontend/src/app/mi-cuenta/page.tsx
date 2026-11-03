@@ -43,11 +43,14 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import TwoStepSignIn from '@/components/security/TwoStepSignIn'
 import { useToast } from '@/contexts/ToastContext'
 import type { ActivityLog, PlanningState, PlanningPeriod } from '@/lib/types'
+import { localeFor } from '@/lib/numberLocale'
+import { LANGS, LANG_NAME } from '@/i18n/lang'
+import type { Lang } from '@/i18n/translations'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-function formatDate(iso: string, lang: 'es' | 'en') {
-  return new Date(iso).toLocaleString(lang === 'es' ? 'es-CR' : 'en-US', {
+function formatDate(iso: string, lang: Lang) {
+  return new Date(iso).toLocaleString(localeFor(lang), {
     year: 'numeric', month: 'short', day: 'numeric',
     hour: '2-digit', minute: '2-digit',
   })
@@ -148,7 +151,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: () => void }) {
 
 // ── Section 1: User Profile ───────────────────────────────────────────────────
 
-function ProfileSection({ t, lang }: { t: (k: string) => string; lang: 'es' | 'en' }) {
+function ProfileSection({ t, lang }: { t: (k: string) => string; lang: Lang }) {
   // Held in state, not re-read from localStorage on every render: the saved
   // name has to be what the screen shows straight after saving it.
   const [me, setMe] = useState(() => getUser())
@@ -333,7 +336,7 @@ function AppConfigSection({ t }: { t: (k: string) => string }) {
     try { await updatePreferences({ theme: val }) } finally { setSaving(null) }
   }
 
-  async function handleLang(val: 'es' | 'en') {
+  async function handleLang(val: Lang) {
     setLang(val)
     setSaving('lang')
     try { await updatePreferences({ language: val }) } finally { setSaving(null) }
@@ -364,7 +367,7 @@ function AppConfigSection({ t }: { t: (k: string) => string }) {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            {(['es', 'en'] as const).map(l => (
+            {LANGS.map(l => (
               <button
                 key={l}
                 onClick={() => handleLang(l)}
@@ -380,7 +383,7 @@ function AppConfigSection({ t }: { t: (k: string) => string }) {
                 }}
                 aria-pressed={lang === l}
               >
-                {l === 'es' ? 'Español' : 'English'}
+                {LANG_NAME[l]}
               </button>
             ))}
           </div>
@@ -546,7 +549,7 @@ function ModelsSection({ t }: { t: (k: string) => string }) {
 
 const PAGE = 15
 
-function ActivitySection({ t, lang }: { t: (k: string) => string; lang: 'es' | 'en' }) {
+function ActivitySection({ t, lang }: { t: (k: string) => string; lang: Lang }) {
   const [logs,       setLogs]       = useState<ActivityLog[]>([])
   const [total,      setTotal]      = useState(0)
   const [offset,     setOffset]     = useState(0)
@@ -1588,7 +1591,7 @@ export default function ConfigPage() {
   useEffect(() => {
     getPreferences()
       .then(prefs => {
-        const patch: { theme?: 'dark' | 'light'; language?: 'es' | 'en' } = {}
+        const patch: { theme?: 'dark' | 'light'; language?: Lang } = {}
         if (prefs.theme !== theme) patch.theme = theme
         if (prefs.language !== lang) patch.language = lang
         if (patch.theme || patch.language) return updatePreferences(patch)
@@ -1873,7 +1876,7 @@ function MobileSettings() {
       <MobileSection title={t('config.m_group_app')}>
         <MobileList>
           <MobileCard leading={<Tile Icon={Settings2} color="#2E8B62" />} title={t('app_settings')}
-                      subtitle={`${lang === 'es' ? t('spanish') : t('english')} · ${theme === 'dark' ? t('dark') : t('light')}`}
+                      subtitle={`${LANG_NAME[lang]} · ${theme === 'dark' ? t('dark') : t('light')}`}
                       onClick={() => open('appearance')} />
           <MobileCard leading={<Tile Icon={Activity} color="#3F86AB" />} title={t('activity_logs')}
                       onClick={() => open('activity')} />

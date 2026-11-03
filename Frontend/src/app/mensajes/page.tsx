@@ -12,6 +12,7 @@ import Input from '@/components/ui/Input'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import MessagesMobile from './MessagesMobile'
+import { localeFor } from '@/lib/numberLocale'
 
 const CONVERSATIONS_POLL_MS = 15000
 const THREAD_POLL_MS = 5000
@@ -28,8 +29,8 @@ function timeLabel(iso: string, lang: string) {
   const d = new Date(iso)
   const now = new Date()
   const sameDay = d.toDateString() === now.toDateString()
-  if (sameDay) return d.toLocaleTimeString(lang === 'es' ? 'es' : 'en-US', { hour: '2-digit', minute: '2-digit' })
-  return d.toLocaleDateString(lang === 'es' ? 'es' : 'en-US', { day: 'numeric', month: 'short' })
+  if (sameDay) return d.toLocaleTimeString(localeFor(lang), { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'short' })
 }
 
 export default function MessagesPage() {

@@ -22,6 +22,7 @@
  * it into a Next link. Paths must be public landing routes.
  */
 import type { Lang } from './translations'
+import { pt } from './landingGuides.pt'
 
 export type GuideKey = 'distributors' | 'reorderPoint' | 'safetyStock' | 'forecast' | 'about'
 
@@ -753,4 +754,4 @@ const en: GuidesCopy = {
   },
 }
 
-export const GUIDES: Record<Lang, GuidesCopy> = { es, en }
+export const GUIDES: Record<Lang, GuidesCopy> = { es, en, pt }

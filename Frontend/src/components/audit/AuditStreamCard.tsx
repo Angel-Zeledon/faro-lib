@@ -13,6 +13,7 @@ import { useErrorDetail } from '@/components/ui/States'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Spinner from '@/components/ui/Spinner'
+import { localeFor } from '@/lib/numberLocale'
 
 type Configured = Extract<AuditStreamState, { configured: true }>
 
@@ -82,7 +83,7 @@ export default function AuditStreamCard() {
   }
 
   const when = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString(lang === 'es' ? 'es' : 'en', { dateStyle: 'short', timeStyle: 'short' }) : t('auditstream.never')
+    iso ? new Date(iso).toLocaleString(localeFor(lang), { dateStyle: 'short', timeStyle: 'short' }) : t('auditstream.never')
 
   const age = (seconds: number | null) => {
     if (seconds === null) return t('auditstream.caught_up')

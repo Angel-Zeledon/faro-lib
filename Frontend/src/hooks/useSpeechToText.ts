@@ -50,7 +50,7 @@ function recognitionCtor(): RecognitionCtor | null {
 
 /** App language → BCP-47 tag for the recognizer. es-419 is Latin American Spanish. */
 export function speechLocale(appLang: string): string {
-  return appLang === 'en' ? 'en-US' : 'es-419'
+  return appLang === 'en' ? 'en-US' : appLang === 'pt' ? 'pt-BR' : 'es-419'
 }
 
 function errorFromEngine(code: string): SpeechError {

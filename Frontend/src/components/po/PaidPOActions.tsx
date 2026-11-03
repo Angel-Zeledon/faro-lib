@@ -18,6 +18,7 @@ import { useErrorDetail } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
+import { localeFor } from '@/lib/numberLocale'
 
 const BTN: React.CSSProperties = {
   all: 'unset', cursor: 'pointer',
@@ -29,7 +30,7 @@ const BTN: React.CSSProperties = {
 export function PaidBadge({ paidAt }: { paidAt?: string | null }) {
   const { t, lang } = useLanguage()
   if (!paidAt) return null
-  const date = new Date(paidAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CR', {
+  const date = new Date(paidAt).toLocaleDateString(localeFor(lang), {
     day: 'numeric', month: 'short', year: 'numeric',
   })
   return (

@@ -6,6 +6,7 @@ import { openBillingPortal, setOnvoCancelAtPeriodEnd, type BillingStatus } from 
 import { getUser } from '@/lib/auth'
 import Button from '@/components/ui/Button'
 import UpgradeToFull, { useBillingStatus } from './UpgradeToFull'
+import { localeFor } from '@/lib/numberLocale'
 
 /** BillingSection that reads its own status, under a divider — for Mi cuenta's
  *  "Uso y límites" card. Renders nothing until the status arrives, and nothing
@@ -46,7 +47,7 @@ export default function BillingSection({ status: initial }: { status: BillingSta
   if (!status) return null
   const sub = status.subscription
   const fmt = (iso: string | null) => iso
-    ? new Date(iso).toLocaleDateString(lang === 'es' ? 'es' : 'en', {
+    ? new Date(iso).toLocaleDateString(localeFor(lang), {
         day: 'numeric', month: 'long', year: 'numeric',
       })
     : ''

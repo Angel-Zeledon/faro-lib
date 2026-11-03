@@ -7,6 +7,7 @@ import { TipsPanel } from '@/components/auth/TipsPanel'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import '@/components/mobile/mobileForms.css'
+import { LANG_LABEL, nextLang } from '@/i18n/lang'
 
 // Persistent stage for /login, /signup and /prueba (the trial account): the form on the left, the product's
 // own morning list on the right. Because this layout wraps both routes, the
@@ -60,10 +61,10 @@ function AuthStage({ children }: { children: React.ReactNode }) {
           <div className="auth-split-tools">
             <button
               type="button" className="auth-tool"
-              onClick={() => setLang(lang === 'es' ? 'en' : 'es')}
+              onClick={() => setLang(nextLang(lang))}
               aria-label={t('auth.switch_language')}
             >
-              {lang === 'es' ? 'EN' : 'ES'}
+              {LANG_LABEL[nextLang(lang)]}
             </button>
             <button
               type="button" className="auth-tool"

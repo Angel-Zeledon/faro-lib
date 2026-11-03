@@ -76,7 +76,7 @@ import ForecastAdjustPanel, { ADJUSTMENT_RELOAD_EVENT, adjustmentLine } from '@/
 // Maps the active UI language to a concrete BCP-47 locale for date formatting,
 // so dates follow the language toggle instead of always rendering in Spanish.
 function localeFor(lang: string): string {
- return lang === 'en' ? 'en-US' : 'es-CR'
+ return lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CR'
 }
 
 // A calendar date, read as the day it says.
@@ -2021,8 +2021,8 @@ function WhyChangedPanel({ sku }: { sku: string }) {
    {data.previous_recorded_on && data.latest_recorded_on && (
     <div style={{ fontSize: 11, color: C.dim, marginBottom: 10 }}>
      {t('inventory.why_changed_dates', {
-      previous: new Date(`${data.previous_recorded_on}T12:00:00`).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CR'),
-      latest: new Date(`${data.latest_recorded_on}T12:00:00`).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CR'),
+      previous: new Date(`${data.previous_recorded_on}T12:00:00`).toLocaleDateString(localeFor(lang)),
+      latest: new Date(`${data.latest_recorded_on}T12:00:00`).toLocaleDateString(localeFor(lang)),
      })}
     </div>
    )}
@@ -4349,7 +4349,7 @@ export default function InventoryPage() {
     <MobileList ariaLabel={t('inventory.view_cost_of_ignoring')}>
      {costOfIgnoringPaged.rows.map(row => {
       const outcome = row.outcome === 'ordered'
-       ? <span style={{ color: C.green, fontWeight: 600 }}>{t('inventory.ignoring_outcome_ordered')}{row.po_generated_at ? ` · ${new Date(row.po_generated_at).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CR')}` : ''}</span>
+       ? <span style={{ color: C.green, fontWeight: 600 }}>{t('inventory.ignoring_outcome_ordered')}{row.po_generated_at ? ` · ${new Date(row.po_generated_at).toLocaleDateString(localeFor(lang))}` : ''}</span>
        : row.outcome === 'likely_stockout'
         ? <span style={{ color: C.red, fontWeight: 600 }}>{t('inventory.ignoring_outcome_stockout')}{row.partial_window ? ' *' : ''}</span>
         : <span style={{ color: C.dim, fontWeight: 600 }}>{t('inventory.ignoring_outcome_unclear')}</span>
@@ -4516,7 +4516,7 @@ export default function InventoryPage() {
          <td style={{ padding: '10px 12px', color: C.muted, fontSize: 11 }}>{row.first_flagged_on}</td>
          <td style={{ padding: '10px 12px' }}>
           {row.outcome === 'ordered' ? (
-           <Tooltip text={t('inventory.ignoring_outcome_ordered_detail', { date: row.po_generated_at ? new Date(row.po_generated_at).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CR') : '—' })}>
+           <Tooltip text={t('inventory.ignoring_outcome_ordered_detail', { date: row.po_generated_at ? new Date(row.po_generated_at).toLocaleDateString(localeFor(lang)) : '—' })}>
             <span style={{ color: C.green, fontWeight: 600 }}>{t('inventory.ignoring_outcome_ordered')}</span>
            </Tooltip>
           ) : row.outcome === 'likely_stockout' ? (

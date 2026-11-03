@@ -1,4 +1,4 @@
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 import { DOCS } from '@/i18n/docs/index'
 import { DOC_ORDER, type DocPageId } from '@/i18n/docs/tree'
 

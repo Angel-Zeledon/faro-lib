@@ -14,6 +14,7 @@ import Spinner from '@/components/ui/Spinner'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { translateErrorParts } from '@/lib/errorMessage'
 import type { ConnectionProbe, ProbeStage, ProbeStatus, StoredProbe } from '@/lib/types'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = {
   surface: 'var(--surface)', inset: 'var(--surface-3)', border: 'var(--border)',
@@ -81,7 +82,7 @@ export default function ConnectionTestResult({ probe, running }: {
 
   const full = 'grant_sql' in probe ? probe as ConnectionProbe : null
   const grant = full?.grant_sql ?? null
-  const when = probe.tested_at ? new Date(probe.tested_at).toLocaleString(lang === 'en' ? 'en-US' : 'es-CR') : ''
+  const when = probe.tested_at ? new Date(probe.tested_at).toLocaleString(localeFor(lang)) : ''
 
   const copyGrant = async () => {
     if (!grant) return

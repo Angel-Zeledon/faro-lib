@@ -16,7 +16,7 @@
 let current = 'es-CR'
 
 export function localeFor(lang: string): string {
-  return lang === 'en' ? 'en-US' : 'es-CR'
+  return lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CR'
 }
 
 export function setNumberLocale(lang: string): void {

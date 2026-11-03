@@ -1128,7 +1128,7 @@ export const listFavoriteMessages = () =>
 export const sendChatMessage = (
   chatId: string,
   question: string,
-  language: 'es' | 'en',
+  language: import('@/i18n/translations').Lang,
   sku?: string | null,
 ) =>
   request<{

@@ -24,6 +24,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { getUser } from '@/lib/auth'
 import { localeFor } from '@/lib/numberLocale'
+import { contentLang } from '@/i18n/lang'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)', red: '#C0504D', amber: '#B7791F', green: '#2E7D5B' }
 const STATUS_COLOR: Record<CustomerPortalLink['status'], string> = { active: C.green, expired: C.amber, revoked: C.red }
@@ -43,7 +44,7 @@ export default function CustomerPortalPanel({ reloadToken }: { reloadToken?: num
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const [form, setForm] = useState({ customer: '', language: lang as 'es' | 'en', share: false, days: '90' })
+  const [form, setForm] = useState({ customer: '', language: contentLang(lang), share: false, days: '90' })
   const [created, setCreated] = useState<CustomerPortalCreated | null>(null)
   const [copied, setCopied] = useState(false)
 

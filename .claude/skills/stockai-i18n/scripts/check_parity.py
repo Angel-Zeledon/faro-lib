@@ -1,8 +1,10 @@
-"""es/en parity of Frontend/src/i18n/translations.ts.
+"""Parity of every language block in Frontend/src/i18n/translations.ts.
 
-Exits non-zero on any gap or duplicate. A duplicate key in a JS object literal
-is legal and silently last-wins, so it never surfaces as an error — only as
-copy that mysteriously ignores an edit.
+Each block (`  es: {`, `  en: {`, `  pt: {`, ...) must carry exactly the keys
+of the Spanish one, with no duplicates. Exits non-zero on any gap or
+duplicate. A duplicate key in a JS object literal is legal and silently
+last-wins, so it never surfaces as an error — only as copy that mysteriously
+ignores an edit.
 
 Usage: python .claude/skills/stockai-i18n/scripts/check_parity.py [path]
 """
@@ -11,43 +13,43 @@ import re
 import sys
 
 DEFAULT = r"Frontend/src/i18n/translations.ts"
-# The catalogue mixes quoted ('a.b') and bare (email:) keys.
-KEY = re.compile(r"\s*(?:'([^']+)'|([A-Za-z_][A-Za-z0-9_]*))\s*:")
-
-
-def keys_between(lines, start, end):
-    out = []
-    for ln in lines[start:end]:
-        m = KEY.match(ln)
-        if m:
-            out.append(m.group(1) or m.group(2))
-    return out
+# The catalogue mixes 'single', "double" (the generated pt block) and bare keys.
+KEY = re.compile(r"""\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_][A-Za-z0-9_]*))\s*:""")
+BLOCK = re.compile(r"^  ([a-z]{2}): \{\s*$")
 
 
 def main(path):
     with io.open(path, encoding="utf-8") as f:
         lines = f.read().splitlines()
 
-    es_at = next((i for i, l in enumerate(lines) if l.startswith("  es: {")), None)
-    en_at = next((i for i, l in enumerate(lines) if l.startswith("  en: {")), None)
-    if es_at is None or en_at is None:
-        sys.exit("could not find the `es: {` / `en: {` blocks")
+    starts = [(i, m.group(1)) for i, l in enumerate(lines) if (m := BLOCK.match(l))]
+    if not starts or starts[0][1] != "es":
+        sys.exit("could not find the `es: {` block first")
+    blocks = {}
+    for n, (at, lang) in enumerate(starts):
+        end = starts[n + 1][0] if n + 1 < len(starts) else len(lines)
+        keys = []
+        for ln in lines[at + 1:end]:
+            m = KEY.match(ln)
+            if m:
+                keys.append(m.group(1) or m.group(2) or m.group(3))
+        blocks[lang] = keys
 
-    es = keys_between(lines, es_at + 1, en_at)
-    en = keys_between(lines, en_at + 1, len(lines))
-
-    missing_en = [k for k in es if k not in set(en)]
-    missing_es = [k for k in en if k not in set(es)]
-    dup_es = sorted({k for k in es if es.count(k) > 1})
-    dup_en = sorted({k for k in en if en.count(k) > 1})
-
-    print(f"es={len(es)} en={len(en)}")
+    print(" ".join(f"{lang}={len(keys)}" for lang, keys in blocks.items()))
+    es = blocks["es"]
+    es_set = set(es)
     ok = True
-    for label, items in (("missing in en", missing_en), ("missing in es", missing_es),
-                         ("duplicated in es", dup_es), ("duplicated in en", dup_en)):
-        if items:
-            ok = False
-            print(f"{label} ({len(items)}): {items[:10]}")
+    for lang, keys in blocks.items():
+        ks = set(keys)
+        problems = {
+            f"missing in {lang}": [k for k in es if k not in ks],
+            f"only in {lang}": [k for k in keys if k not in es_set],
+            f"duplicated in {lang}": sorted({k for k in keys if keys.count(k) > 1}),
+        }
+        for label, items in problems.items():
+            if items:
+                ok = False
+                print(f"{label} ({len(items)}): {items[:10]}")
     if not ok:
         sys.exit(1)
     print("parity OK, no duplicates")

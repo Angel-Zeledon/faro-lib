@@ -130,7 +130,7 @@ export default function SupplyContractsPanel({ onChanged, reloadToken }: { onCha
   })
   const lbl: React.CSSProperties = { fontSize: narrow ? 13 : 11.5, color: C.muted }
   const card: React.CSSProperties = { background: 'var(--surface)', border: `1px solid ${C.border}`, borderRadius: 8, padding: '12px 16px' }
-  const fmt = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : 'es-CO', { maximumFractionDigits: 2 })
+  const fmt = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CO', { maximumFractionDigits: 2 })
   const warehouseName = (c: SupplyContract) => c.warehouse_name ?? (c.warehouse_id ? c.warehouse_id : t('contracts.warehouse_all'))
 
   function terms(): SupplyContractTerms {

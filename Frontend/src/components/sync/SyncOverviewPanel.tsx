@@ -15,6 +15,7 @@ import Card from '@/components/ui/Card'
 import { stockReasonParams } from '@/lib/fileDropReason'
 import { useErrorDetail } from '@/components/ui/States'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)',
             red: '#C0504D', amber: '#B7791F', green: '#2F855A' }
@@ -60,7 +61,7 @@ export default function SyncOverviewPanel({ refreshKey, onOpenFile, onOpenProfil
   }, [refreshKey])
 
   const when = (iso: string | null | undefined) =>
-    iso ? new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-CR', { dateStyle: 'medium', timeStyle: 'short' }) : t('isync.never')
+    iso ? new Date(iso).toLocaleString(localeFor(lang), { dateStyle: 'medium', timeStyle: 'short' }) : t('isync.never')
   const codeText = (code: string | null | undefined, params?: Record<string, unknown> | null) => {
     if (!code) return ''
     const p = stockReasonParams(code, params, t)

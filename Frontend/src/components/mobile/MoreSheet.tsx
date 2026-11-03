@@ -17,6 +17,8 @@ import BottomSheet from './BottomSheet'
 import LegalLinks from '@/components/legal/LegalLinks'
 import { siteHref } from '@/lib/siteUrls'
 import { useFeedback } from '@/components/feedback/context'
+import { LANGS, LANG_NAME } from '@/i18n/lang'
+import type { Lang } from '@/i18n/translations'
 
 /**
  * "Más": the desktop sidebar entries that are not bottom tabs — Proveedores,
@@ -130,8 +132,8 @@ export default function MoreSheet({ open, onClose, unread }: {
       <Segmented
         label={t('mobile.language')}
         value={lang}
-        options={[{ id: 'es', label: 'Español' }, { id: 'en', label: 'English' }]}
-        onChange={v => setLang(v as 'es' | 'en')}
+        options={LANGS.map(id => ({ id, label: LANG_NAME[id] }))}
+        onChange={v => setLang(v as Lang)}
       />
       <Segmented
         label={t('mobile.theme')}

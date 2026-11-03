@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { getSyncOwnership, type SyncOwnerProfile } from '@/lib/api'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { localeFor } from '@/lib/numberLocale'
 
 export interface SkuOwner {
   profile: SyncOwnerProfile
@@ -69,7 +70,7 @@ export function useWhenText() {
     const mins = Math.round((at.getTime() - Date.now()) / 60000)
     if (mins <= 1) return t('isync.owned_when_soon')
     if (mins < 90) return t('isync.owned_when_minutes', { n: mins })
-    return at.toLocaleString(lang === 'en' ? 'en-US' : 'es-CR', { dateStyle: 'short', timeStyle: 'short' })
+    return at.toLocaleString(localeFor(lang), { dateStyle: 'short', timeStyle: 'short' })
   }
 }
 

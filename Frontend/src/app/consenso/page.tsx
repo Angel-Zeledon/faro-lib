@@ -45,7 +45,7 @@ const STATUS_COLOR: Record<ConsensusStatus, string> = {
 const FUNCTIONS: ConsensusFunction[] = ['sales', 'finance', 'operations']
 type Tab = 'adjustments' | 'consensus' | 'accuracy' | 'rule'
 
-const localeFor = (lang: string) => (lang === 'en' ? 'en-US' : 'es-CR')
+const localeFor = (lang: string) => (lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CR')
 /** Basis points as a signed percentage in the reader's number format: 1250 -> "+12.50%". */
 const bpFormat = (locale: string) => (n: number | null | undefined) =>
   n == null ? '—' : `${n > 0 ? '+' : ''}${(n / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`

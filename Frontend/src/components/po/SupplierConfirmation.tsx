@@ -22,6 +22,7 @@ import { useErrorDetail } from '@/components/ui/States'
 import Spinner from '@/components/ui/Spinner'
 import BottomSheet from '@/components/mobile/BottomSheet'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { localeFor } from '@/lib/numberLocale'
 
 const C = {
   surface: 'var(--surface)', card: 'var(--surface-2)', border: 'var(--border)',
@@ -122,7 +123,7 @@ function fmtDay(iso: string | null, lang: string): string {
   if (!iso) return '—'
   const d = new Date(`${iso.slice(0, 10)}T00:00:00`)
   return Number.isNaN(d.getTime()) ? iso
-    : d.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CR', { day: 'numeric', month: 'short', year: 'numeric' })
+    : d.toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function fmtQty(n: number): string {

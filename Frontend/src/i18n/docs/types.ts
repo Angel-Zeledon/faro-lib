@@ -8,7 +8,7 @@
 //                 leaves it, and `app:/route` opens the APP (appHref): the app
 //                 can live on its own origin, so a screen is never linked
 //                 relatively from the help center.
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 
 export type DocShot =
   | 'panel' | 'inventory' | 'pedidos' | 'mensajes' | 'ventas' | 'configurar'

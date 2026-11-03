@@ -27,6 +27,8 @@ import { roleLabel } from '@/lib/enumLabels'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import UsersMobile from './UsersMobile'
 import { EmptyState } from '@/components/ui/States'
+import { localeFor } from '@/lib/numberLocale'
+import type { Lang } from '@/i18n/translations'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -106,9 +108,9 @@ function Spinner() {
   )
 }
 
-function fmtDate(iso: string | null, lang: 'es' | 'en') {
+function fmtDate(iso: string | null, lang: Lang) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-CR', { month: 'short', day: 'numeric', year: 'numeric' })
+  return new Date(iso).toLocaleString(localeFor(lang), { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 // ── Modal wrapper ────────────────────────────────────────────────────────────

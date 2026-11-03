@@ -25,6 +25,7 @@ import { ApprovalChip, RequestApprovalButton } from '@/components/po/POApproval'
 import { CancelPOActions, CancelledBadge } from '@/components/po/CancelPOActions'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import BottomSheet from '@/components/mobile/BottomSheet'
+import { localeFor } from '@/lib/numberLocale'
 
 // ── Palette (same CSS vars as the rest of the app) ───────────────────────────
 const C = {
@@ -36,7 +37,7 @@ const C = {
 // The locale has to follow the interface language: hardcoding 'es' printed
 // "22 ago 2026" to a user reading an English screen.
 function fmtDateTime(iso: string, lang: string): string {
-  return new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-CR', {
+  return new Date(iso).toLocaleString(localeFor(lang), {
     day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   })

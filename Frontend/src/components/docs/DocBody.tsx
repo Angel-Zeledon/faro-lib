@@ -1,6 +1,6 @@
 // Renders one help-center page's blocks. No state and no effects: the same
 // output on the server and the client, so every word is in the server HTML.
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 import type { DocBlock, DocShot } from '@/i18n/docs/types'
 import { Inline } from '@/components/docs/inline'
 

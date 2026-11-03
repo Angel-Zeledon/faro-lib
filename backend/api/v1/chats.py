@@ -200,7 +200,7 @@ def send_message(
 
     Body:
       question     str   — the user's message
-      language     str?  — the UI language ("es" | "en"); the answer is written in it
+      language     str?  — the UI language ("es" | "en" | "pt"); the answer is written in it
       sku          str?  — a product the question is about (added to the question)
 
     Every message goes through the one assistant core (`backend/assistant/`),
@@ -235,7 +235,7 @@ def send_message(
             )
 
     sku      = (body.get("sku") or "").strip() or None
-    language = body.get("language") if body.get("language") in ("es", "en") else None
+    language = body.get("language") if body.get("language") in ("es", "en", "pt") else None
 
     # The last turns, read BEFORE this message is stored so it is not doubled.
     history = chat_store.get_history_for_context(chat_id, user.tenant_id, n_turns=8)

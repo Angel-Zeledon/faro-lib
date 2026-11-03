@@ -37,7 +37,7 @@ MIN_CALL_S = 4.0
 TOOL_ROUND_MIN_S = 10.0
 MAX_HISTORY_MESSAGES = 8
 
-LANGUAGE_NAMES = {"es": "Spanish", "en": "English"}
+LANGUAGE_NAMES = {"es": "Spanish", "en": "English", "pt": "Brazilian Portuguese"}
 
 # Screens the model may point at — the only "actions" it has. Paths are the
 # app's routes (deliberately Spanish, CLAUDE.md); descriptions are prompt text.
@@ -97,7 +97,7 @@ then one concrete next step. No filler, no generic advice that ignores their num
 
 Language: always answer in {LANGUAGE_NAMES[ctx.language]}. In Spanish, write neutral Latin \
 American Spanish with "tu" forms — never voseo ("decime", "contame", "sabes" stressed on \
-the last syllable): say "dime", "cuentame", "sabes". {MONEY_WORDING_RULE}
+the last syllable): say "dime", "cuentame", "sabes". In Portuguese, write Brazilian \nPortuguese with "voce" forms. {MONEY_WORDING_RULE}
 
 Facts — these rules are checked after you answer:
 - Every number you write must appear in the ACCOUNT DATA or in a tool result of this \

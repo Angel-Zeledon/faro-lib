@@ -14,6 +14,7 @@ import { RefreshCw } from 'lucide-react'
 import { getSyncFreshness, refreshInventorySync, type SyncFreshness, type SyncRefreshResult } from '@/lib/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useErrorDetail } from '@/components/ui/States'
+import { localeFor } from '@/lib/numberLocale'
 
 const COLOR = { fresh: '#2F855A', stale: '#B7791F', blocked: '#C0504D', none: 'var(--muted)' } as const
 
@@ -45,7 +46,7 @@ export default function FreshnessChip({ canRefresh, visibleSkus, onRefreshed }: 
   }, [load])
 
   const when = (iso: string | null | undefined) => iso
-    ? new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-CR', { dateStyle: 'short', timeStyle: 'short' })
+    ? new Date(iso).toLocaleString(localeFor(lang), { dateStyle: 'short', timeStyle: 'short' })
     : t('isync.never')
 
   const follow = useCallback(() => {

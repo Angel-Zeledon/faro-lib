@@ -76,7 +76,7 @@ export function flagOf(iso: string): string {
 /** The country's name in the given language, via the browser's own data. */
 export function countryName(iso: string, lang: string): string {
   try {
-    const names = new Intl.DisplayNames([lang === 'en' ? 'en' : 'es'], { type: 'region' })
+    const names = new Intl.DisplayNames([lang === 'en' ? 'en' : lang === 'pt' ? 'pt' : 'es'], { type: 'region' })
     return names.of(iso) ?? iso
   } catch {
     return iso
@@ -87,7 +87,7 @@ export interface CountryOption extends Country { name: string }
 
 /** All countries with localized names, LatAm-first, the rest alphabetical. */
 export function countryOptions(lang: string): CountryOption[] {
-  const collator = new Intl.Collator(lang === 'en' ? 'en' : 'es')
+  const collator = new Intl.Collator(lang === 'en' ? 'en' : lang === 'pt' ? 'pt' : 'es')
   const named = COUNTRIES.map(c => ({ ...c, name: countryName(c.iso, lang) }))
   const rank = (iso: string) => {
     const i = PRIORITY.indexOf(iso)

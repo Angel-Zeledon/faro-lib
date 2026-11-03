@@ -5,6 +5,7 @@ import { localizeHref } from '@/components/landing/sitePaths'
 import { OG_IMAGE } from '@/components/landing/subpageMetadata'
 import type { Lang } from '@/i18n/translations'
 import { CURRENCY, FREE_PLAN, MAX_PLAN, PRO_PLAN, SOURCE_CODE } from '@/components/landing/pricingModel'
+import { contentLang } from '@/i18n/lang'
 
 // schema.org data for the landing and its subpages, rendered on the server so
 // a crawler reads it without running the page's JavaScript. Spanish, like the
@@ -141,7 +142,7 @@ export default function StructuredData({ lang = 'es' }: { lang?: Lang }) {
       description: L.hero.lead,
       // The visible "Funciones" section of the home page, item for item.
       featureList: L.features.groups.flatMap(g => g.items),
-      image: `${SITE_URL}${OG_IMAGE[lang]}`,
+      image: `${SITE_URL}${OG_IMAGE[contentLang(lang)]}`,
       publisher: { '@id': `${SITE_URL}/#organization` },
       offers: [
         ...[FREE_PLAN, PRO_PLAN, MAX_PLAN].map(plan => ({

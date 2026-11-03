@@ -1,7 +1,7 @@
 // The help center's own interface strings — the frame around the pages, not
 // the pages. Both languages behind one interface, like LANDING: a missing
 // translation does not build.
-import type { Lang } from '@/i18n/translations'
+import type { ContentLang as Lang } from '@/i18n/lang'
 import type { DocPageId, DocSectionSlug } from '@/i18n/docs/tree'
 
 export interface DocsChromeCopy {
