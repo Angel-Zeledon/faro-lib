@@ -2246,8 +2246,8 @@ export const renewSupplyContract = (rootId: string, expectedRevision: number) =>
     'POST', `/supply-contracts/${encodeURIComponent(rootId)}/renew`, { expected_revision: expectedRevision })
 
 // ── Demand plan versions (a frozen plan and its sign-off; changes no purchase) ─
-export const listDemandPlans = () =>
-  request<import('./types').DemandPlanList>('GET', '/demand-plans')
+export const listDemandPlans = (opts?: RequestOpts) =>
+  request<import('./types').DemandPlanList>('GET', '/demand-plans', undefined, opts)
 export const createDemandPlan = (body: { name: string; session_id?: string | null; horizon_periods?: number | null; note?: string | null }) =>
   request<import('./types').DemandPlanVersion>('POST', '/demand-plans', body)
 export const getDemandPlan = (id: string) =>

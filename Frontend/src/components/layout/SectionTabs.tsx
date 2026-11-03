@@ -19,7 +19,7 @@ import { usePathname } from 'next/navigation'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { useMobileHeaderOverride } from '@/components/mobile/MobileHeaderContext'
-import { ANALYSIS_TABS, drawn, type Screen } from './navItems'
+import { ANALYSIS_TABS, SECTION_GROUPS, drawn, type Screen } from './navItems'
 import { useTenantFacts } from '@/hooks/useTenantFacts'
 import { getUser } from '@/lib/auth'
 
@@ -35,9 +35,10 @@ const onRoute = (href: string, path: string) => path === href || path.startsWith
 export function useSectionTabs(): Screen[] {
   const path  = usePathname()
   const facts = useTenantFacts()
-  if (!ANALYSIS_TABS.some(tab => onRoute(tab.href, path))) return []
+  const group = SECTION_GROUPS.find(g => g.some(tab => onRoute(tab.href, path)))
+  if (!group) return []
   const role = getUser()?.role
-  const tabs = ANALYSIS_TABS.filter(tab => drawn(tab, role, facts, path))
+  const tabs = group.filter(tab => drawn(tab, role, facts, path))
   return tabs.length >= 2 ? tabs : []
 }
 
@@ -53,7 +54,7 @@ export default function SectionTabs() {
 
   return (
     <nav
-      aria-label={t('nav.analysis_tabs')}
+      aria-label={t(tabs[0]?.href === ANALYSIS_TABS[0].href ? 'nav.analysis_tabs' : 'nav.orders_tabs')}
       className="section-tabs"
       style={{
         display: 'flex', alignItems: 'stretch', gap: narrow ? 0 : 4,

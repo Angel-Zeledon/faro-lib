@@ -63,14 +63,24 @@ export const SCREENS: Screen[] = [
 
   // ── Under Pronósticos: the analysis tabs (ANALYSIS_TABS below) ─────────────
   { href: '/escenarios',            labelKey: 'nav.scenarios',       Icon: FlaskConical, parent: '/pronosticos', visibleWhen: f => has(f.completedSessions) },
-  { href: '/impacto',               labelKey: 'nav.roi',             Icon: Target,       parent: '/pronosticos', visibleWhen: f => has(f.completedSessions) },
   { href: '/historial',             labelKey: 'nav.sessions',        Icon: History,      parent: '/pronosticos', visibleWhen: f => has(f.completedSessions, 2) },
   // Frozen demand plan versions and their sign-off (a record and a
-  // measurement; it moves no purchase recommendation).
-  { href: '/plan-de-demanda',       labelKey: 'nav.demand_plan',     Icon: FileCheck2,   parent: '/pronosticos', visibleWhen: f => has(f.completedSessions) },
+  // measurement; it moves no purchase recommendation). Drawn only for a tenant
+  // that already keeps versions (owner's review, 2026-11-03): it overlapped
+  // Consenso (both freeze an approved version and measure it against sales)
+  // and only Consenso's version reaches purchasing, so a buyer approving a
+  // plan here and seeing no order change was confused, not helped. The route,
+  // its data and the command palette entry stay.
+  { href: '/plan-de-demanda',       labelKey: 'nav.demand_plan',     Icon: FileCheck2,   parent: '/pronosticos', visibleWhen: f => has(f.completedSessions) && has(f.demandPlans) },
   // S&OP consensus: functions adjust the statistical forecast, an approver
   // publishes one agreed version, and only that version reaches planning.
-  { href: '/consenso',              labelKey: 'nav.consensus',       Icon: Scale,        parent: '/pronosticos', visibleWhen: f => has(f.completedSessions) },
+  // Several areas proposing is the point, so a company of one does not see it.
+  { href: '/consenso',              labelKey: 'nav.consensus',       Icon: Scale,        parent: '/pronosticos', visibleWhen: f => has(f.completedSessions) && has(f.teammates) },
+
+  // ── Under Pedidos ──────────────────────────────────────────────────────────
+  // What the orders added up to. It reads purchase orders only, so it moved
+  // from the forecast tabs to sit next to the orders it counts (2026-11-03).
+  { href: '/impacto',               labelKey: 'nav.roi',             Icon: Target,       parent: '/pedidos', visibleWhen: f => has(f.completedSessions) },
 
   // ── Under Configuración (the /configuracion hub lists them) ────────────────
   { href: '/mi-cuenta',             labelKey: 'nav.account',         Icon: User,         parent: SETTINGS_HREF },
@@ -123,10 +133,19 @@ export const NAV: Screen[] = PRIMARY.map(byHref)
 export const TOOLS_NAV: Screen[] = TOOLS.map(byHref)
 export const SETTINGS_ITEM: Screen = byHref(SETTINGS_HREF)
 
-/** Pronósticos and the three analysis screens reached from it, shown as one
- *  tab strip at the top of all four (components/layout/SectionTabs.tsx). */
+/** Pronósticos and the analysis screens reached from it, shown as one tab
+ *  strip at the top of all of them (components/layout/SectionTabs.tsx). */
 export const ANALYSIS_TABS: Screen[] =
-  ['/pronosticos', '/escenarios', '/impacto', '/historial', '/plan-de-demanda', '/consenso'].map(byHref)
+  ['/pronosticos', '/escenarios', '/historial', '/plan-de-demanda', '/consenso'].map(byHref)
+
+/** Pedidos and what the orders added up to. */
+export const ORDERS_TABS: Screen[] = ['/pedidos', '/impacto'].map(byHref)
+
+/** Every tab strip; the first entry of each is the sidebar screen it hangs off. */
+export const SECTION_GROUPS: Screen[][] = [ANALYSIS_TABS, ORDERS_TABS]
+
+/** True when `href` is drawn as a tab of a strip (no breadcrumb, no back arrow). */
+export const isSectionTab = (href: string) => SECTION_GROUPS.some(g => g.some(tab => tab.href === href))
 
 /** Role and the screen's `visibleWhen` rule decide whether an entry is DRAWN
  *  (there are no plan locks and nothing is ever blocked: see Screen.visibleWhen).

@@ -9508,6 +9508,7 @@ export const translations = {
     'errors.scenario_sku_not_in_forecast': 'El producto «{sku}» no está en esta actualización del pronóstico. Elígelo de la lista.',
     'errors.scenario_category_empty': 'Ningún producto con stock cargado es de la categoría «{category}».',
     'errors.scenario_supplier_unknown': 'Ningún producto con stock cargado tiene el proveedor «{supplier}».',
+    'nav.orders_tabs': 'Pedidos y su impacto',
   },
   en: {
     // ── Auth screens (pre-login) — see the `es` block.
@@ -18862,6 +18863,7 @@ export const translations = {
     'errors.scenario_sku_not_in_forecast': 'Product "{sku}" is not in this forecast update. Pick it from the list.',
     'errors.scenario_category_empty': 'No product with stock loaded is in category "{category}".',
     'errors.scenario_supplier_unknown': 'No product with stock loaded has supplier "{supplier}".',
+    'nav.orders_tabs': 'Orders and their impact',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -27927,6 +27929,7 @@ export const translations = {
     "errors.scenario_sku_not_in_forecast": "O produto \"{sku}\" não está nesta atualização da previsão. Escolha-o na lista.",
     "errors.scenario_category_empty": "Nenhum produto com estoque cadastrado é da categoria \"{category}\".",
     "errors.scenario_supplier_unknown": "Nenhum produto com estoque cadastrado tem o fornecedor \"{supplier}\".",
+    "nav.orders_tabs": "Pedidos e seu impacto",
   },
 } as const
 

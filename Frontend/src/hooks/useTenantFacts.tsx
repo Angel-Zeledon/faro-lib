@@ -25,7 +25,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { usePathname } from 'next/navigation'
 import {
   listSuppliers, getSessionSummaries, getDmContacts,
-  listApiKeys, listWebhooks, listSchedules, getTenantServices,
+  listApiKeys, listWebhooks, listSchedules, getTenantServices, listDemandPlans,
 } from '@/lib/api'
 import { getUser } from '@/lib/auth'
 
@@ -36,6 +36,8 @@ export interface TenantFacts {
   completedSessions: number | null
   /** Other people in the tenant you can write to (users minus yourself). */
   teammates: number | null
+  /** Frozen demand plan versions on file (/plan-de-demanda is drawn for these). */
+  demandPlans: number | null
   /** connect group: */
   apiKeys: number | null
   webhooks: number | null
@@ -45,7 +47,7 @@ export interface TenantFacts {
 }
 
 export const UNKNOWN_FACTS: TenantFacts = {
-  suppliers: null, completedSessions: null, teammates: null,
+  suppliers: null, completedSessions: null, teammates: null, demandPlans: null,
   apiKeys: null, webhooks: null, schedules: null, isInstanceOperator: null,
 }
 
@@ -93,13 +95,14 @@ export function TenantFactsProvider({ children }: { children: React.ReactNode })
 
   const loadCore = useCallback(async () => {
     coreAt.current = Date.now()
-    const [suppliers, completed, teammates] = await Promise.all([
+    const [suppliers, completed, teammates, demandPlans] = await Promise.all([
       count(listSuppliers(silent)),
       getSessionSummaries(0, 1, { status: 'COMPLETED' }, silent)
         .then(r => (typeof r?.total === 'number' ? r.total : null)).catch(() => null),
       count(getDmContacts(silent)),
+      listDemandPlans(silent).then(r => (Array.isArray(r?.items) ? r.items.length : null)).catch(() => null),
     ])
-    if (alive.current) setFacts(f => { const n = { ...f, suppliers, completedSessions: completed, teammates }; writeCache(n); return n })
+    if (alive.current) setFacts(f => { const n = { ...f, suppliers, completedSessions: completed, teammates, demandPlans }; writeCache(n); return n })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

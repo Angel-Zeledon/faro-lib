@@ -12,7 +12,7 @@ import TourLauncher from '@/components/tour/TourLauncher'
 import TopBarOverflowMenu from './TopBarOverflowMenu'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { useMobileHeaderOverride } from '@/components/mobile/MobileHeaderContext'
-import { SCREENS, ANALYSIS_TABS, screenFor } from './navItems'
+import { SCREENS, isSectionTab, screenFor } from './navItems'
 import type { LocalNotice } from '@/components/alerts/types'
 import { useToast } from '@/contexts/ToastContext'
 import { usePlanning } from '@/contexts/PlanningContext'
@@ -73,7 +73,7 @@ export default function TopBar() {
   // The analysis screens are tabs of Pronósticos and carry their own tab strip
   // (SectionTabs): a breadcrumb back to Pronósticos would say it twice.
   const parent  = screen?.parent && screen.href === path
-    && !ANALYSIS_TABS.some(tab => tab.href === path)
+    && !isSectionTab(path)
     ? SCREENS.find(s => s.href === screen.parent) ?? null
     : null
   // The bar owns "where am I": the route's title map, then the screen's own
@@ -199,7 +199,7 @@ export default function TopBar() {
     // analysis screens are tabs of Pronósticos and switch with the tab strip
     // instead. Top-level screens have the tab bar.
     const segments = path.split('/').filter(Boolean)
-    const isAnalysisTab = ANALYSIS_TABS.some(tab => tab.href === path)
+    const isAnalysisTab = isSectionTab(path)
     const parentHref = segments.length > 1
       ? `/${segments.slice(0, -1).join('/')}`
       : parent && !isAnalysisTab ? parent.href : null

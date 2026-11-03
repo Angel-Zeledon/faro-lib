@@ -9,7 +9,7 @@ import { getUser, clearAuth } from '@/lib/auth'
 import { authLogout } from '@/lib/api'
 import { roleLabel } from '@/lib/enumLabels'
 import { useInstall } from '@/lib/pwa'
-import { SCREENS, ANALYSIS_TABS, SETTINGS_HREF, navItemMatches, drawn, type Screen } from '@/components/layout/navItems'
+import { SCREENS, SECTION_GROUPS, SETTINGS_HREF, navItemMatches, drawn, type Screen } from '@/components/layout/navItems'
 import { useTenantFacts } from '@/hooks/useTenantFacts'
 import { useAttentionCounts } from '@/hooks/useAttention'
 import AttentionDot from '@/components/layout/AttentionDot'
@@ -99,9 +99,9 @@ export default function MoreSheet({ open, onClose, unread }: {
               {/* The analysis screens straight from the sheet, so none of them
                   is three taps away on a phone. Same set as the tab strip at
                   the top of Pronósticos. */}
-              {item.href === '/pronosticos' && (
+              {SECTION_GROUPS.some(g => g[0].href === item.href) && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '2px 12px 8px 46px' }}>
-                  {ANALYSIS_TABS.slice(1).filter(sub => drawn(sub, user?.role, facts, path)).map(sub => {
+                  {(SECTION_GROUPS.find(g => g[0].href === item.href) ?? []).slice(1).filter(sub => drawn(sub, user?.role, facts, path)).map(sub => {
                     const on = path === sub.href || path.startsWith(`${sub.href}/`)
                     return (
                       <Link
