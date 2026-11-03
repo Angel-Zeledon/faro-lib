@@ -189,6 +189,32 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
     }
 
 
+# ── Saving the forecasts ──────────────────────────────────────────────────
+
+FORECAST_SAVE_ATTEMPTS = 3
+
+
+def _save_forecasts(tenant_id: str, session_id: str, forecasts: dict,
+                    *, wait_s: tuple = (3.0, 10.0)) -> None:
+    """Store the forecast series, retrying a refused write (the database
+    restarting after an out-of-memory kill takes seconds). Raises after the
+    last attempt, so the job ends FAILED instead of COMPLETED-without-data."""
+    import time as _time
+    last: Exception | None = None
+    for attempt in range(FORECAST_SAVE_ATTEMPTS):
+        try:
+            session_store.set_forecasts(tenant_id, session_id, forecasts)
+            return
+        except Exception as exc:  # noqa: BLE001 - every failure is retried, then raised
+            last = exc
+            log.warning("Saving forecasts failed (attempt %s/%s) for session=%s: %s",
+                        attempt + 1, FORECAST_SAVE_ATTEMPTS, session_id, exc)
+            if attempt < FORECAST_SAVE_ATTEMPTS - 1:
+                _time.sleep(wait_s[min(attempt, len(wait_s) - 1)])
+    raise RuntimeError(
+        f"The forecasts could not be saved after {FORECAST_SAVE_ATTEMPTS} attempts: {last}")
+
+
 # ── Column config helper ──────────────────────────────────────────────────
 
 def _primary_group_col(col_cfg: dict):
@@ -2012,13 +2038,19 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
         forecasts: dict = {}
         try:
             forecasts = _generate_forecast_series(engine, config)
-            if forecasts:
-                session_store.set_forecasts(tenant_id, session_id, forecasts)
-                log.info(f"Saved forecast series for {len(forecasts)} SKUs")
-            else:
-                log.info("No forecast data available to save")
         except Exception as e:
             log.warning(f"Forecast series generation failed (non-fatal): {e}")
+        if forecasts:
+            # SAVING them is not optional. It used to share the try above, so a
+            # save the database refused (killed for memory, 2026-11-03) was
+            # logged as a warning and the job still ended COMPLETED with no
+            # forecasts stored: a run that looked fine and fed the semáforo
+            # nothing. Retried; when it still cannot be saved the job fails
+            # and says why.
+            _save_forecasts(tenant_id, session_id, forecasts)
+            log.info(f"Saved forecast series for {len(forecasts)} SKUs")
+        else:
+            log.info("No forecast data available to save")
 
         # Transparency: record uploaded SKUs that did NOT make it into the forecast
         # (e.g. dropped for insufficient history) so the UI can surface them instead

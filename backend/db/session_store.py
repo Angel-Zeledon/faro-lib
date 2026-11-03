@@ -101,8 +101,28 @@ def get_forecasts(tenant_id: str, session_id: str) -> Optional[dict]:
     return row["forecasts"] if row else None
 
 
+def _execute_on_own_connection(sql: str, params: tuple) -> None:
+    """One large write on a connection opened for it and closed right after.
+
+    A pooled connection that parses a large JSONB value (tens of MB for a
+    1,000-product catalogue) keeps that memory for as long as it lives, and
+    the next statement on it can push the database over its ceiling: on
+    2026-11-03 production's Postgres was killed twice by the kernel, at 3 GB,
+    each time a family member saved its forecasts. Closing the connection ends
+    the backend process, which hands the memory back at once.
+    """
+    import psycopg2
+    from backend.config import settings
+    conn = psycopg2.connect(settings.database_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(sql, params)
+    finally:
+        conn.close()
+
+
 def set_forecasts(tenant_id: str, session_id: str, value: dict) -> None:
-    execute(
+    _execute_on_own_connection(
         """INSERT INTO session_results (session_id, tenant_id, forecasts, updated_at)
            VALUES (%s, %s, %s, NOW())
            ON CONFLICT (session_id) DO UPDATE
