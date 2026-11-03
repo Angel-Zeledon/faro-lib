@@ -25,7 +25,13 @@ def detect_frequency(dates: List[str]) -> str:
     if len(dates) < 2:
         return "daily"
     try:
-        dts = pd.to_datetime(dates).sort_values()
+        # Distinct dates only. A long file repeats every date once per product,
+        # so the raw sorted list is mostly 0-day gaps and a weekly file of 1000
+        # SKUs read as "daily": the run trained weekly totals as daily demand
+        # and the semáforo planned 7x the real need (2026-11-03).
+        dts = pd.Series(pd.to_datetime(pd.unique(pd.Series(dates)))).sort_values()
+        if len(dts) < 2:
+            return "daily"
         median_days = dts.diff().dropna().median().days
         if median_days <= 1:
             return "daily"

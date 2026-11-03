@@ -561,3 +561,39 @@ class TestForecastBridge:
             forecasts, [],
         )
         assert sorted(r["sku"] for r in rules) == ["A│Tienda 1", "A│Tienda 2"]
+
+
+class TestRunGranularity:
+    """A step of a weekly run is a week of demand. The scenario must read the
+    forecast at the run's own grain, exactly as the purchase panel does, or the
+    comparison's base is 7x the panel's numbers for the same run."""
+
+    def _set_grain(self, scenario_session, grain):
+        from backend.db.connection import execute
+        execute("UPDATE sessions SET granularity = %s WHERE id = %s AND tenant_id = %s",
+                (grain, scenario_session["session_id"], scenario_session["tenant_id"]))
+
+    def test_weekly_run_base_matches_the_panel_at_weekly_grain(self, client, auth_headers, scenario_session):
+        from backend.inventory import service as inv_svc
+        self._set_grain(scenario_session, "weekly")
+        data = _run(client, auth_headers, scenario_session["session_id"],
+                    [{"type": "demand_multiplier", "multiplier": 1.0}])
+
+        weekly = inv_svc.get_inventory_status(
+            scenario_session["tenant_id"], scenario_session["session_id"], 0.95, "weekly")
+        daily = inv_svc.get_inventory_status(
+            scenario_session["tenant_id"], scenario_session["session_id"], 0.95, "daily")
+        units = lambda items: round(sum(float(i.get("recommended_qty") or 0) for i in items), 2)
+        # The fixture must tell the two grains apart, or this test proves nothing.
+        assert units(weekly) != units(daily)
+        assert data["base"]["total_units_to_order"] == units(weekly)
+
+    def test_daily_run_keeps_the_daily_grain(self, client, auth_headers, scenario_session):
+        from backend.inventory import service as inv_svc
+        self._set_grain(scenario_session, "daily")
+        data = _run(client, auth_headers, scenario_session["session_id"],
+                    [{"type": "demand_multiplier", "multiplier": 1.0}])
+        daily = inv_svc.get_inventory_status(
+            scenario_session["tenant_id"], scenario_session["session_id"], 0.95, "daily")
+        assert data["base"]["total_units_to_order"] == round(
+            sum(float(i.get("recommended_qty") or 0) for i in daily), 2)

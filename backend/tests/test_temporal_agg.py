@@ -38,6 +38,24 @@ class TestDetectFrequency:
         dates = ["2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01"]
         assert detect_frequency(dates) == "monthly"
 
+    def test_weekly_file_of_many_products_is_weekly(self):
+        # A long file repeats each week once per product. Read raw, the gaps
+        # were mostly 0 days and a weekly file of 1000 SKUs trained as daily.
+        weeks = ["2024-01-01", "2024-01-08", "2024-01-15", "2024-01-22", "2024-01-29"]
+        dates = [w for w in weeks for _sku in range(50)]
+        assert detect_frequency(dates) == "weekly"
+
+    def test_monthly_file_of_many_products_is_monthly(self):
+        months = ["2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01"]
+        assert detect_frequency([m for m in months for _ in range(30)]) == "monthly"
+
+    def test_daily_file_of_many_products_stays_daily(self):
+        days = ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"]
+        assert detect_frequency([d for d in days for _ in range(30)]) == "daily"
+
+    def test_one_distinct_date_repeated_is_daily(self):
+        assert detect_frequency(["2024-01-01"] * 10) == "daily"
+
     def test_quarterly(self):
         dates = ["2024-01-01", "2024-04-01", "2024-07-01", "2024-10-01"]
         assert detect_frequency(dates) == "quarterly"

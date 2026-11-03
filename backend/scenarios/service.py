@@ -495,12 +495,25 @@ def _changed_rows(base_items: list[dict], scenario_items: list[dict], limit: int
     return rows[:limit]
 
 
+def _session_period(tenant_id: str, session_id: str) -> str:
+    """The planning grain one step of this session's forecast stands for."""
+    row = query_one(
+        "SELECT granularity FROM sessions WHERE id = %s AND tenant_id = %s",
+        (session_id, tenant_id),
+    )
+    grain = (row or {}).get("granularity")
+    if grain in ("daily", "weekly", "monthly"):
+        return grain
+    from backend.sessions import planning_service
+    return planning_service.get_planning(tenant_id).get("period", "daily")
+
+
 def run_scenario(
     tenant_id: str,
     session_id: str,
     rules: list,
     *,
-    period: str = "daily",
+    period: Optional[str] = None,
     service_level: float = 0.95,
     top_changes: int = 50,
     scenario_id: Optional[str] = None,
@@ -518,6 +531,16 @@ def run_scenario(
     from backend.scenarios import bridge
 
     clean_rules = normalize_rules(rules)
+
+    # The grain the semáforo reads the forecast in must be the grain the
+    # forecast WAS made in: one step of a weekly run is a week of demand. The
+    # endpoints never passed it, so a weekly or monthly run had each step read
+    # as one DAY and the base of the comparison came out 7x / 30x the real
+    # need (owner's ×3 test, 2026-11-03: 36,466 units on a weekly run whose
+    # panel said 2,534). The run's own granularity decides; a run that
+    # predates the column falls back to the company's planning period.
+    if period is None:
+        period = _session_period(tenant_id, session_id)
 
     forecasts = session_store.get_forecasts(tenant_id, session_id) or {}
     stock_rows = inv_svc.list_stock(tenant_id)
