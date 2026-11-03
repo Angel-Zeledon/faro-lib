@@ -31,17 +31,38 @@ import { FeatureGate } from '@/components/limits/FeatureLocked'
 import ApiKeysMobile from './ApiKeysMobile'
 import SandboxCard from '@/components/apidocs/SandboxCard'
 import RunDurationsPanel from './RunDurationsPanel'
+import CronPicker, { describeCron } from '@/components/schedule/CronPicker'
+import Link from 'next/link'
 
 type Tab = 'api-keys' | 'webhooks' | 'schedules'
 
-const CRON_OPTIONS = [
-  { labelKey: 'settings.cron_mon_6am',        value: '0 6 * * 1' },
-  { labelKey: 'settings.cron_daily_midnight', value: '0 0 * * *' },
-  { labelKey: 'settings.cron_weekdays_6am',   value: '0 6 * * 1-5' },
-  { labelKey: 'settings.cron_sun_8am',        value: '0 8 * * 0' },
-  { labelKey: 'settings.cron_hourly',         value: '0 * * * *' },
-  { labelKey: 'settings.cron_month_first',    value: '0 0 1 * *' },
-]
+// A new schedule starts as the morning routine: every day at 6:00, company time.
+const DEFAULT_CRON = '0 6 * * *'
+
+/** What a scheduled run does, in order (owner's request, 2026-11-03: update
+ *  stock and sales every morning and train, without doing it by hand). */
+function MorningRoutine({ fast }: { fast: boolean }) {
+  const { t } = useLanguage()
+  const steps = [
+    { key: 'routine.step_stock', href: '/sincronizacion' },
+    { key: 'routine.step_sales', href: '/archivos' },
+    { key: fast ? 'routine.step_train_fast' : 'routine.step_train', href: null },
+    { key: 'routine.step_use', href: null },
+  ]
+  return (
+    <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '12px 14px', background: 'var(--surface)' }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>{t('routine.title')}</div>
+      <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+        {steps.map(s => (
+          <li key={s.key}>
+            {t(s.key)}
+            {s.href && <>{' '}<Link href={s.href} style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>{t('routine.configure')}</Link></>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
 
 // ── API Keys tab ──────────────────────────────────────────────────────────────
 function ApiKeysTab() {
@@ -596,8 +617,9 @@ function SchedulesTab() {
   const [deleting,   setDeleting]  = useState(false)
   const [error,      setError]     = useState<string | null>(null)
   const [saved,      setSaved]     = useState(false)
-  const [cronExpr,   setCron]      = useState(CRON_OPTIONS[0].value)
+  const [cronExpr,   setCron]      = useState(DEFAULT_CRON)
   const [enabled,    setEnabled]   = useState(true)
+  const [fast,       setFast]      = useState(false)
   // Everything already armed, whatever session it belongs to. This form opens on
   // the FIRST completed session, so an admin whose retrain lives on another one
   // saw an empty "create a schedule" form and no sign the first existed.
@@ -650,8 +672,8 @@ function SchedulesTab() {
     setLoading(true); setSchedule(null); setError(null)
     getSchedule(sessionId)
       .then(s => {
-        if (s) { setSchedule(s); setCron(s.cron_expr); setEnabled(s.enabled) }
-        else { setSchedule(null); setCron(CRON_OPTIONS[0].value); setEnabled(true) }
+        if (s) { setSchedule(s); setCron(s.cron_expr); setEnabled(s.enabled); setFast(s.retrain_mode === 'reforecast') }
+        else { setSchedule(null); setCron(DEFAULT_CRON); setEnabled(true); setFast(false) }
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
@@ -660,7 +682,7 @@ function SchedulesTab() {
   const handleSave = async () => {
     setSaving(true); setError(null)
     try {
-      const s = await saveSchedule(sessionId, cronExpr, enabled)
+      const s = await saveSchedule(sessionId, cronExpr, enabled, fast ? 'reforecast' : 'refit')
       setSchedule(s); setSaved(true); setTimeout(() => setSaved(false), 3000)
       // The "already scheduled" list exists so nobody arms a second schedule
       // without seeing the first — it has to include the one just armed.
@@ -694,10 +716,7 @@ function SchedulesTab() {
   // Phone: what is armed and what ran as card lists, the form as full-width
   // native pickers, and Save pinned above the tab bar.
   if (narrow) {
-    const cronLabel = (expr: string) => {
-      const o = CRON_OPTIONS.find(x => x.value === expr)
-      return o ? t(o.labelKey) : expr
-    }
+    const cronLabel = (expr: string) => describeCron(expr, t)
     const labelStyle: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 6 }
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -745,13 +764,16 @@ function SchedulesTab() {
               <div style={{ textAlign: 'center', padding: 20 }}><Spinner /></div>
             ) : sessionId ? (
               <>
-                <label data-tour="settings.frequency">
+                <div data-tour="settings.frequency">
                   <span style={labelStyle}>{t('settings.frequency')}</span>
-                  <Select chevron value={cronExpr} onChange={e => setCron(e.target.value)} style={{ width: '100%' }}>
-                    {CRON_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
-                  </Select>
-                  <span style={{ display: 'block', fontSize: 12, color: 'var(--dim)', marginTop: 4, fontFamily: 'monospace' }}>{cronExpr}</span>
+                  <CronPicker value={cronExpr} onChange={setCron} />
+                </div>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minHeight: 44, cursor: 'pointer', fontSize: 14, color: 'var(--text)', lineHeight: 1.45 }}>
+                  <input type="checkbox" checked={fast} onChange={e => setFast(e.target.checked)}
+                         style={{ accentColor: 'var(--accent)', margin: '3px 0 0' }} />
+                  <span>{t('routine.fast_label')}<span style={{ display: 'block', fontSize: 12.5, color: 'var(--dim)' }}>{t('routine.fast_help')}</span></span>
                 </label>
+                <MorningRoutine fast={fast} />
                 <label data-tour="settings.enabled" style={{
                   display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, cursor: 'pointer', fontSize: 15, color: 'var(--text)',
                 }}>
@@ -843,9 +865,7 @@ function SchedulesTab() {
             >
               <span style={{ fontWeight: 600, color: 'var(--text)' }}>{sc.session_name}</span>
               <span style={{ color: 'var(--dim)' }}>
-                {CRON_OPTIONS.find(o => o.value === sc.cron_expr)?.labelKey
-                  ? t(CRON_OPTIONS.find(o => o.value === sc.cron_expr)!.labelKey)
-                  : sc.cron_expr}
+                {describeCron(sc.cron_expr, t)}
               </span>
               {!sc.enabled && (
                 <span style={{ color: 'var(--dim)' }}>· {t('settings.schedule_paused')}</span>
@@ -922,20 +942,15 @@ function SchedulesTab() {
         <Card tone="inset" padding="18px 20px" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div data-tour="settings.frequency">
             <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 8 }}>{t('settings.frequency')}</label>
-            <Select
-              chevron
-              value={cronExpr}
-              onChange={e => setCron(e.target.value)}
-              style={{ fontSize: 12, width: '100%', maxWidth: 320 }}
-            >
-              {CRON_OPTIONS.map(o => (
-                <option key={o.value} value={o.value}>{t(o.labelKey)}</option>
-              ))}
-            </Select>
-            <div style={{ fontSize: 11, color: 'var(--dim)', marginTop: 4, fontFamily: 'monospace' }}>
-              {cronExpr}
-            </div>
+            <CronPicker value={cronExpr} onChange={setCron} compact />
           </div>
+
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: 12, lineHeight: 1.45 }}>
+            <input type="checkbox" checked={fast} onChange={e => setFast(e.target.checked)} style={{ accentColor: 'var(--accent)', marginTop: 2 }} />
+            <span>{t('routine.fast_label')}<span style={{ display: 'block', color: 'var(--dim)' }}>{t('routine.fast_help')}</span></span>
+          </label>
+
+          <MorningRoutine fast={fast} />
 
           <label data-tour="settings.enabled" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12 }}>
             <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />

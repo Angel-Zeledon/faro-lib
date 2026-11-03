@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 298,
+  "total": 299,
   "read": 173,
-  "write": 125
+  "write": 126
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -4025,6 +4025,65 @@
       }
      ],
      "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-data-sources-source_id-append",
+     "method": "POST",
+     "path": "/data-sources/{source_id}/append",
+     "tag": "data-sources",
+     "scope": "write",
+     "summary": "Append File",
+     "description": "Add new sales (new days, a new product) to this file source instead of replacing it. Rows are matched by date and product (and store): new ones are added, existing ones are updated, none are removed. The answer carries `append` with what happened (added / replaced / total_rows).",
+     "parameters": [
+      {
+       "name": "source_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "multipart/form-data",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "file",
+         "required": true,
+         "type": "file"
+        }
+       ]
+      },
+      "example": {
+       "file": "@sales.csv"
+      }
+     },
      "success_status": 200,
      "response_content_types": [
       "application/json"

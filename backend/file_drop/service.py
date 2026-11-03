@@ -42,11 +42,11 @@ from backend.datasources import secrets as ds_secrets
 from backend.db.connection import _json, execute, query, query_one
 from backend.errors import AppError
 from backend.file_drop import core
-from backend.file_drop.transports import S3Transport, SftpTransport, Transport
+from backend.file_drop.transports import S3Transport, SftpTransport, Transport, UrlTransport
 
 log = logging.getLogger(__name__)
 
-KINDS = ("sftp", "s3")
+KINDS = ("sftp", "s3", "url")
 TARGET_KINDS = ("dataset", "stock")
 FILE_MODES = ("snapshot", "partial")
 # A stock source's default: any file an export job may write (the suffixes in
@@ -97,6 +97,19 @@ def _clean_config(kind: str, cfg: dict) -> dict:
             raise _bad("file_drop_config_invalid", "The directory cannot go up", field="path")
         network.check_literal(host, allow_private=network.allow_private_hosts())
         return {"host": host, "port": port, "username": user, "path": path}
+    if kind == "url":
+        from urllib.parse import urlsplit
+        url = str(cfg.get("url") or "").strip()
+        parts = urlsplit(url)
+        if len(url) > 2000 or parts.scheme not in ("http", "https") or not parts.hostname:
+            raise _bad("file_drop_config_invalid", "The link must be an http(s) address", field="url")
+        network.check_literal(parts.hostname, allow_private=network.allow_private_hosts())
+        name = str(cfg.get("file_name") or "").strip()
+        if name and ("/" in name or "\\" in name or len(name) > 200
+                     or not name.lower().endswith(core.ALLOWED_SUFFIXES + core.STOCK_SUFFIXES)):
+            raise _bad("file_drop_config_invalid", "The file name must end in .csv, .xlsx or similar",
+                       field="file_name")
+        return {"url": url, "file_name": name or None}
     bucket = str(cfg.get("bucket") or "").strip()
     if not bucket or len(bucket) > 255 or "/" in bucket:
         raise _bad("file_drop_config_invalid", "An S3 source needs a bucket name", field="bucket")
@@ -122,6 +135,9 @@ def _clean_secrets(kind: str, raw: Optional[dict], required: bool) -> Optional[d
         if required and not (out.get("password") or out.get("private_key")):
             raise _bad("file_drop_config_invalid", "Give a password or a private key",
                        field="password")
+    elif kind == "url":
+        # A public link needs nothing; a protected one, a token or a user.
+        out = {k: raw[k] for k in ("bearer_token", "username", "password") if raw.get(k)}
     else:
         out = {k: raw[k] for k in ("access_key", "secret_key") if raw.get(k)}
         if required and len(out) < 2:
@@ -222,7 +238,8 @@ def create_source(tenant_id: str, user_id: str, body: dict) -> dict:
     expected = _check_expected(body.get("expected_minutes"))
     cfg = _clean_config(kind, body.get("config") or {})
     secrets = _clean_secrets(kind, body.get("secrets"), required=True)
-    interval = int(body.get("interval_minutes") or 15)
+    # A link is downloaded whole on every look: hourly unless asked otherwise.
+    interval = int(body.get("interval_minutes") or (60 if kind == "url" else 15))
     min_age = int(body.get("min_age_seconds") if body.get("min_age_seconds") is not None else 60)
     if interval < 5 or min_age < 0:
         raise _bad("file_drop_config_invalid", "The interval is at least 5 minutes",
@@ -236,7 +253,7 @@ def create_source(tenant_id: str, user_id: str, body: dict) -> dict:
          ds_secrets.encrypt(json.dumps(secrets)) if secrets else None,
          _check_target(tenant_id, body.get("target_dataset_id")),
          _check_pattern(body.get("file_pattern") or
-                        (STOCK_DEFAULT_PATTERN if target_kind == "stock" else None)),
+                        (STOCK_DEFAULT_PATTERN if target_kind == "stock" else ("*" if kind == "url" else None))),
          interval, min_age, user_id, target_kind, file_mode, expected))
     return public(row)
 
@@ -324,6 +341,8 @@ def open_transport(row: dict, *, trust_new_key: bool = False) -> Transport:
     cfg = row.get("config") or {}
     if row["kind"] == "s3":
         return S3Transport(cfg, secrets)
+    if row["kind"] == "url":
+        return UrlTransport(cfg, secrets, max_bytes=_plan_limit_bytes())
     pinned = row.get("host_key_fingerprint")
     transport = SftpTransport(cfg, secrets, pinned)
     if not pinned and not trust_new_key:

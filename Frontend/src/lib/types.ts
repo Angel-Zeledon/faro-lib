@@ -1062,6 +1062,9 @@ export interface JobSchedule {
   cron_expr:  string
   next_run:   string
   enabled:    boolean
+  /** 'reforecast' = advance the forecast from the stored models, refitting
+   *  them periodically; 'refit' = train from scratch every run. */
+  retrain_mode?: 'refit' | 'reforecast'
   // A trigger that has been failing for weeks looks identical to a healthy one
   // without these, which is why the API sends them.
   last_run?:       string | null

@@ -347,6 +347,55 @@ def _skip_for_training_cap(
                 "(%s of %s) for schedule %s", cap["used"], cap["max"], schedule_id)
 
 
+def pull_fresh_data(tenant_id: str, dataset_id: Optional[str]) -> dict:
+    """Step one of the morning routine (owner's request, 2026-11-03): before a
+    scheduled run trains, bring in what arrived overnight instead of leaving
+    each pickup to its own clock.
+
+      - stock: every scheduled inventory sync (database) and every stock file
+        pickup of the company is woken to run NOW, so the morning semáforo
+        reads today's stock;
+      - sales: every file pickup that feeds THIS run's dataset is checked now,
+        synchronously, so a file dropped overnight is in the data before the
+        "anything new?" check below.
+
+    Best effort by design: a pickup that cannot run (its server is down, a
+    check already in progress) is logged and the run goes on with the data it
+    has; the pickup reports its own failure on its own screen. Returns counts.
+    """
+    out = {"stock_woken": 0, "sales_checked": 0, "sales_applied": 0}
+    try:
+        woke = query(
+            "UPDATE inventory_sync_profiles SET next_run_at = NOW() "
+            "WHERE tenant_id = %s AND enabled AND source_kind <> 'push' "
+            "AND freshness <> 'on_demand' AND next_run_at IS NOT NULL AND next_run_at > NOW() "
+            "RETURNING id", (tenant_id,))
+        out["stock_woken"] += len(woke)
+        woke = query(
+            "UPDATE file_drop_sources SET next_run_at = NOW() "
+            "WHERE tenant_id = %s AND enabled AND target_kind = 'stock' AND next_run_at > NOW() "
+            "RETURNING id", (tenant_id,))
+        out["stock_woken"] += len(woke)
+    except Exception:  # noqa: BLE001 - waking is a nicety, never a reason to fail
+        log.exception("morning routine: waking stock pickups failed tenant=%s", tenant_id)
+    if not dataset_id:
+        return out
+    sources = query(
+        "SELECT id FROM file_drop_sources WHERE tenant_id = %s AND enabled "
+        "AND COALESCE(target_kind, 'dataset') = 'dataset' AND target_dataset_id = %s",
+        (tenant_id, dataset_id))
+    from backend.file_drop import service as drop_svc
+    for src in sources:
+        try:
+            summary = drop_svc.check_now(tenant_id, src["id"])
+            out["sales_checked"] += 1
+            out["sales_applied"] += int((summary or {}).get("applied") or 0)
+        except Exception:  # noqa: BLE001 - see the docstring
+            log.warning("morning routine: sales pickup %s could not run now", src["id"],
+                        exc_info=True)
+    return out
+
+
 def launch_scheduled_retrain(
     tenant_id: str, schedule_id: str, template_session_id: str,
     user_id: str = "scheduler",
@@ -385,6 +434,11 @@ def _launch(
         return None
 
     template = _template(tenant_id, template_session_id)
+
+    # The morning routine: what arrived overnight (stock, sales files) first.
+    pulled = pull_fresh_data(tenant_id, template.get("dataset_id"))
+    if any(pulled.values()):
+        log.info("Scheduled retrain %s pulled fresh data first: %s", schedule_id, pulled)
 
     # Bring the data up to date BEFORE deciding anything. A SQL-backed schedule
     # used to retrain on the snapshot the wizard once materialized, forever:

@@ -85,4 +85,19 @@ MIGRATIONS: list[tuple[str, str]] = [
     # every night for a company that sends one file a day.
     ("add_file_drop_sources_expected_minutes",
      "ALTER TABLE file_drop_sources ADD COLUMN IF NOT EXISTS expected_minutes INT NOT NULL DEFAULT 1440"),
+    # A third kind, a link (2026-11-03): a file published at an http(s) address,
+    # including a shared Google Drive / OneDrive / Dropbox link. Only widens the
+    # check, and only when it does not already allow 'url'.
+    ("widen_file_drop_sources_kind_url",
+     """DO $$
+        BEGIN
+          IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint
+             WHERE conname = 'file_drop_sources_kind_check'
+               AND position('url' in pg_get_constraintdef(oid)) > 0) THEN
+            ALTER TABLE file_drop_sources DROP CONSTRAINT IF EXISTS file_drop_sources_kind_check;
+            ALTER TABLE file_drop_sources ADD CONSTRAINT file_drop_sources_kind_check
+              CHECK (kind IN ('sftp', 's3', 'url'));
+          END IF;
+        END $$"""),
 ]

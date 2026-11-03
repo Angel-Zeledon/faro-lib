@@ -1,4 +1,4 @@
-"""How StockAI reads a company's file drop: SFTP and S3-compatible storage.
+"""How StockAI reads a company's file drop: SFTP, S3-compatible storage, or a link.
 
 Both speak the same four verbs, so the poller never knows which it is talking to:
 list the files, read one, move one into `processed/` or `rejected/`, and write a
@@ -400,6 +400,159 @@ class S3Transport:
     def put_text(self, folder: str, name: str, text: str) -> None:
         self._call("PUT", f"{self._prefix}{folder}/{name}", body=text.encode("utf-8"),
                    headers={"content-type": "text/plain"})
+
+    def close(self) -> None:
+        try:
+            self._http.close()
+        except Exception:
+            pass
+
+
+# ── A link ───────────────────────────────────────────────────────────────────
+#
+# A file published at an http(s) address (2026-11-03): an ERP's nightly export
+# behind a URL, or a spreadsheet shared from Google Drive, OneDrive or Dropbox.
+# There is no directory: the link IS one file. Each look downloads it (up to the
+# plan's ceiling) and reports it as one file whose "size" is the download's; the
+# poller's two-agreeing-looks rule then means "the same bytes twice", and the
+# ledger's content hash means the same file is never applied twice. Nothing can
+# be moved or written on someone else's web server, so move/put_text do nothing.
+#
+# Every hop of a redirect (Drive sends the download to googleusercontent.com)
+# is resolved and judged by the same SSRF rules as SQL and S3, and credentials
+# are only ever sent to the host the person typed.
+
+URL_MAX_REDIRECTS = 5
+_URL_SUFFIXES = (".csv", ".xlsx", ".xls", ".json", ".parquet", ".txt", ".tsv")
+
+
+def share_link_to_download(url: str) -> str:
+    """A 'share' link opens a web page; the same file's direct download link."""
+    import re
+    from urllib.parse import parse_qs, urlencode, urlunsplit
+    parts = urlsplit(url.strip())
+    host = (parts.hostname or "").lower()
+    if host == "drive.google.com":
+        m = re.search(r"/file/d/([^/]+)", parts.path)
+        file_id = m.group(1) if m else (parse_qs(parts.query).get("id") or [None])[0]
+        if file_id:
+            return f"https://drive.google.com/uc?export=download&id={file_id}"
+    if host == "docs.google.com":
+        m = re.search(r"/spreadsheets/d/([^/]+)", parts.path)
+        if m:
+            return f"https://docs.google.com/spreadsheets/d/{m.group(1)}/export?format=xlsx"
+    if host in ("dropbox.com", "www.dropbox.com"):
+        q = {k: v for k, v in parse_qs(parts.query).items() if k != "dl"}
+        q["dl"] = ["1"]
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(q, doseq=True), ""))
+    if host == "1drv.ms" or host.endswith(".sharepoint.com") or host == "onedrive.live.com":
+        q = parse_qs(parts.query)
+        if "download" not in q:
+            q["download"] = ["1"]
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(q, doseq=True), ""))
+    return url.strip()
+
+
+def _name_from(resp: httpx.Response, url: str, configured: Optional[str]) -> str:
+    import re
+    if configured:
+        return configured
+    disp = resp.headers.get("content-disposition") or ""
+    m = re.search(r"filename\*=UTF-8''([^;]+)", disp) or re.search(r'filename="?([^";]+)"?', disp)
+    if m:
+        candidate = unquote(m.group(1)).strip().replace("/", "_").replace("\\", "_")
+        if candidate.lower().endswith(_URL_SUFFIXES):
+            return candidate
+    last = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+    if last.lower().endswith(_URL_SUFFIXES):
+        return last
+    ctype = (resp.headers.get("content-type") or "").lower()
+    if "spreadsheetml" in ctype or "ms-excel" in ctype:
+        return "archivo.xlsx"
+    return "archivo.csv"
+
+
+class UrlTransport:
+    def __init__(self, cfg: dict, secrets: dict, *, max_bytes: int,
+                 client: Optional[httpx.Client] = None):
+        self._url = share_link_to_download(cfg["url"])
+        self._origin_host = (urlsplit(self._url).hostname or "").lower()
+        self._configured_name = cfg.get("file_name") or None
+        self._max = max_bytes
+        self._headers: dict = {}
+        if secrets.get("bearer_token"):
+            self._headers["Authorization"] = f"Bearer {secrets['bearer_token']}"
+        elif secrets.get("username"):
+            raw = f"{secrets['username']}:{secrets.get('password', '')}".encode()
+            self._headers["Authorization"] = "Basic " + base64.b64encode(raw).decode()
+        self._http = client or httpx.Client(timeout=IO_TIMEOUT_S, follow_redirects=False)
+        self._cache: Optional[tuple[str, bytes]] = None
+
+    def _download(self) -> tuple[str, bytes]:
+        from urllib.parse import urljoin
+        url = self._url
+        for _ in range(URL_MAX_REDIRECTS + 1):
+            parts = urlsplit(url)
+            if parts.scheme not in ("http", "https") or not parts.hostname:
+                raise _err("file_drop_config_invalid", "The link must be an http(s) address",
+                           field="url")
+            port = parts.port or (443 if parts.scheme == "https" else 80)
+            network.resolve_allowed(parts.hostname, port,
+                                    allow_private=network.allow_private_hosts())
+            same_host = parts.hostname.lower() == self._origin_host
+            try:
+                with self._http.stream("GET", url, headers=self._headers if same_host else {}) as resp:
+                    if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
+                        url = urljoin(url, resp.headers["location"])
+                        continue
+                    if resp.status_code in (401, 403):
+                        raise _err("file_drop_auth_failed", "The link refused the access",
+                                   remote_status=resp.status_code)
+                    if resp.status_code == 404:
+                        raise _err("file_drop_path_not_found", "Nothing is published at that link")
+                    if resp.status_code >= 300:
+                        raise _err("file_drop_connection_failed", "The link answered an error",
+                                   remote_status=resp.status_code)
+                    if "text/html" in (resp.headers.get("content-type") or "").lower():
+                        # A sign-in page, Drive's "cannot scan for viruses" page, a
+                        # private file: a web page, not the data. Never read as sales.
+                        raise _err("file_drop_url_not_a_file",
+                                   "The link opens a web page, not a file")
+                    data = bytearray()
+                    for chunk in resp.iter_bytes():
+                        data += chunk
+                        if len(data) > self._max:
+                            # One chunk over says "too large" to the poller
+                            # without downloading the rest.
+                            break
+                    return _name_from(resp, url, self._configured_name), bytes(data)
+            except httpx.HTTPError as exc:
+                raise _err("file_drop_connection_failed", "Could not reach the link",
+                           detail=type(exc).__name__) from exc
+        raise _err("file_drop_connection_failed", "The link redirected too many times")
+
+    def list_files(self) -> list[RemoteFile]:
+        name, data = self._download()
+        self._cache = (name, data)
+        # mtime 0: a link has no stable modification time (an export link stamps
+        # every request "now"), so "finished" means the same size on two looks.
+        return [RemoteFile(name, len(data), 0.0)]
+
+    def read(self, name: str, max_bytes: int) -> bytes:
+        if self._cache is None or self._cache[0] != name:
+            self.list_files()
+        if self._cache is None or self._cache[0] != name:
+            raise _gone(name)
+        data = self._cache[1]
+        if len(data) > max_bytes:
+            raise _too_large(max_bytes)
+        return data
+
+    def move(self, name: str, folder: str) -> str:
+        return name          # nothing to move on a web server; the ledger remembers
+
+    def put_text(self, folder: str, name: str, text: str) -> None:
+        return None
 
     def close(self) -> None:
         try:

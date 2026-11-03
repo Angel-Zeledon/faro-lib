@@ -16,6 +16,7 @@ import {
 import { validateSalesCsv } from '@/lib/csvCheck'
 import type { CsvIssueGroup } from '@/lib/csvCheck'
 import UploadGuide from '@/components/upload/UploadGuide'
+import StockWhileTraining from '@/components/upload/StockWhileTraining'
 import GuidedReading from '@/components/upload/GuidedReading'
 import CsvIssueReport from '@/components/ui/CsvIssueReport'
 import DataIssuesPanel from '@/components/ui/DataIssuesPanel'
@@ -104,6 +105,40 @@ function StepBar({ step }: { step: number }) {
 // ── CSV example ────────────────────────────────────────────────────────────────
 
 // ── Drop zone ──────────────────────────────────────────────────────────────────
+// The browser checks a CSV before uploading it, to name a bad row by its line.
+// On a 77 MB file that read and parse held the page frozen for seconds with
+// nothing on screen (owner, 2026-11-03). A big file is now checked on its
+// first part only (the server profiles every row anyway), and the banner below
+// says what is happening while it runs.
+const CSV_CHECK_SAMPLE_BYTES = 8 * 1024 * 1024
+type LoadingStage = 'reading' | 'uploading' | 'preparing'
+
+/** Let React paint the banner before a long synchronous step starts. */
+const nextPaint = () => new Promise<void>(r => setTimeout(r, 30))
+
+function LoadingBanner({ stage, fileName, size }: { stage: LoadingStage; fileName: string | null; size: number | null }) {
+ const { t } = useLanguage()
+ const mb = size != null ? `${(size / 1024 / 1024).toFixed(size > 10 * 1024 * 1024 ? 0 : 1)} MB` : ''
+ return (
+ <div role="status" aria-live="polite" style={{
+ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 14,
+ borderRadius: 10, border: '1px solid var(--accent)', background: 'var(--accent-dim, #eef2ff)',
+ }}>
+ <span aria-hidden="true" style={{
+ width: 18, height: 18, flexShrink: 0, borderRadius: '50%',
+ border: '3px solid var(--border)', borderTopColor: 'var(--accent)', animation: 'qs-spin 0.9s linear infinite',
+ }} />
+ <span style={{ fontSize: 13.5, color: 'var(--text)', lineHeight: 1.45 }}>
+ <strong>{t(`qs.loading_${stage}`)}</strong>
+ {fileName && <span style={{ color: 'var(--muted)' }}>{' '}{fileName}{mb ? ` · ${mb}` : ''}</span>}
+ {stage === 'uploading' && size != null && size > 20 * 1024 * 1024 && (
+ <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>{t('qs.loading_big_note')}</span>
+ )}
+ </span>
+ </div>
+ )
+}
+
 function DropZone({ onFile, busy }: { onFile: (f: File) => void; busy: boolean }) {
  const { t } = useLanguage()
  const narrow = useIsNarrow()
@@ -718,6 +753,7 @@ function QuickStartPageContent() {
 
  const [step, setStep] = useState(1)
  const [busy, setBusy] = useState(false)
+ const [loading, setLoading] = useState<{ stage: LoadingStage; name: string | null; size: number | null } | null>(null)
  const [error, setError] = useState<string | null>(null)
  const [fileName, setFileName] = useState<string | null>(null)
 
@@ -1228,9 +1264,12 @@ function QuickStartPageContent() {
   void startFromDataset(datasetId, true)
  }
 
+ useEffect(() => { if (!busy) setLoading(null) }, [busy])
+
  // Reuse tab: pick a previously uploaded dataset and jump to column mapping.
  const handlePickExisting = (dsId: string) => {
  if (busy) return
+ setLoading({ stage: 'preparing', name: datasets.find(d => d.id === dsId)?.name ?? null, size: null })
  setFileName(null)
  setCsvWarnings([])
  setCsvIssues([])
@@ -1244,6 +1283,7 @@ function QuickStartPageContent() {
  // can't be read or doesn't fit this dataset.
  const handleCloneSession = async (src: SessionSummary) => {
  if (busy || !src.dataset_id) return
+ setLoading({ stage: 'preparing', name: src.name, size: null })
  setFileName(null)
  setCsvWarnings([])
  setCsvIssues([])
@@ -1305,12 +1345,17 @@ function QuickStartPageContent() {
  setCsvIssues([])
  setBusy(true)
  setFileName(file.name)
+ setLoading({ stage: 'reading', name: file.name, size: file.size })
+ await nextPaint()
 
  // Pre-upload validation for CSVs: report broken rows with their line number
- // BEFORE uploading (Excel files are profiled server-side instead).
+ // BEFORE uploading (Excel files are profiled server-side instead). A big file
+ // is checked on its first CSV_CHECK_SAMPLE_BYTES, cut at the last full line.
  if (file.name.toLowerCase().endsWith('.csv')) {
  try {
- const check = validateSalesCsv(await file.text())
+ let text = await (file.size > CSV_CHECK_SAMPLE_BYTES ? file.slice(0, CSV_CHECK_SAMPLE_BYTES) : file).text()
+ if (file.size > CSV_CHECK_SAMPLE_BYTES) text = text.slice(0, Math.max(0, text.lastIndexOf('\n')))
+ const check = validateSalesCsv(text)
  setCsvIssues(check.issueGroups)
  if (!check.ok) {
   // The grouped report carries the row-level detail; `error` keeps the
@@ -1328,9 +1373,11 @@ function QuickStartPageContent() {
  try {
  // Upload the file, then hand off to the shared session/attach/inspect
  // path (it owns busy/error handling from here on).
+ setLoading({ stage: 'uploading', name: file.name, size: file.size })
  const fd = new FormData()
  fd.append('file', file)
  const dataset = await uploadDataset(fd)
+ setLoading({ stage: 'preparing', name: file.name, size: file.size })
 
  // Keep the reuse tab in sync without a refetch
  setDatasets(prev => [dataset, ...prev.filter(d => d.id !== dataset.id)])
@@ -1803,6 +1850,7 @@ function QuickStartPageContent() {
  {/* ── Step 1 ──────────────────────────────────────────────────────── */}
  {step === 1 && (
  <div>
+ {busy && loading && <LoadingBanner stage={loading.stage} fileName={loading.name} size={loading.size} />}
  {/* No "Sube tus ventas" heading here: the page title above says it and
  the step bar's first label says it again. */}
  <p style={{ fontSize: 14, color: 'var(--dim)', margin: '0 0 20px', lineHeight: 1.6 }}>
@@ -2249,6 +2297,7 @@ function QuickStartPageContent() {
  )}
 
  {!error && <TrainingLoader message={trainMsg} pct={trainPct} multiPeriod={multiPeriod} />}
+ {!error && <StockWhileTraining />}
 
  {/* The mapping step was skipped because the columns were certain: say
  which ones were used, and keep the way back to the mapping open. */}

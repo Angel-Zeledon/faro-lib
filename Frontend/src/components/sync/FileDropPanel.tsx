@@ -39,11 +39,17 @@ const btn: React.CSSProperties = {
 const primary: React.CSSProperties = { ...btn, background: 'var(--accent, #0C3A40)', color: '#fff', border: 'none' }
 const small: React.CSSProperties = { margin: 0, fontSize: 12, color: C.muted, lineHeight: 1.5 }
 
+/** The host of a link, to name it in the list without printing a long token-bearing URL. */
+function linkHost(url: string): string {
+  try { return new URL(url).host } catch { return url.slice(0, 40) }
+}
+
 const BLANK = {
   name: '', kind: 'sftp' as FileDropKind, host: '', port: '22', username: '', path: '.',
   password: '', private_key: '', bucket: '', endpoint: '', region: 'us-east-1', prefix: '',
   access_key: '', secret_key: '', pattern: '*.csv', interval: '15', target: '',
   feeds: 'dataset' as FileDropTarget, file_mode: 'snapshot', expected: '1440',
+  url: '', file_name: '', bearer_token: '',
 }
 
 // How often an ERP job usually writes its export. A stock source is called late
@@ -114,19 +120,26 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
 
   const save = () => run('save', async () => {
     const sftp = form.kind === 'sftp'
+    const link = form.kind === 'url'
     const body: FileDropInput = {
       name: form.name.trim(), kind: form.kind,
       config: sftp
         ? { host: form.host.trim(), port: parseInt(form.port) || 22, username: form.username.trim(), path: form.path.trim() || '.' }
-        : { bucket: form.bucket.trim(), endpoint: form.endpoint.trim(), region: form.region.trim(), prefix: form.prefix.trim() },
+        : link
+          ? { url: form.url.trim(), ...(form.file_name.trim() ? { file_name: form.file_name.trim() } : {}) }
+          : { bucket: form.bucket.trim(), endpoint: form.endpoint.trim(), region: form.region.trim(), prefix: form.prefix.trim() },
       secrets: sftp
         ? (form.private_key.trim() ? { private_key: form.private_key } : { password: form.password })
-        : { access_key: form.access_key.trim(), secret_key: form.secret_key },
-      file_pattern: form.pattern.trim() || (form.feeds === 'stock' ? '*' : '*.csv'),
-      interval_minutes: parseInt(form.interval) || 15,
+        : link
+          ? (form.bearer_token.trim() ? { bearer_token: form.bearer_token.trim() } : {})
+          : { access_key: form.access_key.trim(), secret_key: form.secret_key },
+      // A link IS one file, whatever its name: it is never filtered out by a pattern.
+      file_pattern: link ? '*' : (form.pattern.trim() || (form.feeds === 'stock' ? '*' : '*.csv')),
+      interval_minutes: parseInt(form.interval) || (link ? 60 : 15),
       target_kind: form.feeds,
+      file_mode: form.file_mode as 'snapshot' | 'partial',
       ...(form.feeds === 'stock'
-        ? { target_dataset_id: null, file_mode: form.file_mode as 'snapshot' | 'partial', expected_minutes: parseInt(form.expected) || 1440 }
+        ? { target_dataset_id: null, expected_minutes: parseInt(form.expected) || 1440 }
         : { target_dataset_id: form.target || null }),
     }
     await createFileDropSource(body)
@@ -168,9 +181,20 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
             <Select value={form.kind} onChange={set('kind')}>
               <option value="sftp">SFTP</option>
               <option value="s3">{t('filedrop.kind_s3')}</option>
+              <option value="url">{t('filedrop.kind_url')}</option>
             </Select>
           </Field>
-          {form.kind === 'sftp' ? (<>
+          {form.kind === 'url' ? (<>
+            <Field label={t('filedrop.f_url')} hint={t('filedrop.f_url_hint')}>
+              <Input value={form.url} onChange={set('url')} placeholder="https://" inputMode="url" />
+            </Field>
+            <Field label={t('filedrop.f_file_name')} hint={t('filedrop.f_file_name_hint')}>
+              <Input value={form.file_name} onChange={set('file_name')} placeholder="ventas.csv" />
+            </Field>
+            <Field label={t('filedrop.f_token')} hint={t('filedrop.f_token_hint')}>
+              <Input type="password" value={form.bearer_token} onChange={set('bearer_token')} autoComplete="new-password" />
+            </Field>
+          </>) : form.kind === 'sftp' ? (<>
             <Field label={t('filedrop.f_host')}><Input value={form.host} onChange={set('host')} /></Field>
             <Field label={t('filedrop.f_port')}><Input value={form.port} onChange={set('port')} inputMode="numeric" /></Field>
             <Field label={t('filedrop.f_user')}><Input value={form.username} onChange={set('username')} autoComplete="off" /></Field>
@@ -193,9 +217,11 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
               <Input type="password" value={form.secret_key} onChange={set('secret_key')} autoComplete="new-password" />
             </Field>
           </>)}
-          <Field label={t('filedrop.f_pattern')} hint={t('filedrop.f_pattern_hint')}>
-            <Input value={form.pattern} onChange={set('pattern')} />
-          </Field>
+          {form.kind !== 'url' && (
+            <Field label={t('filedrop.f_pattern')} hint={t('filedrop.f_pattern_hint')}>
+              <Input value={form.pattern} onChange={set('pattern')} />
+            </Field>
+          )}
           <Field label={t('filedrop.f_interval')}><Input value={form.interval} onChange={set('interval')} inputMode="numeric" /></Field>
           <Field label={t('filedrop.f_feeds')} hint={t(form.feeds === 'stock' ? 'filedrop.f_feeds_stock_hint' : 'filedrop.f_feeds_dataset_hint')}>
             <Select value={form.feeds} onChange={e => {
@@ -221,14 +247,22 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
                 {CADENCES.map(m => <option key={m} value={String(m)}>{t(`filedrop.cadence.${m}`)}</option>)}
               </Select>
             </Field>
-          </>) : (
+          </>) : (<>
             <Field label={t('filedrop.f_target')} hint={t('filedrop.f_target_hint')}>
               <Select value={form.target} onChange={set('target')}>
                 <option value="">{t('filedrop.target_auto')}</option>
                 {datasets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
               </Select>
             </Field>
-          )}
+            {/* Each file is the whole history (replace) or only the new days
+                or products (added to the history: 2026-11-03). */}
+            <Field label={t('filedrop.f_sales_mode')} hint={t(`filedrop.sales_mode_hint.${form.file_mode}`)}>
+              <Select value={form.file_mode} onChange={set('file_mode')}>
+                <option value="snapshot">{t('filedrop.sales_mode.snapshot')}</option>
+                <option value="partial">{t('filedrop.sales_mode.partial')}</option>
+              </Select>
+            </Field>
+          </>)}
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
             <button type="button" style={primary} disabled={busy === 'save'} onClick={save}>{t('filedrop.save')}</button>
             <button type="button" style={btn} onClick={() => { setAdding(false); setForm(BLANK) }}>{t('common.cancel')}</button>
@@ -245,10 +279,12 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
                 <div style={{ minWidth: 0 }}>
                   <strong style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{s.name}</strong>
                   <span style={{ fontSize: 12, color: C.muted }}>
-                    {' · '}{s.kind === 'sftp' ? `SFTP ${s.config.host}` : `S3 ${s.config.bucket}`}
-                    {' · '}{s.file_pattern}
+                    {' · '}{s.kind === 'sftp' ? `SFTP ${s.config.host}`
+                      : s.kind === 'url' ? `${t('filedrop.kind_url')} ${linkHost(String(s.config.url || ''))}`
+                      : `S3 ${s.config.bucket}`}
+                    {s.kind !== 'url' && <>{' · '}{s.file_pattern}</>}
                     {' · '}{t(`filedrop.feeds.${s.target_kind || 'dataset'}`)}
-                    {s.target_kind === 'stock' && <>{' · '}{t(`filedrop.file_mode.${s.file_mode}`)}</>}
+                    {' · '}{s.target_kind === 'stock' ? t(`filedrop.file_mode.${s.file_mode}`) : t(`filedrop.sales_mode.${s.file_mode}`)}
                   </span>
                   {s.target_kind === 'stock' && (
                     <div style={{ fontSize: 12, marginTop: 2, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>

@@ -923,7 +923,7 @@ export const analystQuery = (
 
 
 // ── File drops: SFTP / S3 directories that feed a dataset (backend/file_drop/) ──
-export type FileDropKind = 'sftp' | 's3'
+export type FileDropKind = 'sftp' | 's3' | 'url'
 export interface FileDropSource {
   id: string; name: string; kind: FileDropKind
   config: Record<string, string | number | null>
@@ -1051,6 +1051,15 @@ export const parseConnectionString = (connection_string: string) =>
 
 export const replaceFileSource = (id: string, fd: FormData) =>
   request<DataSource>('POST', `/data-sources/${id}/file`, fd)
+
+/** What adding rows did: new date+product rows added, existing ones updated. */
+export interface SalesAppendStats {
+  previous_rows: number; incoming_rows: number; added: number; replaced: number
+  skipped_unreadable_date: number; total_rows: number; products_new: number
+}
+/** Add the file's sales to this source instead of replacing it (never removes a row). */
+export const appendFileSource = (id: string, fd: FormData) =>
+  request<DataSource & { append: SalesAppendStats }>('POST', `/data-sources/${id}/append`, fd)
 
 export const updateSqlConfig = (id: string, body: SqlConnectionBody & { clear_ssl_ca?: boolean }) =>
   request<DataSource>('PATCH', `/data-sources/${id}/sql-config`, body)
@@ -1605,9 +1614,13 @@ export const listSchedules = (opts?: RequestOpts) =>
     'GET', '/schedules', undefined, opts,
   )
 
-export const saveSchedule = (sessionId: string, cronExpr: string, enabled: boolean) =>
+export const saveSchedule = (
+  sessionId: string, cronExpr: string, enabled: boolean,
+  retrainMode?: 'refit' | 'reforecast',
+) =>
   request<import('./types').JobSchedule>('POST', `/sessions/${sessionId}/schedule`, {
     cron_expr: cronExpr, enabled,
+    ...(retrainMode ? { retrain_mode: retrainMode } : {}),
   })
 
 export const deleteSchedule = (sessionId: string) =>
@@ -1691,6 +1704,11 @@ export const getProductionRequirements = (sessionId: string, horizonDays = 30) =
 // ── Inventory ─────────────────────────────────────────────────────────────────
 export const listInventoryStock = () =>
   request<InventoryStock[]>('GET', '/inventory/stock')
+
+/** How many stock rows the company has (one row read, the total counted). */
+export const getStockRowCount = () =>
+  request<{ total: number }>('GET', '/inventory/stock/page?limit=1', undefined, { silent: true })
+    .then(r => Number(r?.total ?? 0))
 
 export const upsertInventoryStock = (sku: string, body: Partial<InventoryStock>) =>
   request<InventoryStock>('PUT', `/inventory/stock/${encodeURIComponent(sku)}`, body)

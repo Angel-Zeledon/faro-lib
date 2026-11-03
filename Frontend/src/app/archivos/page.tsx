@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react'
 import Link from 'next/link'
 import {
- listDataSources, createFileSource, createSqlSource, replaceFileSource,
+ listDataSources, createFileSource, createSqlSource, replaceFileSource, appendFileSource,
  updateSqlConfig, testSqlConnection, executeSqlQuery, saveSqlQuery, materializeSqlSource,
  exportSqlQueryXlsx, exportSqlQueryCsv,
  getDataSourcePreview, getDataSource, renameDataSource, deleteDataSource,
@@ -1650,11 +1650,23 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  finally { setDeletingId(false) }
  }
 
+ // Add (the default: never removes a row) or replace the whole file.
+ const [updateMode, setUpdateMode] = useState<'append' | 'replace'>('append')
+ const [appendNote, setAppendNote] = useState<string | null>(null)
  const replaceFile = async (file: File) => {
- setReplacing(true); setReplaceErr(null)
+ setReplacing(true); setReplaceErr(null); setAppendNote(null)
  try {
  const fd = new FormData(); fd.append('file', file)
+ if (updateMode === 'append') {
+ const r = await appendFileSource(source.id, fd)
+ const a = r.append
+ setAppendNote(t('data.append_done', {
+ added: a.added.toLocaleString(), replaced: a.replaced.toLocaleString(),
+ total: a.total_rows.toLocaleString(), products: a.products_new.toLocaleString(),
+ }) + (a.skipped_unreadable_date ? ' ' + t('data.append_skipped', { n: a.skipped_unreadable_date.toLocaleString() }) : ''))
+ } else {
  await replaceFileSource(source.id, fd)
+ }
  onUpdated(await getDataSource(source.id))
  setPreview(null)
  loadPreview()
@@ -1951,9 +1963,24 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  {/* Replace file tab */}
  {tab === 'connection' && !isSql && (
  <div>
- <p style={{ color: C.muted, fontSize: 13, marginBottom: 16 }}>
- {t('data.replace_file_hint')}
- </p>
+ <div role="radiogroup" aria-label={t('data.update_mode_label')} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16, maxWidth: 640 }}>
+ {(['append', 'replace'] as const).map(m => (
+ <label key={m} style={{
+ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', padding: '10px 12px', borderRadius: 10,
+ border: `1px solid ${updateMode === m ? C.green : C.border}`, background: updateMode === m ? C.greenDim : 'transparent',
+ }}>
+ <input type="radio" name="update_mode" checked={updateMode === m} onChange={() => setUpdateMode(m)}
+ style={{ marginTop: 3, accentColor: 'var(--accent)' }} />
+ <span>
+ <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: C.text }}>{t(`data.update_mode_${m}`)}</span>
+ <span style={{ display: 'block', fontSize: 12.5, color: C.muted, lineHeight: 1.5 }}>{t(`data.update_mode_${m}_hint`)}</span>
+ </span>
+ </label>
+ ))}
+ </div>
+ {appendNote && (
+ <div role="status" style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: C.greenDim, color: C.text, fontSize: 13 }}>{appendNote}</div>
+ )}
  {replaceErr && (
  <div style={{ ...errorBlock, marginBottom: 12 }}>{replaceErr}</div>
  )}
