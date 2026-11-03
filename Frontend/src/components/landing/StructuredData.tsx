@@ -120,7 +120,7 @@ export default function StructuredData({ lang = 'es' }: { lang?: Lang }) {
         '@type': 'ContactPoint',
         contactType: 'sales',
         email: 'contacto@stockai.es',
-        availableLanguage: ['es', 'en'],
+        availableLanguage: ['es', 'en', 'pt'],
       },
     },
     {
@@ -129,7 +129,7 @@ export default function StructuredData({ lang = 'es' }: { lang?: Lang }) {
       url: `${SITE_URL}/`,
       name: 'StockAI',
       alternateName: ['Stock AI', 'StockAI.es'],
-      inLanguage: ['es', 'en'],
+      inLanguage: ['es', 'en', 'pt'],
       publisher: { '@id': `${SITE_URL}/#organization` },
     },
     {

@@ -122,7 +122,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // The English pages of the public site live under /en; middleware.ts marks
   // those requests so the document says so before any script runs. Everything
   // else — the Spanish site and the app — starts as Spanish, as it always has.
-  const lang = headers().get('x-site-lang') === 'en' ? 'en' : 'es'
+  const siteLang = headers().get('x-site-lang')
+  const lang = siteLang === 'en' || siteLang === 'pt' ? siteLang : 'es'
   return (
     <html lang={lang} className={`${brandFont.variable} ${textFont.variable}`}>
       <head>

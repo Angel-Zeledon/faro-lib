@@ -167,6 +167,62 @@ export const DOC_IDS_EN: Record<DocPageId, string> = {
   'novedades': 'whats-new',
 }
 
+// ── Brazilian Portuguese (2026-11-03) ───────────────────────────────────────
+// The commercial pages only, under /pt with Brazilian slugs. The legal pages
+// and the help center have no Portuguese version (legal text is not
+// machine-translated; the help center is the next batch): a link to them from
+// a /pt page goes to the Spanish page, the closer language.
+
+export const PT_HOME_PATH = '/pt'
+
+export const SUBPAGE_PATHS_PT: Record<SubpageKey, string> = {
+  pricing: '/pt/precos',
+  how: '/pt/como-funciona',
+  faq: '/pt/perguntas-frequentes',
+  security: '/pt/seguranca',
+  contact: '/pt/contato',
+}
+
+export const DEVELOPERS_PATH_PT = '/pt/desenvolvedores'
+
+export const INDUSTRIES_HUB_PATH_PT = '/pt/setores'
+
+export const INDUSTRY_SLUGS_PT: Record<IndustryKey, string> = {
+  consumer: 'bens-de-consumo',
+  hardware: 'ferragens',
+  pharmacy: 'farmacia',
+  autoparts: 'autopecas',
+  retail: 'varejo',
+}
+
+export const INDUSTRY_PATHS_PT: Record<IndustryKey, string> = {
+  consumer: '/pt/setores/bens-de-consumo',
+  hardware: '/pt/setores/ferragens',
+  pharmacy: '/pt/setores/farmacia',
+  autoparts: '/pt/setores/autopecas',
+  retail: '/pt/setores/varejo',
+}
+
+export const CONTENT_PATHS_PT: Record<ContentKey, string> = {
+  excel: '/pt/stockai-vs-excel',
+  method: '/pt/como-e-calculado',
+  integrations: '/pt/integracoes',
+  changelog: '/pt/novidades',
+}
+
+export const GUIDE_PATHS_PT: Record<GuideKey, string> = {
+  about: '/pt/o-que-e-stockai',
+  distributors: '/pt/software-de-estoque-para-distribuidores',
+  reorderPoint: '/pt/como-calcular-o-ponto-de-pedido',
+  safetyStock: '/pt/estoque-de-seguranca',
+  forecast: '/pt/previsao-de-demanda-para-compras',
+}
+
+/** The home page of the public site in `lang`. */
+export function homePathFor(lang: Lang): string {
+  return lang === 'en' ? EN_HOME_PATH : lang === 'pt' ? PT_HOME_PATH : '/'
+}
+
 /** A help-center page's URL in either language. */
 export function docHrefFor(id: DocPageId, lang: Lang): string {
   return lang === 'en' ? `${DOCS_BASE_EN}/${DOC_IDS_EN[id]}` : `${DOCS_BASE}/${id}`
@@ -197,12 +253,39 @@ export const ROUTE_PAIRS: readonly (readonly [string, string])[] = [
 const ES_TO_EN = new Map(ROUTE_PAIRS.map(([es, en]) => [es, en]))
 const EN_TO_ES = new Map(ROUTE_PAIRS.map(([es, en]) => [en, es]))
 
+/** The pages that have a Portuguese version, as [Spanish, Portuguese] pairs. */
+export const PT_ROUTE_PAIRS: readonly (readonly [string, string])[] = [
+  ['/', PT_HOME_PATH],
+  ...keysOf(SUBPAGE_PATHS).map(k => [SUBPAGE_PATHS[k], SUBPAGE_PATHS_PT[k]] as const),
+  [DEVELOPERS_PATH, DEVELOPERS_PATH_PT],
+  [INDUSTRIES_HUB_PATH, INDUSTRIES_HUB_PATH_PT],
+  ...keysOf(INDUSTRY_PATHS).map(k => [INDUSTRY_PATHS[k], INDUSTRY_PATHS_PT[k]] as const),
+  ...keysOf(CONTENT_PATHS).map(k => [CONTENT_PATHS[k], CONTENT_PATHS_PT[k]] as const),
+  ...keysOf(GUIDE_PATHS).map(k => [GUIDE_PATHS[k], GUIDE_PATHS_PT[k]] as const),
+]
+
+const ES_TO_PT = new Map(PT_ROUTE_PAIRS.map(([es, pt]) => [es, pt]))
+const PT_TO_ES = new Map(PT_ROUTE_PAIRS.map(([es, pt]) => [pt, es]))
+
 /** Every English public URL, for the app shell and the auth guard. */
 export const EN_PUBLIC_PATHS: string[] = ROUTE_PAIRS.map(([, en]) => en)
+
+/** Every Portuguese public URL, for the app shell and the auth guard. */
+export const PT_PUBLIC_PATHS: string[] = PT_ROUTE_PAIRS.map(([, pt]) => pt)
 
 /** True for /en and anything below it. */
 export function isEnglishPath(pathname: string): boolean {
   return pathname === EN_HOME_PATH || pathname.startsWith(`${EN_HOME_PATH}/`)
+}
+
+/** True for /pt and anything below it. */
+export function isPortuguesePath(pathname: string): boolean {
+  return pathname === PT_HOME_PATH || pathname.startsWith(`${PT_HOME_PATH}/`)
+}
+
+/** The language a public URL is written in, from its prefix alone. */
+export function langOfSitePath(pathname: string): Lang {
+  return isEnglishPath(pathname) ? 'en' : isPortuguesePath(pathname) ? 'pt' : 'es'
 }
 
 /**
@@ -212,25 +295,37 @@ export function isEnglishPath(pathname: string): boolean {
  */
 export function siteLangOfPath(pathname: string): Lang | null {
   if (EN_TO_ES.has(pathname)) return 'en'
+  if (PT_TO_ES.has(pathname)) return 'pt'
   if (ES_TO_EN.has(pathname)) return 'es'
   return null
 }
 
-/** The same page in the other language: the path the language switch goes to. */
-export function counterpartPath(pathname: string, lang: Lang): string | null {
-  const fromEn = EN_TO_ES.get(pathname)
-  const fromEs = ES_TO_EN.get(pathname)
-  if (lang === 'en') return fromEn !== undefined ? pathname : fromEs ?? null
-  return fromEs !== undefined ? pathname : fromEn ?? null
+/** The Spanish page behind any public URL, or null for a non-site path. */
+function spanishOf(pathname: string): string | null {
+  if (ES_TO_EN.has(pathname)) return pathname
+  return EN_TO_ES.get(pathname) ?? PT_TO_ES.get(pathname) ?? null
 }
 
-/** Both language versions of a public page, for hreflang. */
-export function alternatesOf(pathname: string): { es: string; en: string } | null {
-  const en = ES_TO_EN.get(pathname)
-  if (en !== undefined) return { es: pathname, en }
-  const es = EN_TO_ES.get(pathname)
-  if (es !== undefined) return { es, en: pathname }
-  return null
+/**
+ * The same page in `lang`: the path the language switch goes to. Null when the
+ * page has no version in that language (a legal page or the help center in
+ * Portuguese) or the path is not a public page at all.
+ */
+export function counterpartPath(pathname: string, lang: Lang): string | null {
+  const es = spanishOf(pathname)
+  if (es === null) return null
+  if (lang === 'es') return es
+  return (lang === 'en' ? ES_TO_EN : ES_TO_PT).get(es) ?? null
+}
+
+/** Every language version of a public page, for hreflang (pt only where it exists). */
+export function alternatesOf(pathname: string): { es: string; en: string; pt?: string } | null {
+  const es = spanishOf(pathname)
+  if (es === null) return null
+  const en = ES_TO_EN.get(es)
+  if (en === undefined) return null
+  const pt = ES_TO_PT.get(es)
+  return pt === undefined ? { es, en } : { es, en, pt }
 }
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '')
@@ -247,7 +342,7 @@ const APP_ENTRY_PATHS = ['/login', '/signup', '/prueba']
  * app's sign-in forms carries lang=en. Spanish pages get every href unchanged.
  */
 export function localizeHref(href: string, lang: Lang): string {
-  if (lang !== 'en') return href
+  if (lang === 'es') return href
   let origin = ''
   let rest = href
   if (APP_URL && href.startsWith(APP_URL)) {
@@ -262,10 +357,12 @@ export function localizeHref(href: string, lang: Lang): string {
   if (APP_ENTRY_PATHS.includes(path)) {
     if (/[?&]lang=/.test(suffix)) return href
     const [query, hash = ''] = suffix.split('#')
-    const q = query ? `${query}&lang=en` : '?lang=en'
+    const q = query ? `${query}&lang=${lang}` : `?lang=${lang}`
     return `${origin}${path}${q}${hash ? `#${hash}` : ''}`
   }
   if (origin) return href
-  const en = ES_TO_EN.get(path || '/')
-  return en !== undefined ? `${en}${suffix}` : href
+  // A Portuguese page links the Spanish version of a page that has no
+  // Portuguese one (legal, help center): the closer language.
+  const target = (lang === 'en' ? ES_TO_EN : ES_TO_PT).get(path || '/')
+  return target !== undefined ? `${target}${suffix}` : href
 }

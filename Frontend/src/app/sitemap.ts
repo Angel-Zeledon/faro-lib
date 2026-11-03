@@ -63,8 +63,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const pair = alternatesOf(entry.url.slice(SITE_URL.length))
     if (!pair) return [entry]
     const alternates = {
-      languages: { es: `${SITE_URL}${pair.es}`, en: `${SITE_URL}${pair.en}`, 'x-default': `${SITE_URL}${pair.es}` },
+      languages: {
+        es: `${SITE_URL}${pair.es}`, en: `${SITE_URL}${pair.en}`,
+        ...(pair.pt ? { pt: `${SITE_URL}${pair.pt}` } : {}),
+        'x-default': `${SITE_URL}${pair.es}`,
+      },
     }
-    return [{ ...entry, alternates }, { ...entry, url: `${SITE_URL}${pair.en}`, alternates }]
+    return [
+      { ...entry, alternates },
+      { ...entry, url: `${SITE_URL}${pair.en}`, alternates },
+      ...(pair.pt ? [{ ...entry, url: `${SITE_URL}${pair.pt}`, alternates }] : []),
+    ]
   })
 }

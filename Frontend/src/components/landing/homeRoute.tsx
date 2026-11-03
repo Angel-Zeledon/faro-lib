@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import LandingPage from '@/components/landing/LandingPage'
 import StructuredData from '@/components/landing/StructuredData'
 import { subpageMetadata } from '@/components/landing/subpageMetadata'
-import { EN_HOME_PATH } from '@/components/landing/sitePaths'
+import { homePathFor } from '@/components/landing/sitePaths'
 import { SITE_META } from '@/i18n/siteMeta'
 import type { Lang } from '@/i18n/translations'
 
@@ -11,7 +11,7 @@ import type { Lang } from '@/i18n/translations'
 export function homeMetadata(lang: Lang): Metadata {
   const M = SITE_META[lang].home
   return {
-    ...subpageMetadata(lang === 'en' ? EN_HOME_PATH : '/', M.title, M.description, M.imageAlt),
+    ...subpageMetadata(homePathFor(lang), M.title, M.description, M.imageAlt),
     keywords: M.keywords,
   }
 }

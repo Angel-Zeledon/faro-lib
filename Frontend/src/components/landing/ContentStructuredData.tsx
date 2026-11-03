@@ -1,7 +1,7 @@
 import { LANDING } from '@/i18n/landing'
 import { SITE_URL } from '@/lib/siteUrls'
 import { JsonLd } from '@/components/landing/StructuredData'
-import { EN_HOME_PATH, isEnglishPath } from '@/components/landing/sitePaths'
+import { homePathFor, langOfSitePath } from '@/components/landing/sitePaths'
 
 // schema.org data for the content pages, rendered on the server in Spanish like
 // the rest of the landing's structured data. Only what the page itself says:
@@ -16,9 +16,9 @@ export function ContentStructuredData({ path, name, description, parent }: {
   parent?: { path: string; name: string }
 }) {
   const url = `${SITE_URL}${path}`
-  const lang = isEnglishPath(path) ? 'en' : 'es'
+  const lang = langOfSitePath(path)
   const trail = [
-    { name: LANDING[lang].pages.home, item: lang === 'en' ? `${SITE_URL}${EN_HOME_PATH}` : `${SITE_URL}/` },
+    { name: LANDING[lang].pages.home, item: `${SITE_URL}${homePathFor(lang)}` },
     ...(parent ? [{ name: parent.name, item: `${SITE_URL}${parent.path}` }] : []),
     { name, item: url },
   ]

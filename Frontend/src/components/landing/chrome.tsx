@@ -24,7 +24,8 @@ import { LEGAL_HUB_PATH, LEGAL_ORDER, LEGAL_PATHS } from '@/components/landing/l
 import { BrandMark } from '@/components/brand/BrandMark'
 import { T } from '@/components/landing/theme'
 import { CONTACT_EMAIL, CONTACT_PHONE_HREF, CONTACT_PHONE_LABEL } from '@/components/landing/contact'
-import { counterpartPath, localizeHref } from '@/components/landing/sitePaths'
+import { counterpartPath, localizeHref, siteLangOfPath } from '@/components/landing/sitePaths'
+import { LANGS, LANG_NAME } from '@/i18n/lang'
 import { contentLang } from '@/i18n/lang'
 import type { Lang } from '@/i18n/translations'
 
@@ -67,13 +68,16 @@ function LandingLink({ href, className, onClick, children, current }: {
 // by it. On a page with no counterpart it switches the language in place.
 function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
  const pathname = usePathname() ?? '/'
- const remember = (code: 'es' | 'en') => {
+ const remember = (code: Lang) => {
   try { localStorage.setItem('lang', code) } catch { /* storage blocked */ }
  }
  return (
   <div role="group" aria-label="Language" className="lp-lang">
-   {(['es', 'en'] as const).map(code => {
+   {LANGS.map(code => {
     const target = counterpartPath(pathname, code)
+    // A public page with no version in this language (a legal page or the
+    // help center in Portuguese): no button, rather than one that does nothing.
+    if (target === null && siteLangOfPath(pathname) !== null) return null
     if (target === null) {
      return (
       <button
@@ -93,7 +97,7 @@ function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void 
       lang={code}
       onClick={() => remember(code)}
       aria-current={lang === code ? 'true' : undefined}
-      aria-label={code === 'es' ? 'Español' : 'English'}
+      aria-label={LANG_NAME[code]}
       className={lang === code ? 'is-on' : undefined}
      >{code.toUpperCase()}</NextLink>
     )

@@ -46,7 +46,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     let fromUrl: Lang | null = null
     try {
       const q = new URLSearchParams(window.location.search).get('lang')
-      if (q === 'es' || q === 'en') fromUrl = q
+      if (q === 'es' || q === 'en' || q === 'pt') fromUrl = q
     } catch { /* no URL to read */ }
     let saved: Lang = 'es'
     try {

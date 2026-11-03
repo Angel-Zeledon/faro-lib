@@ -3,7 +3,7 @@ import { JetBrains_Mono } from 'next/font/google'
 import DevelopersPage from '@/app/desarrolladores/DevelopersPage'
 import { JsonLd } from '@/components/landing/StructuredData'
 import { subpageMetadata } from '@/components/landing/subpageMetadata'
-import { DEVELOPERS_PATH, DEVELOPERS_PATH_EN, EN_HOME_PATH } from '@/components/landing/sitePaths'
+import { DEVELOPERS_PATH, DEVELOPERS_PATH_EN, DEVELOPERS_PATH_PT, homePathFor } from '@/components/landing/sitePaths'
 import { DEVELOPERS } from '@/i18n/developers'
 import { SITE_META } from '@/i18n/siteMeta'
 import type { Lang } from '@/i18n/translations'
@@ -22,7 +22,7 @@ const codeFont = JetBrains_Mono({
   display: 'swap',
 })
 
-const pathOf = (lang: Lang) => (lang === 'en' ? DEVELOPERS_PATH_EN : DEVELOPERS_PATH)
+const pathOf = (lang: Lang) => (lang === 'en' ? DEVELOPERS_PATH_EN : lang === 'pt' ? DEVELOPERS_PATH_PT : DEVELOPERS_PATH)
 
 export function developersMetadata(lang: Lang): Metadata {
   const M = SITE_META[lang].developers
@@ -48,7 +48,7 @@ export function DevelopersRoute({ lang }: { lang: Lang }) {
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: D.home, item: lang === 'en' ? `${SITE_URL}${EN_HOME_PATH}` : `${SITE_URL}/` },
+              { '@type': 'ListItem', position: 1, name: D.home, item: `${SITE_URL}${homePathFor(lang)}` },
               { '@type': 'ListItem', position: 2, name: D.label, item: url },
             ],
           },

@@ -191,9 +191,61 @@ for (const f of ['AuthGuard.tsx', 'ConditionalShell.tsx']) {
   if (!read(join(SRC, 'components', 'layout', f)).includes('landing/sitePaths')) problems.push(`components/layout/${f}: does not read landing/sitePaths`)
 }
 
+// 6. The Portuguese site (2026-11-03): the commercial pages only, under /pt.
+// Every Spanish key of those maps has a Portuguese path; each path is unique,
+// under /pt, has its page file, and is in robots, the Caddy matcher and the
+// middleware like the English ones. Legal and help pages have no /pt version
+// on purpose (sitePaths.ts says why).
+const ptPairs = [['/', scalar(sitePaths, 'PT_HOME_PATH')]]
+for (const [esName, ptName, src] of [
+  ['SUBPAGE_PATHS', 'SUBPAGE_PATHS_PT', sources.subpage],
+  ['INDUSTRY_PATHS', 'INDUSTRY_PATHS_PT', sources.content],
+  ['CONTENT_PATHS', 'CONTENT_PATHS_PT', sources.content],
+  ['GUIDE_PATHS', 'GUIDE_PATHS_PT', sources.content],
+]) {
+  const es = block(src, esName)
+  const pt = block(sitePaths, ptName)
+  if (!es || !pt) { problems.push(`sitePaths.ts: could not read ${esName} / ${ptName}`); continue }
+  for (const k of Object.keys(es)) {
+    if (!pt[k]) problems.push(`${es[k]}: no Portuguese counterpart (${ptName}.${k} missing)`)
+    else ptPairs.push([es[k], pt[k]])
+  }
+  for (const k of Object.keys(pt)) if (!es[k]) problems.push(`${pt[k]}: ${ptName}.${k} has no Spanish page`)
+}
+for (const [esName, ptName, src] of [
+  ['DEVELOPERS_PATH', 'DEVELOPERS_PATH_PT', sitePaths],
+  ['INDUSTRIES_HUB_PATH', 'INDUSTRIES_HUB_PATH_PT', sources.content],
+]) {
+  const es = scalar(src, esName)
+  const pt = scalar(sitePaths, ptName)
+  if (!es || !pt) problems.push(`sitePaths.ts: could not read ${esName} / ${ptName}`)
+  else ptPairs.push([es, pt])
+}
+const ptRoutes = ptPairs.map(([, pt]) => pt).filter(Boolean)
+const ptSlugs = block(sitePaths, 'INDUSTRY_SLUGS_PT') ?? {}
+for (const [k, path] of Object.entries(block(sitePaths, 'INDUSTRY_PATHS_PT') ?? {})) {
+  if (!ptSlugs[k] || !path.endsWith(`/${ptSlugs[k]}`)) problems.push(`${path}: does not end in its slug (INDUSTRY_SLUGS_PT.${k})`)
+}
+const ptSeen = new Set()
+for (const r of ptRoutes) {
+  if (r !== '/pt' && !r.startsWith('/pt/')) problems.push(`${r}: a Portuguese path must start with /pt`)
+  if (ptSeen.has(r)) problems.push(`${r}: Portuguese path used twice`)
+  if (routes.has(r) || seen.has(r)) problems.push(`${r}: Portuguese path collides with another language's`)
+  ptSeen.add(r)
+  const parts = r.split('/').filter(Boolean)
+  const direct = join(SRC, 'app', ...parts, 'page.tsx')
+  const dynamic = parts.length === 3 ? join(SRC, 'app', parts[0], parts[1], '[slug]', 'page.tsx') : null
+  if (!existsSync(direct) && !(dynamic && existsSync(dynamic))) problems.push(`${r}: no page file (expected src/app${r}/page.tsx)`)
+  if (!robots.includes(`'${r}$'`)) problems.push(`${r}: missing from src/app/robots.ts allow-list`)
+  if (!matcher.includes(r)) problems.push(`${r}: missing from the @landing matcher of deploy/Caddyfile.split`)
+}
+if (!matcher.includes('/pt/')) problems.push('/pt/: missing from the @landing matcher (it would be sent to the app domain instead of 308 to /pt)')
+if (!middleware.includes("'/pt'") || !middleware.includes("'/pt/:path*'")) problems.push('src/middleware.ts: matcher must cover /pt and /pt/:path*')
+if (!sitemap.includes('pair.pt')) problems.push('src/app/sitemap.ts: does not list the Portuguese pages (pair.pt)')
+
 if (problems.length) {
   console.error(`check-landing-routes: ${problems.length} problem(s)`)
   for (const p of problems) console.error(`  ${p}`)
   process.exit(1)
 }
-console.log(`check-landing-routes: ${routes.size} Spanish and ${enRoutes.length} English public routes (+ ${treePages.length} help pages each), all listed everywhere`)
+console.log(`check-landing-routes: ${routes.size} Spanish, ${enRoutes.length} English and ${ptRoutes.length} Portuguese public routes (+ ${treePages.length} help pages each), all listed everywhere`)
