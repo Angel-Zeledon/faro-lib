@@ -6,6 +6,7 @@ import ClearDataControl from '@/components/inventory/ClearDataControl'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useState, useEffect, useCallback, useRef, useMemo, Fragment } from 'react'
 import Link from 'next/link'
+import RowActions from '@/components/inventory/RowActions'
 import { useRouter } from 'next/navigation'
 import {
  getInventoryStatusPage, getActionableStatusItems, upsertInventoryStock, deleteInventoryStock,
@@ -2079,9 +2080,13 @@ function useOpenAfterMount(): boolean {
  return open
 }
 
-function ExpandedCalcRow({ item, background }: {
+function ExpandedCalcRow({ item, background, sessionId, coverageUnit, onOrdered, onEdit }: {
  item: InventoryStatusItem & LeadTimeLearningFields
  background: string
+ sessionId: string
+ coverageUnit?: CoverageUnit
+ onOrdered?: () => void
+ onEdit?: (item: InventoryStatusItem) => void
 }) {
  const open = useOpenAfterMount()
  // The cell carries no padding of its own: padding applied at mount would jump
@@ -2093,7 +2098,9 @@ function ExpandedCalcRow({ item, background }: {
     <div className="reveal-panel" data-open={open ? 'true' : 'false'}>
      <div>
       <div style={{ padding: '0 16px 12px 48px' }}>
-       <CalcExplainer exp={item.calc_explanation!} moq={item.moq} />
+       {/* Why this signal, and what to do about it: first, before the maths. */}
+       <RowActions item={item} sessionId={sessionId} coverageUnit={coverageUnit} onOrdered={onOrdered} onEdit={onEdit} />
+       {item.calc_explanation && <CalcExplainer exp={item.calc_explanation} moq={item.moq} />}
        {/* "Was it my business or your opinion" (stability.md 19.7) — sits right
            under the calculation it explains the CHANGE to, not on its own
            screen: the buyer is already looking at this sku. */}
@@ -4689,16 +4696,22 @@ export default function InventoryPage() {
  // unkeyed list item and re-creates both on every reorder.
  <Fragment key={item.sku}>
  <tr
- style={{ background: crit ? 'rgba(239,68,68,0.02)' : rowBg, borderLeft: `3px solid ${crit ? C.red : 'transparent'}`, transition: 'background 0.1s' }}
+ onClick={e => {
+  // Its own buttons, inputs and links keep their meaning.
+  if ((e.target as HTMLElement).closest('button, a, input, select, textarea, label')) return
+  setExpandedSku(isExpanded ? null : item.sku)
+ }}
+ style={{ cursor: 'pointer', background: crit ? 'rgba(239,68,68,0.02)' : rowBg, borderLeft: `3px solid ${crit ? C.red : 'transparent'}`, transition: 'background 0.1s' }}
  onMouseEnter={e => (e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 4%, transparent)')}
  onMouseLeave={e => (e.currentTarget.style.background = crit ? 'rgba(239,68,68,0.02)' : rowBg)}
  >
  {/* Expand button */}
  <td style={{ padding: '10px 6px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}>
- {item.calc_explanation && (
+ {(
  <button
  /* First row only: a tour anchor has to be unique to be findable. */
  data-tour={idx === 0 ? 'inv.expand' : undefined}
+ aria-expanded={isExpanded}
  onClick={() => setExpandedSku(isExpanded ? null : item.sku)}
  title={t('inventory.title_see_calculation')}
  style={{ all: 'unset', cursor: 'pointer', color: C.dim, display: 'flex', padding: 4 }}
@@ -4814,8 +4827,10 @@ export default function InventoryPage() {
  {/* Expanded explanation row — grows in place (see ExpandedCalcRow).
      Only the arrival is animated; collapsing is immediate, because the user
      already decided to close it. */}
- {isExpanded && item.calc_explanation && (
- <ExpandedCalcRow item={item} background={crit ? 'rgba(239,68,68,0.01)' : rowBg} />
+ {isExpanded && (
+ <ExpandedCalcRow item={item} background={crit ? 'rgba(239,68,68,0.01)' : rowBg}
+  sessionId={sessionId} coverageUnit={data?.coverage_unit}
+  onOrdered={() => { void load(sessionId) }} onEdit={startEdit} />
  )}
  </Fragment>
  )
@@ -4883,9 +4898,11 @@ export default function InventoryPage() {
     qty={detail ? effectiveQty(detail) : 0}
     onQtyChange={(sku, n) => setEditedQty(prev => ({ ...prev, [sku]: n }))}
     notYet={i => notYetLabel(i, t)}
-    calc={detail?.calc_explanation ? (
+    calc={detail ? (
      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-      <CalcExplainer exp={detail.calc_explanation} moq={detail.moq} />
+      <RowActions item={detail} sessionId={sessionId} coverageUnit={data?.coverage_unit}
+       onOrdered={() => { void load(sessionId) }} />
+      {detail.calc_explanation && <CalcExplainer exp={detail.calc_explanation} moq={detail.moq} />}
       <WhyChangedPanel sku={detail.sku} />
       <ForecastAdjustPanel sku={detail.sku} />
       <PlanningValues item={detail} />

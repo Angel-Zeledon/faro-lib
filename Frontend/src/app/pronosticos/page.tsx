@@ -311,7 +311,14 @@ export default function SkusPage() {
 
   // Land on the product that needs attention first, not on whichever the file
   // listed first. A manual pick is never overridden.
+  // `?sku=<code>` (Inventario's "Ver pronóstico") opens that product, once.
+  const urlSkuConsumedRef = useRef(false)
   useEffect(() => {
+    if (!urlSkuConsumedRef.current && !loading && sessionId && skus.length) {
+      urlSkuConsumedRef.current = true
+      const wanted = new URLSearchParams(window.location.search).get('sku')
+      if (wanted && skus.includes(wanted)) { setSelectedSku(wanted); return }
+    }
     if (!selectedSku && !loading && sessionId && skus.length) setSelectedSku(skus[0])
   }, [selectedSku, loading, sessionId, skus])
 

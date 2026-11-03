@@ -432,6 +432,29 @@ const UNITS_FOR_GRAIN: Record<Granularity, HorizonUnit[]> = {
 // Beyond a third of the history, a forecast reads as precise and is not.
 const HISTORY_FRACTION = 3
 
+// How long a training takes, chosen by the person (owner's request, 2026-11-03:
+// "faster but less accurate, and the other way round, so nobody waits hours who
+// does not want to"). What actually costs time is how many models are fitted
+// per product and how many past windows each is tested on, so that is what the
+// levels change. 'balanced' is exactly what every run did before the option.
+//  · fast: the global model (one fit for the whole catalogue), LightGBM per
+//    product as the net under it (the global model can be skipped), Croston for
+//    intermittent products, the same test windows. Prophet, fitted product by
+//    product, is what makes a large catalogue slow, and it is left out.
+//  · thorough: the balanced set plus ETS, eight test windows: a better-measured
+//    error and safety stock, at roughly twice the time.
+type TrainingSpeed = 'fast' | 'balanced' | 'thorough'
+const SPEED_MODELS: Record<TrainingSpeed, string[]> = {
+ fast:     ['global_lgbm', 'lightgbm', 'croston'],
+ balanced: ['global_lgbm', 'lightgbm', 'prophet', 'croston', 'xgboost'],
+ thorough: ['global_lgbm', 'lightgbm', 'prophet', 'croston', 'xgboost', 'ets'],
+}
+// Never fewer windows than today: the safety cushion is calibrated from these
+// folds (backend/sessions/defaults.py: 3 delivered 83% against a promised 95%,
+// 8 delivered 96.7%), so 'fast' saves its time on models, never on the cushion.
+const SPEED_SPLITS: Record<TrainingSpeed, number> = { fast: 3, balanced: 3, thorough: 8 }
+const SPEED_OPTIONS: TrainingSpeed[] = ['fast', 'balanced', 'thorough']
+
 const GRANULARITY_OPTIONS: { value: Granularity; labelKey: string }[] = [
  { value: 'auto',    labelKey: 'qs.plan_granularity_auto' },
  { value: 'daily',   labelKey: 'qs.plan_granularity_daily' },
@@ -549,11 +572,12 @@ function spanText(days: number, t: (k: string, p?: Record<string, string | numbe
 }
 
 function PlanSettings({ name, onName, horizonDays, onHorizonDays, granularity, onGranularity,
-                        country, onCountry, busy }: {
+                        country, onCountry, speed, onSpeed, busy }: {
  name: string; onName: (v: string) => void
  horizonDays: number; onHorizonDays: (v: number) => void
  granularity: Granularity; onGranularity: (v: Granularity) => void
  country: string; onCountry: (v: string) => void
+ speed: TrainingSpeed; onSpeed: (v: TrainingSpeed) => void
  busy: boolean
 }) {
  const { t } = useLanguage()
@@ -705,6 +729,17 @@ function PlanSettings({ name, onName, horizonDays, onHorizonDays, granularity, o
  ))}
  </div>
  </div>
+ <div>
+ <span style={labelStyle}>{t('qs.plan_speed_label')}</span>
+ <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+ {SPEED_OPTIONS.map(o => (
+ <Chip key={o} label={t(`qs.speed_${o}`)} selected={speed === o} disabled={busy} onClick={() => onSpeed(o)} />
+ ))}
+ </div>
+ <div style={{ fontSize: 12, color: 'var(--dim)', marginTop: 6, lineHeight: 1.5 }}>
+ {t(`qs.speed_${speed}_help`)}
+ </div>
+ </div>
  <div data-tour="qs.country">
  <label htmlFor="qs-holiday-country" style={labelStyle}>
  {t('qs.plan_country_label')}
@@ -753,6 +788,15 @@ function QuickStartPageContent() {
 
  const [step, setStep] = useState(1)
  const [busy, setBusy] = useState(false)
+ // The person's last choice is kept for the next run, like the holiday country.
+ const [speed, setSpeed] = useState<TrainingSpeed>(() => {
+ try { const v = localStorage.getItem('stockai.training_speed'); return v === 'fast' || v === 'thorough' ? v : 'balanced' }
+ catch { return 'balanced' }
+ })
+ const chooseSpeed = (v: TrainingSpeed) => {
+ setSpeed(v)
+ try { localStorage.setItem('stockai.training_speed', v) } catch { /* storage blocked */ }
+ }
  const [loading, setLoading] = useState<{ stage: LoadingStage; name: string | null; size: number | null } | null>(null)
  const [error, setError] = useState<string | null>(null)
  const [fileName, setFileName] = useState<string | null>(null)
@@ -1478,13 +1522,13 @@ function QuickStartPageContent() {
  // POST models config
  // `global_lgbm` leads the list: one model fitted across the whole catalogue,
  // which is what gives a short or newly-launched SKU a usable forecast at all.
- await setModels(sessionId, ['global_lgbm', 'lightgbm', 'prophet', 'croston', 'xgboost'])
+ await setModels(sessionId, SPEED_MODELS[speed])
 
  // POST validation config
  await setValidationConfig(sessionId, {
  train_ratio: 0.8,
  walk_forward: true,
- wfv_splits: 3,
+ wfv_splits: SPEED_SPLITS[speed],
  min_history: 20,
  seasonal_period: 7,
  })
@@ -1938,6 +1982,7 @@ function QuickStartPageContent() {
  spanText(horizonDays, t),
  t(GRANULARITY_OPTIONS.find(o => o.value === granularity)?.labelKey ?? 'qs.plan_granularity_auto'),
  t(HOLIDAY_COUNTRIES.find(c => c.code === holidayCountry)?.labelKey ?? 'qs.country_CR'),
+ t(`qs.speed_${speed}`),
  ].join(' · ')}
  </span>
  </summary>
@@ -1947,6 +1992,7 @@ function QuickStartPageContent() {
  horizonDays={horizonDays} onHorizonDays={setHorizonDays}
  granularity={granularity} onGranularity={setGranularity}
  country={holidayCountry} onCountry={chooseCountry}
+ speed={speed} onSpeed={chooseSpeed}
  busy={busy}
  />
  </div>
