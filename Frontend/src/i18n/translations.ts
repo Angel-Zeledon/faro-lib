@@ -9509,6 +9509,13 @@ export const translations = {
     'errors.scenario_category_empty': 'Ningún producto con stock cargado es de la categoría «{category}».',
     'errors.scenario_supplier_unknown': 'Ningún producto con stock cargado tiene el proveedor «{supplier}».',
     'nav.orders_tabs': 'Pedidos y su impacto',
+    'hub.search_label': 'Buscar en la configuración y en la app',
+    'hub.search_placeholder': 'Busca lo que necesitas: usuarios, facturación, WhatsApp, API…',
+    'hub.search_clear': 'Borrar la búsqueda',
+    'hub.search_results': 'Resultados',
+    'hub.search_empty': 'Nada coincide con esa palabra. Prueba con otra, por ejemplo «usuarios», «stock» o «correo».',
+    'hub.search_in': 'En {place}',
+    'hub.search_in_menu': 'En el menú principal',
   },
   en: {
     // ── Auth screens (pre-login) — see the `es` block.
@@ -18864,6 +18871,13 @@ export const translations = {
     'errors.scenario_category_empty': 'No product with stock loaded is in category "{category}".',
     'errors.scenario_supplier_unknown': 'No product with stock loaded has supplier "{supplier}".',
     'nav.orders_tabs': 'Orders and their impact',
+    'hub.search_label': 'Search settings and the app',
+    'hub.search_placeholder': 'Search for what you need: users, billing, WhatsApp, API…',
+    'hub.search_clear': 'Clear the search',
+    'hub.search_results': 'Results',
+    'hub.search_empty': 'Nothing matches that word. Try another one, for example "users", "stock" or "email".',
+    'hub.search_in': 'In {place}',
+    'hub.search_in_menu': 'In the main menu',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -27930,6 +27944,13 @@ export const translations = {
     "errors.scenario_category_empty": "Nenhum produto com estoque cadastrado é da categoria \"{category}\".",
     "errors.scenario_supplier_unknown": "Nenhum produto com estoque cadastrado tem o fornecedor \"{supplier}\".",
     "nav.orders_tabs": "Pedidos e seu impacto",
+    "hub.search_label": "Buscar nas configurações e no app",
+    "hub.search_placeholder": "Busque o que precisa: usuários, cobrança, WhatsApp, API…",
+    "hub.search_clear": "Limpar a busca",
+    "hub.search_results": "Resultados",
+    "hub.search_empty": "Nada corresponde a essa palavra. Tente outra, por exemplo \"usuários\", \"estoque\" ou \"e-mail\".",
+    "hub.search_in": "Em {place}",
+    "hub.search_in_menu": "No menu principal",
   },
 } as const
 

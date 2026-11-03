@@ -170,6 +170,9 @@ section[id], #demo { scroll-margin-top: 88px; }
 .nav-cta { display: flex; align-items: center; gap: 14px; }
 .nav-tap { font-size: 13.5px; font-weight: 600; color: var(--lp-muted); text-decoration: none; transition: color 160ms ease; }
 .nav-tap:hover { color: var(--lp-text); }
+.nav-search { all: unset; cursor: pointer; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--lp-muted); transition: color 160ms ease, background 160ms ease; }
+.nav-search:hover { color: var(--lp-text); background: var(--lp-bg2); }
+.nav-search:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
 .nav-signup {
  display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 600;
  color: var(--lp-cta-fg); text-decoration: none; padding: 9px 18px; border-radius: 10px;

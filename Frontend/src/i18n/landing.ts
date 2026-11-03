@@ -62,7 +62,7 @@ export interface LandingCopy {
   // ariaLabel names the <nav> landmark for screen readers. A link's href is
   // either `#anchor` (a section of the home page) or `/slug` (a subpage);
   // components/landing/chrome.tsx resolves both from wherever it is rendered.
-  nav: { links: [string, string][]; signIn: string; signUp: string; menu: string; ariaLabel: string }
+  nav: { links: [string, string][]; signIn: string; signUp: string; menu: string; ariaLabel: string; search: string }
   heroPills: string[]
   footerLinks: { product: [string, string][]; company: [string, string][] }
   // `ctaTrial` leads to /prueba: a throwaway account (temporary username and
@@ -248,6 +248,7 @@ const es: LandingCopy = {
     signUp: 'Crear cuenta',
     menu: 'Menú',
     ariaLabel: 'Navegación principal',
+    search: 'Buscar',
   },
   heroPills: ['Distribución', 'Retail', 'Manufactura', 'Mayoristas', 'E-commerce'],
   footerLinks: {
@@ -848,6 +849,7 @@ const en: LandingCopy = {
     signUp: 'Create account',
     menu: 'Menu',
     ariaLabel: 'Main navigation',
+    search: 'Search',
   },
   heroPills: ['Distribution', 'Retail', 'Manufacturing', 'Wholesale', 'E-commerce'],
   footerLinks: {

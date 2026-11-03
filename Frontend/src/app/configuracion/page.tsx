@@ -21,9 +21,10 @@
  * a row for something the tenant has no use for yet is left out, never locked —
  * the screens stay reachable by URL and from the command palette.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ChevronRight, Sparkles, User } from 'lucide-react'
+import { ChevronRight, Search, Sparkles, User, X } from 'lucide-react'
+import { COMMANDS } from '@/components/command/commands'
 import { getUser, type AuthUser } from '@/lib/auth'
 import { roleLabel } from '@/lib/enumLabels'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -75,6 +76,11 @@ const nothingConnected = (f: TenantFacts) =>
 // One size for every row, so no card is taller than its neighbour by accident.
 const ROW_MIN_HEIGHT = 68
 
+/** Lower-case, accents off: "facturacion" finds "Facturación". */
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+interface Hit { href: string; Icon: Screen['Icon']; title: string; description: string; score: number }
+
 export default function SettingsHubPage() {
   const { t }  = useLanguage()
   const narrow = useIsNarrow()
@@ -98,6 +104,47 @@ export default function SettingsHubPage() {
 
   const name = user ? (user.full_name || user.email.split('@')[0]) : ''
 
+  // Word search (owner's request, 2026-11-03): every row of this hub, and every
+  // other screen the reader may open, matched on its name, its one-line
+  // description and the palette's aliases ("roi, ahorro" for Impacto), so
+  // "cobro", "whatsapp" or "llave" finds the screen without knowing its name.
+  const [q, setQ] = useState('')
+  const hits = useMemo<Hit[]>(() => {
+    const terms = fold(q).split(/\s+/).filter(Boolean)
+    if (!terms.length) return []
+    const descOf = new Map<string, string>()
+    for (const s of SECTIONS) for (const r of s.rows) descOf.set(r.screen.href, r.descKey)
+    descOf.set(ACCOUNT_HREF, 'hub.account_desc')
+    const entries: Omit<Hit, 'score'>[] = SCREENS
+      .filter(sc => canSee(sc, user?.role, facts))
+      .map(sc => ({
+        href: sc.href, Icon: sc.Icon, title: t(sc.labelKey),
+        // A screen outside this hub says where it lives instead.
+        description: descOf.has(sc.href) ? t(descOf.get(sc.href)!)
+          : sc.parent ? t('hub.search_in', { place: t(SCREENS.find(p => p.href === sc.parent)?.labelKey ?? '') })
+          : t('hub.search_in_menu'),
+      }))
+    if (user?.role === 'admin' || user?.role === 'analyst') {
+      entries.push({ href: '/modelo-ia', Icon: Sparkles, title: t('aiProvider.page_title'), description: t('hub.ai_model_desc') })
+    }
+    const out: Hit[] = []
+    for (const e of entries) {
+      const cmd = COMMANDS.find(c => c.href === e.href)
+      const alias = cmd?.aliasKey ? t(cmd.aliasKey) : ''
+      const ft = fold(e.title), fd = fold(e.description), fa = fold(alias === cmd?.aliasKey ? '' : alias)
+      let score = 0
+      let ok = true
+      for (const term of terms) {
+        const inT = ft.includes(term), inA = fa.includes(term), inD = fd.includes(term)
+        if (!inT && !inA && !inD) { ok = false; break }
+        score += (inT ? 6 : 0) + (inA ? 3 : 0) + (inD ? 1 : 0)
+      }
+      if (ok) out.push({ ...e, score })
+    }
+    return out.sort((a, b) => b.score - a.score)
+  }, [q, user, facts, t])
+  const searching = q.trim().length > 0
+
   return (
     <div style={{ width: '100%', maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>
       {/* The top bar already says "Configuración" (a phone's app bar too):
@@ -107,6 +154,52 @@ export default function SettingsHubPage() {
           {t('hub.subtitle')}
         </p>
       )}
+
+      <div role="search" style={{
+        display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px', minHeight: 44,
+        background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12,
+        marginTop: narrow ? 0 : -12,
+      }}>
+        <Search size={16} aria-hidden="true" style={{ color: 'var(--dim)', flexShrink: 0 }} />
+        <input
+          type="text"
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Escape') setQ('') }}
+          placeholder={t('hub.search_placeholder')}
+          aria-label={t('hub.search_label')}
+          autoComplete="off"
+          style={{ all: 'unset', flex: 1, minWidth: 0, fontSize: narrow ? 16 : 14, color: 'var(--text)', padding: '10px 0' }}
+        />
+        {searching && (
+          <button type="button" onClick={() => setQ('')} aria-label={t('hub.search_clear')} title={t('hub.search_clear')}
+            style={{ all: 'unset', cursor: 'pointer', display: 'flex', color: 'var(--dim)', padding: 6 }}>
+            <X size={15} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {searching ? (
+        <HubSection id="search" title={t('hub.search_results')}>
+          {hits.length === 0 ? (
+            <p role="status" style={{ margin: 0, padding: '16px', fontSize: 13.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+              {t('hub.search_empty')}
+            </p>
+          ) : hits.map((h, i) => {
+            const Icon = h.Icon
+            return (
+              <HubRow
+                key={h.href}
+                href={h.href}
+                icon={<Icon size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" />}
+                title={h.title}
+                description={h.description}
+                last={i === hits.length - 1}
+              />
+            )
+          })}
+        </HubSection>
+      ) : (<>
 
       <HubSection id="account" title={t('hub.account_title')}>
         <HubRow
@@ -168,6 +261,7 @@ export default function SettingsHubPage() {
           <LegalLinks />
         </div>
       </HubSection>
+      </>)}
     </div>
   )
 }

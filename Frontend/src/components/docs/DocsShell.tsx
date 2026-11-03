@@ -23,7 +23,7 @@ import { DocsSearch } from '@/components/docs/DocsSearch'
 import { DOCS_CSS } from '@/components/docs/docsCss'
 import { contentLang } from '@/i18n/lang'
 
-const CHROME: ChromeProps = { onHome: false, localAnchors: [] }
+const CHROME: ChromeProps = { onHome: false, localAnchors: [], hideSearch: true }
 
 export type NavTitles = Record<Lang, Record<DocPageId, string>>
 

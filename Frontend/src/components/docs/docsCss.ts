@@ -3,6 +3,32 @@
 // palette follow the landing without a second definition. The only colours
 // defined here are the stock signals, which are data: they match the app's
 // semáforo, not the landing's accent.
+/** The search dialog alone. Also drawn by the landing's nav, whose pages do
+ *  not carry the help center's stylesheet (components/landing/chrome.tsx). */
+export const DOCS_SEARCH_CSS = `
+.dc-search-layer { position: fixed; inset: 0; z-index: 300; background: rgba(6,20,22,0.42); display: flex; justify-content: center; align-items: flex-start; padding: 10vh 16px 16px; }
+.dc-search-box {
+ width: 100%; max-width: 640px; max-height: 76vh; display: flex; flex-direction: column; overflow: hidden;
+ background: var(--lp-bg); border: 1px solid var(--lp-border-strong); border-radius: 16px; box-shadow: 0 30px 80px -30px rgba(0,0,0,0.5);
+}
+.dc-search-field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--lp-border); color: var(--lp-muted); }
+.dc-search-field input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 16px; color: var(--lp-text); }
+.dc-search-close { border: 0; background: none; color: var(--lp-muted); cursor: pointer; padding: 6px; border-radius: 8px; display: grid; place-items: center; }
+.dc-search-close:hover { background: var(--lp-bg2); color: var(--lp-text); }
+.dc-search-list { list-style: none; margin: 0; padding: 8px; overflow-y: auto; }
+.dc-search-list a { display: block; padding: 10px 12px; border-radius: 10px; text-decoration: none; }
+.dc-search-list a[aria-selected="true"], .dc-search-list a:hover { background: var(--lp-accent-bg); }
+.dc-hit-path { display: block; font-size: 12px; color: var(--lp-dim); margin-bottom: 2px; }
+.dc-hit-title { display: block; font-size: 15px; font-weight: 600; color: var(--lp-text); line-height: 1.4; }
+.dc-hit-snip { display: block; font-size: 13.5px; color: var(--lp-muted); line-height: 1.5; margin-top: 3px; }
+.dc-search-list mark { background: rgba(76,195,181,0.30); color: inherit; border-radius: 3px; padding: 0 1px; }
+.dc-search-msg { padding: 22px 18px; font-size: 14.5px; color: var(--lp-muted); line-height: 1.55; margin: 0; }
+@media (max-width: 900px) {
+ .dc-search-layer { padding: 0; align-items: stretch; }
+ .dc-search-box { max-width: none; max-height: none; border-radius: 0; border: 0; }
+}
+`
+
 export const DOCS_CSS = `
 :root, [data-theme="light"] {
  --dc-now: #b91c1c; --dc-now-bg: rgba(185,28,28,0.08); --dc-now-bd: rgba(185,28,28,0.28);
@@ -217,23 +243,7 @@ export const DOCS_CSS = `
 .dc-extra a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── Search dialog ── */
-.dc-search-layer { position: fixed; inset: 0; z-index: 300; background: rgba(6,20,22,0.42); display: flex; justify-content: center; align-items: flex-start; padding: 10vh 16px 16px; }
-.dc-search-box {
- width: 100%; max-width: 640px; max-height: 76vh; display: flex; flex-direction: column; overflow: hidden;
- background: var(--lp-bg); border: 1px solid var(--lp-border-strong); border-radius: 16px; box-shadow: 0 30px 80px -30px rgba(0,0,0,0.5);
-}
-.dc-search-field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--lp-border); color: var(--lp-muted); }
-.dc-search-field input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 16px; color: var(--lp-text); }
-.dc-search-close { border: 0; background: none; color: var(--lp-muted); cursor: pointer; padding: 6px; border-radius: 8px; display: grid; place-items: center; }
-.dc-search-close:hover { background: var(--lp-bg2); color: var(--lp-text); }
-.dc-search-list { list-style: none; margin: 0; padding: 8px; overflow-y: auto; }
-.dc-search-list a { display: block; padding: 10px 12px; border-radius: 10px; text-decoration: none; }
-.dc-search-list a[aria-selected="true"], .dc-search-list a:hover { background: var(--lp-accent-bg); }
-.dc-hit-path { display: block; font-size: 12px; color: var(--lp-dim); margin-bottom: 2px; }
-.dc-hit-title { display: block; font-size: 15px; font-weight: 600; color: var(--lp-text); line-height: 1.4; }
-.dc-hit-snip { display: block; font-size: 13.5px; color: var(--lp-muted); line-height: 1.5; margin-top: 3px; }
-.dc-search-list mark { background: rgba(76,195,181,0.30); color: inherit; border-radius: 3px; padding: 0 1px; }
-.dc-search-msg { padding: 22px 18px; font-size: 14.5px; color: var(--lp-muted); line-height: 1.55; margin: 0; }
+${DOCS_SEARCH_CSS}
 
 /* ── Phone bar + sheet ── */
 .dc-bar { display: none; }
@@ -279,8 +289,6 @@ export const DOCS_CSS = `
  .dc-pager .is-next { grid-column: 1; }
  .dc-crumbs a { display: inline-flex; align-items: center; min-height: 32px; }
  .dc-section-card li a, .dc-toc-fold li a { min-height: 40px; display: flex; align-items: center; }
- .dc-search-layer { padding: 0; align-items: stretch; }
- .dc-search-box { max-width: none; max-height: none; border-radius: 0; border: 0; }
 }
 /* The landing's nav is 60px tall from 600px down (theme.ts). */
 @media (max-width: 600px) {

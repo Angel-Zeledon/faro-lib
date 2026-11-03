@@ -11,13 +11,16 @@
 import Link, { useLocalHref } from '@/components/landing/SiteLink'
 import NextLink from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { Menu, X } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Menu, Search, X } from 'lucide-react'
 import { appHref } from '@/lib/siteUrls'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { LANDING } from '@/i18n/landing'
 import { LEGAL } from '@/i18n/legal'
 import { DOCS_CHROME } from '@/i18n/docs/chrome'
+import { sectionOf } from '@/i18n/docs/tree'
+import { DocsSearch } from '@/components/docs/DocsSearch'
+import { DOCS_SEARCH_CSS } from '@/components/docs/docsCss'
 import { GUIDES } from '@/i18n/landingGuides'
 import { GUIDE_ORDER, GUIDE_PATHS } from '@/components/landing/contentPaths'
 import { LEGAL_HUB_PATH, LEGAL_ORDER, LEGAL_PATHS } from '@/components/landing/legalPaths'
@@ -34,6 +37,8 @@ export interface ChromeProps {
   onHome: boolean
   // Section ids this (non-home) page renders itself.
   localAnchors?: string[]
+  // The help center draws its own search box; its nav does not repeat it.
+  hideSearch?: boolean
 }
 
 export function landingHref(href: string, { onHome, localAnchors = [] }: ChromeProps): string {
@@ -121,6 +126,25 @@ export function Nav(props: ChromeProps) {
  // of it. The button and sheet below only ever exist at that width.
  const [menuOpen, setMenuOpen] = useState(false)
 
+ // Search across the help center (every screen, notice and concept, the API),
+ // from any public page (owner's request, 2026-11-03). The same dialog and the
+ // same index as /docs; the index is fetched only when it is first opened.
+ const [searchOpen, setSearchOpen] = useState(false)
+ const openSearch = useCallback(() => { setMenuOpen(false); setSearchOpen(true) }, [])
+ useEffect(() => {
+  if (props.hideSearch) return
+  const onKey = (e: KeyboardEvent) => {
+   const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+   if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) {
+    e.preventDefault()
+    openSearch()
+   }
+  }
+  window.addEventListener('keydown', onKey)
+  return () => window.removeEventListener('keydown', onKey)
+ }, [props.hideSearch, openSearch])
+ const docsC = DOCS_CHROME[contentLang(lang)]
+
  // The bar is transparent over the hero and turns to glass once the page
  // moves, so the first screen reads as one composition instead of a strip of
  // chrome on top of it.
@@ -158,6 +182,11 @@ export function Nav(props: ChromeProps) {
  ))}
  </div>
  <div className="nav-cta">
+ {!props.hideSearch && (
+  <button type="button" className="nav-search" onClick={openSearch} aria-label={L.nav.search} title={L.nav.search}>
+   <Search size={17} aria-hidden="true" />
+  </button>
+ )}
  <LangToggle lang={lang} setLang={setLang} />
  <Link href={appHref('/login')} className="nav-tap">
  {L.nav.signIn}
@@ -199,6 +228,17 @@ export function Nav(props: ChromeProps) {
  </Link>
  </div>
  </div>
+ )}
+ {searchOpen && (
+  <>
+   <style>{DOCS_SEARCH_CSS}</style>
+   <DocsSearch
+    C={docsC}
+    lang={contentLang(lang)}
+    onClose={() => setSearchOpen(false)}
+    sectionTitle={id => docsC.sections[sectionOf(id)].title}
+   />
+  </>
  )}
  </header>
  )

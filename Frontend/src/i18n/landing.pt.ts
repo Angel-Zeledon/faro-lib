@@ -15,6 +15,7 @@ export const pt: LandingCopy = {
     signUp: 'Criar conta',
     menu: 'Menu',
     ariaLabel: 'Navegação principal',
+    search: 'Buscar',
   },
   heroPills: ['Distribuição', 'Varejo', 'Manufatura', 'Atacado', 'E-commerce'],
   footerLinks: {
