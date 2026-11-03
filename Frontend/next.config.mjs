@@ -58,6 +58,13 @@ const nextConfig = {
   // to the in-network API address (the Dockerfile defaults it to the compose
   // service name).
   output: 'standalone',
+  // How long the /api/* rewrite waits for the backend. Next's default is 30 s,
+  // after which it drops the connection and the browser gets a bare 500 — while
+  // the backend finishes the work and logs a 200. Reading a 1.3 M-row daily
+  // sales file (1,000 products, ~4 years) takes ~48 s on the production VPS, so
+  // the upload looked failed although it had worked (2026-11-03, "socket hang
+  // up" in the frontend log). Five minutes covers large files on a slow line.
+  experimental: { proxyTimeout: 300_000 },
   generateBuildId: async () => BUILD_ID,
   env: {
     NEXT_PUBLIC_APP_VERSION: process.env.npm_package_version ?? '1.0.0',

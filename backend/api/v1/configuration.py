@@ -254,8 +254,20 @@ def inspect_dataset(
                 column_count=len(profile.get("columns", {})),
             )
 
-        if s["status"] == "DATASET_LOADED":
-            session_svc.transition(user.tenant_id, session_id, "INSPECTED", "columns")
+        # Decide on the status as it is NOW, not as it was when this request
+        # began: reading a large file takes minutes, a request the browser gave
+        # up on keeps running, and a retry started meanwhile finds the session
+        # already INSPECTED. That answered 500 "INSPECTED → INSPECTED" after
+        # redoing all the work (2026-11-03). The other reading's transition
+        # stands; this one's result is just as valid.
+        current = session_svc.get_session(user.tenant_id, session_id) or {}
+        if current.get("status") == "DATASET_LOADED":
+            try:
+                session_svc.transition(user.tenant_id, session_id, "INSPECTED", "columns")
+            except ValueError:
+                after = (session_svc.get_session(user.tenant_id, session_id) or {}).get("status")
+                if after != "INSPECTED":
+                    raise
 
         return ok(inspection)
 
