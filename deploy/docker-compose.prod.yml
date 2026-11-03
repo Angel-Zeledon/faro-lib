@@ -64,6 +64,11 @@ services:
           cpus: "1.0"
           memory: 768M
 
+  # Memory caps are variables with the old values as defaults, so nothing changes
+  # until deploy/.env says so. On a 16 GB server (Hostinger KVM 4), measured
+  # 2026-11-03: reading a 100 MB sales file peaks ~0.8 GB traced in the API.
+  #   API_MEMORY=4G  WORKER_MEMORY=7G  DB_MEMORY=2G
+  # leaves room for the other projects on the same machine.
   api:
     build:
       context: ..
@@ -99,7 +104,7 @@ services:
       resources:
         limits:
           cpus: "${API_CPUS:-2.0}"
-          memory: 2G
+          memory: ${API_MEMORY:-2G}
 
   # The training + cron instance. WORKER_ID is FIXED so its orphaned RUNNING
   # jobs are still recognized after the container is recreated on deploy.
@@ -128,7 +133,7 @@ services:
       resources:
         limits:
           cpus: "${WORKER_CPUS:-3.0}"
-          memory: 5G
+          memory: ${WORKER_MEMORY:-5G}
 
   # Claim-only extra workers: docker compose --profile scale up -d --scale worker-extra=2
   # SCHEDULER_ENABLED must stay false here — the cron loops live in `worker`.
@@ -152,7 +157,7 @@ services:
       resources:
         limits:
           cpus: "${WORKER_CPUS:-3.0}"
-          memory: 5G
+          memory: ${WORKER_MEMORY:-5G}
 
   # Bundled Postgres — for the single-VPS deployment. To move to a managed
   # database: stop using --profile bundled-db and set DATABASE_URL in .env.
@@ -180,7 +185,7 @@ services:
       resources:
         limits:
           cpus: "1.0"
-          memory: 1G
+          memory: ${DB_MEMORY:-1G}
 
 volumes:
   storage:
