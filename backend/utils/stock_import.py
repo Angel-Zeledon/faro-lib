@@ -163,6 +163,21 @@ def sniff_separator(sample: str) -> str:
     return best
 
 
+# A position INSIDE a warehouse, not a warehouse. ERP exports carry it as
+# "Ubicación estante", "Ubicación (pasillo)", "Bodega rack"…: the containment
+# pass below read those as the warehouse column, so every shelf code (E-01-1,
+# E-02-3, …) became a warehouse of its own (2026-11-03). An exact "Ubicación"
+# or "Bodega" header is untouched: only containment is refused.
+_SHELF_WORDS = frozenset({
+    "estante", "estanteria", "pasillo", "rack", "anaquel", "gondola", "repisa",
+    "nivel", "casillero", "posicion", "bin", "shelf", "aisle", "slot",
+})
+
+
+def _names_a_shelf(normalized_header: str) -> bool:
+    return any(word in _SHELF_WORDS for word in normalized_header.split())
+
+
 def detect_mapping(columns: list[str]) -> dict[str, str]:
     """
     Best-effort {canonical_field: source_column} for a file's header row.
@@ -211,7 +226,8 @@ def detect_mapping(columns: list[str]) -> dict[str, str]:
             # alias "costo unitario"; "descuento" must not match "cuento".
             hit = next(
                 (col for col, norm in normalized
-                 if col not in taken and re.search(rf"(^|\s){re.escape(alias)}(\s|$)", norm)),
+                 if col not in taken and re.search(rf"(^|\s){re.escape(alias)}(\s|$)", norm)
+                 and not (field == "warehouse" and _names_a_shelf(norm))),
                 None,
             )
             if hit is not None:

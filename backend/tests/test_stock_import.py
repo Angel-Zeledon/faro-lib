@@ -431,6 +431,28 @@ class TestHeaderDetection:
         mapping = detect_mapping(["codigo", "existencia", "costo", "precio"])
         assert len(set(mapping.values())) == len(mapping)
 
+    @pytest.mark.parametrize("header", [
+        "Ubicación estante", "UBICACION ESTANTE", "Ubicación en bodega (pasillo)",
+        "Ubicacion rack", "Bodega estante", "Almacen nivel", "Ubicación anaquel",
+    ])
+    def test_a_shelf_position_is_not_the_warehouse(self, header):
+        """2026-11-03: an ERP's shelf/bin column ("Ubicación estante": E-01-1,
+        E-02-3, …) was read as the WAREHOUSE through word containment, so every
+        shelf code became a warehouse — refused on Free/Pro for exceeding the
+        warehouse ceiling, and silently created one warehouse per shelf above
+        that. A position inside a warehouse is not a warehouse."""
+        from backend.utils.stock_import import detect_mapping
+
+        mapping = detect_mapping(["Código", "Existencia", header])
+        assert "warehouse" not in mapping, mapping
+
+    @pytest.mark.parametrize("header", ["Ubicación", "Bodega", "Almacén", "Sucursal", "Bodega destino"])
+    def test_a_real_warehouse_column_still_maps(self, header):
+        from backend.utils.stock_import import detect_mapping
+
+        mapping = detect_mapping(["Código", "Existencia", header])
+        assert mapping.get("warehouse") == header
+
     def test_unknown_columns_stay_unmapped(self):
         from backend.utils.stock_import import detect_mapping
 
