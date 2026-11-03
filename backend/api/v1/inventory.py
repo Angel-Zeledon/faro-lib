@@ -1053,6 +1053,11 @@ def inventory_status(
             stock_only = True
 
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
+    # A specific run is read at its OWN grain (the active one already matches
+    # the period). Pronósticos asks for the run picked in its selector, and a
+    # monthly run read at a weekly period planned 4x the need (2026-11-03).
+    if not stock_only:
+        period = planning_service.period_of_session(user.tenant_id, session_id) or period
 
     if stock_only:
         # Stock with no forecast behind it yet (synced or typed before any sales

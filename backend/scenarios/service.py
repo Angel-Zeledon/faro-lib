@@ -497,15 +497,9 @@ def _changed_rows(base_items: list[dict], scenario_items: list[dict], limit: int
 
 def _session_period(tenant_id: str, session_id: str) -> str:
     """The planning grain one step of this session's forecast stands for."""
-    row = query_one(
-        "SELECT granularity FROM sessions WHERE id = %s AND tenant_id = %s",
-        (session_id, tenant_id),
-    )
-    grain = (row or {}).get("granularity")
-    if grain in ("daily", "weekly", "monthly"):
-        return grain
     from backend.sessions import planning_service
-    return planning_service.get_planning(tenant_id).get("period", "daily")
+    return (planning_service.period_of_session(tenant_id, session_id)
+            or planning_service.get_planning(tenant_id).get("period", "daily"))
 
 
 def run_scenario(

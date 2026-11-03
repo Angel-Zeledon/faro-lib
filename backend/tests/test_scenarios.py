@@ -597,3 +597,25 @@ class TestRunGranularity:
             scenario_session["tenant_id"], scenario_session["session_id"], 0.95, "daily")
         assert data["base"]["total_units_to_order"] == round(
             sum(float(i.get("recommended_qty") or 0) for i in daily), 2)
+
+
+class TestStatusReadsTheRunsGrain:
+    def test_a_weekly_run_is_served_at_weekly_grain(self, client, auth_headers, scenario_session):
+        from backend.db.connection import execute
+        from backend.inventory import service as inv_svc
+        execute("UPDATE sessions SET granularity = 'weekly' WHERE id = %s AND tenant_id = %s",
+                (scenario_session["session_id"], scenario_session["tenant_id"]))
+        resp = client.get(
+            f"/api/v1/inventory/status?session_id={scenario_session['session_id']}",
+            headers=auth_headers,
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()["data"]
+        assert body["period"] == "weekly"
+        weekly = inv_svc.get_inventory_status(
+            scenario_session["tenant_id"], scenario_session["session_id"], 0.95, "weekly")
+        daily = inv_svc.get_inventory_status(
+            scenario_session["tenant_id"], scenario_session["session_id"], 0.95, "daily")
+        units = lambda items: round(sum(float(i.get("recommended_qty") or 0) for i in items), 2)
+        assert units(weekly) != units(daily)
+        assert units(body["items"]) == units(weekly)

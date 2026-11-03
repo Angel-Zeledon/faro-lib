@@ -187,6 +187,21 @@ def set_planning(tenant_id: str, period: str, horizon: int) -> dict:
     return get_planning(tenant_id)
 
 
+def period_of_session(tenant_id: str, session_id: Optional[str]) -> Optional[str]:
+    """The planning grain one forecast step of this run stands for (its own
+    granularity), or None when unknown. A screen that reads a SPECIFIC run must
+    read it at this grain: one step of a monthly run is a month of demand, and
+    reading it at the company's weekly period planned 4x the need."""
+    if not session_id:
+        return None
+    row = query_one(
+        "SELECT granularity FROM sessions WHERE id = %s AND tenant_id = %s",
+        (session_id, tenant_id),
+    )
+    grain = (row or {}).get("granularity")
+    return grain if grain in ("daily", "weekly", "monthly") else None
+
+
 def resolve_active_session(tenant_id: str) -> Optional[str]:
     """The session the app should use now. Newest family's COMPLETED session at
     the active period — the SAME period get_planning reports, so the resolved
