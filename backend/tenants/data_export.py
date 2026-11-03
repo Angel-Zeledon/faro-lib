@@ -407,6 +407,7 @@ _DELETE_ORDER: list[str] = [
     "transfer_lanes",
     "warehouses",
     "stock_defaults",
+    "data_cleanups",
     "inventory_stock",
     "inventory_status_snapshot",
     "inventory_status_snapshot_meta",

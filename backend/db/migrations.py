@@ -2097,6 +2097,9 @@ from backend.inventory.analogy_migrations import MIGRATIONS as _SKU_ANALOGIES  #
 _MIGRATIONS += _SKU_ANALOGIES
 from backend.inventory.demand_plan_migrations import MIGRATIONS as _DEMAND_PLANS  # noqa: E402
 _MIGRATIONS += _DEMAND_PLANS
+# Bulk clear of stock / suppliers after a bad upload, undoable (2026-11-03).
+from backend.inventory.data_cleanup_migrations import MIGRATIONS as _DATA_CLEANUPS  # noqa: E402
+_MIGRATIONS += _DATA_CLEANUPS
 from backend.webhooks.migrations import MIGRATIONS as _WEBHOOK_DELIVERY  # noqa: E402
 _MIGRATIONS += _WEBHOOK_DELIVERY
 from backend.audit_stream.migrations import MIGRATIONS as _AUDIT_STREAM  # noqa: E402

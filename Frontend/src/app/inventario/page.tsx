@@ -2,6 +2,7 @@
 import FreshnessChip from '@/components/inventory/FreshnessChip'
 import SyncOwnedNotice, { ownedAmong, useOwnedNoticeText, useSyncOwnership } from '@/components/inventory/SyncOwnedNotice'
 import { previewStockImport, type SyncOwnerProfile } from '@/lib/api'
+import ClearDataControl from '@/components/inventory/ClearDataControl'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useState, useEffect, useCallback, useRef, useMemo, Fragment } from 'react'
 import Link from 'next/link'
@@ -3308,6 +3309,10 @@ export default function InventoryPage() {
  </button>
  </div>
  {bulkNoticeBlock}
+ {/* Undo a bad upload: admin only, typed confirmation, undoable once. */}
+ <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 8, borderBottom: `1px solid ${C.border}` }}>
+  <ClearDataControl kind="inventory" onChanged={() => load(sessionId)} />
+ </div>
  {/* Action bar */}
  <div style={{ padding: '10px 16px', background: C.card, borderBottom: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', gap: 10 }}>
  <span style={{ fontSize: 12, color: updatedSkus.size > 0 ? C.text : C.dim, fontWeight: updatedSkus.size > 0 ? 600 : 400, flex: 1 }}>

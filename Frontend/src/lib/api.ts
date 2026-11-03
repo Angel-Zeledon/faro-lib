@@ -4252,3 +4252,23 @@ export const getSyncPresets = () =>
 export const renderSyncPreset = (id: string, engine: string, params: Record<string, string>) =>
   request<{ profile: SyncProfileInput & { strategy?: string }; preset: { id: string; verified: boolean; gotchas: string[] } }>(
     'POST', `/inventory-sync/presets/${encodeURIComponent(id)}/render`, { engine, params }, { silent: true })
+
+// ── Bulk clear after a bad upload (backend/inventory/bulk_clear.py) ──────────
+// Admin only, the company's name typed to confirm, and undoable once.
+export type CleanupKind = 'inventory' | 'suppliers'
+export interface DataCleanup {
+  id: string
+  kind: CleanupKind
+  row_count: number
+  created_at: string
+  created_by: string | null
+  restored_at: string | null
+  restored_count: number | null
+  skipped_count: number | null
+}
+export const listDataCleanups = (opts?: RequestOpts) =>
+  request<{ company_name: string | null; items: DataCleanup[] }>('GET', '/data-cleanup', undefined, opts)
+export const clearData = (kind: CleanupKind, confirm: string) =>
+  request<DataCleanup>('POST', `/data-cleanup/${kind}`, { confirm })
+export const restoreDataCleanup = (id: string) =>
+  request<DataCleanup>('POST', `/data-cleanup/${encodeURIComponent(id)}/restore`)

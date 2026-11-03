@@ -53,6 +53,10 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
     ("DELETE", "/sessions/{session_id}/schedule"):  _r("schedule.deleted", "schedule", "session_id"),
     # datasets
     ("POST", "/datasets"):                          _r("dataset.created", "dataset"),
+    # bulk clear after a bad upload, and its undo
+    ("POST", "/data-cleanup/inventory"):            _r("data.inventory_cleared", "data_cleanup"),
+    ("POST", "/data-cleanup/suppliers"):            _r("data.suppliers_cleared", "data_cleanup"),
+    ("POST", "/data-cleanup/{cleanup_id}/restore"): _r("data.cleanup_restored", "data_cleanup", "cleanup_id"),
     ("POST", "/data-sources/file"):                 _r("dataset.created", "dataset"),
     ("POST", "/data-sources/sql"):                  _r("dataset.created", "dataset"),
     ("POST", "/data-sources/{source_id}/file"):     _r("dataset.replaced", "dataset", "source_id"),

@@ -408,6 +408,8 @@ from backend.api.v1 import po_erp as po_erp_router  # noqa: E402
 app.include_router(po_erp_router.router, prefix=_PREFIX)
 from backend.api.v1 import file_drop as file_drop_router  # noqa: E402
 app.include_router(file_drop_router.router, prefix=_PREFIX)
+from backend.api.v1 import data_cleanup as data_cleanup_router  # noqa: E402
+app.include_router(data_cleanup_router.router, prefix=_PREFIX)
 from backend.api.v1 import sandbox as sandbox_router  # noqa: E402
 app.include_router(sandbox_router.router, prefix=_PREFIX)
 from backend.api.v1 import forecast_adjustments as forecast_adjustments_router  # noqa: E402

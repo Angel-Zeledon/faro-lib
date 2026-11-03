@@ -62,6 +62,7 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
 
 # ── Tags a key never reaches, and why ────────────────────────────────────────
 INTERNAL_TAGS: dict[str, str] = {
+    "data-cleanup": "a bulk clear of stock or suppliers is a person's decision after a bad upload, confirmed by typing the company's name; a key with write scope must never be able to empty a company",
     "file-drop": "a file-drop source holds the credentials of the company's own SFTP or storage server and decides what replaces a dataset; an administrator sets it up on the screen",
     "sandbox": "a sandbox is minted by an administrator on the screen and hands out a key; a key must never create tenants or credentials",
     "inventory-signal-thresholds": "the traffic-light cut-offs move every recommendation the tenant sees; a person changes them on the rules panel, with its preview",

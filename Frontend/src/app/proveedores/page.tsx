@@ -21,6 +21,7 @@ import Table, { Th, Td } from '@/components/ui/Table'
 import Tooltip from '@/components/ui/Tooltip'
 import PriceBreakManager from '@/components/suppliers/PriceBreakManager'
 import BulkImportButton from '@/components/inventory/BulkImportButton'
+import ClearDataControl from '@/components/inventory/ClearDataControl'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { BottomSheet, MobileList, MobileCard } from '@/components/mobile'
 import StickyActionBar from '@/components/mobile/StickyActionBar'
@@ -981,6 +982,10 @@ function SuppliersPageInner() {
         </StickyActionBar>
       )}
 
+      {/* Undo a bad supplier import: admin only, typed confirmation, undoable once. */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+        <ClearDataControl kind="suppliers" onChanged={load} />
+      </div>
     </div>
   )
 }
