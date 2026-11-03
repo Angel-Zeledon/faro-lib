@@ -96,7 +96,7 @@ class Verdict:
     params: dict[str, Any] = field(default_factory=dict)
 
 
-def judge(existing: Optional[Snapshot], incoming: Snapshot) -> Verdict:
+def judge(existing: Optional[Snapshot], incoming: Snapshot, *, partial: bool = False) -> Verdict:
     """Prove-before-apply: is `incoming` plausible next to the data it replaces?
 
     Held (never silently applied) when it has no rows, when its columns are not
@@ -114,7 +114,9 @@ def judge(existing: Optional[Snapshot], incoming: Snapshot) -> Verdict:
         if before != after:
             return Verdict(False, "file_drop_columns_changed", {
                 "missing": sorted(before - after)[:10], "added": sorted(after - before)[:10]})
-    if existing.rows and incoming.rows is not None \
+    # A partial file (only the new days, a new product) is ADDED to the history,
+    # so being much shorter than it is the point, not a warning sign.
+    if not partial and existing.rows and incoming.rows is not None \
             and incoming.rows < existing.rows * MIN_ROW_RATIO:
         return Verdict(False, "file_drop_rows_dropped", {
             "previous_rows": existing.rows, "rows": incoming.rows,

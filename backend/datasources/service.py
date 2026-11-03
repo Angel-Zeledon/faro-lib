@@ -345,6 +345,93 @@ async def replace_file_source(
     return _public(get_source(tenant_id, source_id))
 
 
+# ── Adding sales to a file source ──────────────────────────────────────────────
+
+def sales_key_columns(tenant_id: str, dataset_id: str, columns: list[str]) -> tuple[str, list[str]]:
+    """The date column and the product (+ store) columns that identify a row of
+    this dataset: the mapping of the newest run trained on it, else the
+    company's newest confirmed mapping, else unmistakable header names. Refuses
+    when none of those fits the file: merging on a guessed key would duplicate
+    or overwrite sales."""
+    from backend.sessions.data_gate import resolve_columns
+    from backend.dataframes.sales_merge import sales_key_from_columns
+
+    for scope_sql, params in (
+        ("AND s.dataset_id = %s", (tenant_id, dataset_id)),
+        ("", (tenant_id,)),
+    ):
+        rows = query(
+            "SELECT sc.columns_cfg FROM session_configs sc "
+            "JOIN sessions s ON s.id = sc.session_id AND s.tenant_id = sc.tenant_id "
+            f"WHERE s.tenant_id = %s {scope_sql} AND sc.columns_cfg IS NOT NULL "
+            "ORDER BY sc.updated_at DESC LIMIT 10",
+            params,
+        )
+        for row in rows:
+            cols = resolve_columns(row["columns_cfg"])
+            keys = [k for k in (cols.get("group_keys") or []) if k]
+            if cols.get("date") and keys and all(c in columns for c in [cols["date"], *keys]):
+                return cols["date"], keys
+    guessed = sales_key_from_columns(columns)
+    if guessed:
+        return guessed
+    raise AppError(
+        "sales_append_key_unknown",
+        "Cannot tell which columns are the date and the product of this file; "
+        "train it once so its columns are confirmed.",
+        status_code=_REJECTED,
+    )
+
+
+async def append_file_source(
+    tenant_id: str,
+    user_id: str,
+    source_id: str,
+    file: UploadFile,
+) -> dict:
+    """Add the rows of `file` to this file source instead of replacing it: new
+    date+product rows are added, existing ones are updated, nothing is removed
+    (backend/dataframes/sales_merge.py). The merged file then goes through the
+    same replace path, so the previous file is kept under previous/ and a run
+    trained on it stays reproducible."""
+    import asyncio
+    import io as _io
+    from backend.dataframes.io import dataset_preview
+    from backend.dataframes.sales_merge import SalesMergeError, merge_sales
+
+    existing = get_source(tenant_id, source_id)
+    if not existing:
+        raise ValueError(f"Data source {source_id} not found")
+    if existing.get("source_type") != "file" or not existing.get("file_path"):
+        raise AppError(
+            "data_source_not_replaceable",
+            "Only file data sources can have rows added.",
+            status_code=_REJECTED,
+        )
+    suffix = Path(file.filename or "").suffix.lower()
+    _reject_unsupported_extension(suffix)
+    content = await file.read()
+    _reject_oversized_upload(len(content))
+
+    columns = [str(c) for c in dataset_preview(existing["file_path"], 1)["columns"]]
+    date_col, key_cols = sales_key_columns(tenant_id, source_id, columns)
+    try:
+        merged, stats = await asyncio.to_thread(
+            merge_sales, existing["file_path"], content, suffix,
+            date_col=date_col, key_cols=key_cols,
+        )
+    except SalesMergeError as e:
+        raise AppError(e.code, str(e), status_code=_REJECTED, params=e.params) from e
+
+    stem = Path(existing.get("original_filename") or "ventas").stem or "ventas"
+    src = await replace_file_source(
+        tenant_id, user_id, source_id,
+        UploadFile(file=_io.BytesIO(merged), filename=f"{stem}.csv"),
+    )
+    src["append"] = stats
+    return src
+
+
 # ── SQL sources ────────────────────────────────────────────────────────────────
 
 def _not_found(source_id: str) -> AppError:

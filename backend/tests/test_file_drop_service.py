@@ -236,6 +236,42 @@ class TestBrake:
         assert exc.value.code == "file_drop_file_not_held"
 
 
+class TestPartialMode:
+    """file_mode='partial' on a SALES source: each file carries only new days
+    (or a new product) and is ADDED to the history, so the row brake that holds
+    a short snapshot must not hold it (2026-11-03)."""
+
+    def test_a_daily_file_of_new_days_is_added_not_held(self, drop):
+        service.update_source(drop["tid"], drop["src"]["id"], {"file_mode": "partial"})
+        drop["t"].files["sales.csv"] = (CSV, 1000.0)
+        drop["look"](); drop["look"]()
+        ds = _dataset(drop["tid"], drop["src"]["id"])
+        drop["t"].files["day5.csv"] = (b"date,sku,qty\n2026-01-05,A,9\n", 2000.0)
+        drop["look"](); out = drop["look"]()
+        assert out["applied"] == 1 and out["held"] == 0
+        row = query_one("SELECT row_count, file_path FROM datasets WHERE id = %s", (ds,))
+        assert row["row_count"] == 5
+        from pathlib import Path
+        body = Path(row["file_path"]).read_text(encoding="utf-8")
+        assert "2026-01-01,A,1" in body and "2026-01-05,A,9" in body
+
+    def test_snapshot_mode_still_holds_the_same_short_file(self, drop):
+        drop["t"].files["sales.csv"] = (CSV, 1000.0)
+        drop["look"](); drop["look"]()
+        drop["t"].files["day5.csv"] = (b"date,sku,qty\n2026-01-05,A,9\n", 2000.0)
+        drop["look"](); out = drop["look"]()
+        assert out["held"] == 1 and out["applied"] == 0
+
+    def test_partial_mode_still_holds_changed_columns(self, drop):
+        service.update_source(drop["tid"], drop["src"]["id"], {"file_mode": "partial"})
+        drop["t"].files["sales.csv"] = (CSV, 1000.0)
+        drop["look"](); drop["look"]()
+        drop["t"].files["day5.csv"] = (b"date,sku,units\n2026-01-05,A,9\n", 2000.0)
+        drop["look"](); drop["look"]()
+        row = [r for r in drop["ledger"]() if r["remote_name"] == "day5.csv"][0]
+        assert row["status"] == "held" and row["reason_code"] == "file_drop_columns_changed"
+
+
 class TestRejections:
 
     def test_an_unreadable_file_is_rejected_with_a_note_beside_it(self, drop):

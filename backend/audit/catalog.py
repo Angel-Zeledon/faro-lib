@@ -60,6 +60,7 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
     ("POST", "/data-sources/file"):                 _r("dataset.created", "dataset"),
     ("POST", "/data-sources/sql"):                  _r("dataset.created", "dataset"),
     ("POST", "/data-sources/{source_id}/file"):     _r("dataset.replaced", "dataset", "source_id"),
+    ("POST", "/data-sources/{source_id}/append"):   _r("dataset.appended", "dataset", "source_id"),
     ("PATCH", "/data-sources/{source_id}"):         _r("dataset.updated", "dataset", "source_id"),
     ("PATCH", "/data-sources/{source_id}/query"):   _r("dataset.updated", "dataset", "source_id"),
     ("PATCH", "/data-sources/{source_id}/sql-config"): _r("dataset.updated", "dataset", "source_id"),

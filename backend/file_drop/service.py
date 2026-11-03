@@ -459,7 +459,9 @@ def _plan_limit_bytes() -> int:
 
 
 def _apply(tenant_id: str, row: dict, name: str, content: bytes) -> str:
-    """Hand the bytes to the existing replace/create path. Returns the dataset id."""
+    """Hand the bytes to the existing replace/create path, or, for a source in
+    `partial` mode, to the add-rows path: each file carries only new days or new
+    products and is merged into the history. Returns the dataset id."""
     from fastapi import UploadFile
     from backend.datasources import service as ds
 
@@ -470,7 +472,10 @@ def _apply(tenant_id: str, row: dict, name: str, content: bytes) -> str:
         if not query_one("SELECT 1 AS x FROM datasets WHERE id = %s AND tenant_id = %s",
                          (target, tenant_id)):
             raise _bad("file_drop_target_missing", "The dataset this source feeds was deleted", 409)
-        asyncio.run(ds.replace_file_source(tenant_id, user_id, target, upload))
+        if (row.get("file_mode") or "snapshot") == "partial":
+            asyncio.run(ds.append_file_source(tenant_id, user_id, target, upload))
+        else:
+            asyncio.run(ds.replace_file_source(tenant_id, user_id, target, upload))
         return target
     created = asyncio.run(ds.create_file_source(
         tenant_id, user_id, upload, name=row["name"],
@@ -604,7 +609,8 @@ def _process(row: dict, transport: Transport, name: str, content: bytes,
         incoming = inspect_content(suffix, content)
         if not force:
             verdict = core.judge(_existing_snapshot(tenant_id, row.get("target_dataset_id")),
-                                 incoming)
+                                 incoming,
+                                 partial=(row.get("file_mode") or "snapshot") == "partial")
             if not verdict.ok:
                 _record(row, name, len(content), digest, "held", code=verdict.code,
                         params=verdict.params, rows=incoming.rows)

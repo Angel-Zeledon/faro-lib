@@ -302,9 +302,46 @@ class TestIngest:
         assert r.json()["data"]["results"][0]["retrain"] == "launched"
         assert len(calls) == 1 and calls[0][2] == sid
         from pathlib import Path
-        template = query_one("SELECT file_path FROM datasets WHERE id=%s", (meta["id"],))
-        assert Path(template["file_path"]).read_bytes() == CSV
+        template = query_one("SELECT file_path, row_count FROM datasets WHERE id=%s", (meta["id"],))
+        # ADDED to the history, never written over it: the old day stays and
+        # the two new ones join it (2026-11-03; a daily e-mail of only the new
+        # days used to leave the schedule training on those days alone).
+        lines = Path(template["file_path"]).read_text(encoding="utf-8").strip().splitlines()
+        assert lines[0] == "sku,date,demand"
+        assert sorted(lines[1:]) == ["A1,2024-01-01,5", "A1,2024-01-02,7", "Z,2023-01-01,1"]
+        assert template["row_count"] == 3
         assert _rows(tid)[0]["retrain"] == "launched"
+
+    def test_a_daily_email_of_only_new_days_keeps_the_history(
+            self, client, registered_user, test_tenant, monkeypatch):
+        tid = test_tenant["id"]
+        sid = _confirm_mapping(tid)
+        import asyncio
+        import io
+        from fastapi import UploadFile
+        from backend.datasets import service as ds_svc
+        history = b"sku,date,demand\n" + b"".join(
+            f"A1,2024-01-{d:02d},{d}\n".encode() for d in range(1, 29))
+        meta = asyncio.run(ds_svc.upload_dataset(
+            tid, "u", UploadFile(file=io.BytesIO(history), filename="hist.csv"), track=False))
+        execute("UPDATE sessions SET dataset_id=%s WHERE id=%s", (meta["id"], sid))
+        execute("INSERT INTO scheduled_jobs (id, tenant_id, session_id, cron_expr, "
+                "next_run, enabled) VALUES (%s,%s,%s,'0 6 * * *', NOW(), TRUE)",
+                (f"sj_{uuid4().hex[:8]}", tid, sid))
+        import backend.sessions.retrain_service as rs
+        monkeypatch.setattr(rs, "launch_scheduled_retrain", lambda *a, **k: {"id": "fam"})
+        # Yesterday only, plus a corrected figure for a day already loaded.
+        daily = b"sku,date,demand\nA1,2024-01-29,40\nA1,2024-01-28,99\n"
+        r = _post(client, _payload(_token(tid), registered_user["email"], content=daily,
+                                   filename="ayer.csv"))
+        assert r.json()["data"]["results"][0]["retrain"] == "launched"
+        row = query_one("SELECT file_path, row_count FROM datasets WHERE id=%s", (meta["id"],))
+        assert row["row_count"] == 29
+        from pathlib import Path
+        body = Path(row["file_path"]).read_text(encoding="utf-8")
+        assert "A1,2024-01-01,1" in body          # history kept
+        assert "A1,2024-01-29,40" in body         # new day added
+        assert "A1,2024-01-28,99" in body and "A1,2024-01-28,28" not in body  # corrected
 
     def test_different_columns_are_stored_for_review_never_guessed(
             self, client, registered_user, test_tenant):

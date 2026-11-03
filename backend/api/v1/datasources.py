@@ -248,6 +248,28 @@ async def replace_file(
         raise _service_error(e)
 
 
+# ── Add rows to a file ─────────────────────────────────────────────────────────
+
+@router.post("/{source_id}/append")
+async def append_file(
+    request: Request,
+    source_id: str,
+    file: UploadFile = File(...),
+    user: CurrentUser = Depends(require_analyst_or_above),
+):
+    """Add new sales (new days, a new product) to this file source instead of
+    replacing it. Rows are matched by date and product (and store): new ones
+    are added, existing ones are updated, none are removed. The answer carries
+    `append` with what happened (added / replaced / total_rows)."""
+    _ds_or_404(user.tenant_id, source_id)
+    try:
+        src = await svc.append_file_source(user.tenant_id, user.user_id, source_id, file)
+    except ValueError as e:
+        raise _service_error(e)
+    audit.note(request, target_id=source_id, label=src.get("name"), after=src.get("append"))
+    return ok(src)
+
+
 # ── Update SQL config ──────────────────────────────────────────────────────────
 
 @router.patch("/{source_id}/sql-config")

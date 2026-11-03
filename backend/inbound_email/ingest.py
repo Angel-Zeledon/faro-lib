@@ -103,8 +103,8 @@ async def _upload_async(tenant_id: str, filename: str, content: bytes, *, track:
 
 async def _refresh_schedules(tenant_id: str, columns: list[str], filename: str,
                              content: bytes) -> str:
-    """Refresh the data of every ENABLED schedule whose dataset has these exact
-    columns, then run that schedule once. Returns 'none' when the tenant has no
+    """Add this file's rows to the data of every ENABLED schedule whose dataset
+    has these exact columns, then run that schedule once. Returns 'none' when the tenant has no
     such schedule (the usual case), else 'launched' / 'skipped' / 'failed'.
     Nothing here can start a training for a tenant without a schedule."""
     from backend.datasources import service as src_svc
@@ -126,7 +126,11 @@ async def _refresh_schedules(tenant_id: str, columns: list[str], filename: str,
                 continue
             if list(dataset_preview(ds["file_path"], 1)["columns"]) != columns:
                 continue
-            await src_svc.replace_file_source(
+            # ADDED to the history, never written over it (2026-11-03): a
+            # daily e-mail usually carries only the new days, and replacing
+            # would have trained on those days alone. A full-history file
+            # merges to the same history, so both habits are safe.
+            await src_svc.append_file_source(
                 tenant_id, "inbound_email", ds["id"],
                 UploadFile(file=io.BytesIO(content), filename=filename),
             )
