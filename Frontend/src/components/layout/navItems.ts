@@ -64,6 +64,11 @@ export const SCREENS: Screen[] = [
   // ── Under Pronósticos: the analysis tabs (ANALYSIS_TABS below) ─────────────
   { href: '/escenarios',            labelKey: 'nav.scenarios',       Icon: FlaskConical, parent: '/pronosticos', visibleWhen: f => has(f.completedSessions) },
   { href: '/historial',             labelKey: 'nav.sessions',        Icon: History,      parent: '/pronosticos', visibleWhen: f => has(f.completedSessions, 2) },
+  // Forecast vs. reality: how past forecasts turned out against what sold.
+  // Reached from Pronósticos and Historial, not one of the analysis tabs. It
+  // must be registered: an unregistered route has no parent, so the rail fell
+  // back to whichever screen was visited before it.
+  { href: '/precision',             labelKey: 'precision.page_title', Icon: Target,      parent: '/pronosticos', visibleWhen: f => has(f.completedSessions) },
   // Frozen demand plan versions and their sign-off (a record and a
   // measurement; it moves no purchase recommendation). Drawn only for a tenant
   // that already keeps versions (owner's review, 2026-11-03): it overlapped
