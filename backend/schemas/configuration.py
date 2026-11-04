@@ -434,7 +434,7 @@ class ValidationConfigRequest(BaseModel):
     #                    .get("horizon", 14))`), so leaving it open re-opens on
     #                    this endpoint exactly what `ForecastConfigRequest.horizon`
     #                    closes on the other. Same quantity, same 365.
-    wfv_splits: int = Field(default=3, ge=1, le=10)
+    wfv_splits: int = Field(default=8, ge=1, le=10)   # = sessions/defaults.py; 3 under-covered (83% vs 95%)
     min_history: int = Field(default=20, ge=5, le=10_000)
     seasonal_period: int = Field(default=7, ge=2, le=366)
     horizon: int = Field(default=14, ge=1, le=365)  # `SessionConfig.validate()`: horizon >= 1

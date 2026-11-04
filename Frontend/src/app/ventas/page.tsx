@@ -449,10 +449,11 @@ const SPEED_MODELS: Record<TrainingSpeed, string[]> = {
  balanced: ['global_lgbm', 'lightgbm', 'prophet', 'croston', 'xgboost'],
  thorough: ['global_lgbm', 'lightgbm', 'prophet', 'croston', 'xgboost', 'ets'],
 }
-// Never fewer windows than today: the safety cushion is calibrated from these
-// folds (backend/sessions/defaults.py: 3 delivered 83% against a promised 95%,
-// 8 delivered 96.7%), so 'fast' saves its time on models, never on the cushion.
-const SPEED_SPLITS: Record<TrainingSpeed, number> = { fast: 3, balanced: 3, thorough: 8 }
+// Eight validation windows at every speed (owner, 2026-11-04): the safety
+// cushion is calibrated from these folds (backend/sessions/defaults.py: 3
+// delivered 83% against a promised 95%, 8 delivered 96.7%), so a speed saves
+// its time on models, never on the cushion. Until then the wizard sent 3.
+const SPEED_SPLITS: Record<TrainingSpeed, number> = { fast: 8, balanced: 8, thorough: 8 }
 const SPEED_OPTIONS: TrainingSpeed[] = ['fast', 'balanced', 'thorough']
 
 const GRANULARITY_OPTIONS: { value: Granularity; labelKey: string }[] = [

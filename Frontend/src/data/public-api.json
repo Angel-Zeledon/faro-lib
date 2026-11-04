@@ -2061,7 +2061,7 @@
          "type": "integer",
          "minimum": 1.0,
          "maximum": 10.0,
-         "default": 3
+         "default": 8
         },
         {
          "name": "min_history",
@@ -2092,7 +2092,7 @@
       "example": {
        "train_ratio": 0.8,
        "walk_forward": true,
-       "wfv_splits": 3,
+       "wfv_splits": 8,
        "min_history": 20,
        "seasonal_period": 7,
        "horizon": 14
@@ -2867,7 +2867,7 @@
          "type": "integer",
          "minimum": 1.0,
          "maximum": 10.0,
-         "default": 3
+         "default": 8
         },
         {
          "name": "min_history",
@@ -2898,7 +2898,7 @@
       "example": {
        "train_ratio": 0.8,
        "walk_forward": true,
-       "wfv_splits": 3,
+       "wfv_splits": 8,
        "min_history": 20,
        "seasonal_period": 7,
        "horizon": 14
