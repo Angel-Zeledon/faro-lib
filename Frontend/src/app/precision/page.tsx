@@ -228,7 +228,9 @@ function PrecisionInner() {
     if (!sessionId || !Number.isFinite(n) || n < 1 || launching) return
     setLaunching(true)
     try {
-      const r = await startBacktest(sessionId, n, t('precision.backtest_session_name', { name: session?.name ?? '', n }))
+      const r = await startBacktest(sessionId, n, t('precision.backtest_session_name', { name: session?.name ?? '', n }),
+        // The backend fills {source} and {cutoff}: only it knows the cutoff.
+        t('precision.backtest_dataset_name', { source: '{source}', cutoff: '{cutoff}' }))
       setLaunched({ session_id: r.session_id, cutoff: r.cutoff, holdout_periods: r.holdout_periods })
     } catch {
       // The API interceptor already explained (ceiling reached, too little data, ...).

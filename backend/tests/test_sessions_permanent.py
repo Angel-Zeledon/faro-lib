@@ -528,6 +528,23 @@ class TestBacktest:
                          (out["session_id"],))
         assert session_store.get_field(tid, out["session_id"], "models_cfg")
 
+    def test_the_held_out_copy_is_named_in_the_users_language(
+        self, client, auth_headers, configured_session, uploaded_dataset, registered_user,
+    ):
+        """Its name is read in Fuentes de datos; a hardcoded "(until …)" showed
+        up in a Spanish screen. The screen sends the template, the API fills
+        the source and the cutoff (only it knows the cutoff)."""
+        tid = registered_user["tenant"]["id"]
+        sid = configured_session["id"]
+        from tests.fixtures.synthetic_data import seed_completed_session
+        seed_completed_session(tid, sid, n_skus=3)
+        r = client.post(f"/api/v1/sessions/{sid}/backtest", headers=auth_headers,
+                        json={"holdout_periods": 7, "dataset_name": "{source} (hasta {cutoff})"})
+        assert r.status_code == 202, r.text
+        out = r.json()["data"]
+        stored = query_one("SELECT name FROM datasets WHERE id = %s", (out["dataset_id"],))["name"]
+        assert stored == f"{uploaded_dataset['name']} (hasta {out['cutoff']})"
+
     def test_backtest_validation_and_permissions(
         self, client, auth_headers, viewer_headers, completed_session,
     ):

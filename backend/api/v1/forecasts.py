@@ -431,7 +431,11 @@ class BacktestRequest(BaseModel):
             raise ValueError("holdout_periods must be at least 1")
         return v
 
-    @field_validator("name")
+    # The held-out copy's stored name, in the user's language. `{source}` and
+    # `{cutoff}` are filled in here: the cutoff is only known server-side.
+    dataset_name: Optional[str] = None
+
+    @field_validator("name", "dataset_name")
     @classmethod
     def _name(cls, v: Optional[str]) -> Optional[str]:
         v = (v or "").strip()
@@ -452,7 +456,8 @@ def start_backtest(
     deleted) when that is full."""
     s = _require_completed(user.tenant_id, session_id)
     from backend.forecast_check.backtest import launch_backtest
-    return ok(launch_backtest(user.tenant_id, user.user_id, s, body.holdout_periods, body.name))
+    return ok(launch_backtest(user.tenant_id, user.user_id, s, body.holdout_periods, body.name,
+                              dataset_name=body.dataset_name))
 
 
 @router.get("/sessions/{session_id}/config-schema")

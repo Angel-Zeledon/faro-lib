@@ -886,11 +886,11 @@ export const getRunDurations = (limit?: number) =>
 
 /** Train a back-test: the same setup on a copy of the data without its last
  *  periods. The new run's forecast then covers the periods that were held out. */
-export const startBacktest = (sessionId: string, holdoutPeriods: number, name?: string) =>
+export const startBacktest = (sessionId: string, holdoutPeriods: number, name?: string, datasetName?: string) =>
   request<{
     session_id: string; dataset_id: string; compare_dataset_id: string
     cutoff: string; last_date: string; grain: string; holdout_periods: number
-  }>('POST', `/sessions/${sessionId}/backtest`, { holdout_periods: holdoutPeriods, name })
+  }>('POST', `/sessions/${sessionId}/backtest`, { holdout_periods: holdoutPeriods, name, dataset_name: datasetName })
 
 // ── Results ───────────────────────────────────────────────────────────────────
 export const getMetrics = (id: string) =>

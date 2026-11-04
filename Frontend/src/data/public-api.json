@@ -5676,12 +5676,19 @@
          "required": false,
          "type": "string",
          "nullable": true
+        },
+        {
+         "name": "dataset_name",
+         "required": false,
+         "type": "string",
+         "nullable": true
         }
        ]
       },
       "example": {
        "holdout_periods": 1,
-       "name": "Example name"
+       "name": "Example name",
+       "dataset_name": "dataset_name"
       }
      },
      "success_status": 202,

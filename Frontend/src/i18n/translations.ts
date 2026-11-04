@@ -9667,6 +9667,7 @@ export const translations = {
     'inventory.why_covered': 'ya vienen en camino {incoming} unidades y cubren lo que hace falta, así que no hay que pedir más. Confirma con el proveedor la fecha de entrega.',
     'inventory.calc_covered_by_incoming': 'Lo que viene en camino cubre la cantidad — no hace falta pedir más.',
     'inventory.nothing_more_to_order': 'Nada más que pedir',
+    'precision.backtest_dataset_name': '{source} (hasta {cutoff})',
   },
   en: {
     // ── Auth screens (pre-login) — see the `es` block.
@@ -19180,6 +19181,7 @@ export const translations = {
     'inventory.why_covered': '{incoming} units are already on their way and cover what is needed, so there is nothing more to order. Confirm the delivery date with the supplier.',
     'inventory.calc_covered_by_incoming': 'What is on its way covers the quantity — nothing more to order.',
     'inventory.nothing_more_to_order': 'Nothing more to order',
+    'precision.backtest_dataset_name': '{source} (until {cutoff})',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -28404,6 +28406,7 @@ export const translations = {
     "inventory.why_covered": "já estão a caminho {incoming} unidades e cobrem o que falta, então não é preciso pedir mais. Confirme a data de entrega com o fornecedor.",
     "inventory.calc_covered_by_incoming": "O que está a caminho cobre a quantidade — não é preciso pedir mais.",
     "inventory.nothing_more_to_order": "Nada mais a pedir",
+    "precision.backtest_dataset_name": "{source} (até {cutoff})",
   },
 } as const
 

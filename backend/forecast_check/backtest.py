@@ -59,6 +59,8 @@ def max_holdout(grain: str) -> int:
 def launch_backtest(
     tenant_id: str, user_id: str, source: dict, holdout_periods: int,
     name: Optional[str] = None,
+    *,
+    dataset_name: Optional[str] = None,
 ) -> dict:
     """Train a back-test of ``source`` holding out its last ``holdout_periods``.
 
@@ -113,12 +115,19 @@ def launch_backtest(
             "That many periods cannot be held out of this dataset: too little history would remain."
             if cut["error"] == "holdout_too_large" else "The dataset could not be read for a back-test.",
             status_code=422, params={"holdout_periods": holdout_periods})
+    # A stored name, read in Fuentes de datos: the caller's localized template
+    # when it sent one ("{source} (hasta {cutoff})"), English otherwise. The
+    # hardcoded English showed up in a Spanish screen (demo walk, 2026-11-03).
+    held_out_name = (
+        dataset_name.replace("{source}", ds["name"]).replace("{cutoff}", str(cut["cutoff"]))[:200]
+        if dataset_name else f"{ds['name']} (until {cut['cutoff']})"
+    )
     execute(
         """INSERT INTO datasets
            (id, tenant_id, name, original_filename, file_type, file_path,
             size_bytes, uploaded_by, uploaded_at)
            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())""",
-        (new_ds_id, tenant_id, f"{ds['name']} (until {cut['cutoff']})",
+        (new_ds_id, tenant_id, held_out_name,
          f"{Path(ds.get('original_filename') or ds['name']).stem}_until_{cut['cutoff']}{suffix}",
          suffix.lstrip("."), str(dst), dst.stat().st_size, user_id))
 
