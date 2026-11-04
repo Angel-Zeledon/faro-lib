@@ -9661,6 +9661,8 @@ export const translations = {
     'salesai.see_sql': 'Ver la consulta',
     'salesai.after_use': '«Usar» la pone en el editor de abajo y la ejecuta para que veas las filas. Si está bien, guárdala e impórtala con los botones del editor; el reentrenamiento programado la vuelve a leer cada vez.',
     'errors.sales_suggest_not_sql': 'El asistente de ventas lee bases de datos SQL.',
+    'inventory.calc_step_cover_days': 'Días a cubrir: {lead} de entrega + {review} entre pedidos',
+    'inventory.calc_step_rounded_whole': 'Redondeado hacia arriba a unidades enteras',
   },
   en: {
     // ── Auth screens (pre-login) — see the `es` block.
@@ -19168,6 +19170,8 @@ export const translations = {
     'salesai.see_sql': 'See the query',
     'salesai.after_use': '"Use" puts it in the editor below and runs it so you see the rows. If it looks right, save it and import it with the editor\'s buttons; the scheduled retrain reads it again every time.',
     'errors.sales_suggest_not_sql': 'The sales assistant reads SQL databases.',
+    'inventory.calc_step_cover_days': 'Days to cover: {lead} lead time + {review} between orders',
+    'inventory.calc_step_rounded_whole': 'Rounded up to whole units',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -28386,6 +28390,8 @@ export const translations = {
     "salesai.see_sql": "Ver a consulta",
     "salesai.after_use": "\"Usar\" a coloca no editor abaixo e a executa para você ver as linhas. Se estiver certo, salve e importe com os botões do editor; o retreinamento programado a lê de novo a cada vez.",
     "errors.sales_suggest_not_sql": "O assistente de vendas lê bancos de dados SQL.",
+    "inventory.calc_step_cover_days": "Dias a cobrir: {lead} de entrega + {review} entre pedidos",
+    "inventory.calc_step_rounded_whole": "Arredondado para cima em unidades inteiras",
   },
 } as const
 

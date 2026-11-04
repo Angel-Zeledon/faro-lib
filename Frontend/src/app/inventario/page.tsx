@@ -524,20 +524,37 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
  const leadOrigin = leadSource === 'supplier_rule' && exp.lead_time_rule_scope
  ? `${t(sourceLabelKey(leadSource))} · ${t(`explain.scope_${exp.lead_time_rule_scope}`)}`
  : t(sourceLabelKey(leadSource))
+ const coverDays = exp.protection_interval_days ?? exp.lead_time_days
+ const reviewDays = exp.protection_interval_days != null && exp.lead_time_days != null
+   ? Math.round(exp.protection_interval_days - exp.lead_time_days) : 0
+ const before = exp.antes_moq ?? 0
+ const finalQty = exp.final_qty ?? 0
+ const moqBinds = moq > 1 && finalQty > Math.ceil(before - 1e-6)
+ const wholeUnitsOnly = !moqBinds && Math.round(finalQty) !== Math.round(before)
  const steps = [
  { label: t('inventory.calc_step_avg_daily_sales'), value: `${exp.daily_demand!.toFixed(1)} ${t('inventory.calc_unit_per_day')}`, op: null },
  // The days the demand is multiplied by: the lead time, plus the supplier's
  // review period when one is declared — the protection interval the backend
  // actually multiplied by, so the step reads as arithmetic that adds up.
- { label: `× ${t('inventory.calc_step_lead_days')} (${exp.protection_interval_days ?? exp.lead_time_days}d${leadOrigin ? ` · ${leadOrigin}` : ''})`, value: `= ${exp.lead_time_demand!.toFixed(0)} ${unitWord}`, op: '×' },
+ // With a review period the days are NOT the lead time: "Días de entrega
+ // (14d)" sat under a sentence saying the supplier takes 7 (demo walk,
+ // 2026-11-03). Say both parts.
+ { label: `× ${reviewDays > 0
+     ? t('inventory.calc_step_cover_days', { lead: Math.round(exp.lead_time_days!), review: reviewDays })
+     : t('inventory.calc_step_lead_days')} (${coverDays}d${leadOrigin ? ` · ${leadOrigin}` : ''})`,
+   value: `= ${exp.lead_time_demand!.toFixed(0)} ${unitWord}`, op: '×' },
  { label: `+ ${t('inventory.calc_step_safety_stock')}`, value: `+ ${exp.safety_stock!.toFixed(0)} ${unitWord}`, op: '+' },
  { label: `− ${t('inventory.calc_step_current_stock')}`, value: `− ${exp.current_stock!.toFixed(0)} ${unitWord}`, op: '−' },
  ...((exp.incoming ?? 0) > 0
   ? [{ label: `− ${t('inventory.calc_step_incoming')}`, value: `− ${exp.incoming!.toFixed(0)} ${unitWord}`, op: '−' }]
   : []),
- { label: `= ${t('inventory.calc_step_before_rounding')}`, value: `${exp.antes_moq!.toFixed(0)} ${unitWord}`, op: '=' },
- ...(moq > 1
+ { label: `= ${t('inventory.calc_step_before_rounding')}`, value: `${wholeUnitsOnly ? exp.antes_moq!.toFixed(1) : exp.antes_moq!.toFixed(0)} ${unitWord}`, op: '=' },
+ // Name the rounding that actually happened: "rounded to the supplier's
+ // minimum (50)" sat over 2557 → 2558, a ceiling the minimum never touched.
+ ...(moqBinds
  ? [{ label: `↑ ${t('inventory.calc_step_rounded_moq')} (${moq})`, value: `→ ${exp.final_qty!.toFixed(0)} ${unitWord}`, op: '↑' }]
+ : wholeUnitsOnly
+ ? [{ label: `↑ ${t('inventory.calc_step_rounded_whole')}`, value: `→ ${exp.final_qty!.toFixed(0)} ${unitWord}`, op: '↑' }]
  : []),
  ]
 
@@ -2088,13 +2105,30 @@ function ExpandedCalcRow({ item, background, sessionId, coverageUnit, onOrdered,
  onOrdered?: () => void
  onEdit?: (item: InventoryStatusItem) => void
 }) {
- const open = useOpenAfterMount()
  // The cell carries no padding of its own: padding applied at mount would jump
  // into place before the growth starts. It lives on the clipped content instead
  // so it grows with everything else.
  return (
   <tr>
    <td colSpan={13} style={{ padding: 0, borderBottom: `1px solid ${C.border}`, background }}>
+    <ExpandedCalcPanel item={item} sessionId={sessionId} coverageUnit={coverageUnit} onOrdered={onOrdered} onEdit={onEdit} />
+   </td>
+  </tr>
+ )
+}
+
+/** What an expanded product shows: why its signal, the order button, then the
+ *  maths. Shared by the full table and by "Qué pedir" — the alert list, where
+ *  the owner asked (2026-11-03) for a product in alert to open on a click. */
+function ExpandedCalcPanel({ item, sessionId, coverageUnit, onOrdered, onEdit }: {
+ item: InventoryStatusItem & LeadTimeLearningFields
+ sessionId: string
+ coverageUnit?: CoverageUnit
+ onOrdered?: () => void
+ onEdit?: (item: InventoryStatusItem) => void
+}) {
+ const open = useOpenAfterMount()
+ return (
     <div className="reveal-panel" data-open={open ? 'true' : 'false'}>
      <div>
       <div style={{ padding: '0 16px 12px 48px' }}>
@@ -2113,8 +2147,6 @@ function ExpandedCalcRow({ item, background, sessionId, coverageUnit, onOrdered,
       </div>
      </div>
     </div>
-   </td>
-  </tr>
  )
 }
 
@@ -3530,11 +3562,23 @@ export default function InventoryPage() {
  <span>{t('inventory.col_sku_product')}</span><span>{t('inventory.col_signal')}</span><span style={{ textAlign: 'right' }}>{t('inventory.col_qty_to_order')}</span><span>{t('inventory.col_provider')}</span>
  </div>
  {/* Already ordered "needs a decision first" by `orderedItems`, before paging. */}
- {pageItems.map((item, idx) => (
- <div key={item.sku} style={{ display: 'grid', gridTemplateColumns: '1fr 160px 120px 160px', gap: 16, padding: '14px 16px', alignItems: 'center', borderBottom: `1px solid ${C.border}`, background: (paged.offset + idx) % 2 === 0 ? C.surface : C.card, borderLeft: `3px solid ${item.signal === 'PEDIR_YA' || item.signal === 'PEDIR_PRONTO' ? signalColor(item.signal) : 'transparent'}` }}>
- <div>
+ {pageItems.map((item, idx) => {
+ // A product in alert opens on a click: why its signal and the order
+ // button, the same panel the full table expands (owner, 2026-11-03).
+ const isOpen = expandedSku === item.sku
+ const toggle = () => setExpandedSku(isOpen ? null : item.sku)
+ const rowBg = (paged.offset + idx) % 2 === 0 ? C.surface : C.card
+ return (
+ <Fragment key={item.sku}>
+ <div role="button" tabIndex={0} aria-expanded={isOpen} onClick={toggle}
+  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } }}
+  style={{ display: 'grid', gridTemplateColumns: '1fr 160px 120px 160px', gap: 16, padding: '14px 16px', alignItems: 'center', cursor: 'pointer', borderBottom: isOpen ? 'none' : `1px solid ${C.border}`, background: rowBg, borderLeft: `3px solid ${item.signal === 'PEDIR_YA' || item.signal === 'PEDIR_PRONTO' ? signalColor(item.signal) : 'transparent'}` }}>
+ <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+ <ChevronRight size={12} aria-hidden="true" style={{ color: C.dim, flexShrink: 0, transform: isOpen ? 'rotate(90deg)' : undefined, transition: 'transform 0.15s' }} />
+ <div style={{ minWidth: 0 }}>
  <div style={{ fontWeight: 600, fontSize: 13 }}>{item.display_name || item.sku}</div>
  {item.display_name && <div style={{ fontSize: 11, color: C.dim, fontFamily: 'monospace' }}>{item.sku}</div>}
+ </div>
  </div>
  <SignalBadge s={item.signal} />
  <div style={{ textAlign: 'right' }}>
@@ -3551,7 +3595,16 @@ export default function InventoryPage() {
  </div>
  <span style={{ fontSize: 12, color: C.muted }}>{item.supplier || '—'}</span>
  </div>
- ))}
+ {isOpen && (
+ <div style={{ background: rowBg, borderBottom: `1px solid ${C.border}`, borderLeft: `3px solid ${item.signal === 'PEDIR_YA' || item.signal === 'PEDIR_PRONTO' ? signalColor(item.signal) : 'transparent'}` }}>
+  {/* No in-place editor in this view, so no "Editar" button either. */}
+  <ExpandedCalcPanel item={item} sessionId={sessionId} coverageUnit={data?.coverage_unit}
+   onOrdered={() => { void load(sessionId) }} />
+ </div>
+ )}
+ </Fragment>
+ )
+ })}
  <Pagination page={paged.page} pageCount={paged.pageCount} offset={paged.offset} total={paged.total} rowsOnPage={pageItems.length} onPage={setPage} label="SKU" />
  </div>
 
