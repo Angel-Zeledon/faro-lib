@@ -49,7 +49,15 @@ export default function RowActions({ item, sessionId, coverageUnit, onOrdered, o
   const [ordered, setOrdered] = useState<string | null>(null)
   const qty = Math.round(item.recommended_qty ?? 0)
 
-  const reason = t(alertReasonKey(item.signal), {
+  // Nothing left to order because an order is already on its way: the
+  // generic sentence said "if you don't order today you run out… we suggest
+  // ordering 0 units" (demo walk, 2026-11-03). Say what is true instead.
+  const coveredByIncoming = qty === 0 && (item.incoming_qty ?? 0) > 0
+    && (item.signal === 'PEDIR_YA' || item.signal === 'PEDIR_PRONTO')
+  const reasonKey = coveredByIncoming
+    ? (item.signal === 'PEDIR_YA' ? 'inventory.why_covered_late' : 'inventory.why_covered')
+    : alertReasonKey(item.signal)
+  const reason = t(reasonKey, {
     coverage: fmt0(item.coverage_days),
     unit: coverageUnitShort(coverageUnit, t),
     lead: fmt0(item.lead_time_days),
@@ -84,7 +92,7 @@ export default function RowActions({ item, sessionId, coverageUnit, onOrdered, o
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 0 4px' }}>
       <div style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--text)', maxWidth: 760 }}>
         <strong>{t('inventory.why_title')}</strong> {reason}
-        {(item.incoming_qty ?? 0) > 0 && <> {t('inventory.why_incoming', { incoming: fmt0(item.incoming_qty) })}</>}
+        {(item.incoming_qty ?? 0) > 0 && !coveredByIncoming && <> {t('inventory.why_incoming', { incoming: fmt0(item.incoming_qty) })}</>}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {canOrder && qty > 0 && (ordered ? (

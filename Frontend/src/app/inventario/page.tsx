@@ -163,6 +163,10 @@ function notYetLabel(
 ): string {
   const ordering = item.signal === 'PEDIR_YA' || item.signal === 'PEDIR_PRONTO'
   if (!ordering) return t('inventory.dont_order')
+  // Zero because an order is already on its way, not because the stock is
+  // still above its reorder point: "Aún no · al bajar a 2923" sat on a row
+  // holding 366 (demo walk, 2026-11-03).
+  if ((item.incoming_qty ?? 0) > 0) return t('inventory.nothing_more_to_order')
   return item.reorder_point != null
     ? t('inventory.not_yet_at', { qty: Math.round(item.reorder_point) })
     : t('inventory.not_yet')
@@ -509,9 +513,11 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
  const { t } = useLanguage()
 
  if (exp.suficiente) {
+ // "Stock suficiente" under a red row read as a contradiction when what
+ // makes the quantity zero is an order already on its way.
  return (
  <div style={{ fontSize: 11, color: 'var(--dim)', padding: '4px 0' }}>
- {t('inventory.calc_enough_stock')}
+ {(exp.incoming ?? 0) > 0 ? t('inventory.calc_covered_by_incoming') : t('inventory.calc_enough_stock')}
  </div>
  )
  }
