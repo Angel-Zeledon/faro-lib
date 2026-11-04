@@ -1052,6 +1052,20 @@ export const parseConnectionString = (connection_string: string) =>
 export const replaceFileSource = (id: string, fd: FormData) =>
   request<DataSource>('POST', `/data-sources/${id}/file`, fd)
 
+/** One way the sales assistant found to read this database's sales. */
+export interface SalesProposal {
+  kind: 'table' | 'invoice_lines' | 'ledger'
+  sql: string
+  score: number
+  /** role:column pairs it read (date:fecha, sku:codigo, qty:unidades, store:...). */
+  reasons: string[]
+  tables: string[]
+}
+/** Where this database keeps its sales, and the query that imports them. Reads only. */
+export const suggestSalesQueries = (id: string) =>
+  request<{ proposals: SalesProposal[]; tables_read: number; tables_total: number }>(
+    'GET', `/data-sources/${id}/sales-suggest`)
+
 /** What adding rows did: new date+product rows added, existing ones updated. */
 export interface SalesAppendStats {
   previous_rows: number; incoming_rows: number; added: number; replaced: number

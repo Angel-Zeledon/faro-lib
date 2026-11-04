@@ -36,6 +36,7 @@ import { getUser } from '@/lib/auth'
 import SqlConnectionForm from '@/components/datasources/SqlConnectionForm'
 import ConnectionTestResult from '@/components/datasources/ConnectionTestResult'
 import SchemaBrowser from '@/components/datasources/SchemaBrowser'
+import SalesAssistant from '@/components/datasources/SalesAssistant'
 
 /** Phone: rows of a result set as cards, `PAGE` at a time. A spreadsheet of
  *  arbitrary width cannot be read at 360px; one record per card can. */
@@ -519,6 +520,7 @@ function SqlEditorPanel({ source, onSaved, onDatasetCreated }: {
      shared border — instead of a floating label, a floating button row and a
      boxed textarea. That frame is what makes it read as a query pane rather
      than as a form field that happens to be monospace. */}
+ <SalesAssistant sourceId={source.id} onUse={statement => { setSql(statement); void runPage(statement, 0) }} />
  <div style={{ border: `1px solid ${C.border2}`, borderRadius: 10, overflow: 'hidden',
  background: C.inset }}>
  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',

@@ -1057,6 +1057,44 @@ def get_schema(tenant_id: str, source_id: str, *, refresh: bool = False) -> dict
     return {**data, "cached_at": cached_at}
 
 
+def suggest_sales_queries(tenant_id: str, source_id: str) -> dict:
+    """The sales assistant (backend/datasources/sales_suggest.py) over this
+    connection: read the tables, the columns of the likely ones and the
+    movement types of a ledger. Reads only; nothing is saved."""
+    from backend.datasources import sales_suggest as ss
+    from backend.datasources.catalog import qualified, quote_ident
+
+    src = _connected_sql_source(tenant_id, source_id)
+    engine = (src.get("sql_config") or {}).get("engine", "postgresql")
+    if engine == "mongodb":
+        raise AppError("sales_suggest_not_sql",
+                       "The sales assistant reads SQL databases.", status_code=_REJECTED)
+    tables = (get_schema(tenant_id, source_id).get("tables") or [])
+    enriched, type_values = [], {}
+    for t in ss.candidate_tables(tables):
+        try:
+            cols = get_table_columns(tenant_id, source_id, t.get("schema") or "", t["name"]).get("columns") or []
+        except AppError:
+            continue
+        item = {"schema": t.get("schema"), "name": t["name"], "columns": cols}
+        enriched.append(item)
+        tcol = ss.needs_type_values(cols)
+        if tcol:
+            sql = (f"SELECT DISTINCT {quote_ident(engine, tcol)} AS v FROM "
+                   f"{qualified(engine, t.get('schema'), t['name'])}")
+            try:
+                res = execute_sql_query(tenant_id, source_id, sql, limit=30)
+                type_values[f"{t.get('schema') or ''}.{t['name']}"] = [
+                    r.get("v") for r in res.get("rows") or [] if r.get("v") is not None]
+            except AppError:
+                pass
+    # No automatic sample: a proposal sums every sale per day, and over a few
+    # million rows that took minutes. The screen asks for one on a click
+    # (`execute-query`, the editor's own call, with its statement timeout).
+    proposals = ss.propose(enriched, engine, type_values=type_values)[:8]
+    return {"proposals": proposals, "tables_read": len(enriched), "tables_total": len(tables)}
+
+
 def get_table_columns(tenant_id: str, source_id: str, schema: str, table: str, *,
                       refresh: bool = False) -> dict:
     from backend.datasources import catalog

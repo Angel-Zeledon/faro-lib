@@ -248,6 +248,23 @@ async def replace_file(
         raise _service_error(e)
 
 
+# ── Sales assistant ────────────────────────────────────────────────────────────
+
+@router.get("/{source_id}/sales-suggest")
+def sales_suggest(
+    source_id: str,
+    user: CurrentUser = Depends(require_analyst_or_above),
+):
+    """Where this database keeps its sales, and the query that imports them
+    (date, product, units per day), ranked, each with the columns it read and
+    why. The first proposal comes with a few real rows. Reads only."""
+    _ds_or_404(user.tenant_id, source_id)
+    try:
+        return ok(svc.suggest_sales_queries(user.tenant_id, source_id))
+    except ValueError as e:
+        raise _service_error(e)
+
+
 # ── Add rows to a file ─────────────────────────────────────────────────────────
 
 @router.post("/{source_id}/append")

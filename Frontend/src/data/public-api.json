@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 299,
+  "total": 300,
   "read": 173,
-  "write": 126
+  "write": 127
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -4520,6 +4520,49 @@
        "sql": "SELECT sku, date, quantity FROM sales"
       }
      },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-data-sources-source_id-sales-suggest",
+     "method": "GET",
+     "path": "/data-sources/{source_id}/sales-suggest",
+     "tag": "data-sources",
+     "scope": "write",
+     "summary": "Sales Suggest",
+     "description": "Where this database keeps its sales, and the query that imports them (date, product, units per day), ranked, each with the columns it read and why. The first proposal comes with a few real rows. Reads only.",
+     "parameters": [
+      {
+       "name": "source_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": null,
      "success_status": 200,
      "response_content_types": [
       "application/json"
