@@ -175,9 +175,13 @@ export default function TopBar() {
   // Coarser family siblings are created with the machine-appended English
   // suffix " · <granularity>" (family_service). Drop it from the display name
   // when the localized chip is already saying the same thing.
-  const suffix = grain ? ` · ${grain}` : ''
-  const sessionLabel = activeSession && grainLabel && suffix && activeSession.name.endsWith(suffix)
-    ? activeSession.name.slice(0, -suffix.length)
+  // Newer runs carry the label in the language they were created in, older
+  // ones the English identifier; either is dropped.
+  const suffixes = grain ? [` · ${grain}`, ` · ${grainLabel}`] : []
+  const matched = activeSession && grainLabel
+    ? suffixes.find(sfx => activeSession.name.endsWith(sfx)) : undefined
+  const sessionLabel = activeSession && matched
+    ? activeSession.name.slice(0, -matched.length)
     : activeSession?.name ?? ''
 
   // Narrow screens: the desktop bar measured 409–461px on a 360px phone, so

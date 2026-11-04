@@ -185,6 +185,7 @@ def launch_training_family(
     user_horizon_days: int | None = None,
     user_granularity: str = "auto",
     extend_for_buying_need: bool = True,
+    granularity_labels: dict[str, str] | None = None,
 ) -> dict:
     """Fan a ready-to-train base session out into its granularity family and
     enqueue every member. The base session must already be validated and in a
@@ -297,7 +298,9 @@ def launch_training_family(
     # Coarser siblings: clone configs, override granularity + horizon, enqueue.
     for spec in specs[1:]:
         sib = session_svc.create_session(
-            tenant_id, user_id, f"{base_session['name']} · {spec['granularity']}")
+            tenant_id, user_id,
+            f"{base_session['name']} · "
+            f"{(granularity_labels or {}).get(spec['granularity']) or spec['granularity']}")
         sib_id = sib["id"]
         if dataset_id:
             session_svc.attach_dataset(tenant_id, sib_id, dataset_id)

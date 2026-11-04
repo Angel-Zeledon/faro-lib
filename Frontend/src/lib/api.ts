@@ -745,6 +745,8 @@ export interface TrainingFamily {
 export interface TrainLaunchOptions {
   user_horizon_days?: number
   user_granularity?: 'auto' | 'daily' | 'weekly' | 'monthly'
+  /** The user's words for each granularity, used to name the sibling runs. */
+  granularity_labels?: Partial<Record<'daily' | 'weekly' | 'monthly', string>>
 }
 
 export const startTraining = (id: string, opts?: TrainLaunchOptions) =>

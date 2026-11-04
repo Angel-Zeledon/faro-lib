@@ -2,7 +2,7 @@ import logging
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.config import settings
@@ -23,6 +23,19 @@ class TrainRequest(BaseModel):
     persisted into the base session's forecast_cfg for auditability."""
     user_horizon_days: Optional[int] = Field(default=None, ge=1, le=365)
     user_granularity: Literal["auto", "daily", "weekly", "monthly"] = "auto"
+    # How the user's language says each granularity. Used only to name the
+    # coarser sibling runs ("<name> · <label>"); the backend holds no Spanish,
+    # so the client supplies the words. A missing label falls back to the
+    # English identifier.
+    granularity_labels: Optional[dict[Literal["daily", "weekly", "monthly"], str]] = None
+
+    @field_validator("granularity_labels")
+    @classmethod
+    def _clean_labels(cls, v):
+        if not v:
+            return None
+        cleaned = {k: " ".join(str(x).split())[:30] for k, x in v.items()}
+        return {k: x for k, x in cleaned.items() if x} or None
 
 
 @router.post("/sessions/{session_id}/train", status_code=202)
@@ -77,6 +90,7 @@ def start_training(
         user.tenant_id, session_id, user.user_id,
         user_horizon_days=body.user_horizon_days if body else None,
         user_granularity=body.user_granularity if body else "auto",
+        granularity_labels=body.granularity_labels if body else None,
     )
     return ok({"job_id": family["base_job_id"], "status": "QUEUED", "family": family})
 

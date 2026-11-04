@@ -365,3 +365,50 @@ class TestTrainEndpointCustomHorizon:
         assert ok.status_code == 202, ok.text
         fcfg = session_store.get_field(tid, sid, "forecast_cfg")
         assert fcfg["horizon"] == 12 and fcfg["user_horizon_days"] == 84
+
+
+class TestSiblingNames:
+    """The coarser siblings are named "<base> · <label>"; the label is the
+    user's language (sent by the client), the English identifier otherwise."""
+
+    @staticmethod
+    def _names(tid, sid):
+        rows = query(
+            "SELECT granularity, name FROM sessions WHERE tenant_id=%s AND family_id=%s",
+            (tid, sid))
+        return {r["granularity"]: r["name"] for r in rows}
+
+    def test_without_labels_the_suffix_is_the_english_identifier(
+            self, client, test_tenant, registered_user):
+        tid, uid = test_tenant["id"], registered_user["user"]["id"]
+        sid = _make_ready_session(tid, uid, _daily_dates(900))
+        fam.launch_training_family(tid, sid, uid)
+        names = self._names(tid, sid)
+        assert names["weekly"] == "Base · weekly"
+        assert names["monthly"] == "Base · monthly"
+
+    def test_endpoint_labels_name_the_siblings(self, client, test_tenant,
+                                               analyst_user, analyst_headers):
+        tid, uid = test_tenant["id"], analyst_user["user"]["id"]
+        sid = _make_ready_session(tid, uid, _daily_dates(900))
+        r = client.post(
+            f"/api/v1/sessions/{sid}/train",
+            json={"granularity_labels": {"weekly": "Semana", "monthly": "  Mes  "}},
+            headers=analyst_headers)
+        assert r.status_code == 202, r.text
+        names = self._names(tid, sid)
+        assert names["weekly"] == "Base · Semana"
+        assert names["monthly"] == "Base · Mes"
+        assert names["daily"] == "Base"
+
+    def test_unknown_granularity_label_key_is_rejected(self, client, test_tenant,
+                                                       analyst_user, analyst_headers):
+        tid, uid = test_tenant["id"], analyst_user["user"]["id"]
+        sid = _make_ready_session(tid, uid, _daily_dates(900))
+        r = client.post(
+            f"/api/v1/sessions/{sid}/train",
+            json={"granularity_labels": {"hourly": "Hora"}},
+            headers=analyst_headers)
+        assert r.status_code == 422
+        row = query("SELECT status FROM sessions WHERE id=%s", (sid,))[0]
+        assert row["status"] == "MODELS_CONFIGURED"

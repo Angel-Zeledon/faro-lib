@@ -18323,6 +18323,15 @@
           "monthly"
          ],
          "default": "auto"
+        },
+        {
+         "name": "granularity_labels",
+         "required": false,
+         "type": "object",
+         "values": {
+          "type": "string"
+         },
+         "nullable": true
         }
        ],
        "description": "Optional launch preferences from the Quick Start wizard. Both are persisted into the base session's forecast_cfg for auditability.",
@@ -18330,7 +18339,10 @@
       },
       "example": {
        "user_horizon_days": 1,
-       "user_granularity": "auto"
+       "user_granularity": "auto",
+       "granularity_labels": {
+        "key": "granularity_labels"
+       }
       }
      },
      "success_status": 202,

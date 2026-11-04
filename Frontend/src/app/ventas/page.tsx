@@ -6,13 +6,14 @@ import {
  chooseColumnsCanonical, setFeatures, setModels, setValidationConfig,
  setBusinessConfig, startTraining, getJob,
  startDemoQuickstart, listDatasets, getSessionSummaries, getColumnsConfig,
- getDataGate, setRemediations, getActiveTraining, getTenantTimezone,
+ patchSession, getDataGate, setRemediations, getActiveTraining, getTenantTimezone,
  previewGuidedReading, applyGuidedReading, getHorizonNeed,
 } from '@/lib/api'
 import type { TrainingFamily } from '@/lib/api'
 import {
   DEFAULT_HOLDING_COST_PCT, DEFAULT_LEAD_TIME_DAYS, DEFAULT_SERVICE_LEVEL,
 } from '@/lib/inventoryDefaults'
+import { defaultRunName, granularityLabels } from '@/lib/runName'
 import { validateSalesCsv } from '@/lib/csvCheck'
 import type { CsvIssueGroup } from '@/lib/csvCheck'
 import UploadGuide from '@/components/upload/UploadGuide'
@@ -773,7 +774,7 @@ function PlanSettings({ name, onName, horizonDays, onHorizonDays, granularity, o
 function QuickStartPageContent() {
  const router = useRouter()
  const searchParams = useSearchParams()
- const { t } = useLanguage()
+ const { t, lang } = useLanguage()
  // Phone: no second gutter inside the shell's, a 16px card, the mapping as
  // stacked label/select pairs, and the confirm pinned above the tab bar.
  const narrow = useIsNarrow()
@@ -1166,12 +1167,18 @@ function QuickStartPageContent() {
  // True once training was handed off: the training screen owns `busy` then.
  let handedOff = false
  try {
- const session = await createSession(sessionName.trim() || undefined)
+ // A name the person typed always wins; otherwise a readable default
+ // ("Ventas al 2 nov 2026"), refined below with the data's last date.
+ const session = await createSession(sessionName.trim() || defaultRunName(t, lang))
  setSessionId(session.session_id)
 
  await attachDataset(session.session_id, dsId)
 
  let insp = await inspectSession(session.session_id)
+ if (!sessionName.trim() && insp.profile?.stats?.date_max) {
+ try { await patchSession(session.session_id, { name: defaultRunName(t, lang, insp.profile.stats.date_max) }) }
+ catch { /* the run keeps the dated-today default */ }
+ }
 
  // Guided upload: the guide has already read the file. A file that needs only
  // lossless fixes is fixed here and the wizard goes on; one with a real
@@ -1553,6 +1560,7 @@ function QuickStartPageContent() {
  const res = await startTraining(sessionId, {
  user_horizon_days: horizonDays,
  user_granularity: granularity,
+ granularity_labels: granularityLabels(t),
  })
  trainLaunchedRef.current = true
 
