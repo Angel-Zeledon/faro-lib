@@ -740,6 +740,8 @@ export interface SchemaTable {
   kind:         'table' | 'view'
   row_estimate: number | null
   select_sql:   string | null
+  /** A hosted platform's or the engine's own schema (auth, storage...). */
+  platform?:    boolean
 }
 
 export interface SchemaTables {

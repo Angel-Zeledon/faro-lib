@@ -40,6 +40,7 @@ export default function SchemaBrowser({ sourceId, onInsert, compact }: {
   const [err, setErr] = useState<string | null>(null)
   const [filter, setFilter] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const [showPlatform, setShowPlatform] = useState(false)
   const [columns, setColumns] = useState<Record<string, SchemaColumns | 'loading' | { error: string }>>({})
 
   const load = useCallback(async (refresh = false) => {
@@ -73,10 +74,77 @@ export default function SchemaBrowser({ sourceId, onInsert, compact }: {
     return q ? all.filter(tb => `${tb.schema ?? ''}.${tb.name}`.toLowerCase().includes(q)) : all
   }, [data, filter])
 
+  // A hosted platform's own schemas (auth, storage...) sit in a collapsed group
+  // after the company's tables. Searching opens it, so a match is never hidden.
+  const companyTables  = useMemo(() => shown.filter(tb => !tb.platform), [shown])
+  const platformTables = useMemo(() => shown.filter(tb => tb.platform), [shown])
+  const platformOpen   = showPlatform || filter.trim() !== ''
+
   const fmtN = (n: number) => n.toLocaleString(localeFor(lang))
   const readAt = data?.cached_at
     ? new Date(data.cached_at).toLocaleTimeString(localeFor(lang), { hour: '2-digit', minute: '2-digit' })
     : ''
+
+  const renderRow = (tb: SchemaTable) => {
+        const k = keyOf(tb)
+        const isOpen = open === k
+        const cols = columns[k]
+        return (
+          <li key={k}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px 0 4px' }}>
+              <button type="button" onClick={() => toggle(tb)} aria-expanded={isOpen}
+                style={{ display: 'flex', alignItems: 'center', gap: 5, flex: 1, minWidth: 0, background: 'transparent',
+                  border: 'none', color: C.text, cursor: 'pointer', padding: '5px 4px', textAlign: 'left',
+                  minHeight: compact ? 44 : 28 }}>
+                {isOpen ? <ChevronDown size={12} aria-hidden="true" style={{ color: C.muted, flexShrink: 0 }} />
+                  : <ChevronRight size={12} aria-hidden="true" style={{ color: C.muted, flexShrink: 0 }} />}
+                {tb.kind === 'view'
+                  ? <Eye size={12} aria-label={t('data.schema.view')} style={{ color: C.muted, flexShrink: 0 }} />
+                  : <Table2 size={12} aria-hidden="true" style={{ color: C.muted, flexShrink: 0 }} />}
+                <span style={{ fontFamily: MONO, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {tb.schema ? <span style={{ color: C.muted }}>{tb.schema}.</span> : null}{tb.name}
+                </span>
+                {tb.row_estimate != null && (
+                  <span style={{ marginLeft: 'auto', color: C.muted, fontSize: 10.5, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                    {t('data.schema.rows_estimate', { n: fmtN(tb.row_estimate) })}
+                  </span>
+                )}
+              </button>
+              <button type="button" disabled={!tb.select_sql}
+                onClick={() => tb.select_sql && onInsert(tb.select_sql)}
+                aria-label={`${t('data.schema.insert_select')}: ${tb.name}`}
+                title={tb.select_sql ? t('data.schema.insert_select') : t('data.schema.no_preview')}
+                style={{ background: 'transparent', border: 'none', color: tb.select_sql ? C.green : C.muted,
+                  cursor: tb.select_sql ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center',
+                  justifyContent: 'center', minWidth: compact ? 44 : 28, minHeight: compact ? 44 : 28, opacity: tb.select_sql ? 1 : 0.5 }}>
+                <CornerDownLeft size={13} aria-hidden="true" />
+              </button>
+            </div>
+            {isOpen && (
+              <div style={{ padding: '2px 10px 8px 30px' }}>
+                {cols === 'loading' || cols === undefined ? (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 11.5 }}>
+                    <Spinner size={10} /> {t('data.schema.columns_loading')}
+                  </span>
+                ) : 'error' in cols ? (
+                  <span role="alert" style={{ color: C.red, fontSize: 11.5 }}>{cols.error}</span>
+                ) : (
+                  <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                    {cols.columns.map(col => (
+                      <li key={col.name} style={{ display: 'flex', gap: 8, fontSize: 11, lineHeight: 1.7, minWidth: 0 }}>
+                        <span style={{ fontFamily: MONO, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{col.name}</span>
+                        <span style={{ fontFamily: MONO, color: C.muted, marginLeft: 'auto', flexShrink: 0 }}>
+                          {col.type}{col.nullable ? '' : ' · NOT NULL'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </li>
+        )
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: compact ? 'auto' : '100%',
@@ -118,68 +186,29 @@ export default function SchemaBrowser({ sourceId, onInsert, compact }: {
         ) : shown.length === 0 ? (
           <p style={{ padding: 14, color: C.muted, fontSize: 12, margin: 0 }}>{t('data.schema.no_match')}</p>
         ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: '4px 0' }}>
-            {shown.map(tb => {
-              const k = keyOf(tb)
-              const isOpen = open === k
-              const cols = columns[k]
-              return (
-                <li key={k}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px 0 4px' }}>
-                    <button type="button" onClick={() => toggle(tb)} aria-expanded={isOpen}
-                      style={{ display: 'flex', alignItems: 'center', gap: 5, flex: 1, minWidth: 0, background: 'transparent',
-                        border: 'none', color: C.text, cursor: 'pointer', padding: '5px 4px', textAlign: 'left',
-                        minHeight: compact ? 44 : 28 }}>
-                      {isOpen ? <ChevronDown size={12} aria-hidden="true" style={{ color: C.muted, flexShrink: 0 }} />
-                        : <ChevronRight size={12} aria-hidden="true" style={{ color: C.muted, flexShrink: 0 }} />}
-                      {tb.kind === 'view'
-                        ? <Eye size={12} aria-label={t('data.schema.view')} style={{ color: C.muted, flexShrink: 0 }} />
-                        : <Table2 size={12} aria-hidden="true" style={{ color: C.muted, flexShrink: 0 }} />}
-                      <span style={{ fontFamily: MONO, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {tb.schema ? <span style={{ color: C.muted }}>{tb.schema}.</span> : null}{tb.name}
-                      </span>
-                      {tb.row_estimate != null && (
-                        <span style={{ marginLeft: 'auto', color: C.muted, fontSize: 10.5, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                          {t('data.schema.rows_estimate', { n: fmtN(tb.row_estimate) })}
-                        </span>
-                      )}
-                    </button>
-                    <button type="button" disabled={!tb.select_sql}
-                      onClick={() => tb.select_sql && onInsert(tb.select_sql)}
-                      aria-label={`${t('data.schema.insert_select')}: ${tb.name}`}
-                      title={tb.select_sql ? t('data.schema.insert_select') : t('data.schema.no_preview')}
-                      style={{ background: 'transparent', border: 'none', color: tb.select_sql ? C.green : C.muted,
-                        cursor: tb.select_sql ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center',
-                        justifyContent: 'center', minWidth: compact ? 44 : 28, minHeight: compact ? 44 : 28, opacity: tb.select_sql ? 1 : 0.5 }}>
-                      <CornerDownLeft size={13} aria-hidden="true" />
-                    </button>
-                  </div>
-                  {isOpen && (
-                    <div style={{ padding: '2px 10px 8px 30px' }}>
-                      {cols === 'loading' || cols === undefined ? (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 11.5 }}>
-                          <Spinner size={10} /> {t('data.schema.columns_loading')}
-                        </span>
-                      ) : 'error' in cols ? (
-                        <span role="alert" style={{ color: C.red, fontSize: 11.5 }}>{cols.error}</span>
-                      ) : (
-                        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                          {cols.columns.map(col => (
-                            <li key={col.name} style={{ display: 'flex', gap: 8, fontSize: 11, lineHeight: 1.7, minWidth: 0 }}>
-                              <span style={{ fontFamily: MONO, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{col.name}</span>
-                              <span style={{ fontFamily: MONO, color: C.muted, marginLeft: 'auto', flexShrink: 0 }}>
-                                {col.type}{col.nullable ? '' : ' · NOT NULL'}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+          <>
+            <ul style={{ listStyle: 'none', margin: 0, padding: '4px 0' }}>
+              {companyTables.map(renderRow)}
+            </ul>
+            {platformTables.length > 0 && (
+              <div style={{ borderTop: companyTables.length > 0 ? `1px solid ${C.border}` : undefined }}>
+                <button type="button" onClick={() => setShowPlatform(v => !v)} aria-expanded={platformOpen}
+                  title={t('data.schema.platform_hint')}
+                  style={{ display: 'flex', alignItems: 'center', gap: 5, width: '100%', background: 'transparent',
+                    border: 'none', color: C.muted, cursor: 'pointer', padding: '8px 10px', textAlign: 'left',
+                    fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
+                    minHeight: compact ? 44 : 30 }}>
+                  {platformOpen ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}
+                  {t('data.schema.platform_group', { n: fmtN(platformTables.length) })}
+                </button>
+                {platformOpen && (
+                  <ul style={{ listStyle: 'none', margin: 0, padding: '0 0 4px' }}>
+                    {platformTables.map(renderRow)}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
         )}
         {data?.truncated && (
           <p style={{ padding: '6px 12px 10px', color: C.muted, fontSize: 11, margin: 0 }}>

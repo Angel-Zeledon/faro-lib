@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from backend.datasources.catalog import qualified, quote_ident
+from backend.datasources.catalog import PLATFORM_SCHEMAS, qualified, quote_ident
 from backend.inventory_sync.suggest import tokens
 
 # What each column role is called, in Spanish, English and the usual ERP names.
@@ -58,12 +58,7 @@ _SALE_TYPES = ("venta", "ventas", "sale", "sales", "salida", "salidas", "issue",
 # Schemas a database platform or engine keeps for itself (Supabase's auth and
 # storage, MySQL's and SQL Server's catalogues): never a company's sales, and
 # reading them used six of the fifteen looks on the owner's Supabase.
-_PLATFORM_SCHEMAS = frozenset({
-    "auth", "storage", "realtime", "_realtime", "vault", "extensions", "graphql", "graphql_public",
-    "pgsodium", "pgsodium_masks", "supabase_functions", "supabase_migrations", "net", "cron",
-    "pgbouncer", "_analytics", "pg_catalog", "information_schema", "pg_toast",
-    "mysql", "performance_schema", "sys",
-})
+_PLATFORM_SCHEMAS = PLATFORM_SCHEMAS  # one definition, shared with the schema browser
 _DATE_TYPES = ("date", "time", "timestamp")
 _NUMERIC_TYPES = ("int", "num", "dec", "float", "double", "real", "money", "number")
 

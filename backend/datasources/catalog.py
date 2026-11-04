@@ -73,6 +73,27 @@ def select_preview_sql(engine: str, schema: Optional[str], table: str, limit: in
 
 # ── Schema browser ────────────────────────────────────────────────────────────
 
+# Schemas a hosted platform (Supabase auth/storage/realtime...) or the engine
+# itself owns: never a company's own tables. The browser lists them AFTER the
+# company's tables (they stay reachable, someone may need them), and the sales
+# assistant skips them. One definition, lower case.
+PLATFORM_SCHEMAS = frozenset({
+    "auth", "storage", "realtime", "_realtime", "vault", "extensions", "graphql", "graphql_public",
+    "pgsodium", "pgsodium_masks", "supabase_functions", "supabase_migrations", "net", "cron",
+    "pgbouncer", "_analytics", "pg_catalog", "information_schema", "pg_toast",
+    "mysql", "performance_schema", "sys",
+})
+
+# The same set as a SQL literal list (constants, never user input), so the
+# engine sorts platform schemas last BEFORE the row cap is applied: a database
+# with more tables than the cap must truncate the platform's, not the company's.
+_PLATFORM_SQL_LIST = ", ".join("'" + n + "'" for n in sorted(PLATFORM_SCHEMAS))
+
+
+def is_platform_schema(schema: Optional[str]) -> bool:
+    return (schema or "").lower() in PLATFORM_SCHEMAS
+
+
 _TABLES_SQL = {
     "postgresql": """
         SELECT n.nspname AS table_schema, c.relname AS table_name,
@@ -87,7 +108,7 @@ _TABLES_SQL = {
            AND n.nspname NOT LIKE 'pg\\_temp%' ESCAPE '\\'
            AND has_schema_privilege(n.oid, 'USAGE')
            AND has_table_privilege(c.oid, 'SELECT')
-         ORDER BY 1, 2
+         ORDER BY (lower(n.nspname) IN (__PLATFORM__)), 1, 2
          LIMIT :cap""",
     "mysql": """
         SELECT TABLE_SCHEMA AS table_schema, TABLE_NAME AS table_name,
@@ -105,7 +126,7 @@ _TABLES_SQL = {
           FROM sys.objects o
           JOIN sys.schemas s ON s.schema_id = o.schema_id
          WHERE o.type IN ('U', 'V') AND o.is_ms_shipped = 0
-         ORDER BY s.name, o.name""",
+         ORDER BY CASE WHEN LOWER(s.name) IN (__PLATFORM__) THEN 1 ELSE 0 END, s.name, o.name""",
     "oracle": """
         SELECT table_schema, table_name, kind, row_estimate FROM (
             SELECT owner AS table_schema, table_name, 'table' AS kind, num_rows AS row_estimate
@@ -117,6 +138,8 @@ _TABLES_SQL = {
              WHERE owner IN (SELECT username FROM all_users WHERE oracle_maintained = 'N')
         ) ORDER BY 1, 2 FETCH FIRST :cap ROWS ONLY""",
 }
+
+_TABLES_SQL = {k: v.replace("__PLATFORM__", _PLATFORM_SQL_LIST) for k, v in _TABLES_SQL.items()}
 
 _COLUMNS_SQL = {
     "postgresql": """
@@ -171,7 +194,11 @@ def list_tables(conn, engine: str, cap: int = MAX_TABLES) -> dict:
             "schema": schema, "name": name, "kind": kind,
             "row_estimate": _int_or_none(estimate),
             "select_sql": select_preview_sql(engine, schema, name),
+            "platform": is_platform_schema(schema),
         })
+    # The company's tables first, the platform's after (stable: the engine's
+    # own order is kept inside each group).
+    items.sort(key=lambda it: it["platform"])
     return {"tables": items, "truncated": truncated, "cap": cap}
 
 
