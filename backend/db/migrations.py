@@ -981,6 +981,10 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
     # {date_column: {first_date, last_date, size}}: a dataset file never changes
     # in place, so its range is read once (2026-11-03: re-reading every file on
     # every visit ran out of time before reaching the training file).
+    # A run's forecasts, zlib-compressed JSON. Saved as JSONB they made the
+    # database parse hundreds of MB and the kernel killed it (2026-11-03).
+    ("add_session_results_forecasts_z",
+     "ALTER TABLE session_results ADD COLUMN IF NOT EXISTS forecasts_z BYTEA"),
     ("add_datasets_date_ranges",
      "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS date_ranges JSONB"),
 

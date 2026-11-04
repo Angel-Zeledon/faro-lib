@@ -5,7 +5,7 @@ Replaces 8+ per-session JSON files with JSONB columns in two tables.
 
 from typing import Any, Optional
 
-from backend.db.connection import query, query_one, execute, _json
+from backend.db.connection import query, query_one, execute, _json, _sanitize
 
 _CONFIG_FIELDS = frozenset({
     "dataset_ref",
@@ -93,12 +93,25 @@ def set_training_result(tenant_id: str, session_id: str, value: dict) -> None:
     )
 
 
+def decode_forecasts(row: Optional[dict]) -> Optional[dict]:
+    """The forecasts of a session_results row: the compressed copy when there
+    is one (every run saved since 2026-11-03), else the JSONB of older runs."""
+    if not row:
+        return None
+    blob = row.get("forecasts_z")
+    if blob is not None:
+        import json
+        import zlib
+        return json.loads(zlib.decompress(bytes(blob)).decode("utf-8"))
+    return row.get("forecasts")
+
+
 def get_forecasts(tenant_id: str, session_id: str) -> Optional[dict]:
     row = query_one(
-        "SELECT forecasts FROM session_results WHERE session_id = %s AND tenant_id = %s",
+        "SELECT forecasts, forecasts_z FROM session_results WHERE session_id = %s AND tenant_id = %s",
         (session_id, tenant_id),
     )
-    return row["forecasts"] if row else None
+    return decode_forecasts(row)
 
 
 def _execute_on_own_connection(sql: str, params: tuple) -> None:
@@ -122,12 +135,27 @@ def _execute_on_own_connection(sql: str, params: tuple) -> None:
 
 
 def set_forecasts(tenant_id: str, session_id: str, value: dict) -> None:
+    """Store a run's forecasts COMPRESSED (`forecasts_z`), with only the
+    product list in the JSONB column (what SQL readers such as Consenso use).
+
+    Parsed as JSONB, the series of a 1,000-product daily run (each model
+    carries the full history) needed more than the database's 3 GB, and the
+    kernel killed it on every save (production, 2026-11-03). As compressed
+    bytes the database only stores them: memory is the size of the blob,
+    roughly a tenth of the text."""
+    import json
+    import zlib
+    import psycopg2
+    text = json.dumps(_sanitize(value), separators=(",", ":"), default=str)
+    blob = zlib.compress(text.encode("utf-8"), 6)
+    skeleton = {str(k): {} for k in value}
     _execute_on_own_connection(
-        """INSERT INTO session_results (session_id, tenant_id, forecasts, updated_at)
-           VALUES (%s, %s, %s, NOW())
+        """INSERT INTO session_results (session_id, tenant_id, forecasts, forecasts_z, updated_at)
+           VALUES (%s, %s, %s, %s, NOW())
            ON CONFLICT (session_id) DO UPDATE
-           SET forecasts = EXCLUDED.forecasts, updated_at = NOW()""",
-        (session_id, tenant_id, _json(value)),
+           SET forecasts = EXCLUDED.forecasts, forecasts_z = EXCLUDED.forecasts_z,
+               updated_at = NOW()""",
+        (session_id, tenant_id, _json(skeleton), psycopg2.Binary(blob)),
     )
 
 

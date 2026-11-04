@@ -254,6 +254,11 @@ def build_export_zip(tenant_id: str) -> bytes:
 
         for stem, table, cols in _EXPORT_SPECS:
             rows = query(f"SELECT {cols} FROM {table} WHERE tenant_id = %s", (tenant_id,))
+            if table == "session_results":
+                # The compressed forecasts leave as readable JSON, never as bytes.
+                from backend.db.session_store import decode_forecasts
+                rows = [{**{k: v for k, v in r.items() if k != "forecasts_z"},
+                         "forecasts": decode_forecasts(r)} for r in rows]
             zf.writestr(f"{stem}.json", _dump(rows))
             manifest["tables"][stem] = len(rows)
 

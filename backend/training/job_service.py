@@ -55,14 +55,31 @@ def mark_completed(tenant_id: str, job_id: str) -> dict:
     return get_job(tenant_id, job_id)
 
 
-def mark_failed(tenant_id: str, job_id: str, error: str) -> dict:
+MARK_FAILED_ATTEMPTS = 5
+
+
+def mark_failed(tenant_id: str, job_id: str, error: str, *, wait_s: float = 4.0) -> dict:
+    """Record the failure, retrying while the database comes back.
+
+    A job usually fails BECAUSE the database went away (killed for memory,
+    2026-11-03). Recording that on the first try failed the same way, and the
+    job stayed RUNNING at 92% forever: no error for the person, and a live job
+    that blocked every deploy."""
+    import time as _time
     progress = {"percent": 0, "step": "failed", "message": error[:200]}
-    execute(
-        """UPDATE jobs SET status = 'FAILED', completed_at = NOW(),
-           error = %s, progress = %s
-           WHERE id = %s AND tenant_id = %s""",
-        (error, _json(progress), job_id, tenant_id),
-    )
+    for attempt in range(MARK_FAILED_ATTEMPTS):
+        try:
+            execute(
+                """UPDATE jobs SET status = 'FAILED', completed_at = NOW(),
+                   error = %s, progress = %s
+                   WHERE id = %s AND tenant_id = %s""",
+                (error, _json(progress), job_id, tenant_id),
+            )
+            break
+        except Exception:  # noqa: BLE001 - retried, then raised
+            if attempt == MARK_FAILED_ATTEMPTS - 1:
+                raise
+            _time.sleep(wait_s)
     return get_job(tenant_id, job_id)
 
 

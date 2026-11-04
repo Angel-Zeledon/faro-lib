@@ -35,8 +35,28 @@ def test_the_forecasts_land_in_the_database_through_their_own_connection(test_se
     tid = registered_user["tenant"]["id"]
     sid = test_session["id"]
     session_store.set_forecasts(tid, sid, {"SKU-1": {"lightgbm": {"forecast": [{"date": "2026-01-01", "value": 3}]}}})
-    row = query_one("SELECT forecasts FROM session_results WHERE session_id = %s AND tenant_id = %s", (sid, tid))
-    assert row["forecasts"]["SKU-1"]["lightgbm"]["forecast"][0]["value"] == 3
+    row = query_one("SELECT forecasts, forecasts_z FROM session_results WHERE session_id = %s AND tenant_id = %s", (sid, tid))
+    # Stored compressed; the JSONB column keeps only the product list.
+    assert row["forecasts_z"] is not None
+    assert row["forecasts"] == {"SKU-1": {}}
+    assert session_store.get_forecasts(tid, sid)["SKU-1"]["lightgbm"]["forecast"][0]["value"] == 3
     # And a second save replaces it (ON CONFLICT), it does not fail.
     session_store.set_forecasts(tid, sid, {"SKU-2": {}})
     assert set(session_store.get_forecasts(tid, sid)) == {"SKU-2"}
+
+
+def test_recording_a_failure_survives_the_database_coming_back(monkeypatch):
+    """The failure is recorded even when the first tries hit a database that is
+    restarting: the job must not stay RUNNING forever."""
+    from backend.training import job_service
+    calls = []
+
+    def flaky_execute(sql, params=(), conn=None):
+        calls.append(sql)
+        if len(calls) < 3:
+            raise RuntimeError("server closed the connection unexpectedly")
+
+    monkeypatch.setattr(job_service, "execute", flaky_execute)
+    monkeypatch.setattr(job_service, "get_job", lambda t, j: {"id": j, "status": "FAILED"})
+    out = job_service.mark_failed("t", "job_x", "boom", wait_s=0.0)
+    assert out["status"] == "FAILED" and len(calls) == 3
