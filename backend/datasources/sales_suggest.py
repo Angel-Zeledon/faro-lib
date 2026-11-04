@@ -46,9 +46,24 @@ _SALES_TABLE = ("venta", "ventas", "sales", "sale", "factura", "facturas", "invo
 _NOT_SALES_TABLE = ("stock", "inventario", "inventory", "existencias", "existencia", "onhand", "proveedor",
                     "snapshot", "snapshots", "forecast", "forecasts", "override", "overrides", "session", "sessions",
                     "proveedores", "supplier", "suppliers", "vendor", "vendors", "usuario",
-                    "users", "log", "audit", "config", "cliente", "clientes", "customer")
+                    "users", "log", "audit", "config", "cliente", "clientes", "customer",
+                    # What comes IN is not a sale: purchases, receptions, and a
+                    # bill of materials (sku + quantity + created_at looked like
+                    # sales on the owner's Supabase until these were named).
+                    "purchase", "purchases", "compra", "compras", "recepcion", "recepciones",
+                    "receipt", "receipts", "bom", "receta", "recetas", "recipe", "recipes",
+                    "component", "components", "componente", "componentes", "logs", "audits")
 _SALE_TYPES = ("venta", "ventas", "sale", "sales", "salida", "salidas", "issue", "despacho",
                "factura", "invoice", "egreso")
+# Schemas a database platform or engine keeps for itself (Supabase's auth and
+# storage, MySQL's and SQL Server's catalogues): never a company's sales, and
+# reading them used six of the fifteen looks on the owner's Supabase.
+_PLATFORM_SCHEMAS = frozenset({
+    "auth", "storage", "realtime", "_realtime", "vault", "extensions", "graphql", "graphql_public",
+    "pgsodium", "pgsodium_masks", "supabase_functions", "supabase_migrations", "net", "cron",
+    "pgbouncer", "_analytics", "pg_catalog", "information_schema", "pg_toast",
+    "mysql", "performance_schema", "sys",
+})
 _DATE_TYPES = ("date", "time", "timestamp")
 _NUMERIC_TYPES = ("int", "num", "dec", "float", "double", "real", "money", "number")
 
@@ -222,7 +237,9 @@ def propose(tables: list[dict], engine: str, *, type_values: Optional[dict] = No
 def candidate_tables(tables: list[dict], limit: int = 15) -> list[dict]:
     """The tables worth reading columns for: sales-like names first, never the
     ones that are clearly stock, suppliers or system tables."""
-    ranked = sorted(((table_score(t["name"]), t) for t in tables), key=lambda x: -x[0])
+    ranked = sorted(((table_score(t["name"]), t) for t in tables
+                     if (t.get("schema") or "").lower() not in _PLATFORM_SCHEMAS),
+                    key=lambda x: -x[0])
     return [t for s, t in ranked if s >= 0][:limit]
 
 

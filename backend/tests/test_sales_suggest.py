@@ -85,3 +85,91 @@ def test_other_engines_quote_and_cast_their_own_way():
 def test_the_route_is_refused_to_a_viewer(client, viewer_headers):
     r = client.get("/api/v1/data-sources/ds_x/sales-suggest", headers=viewer_headers)
     assert r.status_code == 403
+
+
+def test_a_platforms_own_schemas_are_never_read():
+    tables = [{"schema": "auth", "name": "identities"}, {"schema": "storage", "name": "objects"},
+              {"schema": "erp", "name": "ventas"}, {"schema": "public", "name": "orders"}]
+    picked = {(t["schema"], t["name"]) for t in ss.candidate_tables(tables)}
+    assert picked == {("erp", "ventas"), ("public", "orders")}
+
+
+class _FakeSession:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class _FakeConn:
+    def __init__(self):
+        self.rollbacks = 0
+
+    def rollback(self):
+        self.rollbacks += 1
+
+
+def _wire_service(monkeypatch, tables, columns_by_table):
+    from backend.datasources import catalog, client, schema_cache, service
+
+    schema_cache.clear()
+    opened, conn = [], _FakeConn()
+
+    def fake_open(cfg, **kw):
+        opened.append(1)
+        return _FakeSession(conn)
+
+    def fake_list_columns(c, engine, schema, table, cap=0):
+        cols = columns_by_table[(schema, table)]
+        if cols is None:
+            raise RuntimeError("permission denied")
+        return {"schema": schema, "table": table, "truncated": False, "columns": cols}
+
+    monkeypatch.setattr(service, "_connected_sql_source",
+                        lambda tid, sid: {"id": sid, "sql_config": {"engine": "postgresql", "host": "h"}})
+    monkeypatch.setattr(service, "get_schema", lambda tid, sid: {"tables": tables})
+    monkeypatch.setattr(client, "open_session", fake_open)
+    monkeypatch.setattr(catalog, "list_columns", fake_list_columns)
+    return service, schema_cache, opened, conn
+
+
+def test_every_table_is_read_over_one_connection(monkeypatch):
+    by = {("erp", "ventas"): [col("fecha", "date"), col("sku"), col("cantidad", "integer")],
+          ("v3", "sales"): [col("sold_at", "timestamp"), col("item_code"), col("qty", "integer")],
+          ("erp", "pedidos"): [col("id")]}
+    tables = [{"schema": s, "name": n} for s, n in by]
+    service, _, opened, _ = _wire_service(monkeypatch, tables, by)
+    out = service.suggest_sales_queries("ten_x", "ds_x")
+    assert len(opened) == 1
+    assert out["tables_read"] == 3
+    assert {tuple(p["tables"]) for p in out["proposals"]} == {("erp.ventas",), ("v3.sales",)}
+
+
+def test_an_unreadable_table_is_skipped_and_never_cached_as_empty(monkeypatch):
+    by = {("erp", "ventas"): [col("fecha", "date"), col("sku"), col("cantidad", "integer")],
+          ("erp", "facturas"): None}
+    tables = [{"schema": s, "name": n} for s, n in by]
+    service, schema_cache, _, conn = _wire_service(monkeypatch, tables, by)
+    out = service.suggest_sales_queries("ten_x", "ds_x")
+    assert out["tables_read"] == 1 and conn.rollbacks == 1
+    # The shared cache holds the readable table and nothing for the other.
+    keys = [k[-2:] for k in schema_cache._entries]
+    assert ("erp", "ventas") in keys and ("erp", "facturas") not in keys
+
+
+def test_purchases_and_a_bill_of_materials_are_not_sales():
+    schema = SCHEMA + [
+        {"schema": "public", "name": "bom_items", "columns": [
+            col("parent_sku"), col("child_sku"), col("quantity", "double precision"),
+            col("created_at", "timestamp with time zone")]},
+        {"schema": "public", "name": "purchase_orders", "columns": [
+            col("order_date", "date"), col("sku"), col("qty", "integer")]},
+        {"schema": "erp", "name": "compras", "columns": [col("fecha", "date"), col("sku"), col("cantidad", "integer")]},
+    ]
+    tables = {t for p in ss.propose(schema, "postgresql") for t in p["tables"]}
+    assert not tables & {"public.bom_items", "public.purchase_orders", "erp.compras"}
+    assert "erp.ventas" in tables

@@ -1057,6 +1057,10 @@ def get_schema(tenant_id: str, source_id: str, *, refresh: bool = False) -> dict
     return {**data, "cached_at": cached_at}
 
 
+class _UnreadableTable(Exception):
+    """One table's columns could not be read; the assistant skips it."""
+
+
 def suggest_sales_queries(tenant_id: str, source_id: str) -> dict:
     """The sales assistant (backend/datasources/sales_suggest.py) over this
     connection: read the tables, the columns of the likely ones and the
@@ -1069,12 +1073,55 @@ def suggest_sales_queries(tenant_id: str, source_id: str) -> dict:
     if engine == "mongodb":
         raise AppError("sales_suggest_not_sql",
                        "The sales assistant reads SQL databases.", status_code=_REJECTED)
+    import contextlib
+    from backend.datasources import catalog
+    from backend.datasources.client import open_session
+    from backend.datasources.schema_cache import get_or_load
+
+    cfg = src.get("sql_config") or {}
     tables = (get_schema(tenant_id, source_id).get("tables") or [])
+    candidates = ss.candidate_tables(tables)
+
+    # Every table's columns over ONE connection: opening one per table cost
+    # ~3.5 s each against a hosted database (TLS through a pooler), most of
+    # the assistant's 88 s on the owner's Supabase. Opened only on a cache
+    # miss; a failure to connect is the answer, a failure on one table is not.
+    columns: dict[tuple[str, str], list] = {}
+    with contextlib.ExitStack() as stack:
+        held: list = []
+
+        def _conn():
+            if not held:
+                try:
+                    held.append(stack.enter_context(open_session(cfg, tenant_id=tenant_id)))
+                except Exception as exc:  # noqa: BLE001
+                    raise _classified(exc, cfg) from None
+            return held[0].conn
+
+        for t in candidates:
+            schema, name = t.get("schema") or "", t["name"]
+
+            def _load(schema=schema, name=name):
+                conn = _conn()
+                try:
+                    return catalog.list_columns(conn, engine, schema, name)
+                except Exception as exc:  # noqa: BLE001
+                    with contextlib.suppress(Exception):
+                        conn.rollback()   # an aborted transaction would fail the rest
+                    # Raised, not returned: the cache is shared with
+                    # get_table_columns and must never hold a None.
+                    raise _UnreadableTable() from exc
+
+            try:
+                data, _ = get_or_load(tenant_id, source_id, cfg, ("columns", schema, name), _load)
+            except _UnreadableTable:
+                continue   # one table this login cannot read is skipped
+            columns[(schema, name)] = data.get("columns") or []
+
     enriched, type_values = [], {}
-    for t in ss.candidate_tables(tables):
-        try:
-            cols = get_table_columns(tenant_id, source_id, t.get("schema") or "", t["name"]).get("columns") or []
-        except AppError:
+    for t in candidates:
+        cols = columns.get((t.get("schema") or "", t["name"]))
+        if cols is None:
             continue
         item = {"schema": t.get("schema"), "name": t["name"], "columns": cols}
         enriched.append(item)
