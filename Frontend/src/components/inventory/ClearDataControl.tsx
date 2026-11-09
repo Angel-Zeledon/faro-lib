@@ -16,7 +16,14 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useToast } from '@/contexts/ToastContext'
 import { localeFor } from '@/lib/numberLocale'
 
-export default function ClearDataControl({ kind, onChanged }: { kind: CleanupKind; onChanged: () => void }) {
+export default function ClearDataControl({ kind, onChanged, undoOnly = false }: {
+  kind: CleanupKind
+  onChanged: () => void
+  /** Only the pending undo, never the clear button: for a screen that has just
+   *  been emptied and shows its empty state, where the undo must still be
+   *  reachable but there is nothing left to clear. */
+  undoOnly?: boolean
+}) {
   const { t, lang } = useLanguage()
   const { addToast } = useToast()
   const isAdmin = getUser()?.role === 'admin'
@@ -41,6 +48,7 @@ export default function ClearDataControl({ kind, onChanged }: { kind: CleanupKin
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 0) }, [open])
 
   if (!isAdmin) return null
+  if (undoOnly && !last) return null
 
   const norm = (s: string | null) => (s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase()
   const matches = company !== null && norm(typed) === norm(company)
@@ -82,6 +90,7 @@ export default function ClearDataControl({ kind, onChanged }: { kind: CleanupKin
     <>
       {last && (
         <div role="status" style={{
+          ...(undoOnly ? { marginBottom: 24, textAlign: 'left' as const } : {}),
           display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px',
           borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface)', fontSize: 13,
         }}>
@@ -98,13 +107,13 @@ export default function ClearDataControl({ kind, onChanged }: { kind: CleanupKin
         </div>
       )}
 
-      <button type="button" onClick={() => { setOpen(true); setError(null) }} className="confirm-btn" style={{
+      {!undoOnly && <button type="button" onClick={() => { setOpen(true); setError(null) }} className="confirm-btn" style={{
         display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 8,
         border: '1px solid var(--border)', background: 'transparent', color: '#B94A4A',
         fontSize: 12.5, fontWeight: 600, cursor: 'pointer', alignSelf: 'flex-start',
       }}>
         <Trash2 size={13} aria-hidden="true" />{t(`cleanup.${kind}.button`)}
-      </button>
+      </button>}
 
       {open && (
         <div role="dialog" aria-modal="true" aria-label={t(`cleanup.${kind}.title`)} className="modal-backdrop-enter"

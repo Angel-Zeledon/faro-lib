@@ -57,6 +57,8 @@ const BROWSER = [
     args: [path.join(__dirname, 'smoke.mjs')] },
   { name: 'critical flows (login form, signup, CSV upload)', cmd: process.execPath,
     args: [path.join(__dirname, 'critical_flows.mjs')] },
+  { name: 'clear stock / suppliers and undo, ERP order number (DB assertions)', cmd: process.execPath,
+    args: [path.join(__dirname, 'data_cleanup.mjs')] },
   // Minutes, not seconds: it trains a real forecast. Last, so the quick suites
   // report first; skip with --no-slow when only the fast ones are wanted.
   ...(process.argv.includes('--no-slow') ? [] : [

@@ -3234,6 +3234,9 @@ export default function InventoryPage() {
  ) : !sessionId && !(kpi?.total_skus) ? (
  /* ── Onboarding empty state: no forecast AND no stock rows ── */
  <div style={{ padding: '40px 48px', maxWidth: 520, margin: '0 auto', textAlign: 'center' }}>
+ {/* A company that has just emptied its stock lands here: its undo must
+     not vanish with the table it lived in. */}
+ <ClearDataControl kind="inventory" undoOnly onChanged={() => load(sessionId)} />
  <ShoppingCart size={36} strokeWidth={1} color={C.indigo} style={{ margin: '0 auto 16px', opacity: 0.4 }} />
  <div style={{ fontSize: 15, fontWeight: 700, color: C.text, marginBottom: 8 }}>{t('inventory.onboarding_welcome')}</div>
  <div style={{ fontSize: 13, color: C.dim, marginBottom: 24, lineHeight: 1.7 }}>{t('inventory.onboarding_desc')}</div>
