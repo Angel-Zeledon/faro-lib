@@ -68,6 +68,7 @@
 
     {"class": "write", "prefix": "/inventory", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/inventory-sync", "permission": "manage_inventory"},
+    {"class": "write", "prefix": "/data-cleanup", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/committed-demand", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/supply-contracts", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/demand-plans", "permission": "manage_inventory"},

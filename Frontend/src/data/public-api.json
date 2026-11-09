@@ -18331,6 +18331,11 @@
          "values": {
           "type": "string"
          },
+         "keys": [
+          "daily",
+          "weekly",
+          "monthly"
+         ],
          "nullable": true
         }
        ],
@@ -18341,7 +18346,7 @@
        "user_horizon_days": 1,
        "user_granularity": "auto",
        "granularity_labels": {
-        "key": "granularity_labels"
+        "daily": "granularity_labels"
        }
       }
      },

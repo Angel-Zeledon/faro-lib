@@ -161,6 +161,11 @@ def _node(schema: dict, components: dict, depth: int = 0, trail: tuple = ()) -> 
         extra = resolved.get("additionalProperties")
         if isinstance(extra, dict) and extra:
             node["values"] = _node(extra, components, depth + 1, trail)
+            # A map whose keys are a closed set (dict[Literal[...], X]) must
+            # be documented with one of those keys, or its example is refused.
+            key_enum = (resolved.get("propertyNames") or {}).get("enum")
+            if key_enum:
+                node["keys"] = list(key_enum)
         elif not props:
             node["free_form"] = True
     elif t:
@@ -253,7 +258,7 @@ def _example(node: dict, name: str = "", depth: int = 0):
             chosen = fields if len(fields) <= 8 else [f for f in fields if f["required"]]
             return {f["name"]: _example(f, f["name"], depth + 1) for f in chosen}
         if "values" in node:
-            return {"key": _example(node["values"], name, depth + 1)}
+            return {node.get("keys", ["key"])[0]: _example(node["values"], name, depth + 1)}
         return {}
     if t == "array":
         return [_example(node.get("items", {"type": "any"}), name, depth + 1)]
