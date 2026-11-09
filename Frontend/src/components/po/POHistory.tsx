@@ -560,6 +560,13 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
             }}>
               <td style={{ padding: '11px 14px', color: C.text, fontFamily: 'monospace', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {formatPoNumber(entry.po_number)}
+                {/* The number the buyer's ERP gave an imported order, under ours. */}
+                {entry.external_ref && (
+                  <div title={t('po.external_ref_title')}
+                    style={{ fontFamily: 'inherit', fontWeight: 400, fontSize: 11, color: C.dim, marginTop: 2 }}>
+                    {t('po.external_ref', { ref: entry.external_ref })}
+                  </div>
+                )}
               </td>
               <td style={{ padding: '11px 14px', color: C.text, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                 {fmtDateTime(entry.generated_at, lang)}

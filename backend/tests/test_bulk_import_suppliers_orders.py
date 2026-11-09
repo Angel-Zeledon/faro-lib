@@ -618,3 +618,39 @@ class TestPOImportPermissions:
                         headers=analyst_headers)
         assert r.status_code == 200
         assert len(_orders(catalogue)) == 1
+
+
+class TestPOImportKeepsTheERPNumber:
+    """The order number in the file ("OC-2026-118") is the one the buyer knows
+    from their ERP. It used to group lines and then vanish: kept now, shown
+    next to the OC number and searchable (demo walk, 2026-11-03)."""
+
+    def test_the_files_order_number_is_stored_returned_and_searchable(
+        self, client, analyst_headers, catalogue
+    ):
+        tid = catalogue
+        text = ("orden,proveedor,sku,cantidad\n"
+                "OC-2026-118,Distribuidora Sur,SKU001,10\n"
+                "OC-2026-118,Distribuidora Sur,SKU002,4\n")
+        r = client.post(f"{BASE}/po/import", files=_csv(text), headers=analyst_headers)
+        assert r.status_code == 200, r.text
+        orders = _orders(tid)
+        assert len(orders) == 1
+        assert orders[0]["external_ref"] == "OC-2026-118"
+        assert orders[0]["po_number"] == 1                      # ours is untouched
+
+        page = client.get(f"{BASE}/po-history/page?q=2026-118", headers=analyst_headers)
+        assert page.status_code == 200, page.text
+        items = page.json()["data"]["items"]
+        assert [i["external_ref"] for i in items] == ["OC-2026-118"]
+
+    def test_an_order_typed_here_has_no_external_number(
+        self, client, analyst_headers, catalogue
+    ):
+        tid = catalogue
+        sup = sup_svc.get_supplier_by_name(tid, "Distribuidora Sur")
+        r = client.post(f"{BASE}/po", json={"supplier_id": sup["id"],
+                                            "lines": [{"sku": "SKU001", "qty": 1}]},
+                        headers=analyst_headers)
+        assert r.status_code in (200, 201), r.text
+        assert _orders(tid)[0]["external_ref"] is None

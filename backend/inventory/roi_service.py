@@ -457,10 +457,12 @@ def create_manual_po(
     tenant_id: str, supplier: dict, lines: list[dict],
     destination_warehouse: str | None = None,
     idempotency_key: str | None = None,
+    external_ref: str | None = None,
 ) -> dict:
     """
     A purchase order the buyer wrote from scratch — no forecast session behind
-    it. Rows carry session_id NULL and source='manual'; adoption counters stay
+    it. `external_ref` is the number another system gave it (an imported
+    file's order column), kept so the buyer recognises it. Rows carry session_id NULL and source='manual'; adoption counters stay
     at 0 so manual orders never inflate the recommendation-adoption metrics.
 
     lines: [{sku, qty, unit_cost?, display_name?}], every qty > 0 (validated
@@ -512,14 +514,14 @@ def create_manual_po(
             """INSERT INTO inventory_po_log
                    (tenant_id, session_id, source, sku_count, total_units,
                     total_value, destination_warehouse, idempotency_key,
-                    idempotency_fingerprint, fx_unconverted_lines, po_number)
-               VALUES (%s, NULL, 'manual', %s, %s, %s, %s, %s, %s, %s,
+                    idempotency_fingerprint, fx_unconverted_lines, external_ref, po_number)
+               VALUES (%s, NULL, 'manual', %s, %s, %s, %s, %s, %s, %s, %s,
                        (SELECT COALESCE(MAX(po_number), 0) + 1
                           FROM inventory_po_log WHERE tenant_id = %s))
                RETURNING *""",
             (tenant_id, len(lines), total_units, total_value,
              destination_warehouse, idempotency_key, fingerprint,
-             fx["unconverted"], tenant_id),
+             fx["unconverted"], ((external_ref or "").strip()[:80] or None), tenant_id),
             conn=conn,
         )
 
@@ -638,7 +640,7 @@ def get_po_history(tenant_id: str, limit: int = 20) -> list[dict]:
                   reception_status, received_at, po_number, sent_at,
                   paid_at, cancelled_at, cancel_reason,
                   destination_warehouse, approval_status, approved_amount,
-                  fx_unconverted_lines
+                  fx_unconverted_lines, external_ref
            FROM inventory_po_log
            WHERE tenant_id = %s
            ORDER BY generated_at DESC
@@ -685,9 +687,10 @@ def get_po_history_page(
     elif status == "cancelled":
         clauses.append("cancelled_at IS NOT NULL")
     if q and q.strip():
-        clauses.append("(CAST(po_number AS TEXT) ILIKE %s OR id ILIKE %s)")
+        # The ERP's own number finds the order too: it is the one the buyer knows.
+        clauses.append("(CAST(po_number AS TEXT) ILIKE %s OR id ILIKE %s OR external_ref ILIKE %s)")
         like = f"%{q.strip()}%"
-        params += [like, like]
+        params += [like, like, like]
     where = " AND ".join(clauses)
 
     rows = query(
@@ -696,7 +699,7 @@ def get_po_history_page(
                    reception_status, received_at, po_number, sent_at,
                    paid_at, cancelled_at, cancel_reason,
                    destination_warehouse, approval_status, approved_amount,
-                   fx_unconverted_lines
+                   fx_unconverted_lines, external_ref
               FROM inventory_po_log
              WHERE {where}
              ORDER BY generated_at DESC, id DESC

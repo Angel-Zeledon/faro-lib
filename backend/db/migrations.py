@@ -987,6 +987,12 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
      "ALTER TABLE session_results ADD COLUMN IF NOT EXISTS forecasts_z BYTEA"),
     ("add_datasets_date_ranges",
      "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS date_ranges JSONB"),
+    # The order number the buyer's ERP gave an imported purchase order
+    # ("OC-2026-118"). Imports used it only to group lines and then dropped it,
+    # so the number the buyer knows appeared nowhere. Shown NEXT TO the OC
+    # number, never instead of it; NULL for orders typed or generated here.
+    ("add_inventory_po_log_external_ref",
+     "ALTER TABLE inventory_po_log ADD COLUMN IF NOT EXISTS external_ref TEXT"),
 
     # In-app dataset editor: a save-as-new dataset links to the source dataset it
     # was edited from. Nullable — uploads and SQL sources keep NULL.

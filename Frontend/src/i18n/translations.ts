@@ -9671,6 +9671,8 @@ export const translations = {
     'data.schema.platform_group': 'Esquemas de la plataforma · {n}',
     'data.schema.platform_hint': 'Tablas internas del proveedor de tu base de datos (autenticación, almacenamiento…), no de tu empresa.',
     'qs.default_run_name': 'Ventas al {date}',
+    'po.external_ref': 'Ref. ERP: {ref}',
+    'po.external_ref_title': 'El número que tu sistema le dio a esta orden en el archivo importado',
   },
   en: {
     // ── Auth screens (pre-login) — see the `es` block.
@@ -19188,6 +19190,8 @@ export const translations = {
     'data.schema.platform_group': 'Platform schemas · {n}',
     'data.schema.platform_hint': 'Internal tables of your database provider (authentication, storage...), not your company\'s.',
     'qs.default_run_name': 'Sales as of {date}',
+    'po.external_ref': 'ERP ref.: {ref}',
+    'po.external_ref_title': 'The number your system gave this order in the imported file',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -28416,6 +28420,8 @@ export const translations = {
     "data.schema.platform_group": "Esquemas da plataforma · {n}",
     "data.schema.platform_hint": "Tabelas internas do provedor do seu banco de dados (autenticação, armazenamento...), não da sua empresa.",
     "qs.default_run_name": "Vendas até {date}",
+    "po.external_ref": "Ref. ERP: {ref}",
+    "po.external_ref_title": "O número que seu sistema deu a esta ordem no arquivo importado",
   },
 } as const
 

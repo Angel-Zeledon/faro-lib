@@ -2534,6 +2534,8 @@ export interface POLogEntry {
   /** Budgets this order pushed past what they had left (soft warnings). */
   budget_warnings?:  BudgetExceeded[]
   po_number?:        number | null
+  /** The number another system (the buyer's ERP) gave an imported order. */
+  external_ref?:     string | null
   // NULL for manual orders (source === 'manual'), which have no forecast
   // session behind them.
   session_id:        string | null

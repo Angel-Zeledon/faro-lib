@@ -466,7 +466,8 @@ def _write_orders(tenant_id: str, groups: list[dict]):
         try:
             record = create_manual_po(
                 tenant_id, g["supplier"], lines,
-                destination_warehouse=g["warehouse"], idempotency_key=g["key"])
+                destination_warehouse=g["warehouse"], idempotency_key=g["key"],
+                external_ref=g["order_ref"])
         except AppError as exc:
             errors.append(bi.row_error(
                 g["rows"][0], g["order_ref"][:60], "po_import_group_conflict",
