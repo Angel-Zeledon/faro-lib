@@ -57,6 +57,12 @@ const BROWSER = [
     args: [path.join(__dirname, 'smoke.mjs')] },
   { name: 'critical flows (login form, signup, CSV upload)', cmd: process.execPath,
     args: [path.join(__dirname, 'critical_flows.mjs')] },
+  // Minutes, not seconds: it trains a real forecast. Last, so the quick suites
+  // report first; skip with --no-slow when only the fast ones are wanted.
+  ...(process.argv.includes('--no-slow') ? [] : [
+    { name: 'from zero to a purchase plan (real training, DB assertions)', cmd: process.execPath,
+      args: [path.join(__dirname, 'from_zero.mjs')] },
+  ]),
 ]
 
 function run({ name, cmd, args, cwd = REPO }) {

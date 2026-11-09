@@ -1,0 +1,34 @@
+﻿sku,fecha_entrega,cantidad,cliente,probabilidad,nota
+CR-026,2026-11-16,1200,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-024,2026-11-16,300,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-020,2026-11-16,150,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-026,2026-12-16,1200,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-024,2026-12-16,300,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-020,2026-12-16,150,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-026,2027-01-15,1200,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-024,2027-01-15,300,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-020,2027-01-15,150,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-026,2027-02-14,1200,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-024,2027-02-14,300,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-020,2027-02-14,150,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-026,2027-03-16,1200,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-024,2027-03-16,300,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-020,2027-03-16,150,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-026,2027-04-15,1200,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-024,2027-04-15,300,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-020,2027-04-15,150,Cadena Hotelera Pacifico,100%,"Contrato anual, entrega mensual"
+CR-002,2026-11-12,900,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-003,2026-11-12,1500,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-015,2026-11-12,600,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-002,2027-02-10,900,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-003,2027-02-10,1500,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-015,2027-02-10,600,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-002,2027-03-10,900,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-003,2027-03-10,1500,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-015,2027-03-10,600,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-002,2027-04-07,900,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-003,2027-04-07,1500,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-015,2027-04-07,600,Comedores Escolares Region Central,100%,Licitacion adjudicada
+CR-027,2026-12-12,2500,Supermercados La Familia,70%,"Promocion navidena, por confirmar"
+CR-012,2026-12-18,1800,Supermercados La Familia,70%,"Tamales, por confirmar"
+CR-008,2026-12-05,900,Supermercados La Familia,50%,"Canastas navidenas, en negociacion"
