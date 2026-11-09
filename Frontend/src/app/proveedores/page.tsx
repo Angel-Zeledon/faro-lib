@@ -617,6 +617,9 @@ function SuppliersPageInner() {
   const [suppliers, setSuppliers] = useState<SupplierWithLearning[]>([])
   // `total` counts every supplier matching the search, not the rows loaded.
   const [total,     setTotal]     = useState(0)
+  // A "deactivate all" waiting to be undone: the list is empty because the
+  // suppliers were switched off, not because there never were any.
+  const [clearPending, setClearPending] = useState(false)
   const [search,    setSearch]    = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   useEffect(() => {
@@ -876,15 +879,15 @@ function SuppliersPageInner() {
         <div data-tour="sup.add">
         <EmptyState
           icon={<Truck size={22} />}
-          title={t('suppliers.empty_title')}
-          body={t('suppliers.empty_body')}
-          bullets={[
+          title={t(clearPending ? 'suppliers.all_inactive_title' : 'suppliers.empty_title')}
+          body={t(clearPending ? 'suppliers.all_inactive_body' : 'suppliers.empty_body')}
+          bullets={clearPending ? [] : [
             t('suppliers.empty_bullet_1'),
             t('suppliers.empty_bullet_2'),
             t('suppliers.empty_bullet_3'),
           ]}
           actions={canEditSuppliers() ? [{
-            label: t('suppliers.empty_cta'),
+            label: t(clearPending ? 'suppliers.all_inactive_cta' : 'suppliers.empty_cta'),
             icon: <Plus size={14} />,
             onClick: () => { setEditing(null); setShowForm(true) },
           }] : []}
@@ -984,7 +987,9 @@ function SuppliersPageInner() {
 
       {/* Undo a bad supplier import: admin only, typed confirmation, undoable once. */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-        <ClearDataControl kind="suppliers" onChanged={load} />
+        {/* With no active supplier left there is nothing to deactivate: only the undo. */}
+        <ClearDataControl kind="suppliers" onChanged={load} onPendingChange={setClearPending}
+                          undoOnly={!loading && !loadError && total === 0 && !debouncedSearch} />
       </div>
     </div>
   )

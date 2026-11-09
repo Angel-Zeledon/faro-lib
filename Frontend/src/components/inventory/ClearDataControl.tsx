@@ -16,9 +16,12 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useToast } from '@/contexts/ToastContext'
 import { localeFor } from '@/lib/numberLocale'
 
-export default function ClearDataControl({ kind, onChanged, undoOnly = false }: {
+export default function ClearDataControl({ kind, onChanged, undoOnly = false, onPendingChange }: {
   kind: CleanupKind
   onChanged: () => void
+  /** Told whether a clear of this kind is waiting to be undone, so the screen
+   *  around it does not describe the emptied data as never having existed. */
+  onPendingChange?: (pending: boolean) => void
   /** Only the pending undo, never the clear button: for a screen that has just
    *  been emptied and shows its empty state, where the undo must still be
    *  reachable but there is nothing left to clear. */
@@ -45,6 +48,7 @@ export default function ClearDataControl({ kind, onChanged, undoOnly = false }: 
       .catch(() => { /* the button still works; the server re-checks everything */ })
   }, [isAdmin, kind])
   useEffect(() => { load() }, [load])
+  useEffect(() => { onPendingChange?.(last !== null) }, [last, onPendingChange])
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 0) }, [open])
 
   if (!isAdmin) return null

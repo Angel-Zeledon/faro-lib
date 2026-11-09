@@ -172,11 +172,21 @@ try {
   check(await count('SELECT count(*) AS n FROM inventory_po_log WHERE tenant_id = %(t)s') === 2, 'the orders that name them are untouched')
   const supBanner = page.getByText(/Desactivaste 5 proveedores/)
   check(await appears(supBanner), 'the undo banner is on screen')
+  const bannerText = await supBanner.first().innerText().catch(() => '')
+  check(!/\.\.\s*$/.test(bannerText), 'the banner does not end in a double period ("p. m..")', bannerText)
+  // The list counts active suppliers only: emptied by a deactivation, it must
+  // not claim the company never had any, nor offer to deactivate nothing.
+  check(await appears(page.getByText('Todos tus proveedores están desactivados')), 'the empty state says they are deactivated')
+  check(!(await shown(page.getByText('Aún no tienes proveedores registrados'))), 'it does not say there were never any')
+  check(!(await shown(supBtn)), 'no "Desactivar todos" with none active')
   await page.reload({ waitUntil: 'domcontentloaded' }); await closeTour()
   check(await appears(supBanner, 60000), 'it survives a reload')
+  check(await appears(page.getByText('Todos tus proveedores están desactivados')), 'and so does the honest empty state')
   await btn('Deshacer').first().click()
   check(await appears(page.getByText('Listo, se deshizo')), 'a toast confirms the undo')
   check(await count(activeSql) === 5, 'undo reactivated all 5')
+  check(await appears(page.getByText('Granos del Valle S.A.')), 'the list shows them again')
+  check(await appears(supBtn), '"Desactivar todos" is back once there are active suppliers')
 
   check(pageErrors.length === 0, 'no uncaught page errors', pageErrors.join(' | '))
 } catch (err) {
