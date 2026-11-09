@@ -37,6 +37,7 @@ import SqlConnectionForm from '@/components/datasources/SqlConnectionForm'
 import ConnectionTestResult from '@/components/datasources/ConnectionTestResult'
 import SchemaBrowser from '@/components/datasources/SchemaBrowser'
 import SalesAssistant from '@/components/datasources/SalesAssistant'
+import SalesSyncCard from '@/components/datasources/SalesSyncCard'
 
 /** Phone: rows of a result set as cards, `PAGE` at a time. A spreadsheet of
  *  arbitrary width cannot be read at 360px; one record per card can. */
@@ -520,6 +521,12 @@ function SqlEditorPanel({ source, onSaved, onDatasetCreated }: {
      shared border — instead of a floating label, a floating button row and a
      boxed textarea. That frame is what makes it read as a query pane rather
      than as a form field that happens to be monospace. */}
+ <SalesSyncCard sourceId={source.id} sourceName={source.name} hasSavedQuery={!!source.saved_query?.trim()}
+ columns={result?.columns} canEdit onDatasetCreated={ds => {
+ onDatasetCreated?.(ds)
+ // The connection's own counts change with the first load.
+ void getDataSource(source.id).then(onSaved).catch(() => { /* card refresh only */ })
+ }} />
  <SalesAssistant sourceId={source.id} onUse={statement => { setSql(statement); void runPage(statement, 0) }} />
  <div style={{ border: `1px solid ${C.border2}`, borderRadius: 10, overflow: 'hidden',
  background: C.inset }}>
@@ -1956,7 +1963,13 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  ) : getUser()?.role === 'viewer' ? (
  // Running SQL on the company's database is analyst-or-above on the
  // server; say so here instead of letting every button answer 403.
+ <>
+ <div style={{ paddingTop: 16 }}>
+ <SalesSyncCard sourceId={source.id} sourceName={source.name}
+ hasSavedQuery={!!source.saved_query?.trim()} canEdit={false} />
+ </div>
  <p style={{ color: C.muted, fontSize: 13, padding: '24px 0' }}>{t('data.sql_editor_viewer_note')}</p>
+ </>
  ) : (
  <SqlEditorPanel source={source} onSaved={onUpdated} onDatasetCreated={onDatasetCreated} />
  )
@@ -2281,7 +2294,8 @@ export default function DataPage() {
    source={selected}
    onUpdated={handleUpdated}
    onDeleted={handleDeleted}
-   onDatasetCreated={ds => setSources(prev => [ds, ...prev])}
+   onDatasetCreated={ds => setSources(prev => prev.some(x => x.id === ds.id)
+ ? prev.map(x => x.id === ds.id ? ds : x) : [ds, ...prev])}
    />
   ) : null}
   </div>
@@ -2527,7 +2541,8 @@ export default function DataPage() {
  source={selected}
  onUpdated={handleUpdated}
  onDeleted={handleDeleted}
- onDatasetCreated={ds => setSources(prev => [ds, ...prev])}
+ onDatasetCreated={ds => setSources(prev => prev.some(x => x.id === ds.id)
+ ? prev.map(x => x.id === ds.id ? ds : x) : [ds, ...prev])}
  />
  ) : (
  <EmptyRight />

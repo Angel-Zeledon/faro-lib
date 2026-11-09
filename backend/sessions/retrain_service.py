@@ -205,6 +205,19 @@ def _current_dataset(
     refresh that never happened.
     """
     dataset_id = template["dataset_id"]
+    # A dataset a sales sync keeps in step is already the database's data,
+    # updated in place: bring its last days in now if the sync has not just
+    # done so, and train on it. A full re-copy here would undo the point of
+    # syncing (and make a new dataset every run). A sync that fails reports
+    # itself on its own card and in the bell; the run goes on with the data
+    # the last good sync stored, which is real data, not a stale snapshot.
+    from backend.sales_sync import service as sales_sync
+    if sales_sync.for_dataset(tenant_id, dataset_id):
+        try:
+            sales_sync.refresh_for_schedule(tenant_id, dataset_id)
+        except Exception:  # noqa: BLE001 - run() never raises; this is the last net
+            log.exception("retrain: sales sync refresh failed for %s", dataset_id)
+        return dataset_id, None
     parent = _sql_parent(tenant_id, dataset_id)
     if not parent:
         return dataset_id, None

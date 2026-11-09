@@ -1100,6 +1100,52 @@ export const saveSqlQuery = (id: string, sql: string) =>
 export const materializeSqlSource = (id: string, body: { sql?: string; name?: string }) =>
   request<DataSource>('POST', `/data-sources/${id}/materialize`, body)
 
+// ── Sales kept in step with the database (backend/sales_sync/) ────────────────
+export interface SalesSync {
+  id: string
+  source_id: string
+  dataset_id: string
+  date_column: string
+  interval_minutes: number
+  window_days: number
+  reforecast_on_change: boolean
+  enabled: boolean
+  status: 'ok' | 'error' | 'blocked'
+  /** Where the window is cut: by the database, here (text dates), or here
+   *  because the database refused the dated query. */
+  date_filter: 'database' | 'local' | 'unsupported'
+  latest_date: string | null
+  last_run_at: string | null
+  last_ok_at: string | null
+  last_changed_at: string | null
+  last_error_code: string | null
+  last_error_params: Record<string, unknown> | null
+  last_stats: Record<string, unknown> | null
+  next_run_at: string | null
+  running: boolean
+}
+export interface SalesSyncRun {
+  error: string | null
+  changed?: boolean
+  window_rows_before?: number
+  window_rows_after?: number
+  latest_date?: string | null
+  reforecast?: { woken: number; created: string | null }
+}
+export const getSalesSync = (sourceId: string) =>
+  request<SalesSync | null>('GET', `/data-sources/${sourceId}/sales-sync`)
+export const createSalesSync = (sourceId: string, body: {
+  date_column?: string; interval_minutes?: number; window_days?: number
+  reforecast_on_change?: boolean; name?: string
+}) => request<SalesSync>('POST', `/data-sources/${sourceId}/sales-sync`, body)
+export const updateSalesSync = (sourceId: string, body: Partial<Pick<SalesSync,
+  'date_column' | 'interval_minutes' | 'window_days' | 'reforecast_on_change' | 'enabled'>>) =>
+  request<SalesSync>('PATCH', `/data-sources/${sourceId}/sales-sync`, body)
+export const deleteSalesSync = (sourceId: string) =>
+  request<{ deleted: boolean; dataset_id: string }>('DELETE', `/data-sources/${sourceId}/sales-sync`)
+export const runSalesSync = (sourceId: string) =>
+  request<{ run: SalesSyncRun; sync: SalesSync }>('POST', `/data-sources/${sourceId}/sales-sync/run`)
+
 export const exportSqlQueryXlsx = (id: string, sql: string, filename: string) =>
   downloadBlobPost(`/data-sources/${id}/export-query`, { sql, format: 'xlsx' }, filename)
 

@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 300,
-  "read": 173,
-  "write": 127
+  "total": 305,
+  "read": 174,
+  "write": 131
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -4551,6 +4551,314 @@
      "scope": "write",
      "summary": "Sales Suggest",
      "description": "Where this database keeps its sales, and the query that imports them (date, product, units per day), ranked, each with the columns it read and why. The first proposal comes with a few real rows. Reads only.",
+     "parameters": [
+      {
+       "name": "source_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "delete-data-sources-source_id-sales-sync",
+     "method": "DELETE",
+     "path": "/data-sources/{source_id}/sales-sync",
+     "tag": "data-sources",
+     "scope": "write",
+     "summary": "Delete Sales Sync",
+     "description": "Stop keeping the dataset in step. The dataset and its forecasts stay.",
+     "parameters": [
+      {
+       "name": "source_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-data-sources-source_id-sales-sync",
+     "method": "GET",
+     "path": "/data-sources/{source_id}/sales-sync",
+     "tag": "data-sources",
+     "scope": "read",
+     "summary": "Get Sales Sync",
+     "description": "The sync of this source, or null when it has none.",
+     "parameters": [
+      {
+       "name": "source_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "patch-data-sources-source_id-sales-sync",
+     "method": "PATCH",
+     "path": "/data-sources/{source_id}/sales-sync",
+     "tag": "data-sources",
+     "scope": "write",
+     "summary": "Update Sales Sync",
+     "description": "Change how often the sync runs, how many days it re-reads, which column dates the sales, whether new sales wake the forecast, or pause it. Turning a stopped sync back on runs it at once.",
+     "parameters": [
+      {
+       "name": "source_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "date_column",
+         "required": false,
+         "type": "string",
+         "max_length": 200,
+         "nullable": true
+        },
+        {
+         "name": "interval_minutes",
+         "required": false,
+         "type": "integer",
+         "nullable": true
+        },
+        {
+         "name": "window_days",
+         "required": false,
+         "type": "integer",
+         "nullable": true
+        },
+        {
+         "name": "reforecast_on_change",
+         "required": false,
+         "type": "boolean",
+         "nullable": true
+        },
+        {
+         "name": "enabled",
+         "required": false,
+         "type": "boolean",
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "date_column": "2026-10-01",
+       "interval_minutes": 1,
+       "window_days": 1,
+       "reforecast_on_change": false,
+       "enabled": false
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-data-sources-source_id-sales-sync",
+     "method": "POST",
+     "path": "/data-sources/{source_id}/sales-sync",
+     "tag": "data-sources",
+     "scope": "write",
+     "summary": "Create Sales Sync",
+     "description": "Load the saved query in full into a new dataset and keep it in step: every interval the last days are re-read from the database.",
+     "parameters": [
+      {
+       "name": "source_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "date_column",
+         "required": false,
+         "type": "string",
+         "max_length": 200,
+         "nullable": true
+        },
+        {
+         "name": "interval_minutes",
+         "required": false,
+         "type": "integer",
+         "nullable": true
+        },
+        {
+         "name": "window_days",
+         "required": false,
+         "type": "integer",
+         "nullable": true
+        },
+        {
+         "name": "reforecast_on_change",
+         "required": false,
+         "type": "boolean",
+         "nullable": true
+        },
+        {
+         "name": "name",
+         "required": false,
+         "type": "string",
+         "max_length": 200,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "date_column": "2026-10-01",
+       "interval_minutes": 1,
+       "window_days": 1,
+       "reforecast_on_change": false,
+       "name": "Example name"
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-data-sources-source_id-sales-sync-run",
+     "method": "POST",
+     "path": "/data-sources/{source_id}/sales-sync/run",
+     "tag": "data-sources",
+     "scope": "write",
+     "summary": "Run Sales Sync",
+     "description": "Sync now instead of waiting for the interval. Returns the run's numbers and the sync's state after it (a failed run is a state, not a 500).",
      "parameters": [
       {
        "name": "source_id",

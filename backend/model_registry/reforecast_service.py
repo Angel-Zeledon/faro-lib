@@ -58,12 +58,16 @@ def _trained_dataset_hash(tenant_id: str, session_id: str) -> Optional[str]:
 
 
 def _newer_dataset_id(tenant_id: str, dataset_id: str) -> Optional[str]:
-    """A later snapshot of the same SQL source, if one has been materialized."""
+    """A later snapshot of the same SQL source, if one has been materialized.
+    Never for a dataset a sales sync keeps in step: that one IS the newest data
+    (its file is updated in place), and a one-off copy made later is not."""
     row = query_one(
         """SELECT n.id FROM datasets d
              JOIN datasets n ON n.tenant_id = d.tenant_id AND n.parent_id = d.parent_id
                             AND n.id <> d.id AND n.uploaded_at > d.uploaded_at
             WHERE d.id = %s AND d.tenant_id = %s AND d.parent_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM sales_syncs y
+                               WHERE y.tenant_id = d.tenant_id AND y.dataset_id = d.id)
             ORDER BY n.uploaded_at DESC LIMIT 1""",
         (dataset_id, tenant_id),
     )

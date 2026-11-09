@@ -729,3 +729,99 @@ def analyze_sku(
         return obj
 
     return ok({"sku": sku_id, "report": _sanitize(report), "series": series, "outliers": outliers})
+
+
+# ── Sales kept in step with the database (backend/sales_sync/) ────────────────
+
+class SalesSyncCreate(BaseModel):
+    # The column that dates each sale. Optional: when the query's headers make
+    # it obvious it is found; when not, the refusal lists the columns to pick from.
+    date_column: Optional[str] = Field(default=None, max_length=200)
+    interval_minutes: Optional[int] = None
+    window_days: Optional[int] = None
+    reforecast_on_change: Optional[bool] = None
+    # The dataset's name; the screen sends it in the user's language.
+    name: Optional[str] = Field(default=None, max_length=200)
+
+
+class SalesSyncPatch(BaseModel):
+    date_column: Optional[str] = Field(default=None, max_length=200)
+    interval_minutes: Optional[int] = None
+    window_days: Optional[int] = None
+    reforecast_on_change: Optional[bool] = None
+    enabled: Optional[bool] = None
+
+
+def _sync_or_404(tenant_id: str, source_id: str) -> dict:
+    from backend.sales_sync import service as sync_svc
+    row = sync_svc.for_source(tenant_id, source_id)
+    if not row:
+        raise AppError("sales_sync_not_found", "This data source is not kept in step",
+                       status_code=404)
+    return row
+
+
+@router.get("/{source_id}/sales-sync")
+def get_sales_sync(source_id: str, user: CurrentUser = Depends(get_current_user)):
+    """The sync of this source, or null when it has none."""
+    from backend.sales_sync import service as sync_svc
+    _ds_or_404(user.tenant_id, source_id)
+    row = sync_svc.for_source(user.tenant_id, source_id)
+    return ok(sync_svc.public(row) if row else None)
+
+
+@router.post("/{source_id}/sales-sync")
+def create_sales_sync(source_id: str, body: SalesSyncCreate, request: Request,
+                      user: CurrentUser = Depends(require_analyst_or_above)):
+    """Load the saved query in full into a new dataset and keep it in step:
+    every interval the last days are re-read from the database."""
+    from backend.sales_sync import service as sync_svc
+    src = _ds_or_404(user.tenant_id, source_id)
+    created = sync_svc.create(user.tenant_id, user.user_id, source_id,
+                              body.model_dump(exclude_none=True))
+    audit.note(request, target_id=created["id"], label=src.get("name"),
+               after={"dataset_id": created["dataset_id"],
+                      "date_column": created["date_column"],
+                      "interval_minutes": created["interval_minutes"],
+                      "window_days": created["window_days"]})
+    return ok(created)
+
+
+@router.patch("/{source_id}/sales-sync")
+def update_sales_sync(source_id: str, body: SalesSyncPatch, request: Request,
+                      user: CurrentUser = Depends(require_analyst_or_above)):
+    """Change how often the sync runs, how many days it re-reads, which column
+    dates the sales, whether new sales wake the forecast, or pause it. Turning
+    a stopped sync back on runs it at once."""
+    from backend.sales_sync import service as sync_svc
+    row = _sync_or_404(user.tenant_id, source_id)
+    changes = body.model_dump(exclude_none=True)
+    updated = sync_svc.update(user.tenant_id, row["id"], changes)
+    audit.note(request, target_id=row["id"],
+               before={k: sync_svc.public(row).get(k) for k in changes},
+               after={k: updated.get(k) for k in changes})
+    return ok(updated)
+
+
+@router.delete("/{source_id}/sales-sync")
+def delete_sales_sync(source_id: str, request: Request,
+                      user: CurrentUser = Depends(require_analyst_or_above)):
+    """Stop keeping the dataset in step. The dataset and its forecasts stay."""
+    from backend.sales_sync import service as sync_svc
+    row = _sync_or_404(user.tenant_id, source_id)
+    sync_svc.delete(user.tenant_id, row["id"])
+    audit.note(request, target_id=row["id"], before={"dataset_id": row["dataset_id"]})
+    return ok({"deleted": True, "dataset_id": row["dataset_id"]})
+
+
+@router.post("/{source_id}/sales-sync/run")
+def run_sales_sync(source_id: str, request: Request,
+                   user: CurrentUser = Depends(require_analyst_or_above)):
+    """Sync now instead of waiting for the interval. Returns the run's numbers
+    and the sync's state after it (a failed run is a state, not a 500)."""
+    from backend.sales_sync import service as sync_svc
+    row = _sync_or_404(user.tenant_id, source_id)
+    stats = sync_svc.run_now(user.tenant_id, row["id"])
+    audit.note(request, target_id=row["id"], after={"error": stats.get("error"),
+                                                     "changed": stats.get("changed")})
+    return ok({"run": stats, "sync": sync_svc.public(sync_svc.get(user.tenant_id, row["id"]))})

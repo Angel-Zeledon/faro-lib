@@ -267,11 +267,22 @@ async def replace_file_source(
     _reject_unsupported_extension(suffix)
 
     content = await file.read()
-    size_bytes = len(content)
-    _reject_oversized_upload(size_bytes)
+    _reject_oversized_upload(len(content))
+    swap_dataset_file(tenant_id, source_id, content, suffix, file.filename)
+    _track_new_sales(tenant_id, source_id)
+    return _public(get_source(tenant_id, source_id))
 
+
+def swap_dataset_file(tenant_id: str, dataset_id: str, content: bytes, suffix: str,
+                      filename: Optional[str], *, compress_previous: bool = False) -> None:
+    """Put `content` in place of a dataset's file and update its row. Size
+    checks are the caller's (an upload and a database sync answer to different
+    ceilings). `compress_previous` gzips the superseded copy: a sales sync
+    re-writes a large file many times a day, and keeping every version as
+    plain text would fill the disk."""
+    size_bytes = len(content)
     from backend.storage import paths
-    dst_dir = paths.dataset_dir(tenant_id, source_id)
+    dst_dir = paths.dataset_dir(tenant_id, dataset_id)
     dst_dir.mkdir(parents=True, exist_ok=True)
 
     # Atomic write: save to .tmp first, verify, then swap — prevents data loss
@@ -295,7 +306,14 @@ async def replace_file_source(
         keep_dir = dst_dir / "previous" / stamp
         keep_dir.mkdir(parents=True, exist_ok=True)
         for old in superseded:
-            old.replace(keep_dir / old.name)
+            if compress_previous:
+                import gzip
+                import shutil
+                with open(old, "rb") as src, gzip.open(keep_dir / f"{old.name}.gz", "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                old.unlink()
+            else:
+                old.replace(keep_dir / old.name)
 
     file_path = dst_dir / f"data{suffix}"
     tmp_path.replace(file_path)
@@ -310,10 +328,9 @@ async def replace_file_source(
                size_bytes=%s, row_count=%s, column_count=%s,
                preview_cache=NULL, connection_status='connected', updated_at=NOW()
            WHERE id=%s AND tenant_id=%s""",
-        (file.filename, suffix.lstrip("."), str(file_path), size_bytes, row_count, col_count, source_id, tenant_id),
+        (filename, suffix.lstrip("."), str(file_path), size_bytes, row_count, col_count,
+         dataset_id, tenant_id),
     )
-    _track_new_sales(tenant_id, source_id)
-    return _public(get_source(tenant_id, source_id))
 
 
 # ── Adding sales to a file source ──────────────────────────────────────────────
@@ -868,6 +885,79 @@ def materialize_sql_source(
     )
     _track_new_sales(tenant_id, new_id)
     return _public(get_source(tenant_id, new_id))
+
+
+# ── Reading a query into a file (the sales sync) ───────────────────────────────
+
+def _quote_ident(engine: str, name: str) -> str:
+    if engine == "mysql":
+        return "`" + name.replace("`", "``") + "`"
+    if engine == "mssql":
+        return "[" + name.replace("]", "]]") + "]"
+    return '"' + name.replace('"', '""') + '"'
+
+
+def windowed_sql(engine: str, sql: str, date_column: str, since: str) -> str:
+    """`sql` wrapped so the DATABASE returns only rows dated `since` or later.
+
+    Only used when the column came back as a real date/timestamp (see
+    `stream_query_to_csv`): comparing a TEXT date such as '15/10/2026' with a
+    literal would drop rows without a word. `since` is an ISO date we produce
+    ourselves (validated here), never user text, so the literal is safe; user
+    SQL is sent with no bind parameters at all (`_read_only_rows`)."""
+    day = datetime.strptime(since, "%Y-%m-%d").date()
+    inner = sql.strip().rstrip(";").rstrip()
+    col = _quote_ident(engine, date_column)
+    if engine == "oracle":
+        return f"SELECT * FROM ({inner}) q WHERE q.{col} >= DATE '{day.isoformat()}'"
+    # 'YYYYMMDD' is the one spelling SQL Server reads the same under every
+    # DATEFORMAT / language setting.
+    literal = day.strftime("%Y%m%d") if engine == "mssql" else day.isoformat()
+    return f"SELECT * FROM ({inner}) AS q WHERE q.{col} >= '{literal}'"
+
+
+def stream_query_to_csv(tenant_id: str, cfg: dict, sql: str, dest: Path, *,
+                        max_rows: int, watch_column: Optional[str] = None) -> dict:
+    """Run `sql` read-only and write its rows to `dest` as CSV, the way
+    `materialize_sql_source` writes a snapshot. Refuses past `max_rows` rather
+    than cutting the result short. Returns `{rows, columns, native_dates}`:
+    `native_dates` says whether every non-empty value of `watch_column` came
+    back as a date/datetime object (None when the column is absent or empty),
+    which is what makes filtering by it in the database safe."""
+    import csv as _csv
+    from datetime import date as _date
+
+    from backend.datasources.values import csv_cell
+    from backend.utils.csv_safe import csv_safe
+
+    rows = 0
+    columns: list[str] = []
+    native: Optional[bool] = None
+    tmp = dest.with_name(dest.name + ".tmp")
+    try:
+        with _read_only_rows(cfg, sql, stream=True, tenant_id=tenant_id, bulk=True) as result:
+            columns = [str(c) for c in result.keys()]
+            watch = columns.index(watch_column) if watch_column in columns else None
+            with open(tmp, "w", newline="", encoding="utf-8") as f:
+                writer = _csv.writer(f)
+                writer.writerow([csv_safe(c) for c in columns])
+                while True:
+                    batch = result.fetchmany(FETCH_BATCH)
+                    if not batch:
+                        break
+                    rows += len(batch)
+                    if rows > max_rows:
+                        raise _too_large(max_rows, "materialization")
+                    for r in batch:
+                        if watch is not None and r[watch] is not None:
+                            is_date = isinstance(r[watch], _date)
+                            native = is_date if native is None else (native and is_date)
+                        writer.writerow([csv_cell(v) for v in r])
+    except Exception as exc:  # noqa: BLE001
+        tmp.unlink(missing_ok=True)
+        raise _classified(exc, cfg) from None
+    tmp.replace(dest)
+    return {"rows": rows, "columns": columns, "native_dates": native}
 
 
 @dataclass

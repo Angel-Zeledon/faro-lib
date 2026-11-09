@@ -63,10 +63,11 @@ def merge_sales(existing_path: str, incoming: bytes, incoming_suffix: str, *,
     `existing_path`. Raises SalesMergeError when the two files cannot be merged
     without guessing (different columns, a key column missing, nothing readable).
     """
-    old = _read_df(existing_path, None, None)
-    new = _read_df(incoming, _fmt_of_suffix(incoming_suffix), None)
-    old.columns = [str(c) for c in old.columns]
-    new.columns = [str(c) for c in new.columns]
+    # Cell for cell: a merge re-writes the WHOLE history, so reading it with
+    # type inference turned the code "00123" into 123 (another product as far
+    # as every later join is concerned) and every quantity into "5.0".
+    old = _read_as_text(existing_path, None)
+    new = _read_as_text(incoming, _fmt_of_suffix(incoming_suffix))
 
     needed = [date_col, *key_cols]
     missing_in_old = [c for c in needed if c not in old.columns]
@@ -138,3 +139,121 @@ def sales_key_from_columns(columns: list[str]) -> Optional[tuple[str, list[str]]
         return None
     store = next((low[n] for n in ("tienda", "store", "sucursal", "bodega", "warehouse") if n in low), None)
     return date, [sku] + ([store] if store else [])
+
+
+# -- Keeping a dataset in step with a database ----------------------------------
+
+def _read_cells(source) -> pd.DataFrame:
+    """A CSV read cell for cell: every value stays the text it was written as,
+    so a code like "00123" is not turned into 123 and an empty cell stays empty.
+    (`merge_sales` infers types, which a re-written history must not.)"""
+    from backend.dataframes.io import _csv_sep, read_csv_any_encoding
+
+    sep = _csv_sep(source)
+    buf = _io.BytesIO(source) if isinstance(source, bytes) else source
+    df = read_csv_any_encoding(buf, sep=sep, dtype=str, keep_default_na=False)
+    df.columns = [str(c) for c in df.columns]
+    return df
+
+
+def _read_as_text(source, fmt: Optional[str]) -> pd.DataFrame:
+    """Any table as text cells. A CSV is read as text from the start (nothing
+    is inferred, so nothing is lost); a binary format (Excel, Parquet, JSON)
+    has real types already, which are written back as their plain text."""
+    from backend.dataframes.io import _fmt_from_path
+
+    resolved = fmt or (_fmt_from_path(source) if isinstance(source, str) else "csv")
+    if resolved == "csv":
+        return _read_cells(source)
+    df = _read_df(source, fmt, None)
+    df.columns = [str(c) for c in df.columns]
+    return df.astype(object).where(pd.notna(df), "").astype(str)
+
+
+def _canonical(df: pd.DataFrame) -> pd.DataFrame:
+    """Rows in an order that does not depend on the order the database returned
+    them in: a query without ORDER BY must not read as "the sales changed"."""
+    if df.empty:
+        return df.reset_index(drop=True)
+    return df.sort_values(list(df.columns), kind="stable").reset_index(drop=True)
+
+
+def latest_date(path: str, date_col: str) -> Optional[str]:
+    """The newest readable date in a stored sales file, ISO, or None."""
+    df = _read_cells(path)
+    if date_col not in df.columns or df.empty:
+        return None
+    dates = _parse_dates(df[date_col])
+    newest = dates.max()
+    return None if pd.isna(newest) else newest.date().isoformat()
+
+
+def replace_window(existing_path: str, incoming_path: str, *, date_col: str,
+                   since: str) -> tuple[Optional[bytes], dict]:
+    """Replace every stored row dated `since` or later with the incoming rows
+    dated `since` or later; rows before `since` are kept as they are.
+
+    Why a window and not `merge_sales`: a database query returns what is true
+    NOW for the days it covers. A sale cancelled in the ERP has to disappear
+    from those days, and an invoice with two lines of the same product on one
+    day is two rows, not one row that replaces the other. Re-reading the last
+    days and swapping them in gets both right; a key-by-key merge gets neither.
+
+    Incoming rows before `since` are ignored, so a full read (a query the
+    database could not filter) gives the same result as a filtered one. Stored
+    rows whose date cannot be read are kept; incoming ones are skipped and
+    counted.
+
+    Returns (CSV bytes, stats), or (None, stats) when the window holds exactly
+    the rows it held already (in any order): nothing is written, so an
+    unchanged database never produces a new version of the file.
+    """
+    old = _read_cells(existing_path)
+    new = _read_cells(incoming_path)
+    if date_col not in old.columns:
+        raise SalesMergeError("sales_sync_date_column_missing",
+                              "The stored file has no column with that name", column=date_col)
+    missing = [c for c in old.columns if c not in new.columns]
+    extra = [c for c in new.columns if c not in old.columns]
+    if missing or extra:
+        raise SalesMergeError(
+            "sales_append_columns_differ",
+            "The query no longer returns the same columns as the stored data",
+            missing=", ".join(missing[:10]), extra=", ".join(extra[:10]),
+        )
+    new = new[list(old.columns)]
+    start = pd.Timestamp(since).normalize()
+
+    old_dates = _parse_dates(old[date_col])
+    new_dates = _parse_dates(new[date_col])
+    unreadable = int(new_dates.isna().sum())
+    in_old_window = (old_dates >= start).fillna(False).to_numpy(dtype=bool)
+    in_new_window = (new_dates >= start).fillna(False).to_numpy(dtype=bool)
+
+    kept = old[~in_old_window]
+    old_window = _canonical(old[in_old_window])
+    new_window = _canonical(new[in_new_window])
+    newest = new_dates[in_new_window].max() if in_new_window.any() else pd.NaT
+    if pd.isna(newest):
+        newest = old_dates.max()
+
+    stats = {
+        "since": start.date().isoformat(),
+        "previous_rows": int(len(old)),
+        "window_rows_before": int(len(old_window)),
+        "window_rows_after": int(len(new_window)),
+        "read_rows": int(len(new)),
+        "skipped_unreadable_date": unreadable,
+        "total_rows": int(len(kept) + len(new_window)),
+        "latest_date": None if pd.isna(newest) else newest.date().isoformat(),
+        "changed": True,
+    }
+    if old_window.equals(new_window):
+        stats["changed"] = False
+        stats["total_rows"] = int(len(old))
+        return None, stats
+
+    merged = pd.concat([kept, new_window], ignore_index=True)
+    buf = _io.StringIO()
+    merged.to_csv(buf, index=False)
+    return buf.getvalue().encode("utf-8"), stats

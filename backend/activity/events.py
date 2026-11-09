@@ -551,6 +551,35 @@ EVENTS: dict[str, EventSpec] = {
         detail_keys=("profile_name", "edits_replaced"),
     ),
 
+    # ── Sales kept in step with a database (backend/sales_sync/) ────────────
+    # Loading and applying are history. A sync that keeps failing or stopped
+    # needs a person, so it reaches the bell; so does a re-forecast schedule
+    # the sync created on its own (somebody should know it exists).
+    "sales_sync.created": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("source_name", "rows"),
+    ),
+    "sales_sync.run_applied": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("source_name", "rows", "latest_date"),
+    ),
+    "sales_sync.run_failed": EventSpec(
+        kind="data", severity=WARNING,
+        detail_keys=("source_name",),
+    ),
+    "sales_sync.blocked": EventSpec(
+        kind="data", severity=CRITICAL,
+        detail_keys=("source_name",),
+    ),
+    "sales_sync.recovered": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("source_name",),
+    ),
+    "sales_sync.schedule_created": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("session_name",),
+    ),
+
     # ── File drops (backend/file_drop/) ──────────────────────────────────────
     # A file applied is history. A file held for a person or rejected, and a source
     # that stopped or keeps failing, need a decision, so they reach the bell.
@@ -1009,6 +1038,9 @@ REASONS: tuple[str, ...] = (
     "file_drop_file_rejected",
     "file_drop_source_stopped",
     "file_drop_source_failing",
+    # a sales sync stopped (needs a person) or keeps failing; params: source_name, code
+    "sales_sync_stopped",
+    "sales_sync_failing",
     # an outbound webhook gave up on `days` different days in a row
     "webhook_failing_for_days",
     # the audit stream gave up on `days` different days, or its address is refused

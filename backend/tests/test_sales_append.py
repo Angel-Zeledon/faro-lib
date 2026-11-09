@@ -114,3 +114,17 @@ def test_viewer_is_refused_and_nothing_changes(client, analyst_headers, viewer_h
 def test_another_tenants_source_is_not_found(client, analyst_headers):
     resp = _append(client, analyst_headers, "ds_does_not_exist", b"sku,fecha,cantidad\nA1,2026-01-11,5\n")
     assert resp.status_code == 404
+
+
+def test_codes_and_quantities_are_written_back_exactly_as_they_were(client, analyst_headers):
+    # A merge rewrites the whole history. It used to read it with type
+    # inference: the code "00123" came back as 123 (a different product for
+    # every later join) and every quantity as "5.0".
+    src = _upload(client, analyst_headers,
+                  b"sku,fecha,cantidad\n00123,2026-01-01,5\n00123,2026-01-02,\n")
+    resp = _append(client, analyst_headers, src["id"], b"sku,fecha,cantidad\n00777,2026-01-03,2\n")
+    assert resp.status_code == 200, resp.text
+    lines, row = _lines(src["id"])
+    assert lines == ["sku,fecha,cantidad", "00123,2026-01-01,5", "00123,2026-01-02,",
+                     "00777,2026-01-03,2"]
+    assert row["row_count"] == 3
