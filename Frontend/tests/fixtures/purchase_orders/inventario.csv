@@ -1,0 +1,5 @@
+sku,warehouse,display_name,category,brand,unit_of_measure,barcode,current_stock,min_stock,lead_time_days,unit_cost,sale_price,moq,supplier,notes
+PO-A,principal,Tornillo A,Ferreteria,,unidad,,30,0,5,100,180,1,Ferretera Norte E2E,
+PO-B,principal,Tuerca B,Ferreteria,,unidad,,4000,0,5,50,90,1,Ferretera Norte E2E,
+PO-C,principal,Arandela C,Ferreteria,,unidad,,3000,0,7,20,40,1,Distribuidora Sur E2E,
+PO-D,principal,Clavo D,Ferreteria,,unidad,,12,0,7,10,25,1,Distribuidora Sur E2E,

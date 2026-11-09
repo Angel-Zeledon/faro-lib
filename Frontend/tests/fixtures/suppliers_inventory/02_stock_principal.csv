@@ -1,0 +1,7 @@
+sku,warehouse,display_name,category,brand,unit_of_measure,barcode,current_stock,min_stock,lead_time_days,unit_cost,sale_price,moq,supplier,notes
+SI-001,principal,Aceite Girasol 1L,Abarrotes,,botella,7790000000011,120,30,10,1500,2100,12,Alfa Distribuciones E2E,
+SI-002,principal,Azucar Morena 2kg,Abarrotes,,bolsa,7790000000028,80,20,10,1800,2500,10,Alfa Distribuciones E2E,
+SI-003,principal,Leche Entera 1L,Lacteos,,caja,7790000000035,200,50,3,700,990,24,Beta Lacteos E2E,
+SI-004,principal,Queso Fresco 500g,Lacteos,,unidad,7790000000042,45,10,3,2600,3500,6,Beta Lacteos E2E,
+SI-005,principal,Atun en Lata 160g,Enlatados,,lata,7790000000059,300,60,21,950,1400,48,Alfa Distribuciones E2E,
+SI-006,principal,Galletas Soda 200g,Abarrotes,,paquete,7790000000066,75,15,10,400,650,24,Alfa Distribuciones E2E,

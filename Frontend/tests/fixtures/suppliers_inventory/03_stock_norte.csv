@@ -1,0 +1,3 @@
+sku,warehouse,current_stock,lead_time_days,unit_cost,supplier
+SI-005,Norte,40,21,950,Alfa Distribuciones E2E
+SI-003,Norte,60,3,700,Beta Lacteos E2E
