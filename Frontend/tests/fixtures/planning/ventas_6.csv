@@ -1,0 +1,3307 @@
+﻿fecha,sku,nombre,categoria,cantidad
+2025-05-01,CR-001,Arroz 1kg,Granos,38
+2025-05-02,CR-001,Arroz 1kg,Granos,261
+2025-05-03,CR-001,Arroz 1kg,Granos,200
+2025-05-04,CR-001,Arroz 1kg,Granos,31
+2025-05-05,CR-001,Arroz 1kg,Granos,146
+2025-05-06,CR-001,Arroz 1kg,Granos,152
+2025-05-07,CR-001,Arroz 1kg,Granos,197
+2025-05-08,CR-001,Arroz 1kg,Granos,177
+2025-05-09,CR-001,Arroz 1kg,Granos,249
+2025-05-10,CR-001,Arroz 1kg,Granos,210
+2025-05-11,CR-001,Arroz 1kg,Granos,39
+2025-05-12,CR-001,Arroz 1kg,Granos,183
+2025-05-13,CR-001,Arroz 1kg,Granos,129
+2025-05-14,CR-001,Arroz 1kg,Granos,212
+2025-05-15,CR-001,Arroz 1kg,Granos,226
+2025-05-16,CR-001,Arroz 1kg,Granos,248
+2025-05-17,CR-001,Arroz 1kg,Granos,165
+2025-05-18,CR-001,Arroz 1kg,Granos,51
+2025-05-19,CR-001,Arroz 1kg,Granos,172
+2025-05-20,CR-001,Arroz 1kg,Granos,199
+2025-05-21,CR-001,Arroz 1kg,Granos,143
+2025-05-22,CR-001,Arroz 1kg,Granos,165
+2025-05-23,CR-001,Arroz 1kg,Granos,245
+2025-05-24,CR-001,Arroz 1kg,Granos,175
+2025-05-25,CR-001,Arroz 1kg,Granos,44
+2025-05-26,CR-001,Arroz 1kg,Granos,153
+2025-05-27,CR-001,Arroz 1kg,Granos,158
+2025-05-28,CR-001,Arroz 1kg,Granos,203
+2025-05-29,CR-001,Arroz 1kg,Granos,179
+2025-05-30,CR-001,Arroz 1kg,Granos,271
+2025-05-31,CR-001,Arroz 1kg,Granos,269
+2025-06-01,CR-001,Arroz 1kg,Granos,45
+2025-06-02,CR-001,Arroz 1kg,Granos,201
+2025-06-03,CR-001,Arroz 1kg,Granos,161
+2025-06-04,CR-001,Arroz 1kg,Granos,187
+2025-06-05,CR-001,Arroz 1kg,Granos,208
+2025-06-06,CR-001,Arroz 1kg,Granos,229
+2025-06-07,CR-001,Arroz 1kg,Granos,225
+2025-06-08,CR-001,Arroz 1kg,Granos,32
+2025-06-09,CR-001,Arroz 1kg,Granos,159
+2025-06-10,CR-001,Arroz 1kg,Granos,198
+2025-06-11,CR-001,Arroz 1kg,Granos,184
+2025-06-12,CR-001,Arroz 1kg,Granos,201
+2025-06-13,CR-001,Arroz 1kg,Granos,258
+2025-06-14,CR-001,Arroz 1kg,Granos,199
+2025-06-15,CR-001,Arroz 1kg,Granos,58
+2025-06-16,CR-001,Arroz 1kg,Granos,222
+2025-06-17,CR-001,Arroz 1kg,Granos,195
+2025-06-18,CR-001,Arroz 1kg,Granos,162
+2025-06-19,CR-001,Arroz 1kg,Granos,207
+2025-06-20,CR-001,Arroz 1kg,Granos,232
+2025-06-21,CR-001,Arroz 1kg,Granos,195
+2025-06-22,CR-001,Arroz 1kg,Granos,42
+2025-06-23,CR-001,Arroz 1kg,Granos,234
+2025-06-24,CR-001,Arroz 1kg,Granos,118
+2025-06-25,CR-001,Arroz 1kg,Granos,204
+2025-06-26,CR-001,Arroz 1kg,Granos,179
+2025-06-27,CR-001,Arroz 1kg,Granos,263
+2025-06-28,CR-001,Arroz 1kg,Granos,190
+2025-06-29,CR-001,Arroz 1kg,Granos,52
+2025-06-30,CR-001,Arroz 1kg,Granos,197
+2025-07-01,CR-001,Arroz 1kg,Granos,230
+2025-07-02,CR-001,Arroz 1kg,Granos,131
+2025-07-03,CR-001,Arroz 1kg,Granos,239
+2025-07-04,CR-001,Arroz 1kg,Granos,232
+2025-07-05,CR-001,Arroz 1kg,Granos,158
+2025-07-06,CR-001,Arroz 1kg,Granos,47
+2025-07-07,CR-001,Arroz 1kg,Granos,181
+2025-07-08,CR-001,Arroz 1kg,Granos,173
+2025-07-09,CR-001,Arroz 1kg,Granos,171
+2025-07-10,CR-001,Arroz 1kg,Granos,154
+2025-07-11,CR-001,Arroz 1kg,Granos,213
+2025-07-12,CR-001,Arroz 1kg,Granos,202
+2025-07-13,CR-001,Arroz 1kg,Granos,47
+2025-07-14,CR-001,Arroz 1kg,Granos,260
+2025-07-15,CR-001,Arroz 1kg,Granos,197
+2025-07-16,CR-001,Arroz 1kg,Granos,220
+2025-07-17,CR-001,Arroz 1kg,Granos,198
+2025-07-18,CR-001,Arroz 1kg,Granos,239
+2025-07-19,CR-001,Arroz 1kg,Granos,240
+2025-07-20,CR-001,Arroz 1kg,Granos,40
+2025-07-21,CR-001,Arroz 1kg,Granos,153
+2025-07-22,CR-001,Arroz 1kg,Granos,181
+2025-07-23,CR-001,Arroz 1kg,Granos,184
+2025-07-24,CR-001,Arroz 1kg,Granos,203
+2025-07-25,CR-001,Arroz 1kg,Granos,22
+2025-07-26,CR-001,Arroz 1kg,Granos,183
+2025-07-27,CR-001,Arroz 1kg,Granos,38
+2025-07-28,CR-001,Arroz 1kg,Granos,180
+2025-07-29,CR-001,Arroz 1kg,Granos,191
+2025-07-30,CR-001,Arroz 1kg,Granos,218
+2025-07-31,CR-001,Arroz 1kg,Granos,255
+2025-08-01,CR-001,Arroz 1kg,Granos,241
+2025-08-02,CR-001,Arroz 1kg,Granos,31
+2025-08-03,CR-001,Arroz 1kg,Granos,49
+2025-08-04,CR-001,Arroz 1kg,Granos,193
+2025-08-05,CR-001,Arroz 1kg,Granos,155
+2025-08-06,CR-001,Arroz 1kg,Granos,129
+2025-08-07,CR-001,Arroz 1kg,Granos,167
+2025-08-08,CR-001,Arroz 1kg,Granos,221
+2025-08-09,CR-001,Arroz 1kg,Granos,228
+2025-08-10,CR-001,Arroz 1kg,Granos,58
+2025-08-11,CR-001,Arroz 1kg,Granos,197
+2025-08-12,CR-001,Arroz 1kg,Granos,225
+2025-08-13,CR-001,Arroz 1kg,Granos,164
+2025-08-14,CR-001,Arroz 1kg,Granos,262
+2025-08-15,CR-001,Arroz 1kg,Granos,31
+2025-08-16,CR-001,Arroz 1kg,Granos,235
+2025-08-17,CR-001,Arroz 1kg,Granos,40
+2025-08-18,CR-001,Arroz 1kg,Granos,171
+2025-08-19,CR-001,Arroz 1kg,Granos,128
+2025-08-20,CR-001,Arroz 1kg,Granos,186
+2025-08-21,CR-001,Arroz 1kg,Granos,157
+2025-08-22,CR-001,Arroz 1kg,Granos,239
+2025-08-23,CR-001,Arroz 1kg,Granos,193
+2025-08-24,CR-001,Arroz 1kg,Granos,49
+2025-08-25,CR-001,Arroz 1kg,Granos,207
+2025-08-26,CR-001,Arroz 1kg,Granos,160
+2025-08-27,CR-001,Arroz 1kg,Granos,215
+2025-08-28,CR-001,Arroz 1kg,Granos,212
+2025-08-29,CR-001,Arroz 1kg,Granos,207
+2025-08-30,CR-001,Arroz 1kg,Granos,216
+2025-08-31,CR-001,Arroz 1kg,Granos,40
+2025-09-01,CR-001,Arroz 1kg,Granos,239
+2025-09-02,CR-001,Arroz 1kg,Granos,151
+2025-09-03,CR-001,Arroz 1kg,Granos,136
+2025-09-04,CR-001,Arroz 1kg,Granos,205
+2025-09-05,CR-001,Arroz 1kg,Granos,215
+2025-09-06,CR-001,Arroz 1kg,Granos,225
+2025-09-07,CR-001,Arroz 1kg,Granos,53
+2025-09-08,CR-001,Arroz 1kg,Granos,180
+2025-09-09,CR-001,Arroz 1kg,Granos,158
+2025-09-10,CR-001,Arroz 1kg,Granos,188
+2025-09-11,CR-001,Arroz 1kg,Granos,214
+2025-09-12,CR-001,Arroz 1kg,Granos,240
+2025-09-13,CR-001,Arroz 1kg,Granos,219
+2025-09-14,CR-001,Arroz 1kg,Granos,67
+2025-09-15,CR-001,Arroz 1kg,Granos,29
+2025-09-16,CR-001,Arroz 1kg,Granos,187
+2025-09-17,CR-001,Arroz 1kg,Granos,219
+2025-09-18,CR-001,Arroz 1kg,Granos,248
+2025-09-19,CR-001,Arroz 1kg,Granos,195
+2025-09-20,CR-001,Arroz 1kg,Granos,250
+2025-09-21,CR-001,Arroz 1kg,Granos,36
+2025-09-22,CR-001,Arroz 1kg,Granos,191
+2025-09-23,CR-001,Arroz 1kg,Granos,214
+2025-09-24,CR-001,Arroz 1kg,Granos,198
+2025-09-25,CR-001,Arroz 1kg,Granos,152
+2025-09-26,CR-001,Arroz 1kg,Granos,247
+2025-09-27,CR-001,Arroz 1kg,Granos,227
+2025-09-28,CR-001,Arroz 1kg,Granos,54
+2025-09-29,CR-001,Arroz 1kg,Granos,224
+2025-09-30,CR-001,Arroz 1kg,Granos,179
+2025-10-01,CR-001,Arroz 1kg,Granos,209
+2025-10-02,CR-001,Arroz 1kg,Granos,202
+2025-10-03,CR-001,Arroz 1kg,Granos,238
+2025-10-04,CR-001,Arroz 1kg,Granos,244
+2025-10-05,CR-001,Arroz 1kg,Granos,48
+2025-10-06,CR-001,Arroz 1kg,Granos,195
+2025-10-07,CR-001,Arroz 1kg,Granos,198
+2025-10-08,CR-001,Arroz 1kg,Granos,188
+2025-10-09,CR-001,Arroz 1kg,Granos,179
+2025-10-10,CR-001,Arroz 1kg,Granos,214
+2025-10-11,CR-001,Arroz 1kg,Granos,228
+2025-10-12,CR-001,Arroz 1kg,Granos,39
+2025-10-13,CR-001,Arroz 1kg,Granos,174
+2025-10-14,CR-001,Arroz 1kg,Granos,217
+2025-10-15,CR-001,Arroz 1kg,Granos,154
+2025-10-16,CR-001,Arroz 1kg,Granos,200
+2025-10-17,CR-001,Arroz 1kg,Granos,160
+2025-10-18,CR-001,Arroz 1kg,Granos,185
+2025-10-19,CR-001,Arroz 1kg,Granos,43
+2025-10-20,CR-001,Arroz 1kg,Granos,175
+2025-10-21,CR-001,Arroz 1kg,Granos,190
+2025-10-22,CR-001,Arroz 1kg,Granos,171
+2025-10-23,CR-001,Arroz 1kg,Granos,202
+2025-10-24,CR-001,Arroz 1kg,Granos,236
+2025-10-25,CR-001,Arroz 1kg,Granos,197
+2025-10-26,CR-001,Arroz 1kg,Granos,43
+2025-10-27,CR-001,Arroz 1kg,Granos,252
+2025-10-28,CR-001,Arroz 1kg,Granos,180
+2025-10-29,CR-001,Arroz 1kg,Granos,191
+2025-10-30,CR-001,Arroz 1kg,Granos,214
+2025-10-31,CR-001,Arroz 1kg,Granos,284
+2025-11-01,CR-001,Arroz 1kg,Granos,312
+2025-11-02,CR-001,Arroz 1kg,Granos,45
+2025-11-03,CR-001,Arroz 1kg,Granos,224
+2025-11-04,CR-001,Arroz 1kg,Granos,154
+2025-11-05,CR-001,Arroz 1kg,Granos,200
+2025-11-06,CR-001,Arroz 1kg,Granos,235
+2025-11-07,CR-001,Arroz 1kg,Granos,226
+2025-11-08,CR-001,Arroz 1kg,Granos,248
+2025-11-09,CR-001,Arroz 1kg,Granos,59
+2025-11-10,CR-001,Arroz 1kg,Granos,154
+2025-11-11,CR-001,Arroz 1kg,Granos,168
+2025-11-12,CR-001,Arroz 1kg,Granos,140
+2025-11-13,CR-001,Arroz 1kg,Granos,206
+2025-11-14,CR-001,Arroz 1kg,Granos,304
+2025-11-15,CR-001,Arroz 1kg,Granos,252
+2025-11-16,CR-001,Arroz 1kg,Granos,50
+2025-11-17,CR-001,Arroz 1kg,Granos,210
+2025-11-18,CR-001,Arroz 1kg,Granos,149
+2025-11-19,CR-001,Arroz 1kg,Granos,178
+2025-11-20,CR-001,Arroz 1kg,Granos,185
+2025-11-21,CR-001,Arroz 1kg,Granos,234
+2025-11-22,CR-001,Arroz 1kg,Granos,204
+2025-11-23,CR-001,Arroz 1kg,Granos,46
+2025-11-24,CR-001,Arroz 1kg,Granos,153
+2025-11-25,CR-001,Arroz 1kg,Granos,187
+2025-11-26,CR-001,Arroz 1kg,Granos,198
+2025-11-27,CR-001,Arroz 1kg,Granos,156
+2025-11-28,CR-001,Arroz 1kg,Granos,266
+2025-11-29,CR-001,Arroz 1kg,Granos,246
+2025-11-30,CR-001,Arroz 1kg,Granos,55
+2025-12-01,CR-001,Arroz 1kg,Granos,160
+2025-12-02,CR-001,Arroz 1kg,Granos,179
+2025-12-03,CR-001,Arroz 1kg,Granos,196
+2025-12-04,CR-001,Arroz 1kg,Granos,153
+2025-12-05,CR-001,Arroz 1kg,Granos,219
+2025-12-06,CR-001,Arroz 1kg,Granos,239
+2025-12-07,CR-001,Arroz 1kg,Granos,54
+2025-12-08,CR-001,Arroz 1kg,Granos,157
+2025-12-09,CR-001,Arroz 1kg,Granos,244
+2025-12-10,CR-001,Arroz 1kg,Granos,251
+2025-12-11,CR-001,Arroz 1kg,Granos,238
+2025-12-12,CR-001,Arroz 1kg,Granos,260
+2025-12-13,CR-001,Arroz 1kg,Granos,229
+2025-12-14,CR-001,Arroz 1kg,Granos,89
+2025-12-15,CR-001,Arroz 1kg,Granos,247
+2025-12-16,CR-001,Arroz 1kg,Granos,266
+2025-12-17,CR-001,Arroz 1kg,Granos,304
+2025-12-18,CR-001,Arroz 1kg,Granos,235
+2025-12-19,CR-001,Arroz 1kg,Granos,246
+2025-12-20,CR-001,Arroz 1kg,Granos,273
+2025-12-21,CR-001,Arroz 1kg,Granos,58
+2025-12-22,CR-001,Arroz 1kg,Granos,230
+2025-12-23,CR-001,Arroz 1kg,Granos,220
+2025-12-24,CR-001,Arroz 1kg,Granos,205
+2025-12-25,CR-001,Arroz 1kg,Granos,29
+2025-12-26,CR-001,Arroz 1kg,Granos,246
+2025-12-27,CR-001,Arroz 1kg,Granos,228
+2025-12-28,CR-001,Arroz 1kg,Granos,50
+2025-12-29,CR-001,Arroz 1kg,Granos,181
+2025-12-30,CR-001,Arroz 1kg,Granos,207
+2025-12-31,CR-001,Arroz 1kg,Granos,178
+2026-01-01,CR-001,Arroz 1kg,Granos,41
+2026-01-02,CR-001,Arroz 1kg,Granos,238
+2026-01-03,CR-001,Arroz 1kg,Granos,220
+2026-01-04,CR-001,Arroz 1kg,Granos,44
+2026-01-05,CR-001,Arroz 1kg,Granos,241
+2026-01-06,CR-001,Arroz 1kg,Granos,166
+2026-01-07,CR-001,Arroz 1kg,Granos,167
+2026-01-08,CR-001,Arroz 1kg,Granos,202
+2026-01-09,CR-001,Arroz 1kg,Granos,249
+2026-01-10,CR-001,Arroz 1kg,Granos,191
+2026-01-11,CR-001,Arroz 1kg,Granos,44
+2026-01-12,CR-001,Arroz 1kg,Granos,161
+2026-01-13,CR-001,Arroz 1kg,Granos,187
+2026-01-14,CR-001,Arroz 1kg,Granos,222
+2026-01-15,CR-001,Arroz 1kg,Granos,246
+2026-01-16,CR-001,Arroz 1kg,Granos,251
+2026-01-17,CR-001,Arroz 1kg,Granos,166
+2026-01-18,CR-001,Arroz 1kg,Granos,34
+2026-01-19,CR-001,Arroz 1kg,Granos,168
+2026-01-20,CR-001,Arroz 1kg,Granos,202
+2026-01-21,CR-001,Arroz 1kg,Granos,184
+2026-01-22,CR-001,Arroz 1kg,Granos,210
+2026-01-23,CR-001,Arroz 1kg,Granos,262
+2026-01-24,CR-001,Arroz 1kg,Granos,229
+2026-01-25,CR-001,Arroz 1kg,Granos,53
+2026-01-26,CR-001,Arroz 1kg,Granos,176
+2026-01-27,CR-001,Arroz 1kg,Granos,162
+2026-01-28,CR-001,Arroz 1kg,Granos,196
+2026-01-29,CR-001,Arroz 1kg,Granos,183
+2026-01-30,CR-001,Arroz 1kg,Granos,228
+2026-01-31,CR-001,Arroz 1kg,Granos,284
+2026-02-01,CR-001,Arroz 1kg,Granos,59
+2026-02-02,CR-001,Arroz 1kg,Granos,195
+2026-02-03,CR-001,Arroz 1kg,Granos,166
+2026-02-04,CR-001,Arroz 1kg,Granos,227
+2026-02-05,CR-001,Arroz 1kg,Granos,183
+2026-02-06,CR-001,Arroz 1kg,Granos,154
+2026-02-07,CR-001,Arroz 1kg,Granos,162
+2026-02-08,CR-001,Arroz 1kg,Granos,46
+2026-02-09,CR-001,Arroz 1kg,Granos,187
+2026-02-10,CR-001,Arroz 1kg,Granos,192
+2026-02-11,CR-001,Arroz 1kg,Granos,183
+2026-02-12,CR-001,Arroz 1kg,Granos,236
+2026-02-13,CR-001,Arroz 1kg,Granos,224
+2026-02-14,CR-001,Arroz 1kg,Granos,206
+2026-02-15,CR-001,Arroz 1kg,Granos,45
+2026-02-16,CR-001,Arroz 1kg,Granos,210
+2026-02-17,CR-001,Arroz 1kg,Granos,174
+2026-02-18,CR-001,Arroz 1kg,Granos,212
+2026-02-19,CR-001,Arroz 1kg,Granos,183
+2026-02-20,CR-001,Arroz 1kg,Granos,237
+2026-02-21,CR-001,Arroz 1kg,Granos,244
+2026-02-22,CR-001,Arroz 1kg,Granos,46
+2026-02-23,CR-001,Arroz 1kg,Granos,212
+2026-02-24,CR-001,Arroz 1kg,Granos,184
+2026-02-25,CR-001,Arroz 1kg,Granos,188
+2026-02-26,CR-001,Arroz 1kg,Granos,157
+2026-02-27,CR-001,Arroz 1kg,Granos,223
+2026-02-28,CR-001,Arroz 1kg,Granos,276
+2026-03-01,CR-001,Arroz 1kg,Granos,55
+2026-03-02,CR-001,Arroz 1kg,Granos,160
+2026-03-03,CR-001,Arroz 1kg,Granos,162
+2026-03-04,CR-001,Arroz 1kg,Granos,193
+2026-03-05,CR-001,Arroz 1kg,Granos,225
+2026-03-06,CR-001,Arroz 1kg,Granos,159
+2026-03-07,CR-001,Arroz 1kg,Granos,217
+2026-03-08,CR-001,Arroz 1kg,Granos,47
+2026-03-09,CR-001,Arroz 1kg,Granos,171
+2026-03-10,CR-001,Arroz 1kg,Granos,202
+2026-03-11,CR-001,Arroz 1kg,Granos,176
+2026-03-12,CR-001,Arroz 1kg,Granos,207
+2026-03-13,CR-001,Arroz 1kg,Granos,218
+2026-03-14,CR-001,Arroz 1kg,Granos,248
+2026-03-15,CR-001,Arroz 1kg,Granos,48
+2026-03-16,CR-001,Arroz 1kg,Granos,161
+2026-03-17,CR-001,Arroz 1kg,Granos,168
+2026-03-18,CR-001,Arroz 1kg,Granos,155
+2026-03-19,CR-001,Arroz 1kg,Granos,188
+2026-03-20,CR-001,Arroz 1kg,Granos,202
+2026-03-21,CR-001,Arroz 1kg,Granos,194
+2026-03-22,CR-001,Arroz 1kg,Granos,46
+2026-03-23,CR-001,Arroz 1kg,Granos,119
+2026-03-24,CR-001,Arroz 1kg,Granos,222
+2026-03-25,CR-001,Arroz 1kg,Granos,173
+2026-03-26,CR-001,Arroz 1kg,Granos,183
+2026-03-27,CR-001,Arroz 1kg,Granos,242
+2026-03-28,CR-001,Arroz 1kg,Granos,202
+2026-03-29,CR-001,Arroz 1kg,Granos,38
+2026-03-30,CR-001,Arroz 1kg,Granos,201
+2026-03-31,CR-001,Arroz 1kg,Granos,207
+2026-04-01,CR-001,Arroz 1kg,Granos,187
+2026-04-02,CR-001,Arroz 1kg,Granos,30
+2026-04-03,CR-001,Arroz 1kg,Granos,30
+2026-04-04,CR-001,Arroz 1kg,Granos,160
+2026-04-05,CR-001,Arroz 1kg,Granos,42
+2026-04-06,CR-001,Arroz 1kg,Granos,191
+2026-04-07,CR-001,Arroz 1kg,Granos,141
+2026-04-08,CR-001,Arroz 1kg,Granos,215
+2026-04-09,CR-001,Arroz 1kg,Granos,216
+2026-04-10,CR-001,Arroz 1kg,Granos,210
+2026-04-11,CR-001,Arroz 1kg,Granos,40
+2026-04-12,CR-001,Arroz 1kg,Granos,33
+2026-04-13,CR-001,Arroz 1kg,Granos,196
+2026-04-14,CR-001,Arroz 1kg,Granos,239
+2026-04-15,CR-001,Arroz 1kg,Granos,187
+2026-04-16,CR-001,Arroz 1kg,Granos,132
+2026-04-17,CR-001,Arroz 1kg,Granos,205
+2026-04-18,CR-001,Arroz 1kg,Granos,209
+2026-04-19,CR-001,Arroz 1kg,Granos,50
+2026-04-20,CR-001,Arroz 1kg,Granos,169
+2026-04-21,CR-001,Arroz 1kg,Granos,180
+2026-04-22,CR-001,Arroz 1kg,Granos,147
+2026-04-23,CR-001,Arroz 1kg,Granos,191
+2026-04-24,CR-001,Arroz 1kg,Granos,225
+2026-04-25,CR-001,Arroz 1kg,Granos,221
+2026-04-26,CR-001,Arroz 1kg,Granos,36
+2026-04-27,CR-001,Arroz 1kg,Granos,217
+2026-04-28,CR-001,Arroz 1kg,Granos,150
+2026-04-29,CR-001,Arroz 1kg,Granos,233
+2026-04-30,CR-001,Arroz 1kg,Granos,214
+2026-05-01,CR-001,Arroz 1kg,Granos,25
+2026-05-02,CR-001,Arroz 1kg,Granos,217
+2026-05-03,CR-001,Arroz 1kg,Granos,51
+2026-05-04,CR-001,Arroz 1kg,Granos,138
+2026-05-05,CR-001,Arroz 1kg,Granos,166
+2026-05-06,CR-001,Arroz 1kg,Granos,181
+2026-05-07,CR-001,Arroz 1kg,Granos,141
+2026-05-08,CR-001,Arroz 1kg,Granos,257
+2026-05-09,CR-001,Arroz 1kg,Granos,152
+2026-05-10,CR-001,Arroz 1kg,Granos,51
+2026-05-11,CR-001,Arroz 1kg,Granos,217
+2026-05-12,CR-001,Arroz 1kg,Granos,134
+2026-05-13,CR-001,Arroz 1kg,Granos,177
+2026-05-14,CR-001,Arroz 1kg,Granos,210
+2026-05-15,CR-001,Arroz 1kg,Granos,282
+2026-05-16,CR-001,Arroz 1kg,Granos,274
+2026-05-17,CR-001,Arroz 1kg,Granos,39
+2026-05-18,CR-001,Arroz 1kg,Granos,168
+2026-05-19,CR-001,Arroz 1kg,Granos,145
+2026-05-20,CR-001,Arroz 1kg,Granos,184
+2026-05-21,CR-001,Arroz 1kg,Granos,190
+2026-05-22,CR-001,Arroz 1kg,Granos,249
+2026-05-23,CR-001,Arroz 1kg,Granos,237
+2026-05-24,CR-001,Arroz 1kg,Granos,62
+2026-05-25,CR-001,Arroz 1kg,Granos,208
+2026-05-26,CR-001,Arroz 1kg,Granos,167
+2026-05-27,CR-001,Arroz 1kg,Granos,170
+2026-05-28,CR-001,Arroz 1kg,Granos,172
+2026-05-29,CR-001,Arroz 1kg,Granos,156
+2026-05-30,CR-001,Arroz 1kg,Granos,210
+2026-05-31,CR-001,Arroz 1kg,Granos,47
+2026-06-01,CR-001,Arroz 1kg,Granos,192
+2026-06-02,CR-001,Arroz 1kg,Granos,194
+2026-06-03,CR-001,Arroz 1kg,Granos,208
+2026-06-04,CR-001,Arroz 1kg,Granos,251
+2026-06-05,CR-001,Arroz 1kg,Granos,186
+2026-06-06,CR-001,Arroz 1kg,Granos,222
+2026-06-07,CR-001,Arroz 1kg,Granos,40
+2026-06-08,CR-001,Arroz 1kg,Granos,234
+2026-06-09,CR-001,Arroz 1kg,Granos,154
+2026-06-10,CR-001,Arroz 1kg,Granos,166
+2026-06-11,CR-001,Arroz 1kg,Granos,224
+2026-06-12,CR-001,Arroz 1kg,Granos,262
+2026-06-13,CR-001,Arroz 1kg,Granos,219
+2026-06-14,CR-001,Arroz 1kg,Granos,65
+2026-06-15,CR-001,Arroz 1kg,Granos,227
+2026-06-16,CR-001,Arroz 1kg,Granos,223
+2026-06-17,CR-001,Arroz 1kg,Granos,149
+2026-06-18,CR-001,Arroz 1kg,Granos,216
+2026-06-19,CR-001,Arroz 1kg,Granos,217
+2026-06-20,CR-001,Arroz 1kg,Granos,209
+2026-06-21,CR-001,Arroz 1kg,Granos,41
+2026-06-22,CR-001,Arroz 1kg,Granos,188
+2026-06-23,CR-001,Arroz 1kg,Granos,184
+2026-06-24,CR-001,Arroz 1kg,Granos,152
+2026-06-25,CR-001,Arroz 1kg,Granos,159
+2026-06-26,CR-001,Arroz 1kg,Granos,179
+2026-06-27,CR-001,Arroz 1kg,Granos,180
+2026-06-28,CR-001,Arroz 1kg,Granos,44
+2026-06-29,CR-001,Arroz 1kg,Granos,164
+2026-06-30,CR-001,Arroz 1kg,Granos,210
+2026-07-01,CR-001,Arroz 1kg,Granos,231
+2026-07-02,CR-001,Arroz 1kg,Granos,170
+2026-07-03,CR-001,Arroz 1kg,Granos,182
+2026-07-04,CR-001,Arroz 1kg,Granos,223
+2026-07-05,CR-001,Arroz 1kg,Granos,51
+2026-07-06,CR-001,Arroz 1kg,Granos,159
+2026-07-07,CR-001,Arroz 1kg,Granos,170
+2026-07-08,CR-001,Arroz 1kg,Granos,170
+2026-07-09,CR-001,Arroz 1kg,Granos,190
+2026-07-10,CR-001,Arroz 1kg,Granos,253
+2026-07-11,CR-001,Arroz 1kg,Granos,194
+2026-07-12,CR-001,Arroz 1kg,Granos,45
+2026-07-13,CR-001,Arroz 1kg,Granos,171
+2026-07-14,CR-001,Arroz 1kg,Granos,190
+2026-07-15,CR-001,Arroz 1kg,Granos,231
+2026-07-16,CR-001,Arroz 1kg,Granos,234
+2026-07-17,CR-001,Arroz 1kg,Granos,244
+2026-07-18,CR-001,Arroz 1kg,Granos,160
+2026-07-19,CR-001,Arroz 1kg,Granos,61
+2026-07-20,CR-001,Arroz 1kg,Granos,172
+2026-07-21,CR-001,Arroz 1kg,Granos,192
+2026-07-22,CR-001,Arroz 1kg,Granos,176
+2026-07-23,CR-001,Arroz 1kg,Granos,170
+2026-07-24,CR-001,Arroz 1kg,Granos,160
+2026-07-25,CR-001,Arroz 1kg,Granos,23
+2026-07-26,CR-001,Arroz 1kg,Granos,45
+2026-07-27,CR-001,Arroz 1kg,Granos,205
+2026-07-28,CR-001,Arroz 1kg,Granos,195
+2026-07-29,CR-001,Arroz 1kg,Granos,166
+2026-07-30,CR-001,Arroz 1kg,Granos,157
+2026-07-31,CR-001,Arroz 1kg,Granos,200
+2026-08-01,CR-001,Arroz 1kg,Granos,205
+2026-08-02,CR-001,Arroz 1kg,Granos,9
+2026-08-03,CR-001,Arroz 1kg,Granos,158
+2026-08-04,CR-001,Arroz 1kg,Granos,175
+2026-08-05,CR-001,Arroz 1kg,Granos,192
+2026-08-06,CR-001,Arroz 1kg,Granos,202
+2026-08-07,CR-001,Arroz 1kg,Granos,198
+2026-08-08,CR-001,Arroz 1kg,Granos,205
+2026-08-09,CR-001,Arroz 1kg,Granos,55
+2026-08-10,CR-001,Arroz 1kg,Granos,191
+2026-08-11,CR-001,Arroz 1kg,Granos,158
+2026-08-12,CR-001,Arroz 1kg,Granos,203
+2026-08-13,CR-001,Arroz 1kg,Granos,170
+2026-08-14,CR-001,Arroz 1kg,Granos,235
+2026-08-15,CR-001,Arroz 1kg,Granos,43
+2026-08-16,CR-001,Arroz 1kg,Granos,31
+2026-08-17,CR-001,Arroz 1kg,Granos,181
+2026-08-18,CR-001,Arroz 1kg,Granos,223
+2026-08-19,CR-001,Arroz 1kg,Granos,157
+2026-08-20,CR-001,Arroz 1kg,Granos,179
+2026-08-21,CR-001,Arroz 1kg,Granos,254
+2026-08-22,CR-001,Arroz 1kg,Granos,174
+2026-08-23,CR-001,Arroz 1kg,Granos,34
+2026-08-24,CR-001,Arroz 1kg,Granos,159
+2026-08-25,CR-001,Arroz 1kg,Granos,183
+2026-08-26,CR-001,Arroz 1kg,Granos,202
+2026-08-27,CR-001,Arroz 1kg,Granos,144
+2026-08-28,CR-001,Arroz 1kg,Granos,249
+2026-08-29,CR-001,Arroz 1kg,Granos,202
+2026-08-30,CR-001,Arroz 1kg,Granos,64
+2026-08-31,CR-001,Arroz 1kg,Granos,232
+2026-09-01,CR-001,Arroz 1kg,Granos,206
+2026-09-02,CR-001,Arroz 1kg,Granos,179
+2026-09-03,CR-001,Arroz 1kg,Granos,193
+2026-09-04,CR-001,Arroz 1kg,Granos,210
+2026-09-05,CR-001,Arroz 1kg,Granos,201
+2026-09-06,CR-001,Arroz 1kg,Granos,38
+2026-09-07,CR-001,Arroz 1kg,Granos,188
+2026-09-08,CR-001,Arroz 1kg,Granos,173
+2026-09-09,CR-001,Arroz 1kg,Granos,218
+2026-09-10,CR-001,Arroz 1kg,Granos,227
+2026-09-11,CR-001,Arroz 1kg,Granos,239
+2026-09-12,CR-001,Arroz 1kg,Granos,208
+2026-09-13,CR-001,Arroz 1kg,Granos,49
+2026-09-14,CR-001,Arroz 1kg,Granos,184
+2026-09-15,CR-001,Arroz 1kg,Granos,31
+2026-09-16,CR-001,Arroz 1kg,Granos,249
+2026-09-17,CR-001,Arroz 1kg,Granos,193
+2026-09-18,CR-001,Arroz 1kg,Granos,178
+2026-09-19,CR-001,Arroz 1kg,Granos,262
+2026-09-20,CR-001,Arroz 1kg,Granos,48
+2026-09-21,CR-001,Arroz 1kg,Granos,225
+2026-09-22,CR-001,Arroz 1kg,Granos,195
+2026-09-23,CR-001,Arroz 1kg,Granos,179
+2026-09-24,CR-001,Arroz 1kg,Granos,239
+2026-09-25,CR-001,Arroz 1kg,Granos,240
+2026-09-26,CR-001,Arroz 1kg,Granos,234
+2026-09-27,CR-001,Arroz 1kg,Granos,33
+2026-09-28,CR-001,Arroz 1kg,Granos,205
+2026-09-29,CR-001,Arroz 1kg,Granos,223
+2026-09-30,CR-001,Arroz 1kg,Granos,201
+2026-10-01,CR-001,Arroz 1kg,Granos,263
+2026-10-02,CR-001,Arroz 1kg,Granos,212
+2026-10-03,CR-001,Arroz 1kg,Granos,214
+2026-10-04,CR-001,Arroz 1kg,Granos,48
+2026-10-05,CR-001,Arroz 1kg,Granos,236
+2026-10-06,CR-001,Arroz 1kg,Granos,178
+2026-10-07,CR-001,Arroz 1kg,Granos,175
+2026-10-08,CR-001,Arroz 1kg,Granos,198
+2026-10-09,CR-001,Arroz 1kg,Granos,238
+2026-10-10,CR-001,Arroz 1kg,Granos,171
+2026-10-11,CR-001,Arroz 1kg,Granos,54
+2026-10-12,CR-001,Arroz 1kg,Granos,182
+2026-10-13,CR-001,Arroz 1kg,Granos,129
+2026-10-14,CR-001,Arroz 1kg,Granos,216
+2026-10-15,CR-001,Arroz 1kg,Granos,262
+2026-10-16,CR-001,Arroz 1kg,Granos,267
+2026-10-17,CR-001,Arroz 1kg,Granos,176
+2026-10-18,CR-001,Arroz 1kg,Granos,37
+2026-10-19,CR-001,Arroz 1kg,Granos,165
+2026-10-20,CR-001,Arroz 1kg,Granos,167
+2026-10-21,CR-001,Arroz 1kg,Granos,177
+2026-10-22,CR-001,Arroz 1kg,Granos,216
+2026-10-23,CR-001,Arroz 1kg,Granos,240
+2026-10-24,CR-001,Arroz 1kg,Granos,226
+2026-10-25,CR-001,Arroz 1kg,Granos,39
+2026-10-26,CR-001,Arroz 1kg,Granos,205
+2026-10-27,CR-001,Arroz 1kg,Granos,175
+2026-10-28,CR-001,Arroz 1kg,Granos,187
+2026-10-29,CR-001,Arroz 1kg,Granos,207
+2026-10-30,CR-001,Arroz 1kg,Granos,250
+2026-10-31,CR-001,Arroz 1kg,Granos,229
+2026-11-01,CR-001,Arroz 1kg,Granos,49
+2026-11-02,CR-001,Arroz 1kg,Granos,141
+2025-05-01,CR-002,Arroz 5kg,Granos,10
+2025-05-02,CR-002,Arroz 5kg,Granos,89
+2025-05-03,CR-002,Arroz 5kg,Granos,59
+2025-05-04,CR-002,Arroz 5kg,Granos,12
+2025-05-05,CR-002,Arroz 5kg,Granos,67
+2025-05-06,CR-002,Arroz 5kg,Granos,60
+2025-05-07,CR-002,Arroz 5kg,Granos,71
+2025-05-08,CR-002,Arroz 5kg,Granos,59
+2025-05-09,CR-002,Arroz 5kg,Granos,59
+2025-05-10,CR-002,Arroz 5kg,Granos,67
+2025-05-11,CR-002,Arroz 5kg,Granos,11
+2025-05-12,CR-002,Arroz 5kg,Granos,42
+2025-05-13,CR-002,Arroz 5kg,Granos,56
+2025-05-14,CR-002,Arroz 5kg,Granos,66
+2025-05-15,CR-002,Arroz 5kg,Granos,76
+2025-05-16,CR-002,Arroz 5kg,Granos,89
+2025-05-17,CR-002,Arroz 5kg,Granos,71
+2025-05-18,CR-002,Arroz 5kg,Granos,14
+2025-05-19,CR-002,Arroz 5kg,Granos,70
+2025-05-20,CR-002,Arroz 5kg,Granos,67
+2025-05-21,CR-002,Arroz 5kg,Granos,67
+2025-05-22,CR-002,Arroz 5kg,Granos,51
+2025-05-23,CR-002,Arroz 5kg,Granos,71
+2025-05-24,CR-002,Arroz 5kg,Granos,90
+2025-05-25,CR-002,Arroz 5kg,Granos,9
+2025-05-26,CR-002,Arroz 5kg,Granos,43
+2025-05-27,CR-002,Arroz 5kg,Granos,68
+2025-05-28,CR-002,Arroz 5kg,Granos,48
+2025-05-29,CR-002,Arroz 5kg,Granos,59
+2025-05-30,CR-002,Arroz 5kg,Granos,56
+2025-05-31,CR-002,Arroz 5kg,Granos,95
+2025-06-01,CR-002,Arroz 5kg,Granos,17
+2025-06-02,CR-002,Arroz 5kg,Granos,80
+2025-06-03,CR-002,Arroz 5kg,Granos,59
+2025-06-04,CR-002,Arroz 5kg,Granos,53
+2025-06-05,CR-002,Arroz 5kg,Granos,78
+2025-06-06,CR-002,Arroz 5kg,Granos,79
+2025-06-07,CR-002,Arroz 5kg,Granos,71
+2025-06-08,CR-002,Arroz 5kg,Granos,15
+2025-06-09,CR-002,Arroz 5kg,Granos,51
+2025-06-10,CR-002,Arroz 5kg,Granos,59
+2025-06-11,CR-002,Arroz 5kg,Granos,54
+2025-06-12,CR-002,Arroz 5kg,Granos,63
+2025-06-13,CR-002,Arroz 5kg,Granos,67
+2025-06-14,CR-002,Arroz 5kg,Granos,59
+2025-06-15,CR-002,Arroz 5kg,Granos,16
+2025-06-16,CR-002,Arroz 5kg,Granos,56
+2025-06-17,CR-002,Arroz 5kg,Granos,46
+2025-06-18,CR-002,Arroz 5kg,Granos,62
+2025-06-19,CR-002,Arroz 5kg,Granos,56
+2025-06-20,CR-002,Arroz 5kg,Granos,76
+2025-06-21,CR-002,Arroz 5kg,Granos,73
+2025-06-22,CR-002,Arroz 5kg,Granos,14
+2025-06-23,CR-002,Arroz 5kg,Granos,66
+2025-06-24,CR-002,Arroz 5kg,Granos,63
+2025-06-25,CR-002,Arroz 5kg,Granos,51
+2025-06-26,CR-002,Arroz 5kg,Granos,65
+2025-06-27,CR-002,Arroz 5kg,Granos,87
+2025-06-28,CR-002,Arroz 5kg,Granos,82
+2025-06-29,CR-002,Arroz 5kg,Granos,27
+2025-06-30,CR-002,Arroz 5kg,Granos,79
+2025-07-01,CR-002,Arroz 5kg,Granos,59
+2025-07-02,CR-002,Arroz 5kg,Granos,70
+2025-07-03,CR-002,Arroz 5kg,Granos,58
+2025-07-04,CR-002,Arroz 5kg,Granos,80
+2025-07-05,CR-002,Arroz 5kg,Granos,57
+2025-07-06,CR-002,Arroz 5kg,Granos,14
+2025-07-07,CR-002,Arroz 5kg,Granos,57
+2025-07-08,CR-002,Arroz 5kg,Granos,46
+2025-07-09,CR-002,Arroz 5kg,Granos,66
+2025-07-10,CR-002,Arroz 5kg,Granos,75
+2025-07-11,CR-002,Arroz 5kg,Granos,75
+2025-07-12,CR-002,Arroz 5kg,Granos,57
+2025-07-13,CR-002,Arroz 5kg,Granos,18
+2025-07-14,CR-002,Arroz 5kg,Granos,77
+2025-07-15,CR-002,Arroz 5kg,Granos,72
+2025-07-16,CR-002,Arroz 5kg,Granos,77
+2025-07-17,CR-002,Arroz 5kg,Granos,45
+2025-07-18,CR-002,Arroz 5kg,Granos,72
+2025-07-19,CR-002,Arroz 5kg,Granos,72
+2025-07-20,CR-002,Arroz 5kg,Granos,8
+2025-07-21,CR-002,Arroz 5kg,Granos,58
+2025-07-22,CR-002,Arroz 5kg,Granos,61
+2025-07-23,CR-002,Arroz 5kg,Granos,77
+2025-07-24,CR-002,Arroz 5kg,Granos,73
+2025-07-25,CR-002,Arroz 5kg,Granos,7
+2025-07-26,CR-002,Arroz 5kg,Granos,71
+2025-07-27,CR-002,Arroz 5kg,Granos,13
+2025-07-28,CR-002,Arroz 5kg,Granos,50
+2025-07-29,CR-002,Arroz 5kg,Granos,53
+2025-07-30,CR-002,Arroz 5kg,Granos,63
+2025-07-31,CR-002,Arroz 5kg,Granos,60
+2025-08-01,CR-002,Arroz 5kg,Granos,93
+2025-08-02,CR-002,Arroz 5kg,Granos,10
+2025-08-03,CR-002,Arroz 5kg,Granos,17
+2025-08-04,CR-002,Arroz 5kg,Granos,62
+2025-08-05,CR-002,Arroz 5kg,Granos,50
+2025-08-06,CR-002,Arroz 5kg,Granos,64
+2025-08-07,CR-002,Arroz 5kg,Granos,69
+2025-08-08,CR-002,Arroz 5kg,Granos,77
+2025-08-09,CR-002,Arroz 5kg,Granos,63
+2025-08-10,CR-002,Arroz 5kg,Granos,13
+2025-08-11,CR-002,Arroz 5kg,Granos,62
+2025-08-12,CR-002,Arroz 5kg,Granos,60
+2025-08-13,CR-002,Arroz 5kg,Granos,56
+2025-08-14,CR-002,Arroz 5kg,Granos,63
+2025-08-15,CR-002,Arroz 5kg,Granos,14
+2025-08-16,CR-002,Arroz 5kg,Granos,84
+2025-08-17,CR-002,Arroz 5kg,Granos,12
+2025-08-18,CR-002,Arroz 5kg,Granos,59
+2025-08-19,CR-002,Arroz 5kg,Granos,64
+2025-08-20,CR-002,Arroz 5kg,Granos,60
+2025-08-21,CR-002,Arroz 5kg,Granos,39
+2025-08-22,CR-002,Arroz 5kg,Granos,70
+2025-08-23,CR-002,Arroz 5kg,Granos,73
+2025-08-24,CR-002,Arroz 5kg,Granos,16
+2025-08-25,CR-002,Arroz 5kg,Granos,66
+2025-08-26,CR-002,Arroz 5kg,Granos,68
+2025-08-27,CR-002,Arroz 5kg,Granos,62
+2025-08-28,CR-002,Arroz 5kg,Granos,65
+2025-08-29,CR-002,Arroz 5kg,Granos,72
+2025-08-30,CR-002,Arroz 5kg,Granos,87
+2025-08-31,CR-002,Arroz 5kg,Granos,21
+2025-09-01,CR-002,Arroz 5kg,Granos,63
+2025-09-02,CR-002,Arroz 5kg,Granos,60
+2025-09-03,CR-002,Arroz 5kg,Granos,54
+2025-09-04,CR-002,Arroz 5kg,Granos,61
+2025-09-05,CR-002,Arroz 5kg,Granos,63
+2025-09-06,CR-002,Arroz 5kg,Granos,59
+2025-09-07,CR-002,Arroz 5kg,Granos,12
+2025-09-08,CR-002,Arroz 5kg,Granos,68
+2025-09-09,CR-002,Arroz 5kg,Granos,49
+2025-09-10,CR-002,Arroz 5kg,Granos,48
+2025-09-11,CR-002,Arroz 5kg,Granos,76
+2025-09-12,CR-002,Arroz 5kg,Granos,74
+2025-09-13,CR-002,Arroz 5kg,Granos,60
+2025-09-14,CR-002,Arroz 5kg,Granos,19
+2025-09-15,CR-002,Arroz 5kg,Granos,11
+2025-09-16,CR-002,Arroz 5kg,Granos,58
+2025-09-17,CR-002,Arroz 5kg,Granos,62
+2025-09-18,CR-002,Arroz 5kg,Granos,61
+2025-09-19,CR-002,Arroz 5kg,Granos,85
+2025-09-20,CR-002,Arroz 5kg,Granos,68
+2025-09-21,CR-002,Arroz 5kg,Granos,17
+2025-09-22,CR-002,Arroz 5kg,Granos,48
+2025-09-23,CR-002,Arroz 5kg,Granos,54
+2025-09-24,CR-002,Arroz 5kg,Granos,64
+2025-09-25,CR-002,Arroz 5kg,Granos,63
+2025-09-26,CR-002,Arroz 5kg,Granos,55
+2025-09-27,CR-002,Arroz 5kg,Granos,84
+2025-09-28,CR-002,Arroz 5kg,Granos,16
+2025-09-29,CR-002,Arroz 5kg,Granos,78
+2025-09-30,CR-002,Arroz 5kg,Granos,64
+2025-10-01,CR-002,Arroz 5kg,Granos,70
+2025-10-02,CR-002,Arroz 5kg,Granos,42
+2025-10-03,CR-002,Arroz 5kg,Granos,75
+2025-10-04,CR-002,Arroz 5kg,Granos,59
+2025-10-05,CR-002,Arroz 5kg,Granos,16
+2025-10-06,CR-002,Arroz 5kg,Granos,63
+2025-10-07,CR-002,Arroz 5kg,Granos,58
+2025-10-08,CR-002,Arroz 5kg,Granos,68
+2025-10-09,CR-002,Arroz 5kg,Granos,55
+2025-10-10,CR-002,Arroz 5kg,Granos,90
+2025-10-11,CR-002,Arroz 5kg,Granos,71
+2025-10-12,CR-002,Arroz 5kg,Granos,17
+2025-10-13,CR-002,Arroz 5kg,Granos,48
+2025-10-14,CR-002,Arroz 5kg,Granos,78
+2025-10-15,CR-002,Arroz 5kg,Granos,88
+2025-10-16,CR-002,Arroz 5kg,Granos,63
+2025-10-17,CR-002,Arroz 5kg,Granos,74
+2025-10-18,CR-002,Arroz 5kg,Granos,71
+2025-10-19,CR-002,Arroz 5kg,Granos,13
+2025-10-20,CR-002,Arroz 5kg,Granos,80
+2025-10-21,CR-002,Arroz 5kg,Granos,66
+2025-10-22,CR-002,Arroz 5kg,Granos,48
+2025-10-23,CR-002,Arroz 5kg,Granos,56
+2025-10-24,CR-002,Arroz 5kg,Granos,64
+2025-10-25,CR-002,Arroz 5kg,Granos,50
+2025-10-26,CR-002,Arroz 5kg,Granos,20
+2025-10-27,CR-002,Arroz 5kg,Granos,71
+2025-10-28,CR-002,Arroz 5kg,Granos,66
+2025-10-29,CR-002,Arroz 5kg,Granos,65
+2025-10-30,CR-002,Arroz 5kg,Granos,68
+2025-10-31,CR-002,Arroz 5kg,Granos,93
+2025-11-01,CR-002,Arroz 5kg,Granos,95
+2025-11-02,CR-002,Arroz 5kg,Granos,15
+2025-11-03,CR-002,Arroz 5kg,Granos,55
+2025-11-04,CR-002,Arroz 5kg,Granos,53
+2025-11-05,CR-002,Arroz 5kg,Granos,62
+2025-11-06,CR-002,Arroz 5kg,Granos,62
+2025-11-07,CR-002,Arroz 5kg,Granos,63
+2025-11-08,CR-002,Arroz 5kg,Granos,70
+2025-11-09,CR-002,Arroz 5kg,Granos,16
+2025-11-10,CR-002,Arroz 5kg,Granos,59
+2025-11-11,CR-002,Arroz 5kg,Granos,66
+2025-11-12,CR-002,Arroz 5kg,Granos,68
+2025-11-13,CR-002,Arroz 5kg,Granos,63
+2025-11-14,CR-002,Arroz 5kg,Granos,110
+2025-11-15,CR-002,Arroz 5kg,Granos,73
+2025-11-16,CR-002,Arroz 5kg,Granos,19
+2025-11-17,CR-002,Arroz 5kg,Granos,59
+2025-11-18,CR-002,Arroz 5kg,Granos,43
+2025-11-19,CR-002,Arroz 5kg,Granos,55
+2025-11-20,CR-002,Arroz 5kg,Granos,61
+2025-11-21,CR-002,Arroz 5kg,Granos,57
+2025-11-22,CR-002,Arroz 5kg,Granos,44
+2025-11-23,CR-002,Arroz 5kg,Granos,12
+2025-11-24,CR-002,Arroz 5kg,Granos,56
+2025-11-25,CR-002,Arroz 5kg,Granos,67
+2025-11-26,CR-002,Arroz 5kg,Granos,64
+2025-11-27,CR-002,Arroz 5kg,Granos,55
+2025-11-28,CR-002,Arroz 5kg,Granos,78
+2025-11-29,CR-002,Arroz 5kg,Granos,79
+2025-11-30,CR-002,Arroz 5kg,Granos,23
+2025-12-01,CR-002,Arroz 5kg,Granos,67
+2025-12-02,CR-002,Arroz 5kg,Granos,55
+2025-12-03,CR-002,Arroz 5kg,Granos,59
+2025-12-04,CR-002,Arroz 5kg,Granos,69
+2025-12-05,CR-002,Arroz 5kg,Granos,69
+2025-12-06,CR-002,Arroz 5kg,Granos,69
+2025-12-07,CR-002,Arroz 5kg,Granos,9
+2025-12-08,CR-002,Arroz 5kg,Granos,69
+2025-12-09,CR-002,Arroz 5kg,Granos,81
+2025-12-10,CR-002,Arroz 5kg,Granos,74
+2025-12-11,CR-002,Arroz 5kg,Granos,75
+2025-12-12,CR-002,Arroz 5kg,Granos,86
+2025-12-13,CR-002,Arroz 5kg,Granos,63
+2025-12-14,CR-002,Arroz 5kg,Granos,26
+2025-12-15,CR-002,Arroz 5kg,Granos,92
+2025-12-16,CR-002,Arroz 5kg,Granos,81
+2025-12-17,CR-002,Arroz 5kg,Granos,67
+2025-12-18,CR-002,Arroz 5kg,Granos,72
+2025-12-19,CR-002,Arroz 5kg,Granos,90
+2025-12-20,CR-002,Arroz 5kg,Granos,82
+2025-12-21,CR-002,Arroz 5kg,Granos,15
+2025-12-22,CR-002,Arroz 5kg,Granos,72
+2025-12-23,CR-002,Arroz 5kg,Granos,64
+2025-12-24,CR-002,Arroz 5kg,Granos,46
+2025-12-25,CR-002,Arroz 5kg,Granos,8
+2025-12-26,CR-002,Arroz 5kg,Granos,53
+2025-12-27,CR-002,Arroz 5kg,Granos,55
+2025-12-28,CR-002,Arroz 5kg,Granos,19
+2025-12-29,CR-002,Arroz 5kg,Granos,54
+2025-12-30,CR-002,Arroz 5kg,Granos,64
+2025-12-31,CR-002,Arroz 5kg,Granos,88
+2026-01-01,CR-002,Arroz 5kg,Granos,14
+2026-01-02,CR-002,Arroz 5kg,Granos,68
+2026-01-03,CR-002,Arroz 5kg,Granos,48
+2026-01-04,CR-002,Arroz 5kg,Granos,18
+2026-01-05,CR-002,Arroz 5kg,Granos,72
+2026-01-06,CR-002,Arroz 5kg,Granos,49
+2026-01-07,CR-002,Arroz 5kg,Granos,78
+2026-01-08,CR-002,Arroz 5kg,Granos,58
+2026-01-09,CR-002,Arroz 5kg,Granos,70
+2026-01-10,CR-002,Arroz 5kg,Granos,83
+2026-01-11,CR-002,Arroz 5kg,Granos,16
+2026-01-12,CR-002,Arroz 5kg,Granos,58
+2026-01-13,CR-002,Arroz 5kg,Granos,53
+2026-01-14,CR-002,Arroz 5kg,Granos,70
+2026-01-15,CR-002,Arroz 5kg,Granos,73
+2026-01-16,CR-002,Arroz 5kg,Granos,79
+2026-01-17,CR-002,Arroz 5kg,Granos,71
+2026-01-18,CR-002,Arroz 5kg,Granos,14
+2026-01-19,CR-002,Arroz 5kg,Granos,71
+2026-01-20,CR-002,Arroz 5kg,Granos,58
+2026-01-21,CR-002,Arroz 5kg,Granos,52
+2026-01-22,CR-002,Arroz 5kg,Granos,76
+2026-01-23,CR-002,Arroz 5kg,Granos,68
+2026-01-24,CR-002,Arroz 5kg,Granos,61
+2026-01-25,CR-002,Arroz 5kg,Granos,16
+2026-01-26,CR-002,Arroz 5kg,Granos,56
+2026-01-27,CR-002,Arroz 5kg,Granos,62
+2026-01-28,CR-002,Arroz 5kg,Granos,40
+2026-01-29,CR-002,Arroz 5kg,Granos,58
+2026-01-30,CR-002,Arroz 5kg,Granos,112
+2026-01-31,CR-002,Arroz 5kg,Granos,81
+2026-02-01,CR-002,Arroz 5kg,Granos,13
+2026-02-02,CR-002,Arroz 5kg,Granos,46
+2026-02-03,CR-002,Arroz 5kg,Granos,67
+2026-02-04,CR-002,Arroz 5kg,Granos,57
+2026-02-05,CR-002,Arroz 5kg,Granos,49
+2026-02-06,CR-002,Arroz 5kg,Granos,77
+2026-02-07,CR-002,Arroz 5kg,Granos,50
+2026-02-08,CR-002,Arroz 5kg,Granos,16
+2026-02-09,CR-002,Arroz 5kg,Granos,64
+2026-02-10,CR-002,Arroz 5kg,Granos,54
+2026-02-11,CR-002,Arroz 5kg,Granos,56
+2026-02-12,CR-002,Arroz 5kg,Granos,51
+2026-02-13,CR-002,Arroz 5kg,Granos,77
+2026-02-14,CR-002,Arroz 5kg,Granos,70
+2026-02-15,CR-002,Arroz 5kg,Granos,21
+2026-02-16,CR-002,Arroz 5kg,Granos,58
+2026-02-17,CR-002,Arroz 5kg,Granos,49
+2026-02-18,CR-002,Arroz 5kg,Granos,54
+2026-02-19,CR-002,Arroz 5kg,Granos,75
+2026-02-20,CR-002,Arroz 5kg,Granos,79
+2026-02-21,CR-002,Arroz 5kg,Granos,75
+2026-02-22,CR-002,Arroz 5kg,Granos,17
+2026-02-23,CR-002,Arroz 5kg,Granos,68
+2026-02-24,CR-002,Arroz 5kg,Granos,59
+2026-02-25,CR-002,Arroz 5kg,Granos,64
+2026-02-26,CR-002,Arroz 5kg,Granos,69
+2026-02-27,CR-002,Arroz 5kg,Granos,54
+2026-02-28,CR-002,Arroz 5kg,Granos,104
+2026-03-01,CR-002,Arroz 5kg,Granos,14
+2026-03-02,CR-002,Arroz 5kg,Granos,61
+2026-03-03,CR-002,Arroz 5kg,Granos,61
+2026-03-04,CR-002,Arroz 5kg,Granos,71
+2026-03-05,CR-002,Arroz 5kg,Granos,72
+2026-03-06,CR-002,Arroz 5kg,Granos,76
+2026-03-07,CR-002,Arroz 5kg,Granos,75
+2026-03-08,CR-002,Arroz 5kg,Granos,15
+2026-03-09,CR-002,Arroz 5kg,Granos,62
+2026-03-10,CR-002,Arroz 5kg,Granos,31
+2026-03-11,CR-002,Arroz 5kg,Granos,67
+2026-03-12,CR-002,Arroz 5kg,Granos,49
+2026-03-13,CR-002,Arroz 5kg,Granos,75
+2026-03-14,CR-002,Arroz 5kg,Granos,63
+2026-03-15,CR-002,Arroz 5kg,Granos,16
+2026-03-16,CR-002,Arroz 5kg,Granos,67
+2026-03-17,CR-002,Arroz 5kg,Granos,53
+2026-03-18,CR-002,Arroz 5kg,Granos,71
+2026-03-19,CR-002,Arroz 5kg,Granos,64
+2026-03-20,CR-002,Arroz 5kg,Granos,87
+2026-03-21,CR-002,Arroz 5kg,Granos,90
+2026-03-22,CR-002,Arroz 5kg,Granos,13
+2026-03-23,CR-002,Arroz 5kg,Granos,48
+2026-03-24,CR-002,Arroz 5kg,Granos,64
+2026-03-25,CR-002,Arroz 5kg,Granos,83
+2026-03-26,CR-002,Arroz 5kg,Granos,62
+2026-03-27,CR-002,Arroz 5kg,Granos,66
+2026-03-28,CR-002,Arroz 5kg,Granos,85
+2026-03-29,CR-002,Arroz 5kg,Granos,13
+2026-03-30,CR-002,Arroz 5kg,Granos,68
+2026-03-31,CR-002,Arroz 5kg,Granos,54
+2026-04-01,CR-002,Arroz 5kg,Granos,60
+2026-04-02,CR-002,Arroz 5kg,Granos,9
+2026-04-03,CR-002,Arroz 5kg,Granos,10
+2026-04-04,CR-002,Arroz 5kg,Granos,61
+2026-04-05,CR-002,Arroz 5kg,Granos,14
+2026-04-06,CR-002,Arroz 5kg,Granos,71
+2026-04-07,CR-002,Arroz 5kg,Granos,59
+2026-04-08,CR-002,Arroz 5kg,Granos,58
+2026-04-09,CR-002,Arroz 5kg,Granos,73
+2026-04-10,CR-002,Arroz 5kg,Granos,74
+2026-04-11,CR-002,Arroz 5kg,Granos,13
+2026-04-12,CR-002,Arroz 5kg,Granos,19
+2026-04-13,CR-002,Arroz 5kg,Granos,56
+2026-04-14,CR-002,Arroz 5kg,Granos,53
+2026-04-15,CR-002,Arroz 5kg,Granos,72
+2026-04-16,CR-002,Arroz 5kg,Granos,80
+2026-04-17,CR-002,Arroz 5kg,Granos,66
+2026-04-18,CR-002,Arroz 5kg,Granos,67
+2026-04-19,CR-002,Arroz 5kg,Granos,18
+2026-04-20,CR-002,Arroz 5kg,Granos,49
+2026-04-21,CR-002,Arroz 5kg,Granos,49
+2026-04-22,CR-002,Arroz 5kg,Granos,54
+2026-04-23,CR-002,Arroz 5kg,Granos,47
+2026-04-24,CR-002,Arroz 5kg,Granos,76
+2026-04-25,CR-002,Arroz 5kg,Granos,71
+2026-04-26,CR-002,Arroz 5kg,Granos,10
+2026-04-27,CR-002,Arroz 5kg,Granos,59
+2026-04-28,CR-002,Arroz 5kg,Granos,69
+2026-04-29,CR-002,Arroz 5kg,Granos,76
+2026-04-30,CR-002,Arroz 5kg,Granos,78
+2026-05-01,CR-002,Arroz 5kg,Granos,12
+2026-05-02,CR-002,Arroz 5kg,Granos,63
+2026-05-03,CR-002,Arroz 5kg,Granos,10
+2026-05-04,CR-002,Arroz 5kg,Granos,58
+2026-05-05,CR-002,Arroz 5kg,Granos,50
+2026-05-06,CR-002,Arroz 5kg,Granos,64
+2026-05-07,CR-002,Arroz 5kg,Granos,60
+2026-05-08,CR-002,Arroz 5kg,Granos,76
+2026-05-09,CR-002,Arroz 5kg,Granos,59
+2026-05-10,CR-002,Arroz 5kg,Granos,14
+2026-05-11,CR-002,Arroz 5kg,Granos,63
+2026-05-12,CR-002,Arroz 5kg,Granos,65
+2026-05-13,CR-002,Arroz 5kg,Granos,69
+2026-05-14,CR-002,Arroz 5kg,Granos,63
+2026-05-15,CR-002,Arroz 5kg,Granos,89
+2026-05-16,CR-002,Arroz 5kg,Granos,64
+2026-05-17,CR-002,Arroz 5kg,Granos,22
+2026-05-18,CR-002,Arroz 5kg,Granos,52
+2026-05-19,CR-002,Arroz 5kg,Granos,57
+2026-05-20,CR-002,Arroz 5kg,Granos,70
+2026-05-21,CR-002,Arroz 5kg,Granos,65
+2026-05-22,CR-002,Arroz 5kg,Granos,57
+2026-05-23,CR-002,Arroz 5kg,Granos,80
+2026-05-24,CR-002,Arroz 5kg,Granos,15
+2026-05-25,CR-002,Arroz 5kg,Granos,64
+2026-05-26,CR-002,Arroz 5kg,Granos,58
+2026-05-27,CR-002,Arroz 5kg,Granos,64
+2026-05-28,CR-002,Arroz 5kg,Granos,57
+2026-05-29,CR-002,Arroz 5kg,Granos,68
+2026-05-30,CR-002,Arroz 5kg,Granos,87
+2026-05-31,CR-002,Arroz 5kg,Granos,21
+2026-06-01,CR-002,Arroz 5kg,Granos,74
+2026-06-02,CR-002,Arroz 5kg,Granos,51
+2026-06-03,CR-002,Arroz 5kg,Granos,71
+2026-06-04,CR-002,Arroz 5kg,Granos,57
+2026-06-05,CR-002,Arroz 5kg,Granos,92
+2026-06-06,CR-002,Arroz 5kg,Granos,71
+2026-06-07,CR-002,Arroz 5kg,Granos,18
+2026-06-08,CR-002,Arroz 5kg,Granos,71
+2026-06-09,CR-002,Arroz 5kg,Granos,63
+2026-06-10,CR-002,Arroz 5kg,Granos,65
+2026-06-11,CR-002,Arroz 5kg,Granos,75
+2026-06-12,CR-002,Arroz 5kg,Granos,77
+2026-06-13,CR-002,Arroz 5kg,Granos,86
+2026-06-14,CR-002,Arroz 5kg,Granos,16
+2026-06-15,CR-002,Arroz 5kg,Granos,71
+2026-06-16,CR-002,Arroz 5kg,Granos,53
+2026-06-17,CR-002,Arroz 5kg,Granos,50
+2026-06-18,CR-002,Arroz 5kg,Granos,59
+2026-06-19,CR-002,Arroz 5kg,Granos,70
+2026-06-20,CR-002,Arroz 5kg,Granos,77
+2026-06-21,CR-002,Arroz 5kg,Granos,17
+2026-06-22,CR-002,Arroz 5kg,Granos,58
+2026-06-23,CR-002,Arroz 5kg,Granos,51
+2026-06-24,CR-002,Arroz 5kg,Granos,61
+2026-06-25,CR-002,Arroz 5kg,Granos,52
+2026-06-26,CR-002,Arroz 5kg,Granos,55
+2026-06-27,CR-002,Arroz 5kg,Granos,65
+2026-06-28,CR-002,Arroz 5kg,Granos,13
+2026-06-29,CR-002,Arroz 5kg,Granos,86
+2026-06-30,CR-002,Arroz 5kg,Granos,73
+2026-07-01,CR-002,Arroz 5kg,Granos,71
+2026-07-02,CR-002,Arroz 5kg,Granos,55
+2026-07-03,CR-002,Arroz 5kg,Granos,68
+2026-07-04,CR-002,Arroz 5kg,Granos,77
+2026-07-05,CR-002,Arroz 5kg,Granos,18
+2026-07-06,CR-002,Arroz 5kg,Granos,51
+2026-07-07,CR-002,Arroz 5kg,Granos,63
+2026-07-08,CR-002,Arroz 5kg,Granos,34
+2026-07-09,CR-002,Arroz 5kg,Granos,65
+2026-07-10,CR-002,Arroz 5kg,Granos,79
+2026-07-11,CR-002,Arroz 5kg,Granos,51
+2026-07-12,CR-002,Arroz 5kg,Granos,13
+2026-07-13,CR-002,Arroz 5kg,Granos,54
+2026-07-14,CR-002,Arroz 5kg,Granos,57
+2026-07-15,CR-002,Arroz 5kg,Granos,59
+2026-07-16,CR-002,Arroz 5kg,Granos,75
+2026-07-17,CR-002,Arroz 5kg,Granos,90
+2026-07-18,CR-002,Arroz 5kg,Granos,88
+2026-07-19,CR-002,Arroz 5kg,Granos,11
+2026-07-20,CR-002,Arroz 5kg,Granos,55
+2026-07-21,CR-002,Arroz 5kg,Granos,50
+2026-07-22,CR-002,Arroz 5kg,Granos,52
+2026-07-23,CR-002,Arroz 5kg,Granos,60
+2026-07-24,CR-002,Arroz 5kg,Granos,58
+2026-07-25,CR-002,Arroz 5kg,Granos,9
+2026-07-26,CR-002,Arroz 5kg,Granos,14
+2026-07-27,CR-002,Arroz 5kg,Granos,74
+2026-07-28,CR-002,Arroz 5kg,Granos,69
+2026-07-29,CR-002,Arroz 5kg,Granos,59
+2026-07-30,CR-002,Arroz 5kg,Granos,81
+2026-07-31,CR-002,Arroz 5kg,Granos,93
+2026-08-01,CR-002,Arroz 5kg,Granos,81
+2026-08-02,CR-002,Arroz 5kg,Granos,2
+2026-08-03,CR-002,Arroz 5kg,Granos,63
+2026-08-04,CR-002,Arroz 5kg,Granos,62
+2026-08-05,CR-002,Arroz 5kg,Granos,65
+2026-08-06,CR-002,Arroz 5kg,Granos,69
+2026-08-07,CR-002,Arroz 5kg,Granos,63
+2026-08-08,CR-002,Arroz 5kg,Granos,71
+2026-08-09,CR-002,Arroz 5kg,Granos,19
+2026-08-10,CR-002,Arroz 5kg,Granos,58
+2026-08-11,CR-002,Arroz 5kg,Granos,66
+2026-08-12,CR-002,Arroz 5kg,Granos,64
+2026-08-13,CR-002,Arroz 5kg,Granos,75
+2026-08-14,CR-002,Arroz 5kg,Granos,66
+2026-08-15,CR-002,Arroz 5kg,Granos,14
+2026-08-16,CR-002,Arroz 5kg,Granos,13
+2026-08-17,CR-002,Arroz 5kg,Granos,55
+2026-08-18,CR-002,Arroz 5kg,Granos,60
+2026-08-19,CR-002,Arroz 5kg,Granos,74
+2026-08-20,CR-002,Arroz 5kg,Granos,73
+2026-08-21,CR-002,Arroz 5kg,Granos,79
+2026-08-22,CR-002,Arroz 5kg,Granos,72
+2026-08-23,CR-002,Arroz 5kg,Granos,19
+2026-08-24,CR-002,Arroz 5kg,Granos,56
+2026-08-25,CR-002,Arroz 5kg,Granos,51
+2026-08-26,CR-002,Arroz 5kg,Granos,60
+2026-08-27,CR-002,Arroz 5kg,Granos,58
+2026-08-28,CR-002,Arroz 5kg,Granos,76
+2026-08-29,CR-002,Arroz 5kg,Granos,68
+2026-08-30,CR-002,Arroz 5kg,Granos,17
+2026-08-31,CR-002,Arroz 5kg,Granos,61
+2026-09-01,CR-002,Arroz 5kg,Granos,62
+2026-09-02,CR-002,Arroz 5kg,Granos,65
+2026-09-03,CR-002,Arroz 5kg,Granos,58
+2026-09-04,CR-002,Arroz 5kg,Granos,67
+2026-09-05,CR-002,Arroz 5kg,Granos,74
+2026-09-06,CR-002,Arroz 5kg,Granos,21
+2026-09-07,CR-002,Arroz 5kg,Granos,51
+2026-09-08,CR-002,Arroz 5kg,Granos,60
+2026-09-09,CR-002,Arroz 5kg,Granos,50
+2026-09-10,CR-002,Arroz 5kg,Granos,76
+2026-09-11,CR-002,Arroz 5kg,Granos,76
+2026-09-12,CR-002,Arroz 5kg,Granos,58
+2026-09-13,CR-002,Arroz 5kg,Granos,10
+2026-09-14,CR-002,Arroz 5kg,Granos,74
+2026-09-15,CR-002,Arroz 5kg,Granos,14
+2026-09-16,CR-002,Arroz 5kg,Granos,76
+2026-09-17,CR-002,Arroz 5kg,Granos,71
+2026-09-18,CR-002,Arroz 5kg,Granos,66
+2026-09-19,CR-002,Arroz 5kg,Granos,66
+2026-09-20,CR-002,Arroz 5kg,Granos,15
+2026-09-21,CR-002,Arroz 5kg,Granos,69
+2026-09-22,CR-002,Arroz 5kg,Granos,36
+2026-09-23,CR-002,Arroz 5kg,Granos,61
+2026-09-24,CR-002,Arroz 5kg,Granos,62
+2026-09-25,CR-002,Arroz 5kg,Granos,89
+2026-09-26,CR-002,Arroz 5kg,Granos,72
+2026-09-27,CR-002,Arroz 5kg,Granos,16
+2026-09-28,CR-002,Arroz 5kg,Granos,49
+2026-09-29,CR-002,Arroz 5kg,Granos,58
+2026-09-30,CR-002,Arroz 5kg,Granos,80
+2026-10-01,CR-002,Arroz 5kg,Granos,50
+2026-10-02,CR-002,Arroz 5kg,Granos,73
+2026-10-03,CR-002,Arroz 5kg,Granos,59
+2026-10-04,CR-002,Arroz 5kg,Granos,17
+2026-10-05,CR-002,Arroz 5kg,Granos,63
+2026-10-06,CR-002,Arroz 5kg,Granos,68
+2026-10-07,CR-002,Arroz 5kg,Granos,54
+2026-10-08,CR-002,Arroz 5kg,Granos,58
+2026-10-09,CR-002,Arroz 5kg,Granos,50
+2026-10-10,CR-002,Arroz 5kg,Granos,80
+2026-10-11,CR-002,Arroz 5kg,Granos,14
+2026-10-12,CR-002,Arroz 5kg,Granos,63
+2026-10-13,CR-002,Arroz 5kg,Granos,56
+2026-10-14,CR-002,Arroz 5kg,Granos,76
+2026-10-15,CR-002,Arroz 5kg,Granos,63
+2026-10-16,CR-002,Arroz 5kg,Granos,57
+2026-10-17,CR-002,Arroz 5kg,Granos,82
+2026-10-18,CR-002,Arroz 5kg,Granos,12
+2026-10-19,CR-002,Arroz 5kg,Granos,54
+2026-10-20,CR-002,Arroz 5kg,Granos,65
+2026-10-21,CR-002,Arroz 5kg,Granos,77
+2026-10-22,CR-002,Arroz 5kg,Granos,52
+2026-10-23,CR-002,Arroz 5kg,Granos,73
+2026-10-24,CR-002,Arroz 5kg,Granos,67
+2026-10-25,CR-002,Arroz 5kg,Granos,9
+2026-10-26,CR-002,Arroz 5kg,Granos,51
+2026-10-27,CR-002,Arroz 5kg,Granos,66
+2026-10-28,CR-002,Arroz 5kg,Granos,59
+2026-10-29,CR-002,Arroz 5kg,Granos,78
+2026-10-30,CR-002,Arroz 5kg,Granos,80
+2026-10-31,CR-002,Arroz 5kg,Granos,86
+2026-11-01,CR-002,Arroz 5kg,Granos,15
+2026-11-02,CR-002,Arroz 5kg,Granos,68
+2025-05-01,CR-003,Frijol negro 1kg,Granos,30
+2025-05-02,CR-003,Frijol negro 1kg,Granos,131
+2025-05-03,CR-003,Frijol negro 1kg,Granos,123
+2025-05-04,CR-003,Frijol negro 1kg,Granos,28
+2025-05-05,CR-003,Frijol negro 1kg,Granos,95
+2025-05-06,CR-003,Frijol negro 1kg,Granos,97
+2025-05-07,CR-003,Frijol negro 1kg,Granos,121
+2025-05-08,CR-003,Frijol negro 1kg,Granos,130
+2025-05-09,CR-003,Frijol negro 1kg,Granos,74
+2025-05-10,CR-003,Frijol negro 1kg,Granos,130
+2025-05-11,CR-003,Frijol negro 1kg,Granos,25
+2025-05-12,CR-003,Frijol negro 1kg,Granos,106
+2025-05-13,CR-003,Frijol negro 1kg,Granos,121
+2025-05-14,CR-003,Frijol negro 1kg,Granos,138
+2025-05-15,CR-003,Frijol negro 1kg,Granos,151
+2025-05-16,CR-003,Frijol negro 1kg,Granos,158
+2025-05-17,CR-003,Frijol negro 1kg,Granos,156
+2025-05-18,CR-003,Frijol negro 1kg,Granos,30
+2025-05-19,CR-003,Frijol negro 1kg,Granos,75
+2025-05-20,CR-003,Frijol negro 1kg,Granos,81
+2025-05-21,CR-003,Frijol negro 1kg,Granos,129
+2025-05-22,CR-003,Frijol negro 1kg,Granos,101
+2025-05-23,CR-003,Frijol negro 1kg,Granos,103
+2025-05-24,CR-003,Frijol negro 1kg,Granos,97
+2025-05-25,CR-003,Frijol negro 1kg,Granos,30
+2025-05-26,CR-003,Frijol negro 1kg,Granos,110
+2025-05-27,CR-003,Frijol negro 1kg,Granos,147
+2025-05-28,CR-003,Frijol negro 1kg,Granos,118
+2025-05-29,CR-003,Frijol negro 1kg,Granos,105
+2025-05-30,CR-003,Frijol negro 1kg,Granos,120
+2025-05-31,CR-003,Frijol negro 1kg,Granos,179
+2025-06-01,CR-003,Frijol negro 1kg,Granos,33
+2025-06-02,CR-003,Frijol negro 1kg,Granos,92
+2025-06-03,CR-003,Frijol negro 1kg,Granos,102
+2025-06-04,CR-003,Frijol negro 1kg,Granos,91
+2025-06-05,CR-003,Frijol negro 1kg,Granos,108
+2025-06-06,CR-003,Frijol negro 1kg,Granos,150
+2025-06-07,CR-003,Frijol negro 1kg,Granos,164
+2025-06-08,CR-003,Frijol negro 1kg,Granos,22
+2025-06-09,CR-003,Frijol negro 1kg,Granos,117
+2025-06-10,CR-003,Frijol negro 1kg,Granos,123
+2025-06-11,CR-003,Frijol negro 1kg,Granos,99
+2025-06-12,CR-003,Frijol negro 1kg,Granos,110
+2025-06-13,CR-003,Frijol negro 1kg,Granos,116
+2025-06-14,CR-003,Frijol negro 1kg,Granos,129
+2025-06-15,CR-003,Frijol negro 1kg,Granos,36
+2025-06-16,CR-003,Frijol negro 1kg,Granos,140
+2025-06-17,CR-003,Frijol negro 1kg,Granos,89
+2025-06-18,CR-003,Frijol negro 1kg,Granos,88
+2025-06-19,CR-003,Frijol negro 1kg,Granos,125
+2025-06-20,CR-003,Frijol negro 1kg,Granos,130
+2025-06-21,CR-003,Frijol negro 1kg,Granos,100
+2025-06-22,CR-003,Frijol negro 1kg,Granos,29
+2025-06-23,CR-003,Frijol negro 1kg,Granos,102
+2025-06-24,CR-003,Frijol negro 1kg,Granos,96
+2025-06-25,CR-003,Frijol negro 1kg,Granos,106
+2025-06-26,CR-003,Frijol negro 1kg,Granos,101
+2025-06-27,CR-003,Frijol negro 1kg,Granos,133
+2025-06-28,CR-003,Frijol negro 1kg,Granos,130
+2025-06-29,CR-003,Frijol negro 1kg,Granos,28
+2025-06-30,CR-003,Frijol negro 1kg,Granos,125
+2025-07-01,CR-003,Frijol negro 1kg,Granos,118
+2025-07-02,CR-003,Frijol negro 1kg,Granos,130
+2025-07-03,CR-003,Frijol negro 1kg,Granos,103
+2025-07-04,CR-003,Frijol negro 1kg,Granos,115
+2025-07-05,CR-003,Frijol negro 1kg,Granos,139
+2025-07-06,CR-003,Frijol negro 1kg,Granos,23
+2025-07-07,CR-003,Frijol negro 1kg,Granos,110
+2025-07-08,CR-003,Frijol negro 1kg,Granos,97
+2025-07-09,CR-003,Frijol negro 1kg,Granos,102
+2025-07-10,CR-003,Frijol negro 1kg,Granos,131
+2025-07-11,CR-003,Frijol negro 1kg,Granos,92
+2025-07-12,CR-003,Frijol negro 1kg,Granos,117
+2025-07-13,CR-003,Frijol negro 1kg,Granos,26
+2025-07-14,CR-003,Frijol negro 1kg,Granos,125
+2025-07-15,CR-003,Frijol negro 1kg,Granos,110
+2025-07-16,CR-003,Frijol negro 1kg,Granos,116
+2025-07-17,CR-003,Frijol negro 1kg,Granos,109
+2025-07-18,CR-003,Frijol negro 1kg,Granos,125
+2025-07-19,CR-003,Frijol negro 1kg,Granos,133
+2025-07-20,CR-003,Frijol negro 1kg,Granos,32
+2025-07-21,CR-003,Frijol negro 1kg,Granos,91
+2025-07-22,CR-003,Frijol negro 1kg,Granos,111
+2025-07-23,CR-003,Frijol negro 1kg,Granos,112
+2025-07-24,CR-003,Frijol negro 1kg,Granos,110
+2025-07-25,CR-003,Frijol negro 1kg,Granos,18
+2025-07-26,CR-003,Frijol negro 1kg,Granos,114
+2025-07-27,CR-003,Frijol negro 1kg,Granos,22
+2025-07-28,CR-003,Frijol negro 1kg,Granos,117
+2025-07-29,CR-003,Frijol negro 1kg,Granos,96
+2025-07-30,CR-003,Frijol negro 1kg,Granos,154
+2025-07-31,CR-003,Frijol negro 1kg,Granos,137
+2025-08-01,CR-003,Frijol negro 1kg,Granos,191
+2025-08-02,CR-003,Frijol negro 1kg,Granos,17
+2025-08-03,CR-003,Frijol negro 1kg,Granos,26
+2025-08-04,CR-003,Frijol negro 1kg,Granos,103
+2025-08-05,CR-003,Frijol negro 1kg,Granos,113
+2025-08-06,CR-003,Frijol negro 1kg,Granos,125
+2025-08-07,CR-003,Frijol negro 1kg,Granos,148
+2025-08-08,CR-003,Frijol negro 1kg,Granos,97
+2025-08-09,CR-003,Frijol negro 1kg,Granos,111
+2025-08-10,CR-003,Frijol negro 1kg,Granos,31
+2025-08-11,CR-003,Frijol negro 1kg,Granos,116
+2025-08-12,CR-003,Frijol negro 1kg,Granos,105
+2025-08-13,CR-003,Frijol negro 1kg,Granos,103
+2025-08-14,CR-003,Frijol negro 1kg,Granos,129
+2025-08-15,CR-003,Frijol negro 1kg,Granos,26
+2025-08-16,CR-003,Frijol negro 1kg,Granos,123
+2025-08-17,CR-003,Frijol negro 1kg,Granos,26
+2025-08-18,CR-003,Frijol negro 1kg,Granos,110
+2025-08-19,CR-003,Frijol negro 1kg,Granos,108
+2025-08-20,CR-003,Frijol negro 1kg,Granos,86
+2025-08-21,CR-003,Frijol negro 1kg,Granos,112
+2025-08-22,CR-003,Frijol negro 1kg,Granos,115
+2025-08-23,CR-003,Frijol negro 1kg,Granos,110
+2025-08-24,CR-003,Frijol negro 1kg,Granos,25
+2025-08-25,CR-003,Frijol negro 1kg,Granos,88
+2025-08-26,CR-003,Frijol negro 1kg,Granos,123
+2025-08-27,CR-003,Frijol negro 1kg,Granos,118
+2025-08-28,CR-003,Frijol negro 1kg,Granos,115
+2025-08-29,CR-003,Frijol negro 1kg,Granos,133
+2025-08-30,CR-003,Frijol negro 1kg,Granos,134
+2025-08-31,CR-003,Frijol negro 1kg,Granos,39
+2025-09-01,CR-003,Frijol negro 1kg,Granos,153
+2025-09-02,CR-003,Frijol negro 1kg,Granos,107
+2025-09-03,CR-003,Frijol negro 1kg,Granos,111
+2025-09-04,CR-003,Frijol negro 1kg,Granos,112
+2025-09-05,CR-003,Frijol negro 1kg,Granos,168
+2025-09-06,CR-003,Frijol negro 1kg,Granos,140
+2025-09-07,CR-003,Frijol negro 1kg,Granos,28
+2025-09-08,CR-003,Frijol negro 1kg,Granos,102
+2025-09-09,CR-003,Frijol negro 1kg,Granos,118
+2025-09-10,CR-003,Frijol negro 1kg,Granos,105
+2025-09-11,CR-003,Frijol negro 1kg,Granos,142
+2025-09-12,CR-003,Frijol negro 1kg,Granos,159
+2025-09-13,CR-003,Frijol negro 1kg,Granos,112
+2025-09-14,CR-003,Frijol negro 1kg,Granos,35
+2025-09-15,CR-003,Frijol negro 1kg,Granos,25
+2025-09-16,CR-003,Frijol negro 1kg,Granos,110
+2025-09-17,CR-003,Frijol negro 1kg,Granos,123
+2025-09-18,CR-003,Frijol negro 1kg,Granos,138
+2025-09-19,CR-003,Frijol negro 1kg,Granos,171
+2025-09-20,CR-003,Frijol negro 1kg,Granos,111
+2025-09-21,CR-003,Frijol negro 1kg,Granos,29
+2025-09-22,CR-003,Frijol negro 1kg,Granos,118
+2025-09-23,CR-003,Frijol negro 1kg,Granos,87
+2025-09-24,CR-003,Frijol negro 1kg,Granos,100
+2025-09-25,CR-003,Frijol negro 1kg,Granos,150
+2025-09-26,CR-003,Frijol negro 1kg,Granos,151
+2025-09-27,CR-003,Frijol negro 1kg,Granos,128
+2025-09-28,CR-003,Frijol negro 1kg,Granos,28
+2025-09-29,CR-003,Frijol negro 1kg,Granos,128
+2025-09-30,CR-003,Frijol negro 1kg,Granos,116
+2025-10-01,CR-003,Frijol negro 1kg,Granos,123
+2025-10-02,CR-003,Frijol negro 1kg,Granos,108
+2025-10-03,CR-003,Frijol negro 1kg,Granos,97
+2025-10-04,CR-003,Frijol negro 1kg,Granos,159
+2025-10-05,CR-003,Frijol negro 1kg,Granos,22
+2025-10-06,CR-003,Frijol negro 1kg,Granos,123
+2025-10-07,CR-003,Frijol negro 1kg,Granos,101
+2025-10-08,CR-003,Frijol negro 1kg,Granos,123
+2025-10-09,CR-003,Frijol negro 1kg,Granos,105
+2025-10-10,CR-003,Frijol negro 1kg,Granos,99
+2025-10-11,CR-003,Frijol negro 1kg,Granos,93
+2025-10-12,CR-003,Frijol negro 1kg,Granos,27
+2025-10-13,CR-003,Frijol negro 1kg,Granos,136
+2025-10-14,CR-003,Frijol negro 1kg,Granos,138
+2025-10-15,CR-003,Frijol negro 1kg,Granos,140
+2025-10-16,CR-003,Frijol negro 1kg,Granos,105
+2025-10-17,CR-003,Frijol negro 1kg,Granos,124
+2025-10-18,CR-003,Frijol negro 1kg,Granos,116
+2025-10-19,CR-003,Frijol negro 1kg,Granos,26
+2025-10-20,CR-003,Frijol negro 1kg,Granos,115
+2025-10-21,CR-003,Frijol negro 1kg,Granos,110
+2025-10-22,CR-003,Frijol negro 1kg,Granos,103
+2025-10-23,CR-003,Frijol negro 1kg,Granos,124
+2025-10-24,CR-003,Frijol negro 1kg,Granos,126
+2025-10-25,CR-003,Frijol negro 1kg,Granos,94
+2025-10-26,CR-003,Frijol negro 1kg,Granos,25
+2025-10-27,CR-003,Frijol negro 1kg,Granos,115
+2025-10-28,CR-003,Frijol negro 1kg,Granos,103
+2025-10-29,CR-003,Frijol negro 1kg,Granos,97
+2025-10-30,CR-003,Frijol negro 1kg,Granos,144
+2025-10-31,CR-003,Frijol negro 1kg,Granos,146
+2025-11-01,CR-003,Frijol negro 1kg,Granos,184
+2025-11-02,CR-003,Frijol negro 1kg,Granos,22
+2025-11-03,CR-003,Frijol negro 1kg,Granos,113
+2025-11-04,CR-003,Frijol negro 1kg,Granos,104
+2025-11-05,CR-003,Frijol negro 1kg,Granos,100
+2025-11-06,CR-003,Frijol negro 1kg,Granos,105
+2025-11-07,CR-003,Frijol negro 1kg,Granos,114
+2025-11-08,CR-003,Frijol negro 1kg,Granos,140
+2025-11-09,CR-003,Frijol negro 1kg,Granos,32
+2025-11-10,CR-003,Frijol negro 1kg,Granos,114
+2025-11-11,CR-003,Frijol negro 1kg,Granos,98
+2025-11-12,CR-003,Frijol negro 1kg,Granos,105
+2025-11-13,CR-003,Frijol negro 1kg,Granos,125
+2025-11-14,CR-003,Frijol negro 1kg,Granos,126
+2025-11-15,CR-003,Frijol negro 1kg,Granos,140
+2025-11-16,CR-003,Frijol negro 1kg,Granos,29
+2025-11-17,CR-003,Frijol negro 1kg,Granos,102
+2025-11-18,CR-003,Frijol negro 1kg,Granos,95
+2025-11-19,CR-003,Frijol negro 1kg,Granos,77
+2025-11-20,CR-003,Frijol negro 1kg,Granos,118
+2025-11-21,CR-003,Frijol negro 1kg,Granos,127
+2025-11-22,CR-003,Frijol negro 1kg,Granos,125
+2025-11-23,CR-003,Frijol negro 1kg,Granos,31
+2025-11-24,CR-003,Frijol negro 1kg,Granos,110
+2025-11-25,CR-003,Frijol negro 1kg,Granos,120
+2025-11-26,CR-003,Frijol negro 1kg,Granos,100
+2025-11-27,CR-003,Frijol negro 1kg,Granos,115
+2025-11-28,CR-003,Frijol negro 1kg,Granos,134
+2025-11-29,CR-003,Frijol negro 1kg,Granos,123
+2025-11-30,CR-003,Frijol negro 1kg,Granos,29
+2025-12-01,CR-003,Frijol negro 1kg,Granos,128
+2025-12-02,CR-003,Frijol negro 1kg,Granos,121
+2025-12-03,CR-003,Frijol negro 1kg,Granos,114
+2025-12-04,CR-003,Frijol negro 1kg,Granos,121
+2025-12-05,CR-003,Frijol negro 1kg,Granos,167
+2025-12-06,CR-003,Frijol negro 1kg,Granos,113
+2025-12-07,CR-003,Frijol negro 1kg,Granos,32
+2025-12-08,CR-003,Frijol negro 1kg,Granos,143
+2025-12-09,CR-003,Frijol negro 1kg,Granos,147
+2025-12-10,CR-003,Frijol negro 1kg,Granos,156
+2025-12-11,CR-003,Frijol negro 1kg,Granos,185
+2025-12-12,CR-003,Frijol negro 1kg,Granos,156
+2025-12-13,CR-003,Frijol negro 1kg,Granos,162
+2025-12-14,CR-003,Frijol negro 1kg,Granos,45
+2025-12-15,CR-003,Frijol negro 1kg,Granos,151
+2025-12-16,CR-003,Frijol negro 1kg,Granos,174
+2025-12-17,CR-003,Frijol negro 1kg,Granos,115
+2025-12-18,CR-003,Frijol negro 1kg,Granos,142
+2025-12-19,CR-003,Frijol negro 1kg,Granos,164
+2025-12-20,CR-003,Frijol negro 1kg,Granos,150
+2025-12-21,CR-003,Frijol negro 1kg,Granos,37
+2025-12-22,CR-003,Frijol negro 1kg,Granos,127
+2025-12-23,CR-003,Frijol negro 1kg,Granos,111
+2025-12-24,CR-003,Frijol negro 1kg,Granos,139
+2025-12-25,CR-003,Frijol negro 1kg,Granos,13
+2025-12-26,CR-003,Frijol negro 1kg,Granos,109
+2025-12-27,CR-003,Frijol negro 1kg,Granos,99
+2025-12-28,CR-003,Frijol negro 1kg,Granos,23
+2025-12-29,CR-003,Frijol negro 1kg,Granos,102
+2025-12-30,CR-003,Frijol negro 1kg,Granos,140
+2025-12-31,CR-003,Frijol negro 1kg,Granos,142
+2026-01-01,CR-003,Frijol negro 1kg,Granos,20
+2026-01-02,CR-003,Frijol negro 1kg,Granos,142
+2026-01-03,CR-003,Frijol negro 1kg,Granos,119
+2026-01-04,CR-003,Frijol negro 1kg,Granos,32
+2026-01-05,CR-003,Frijol negro 1kg,Granos,83
+2026-01-06,CR-003,Frijol negro 1kg,Granos,93
+2026-01-07,CR-003,Frijol negro 1kg,Granos,106
+2026-01-08,CR-003,Frijol negro 1kg,Granos,124
+2026-01-09,CR-003,Frijol negro 1kg,Granos,129
+2026-01-10,CR-003,Frijol negro 1kg,Granos,156
+2026-01-11,CR-003,Frijol negro 1kg,Granos,16
+2026-01-12,CR-003,Frijol negro 1kg,Granos,93
+2026-01-13,CR-003,Frijol negro 1kg,Granos,113
+2026-01-14,CR-003,Frijol negro 1kg,Granos,137
+2026-01-15,CR-003,Frijol negro 1kg,Granos,123
+2026-01-16,CR-003,Frijol negro 1kg,Granos,126
+2026-01-17,CR-003,Frijol negro 1kg,Granos,142
+2026-01-18,CR-003,Frijol negro 1kg,Granos,29
+2026-01-19,CR-003,Frijol negro 1kg,Granos,90
+2026-01-20,CR-003,Frijol negro 1kg,Granos,127
+2026-01-21,CR-003,Frijol negro 1kg,Granos,128
+2026-01-22,CR-003,Frijol negro 1kg,Granos,139
+2026-01-23,CR-003,Frijol negro 1kg,Granos,139
+2026-01-24,CR-003,Frijol negro 1kg,Granos,147
+2026-01-25,CR-003,Frijol negro 1kg,Granos,27
+2026-01-26,CR-003,Frijol negro 1kg,Granos,106
+2026-01-27,CR-003,Frijol negro 1kg,Granos,87
+2026-01-28,CR-003,Frijol negro 1kg,Granos,110
+2026-01-29,CR-003,Frijol negro 1kg,Granos,101
+2026-01-30,CR-003,Frijol negro 1kg,Granos,130
+2026-01-31,CR-003,Frijol negro 1kg,Granos,162
+2026-02-01,CR-003,Frijol negro 1kg,Granos,34
+2026-02-02,CR-003,Frijol negro 1kg,Granos,126
+2026-02-03,CR-003,Frijol negro 1kg,Granos,110
+2026-02-04,CR-003,Frijol negro 1kg,Granos,93
+2026-02-05,CR-003,Frijol negro 1kg,Granos,93
+2026-02-06,CR-003,Frijol negro 1kg,Granos,158
+2026-02-07,CR-003,Frijol negro 1kg,Granos,128
+2026-02-08,CR-003,Frijol negro 1kg,Granos,22
+2026-02-09,CR-003,Frijol negro 1kg,Granos,127
+2026-02-10,CR-003,Frijol negro 1kg,Granos,87
+2026-02-11,CR-003,Frijol negro 1kg,Granos,122
+2026-02-12,CR-003,Frijol negro 1kg,Granos,114
+2026-02-13,CR-003,Frijol negro 1kg,Granos,127
+2026-02-14,CR-003,Frijol negro 1kg,Granos,158
+2026-02-15,CR-003,Frijol negro 1kg,Granos,30
+2026-02-16,CR-003,Frijol negro 1kg,Granos,126
+2026-02-17,CR-003,Frijol negro 1kg,Granos,122
+2026-02-18,CR-003,Frijol negro 1kg,Granos,83
+2026-02-19,CR-003,Frijol negro 1kg,Granos,97
+2026-02-20,CR-003,Frijol negro 1kg,Granos,113
+2026-02-21,CR-003,Frijol negro 1kg,Granos,139
+2026-02-22,CR-003,Frijol negro 1kg,Granos,28
+2026-02-23,CR-003,Frijol negro 1kg,Granos,87
+2026-02-24,CR-003,Frijol negro 1kg,Granos,105
+2026-02-25,CR-003,Frijol negro 1kg,Granos,117
+2026-02-26,CR-003,Frijol negro 1kg,Granos,116
+2026-02-27,CR-003,Frijol negro 1kg,Granos,162
+2026-02-28,CR-003,Frijol negro 1kg,Granos,145
+2026-03-01,CR-003,Frijol negro 1kg,Granos,34
+2026-03-02,CR-003,Frijol negro 1kg,Granos,102
+2026-03-03,CR-003,Frijol negro 1kg,Granos,108
+2026-03-04,CR-003,Frijol negro 1kg,Granos,110
+2026-03-05,CR-003,Frijol negro 1kg,Granos,123
+2026-03-06,CR-003,Frijol negro 1kg,Granos,171
+2026-03-07,CR-003,Frijol negro 1kg,Granos,129
+2026-03-08,CR-003,Frijol negro 1kg,Granos,20
+2026-03-09,CR-003,Frijol negro 1kg,Granos,112
+2026-03-10,CR-003,Frijol negro 1kg,Granos,107
+2026-03-11,CR-003,Frijol negro 1kg,Granos,101
+2026-03-12,CR-003,Frijol negro 1kg,Granos,137
+2026-03-13,CR-003,Frijol negro 1kg,Granos,121
+2026-03-14,CR-003,Frijol negro 1kg,Granos,112
+2026-03-15,CR-003,Frijol negro 1kg,Granos,25
+2026-03-16,CR-003,Frijol negro 1kg,Granos,109
+2026-03-17,CR-003,Frijol negro 1kg,Granos,117
+2026-03-18,CR-003,Frijol negro 1kg,Granos,119
+2026-03-19,CR-003,Frijol negro 1kg,Granos,127
+2026-03-20,CR-003,Frijol negro 1kg,Granos,115
+2026-03-21,CR-003,Frijol negro 1kg,Granos,134
+2026-03-22,CR-003,Frijol negro 1kg,Granos,28
+2026-03-23,CR-003,Frijol negro 1kg,Granos,100
+2026-03-24,CR-003,Frijol negro 1kg,Granos,90
+2026-03-25,CR-003,Frijol negro 1kg,Granos,90
+2026-03-26,CR-003,Frijol negro 1kg,Granos,138
+2026-03-27,CR-003,Frijol negro 1kg,Granos,138
+2026-03-28,CR-003,Frijol negro 1kg,Granos,129
+2026-03-29,CR-003,Frijol negro 1kg,Granos,25
+2026-03-30,CR-003,Frijol negro 1kg,Granos,127
+2026-03-31,CR-003,Frijol negro 1kg,Granos,101
+2026-04-01,CR-003,Frijol negro 1kg,Granos,157
+2026-04-02,CR-003,Frijol negro 1kg,Granos,9
+2026-04-03,CR-003,Frijol negro 1kg,Granos,14
+2026-04-04,CR-003,Frijol negro 1kg,Granos,149
+2026-04-05,CR-003,Frijol negro 1kg,Granos,31
+2026-04-06,CR-003,Frijol negro 1kg,Granos,112
+2026-04-07,CR-003,Frijol negro 1kg,Granos,97
+2026-04-08,CR-003,Frijol negro 1kg,Granos,98
+2026-04-09,CR-003,Frijol negro 1kg,Granos,108
+2026-04-10,CR-003,Frijol negro 1kg,Granos,106
+2026-04-11,CR-003,Frijol negro 1kg,Granos,18
+2026-04-12,CR-003,Frijol negro 1kg,Granos,26
+2026-04-13,CR-003,Frijol negro 1kg,Granos,110
+2026-04-14,CR-003,Frijol negro 1kg,Granos,135
+2026-04-15,CR-003,Frijol negro 1kg,Granos,110
+2026-04-16,CR-003,Frijol negro 1kg,Granos,171
+2026-04-17,CR-003,Frijol negro 1kg,Granos,155
+2026-04-18,CR-003,Frijol negro 1kg,Granos,122
+2026-04-19,CR-003,Frijol negro 1kg,Granos,20
+2026-04-20,CR-003,Frijol negro 1kg,Granos,103
+2026-04-21,CR-003,Frijol negro 1kg,Granos,119
+2026-04-22,CR-003,Frijol negro 1kg,Granos,121
+2026-04-23,CR-003,Frijol negro 1kg,Granos,111
+2026-04-24,CR-003,Frijol negro 1kg,Granos,148
+2026-04-25,CR-003,Frijol negro 1kg,Granos,151
+2026-04-26,CR-003,Frijol negro 1kg,Granos,28
+2026-04-27,CR-003,Frijol negro 1kg,Granos,99
+2026-04-28,CR-003,Frijol negro 1kg,Granos,106
+2026-04-29,CR-003,Frijol negro 1kg,Granos,146
+2026-04-30,CR-003,Frijol negro 1kg,Granos,139
+2026-05-01,CR-003,Frijol negro 1kg,Granos,29
+2026-05-02,CR-003,Frijol negro 1kg,Granos,119
+2026-05-03,CR-003,Frijol negro 1kg,Granos,30
+2026-05-04,CR-003,Frijol negro 1kg,Granos,96
+2026-05-05,CR-003,Frijol negro 1kg,Granos,101
+2026-05-06,CR-003,Frijol negro 1kg,Granos,107
+2026-05-07,CR-003,Frijol negro 1kg,Granos,111
+2026-05-08,CR-003,Frijol negro 1kg,Granos,105
+2026-05-09,CR-003,Frijol negro 1kg,Granos,119
+2026-05-10,CR-003,Frijol negro 1kg,Granos,25
+2026-05-11,CR-003,Frijol negro 1kg,Granos,106
+2026-05-12,CR-003,Frijol negro 1kg,Granos,87
+2026-05-13,CR-003,Frijol negro 1kg,Granos,111
+2026-05-14,CR-003,Frijol negro 1kg,Granos,108
+2026-05-15,CR-003,Frijol negro 1kg,Granos,158
+2026-05-16,CR-003,Frijol negro 1kg,Granos,112
+2026-05-17,CR-003,Frijol negro 1kg,Granos,26
+2026-05-18,CR-003,Frijol negro 1kg,Granos,122
+2026-05-19,CR-003,Frijol negro 1kg,Granos,113
+2026-05-20,CR-003,Frijol negro 1kg,Granos,132
+2026-05-21,CR-003,Frijol negro 1kg,Granos,112
+2026-05-22,CR-003,Frijol negro 1kg,Granos,133
+2026-05-23,CR-003,Frijol negro 1kg,Granos,104
+2026-05-24,CR-003,Frijol negro 1kg,Granos,30
+2026-05-25,CR-003,Frijol negro 1kg,Granos,129
+2026-05-26,CR-003,Frijol negro 1kg,Granos,92
+2026-05-27,CR-003,Frijol negro 1kg,Granos,124
+2026-05-28,CR-003,Frijol negro 1kg,Granos,103
+2026-05-29,CR-003,Frijol negro 1kg,Granos,119
+2026-05-30,CR-003,Frijol negro 1kg,Granos,124
+2026-05-31,CR-003,Frijol negro 1kg,Granos,35
+2026-06-01,CR-003,Frijol negro 1kg,Granos,106
+2026-06-02,CR-003,Frijol negro 1kg,Granos,108
+2026-06-03,CR-003,Frijol negro 1kg,Granos,111
+2026-06-04,CR-003,Frijol negro 1kg,Granos,117
+2026-06-05,CR-003,Frijol negro 1kg,Granos,125
+2026-06-06,CR-003,Frijol negro 1kg,Granos,106
+2026-06-07,CR-003,Frijol negro 1kg,Granos,20
+2026-06-08,CR-003,Frijol negro 1kg,Granos,104
+2026-06-09,CR-003,Frijol negro 1kg,Granos,94
+2026-06-10,CR-003,Frijol negro 1kg,Granos,131
+2026-06-11,CR-003,Frijol negro 1kg,Granos,86
+2026-06-12,CR-003,Frijol negro 1kg,Granos,151
+2026-06-13,CR-003,Frijol negro 1kg,Granos,131
+2026-06-14,CR-003,Frijol negro 1kg,Granos,25
+2026-06-15,CR-003,Frijol negro 1kg,Granos,101
+2026-06-16,CR-003,Frijol negro 1kg,Granos,129
+2026-06-17,CR-003,Frijol negro 1kg,Granos,127
+2026-06-18,CR-003,Frijol negro 1kg,Granos,100
+2026-06-19,CR-003,Frijol negro 1kg,Granos,131
+2026-06-20,CR-003,Frijol negro 1kg,Granos,146
+2026-06-21,CR-003,Frijol negro 1kg,Granos,24
+2026-06-22,CR-003,Frijol negro 1kg,Granos,99
+2026-06-23,CR-003,Frijol negro 1kg,Granos,109
+2026-06-24,CR-003,Frijol negro 1kg,Granos,121
+2026-06-25,CR-003,Frijol negro 1kg,Granos,95
+2026-06-26,CR-003,Frijol negro 1kg,Granos,115
+2026-06-27,CR-003,Frijol negro 1kg,Granos,164
+2026-06-28,CR-003,Frijol negro 1kg,Granos,35
+2026-06-29,CR-003,Frijol negro 1kg,Granos,103
+2026-06-30,CR-003,Frijol negro 1kg,Granos,151
+2026-07-01,CR-003,Frijol negro 1kg,Granos,127
+2026-07-02,CR-003,Frijol negro 1kg,Granos,103
+2026-07-03,CR-003,Frijol negro 1kg,Granos,155
+2026-07-04,CR-003,Frijol negro 1kg,Granos,131
+2026-07-05,CR-003,Frijol negro 1kg,Granos,26
+2026-07-06,CR-003,Frijol negro 1kg,Granos,100
+2026-07-07,CR-003,Frijol negro 1kg,Granos,121
+2026-07-08,CR-003,Frijol negro 1kg,Granos,100
+2026-07-09,CR-003,Frijol negro 1kg,Granos,127
+2026-07-10,CR-003,Frijol negro 1kg,Granos,148
+2026-07-11,CR-003,Frijol negro 1kg,Granos,160
+2026-07-12,CR-003,Frijol negro 1kg,Granos,23
+2026-07-13,CR-003,Frijol negro 1kg,Granos,98
+2026-07-14,CR-003,Frijol negro 1kg,Granos,118
+2026-07-15,CR-003,Frijol negro 1kg,Granos,146
+2026-07-16,CR-003,Frijol negro 1kg,Granos,123
+2026-07-17,CR-003,Frijol negro 1kg,Granos,144
+2026-07-18,CR-003,Frijol negro 1kg,Granos,96
+2026-07-19,CR-003,Frijol negro 1kg,Granos,28
+2026-07-20,CR-003,Frijol negro 1kg,Granos,125
+2026-07-21,CR-003,Frijol negro 1kg,Granos,109
+2026-07-22,CR-003,Frijol negro 1kg,Granos,107
+2026-07-23,CR-003,Frijol negro 1kg,Granos,112
+2026-07-24,CR-003,Frijol negro 1kg,Granos,123
+2026-07-25,CR-003,Frijol negro 1kg,Granos,16
+2026-07-26,CR-003,Frijol negro 1kg,Granos,22
+2026-07-27,CR-003,Frijol negro 1kg,Granos,127
+2026-07-28,CR-003,Frijol negro 1kg,Granos,95
+2026-07-29,CR-003,Frijol negro 1kg,Granos,106
+2026-07-30,CR-003,Frijol negro 1kg,Granos,202
+2026-07-31,CR-003,Frijol negro 1kg,Granos,162
+2026-08-01,CR-003,Frijol negro 1kg,Granos,158
+2026-08-02,CR-003,Frijol negro 1kg,Granos,3
+2026-08-03,CR-003,Frijol negro 1kg,Granos,105
+2026-08-04,CR-003,Frijol negro 1kg,Granos,107
+2026-08-05,CR-003,Frijol negro 1kg,Granos,102
+2026-08-06,CR-003,Frijol negro 1kg,Granos,142
+2026-08-07,CR-003,Frijol negro 1kg,Granos,149
+2026-08-08,CR-003,Frijol negro 1kg,Granos,115
+2026-08-09,CR-003,Frijol negro 1kg,Granos,25
+2026-08-10,CR-003,Frijol negro 1kg,Granos,115
+2026-08-11,CR-003,Frijol negro 1kg,Granos,100
+2026-08-12,CR-003,Frijol negro 1kg,Granos,116
+2026-08-13,CR-003,Frijol negro 1kg,Granos,148
+2026-08-14,CR-003,Frijol negro 1kg,Granos,127
+2026-08-15,CR-003,Frijol negro 1kg,Granos,21
+2026-08-16,CR-003,Frijol negro 1kg,Granos,28
+2026-08-17,CR-003,Frijol negro 1kg,Granos,104
+2026-08-18,CR-003,Frijol negro 1kg,Granos,109
+2026-08-19,CR-003,Frijol negro 1kg,Granos,112
+2026-08-20,CR-003,Frijol negro 1kg,Granos,108
+2026-08-21,CR-003,Frijol negro 1kg,Granos,132
+2026-08-22,CR-003,Frijol negro 1kg,Granos,136
+2026-08-23,CR-003,Frijol negro 1kg,Granos,30
+2026-08-24,CR-003,Frijol negro 1kg,Granos,84
+2026-08-25,CR-003,Frijol negro 1kg,Granos,70
+2026-08-26,CR-003,Frijol negro 1kg,Granos,79
+2026-08-27,CR-003,Frijol negro 1kg,Granos,129
+2026-08-28,CR-003,Frijol negro 1kg,Granos,137
+2026-08-29,CR-003,Frijol negro 1kg,Granos,107
+2026-08-30,CR-003,Frijol negro 1kg,Granos,36
+2026-08-31,CR-003,Frijol negro 1kg,Granos,133
+2026-09-01,CR-003,Frijol negro 1kg,Granos,154
+2026-09-02,CR-003,Frijol negro 1kg,Granos,113
+2026-09-03,CR-003,Frijol negro 1kg,Granos,112
+2026-09-04,CR-003,Frijol negro 1kg,Granos,142
+2026-09-05,CR-003,Frijol negro 1kg,Granos,98
+2026-09-06,CR-003,Frijol negro 1kg,Granos,27
+2026-09-07,CR-003,Frijol negro 1kg,Granos,75
+2026-09-08,CR-003,Frijol negro 1kg,Granos,116
+2026-09-09,CR-003,Frijol negro 1kg,Granos,96
+2026-09-10,CR-003,Frijol negro 1kg,Granos,139
+2026-09-11,CR-003,Frijol negro 1kg,Granos,149
+2026-09-12,CR-003,Frijol negro 1kg,Granos,123
+2026-09-13,CR-003,Frijol negro 1kg,Granos,24
+2026-09-14,CR-003,Frijol negro 1kg,Granos,104
+2026-09-15,CR-003,Frijol negro 1kg,Granos,19
+2026-09-16,CR-003,Frijol negro 1kg,Granos,114
+2026-09-17,CR-003,Frijol negro 1kg,Granos,82
+2026-09-18,CR-003,Frijol negro 1kg,Granos,168
+2026-09-19,CR-003,Frijol negro 1kg,Granos,100
+2026-09-20,CR-003,Frijol negro 1kg,Granos,26
+2026-09-21,CR-003,Frijol negro 1kg,Granos,99
+2026-09-22,CR-003,Frijol negro 1kg,Granos,83
+2026-09-23,CR-003,Frijol negro 1kg,Granos,92
+2026-09-24,CR-003,Frijol negro 1kg,Granos,101
+2026-09-25,CR-003,Frijol negro 1kg,Granos,158
+2026-09-26,CR-003,Frijol negro 1kg,Granos,142
+2026-09-27,CR-003,Frijol negro 1kg,Granos,36
+2026-09-28,CR-003,Frijol negro 1kg,Granos,126
+2026-09-29,CR-003,Frijol negro 1kg,Granos,134
+2026-09-30,CR-003,Frijol negro 1kg,Granos,123
+2026-10-01,CR-003,Frijol negro 1kg,Granos,123
+2026-10-02,CR-003,Frijol negro 1kg,Granos,100
+2026-10-03,CR-003,Frijol negro 1kg,Granos,135
+2026-10-04,CR-003,Frijol negro 1kg,Granos,32
+2026-10-05,CR-003,Frijol negro 1kg,Granos,102
+2026-10-06,CR-003,Frijol negro 1kg,Granos,105
+2026-10-07,CR-003,Frijol negro 1kg,Granos,98
+2026-10-08,CR-003,Frijol negro 1kg,Granos,125
+2026-10-09,CR-003,Frijol negro 1kg,Granos,139
+2026-10-10,CR-003,Frijol negro 1kg,Granos,155
+2026-10-11,CR-003,Frijol negro 1kg,Granos,20
+2026-10-12,CR-003,Frijol negro 1kg,Granos,98
+2026-10-13,CR-003,Frijol negro 1kg,Granos,92
+2026-10-14,CR-003,Frijol negro 1kg,Granos,158
+2026-10-15,CR-003,Frijol negro 1kg,Granos,139
+2026-10-16,CR-003,Frijol negro 1kg,Granos,152
+2026-10-17,CR-003,Frijol negro 1kg,Granos,120
+2026-10-18,CR-003,Frijol negro 1kg,Granos,30
+2026-10-19,CR-003,Frijol negro 1kg,Granos,97
+2026-10-20,CR-003,Frijol negro 1kg,Granos,139
+2026-10-21,CR-003,Frijol negro 1kg,Granos,120
+2026-10-22,CR-003,Frijol negro 1kg,Granos,112
+2026-10-23,CR-003,Frijol negro 1kg,Granos,98
+2026-10-24,CR-003,Frijol negro 1kg,Granos,100
+2026-10-25,CR-003,Frijol negro 1kg,Granos,21
+2026-10-26,CR-003,Frijol negro 1kg,Granos,121
+2026-10-27,CR-003,Frijol negro 1kg,Granos,98
+2026-10-28,CR-003,Frijol negro 1kg,Granos,137
+2026-10-29,CR-003,Frijol negro 1kg,Granos,147
+2026-10-30,CR-003,Frijol negro 1kg,Granos,160
+2026-10-31,CR-003,Frijol negro 1kg,Granos,144
+2026-11-01,CR-003,Frijol negro 1kg,Granos,30
+2026-11-02,CR-003,Frijol negro 1kg,Granos,105
+2025-05-01,CR-004,Frijol rojo 1kg,Granos,10
+2025-05-02,CR-004,Frijol rojo 1kg,Granos,64
+2025-05-03,CR-004,Frijol rojo 1kg,Granos,64
+2025-05-04,CR-004,Frijol rojo 1kg,Granos,9
+2025-05-05,CR-004,Frijol rojo 1kg,Granos,49
+2025-05-06,CR-004,Frijol rojo 1kg,Granos,40
+2025-05-07,CR-004,Frijol rojo 1kg,Granos,44
+2025-05-08,CR-004,Frijol rojo 1kg,Granos,47
+2025-05-09,CR-004,Frijol rojo 1kg,Granos,62
+2025-05-10,CR-004,Frijol rojo 1kg,Granos,38
+2025-05-11,CR-004,Frijol rojo 1kg,Granos,13
+2025-05-12,CR-004,Frijol rojo 1kg,Granos,33
+2025-05-13,CR-004,Frijol rojo 1kg,Granos,41
+2025-05-14,CR-004,Frijol rojo 1kg,Granos,47
+2025-05-15,CR-004,Frijol rojo 1kg,Granos,55
+2025-05-16,CR-004,Frijol rojo 1kg,Granos,50
+2025-05-17,CR-004,Frijol rojo 1kg,Granos,52
+2025-05-18,CR-004,Frijol rojo 1kg,Granos,11
+2025-05-19,CR-004,Frijol rojo 1kg,Granos,49
+2025-05-20,CR-004,Frijol rojo 1kg,Granos,27
+2025-05-21,CR-004,Frijol rojo 1kg,Granos,44
+2025-05-22,CR-004,Frijol rojo 1kg,Granos,48
+2025-05-23,CR-004,Frijol rojo 1kg,Granos,50
+2025-05-24,CR-004,Frijol rojo 1kg,Granos,54
+2025-05-25,CR-004,Frijol rojo 1kg,Granos,15
+2025-05-26,CR-004,Frijol rojo 1kg,Granos,49
+2025-05-27,CR-004,Frijol rojo 1kg,Granos,52
+2025-05-28,CR-004,Frijol rojo 1kg,Granos,46
+2025-05-29,CR-004,Frijol rojo 1kg,Granos,37
+2025-05-30,CR-004,Frijol rojo 1kg,Granos,77
+2025-05-31,CR-004,Frijol rojo 1kg,Granos,54
+2025-06-01,CR-004,Frijol rojo 1kg,Granos,8
+2025-06-02,CR-004,Frijol rojo 1kg,Granos,50
+2025-06-03,CR-004,Frijol rojo 1kg,Granos,39
+2025-06-04,CR-004,Frijol rojo 1kg,Granos,44
+2025-06-05,CR-004,Frijol rojo 1kg,Granos,42
+2025-06-06,CR-004,Frijol rojo 1kg,Granos,56
+2025-06-07,CR-004,Frijol rojo 1kg,Granos,43
+2025-06-08,CR-004,Frijol rojo 1kg,Granos,15
+2025-06-09,CR-004,Frijol rojo 1kg,Granos,56
+2025-06-10,CR-004,Frijol rojo 1kg,Granos,42
+2025-06-11,CR-004,Frijol rojo 1kg,Granos,57
+2025-06-12,CR-004,Frijol rojo 1kg,Granos,52
+2025-06-13,CR-004,Frijol rojo 1kg,Granos,40
+2025-06-14,CR-004,Frijol rojo 1kg,Granos,59
+2025-06-15,CR-004,Frijol rojo 1kg,Granos,10
+2025-06-16,CR-004,Frijol rojo 1kg,Granos,45
+2025-06-17,CR-004,Frijol rojo 1kg,Granos,46
+2025-06-18,CR-004,Frijol rojo 1kg,Granos,43
+2025-06-19,CR-004,Frijol rojo 1kg,Granos,42
+2025-06-20,CR-004,Frijol rojo 1kg,Granos,58
+2025-06-21,CR-004,Frijol rojo 1kg,Granos,57
+2025-06-22,CR-004,Frijol rojo 1kg,Granos,14
+2025-06-23,CR-004,Frijol rojo 1kg,Granos,40
+2025-06-24,CR-004,Frijol rojo 1kg,Granos,39
+2025-06-25,CR-004,Frijol rojo 1kg,Granos,49
+2025-06-26,CR-004,Frijol rojo 1kg,Granos,52
+2025-06-27,CR-004,Frijol rojo 1kg,Granos,55
+2025-06-28,CR-004,Frijol rojo 1kg,Granos,58
+2025-06-29,CR-004,Frijol rojo 1kg,Granos,13
+2025-06-30,CR-004,Frijol rojo 1kg,Granos,50
+2025-07-01,CR-004,Frijol rojo 1kg,Granos,53
+2025-07-02,CR-004,Frijol rojo 1kg,Granos,36
+2025-07-03,CR-004,Frijol rojo 1kg,Granos,42
+2025-07-04,CR-004,Frijol rojo 1kg,Granos,59
+2025-07-05,CR-004,Frijol rojo 1kg,Granos,47
+2025-07-06,CR-004,Frijol rojo 1kg,Granos,12
+2025-07-07,CR-004,Frijol rojo 1kg,Granos,53
+2025-07-08,CR-004,Frijol rojo 1kg,Granos,41
+2025-07-09,CR-004,Frijol rojo 1kg,Granos,45
+2025-07-10,CR-004,Frijol rojo 1kg,Granos,53
+2025-07-11,CR-004,Frijol rojo 1kg,Granos,66
+2025-07-12,CR-004,Frijol rojo 1kg,Granos,57
+2025-07-13,CR-004,Frijol rojo 1kg,Granos,12
+2025-07-14,CR-004,Frijol rojo 1kg,Granos,63
+2025-07-15,CR-004,Frijol rojo 1kg,Granos,41
+2025-07-16,CR-004,Frijol rojo 1kg,Granos,43
+2025-07-17,CR-004,Frijol rojo 1kg,Granos,53
+2025-07-18,CR-004,Frijol rojo 1kg,Granos,51
+2025-07-19,CR-004,Frijol rojo 1kg,Granos,66
+2025-07-20,CR-004,Frijol rojo 1kg,Granos,11
+2025-07-21,CR-004,Frijol rojo 1kg,Granos,60
+2025-07-22,CR-004,Frijol rojo 1kg,Granos,35
+2025-07-23,CR-004,Frijol rojo 1kg,Granos,34
+2025-07-24,CR-004,Frijol rojo 1kg,Granos,53
+2025-07-25,CR-004,Frijol rojo 1kg,Granos,10
+2025-07-26,CR-004,Frijol rojo 1kg,Granos,58
+2025-07-27,CR-004,Frijol rojo 1kg,Granos,12
+2025-07-28,CR-004,Frijol rojo 1kg,Granos,31
+2025-07-29,CR-004,Frijol rojo 1kg,Granos,28
+2025-07-30,CR-004,Frijol rojo 1kg,Granos,61
+2025-07-31,CR-004,Frijol rojo 1kg,Granos,58
+2025-08-01,CR-004,Frijol rojo 1kg,Granos,89
+2025-08-02,CR-004,Frijol rojo 1kg,Granos,4
+2025-08-03,CR-004,Frijol rojo 1kg,Granos,20
+2025-08-04,CR-004,Frijol rojo 1kg,Granos,36
+2025-08-05,CR-004,Frijol rojo 1kg,Granos,40
+2025-08-06,CR-004,Frijol rojo 1kg,Granos,40
+2025-08-07,CR-004,Frijol rojo 1kg,Granos,58
+2025-08-08,CR-004,Frijol rojo 1kg,Granos,62
+2025-08-09,CR-004,Frijol rojo 1kg,Granos,56
+2025-08-10,CR-004,Frijol rojo 1kg,Granos,12
+2025-08-11,CR-004,Frijol rojo 1kg,Granos,53
+2025-08-12,CR-004,Frijol rojo 1kg,Granos,56
+2025-08-13,CR-004,Frijol rojo 1kg,Granos,53
+2025-08-14,CR-004,Frijol rojo 1kg,Granos,43
+2025-08-15,CR-004,Frijol rojo 1kg,Granos,11
+2025-08-16,CR-004,Frijol rojo 1kg,Granos,67
+2025-08-17,CR-004,Frijol rojo 1kg,Granos,13
+2025-08-18,CR-004,Frijol rojo 1kg,Granos,50
+2025-08-19,CR-004,Frijol rojo 1kg,Granos,47
+2025-08-20,CR-004,Frijol rojo 1kg,Granos,51
+2025-08-21,CR-004,Frijol rojo 1kg,Granos,56
+2025-08-22,CR-004,Frijol rojo 1kg,Granos,66
+2025-08-23,CR-004,Frijol rojo 1kg,Granos,47
+2025-08-24,CR-004,Frijol rojo 1kg,Granos,12
+2025-08-25,CR-004,Frijol rojo 1kg,Granos,56
+2025-08-26,CR-004,Frijol rojo 1kg,Granos,34
+2025-08-27,CR-004,Frijol rojo 1kg,Granos,48
+2025-08-28,CR-004,Frijol rojo 1kg,Granos,56
+2025-08-29,CR-004,Frijol rojo 1kg,Granos,61
+2025-08-30,CR-004,Frijol rojo 1kg,Granos,46
+2025-08-31,CR-004,Frijol rojo 1kg,Granos,17
+2025-09-01,CR-004,Frijol rojo 1kg,Granos,54
+2025-09-02,CR-004,Frijol rojo 1kg,Granos,44
+2025-09-03,CR-004,Frijol rojo 1kg,Granos,49
+2025-09-04,CR-004,Frijol rojo 1kg,Granos,46
+2025-09-05,CR-004,Frijol rojo 1kg,Granos,58
+2025-09-06,CR-004,Frijol rojo 1kg,Granos,55
+2025-09-07,CR-004,Frijol rojo 1kg,Granos,12
+2025-09-08,CR-004,Frijol rojo 1kg,Granos,39
+2025-09-09,CR-004,Frijol rojo 1kg,Granos,43
+2025-09-10,CR-004,Frijol rojo 1kg,Granos,44
+2025-09-11,CR-004,Frijol rojo 1kg,Granos,49
+2025-09-12,CR-004,Frijol rojo 1kg,Granos,46
+2025-09-13,CR-004,Frijol rojo 1kg,Granos,44
+2025-09-14,CR-004,Frijol rojo 1kg,Granos,13
+2025-09-15,CR-004,Frijol rojo 1kg,Granos,9
+2025-09-16,CR-004,Frijol rojo 1kg,Granos,47
+2025-09-17,CR-004,Frijol rojo 1kg,Granos,41
+2025-09-18,CR-004,Frijol rojo 1kg,Granos,43
+2025-09-19,CR-004,Frijol rojo 1kg,Granos,49
+2025-09-20,CR-004,Frijol rojo 1kg,Granos,48
+2025-09-21,CR-004,Frijol rojo 1kg,Granos,8
+2025-09-22,CR-004,Frijol rojo 1kg,Granos,37
+2025-09-23,CR-004,Frijol rojo 1kg,Granos,43
+2025-09-24,CR-004,Frijol rojo 1kg,Granos,53
+2025-09-25,CR-004,Frijol rojo 1kg,Granos,44
+2025-09-26,CR-004,Frijol rojo 1kg,Granos,56
+2025-09-27,CR-004,Frijol rojo 1kg,Granos,54
+2025-09-28,CR-004,Frijol rojo 1kg,Granos,14
+2025-09-29,CR-004,Frijol rojo 1kg,Granos,57
+2025-09-30,CR-004,Frijol rojo 1kg,Granos,56
+2025-10-01,CR-004,Frijol rojo 1kg,Granos,61
+2025-10-02,CR-004,Frijol rojo 1kg,Granos,43
+2025-10-03,CR-004,Frijol rojo 1kg,Granos,48
+2025-10-04,CR-004,Frijol rojo 1kg,Granos,46
+2025-10-05,CR-004,Frijol rojo 1kg,Granos,13
+2025-10-06,CR-004,Frijol rojo 1kg,Granos,39
+2025-10-07,CR-004,Frijol rojo 1kg,Granos,40
+2025-10-08,CR-004,Frijol rojo 1kg,Granos,61
+2025-10-09,CR-004,Frijol rojo 1kg,Granos,50
+2025-10-10,CR-004,Frijol rojo 1kg,Granos,31
+2025-10-11,CR-004,Frijol rojo 1kg,Granos,55
+2025-10-12,CR-004,Frijol rojo 1kg,Granos,8
+2025-10-13,CR-004,Frijol rojo 1kg,Granos,54
+2025-10-14,CR-004,Frijol rojo 1kg,Granos,62
+2025-10-15,CR-004,Frijol rojo 1kg,Granos,57
+2025-10-16,CR-004,Frijol rojo 1kg,Granos,58
+2025-10-17,CR-004,Frijol rojo 1kg,Granos,61
+2025-10-18,CR-004,Frijol rojo 1kg,Granos,52
+2025-10-19,CR-004,Frijol rojo 1kg,Granos,15
+2025-10-20,CR-004,Frijol rojo 1kg,Granos,67
+2025-10-21,CR-004,Frijol rojo 1kg,Granos,50
+2025-10-22,CR-004,Frijol rojo 1kg,Granos,53
+2025-10-23,CR-004,Frijol rojo 1kg,Granos,46
+2025-10-24,CR-004,Frijol rojo 1kg,Granos,72
+2025-10-25,CR-004,Frijol rojo 1kg,Granos,50
+2025-10-26,CR-004,Frijol rojo 1kg,Granos,10
+2025-10-27,CR-004,Frijol rojo 1kg,Granos,47
+2025-10-28,CR-004,Frijol rojo 1kg,Granos,40
+2025-10-29,CR-004,Frijol rojo 1kg,Granos,22
+2025-10-30,CR-004,Frijol rojo 1kg,Granos,48
+2025-10-31,CR-004,Frijol rojo 1kg,Granos,61
+2025-11-01,CR-004,Frijol rojo 1kg,Granos,48
+2025-11-02,CR-004,Frijol rojo 1kg,Granos,14
+2025-11-03,CR-004,Frijol rojo 1kg,Granos,48
+2025-11-04,CR-004,Frijol rojo 1kg,Granos,43
+2025-11-05,CR-004,Frijol rojo 1kg,Granos,46
+2025-11-06,CR-004,Frijol rojo 1kg,Granos,54
+2025-11-07,CR-004,Frijol rojo 1kg,Granos,56
+2025-11-08,CR-004,Frijol rojo 1kg,Granos,51
+2025-11-09,CR-004,Frijol rojo 1kg,Granos,9
+2025-11-10,CR-004,Frijol rojo 1kg,Granos,40
+2025-11-11,CR-004,Frijol rojo 1kg,Granos,49
+2025-11-12,CR-004,Frijol rojo 1kg,Granos,41
+2025-11-13,CR-004,Frijol rojo 1kg,Granos,52
+2025-11-14,CR-004,Frijol rojo 1kg,Granos,58
+2025-11-15,CR-004,Frijol rojo 1kg,Granos,60
+2025-11-16,CR-004,Frijol rojo 1kg,Granos,12
+2025-11-17,CR-004,Frijol rojo 1kg,Granos,49
+2025-11-18,CR-004,Frijol rojo 1kg,Granos,38
+2025-11-19,CR-004,Frijol rojo 1kg,Granos,54
+2025-11-20,CR-004,Frijol rojo 1kg,Granos,40
+2025-11-21,CR-004,Frijol rojo 1kg,Granos,46
+2025-11-22,CR-004,Frijol rojo 1kg,Granos,53
+2025-11-23,CR-004,Frijol rojo 1kg,Granos,13
+2025-11-24,CR-004,Frijol rojo 1kg,Granos,41
+2025-11-25,CR-004,Frijol rojo 1kg,Granos,46
+2025-11-26,CR-004,Frijol rojo 1kg,Granos,50
+2025-11-27,CR-004,Frijol rojo 1kg,Granos,44
+2025-11-28,CR-004,Frijol rojo 1kg,Granos,46
+2025-11-29,CR-004,Frijol rojo 1kg,Granos,61
+2025-11-30,CR-004,Frijol rojo 1kg,Granos,12
+2025-12-01,CR-004,Frijol rojo 1kg,Granos,57
+2025-12-02,CR-004,Frijol rojo 1kg,Granos,44
+2025-12-03,CR-004,Frijol rojo 1kg,Granos,37
+2025-12-04,CR-004,Frijol rojo 1kg,Granos,45
+2025-12-05,CR-004,Frijol rojo 1kg,Granos,42
+2025-12-06,CR-004,Frijol rojo 1kg,Granos,58
+2025-12-07,CR-004,Frijol rojo 1kg,Granos,11
+2025-12-08,CR-004,Frijol rojo 1kg,Granos,58
+2025-12-09,CR-004,Frijol rojo 1kg,Granos,57
+2025-12-10,CR-004,Frijol rojo 1kg,Granos,41
+2025-12-11,CR-004,Frijol rojo 1kg,Granos,70
+2025-12-12,CR-004,Frijol rojo 1kg,Granos,70
+2025-12-13,CR-004,Frijol rojo 1kg,Granos,72
+2025-12-14,CR-004,Frijol rojo 1kg,Granos,17
+2025-12-15,CR-004,Frijol rojo 1kg,Granos,60
+2025-12-16,CR-004,Frijol rojo 1kg,Granos,65
+2025-12-17,CR-004,Frijol rojo 1kg,Granos,53
+2025-12-18,CR-004,Frijol rojo 1kg,Granos,50
+2025-12-19,CR-004,Frijol rojo 1kg,Granos,50
+2025-12-20,CR-004,Frijol rojo 1kg,Granos,57
+2025-12-21,CR-004,Frijol rojo 1kg,Granos,17
+2025-12-22,CR-004,Frijol rojo 1kg,Granos,59
+2025-12-23,CR-004,Frijol rojo 1kg,Granos,52
+2025-12-24,CR-004,Frijol rojo 1kg,Granos,58
+2025-12-25,CR-004,Frijol rojo 1kg,Granos,7
+2025-12-26,CR-004,Frijol rojo 1kg,Granos,56
+2025-12-27,CR-004,Frijol rojo 1kg,Granos,46
+2025-12-28,CR-004,Frijol rojo 1kg,Granos,13
+2025-12-29,CR-004,Frijol rojo 1kg,Granos,54
+2025-12-30,CR-004,Frijol rojo 1kg,Granos,54
+2025-12-31,CR-004,Frijol rojo 1kg,Granos,46
+2026-01-01,CR-004,Frijol rojo 1kg,Granos,9
+2026-01-02,CR-004,Frijol rojo 1kg,Granos,51
+2026-01-03,CR-004,Frijol rojo 1kg,Granos,45
+2026-01-04,CR-004,Frijol rojo 1kg,Granos,9
+2026-01-05,CR-004,Frijol rojo 1kg,Granos,41
+2026-01-06,CR-004,Frijol rojo 1kg,Granos,39
+2026-01-07,CR-004,Frijol rojo 1kg,Granos,42
+2026-01-08,CR-004,Frijol rojo 1kg,Granos,47
+2026-01-09,CR-004,Frijol rojo 1kg,Granos,37
+2026-01-10,CR-004,Frijol rojo 1kg,Granos,51
+2026-01-11,CR-004,Frijol rojo 1kg,Granos,11
+2026-01-12,CR-004,Frijol rojo 1kg,Granos,43
+2026-01-13,CR-004,Frijol rojo 1kg,Granos,34
+2026-01-14,CR-004,Frijol rojo 1kg,Granos,50
+2026-01-15,CR-004,Frijol rojo 1kg,Granos,64
+2026-01-16,CR-004,Frijol rojo 1kg,Granos,50
+2026-01-17,CR-004,Frijol rojo 1kg,Granos,56
+2026-01-18,CR-004,Frijol rojo 1kg,Granos,11
+2026-01-19,CR-004,Frijol rojo 1kg,Granos,46
+2026-01-20,CR-004,Frijol rojo 1kg,Granos,53
+2026-01-21,CR-004,Frijol rojo 1kg,Granos,31
+2026-01-22,CR-004,Frijol rojo 1kg,Granos,49
+2026-01-23,CR-004,Frijol rojo 1kg,Granos,57
+2026-01-24,CR-004,Frijol rojo 1kg,Granos,43
+2026-01-25,CR-004,Frijol rojo 1kg,Granos,10
+2026-01-26,CR-004,Frijol rojo 1kg,Granos,50
+2026-01-27,CR-004,Frijol rojo 1kg,Granos,34
+2026-01-28,CR-004,Frijol rojo 1kg,Granos,37
+2026-01-29,CR-004,Frijol rojo 1kg,Granos,49
+2026-01-30,CR-004,Frijol rojo 1kg,Granos,80
+2026-01-31,CR-004,Frijol rojo 1kg,Granos,45
+2026-02-01,CR-004,Frijol rojo 1kg,Granos,12
+2026-02-02,CR-004,Frijol rojo 1kg,Granos,40
+2026-02-03,CR-004,Frijol rojo 1kg,Granos,37
+2026-02-04,CR-004,Frijol rojo 1kg,Granos,39
+2026-02-05,CR-004,Frijol rojo 1kg,Granos,55
+2026-02-06,CR-004,Frijol rojo 1kg,Granos,66
+2026-02-07,CR-004,Frijol rojo 1kg,Granos,47
+2026-02-08,CR-004,Frijol rojo 1kg,Granos,13
+2026-02-09,CR-004,Frijol rojo 1kg,Granos,36
+2026-02-10,CR-004,Frijol rojo 1kg,Granos,45
+2026-02-11,CR-004,Frijol rojo 1kg,Granos,39
+2026-02-12,CR-004,Frijol rojo 1kg,Granos,49
+2026-02-13,CR-004,Frijol rojo 1kg,Granos,56
+2026-02-14,CR-004,Frijol rojo 1kg,Granos,73
+2026-02-15,CR-004,Frijol rojo 1kg,Granos,15
+2026-02-16,CR-004,Frijol rojo 1kg,Granos,56
+2026-02-17,CR-004,Frijol rojo 1kg,Granos,51
+2026-02-18,CR-004,Frijol rojo 1kg,Granos,49
+2026-02-19,CR-004,Frijol rojo 1kg,Granos,53
+2026-02-20,CR-004,Frijol rojo 1kg,Granos,66
+2026-02-21,CR-004,Frijol rojo 1kg,Granos,60
+2026-02-22,CR-004,Frijol rojo 1kg,Granos,14
+2026-02-23,CR-004,Frijol rojo 1kg,Granos,43
+2026-02-24,CR-004,Frijol rojo 1kg,Granos,40
+2026-02-25,CR-004,Frijol rojo 1kg,Granos,42
+2026-02-26,CR-004,Frijol rojo 1kg,Granos,42
+2026-02-27,CR-004,Frijol rojo 1kg,Granos,65
+2026-02-28,CR-004,Frijol rojo 1kg,Granos,50
+2026-03-01,CR-004,Frijol rojo 1kg,Granos,14
+2026-03-02,CR-004,Frijol rojo 1kg,Granos,36
+2026-03-03,CR-004,Frijol rojo 1kg,Granos,44
+2026-03-04,CR-004,Frijol rojo 1kg,Granos,42
+2026-03-05,CR-004,Frijol rojo 1kg,Granos,52
+2026-03-06,CR-004,Frijol rojo 1kg,Granos,52
+2026-03-07,CR-004,Frijol rojo 1kg,Granos,55
+2026-03-08,CR-004,Frijol rojo 1kg,Granos,7
+2026-03-09,CR-004,Frijol rojo 1kg,Granos,50
+2026-03-10,CR-004,Frijol rojo 1kg,Granos,51
+2026-03-11,CR-004,Frijol rojo 1kg,Granos,53
+2026-03-12,CR-004,Frijol rojo 1kg,Granos,62
+2026-03-13,CR-004,Frijol rojo 1kg,Granos,58
+2026-03-14,CR-004,Frijol rojo 1kg,Granos,69
+2026-03-15,CR-004,Frijol rojo 1kg,Granos,11
+2026-03-16,CR-004,Frijol rojo 1kg,Granos,46
+2026-03-17,CR-004,Frijol rojo 1kg,Granos,34
+2026-03-18,CR-004,Frijol rojo 1kg,Granos,34
+2026-03-19,CR-004,Frijol rojo 1kg,Granos,29
+2026-03-20,CR-004,Frijol rojo 1kg,Granos,50
+2026-03-21,CR-004,Frijol rojo 1kg,Granos,45
+2026-03-22,CR-004,Frijol rojo 1kg,Granos,7
+2026-03-23,CR-004,Frijol rojo 1kg,Granos,34
+2026-03-24,CR-004,Frijol rojo 1kg,Granos,47
+2026-03-25,CR-004,Frijol rojo 1kg,Granos,49
+2026-03-26,CR-004,Frijol rojo 1kg,Granos,46
+2026-03-27,CR-004,Frijol rojo 1kg,Granos,65
+2026-03-28,CR-004,Frijol rojo 1kg,Granos,45
+2026-03-29,CR-004,Frijol rojo 1kg,Granos,8
+2026-03-30,CR-004,Frijol rojo 1kg,Granos,53
+2026-03-31,CR-004,Frijol rojo 1kg,Granos,50
+2026-04-01,CR-004,Frijol rojo 1kg,Granos,63
+2026-04-02,CR-004,Frijol rojo 1kg,Granos,4
+2026-04-03,CR-004,Frijol rojo 1kg,Granos,9
+2026-04-04,CR-004,Frijol rojo 1kg,Granos,49
+2026-04-05,CR-004,Frijol rojo 1kg,Granos,11
+2026-04-06,CR-004,Frijol rojo 1kg,Granos,61
+2026-04-07,CR-004,Frijol rojo 1kg,Granos,38
+2026-04-08,CR-004,Frijol rojo 1kg,Granos,39
+2026-04-09,CR-004,Frijol rojo 1kg,Granos,52
+2026-04-10,CR-004,Frijol rojo 1kg,Granos,61
+2026-04-11,CR-004,Frijol rojo 1kg,Granos,8
+2026-04-12,CR-004,Frijol rojo 1kg,Granos,13
+2026-04-13,CR-004,Frijol rojo 1kg,Granos,39
+2026-04-14,CR-004,Frijol rojo 1kg,Granos,45
+2026-04-15,CR-004,Frijol rojo 1kg,Granos,55
+2026-04-16,CR-004,Frijol rojo 1kg,Granos,56
+2026-04-17,CR-004,Frijol rojo 1kg,Granos,62
+2026-04-18,CR-004,Frijol rojo 1kg,Granos,49
+2026-04-19,CR-004,Frijol rojo 1kg,Granos,10
+2026-04-20,CR-004,Frijol rojo 1kg,Granos,45
+2026-04-21,CR-004,Frijol rojo 1kg,Granos,45
+2026-04-22,CR-004,Frijol rojo 1kg,Granos,35
+2026-04-23,CR-004,Frijol rojo 1kg,Granos,40
+2026-04-24,CR-004,Frijol rojo 1kg,Granos,55
+2026-04-25,CR-004,Frijol rojo 1kg,Granos,37
+2026-04-26,CR-004,Frijol rojo 1kg,Granos,10
+2026-04-27,CR-004,Frijol rojo 1kg,Granos,46
+2026-04-28,CR-004,Frijol rojo 1kg,Granos,44
+2026-04-29,CR-004,Frijol rojo 1kg,Granos,37
+2026-04-30,CR-004,Frijol rojo 1kg,Granos,54
+2026-05-01,CR-004,Frijol rojo 1kg,Granos,12
+2026-05-02,CR-004,Frijol rojo 1kg,Granos,58
+2026-05-03,CR-004,Frijol rojo 1kg,Granos,8
+2026-05-04,CR-004,Frijol rojo 1kg,Granos,29
+2026-05-05,CR-004,Frijol rojo 1kg,Granos,49
+2026-05-06,CR-004,Frijol rojo 1kg,Granos,41
+2026-05-07,CR-004,Frijol rojo 1kg,Granos,47
+2026-05-08,CR-004,Frijol rojo 1kg,Granos,55
+2026-05-09,CR-004,Frijol rojo 1kg,Granos,43
+2026-05-10,CR-004,Frijol rojo 1kg,Granos,9
+2026-05-11,CR-004,Frijol rojo 1kg,Granos,32
+2026-05-12,CR-004,Frijol rojo 1kg,Granos,52
+2026-05-13,CR-004,Frijol rojo 1kg,Granos,39
+2026-05-14,CR-004,Frijol rojo 1kg,Granos,48
+2026-05-15,CR-004,Frijol rojo 1kg,Granos,62
+2026-05-16,CR-004,Frijol rojo 1kg,Granos,66
+2026-05-17,CR-004,Frijol rojo 1kg,Granos,11
+2026-05-18,CR-004,Frijol rojo 1kg,Granos,40
+2026-05-19,CR-004,Frijol rojo 1kg,Granos,33
+2026-05-20,CR-004,Frijol rojo 1kg,Granos,44
+2026-05-21,CR-004,Frijol rojo 1kg,Granos,38
+2026-05-22,CR-004,Frijol rojo 1kg,Granos,63
+2026-05-23,CR-004,Frijol rojo 1kg,Granos,48
+2026-05-24,CR-004,Frijol rojo 1kg,Granos,12
+2026-05-25,CR-004,Frijol rojo 1kg,Granos,59
+2026-05-26,CR-004,Frijol rojo 1kg,Granos,43
+2026-05-27,CR-004,Frijol rojo 1kg,Granos,37
+2026-05-28,CR-004,Frijol rojo 1kg,Granos,60
+2026-05-29,CR-004,Frijol rojo 1kg,Granos,51
+2026-05-30,CR-004,Frijol rojo 1kg,Granos,60
+2026-05-31,CR-004,Frijol rojo 1kg,Granos,17
+2026-06-01,CR-004,Frijol rojo 1kg,Granos,42
+2026-06-02,CR-004,Frijol rojo 1kg,Granos,40
+2026-06-03,CR-004,Frijol rojo 1kg,Granos,48
+2026-06-04,CR-004,Frijol rojo 1kg,Granos,52
+2026-06-05,CR-004,Frijol rojo 1kg,Granos,52
+2026-06-06,CR-004,Frijol rojo 1kg,Granos,63
+2026-06-07,CR-004,Frijol rojo 1kg,Granos,11
+2026-06-08,CR-004,Frijol rojo 1kg,Granos,41
+2026-06-09,CR-004,Frijol rojo 1kg,Granos,29
+2026-06-10,CR-004,Frijol rojo 1kg,Granos,50
+2026-06-11,CR-004,Frijol rojo 1kg,Granos,47
+2026-06-12,CR-004,Frijol rojo 1kg,Granos,47
+2026-06-13,CR-004,Frijol rojo 1kg,Granos,55
+2026-06-14,CR-004,Frijol rojo 1kg,Granos,14
+2026-06-15,CR-004,Frijol rojo 1kg,Granos,50
+2026-06-16,CR-004,Frijol rojo 1kg,Granos,53
+2026-06-17,CR-004,Frijol rojo 1kg,Granos,44
+2026-06-18,CR-004,Frijol rojo 1kg,Granos,50
+2026-06-19,CR-004,Frijol rojo 1kg,Granos,57
+2026-06-20,CR-004,Frijol rojo 1kg,Granos,50
+2026-06-21,CR-004,Frijol rojo 1kg,Granos,10
+2026-06-22,CR-004,Frijol rojo 1kg,Granos,35
+2026-06-23,CR-004,Frijol rojo 1kg,Granos,41
+2026-06-24,CR-004,Frijol rojo 1kg,Granos,52
+2026-06-25,CR-004,Frijol rojo 1kg,Granos,39
+2026-06-26,CR-004,Frijol rojo 1kg,Granos,52
+2026-06-27,CR-004,Frijol rojo 1kg,Granos,44
+2026-06-28,CR-004,Frijol rojo 1kg,Granos,13
+2026-06-29,CR-004,Frijol rojo 1kg,Granos,51
+2026-06-30,CR-004,Frijol rojo 1kg,Granos,63
+2026-07-01,CR-004,Frijol rojo 1kg,Granos,53
+2026-07-02,CR-004,Frijol rojo 1kg,Granos,26
+2026-07-03,CR-004,Frijol rojo 1kg,Granos,55
+2026-07-04,CR-004,Frijol rojo 1kg,Granos,47
+2026-07-05,CR-004,Frijol rojo 1kg,Granos,11
+2026-07-06,CR-004,Frijol rojo 1kg,Granos,46
+2026-07-07,CR-004,Frijol rojo 1kg,Granos,45
+2026-07-08,CR-004,Frijol rojo 1kg,Granos,54
+2026-07-09,CR-004,Frijol rojo 1kg,Granos,56
+2026-07-10,CR-004,Frijol rojo 1kg,Granos,61
+2026-07-11,CR-004,Frijol rojo 1kg,Granos,49
+2026-07-12,CR-004,Frijol rojo 1kg,Granos,11
+2026-07-13,CR-004,Frijol rojo 1kg,Granos,45
+2026-07-14,CR-004,Frijol rojo 1kg,Granos,39
+2026-07-15,CR-004,Frijol rojo 1kg,Granos,56
+2026-07-16,CR-004,Frijol rojo 1kg,Granos,50
+2026-07-17,CR-004,Frijol rojo 1kg,Granos,63
+2026-07-18,CR-004,Frijol rojo 1kg,Granos,51
+2026-07-19,CR-004,Frijol rojo 1kg,Granos,11
+2026-07-20,CR-004,Frijol rojo 1kg,Granos,43
+2026-07-21,CR-004,Frijol rojo 1kg,Granos,42
+2026-07-22,CR-004,Frijol rojo 1kg,Granos,50
+2026-07-23,CR-004,Frijol rojo 1kg,Granos,57
+2026-07-24,CR-004,Frijol rojo 1kg,Granos,66
+2026-07-25,CR-004,Frijol rojo 1kg,Granos,10
+2026-07-26,CR-004,Frijol rojo 1kg,Granos,9
+2026-07-27,CR-004,Frijol rojo 1kg,Granos,43
+2026-07-28,CR-004,Frijol rojo 1kg,Granos,38
+2026-07-29,CR-004,Frijol rojo 1kg,Granos,50
+2026-07-30,CR-004,Frijol rojo 1kg,Granos,57
+2026-07-31,CR-004,Frijol rojo 1kg,Granos,66
+2026-08-01,CR-004,Frijol rojo 1kg,Granos,39
+2026-08-02,CR-004,Frijol rojo 1kg,Granos,0
+2026-08-03,CR-004,Frijol rojo 1kg,Granos,34
+2026-08-04,CR-004,Frijol rojo 1kg,Granos,42
+2026-08-05,CR-004,Frijol rojo 1kg,Granos,39
+2026-08-06,CR-004,Frijol rojo 1kg,Granos,66
+2026-08-07,CR-004,Frijol rojo 1kg,Granos,58
+2026-08-08,CR-004,Frijol rojo 1kg,Granos,55
+2026-08-09,CR-004,Frijol rojo 1kg,Granos,9
+2026-08-10,CR-004,Frijol rojo 1kg,Granos,49
+2026-08-11,CR-004,Frijol rojo 1kg,Granos,47
+2026-08-12,CR-004,Frijol rojo 1kg,Granos,39
+2026-08-13,CR-004,Frijol rojo 1kg,Granos,50
+2026-08-14,CR-004,Frijol rojo 1kg,Granos,73
+2026-08-15,CR-004,Frijol rojo 1kg,Granos,9
+2026-08-16,CR-004,Frijol rojo 1kg,Granos,19
+2026-08-17,CR-004,Frijol rojo 1kg,Granos,60
+2026-08-18,CR-004,Frijol rojo 1kg,Granos,36
+2026-08-19,CR-004,Frijol rojo 1kg,Granos,41
+2026-08-20,CR-004,Frijol rojo 1kg,Granos,45
+2026-08-21,CR-004,Frijol rojo 1kg,Granos,54
+2026-08-22,CR-004,Frijol rojo 1kg,Granos,52
+2026-08-23,CR-004,Frijol rojo 1kg,Granos,13
+2026-08-24,CR-004,Frijol rojo 1kg,Granos,45
+2026-08-25,CR-004,Frijol rojo 1kg,Granos,38
+2026-08-26,CR-004,Frijol rojo 1kg,Granos,44
+2026-08-27,CR-004,Frijol rojo 1kg,Granos,41
+2026-08-28,CR-004,Frijol rojo 1kg,Granos,59
+2026-08-29,CR-004,Frijol rojo 1kg,Granos,56
+2026-08-30,CR-004,Frijol rojo 1kg,Granos,19
+2026-08-31,CR-004,Frijol rojo 1kg,Granos,59
+2026-09-01,CR-004,Frijol rojo 1kg,Granos,51
+2026-09-02,CR-004,Frijol rojo 1kg,Granos,47
+2026-09-03,CR-004,Frijol rojo 1kg,Granos,47
+2026-09-04,CR-004,Frijol rojo 1kg,Granos,61
+2026-09-05,CR-004,Frijol rojo 1kg,Granos,51
+2026-09-06,CR-004,Frijol rojo 1kg,Granos,13
+2026-09-07,CR-004,Frijol rojo 1kg,Granos,46
+2026-09-08,CR-004,Frijol rojo 1kg,Granos,51
+2026-09-09,CR-004,Frijol rojo 1kg,Granos,48
+2026-09-10,CR-004,Frijol rojo 1kg,Granos,44
+2026-09-11,CR-004,Frijol rojo 1kg,Granos,57
+2026-09-12,CR-004,Frijol rojo 1kg,Granos,63
+2026-09-13,CR-004,Frijol rojo 1kg,Granos,6
+2026-09-14,CR-004,Frijol rojo 1kg,Granos,47
+2026-09-15,CR-004,Frijol rojo 1kg,Granos,10
+2026-09-16,CR-004,Frijol rojo 1kg,Granos,58
+2026-09-17,CR-004,Frijol rojo 1kg,Granos,56
+2026-09-18,CR-004,Frijol rojo 1kg,Granos,62
+2026-09-19,CR-004,Frijol rojo 1kg,Granos,45
+2026-09-20,CR-004,Frijol rojo 1kg,Granos,11
+2026-09-21,CR-004,Frijol rojo 1kg,Granos,39
+2026-09-22,CR-004,Frijol rojo 1kg,Granos,41
+2026-09-23,CR-004,Frijol rojo 1kg,Granos,45
+2026-09-24,CR-004,Frijol rojo 1kg,Granos,45
+2026-09-25,CR-004,Frijol rojo 1kg,Granos,53
+2026-09-26,CR-004,Frijol rojo 1kg,Granos,47
+2026-09-27,CR-004,Frijol rojo 1kg,Granos,9
+2026-09-28,CR-004,Frijol rojo 1kg,Granos,56
+2026-09-29,CR-004,Frijol rojo 1kg,Granos,61
+2026-09-30,CR-004,Frijol rojo 1kg,Granos,45
+2026-10-01,CR-004,Frijol rojo 1kg,Granos,44
+2026-10-02,CR-004,Frijol rojo 1kg,Granos,48
+2026-10-03,CR-004,Frijol rojo 1kg,Granos,54
+2026-10-04,CR-004,Frijol rojo 1kg,Granos,8
+2026-10-05,CR-004,Frijol rojo 1kg,Granos,48
+2026-10-06,CR-004,Frijol rojo 1kg,Granos,44
+2026-10-07,CR-004,Frijol rojo 1kg,Granos,38
+2026-10-08,CR-004,Frijol rojo 1kg,Granos,47
+2026-10-09,CR-004,Frijol rojo 1kg,Granos,62
+2026-10-10,CR-004,Frijol rojo 1kg,Granos,54
+2026-10-11,CR-004,Frijol rojo 1kg,Granos,16
+2026-10-12,CR-004,Frijol rojo 1kg,Granos,42
+2026-10-13,CR-004,Frijol rojo 1kg,Granos,36
+2026-10-14,CR-004,Frijol rojo 1kg,Granos,49
+2026-10-15,CR-004,Frijol rojo 1kg,Granos,55
+2026-10-16,CR-004,Frijol rojo 1kg,Granos,82
+2026-10-17,CR-004,Frijol rojo 1kg,Granos,50
+2026-10-18,CR-004,Frijol rojo 1kg,Granos,12
+2026-10-19,CR-004,Frijol rojo 1kg,Granos,41
+2026-10-20,CR-004,Frijol rojo 1kg,Granos,57
+2026-10-21,CR-004,Frijol rojo 1kg,Granos,47
+2026-10-22,CR-004,Frijol rojo 1kg,Granos,51
+2026-10-23,CR-004,Frijol rojo 1kg,Granos,61
+2026-10-24,CR-004,Frijol rojo 1kg,Granos,74
+2026-10-25,CR-004,Frijol rojo 1kg,Granos,14
+2026-10-26,CR-004,Frijol rojo 1kg,Granos,47
+2026-10-27,CR-004,Frijol rojo 1kg,Granos,35
+2026-10-28,CR-004,Frijol rojo 1kg,Granos,41
+2026-10-29,CR-004,Frijol rojo 1kg,Granos,39
+2026-10-30,CR-004,Frijol rojo 1kg,Granos,59
+2026-10-31,CR-004,Frijol rojo 1kg,Granos,51
+2026-11-01,CR-004,Frijol rojo 1kg,Granos,18
+2026-11-02,CR-004,Frijol rojo 1kg,Granos,41
+2025-05-01,CR-005,Azucar 2kg,Granos,23
+2025-05-02,CR-005,Azucar 2kg,Granos,117
+2025-05-03,CR-005,Azucar 2kg,Granos,132
+2025-05-04,CR-005,Azucar 2kg,Granos,21
+2025-05-05,CR-005,Azucar 2kg,Granos,113
+2025-05-06,CR-005,Azucar 2kg,Granos,100
+2025-05-07,CR-005,Azucar 2kg,Granos,87
+2025-05-08,CR-005,Azucar 2kg,Granos,118
+2025-05-09,CR-005,Azucar 2kg,Granos,113
+2025-05-10,CR-005,Azucar 2kg,Granos,98
+2025-05-11,CR-005,Azucar 2kg,Granos,22
+2025-05-12,CR-005,Azucar 2kg,Granos,96
+2025-05-13,CR-005,Azucar 2kg,Granos,86
+2025-05-14,CR-005,Azucar 2kg,Granos,128
+2025-05-15,CR-005,Azucar 2kg,Granos,123
+2025-05-16,CR-005,Azucar 2kg,Granos,140
+2025-05-17,CR-005,Azucar 2kg,Granos,102
+2025-05-18,CR-005,Azucar 2kg,Granos,21
+2025-05-19,CR-005,Azucar 2kg,Granos,99
+2025-05-20,CR-005,Azucar 2kg,Granos,91
+2025-05-21,CR-005,Azucar 2kg,Granos,103
+2025-05-22,CR-005,Azucar 2kg,Granos,86
+2025-05-23,CR-005,Azucar 2kg,Granos,126
+2025-05-24,CR-005,Azucar 2kg,Granos,96
+2025-05-25,CR-005,Azucar 2kg,Granos,27
+2025-05-26,CR-005,Azucar 2kg,Granos,99
+2025-05-27,CR-005,Azucar 2kg,Granos,85
+2025-05-28,CR-005,Azucar 2kg,Granos,108
+2025-05-29,CR-005,Azucar 2kg,Granos,112
+2025-05-30,CR-005,Azucar 2kg,Granos,128
+2025-05-31,CR-005,Azucar 2kg,Granos,166
+2025-06-01,CR-005,Azucar 2kg,Granos,30
+2025-06-02,CR-005,Azucar 2kg,Granos,90
+2025-06-03,CR-005,Azucar 2kg,Granos,83
+2025-06-04,CR-005,Azucar 2kg,Granos,67
+2025-06-05,CR-005,Azucar 2kg,Granos,75
+2025-06-06,CR-005,Azucar 2kg,Granos,72
+2025-06-07,CR-005,Azucar 2kg,Granos,125
+2025-06-08,CR-005,Azucar 2kg,Granos,27
+2025-06-09,CR-005,Azucar 2kg,Granos,102
+2025-06-10,CR-005,Azucar 2kg,Granos,87
+2025-06-11,CR-005,Azucar 2kg,Granos,106
+2025-06-12,CR-005,Azucar 2kg,Granos,116
+2025-06-13,CR-005,Azucar 2kg,Granos,104
+2025-06-14,CR-005,Azucar 2kg,Granos,120
+2025-06-15,CR-005,Azucar 2kg,Granos,37
+2025-06-16,CR-005,Azucar 2kg,Granos,130
+2025-06-17,CR-005,Azucar 2kg,Granos,88
+2025-06-18,CR-005,Azucar 2kg,Granos,106
+2025-06-19,CR-005,Azucar 2kg,Granos,88
+2025-06-20,CR-005,Azucar 2kg,Granos,98
+2025-06-21,CR-005,Azucar 2kg,Granos,122
+2025-06-22,CR-005,Azucar 2kg,Granos,26
+2025-06-23,CR-005,Azucar 2kg,Granos,92
+2025-06-24,CR-005,Azucar 2kg,Granos,78
+2025-06-25,CR-005,Azucar 2kg,Granos,110
+2025-06-26,CR-005,Azucar 2kg,Granos,96
+2025-06-27,CR-005,Azucar 2kg,Granos,93
+2025-06-28,CR-005,Azucar 2kg,Granos,88
+2025-06-29,CR-005,Azucar 2kg,Granos,24
+2025-06-30,CR-005,Azucar 2kg,Granos,110
+2025-07-01,CR-005,Azucar 2kg,Granos,111
+2025-07-02,CR-005,Azucar 2kg,Granos,71
+2025-07-03,CR-005,Azucar 2kg,Granos,107
+2025-07-04,CR-005,Azucar 2kg,Granos,137
+2025-07-05,CR-005,Azucar 2kg,Granos,109
+2025-07-06,CR-005,Azucar 2kg,Granos,31
+2025-07-07,CR-005,Azucar 2kg,Granos,98
+2025-07-08,CR-005,Azucar 2kg,Granos,92
+2025-07-09,CR-005,Azucar 2kg,Granos,99
+2025-07-10,CR-005,Azucar 2kg,Granos,83
+2025-07-11,CR-005,Azucar 2kg,Granos,125
+2025-07-12,CR-005,Azucar 2kg,Granos,111
+2025-07-13,CR-005,Azucar 2kg,Granos,25
+2025-07-14,CR-005,Azucar 2kg,Granos,103
+2025-07-15,CR-005,Azucar 2kg,Granos,97
+2025-07-16,CR-005,Azucar 2kg,Granos,113
+2025-07-17,CR-005,Azucar 2kg,Granos,93
+2025-07-18,CR-005,Azucar 2kg,Granos,133
+2025-07-19,CR-005,Azucar 2kg,Granos,95
+2025-07-20,CR-005,Azucar 2kg,Granos,21
+2025-07-21,CR-005,Azucar 2kg,Granos,107
+2025-07-22,CR-005,Azucar 2kg,Granos,96
+2025-07-23,CR-005,Azucar 2kg,Granos,94
+2025-07-24,CR-005,Azucar 2kg,Granos,103
+2025-07-25,CR-005,Azucar 2kg,Granos,20
+2025-07-26,CR-005,Azucar 2kg,Granos,121
+2025-07-27,CR-005,Azucar 2kg,Granos,20
+2025-07-28,CR-005,Azucar 2kg,Granos,103
+2025-07-29,CR-005,Azucar 2kg,Granos,95
+2025-07-30,CR-005,Azucar 2kg,Granos,104
+2025-07-31,CR-005,Azucar 2kg,Granos,119
+2025-08-01,CR-005,Azucar 2kg,Granos,106
+2025-08-02,CR-005,Azucar 2kg,Granos,13
+2025-08-03,CR-005,Azucar 2kg,Granos,18
+2025-08-04,CR-005,Azucar 2kg,Granos,103
+2025-08-05,CR-005,Azucar 2kg,Granos,85
+2025-08-06,CR-005,Azucar 2kg,Granos,108
+2025-08-07,CR-005,Azucar 2kg,Granos,96
+2025-08-08,CR-005,Azucar 2kg,Granos,111
+2025-08-09,CR-005,Azucar 2kg,Granos,109
+2025-08-10,CR-005,Azucar 2kg,Granos,21
+2025-08-11,CR-005,Azucar 2kg,Granos,89
+2025-08-12,CR-005,Azucar 2kg,Granos,81
+2025-08-13,CR-005,Azucar 2kg,Granos,83
+2025-08-14,CR-005,Azucar 2kg,Granos,135
+2025-08-15,CR-005,Azucar 2kg,Granos,29
+2025-08-16,CR-005,Azucar 2kg,Granos,138
+2025-08-17,CR-005,Azucar 2kg,Granos,23
+2025-08-18,CR-005,Azucar 2kg,Granos,119
+2025-08-19,CR-005,Azucar 2kg,Granos,93
+2025-08-20,CR-005,Azucar 2kg,Granos,99
+2025-08-21,CR-005,Azucar 2kg,Granos,79
+2025-08-22,CR-005,Azucar 2kg,Granos,148
+2025-08-23,CR-005,Azucar 2kg,Granos,113
+2025-08-24,CR-005,Azucar 2kg,Granos,21
+2025-08-25,CR-005,Azucar 2kg,Granos,111
+2025-08-26,CR-005,Azucar 2kg,Granos,90
+2025-08-27,CR-005,Azucar 2kg,Granos,111
+2025-08-28,CR-005,Azucar 2kg,Granos,101
+2025-08-29,CR-005,Azucar 2kg,Granos,92
+2025-08-30,CR-005,Azucar 2kg,Granos,116
+2025-08-31,CR-005,Azucar 2kg,Granos,21
+2025-09-01,CR-005,Azucar 2kg,Granos,102
+2025-09-02,CR-005,Azucar 2kg,Granos,88
+2025-09-03,CR-005,Azucar 2kg,Granos,100
+2025-09-04,CR-005,Azucar 2kg,Granos,134
+2025-09-05,CR-005,Azucar 2kg,Granos,124
+2025-09-06,CR-005,Azucar 2kg,Granos,125
+2025-09-07,CR-005,Azucar 2kg,Granos,23
+2025-09-08,CR-005,Azucar 2kg,Granos,94
+2025-09-09,CR-005,Azucar 2kg,Granos,94
+2025-09-10,CR-005,Azucar 2kg,Granos,99
+2025-09-11,CR-005,Azucar 2kg,Granos,100
+2025-09-12,CR-005,Azucar 2kg,Granos,96
+2025-09-13,CR-005,Azucar 2kg,Granos,143
+2025-09-14,CR-005,Azucar 2kg,Granos,33
+2025-09-15,CR-005,Azucar 2kg,Granos,18
+2025-09-16,CR-005,Azucar 2kg,Granos,100
+2025-09-17,CR-005,Azucar 2kg,Granos,98
+2025-09-18,CR-005,Azucar 2kg,Granos,81
+2025-09-19,CR-005,Azucar 2kg,Granos,112
+2025-09-20,CR-005,Azucar 2kg,Granos,107
+2025-09-21,CR-005,Azucar 2kg,Granos,22
+2025-09-22,CR-005,Azucar 2kg,Granos,93
+2025-09-23,CR-005,Azucar 2kg,Granos,89
+2025-09-24,CR-005,Azucar 2kg,Granos,99
+2025-09-25,CR-005,Azucar 2kg,Granos,77
+2025-09-26,CR-005,Azucar 2kg,Granos,94
+2025-09-27,CR-005,Azucar 2kg,Granos,100
+2025-09-28,CR-005,Azucar 2kg,Granos,20
+2025-09-29,CR-005,Azucar 2kg,Granos,119
+2025-09-30,CR-005,Azucar 2kg,Granos,127
+2025-10-01,CR-005,Azucar 2kg,Granos,123
+2025-10-02,CR-005,Azucar 2kg,Granos,89
+2025-10-03,CR-005,Azucar 2kg,Granos,109
+2025-10-04,CR-005,Azucar 2kg,Granos,108
+2025-10-05,CR-005,Azucar 2kg,Granos,24
+2025-10-06,CR-005,Azucar 2kg,Granos,101
+2025-10-07,CR-005,Azucar 2kg,Granos,84
+2025-10-08,CR-005,Azucar 2kg,Granos,81
+2025-10-09,CR-005,Azucar 2kg,Granos,85
+2025-10-10,CR-005,Azucar 2kg,Granos,127
+2025-10-11,CR-005,Azucar 2kg,Granos,102
+2025-10-12,CR-005,Azucar 2kg,Granos,26
+2025-10-13,CR-005,Azucar 2kg,Granos,95
+2025-10-14,CR-005,Azucar 2kg,Granos,127
+2025-10-15,CR-005,Azucar 2kg,Granos,112
+2025-10-16,CR-005,Azucar 2kg,Granos,123
+2025-10-17,CR-005,Azucar 2kg,Granos,112
+2025-10-18,CR-005,Azucar 2kg,Granos,137
+2025-10-19,CR-005,Azucar 2kg,Granos,24
+2025-10-20,CR-005,Azucar 2kg,Granos,102
+2025-10-21,CR-005,Azucar 2kg,Granos,93
+2025-10-22,CR-005,Azucar 2kg,Granos,85
+2025-10-23,CR-005,Azucar 2kg,Granos,102
+2025-10-24,CR-005,Azucar 2kg,Granos,128
+2025-10-25,CR-005,Azucar 2kg,Granos,85
+2025-10-26,CR-005,Azucar 2kg,Granos,18
+2025-10-27,CR-005,Azucar 2kg,Granos,95
+2025-10-28,CR-005,Azucar 2kg,Granos,111
+2025-10-29,CR-005,Azucar 2kg,Granos,105
+2025-10-30,CR-005,Azucar 2kg,Granos,120
+2025-10-31,CR-005,Azucar 2kg,Granos,131
+2025-11-01,CR-005,Azucar 2kg,Granos,118
+2025-11-02,CR-005,Azucar 2kg,Granos,29
+2025-11-03,CR-005,Azucar 2kg,Granos,84
+2025-11-04,CR-005,Azucar 2kg,Granos,99
+2025-11-05,CR-005,Azucar 2kg,Granos,88
+2025-11-06,CR-005,Azucar 2kg,Granos,113
+2025-11-07,CR-005,Azucar 2kg,Granos,130
+2025-11-08,CR-005,Azucar 2kg,Granos,115
+2025-11-09,CR-005,Azucar 2kg,Granos,14
+2025-11-10,CR-005,Azucar 2kg,Granos,92
+2025-11-11,CR-005,Azucar 2kg,Granos,66
+2025-11-12,CR-005,Azucar 2kg,Granos,81
+2025-11-13,CR-005,Azucar 2kg,Granos,115
+2025-11-14,CR-005,Azucar 2kg,Granos,117
+2025-11-15,CR-005,Azucar 2kg,Granos,125
+2025-11-16,CR-005,Azucar 2kg,Granos,28
+2025-11-17,CR-005,Azucar 2kg,Granos,102
+2025-11-18,CR-005,Azucar 2kg,Granos,51
+2025-11-19,CR-005,Azucar 2kg,Granos,109
+2025-11-20,CR-005,Azucar 2kg,Granos,116
+2025-11-21,CR-005,Azucar 2kg,Granos,90
+2025-11-22,CR-005,Azucar 2kg,Granos,128
+2025-11-23,CR-005,Azucar 2kg,Granos,19
+2025-11-24,CR-005,Azucar 2kg,Granos,92
+2025-11-25,CR-005,Azucar 2kg,Granos,79
+2025-11-26,CR-005,Azucar 2kg,Granos,74
+2025-11-27,CR-005,Azucar 2kg,Granos,86
+2025-11-28,CR-005,Azucar 2kg,Granos,111
+2025-11-29,CR-005,Azucar 2kg,Granos,150
+2025-11-30,CR-005,Azucar 2kg,Granos,23
+2025-12-01,CR-005,Azucar 2kg,Granos,129
+2025-12-02,CR-005,Azucar 2kg,Granos,82
+2025-12-03,CR-005,Azucar 2kg,Granos,119
+2025-12-04,CR-005,Azucar 2kg,Granos,112
+2025-12-05,CR-005,Azucar 2kg,Granos,116
+2025-12-06,CR-005,Azucar 2kg,Granos,136
+2025-12-07,CR-005,Azucar 2kg,Granos,26
+2025-12-08,CR-005,Azucar 2kg,Granos,112
+2025-12-09,CR-005,Azucar 2kg,Granos,111
+2025-12-10,CR-005,Azucar 2kg,Granos,91
+2025-12-11,CR-005,Azucar 2kg,Granos,139
+2025-12-12,CR-005,Azucar 2kg,Granos,103
+2025-12-13,CR-005,Azucar 2kg,Granos,107
+2025-12-14,CR-005,Azucar 2kg,Granos,30
+2025-12-15,CR-005,Azucar 2kg,Granos,133
+2025-12-16,CR-005,Azucar 2kg,Granos,147
+2025-12-17,CR-005,Azucar 2kg,Granos,126
+2025-12-18,CR-005,Azucar 2kg,Granos,142
+2025-12-19,CR-005,Azucar 2kg,Granos,114
+2025-12-20,CR-005,Azucar 2kg,Granos,130
+2025-12-21,CR-005,Azucar 2kg,Granos,36
+2025-12-22,CR-005,Azucar 2kg,Granos,104
+2025-12-23,CR-005,Azucar 2kg,Granos,103
+2025-12-24,CR-005,Azucar 2kg,Granos,138
+2025-12-25,CR-005,Azucar 2kg,Granos,17
+2025-12-26,CR-005,Azucar 2kg,Granos,134
+2025-12-27,CR-005,Azucar 2kg,Granos,91
+2025-12-28,CR-005,Azucar 2kg,Granos,16
+2025-12-29,CR-005,Azucar 2kg,Granos,95
+2025-12-30,CR-005,Azucar 2kg,Granos,100
+2025-12-31,CR-005,Azucar 2kg,Granos,99
+2026-01-01,CR-005,Azucar 2kg,Granos,20
+2026-01-02,CR-005,Azucar 2kg,Granos,106
+2026-01-03,CR-005,Azucar 2kg,Granos,120
+2026-01-04,CR-005,Azucar 2kg,Granos,20
+2026-01-05,CR-005,Azucar 2kg,Granos,104
+2026-01-06,CR-005,Azucar 2kg,Granos,87
+2026-01-07,CR-005,Azucar 2kg,Granos,107
+2026-01-08,CR-005,Azucar 2kg,Granos,104
+2026-01-09,CR-005,Azucar 2kg,Granos,118
+2026-01-10,CR-005,Azucar 2kg,Granos,120
+2026-01-11,CR-005,Azucar 2kg,Granos,20
+2026-01-12,CR-005,Azucar 2kg,Granos,101
+2026-01-13,CR-005,Azucar 2kg,Granos,88
+2026-01-14,CR-005,Azucar 2kg,Granos,112
+2026-01-15,CR-005,Azucar 2kg,Granos,112
+2026-01-16,CR-005,Azucar 2kg,Granos,144
+2026-01-17,CR-005,Azucar 2kg,Granos,116
+2026-01-18,CR-005,Azucar 2kg,Granos,29
+2026-01-19,CR-005,Azucar 2kg,Granos,58
+2026-01-20,CR-005,Azucar 2kg,Granos,94
+2026-01-21,CR-005,Azucar 2kg,Granos,85
+2026-01-22,CR-005,Azucar 2kg,Granos,109
+2026-01-23,CR-005,Azucar 2kg,Granos,114
+2026-01-24,CR-005,Azucar 2kg,Granos,98
+2026-01-25,CR-005,Azucar 2kg,Granos,29
+2026-01-26,CR-005,Azucar 2kg,Granos,89
+2026-01-27,CR-005,Azucar 2kg,Granos,89
+2026-01-28,CR-005,Azucar 2kg,Granos,78
+2026-01-29,CR-005,Azucar 2kg,Granos,101
+2026-01-30,CR-005,Azucar 2kg,Granos,138
+2026-01-31,CR-005,Azucar 2kg,Granos,153
+2026-02-01,CR-005,Azucar 2kg,Granos,28
+2026-02-02,CR-005,Azucar 2kg,Granos,109
+2026-02-03,CR-005,Azucar 2kg,Granos,89
+2026-02-04,CR-005,Azucar 2kg,Granos,102
+2026-02-05,CR-005,Azucar 2kg,Granos,94
+2026-02-06,CR-005,Azucar 2kg,Granos,98
+2026-02-07,CR-005,Azucar 2kg,Granos,114
+2026-02-08,CR-005,Azucar 2kg,Granos,23
+2026-02-09,CR-005,Azucar 2kg,Granos,93
+2026-02-10,CR-005,Azucar 2kg,Granos,93
+2026-02-11,CR-005,Azucar 2kg,Granos,91
+2026-02-12,CR-005,Azucar 2kg,Granos,76
+2026-02-13,CR-005,Azucar 2kg,Granos,103
+2026-02-14,CR-005,Azucar 2kg,Granos,102
+2026-02-15,CR-005,Azucar 2kg,Granos,26
+2026-02-16,CR-005,Azucar 2kg,Granos,115
+2026-02-17,CR-005,Azucar 2kg,Granos,88
+2026-02-18,CR-005,Azucar 2kg,Granos,78
+2026-02-19,CR-005,Azucar 2kg,Granos,102
+2026-02-20,CR-005,Azucar 2kg,Granos,103
+2026-02-21,CR-005,Azucar 2kg,Granos,109
+2026-02-22,CR-005,Azucar 2kg,Granos,25
+2026-02-23,CR-005,Azucar 2kg,Granos,104
+2026-02-24,CR-005,Azucar 2kg,Granos,103
+2026-02-25,CR-005,Azucar 2kg,Granos,92
+2026-02-26,CR-005,Azucar 2kg,Granos,123
+2026-02-27,CR-005,Azucar 2kg,Granos,176
+2026-02-28,CR-005,Azucar 2kg,Granos,131
+2026-03-01,CR-005,Azucar 2kg,Granos,30
+2026-03-02,CR-005,Azucar 2kg,Granos,112
+2026-03-03,CR-005,Azucar 2kg,Granos,91
+2026-03-04,CR-005,Azucar 2kg,Granos,76
+2026-03-05,CR-005,Azucar 2kg,Granos,105
+2026-03-06,CR-005,Azucar 2kg,Granos,124
+2026-03-07,CR-005,Azucar 2kg,Granos,132
+2026-03-08,CR-005,Azucar 2kg,Granos,19
+2026-03-09,CR-005,Azucar 2kg,Granos,104
+2026-03-10,CR-005,Azucar 2kg,Granos,89
+2026-03-11,CR-005,Azucar 2kg,Granos,88
+2026-03-12,CR-005,Azucar 2kg,Granos,108
+2026-03-13,CR-005,Azucar 2kg,Granos,110
+2026-03-14,CR-005,Azucar 2kg,Granos,147
+2026-03-15,CR-005,Azucar 2kg,Granos,30
+2026-03-16,CR-005,Azucar 2kg,Granos,131
+2026-03-17,CR-005,Azucar 2kg,Granos,93
+2026-03-18,CR-005,Azucar 2kg,Granos,92
+2026-03-19,CR-005,Azucar 2kg,Granos,93
+2026-03-20,CR-005,Azucar 2kg,Granos,102
+2026-03-21,CR-005,Azucar 2kg,Granos,86
+2026-03-22,CR-005,Azucar 2kg,Granos,27
+2026-03-23,CR-005,Azucar 2kg,Granos,97
+2026-03-24,CR-005,Azucar 2kg,Granos,88
+2026-03-25,CR-005,Azucar 2kg,Granos,111
+2026-03-26,CR-005,Azucar 2kg,Granos,94
+2026-03-27,CR-005,Azucar 2kg,Granos,129
+2026-03-28,CR-005,Azucar 2kg,Granos,93
+2026-03-29,CR-005,Azucar 2kg,Granos,29
+2026-03-30,CR-005,Azucar 2kg,Granos,116
+2026-03-31,CR-005,Azucar 2kg,Granos,137
+2026-04-01,CR-005,Azucar 2kg,Granos,104
+2026-04-02,CR-005,Azucar 2kg,Granos,15
+2026-04-03,CR-005,Azucar 2kg,Granos,17
+2026-04-04,CR-005,Azucar 2kg,Granos,122
+2026-04-05,CR-005,Azucar 2kg,Granos,23
+2026-04-06,CR-005,Azucar 2kg,Granos,87
+2026-04-07,CR-005,Azucar 2kg,Granos,112
+2026-04-08,CR-005,Azucar 2kg,Granos,104
+2026-04-09,CR-005,Azucar 2kg,Granos,110
+2026-04-10,CR-005,Azucar 2kg,Granos,150
+2026-04-11,CR-005,Azucar 2kg,Granos,15
+2026-04-12,CR-005,Azucar 2kg,Granos,26
+2026-04-13,CR-005,Azucar 2kg,Granos,96
+2026-04-14,CR-005,Azucar 2kg,Granos,122
+2026-04-15,CR-005,Azucar 2kg,Granos,131
+2026-04-16,CR-005,Azucar 2kg,Granos,140
+2026-04-17,CR-005,Azucar 2kg,Granos,129
+2026-04-18,CR-005,Azucar 2kg,Granos,103
+2026-04-19,CR-005,Azucar 2kg,Granos,22
+2026-04-20,CR-005,Azucar 2kg,Granos,106
+2026-04-21,CR-005,Azucar 2kg,Granos,89
+2026-04-22,CR-005,Azucar 2kg,Granos,92
+2026-04-23,CR-005,Azucar 2kg,Granos,107
+2026-04-24,CR-005,Azucar 2kg,Granos,106
+2026-04-25,CR-005,Azucar 2kg,Granos,117
+2026-04-26,CR-005,Azucar 2kg,Granos,28
+2026-04-27,CR-005,Azucar 2kg,Granos,120
+2026-04-28,CR-005,Azucar 2kg,Granos,94
+2026-04-29,CR-005,Azucar 2kg,Granos,130
+2026-04-30,CR-005,Azucar 2kg,Granos,129
+2026-05-01,CR-005,Azucar 2kg,Granos,28
+2026-05-02,CR-005,Azucar 2kg,Granos,117
+2026-05-03,CR-005,Azucar 2kg,Granos,19
+2026-05-04,CR-005,Azucar 2kg,Granos,109
+2026-05-05,CR-005,Azucar 2kg,Granos,91
+2026-05-06,CR-005,Azucar 2kg,Granos,75
+2026-05-07,CR-005,Azucar 2kg,Granos,94
+2026-05-08,CR-005,Azucar 2kg,Granos,113
+2026-05-09,CR-005,Azucar 2kg,Granos,107
+2026-05-10,CR-005,Azucar 2kg,Granos,19
+2026-05-11,CR-005,Azucar 2kg,Granos,99
+2026-05-12,CR-005,Azucar 2kg,Granos,89
+2026-05-13,CR-005,Azucar 2kg,Granos,100
+2026-05-14,CR-005,Azucar 2kg,Granos,96
+2026-05-15,CR-005,Azucar 2kg,Granos,149
+2026-05-16,CR-005,Azucar 2kg,Granos,134
+2026-05-17,CR-005,Azucar 2kg,Granos,19
+2026-05-18,CR-005,Azucar 2kg,Granos,91
+2026-05-19,CR-005,Azucar 2kg,Granos,82
+2026-05-20,CR-005,Azucar 2kg,Granos,86
+2026-05-21,CR-005,Azucar 2kg,Granos,82
+2026-05-22,CR-005,Azucar 2kg,Granos,124
+2026-05-23,CR-005,Azucar 2kg,Granos,127
+2026-05-24,CR-005,Azucar 2kg,Granos,27
+2026-05-25,CR-005,Azucar 2kg,Granos,104
+2026-05-26,CR-005,Azucar 2kg,Granos,79
+2026-05-27,CR-005,Azucar 2kg,Granos,92
+2026-05-28,CR-005,Azucar 2kg,Granos,102
+2026-05-29,CR-005,Azucar 2kg,Granos,121
+2026-05-30,CR-005,Azucar 2kg,Granos,131
+2026-05-31,CR-005,Azucar 2kg,Granos,38
+2026-06-01,CR-005,Azucar 2kg,Granos,122
+2026-06-02,CR-005,Azucar 2kg,Granos,87
+2026-06-03,CR-005,Azucar 2kg,Granos,114
+2026-06-04,CR-005,Azucar 2kg,Granos,87
+2026-06-05,CR-005,Azucar 2kg,Granos,127
+2026-06-06,CR-005,Azucar 2kg,Granos,116
+2026-06-07,CR-005,Azucar 2kg,Granos,21
+2026-06-08,CR-005,Azucar 2kg,Granos,101
+2026-06-09,CR-005,Azucar 2kg,Granos,115
+2026-06-10,CR-005,Azucar 2kg,Granos,80
+2026-06-11,CR-005,Azucar 2kg,Granos,100
+2026-06-12,CR-005,Azucar 2kg,Granos,119
+2026-06-13,CR-005,Azucar 2kg,Granos,109
+2026-06-14,CR-005,Azucar 2kg,Granos,24
+2026-06-15,CR-005,Azucar 2kg,Granos,119
+2026-06-16,CR-005,Azucar 2kg,Granos,116
+2026-06-17,CR-005,Azucar 2kg,Granos,96
+2026-06-18,CR-005,Azucar 2kg,Granos,90
+2026-06-19,CR-005,Azucar 2kg,Granos,106
+2026-06-20,CR-005,Azucar 2kg,Granos,105
+2026-06-21,CR-005,Azucar 2kg,Granos,19
+2026-06-22,CR-005,Azucar 2kg,Granos,72
+2026-06-23,CR-005,Azucar 2kg,Granos,97
+2026-06-24,CR-005,Azucar 2kg,Granos,83
+2026-06-25,CR-005,Azucar 2kg,Granos,86
+2026-06-26,CR-005,Azucar 2kg,Granos,81
+2026-06-27,CR-005,Azucar 2kg,Granos,117
+2026-06-28,CR-005,Azucar 2kg,Granos,20
+2026-06-29,CR-005,Azucar 2kg,Granos,100
+2026-06-30,CR-005,Azucar 2kg,Granos,100
+2026-07-01,CR-005,Azucar 2kg,Granos,130
+2026-07-02,CR-005,Azucar 2kg,Granos,80
+2026-07-03,CR-005,Azucar 2kg,Granos,104
+2026-07-04,CR-005,Azucar 2kg,Granos,113
+2026-07-05,CR-005,Azucar 2kg,Granos,21
+2026-07-06,CR-005,Azucar 2kg,Granos,110
+2026-07-07,CR-005,Azucar 2kg,Granos,80
+2026-07-08,CR-005,Azucar 2kg,Granos,87
+2026-07-09,CR-005,Azucar 2kg,Granos,103
+2026-07-10,CR-005,Azucar 2kg,Granos,135
+2026-07-11,CR-005,Azucar 2kg,Granos,109
+2026-07-12,CR-005,Azucar 2kg,Granos,25
+2026-07-13,CR-005,Azucar 2kg,Granos,68
+2026-07-14,CR-005,Azucar 2kg,Granos,90
+2026-07-15,CR-005,Azucar 2kg,Granos,106
+2026-07-16,CR-005,Azucar 2kg,Granos,140
+2026-07-17,CR-005,Azucar 2kg,Granos,125
+2026-07-18,CR-005,Azucar 2kg,Granos,106
+2026-07-19,CR-005,Azucar 2kg,Granos,19
+2026-07-20,CR-005,Azucar 2kg,Granos,99
+2026-07-21,CR-005,Azucar 2kg,Granos,104
+2026-07-22,CR-005,Azucar 2kg,Granos,75
+2026-07-23,CR-005,Azucar 2kg,Granos,76
+2026-07-24,CR-005,Azucar 2kg,Granos,112
+2026-07-25,CR-005,Azucar 2kg,Granos,13
+2026-07-26,CR-005,Azucar 2kg,Granos,18
+2026-07-27,CR-005,Azucar 2kg,Granos,109
+2026-07-28,CR-005,Azucar 2kg,Granos,74
+2026-07-29,CR-005,Azucar 2kg,Granos,107
+2026-07-30,CR-005,Azucar 2kg,Granos,101
+2026-07-31,CR-005,Azucar 2kg,Granos,114
+2026-08-01,CR-005,Azucar 2kg,Granos,133
+2026-08-02,CR-005,Azucar 2kg,Granos,5
+2026-08-03,CR-005,Azucar 2kg,Granos,93
+2026-08-04,CR-005,Azucar 2kg,Granos,64
+2026-08-05,CR-005,Azucar 2kg,Granos,108
+2026-08-06,CR-005,Azucar 2kg,Granos,106
+2026-08-07,CR-005,Azucar 2kg,Granos,126
+2026-08-08,CR-005,Azucar 2kg,Granos,128
+2026-08-09,CR-005,Azucar 2kg,Granos,19
+2026-08-10,CR-005,Azucar 2kg,Granos,91
+2026-08-11,CR-005,Azucar 2kg,Granos,81
+2026-08-12,CR-005,Azucar 2kg,Granos,101
+2026-08-13,CR-005,Azucar 2kg,Granos,139
+2026-08-14,CR-005,Azucar 2kg,Granos,121
+2026-08-15,CR-005,Azucar 2kg,Granos,20
+2026-08-16,CR-005,Azucar 2kg,Granos,17
+2026-08-17,CR-005,Azucar 2kg,Granos,100
+2026-08-18,CR-005,Azucar 2kg,Granos,87
+2026-08-19,CR-005,Azucar 2kg,Granos,100
+2026-08-20,CR-005,Azucar 2kg,Granos,94
+2026-08-21,CR-005,Azucar 2kg,Granos,138
+2026-08-22,CR-005,Azucar 2kg,Granos,113
+2026-08-23,CR-005,Azucar 2kg,Granos,18
+2026-08-24,CR-005,Azucar 2kg,Granos,97
+2026-08-25,CR-005,Azucar 2kg,Granos,96
+2026-08-26,CR-005,Azucar 2kg,Granos,107
+2026-08-27,CR-005,Azucar 2kg,Granos,92
+2026-08-28,CR-005,Azucar 2kg,Granos,138
+2026-08-29,CR-005,Azucar 2kg,Granos,125
+2026-08-30,CR-005,Azucar 2kg,Granos,32
+2026-08-31,CR-005,Azucar 2kg,Granos,155
+2026-09-01,CR-005,Azucar 2kg,Granos,122
+2026-09-02,CR-005,Azucar 2kg,Granos,92
+2026-09-03,CR-005,Azucar 2kg,Granos,88
+2026-09-04,CR-005,Azucar 2kg,Granos,87
+2026-09-05,CR-005,Azucar 2kg,Granos,102
+2026-09-06,CR-005,Azucar 2kg,Granos,23
+2026-09-07,CR-005,Azucar 2kg,Granos,90
+2026-09-08,CR-005,Azucar 2kg,Granos,72
+2026-09-09,CR-005,Azucar 2kg,Granos,108
+2026-09-10,CR-005,Azucar 2kg,Granos,107
+2026-09-11,CR-005,Azucar 2kg,Granos,136
+2026-09-12,CR-005,Azucar 2kg,Granos,77
+2026-09-13,CR-005,Azucar 2kg,Granos,25
+2026-09-14,CR-005,Azucar 2kg,Granos,147
+2026-09-15,CR-005,Azucar 2kg,Granos,20
+2026-09-16,CR-005,Azucar 2kg,Granos,104
+2026-09-17,CR-005,Azucar 2kg,Granos,115
+2026-09-18,CR-005,Azucar 2kg,Granos,109
+2026-09-19,CR-005,Azucar 2kg,Granos,84
+2026-09-20,CR-005,Azucar 2kg,Granos,24
+2026-09-21,CR-005,Azucar 2kg,Granos,110
+2026-09-22,CR-005,Azucar 2kg,Granos,94
+2026-09-23,CR-005,Azucar 2kg,Granos,87
+2026-09-24,CR-005,Azucar 2kg,Granos,104
+2026-09-25,CR-005,Azucar 2kg,Granos,103
+2026-09-26,CR-005,Azucar 2kg,Granos,100
+2026-09-27,CR-005,Azucar 2kg,Granos,25
+2026-09-28,CR-005,Azucar 2kg,Granos,62
+2026-09-29,CR-005,Azucar 2kg,Granos,91
+2026-09-30,CR-005,Azucar 2kg,Granos,120
+2026-10-01,CR-005,Azucar 2kg,Granos,133
+2026-10-02,CR-005,Azucar 2kg,Granos,146
+2026-10-03,CR-005,Azucar 2kg,Granos,112
+2026-10-04,CR-005,Azucar 2kg,Granos,21
+2026-10-05,CR-005,Azucar 2kg,Granos,108
+2026-10-06,CR-005,Azucar 2kg,Granos,88
+2026-10-07,CR-005,Azucar 2kg,Granos,100
+2026-10-08,CR-005,Azucar 2kg,Granos,107
+2026-10-09,CR-005,Azucar 2kg,Granos,103
+2026-10-10,CR-005,Azucar 2kg,Granos,93
+2026-10-11,CR-005,Azucar 2kg,Granos,22
+2026-10-12,CR-005,Azucar 2kg,Granos,105
+2026-10-13,CR-005,Azucar 2kg,Granos,80
+2026-10-14,CR-005,Azucar 2kg,Granos,111
+2026-10-15,CR-005,Azucar 2kg,Granos,115
+2026-10-16,CR-005,Azucar 2kg,Granos,148
+2026-10-17,CR-005,Azucar 2kg,Granos,148
+2026-10-18,CR-005,Azucar 2kg,Granos,25
+2026-10-19,CR-005,Azucar 2kg,Granos,105
+2026-10-20,CR-005,Azucar 2kg,Granos,108
+2026-10-21,CR-005,Azucar 2kg,Granos,96
+2026-10-22,CR-005,Azucar 2kg,Granos,84
+2026-10-23,CR-005,Azucar 2kg,Granos,149
+2026-10-24,CR-005,Azucar 2kg,Granos,142
+2026-10-25,CR-005,Azucar 2kg,Granos,26
+2026-10-26,CR-005,Azucar 2kg,Granos,81
+2026-10-27,CR-005,Azucar 2kg,Granos,86
+2026-10-28,CR-005,Azucar 2kg,Granos,91
+2026-10-29,CR-005,Azucar 2kg,Granos,104
+2026-10-30,CR-005,Azucar 2kg,Granos,154
+2026-10-31,CR-005,Azucar 2kg,Granos,134
+2026-11-01,CR-005,Azucar 2kg,Granos,28
+2026-11-02,CR-005,Azucar 2kg,Granos,112
+2025-05-01,CR-006,Harina de trigo 1kg,Granos,6
+2025-05-02,CR-006,Harina de trigo 1kg,Granos,51
+2025-05-03,CR-006,Harina de trigo 1kg,Granos,50
+2025-05-04,CR-006,Harina de trigo 1kg,Granos,10
+2025-05-05,CR-006,Harina de trigo 1kg,Granos,38
+2025-05-06,CR-006,Harina de trigo 1kg,Granos,33
+2025-05-07,CR-006,Harina de trigo 1kg,Granos,39
+2025-05-08,CR-006,Harina de trigo 1kg,Granos,35
+2025-05-09,CR-006,Harina de trigo 1kg,Granos,44
+2025-05-10,CR-006,Harina de trigo 1kg,Granos,44
+2025-05-11,CR-006,Harina de trigo 1kg,Granos,6
+2025-05-12,CR-006,Harina de trigo 1kg,Granos,52
+2025-05-13,CR-006,Harina de trigo 1kg,Granos,42
+2025-05-14,CR-006,Harina de trigo 1kg,Granos,50
+2025-05-15,CR-006,Harina de trigo 1kg,Granos,60
+2025-05-16,CR-006,Harina de trigo 1kg,Granos,64
+2025-05-17,CR-006,Harina de trigo 1kg,Granos,43
+2025-05-18,CR-006,Harina de trigo 1kg,Granos,11
+2025-05-19,CR-006,Harina de trigo 1kg,Granos,55
+2025-05-20,CR-006,Harina de trigo 1kg,Granos,46
+2025-05-21,CR-006,Harina de trigo 1kg,Granos,33
+2025-05-22,CR-006,Harina de trigo 1kg,Granos,39
+2025-05-23,CR-006,Harina de trigo 1kg,Granos,48
+2025-05-24,CR-006,Harina de trigo 1kg,Granos,48
+2025-05-25,CR-006,Harina de trigo 1kg,Granos,9
+2025-05-26,CR-006,Harina de trigo 1kg,Granos,43
+2025-05-27,CR-006,Harina de trigo 1kg,Granos,36
+2025-05-28,CR-006,Harina de trigo 1kg,Granos,44
+2025-05-29,CR-006,Harina de trigo 1kg,Granos,29
+2025-05-30,CR-006,Harina de trigo 1kg,Granos,52
+2025-05-31,CR-006,Harina de trigo 1kg,Granos,61
+2025-06-01,CR-006,Harina de trigo 1kg,Granos,8
+2025-06-02,CR-006,Harina de trigo 1kg,Granos,34
+2025-06-03,CR-006,Harina de trigo 1kg,Granos,46
+2025-06-04,CR-006,Harina de trigo 1kg,Granos,45
+2025-06-05,CR-006,Harina de trigo 1kg,Granos,48
+2025-06-06,CR-006,Harina de trigo 1kg,Granos,46
+2025-06-07,CR-006,Harina de trigo 1kg,Granos,39
+2025-06-08,CR-006,Harina de trigo 1kg,Granos,9
+2025-06-09,CR-006,Harina de trigo 1kg,Granos,43
+2025-06-10,CR-006,Harina de trigo 1kg,Granos,32
+2025-06-11,CR-006,Harina de trigo 1kg,Granos,36
+2025-06-12,CR-006,Harina de trigo 1kg,Granos,46
+2025-06-13,CR-006,Harina de trigo 1kg,Granos,47
+2025-06-14,CR-006,Harina de trigo 1kg,Granos,47
+2025-06-15,CR-006,Harina de trigo 1kg,Granos,16
+2025-06-16,CR-006,Harina de trigo 1kg,Granos,41
+2025-06-17,CR-006,Harina de trigo 1kg,Granos,39
+2025-06-18,CR-006,Harina de trigo 1kg,Granos,34
+2025-06-19,CR-006,Harina de trigo 1kg,Granos,43
+2025-06-20,CR-006,Harina de trigo 1kg,Granos,46
+2025-06-21,CR-006,Harina de trigo 1kg,Granos,45
+2025-06-22,CR-006,Harina de trigo 1kg,Granos,8
+2025-06-23,CR-006,Harina de trigo 1kg,Granos,36
+2025-06-24,CR-006,Harina de trigo 1kg,Granos,36
+2025-06-25,CR-006,Harina de trigo 1kg,Granos,42
+2025-06-26,CR-006,Harina de trigo 1kg,Granos,46
+2025-06-27,CR-006,Harina de trigo 1kg,Granos,48
+2025-06-28,CR-006,Harina de trigo 1kg,Granos,45
+2025-06-29,CR-006,Harina de trigo 1kg,Granos,9
+2025-06-30,CR-006,Harina de trigo 1kg,Granos,37
+2025-07-01,CR-006,Harina de trigo 1kg,Granos,33
+2025-07-02,CR-006,Harina de trigo 1kg,Granos,43
+2025-07-03,CR-006,Harina de trigo 1kg,Granos,51
+2025-07-04,CR-006,Harina de trigo 1kg,Granos,44
+2025-07-05,CR-006,Harina de trigo 1kg,Granos,34
+2025-07-06,CR-006,Harina de trigo 1kg,Granos,7
+2025-07-07,CR-006,Harina de trigo 1kg,Granos,36
+2025-07-08,CR-006,Harina de trigo 1kg,Granos,40
+2025-07-09,CR-006,Harina de trigo 1kg,Granos,35
+2025-07-10,CR-006,Harina de trigo 1kg,Granos,34
+2025-07-11,CR-006,Harina de trigo 1kg,Granos,58
+2025-07-12,CR-006,Harina de trigo 1kg,Granos,53
+2025-07-13,CR-006,Harina de trigo 1kg,Granos,8
+2025-07-14,CR-006,Harina de trigo 1kg,Granos,47
+2025-07-15,CR-006,Harina de trigo 1kg,Granos,48
+2025-07-16,CR-006,Harina de trigo 1kg,Granos,49
+2025-07-17,CR-006,Harina de trigo 1kg,Granos,51
+2025-07-18,CR-006,Harina de trigo 1kg,Granos,66
+2025-07-19,CR-006,Harina de trigo 1kg,Granos,59
+2025-07-20,CR-006,Harina de trigo 1kg,Granos,8
+2025-07-21,CR-006,Harina de trigo 1kg,Granos,42
+2025-07-22,CR-006,Harina de trigo 1kg,Granos,40
+2025-07-23,CR-006,Harina de trigo 1kg,Granos,37
+2025-07-24,CR-006,Harina de trigo 1kg,Granos,39
+2025-07-25,CR-006,Harina de trigo 1kg,Granos,7
+2025-07-26,CR-006,Harina de trigo 1kg,Granos,39
+2025-07-27,CR-006,Harina de trigo 1kg,Granos,7
+2025-07-28,CR-006,Harina de trigo 1kg,Granos,45
+2025-07-29,CR-006,Harina de trigo 1kg,Granos,34
+2025-07-30,CR-006,Harina de trigo 1kg,Granos,33
+2025-07-31,CR-006,Harina de trigo 1kg,Granos,51
+2025-08-01,CR-006,Harina de trigo 1kg,Granos,50
+2025-08-02,CR-006,Harina de trigo 1kg,Granos,6
+2025-08-03,CR-006,Harina de trigo 1kg,Granos,9
+2025-08-04,CR-006,Harina de trigo 1kg,Granos,31
+2025-08-05,CR-006,Harina de trigo 1kg,Granos,22
+2025-08-06,CR-006,Harina de trigo 1kg,Granos,47
+2025-08-07,CR-006,Harina de trigo 1kg,Granos,38
+2025-08-08,CR-006,Harina de trigo 1kg,Granos,46
+2025-08-09,CR-006,Harina de trigo 1kg,Granos,47
+2025-08-10,CR-006,Harina de trigo 1kg,Granos,8
+2025-08-11,CR-006,Harina de trigo 1kg,Granos,31
+2025-08-12,CR-006,Harina de trigo 1kg,Granos,30
+2025-08-13,CR-006,Harina de trigo 1kg,Granos,56
+2025-08-14,CR-006,Harina de trigo 1kg,Granos,48
+2025-08-15,CR-006,Harina de trigo 1kg,Granos,8
+2025-08-16,CR-006,Harina de trigo 1kg,Granos,53
+2025-08-17,CR-006,Harina de trigo 1kg,Granos,8
+2025-08-18,CR-006,Harina de trigo 1kg,Granos,31
+2025-08-19,CR-006,Harina de trigo 1kg,Granos,20
+2025-08-20,CR-006,Harina de trigo 1kg,Granos,39
+2025-08-21,CR-006,Harina de trigo 1kg,Granos,29
+2025-08-22,CR-006,Harina de trigo 1kg,Granos,41
+2025-08-23,CR-006,Harina de trigo 1kg,Granos,32
+2025-08-24,CR-006,Harina de trigo 1kg,Granos,10
+2025-08-25,CR-006,Harina de trigo 1kg,Granos,37
+2025-08-26,CR-006,Harina de trigo 1kg,Granos,35
+2025-08-27,CR-006,Harina de trigo 1kg,Granos,48
+2025-08-28,CR-006,Harina de trigo 1kg,Granos,40
+2025-08-29,CR-006,Harina de trigo 1kg,Granos,48
+2025-08-30,CR-006,Harina de trigo 1kg,Granos,57
+2025-08-31,CR-006,Harina de trigo 1kg,Granos,8
+2025-09-01,CR-006,Harina de trigo 1kg,Granos,58
+2025-09-02,CR-006,Harina de trigo 1kg,Granos,45
+2025-09-03,CR-006,Harina de trigo 1kg,Granos,48
+2025-09-04,CR-006,Harina de trigo 1kg,Granos,41
+2025-09-05,CR-006,Harina de trigo 1kg,Granos,47
+2025-09-06,CR-006,Harina de trigo 1kg,Granos,43
+2025-09-07,CR-006,Harina de trigo 1kg,Granos,13
+2025-09-08,CR-006,Harina de trigo 1kg,Granos,35
+2025-09-09,CR-006,Harina de trigo 1kg,Granos,45
+2025-09-10,CR-006,Harina de trigo 1kg,Granos,39
+2025-09-11,CR-006,Harina de trigo 1kg,Granos,51
+2025-09-12,CR-006,Harina de trigo 1kg,Granos,50
+2025-09-13,CR-006,Harina de trigo 1kg,Granos,51
+2025-09-14,CR-006,Harina de trigo 1kg,Granos,6
+2025-09-15,CR-006,Harina de trigo 1kg,Granos,8
+2025-09-16,CR-006,Harina de trigo 1kg,Granos,35
+2025-09-17,CR-006,Harina de trigo 1kg,Granos,39
+2025-09-18,CR-006,Harina de trigo 1kg,Granos,37
+2025-09-19,CR-006,Harina de trigo 1kg,Granos,31
+2025-09-20,CR-006,Harina de trigo 1kg,Granos,42
+2025-09-21,CR-006,Harina de trigo 1kg,Granos,10
+2025-09-22,CR-006,Harina de trigo 1kg,Granos,51
+2025-09-23,CR-006,Harina de trigo 1kg,Granos,32
+2025-09-24,CR-006,Harina de trigo 1kg,Granos,41
+2025-09-25,CR-006,Harina de trigo 1kg,Granos,38
+2025-09-26,CR-006,Harina de trigo 1kg,Granos,53
+2025-09-27,CR-006,Harina de trigo 1kg,Granos,53
+2025-09-28,CR-006,Harina de trigo 1kg,Granos,10
+2025-09-29,CR-006,Harina de trigo 1kg,Granos,48
+2025-09-30,CR-006,Harina de trigo 1kg,Granos,47
+2025-10-01,CR-006,Harina de trigo 1kg,Granos,41
+2025-10-02,CR-006,Harina de trigo 1kg,Granos,37
+2025-10-03,CR-006,Harina de trigo 1kg,Granos,46
+2025-10-04,CR-006,Harina de trigo 1kg,Granos,44
+2025-10-05,CR-006,Harina de trigo 1kg,Granos,11
+2025-10-06,CR-006,Harina de trigo 1kg,Granos,42
+2025-10-07,CR-006,Harina de trigo 1kg,Granos,42
+2025-10-08,CR-006,Harina de trigo 1kg,Granos,47
+2025-10-09,CR-006,Harina de trigo 1kg,Granos,41
+2025-10-10,CR-006,Harina de trigo 1kg,Granos,44
+2025-10-11,CR-006,Harina de trigo 1kg,Granos,38
+2025-10-12,CR-006,Harina de trigo 1kg,Granos,7
+2025-10-13,CR-006,Harina de trigo 1kg,Granos,47
+2025-10-14,CR-006,Harina de trigo 1kg,Granos,52
+2025-10-15,CR-006,Harina de trigo 1kg,Granos,42
+2025-10-16,CR-006,Harina de trigo 1kg,Granos,48
+2025-10-17,CR-006,Harina de trigo 1kg,Granos,41
+2025-10-18,CR-006,Harina de trigo 1kg,Granos,39
+2025-10-19,CR-006,Harina de trigo 1kg,Granos,14
+2025-10-20,CR-006,Harina de trigo 1kg,Granos,45
+2025-10-21,CR-006,Harina de trigo 1kg,Granos,39
+2025-10-22,CR-006,Harina de trigo 1kg,Granos,49
+2025-10-23,CR-006,Harina de trigo 1kg,Granos,45
+2025-10-24,CR-006,Harina de trigo 1kg,Granos,48
+2025-10-25,CR-006,Harina de trigo 1kg,Granos,51
+2025-10-26,CR-006,Harina de trigo 1kg,Granos,8
+2025-10-27,CR-006,Harina de trigo 1kg,Granos,45
+2025-10-28,CR-006,Harina de trigo 1kg,Granos,31
+2025-10-29,CR-006,Harina de trigo 1kg,Granos,42
+2025-10-30,CR-006,Harina de trigo 1kg,Granos,54
+2025-10-31,CR-006,Harina de trigo 1kg,Granos,62
+2025-11-01,CR-006,Harina de trigo 1kg,Granos,59
+2025-11-02,CR-006,Harina de trigo 1kg,Granos,8
+2025-11-03,CR-006,Harina de trigo 1kg,Granos,45
+2025-11-04,CR-006,Harina de trigo 1kg,Granos,28
+2025-11-05,CR-006,Harina de trigo 1kg,Granos,40
+2025-11-06,CR-006,Harina de trigo 1kg,Granos,47
+2025-11-07,CR-006,Harina de trigo 1kg,Granos,52
+2025-11-08,CR-006,Harina de trigo 1kg,Granos,61
+2025-11-09,CR-006,Harina de trigo 1kg,Granos,9
+2025-11-10,CR-006,Harina de trigo 1kg,Granos,39
+2025-11-11,CR-006,Harina de trigo 1kg,Granos,38
+2025-11-12,CR-006,Harina de trigo 1kg,Granos,32
+2025-11-13,CR-006,Harina de trigo 1kg,Granos,35
+2025-11-14,CR-006,Harina de trigo 1kg,Granos,64
+2025-11-15,CR-006,Harina de trigo 1kg,Granos,56
+2025-11-16,CR-006,Harina de trigo 1kg,Granos,9
+2025-11-17,CR-006,Harina de trigo 1kg,Granos,51
+2025-11-18,CR-006,Harina de trigo 1kg,Granos,38
+2025-11-19,CR-006,Harina de trigo 1kg,Granos,41
+2025-11-20,CR-006,Harina de trigo 1kg,Granos,50
+2025-11-21,CR-006,Harina de trigo 1kg,Granos,48
+2025-11-22,CR-006,Harina de trigo 1kg,Granos,57
+2025-11-23,CR-006,Harina de trigo 1kg,Granos,13
+2025-11-24,CR-006,Harina de trigo 1kg,Granos,38
+2025-11-25,CR-006,Harina de trigo 1kg,Granos,34
+2025-11-26,CR-006,Harina de trigo 1kg,Granos,35
+2025-11-27,CR-006,Harina de trigo 1kg,Granos,53
+2025-11-28,CR-006,Harina de trigo 1kg,Granos,44
+2025-11-29,CR-006,Harina de trigo 1kg,Granos,52
+2025-11-30,CR-006,Harina de trigo 1kg,Granos,11
+2025-12-01,CR-006,Harina de trigo 1kg,Granos,52
+2025-12-02,CR-006,Harina de trigo 1kg,Granos,39
+2025-12-03,CR-006,Harina de trigo 1kg,Granos,50
+2025-12-04,CR-006,Harina de trigo 1kg,Granos,35
+2025-12-05,CR-006,Harina de trigo 1kg,Granos,34
+2025-12-06,CR-006,Harina de trigo 1kg,Granos,49
+2025-12-07,CR-006,Harina de trigo 1kg,Granos,11
+2025-12-08,CR-006,Harina de trigo 1kg,Granos,42
+2025-12-09,CR-006,Harina de trigo 1kg,Granos,39
+2025-12-10,CR-006,Harina de trigo 1kg,Granos,29
+2025-12-11,CR-006,Harina de trigo 1kg,Granos,29
+2025-12-12,CR-006,Harina de trigo 1kg,Granos,47
+2025-12-13,CR-006,Harina de trigo 1kg,Granos,35
+2025-12-14,CR-006,Harina de trigo 1kg,Granos,12
+2025-12-15,CR-006,Harina de trigo 1kg,Granos,49
+2025-12-16,CR-006,Harina de trigo 1kg,Granos,42
+2025-12-17,CR-006,Harina de trigo 1kg,Granos,39
+2025-12-18,CR-006,Harina de trigo 1kg,Granos,41
+2025-12-19,CR-006,Harina de trigo 1kg,Granos,50
+2025-12-20,CR-006,Harina de trigo 1kg,Granos,42
+2025-12-21,CR-006,Harina de trigo 1kg,Granos,11
+2025-12-22,CR-006,Harina de trigo 1kg,Granos,47
+2025-12-23,CR-006,Harina de trigo 1kg,Granos,38
+2025-12-24,CR-006,Harina de trigo 1kg,Granos,52
+2025-12-25,CR-006,Harina de trigo 1kg,Granos,6
+2025-12-26,CR-006,Harina de trigo 1kg,Granos,49
+2025-12-27,CR-006,Harina de trigo 1kg,Granos,42
+2025-12-28,CR-006,Harina de trigo 1kg,Granos,8
+2025-12-29,CR-006,Harina de trigo 1kg,Granos,23
+2025-12-30,CR-006,Harina de trigo 1kg,Granos,44
+2025-12-31,CR-006,Harina de trigo 1kg,Granos,40
+2026-01-01,CR-006,Harina de trigo 1kg,Granos,8
+2026-01-02,CR-006,Harina de trigo 1kg,Granos,44
+2026-01-03,CR-006,Harina de trigo 1kg,Granos,52
+2026-01-04,CR-006,Harina de trigo 1kg,Granos,8
+2026-01-05,CR-006,Harina de trigo 1kg,Granos,45
+2026-01-06,CR-006,Harina de trigo 1kg,Granos,35
+2026-01-07,CR-006,Harina de trigo 1kg,Granos,29
+2026-01-08,CR-006,Harina de trigo 1kg,Granos,44
+2026-01-09,CR-006,Harina de trigo 1kg,Granos,45
+2026-01-10,CR-006,Harina de trigo 1kg,Granos,35
+2026-01-11,CR-006,Harina de trigo 1kg,Granos,9
+2026-01-12,CR-006,Harina de trigo 1kg,Granos,38
+2026-01-13,CR-006,Harina de trigo 1kg,Granos,45
+2026-01-14,CR-006,Harina de trigo 1kg,Granos,47
+2026-01-15,CR-006,Harina de trigo 1kg,Granos,48
+2026-01-16,CR-006,Harina de trigo 1kg,Granos,56
+2026-01-17,CR-006,Harina de trigo 1kg,Granos,29
+2026-01-18,CR-006,Harina de trigo 1kg,Granos,10
+2026-01-19,CR-006,Harina de trigo 1kg,Granos,37
+2026-01-20,CR-006,Harina de trigo 1kg,Granos,40
+2026-01-21,CR-006,Harina de trigo 1kg,Granos,41
+2026-01-22,CR-006,Harina de trigo 1kg,Granos,41
+2026-01-23,CR-006,Harina de trigo 1kg,Granos,52
+2026-01-24,CR-006,Harina de trigo 1kg,Granos,38
+2026-01-25,CR-006,Harina de trigo 1kg,Granos,9
+2026-01-26,CR-006,Harina de trigo 1kg,Granos,38
+2026-01-27,CR-006,Harina de trigo 1kg,Granos,33
+2026-01-28,CR-006,Harina de trigo 1kg,Granos,41
+2026-01-29,CR-006,Harina de trigo 1kg,Granos,47
+2026-01-30,CR-006,Harina de trigo 1kg,Granos,51
+2026-01-31,CR-006,Harina de trigo 1kg,Granos,46
+2026-02-01,CR-006,Harina de trigo 1kg,Granos,13
+2026-02-02,CR-006,Harina de trigo 1kg,Granos,48
+2026-02-03,CR-006,Harina de trigo 1kg,Granos,34
+2026-02-04,CR-006,Harina de trigo 1kg,Granos,32
+2026-02-05,CR-006,Harina de trigo 1kg,Granos,52
+2026-02-06,CR-006,Harina de trigo 1kg,Granos,52
+2026-02-07,CR-006,Harina de trigo 1kg,Granos,45
+2026-02-08,CR-006,Harina de trigo 1kg,Granos,9
+2026-02-09,CR-006,Harina de trigo 1kg,Granos,33
+2026-02-10,CR-006,Harina de trigo 1kg,Granos,41
+2026-02-11,CR-006,Harina de trigo 1kg,Granos,46
+2026-02-12,CR-006,Harina de trigo 1kg,Granos,46
+2026-02-13,CR-006,Harina de trigo 1kg,Granos,54
+2026-02-14,CR-006,Harina de trigo 1kg,Granos,53
+2026-02-15,CR-006,Harina de trigo 1kg,Granos,8
+2026-02-16,CR-006,Harina de trigo 1kg,Granos,56
+2026-02-17,CR-006,Harina de trigo 1kg,Granos,50
+2026-02-18,CR-006,Harina de trigo 1kg,Granos,46
+2026-02-19,CR-006,Harina de trigo 1kg,Granos,38
+2026-02-20,CR-006,Harina de trigo 1kg,Granos,41
+2026-02-21,CR-006,Harina de trigo 1kg,Granos,47
+2026-02-22,CR-006,Harina de trigo 1kg,Granos,9
+2026-02-23,CR-006,Harina de trigo 1kg,Granos,51
+2026-02-24,CR-006,Harina de trigo 1kg,Granos,36
+2026-02-25,CR-006,Harina de trigo 1kg,Granos,38
+2026-02-26,CR-006,Harina de trigo 1kg,Granos,40
+2026-02-27,CR-006,Harina de trigo 1kg,Granos,62
+2026-02-28,CR-006,Harina de trigo 1kg,Granos,49
+2026-03-01,CR-006,Harina de trigo 1kg,Granos,12
+2026-03-02,CR-006,Harina de trigo 1kg,Granos,53
+2026-03-03,CR-006,Harina de trigo 1kg,Granos,43
+2026-03-04,CR-006,Harina de trigo 1kg,Granos,42
+2026-03-05,CR-006,Harina de trigo 1kg,Granos,48
+2026-03-06,CR-006,Harina de trigo 1kg,Granos,58
+2026-03-07,CR-006,Harina de trigo 1kg,Granos,51
+2026-03-08,CR-006,Harina de trigo 1kg,Granos,14
+2026-03-09,CR-006,Harina de trigo 1kg,Granos,35
+2026-03-10,CR-006,Harina de trigo 1kg,Granos,44
+2026-03-11,CR-006,Harina de trigo 1kg,Granos,47
+2026-03-12,CR-006,Harina de trigo 1kg,Granos,47
+2026-03-13,CR-006,Harina de trigo 1kg,Granos,45
+2026-03-14,CR-006,Harina de trigo 1kg,Granos,55
+2026-03-15,CR-006,Harina de trigo 1kg,Granos,14
+2026-03-16,CR-006,Harina de trigo 1kg,Granos,41
+2026-03-17,CR-006,Harina de trigo 1kg,Granos,47
+2026-03-18,CR-006,Harina de trigo 1kg,Granos,37
+2026-03-19,CR-006,Harina de trigo 1kg,Granos,46
+2026-03-20,CR-006,Harina de trigo 1kg,Granos,52
+2026-03-21,CR-006,Harina de trigo 1kg,Granos,43
+2026-03-22,CR-006,Harina de trigo 1kg,Granos,7
+2026-03-23,CR-006,Harina de trigo 1kg,Granos,40
+2026-03-24,CR-006,Harina de trigo 1kg,Granos,32
+2026-03-25,CR-006,Harina de trigo 1kg,Granos,44
+2026-03-26,CR-006,Harina de trigo 1kg,Granos,49
+2026-03-27,CR-006,Harina de trigo 1kg,Granos,59
+2026-03-28,CR-006,Harina de trigo 1kg,Granos,45
+2026-03-29,CR-006,Harina de trigo 1kg,Granos,8
+2026-03-30,CR-006,Harina de trigo 1kg,Granos,51
+2026-03-31,CR-006,Harina de trigo 1kg,Granos,58
+2026-04-01,CR-006,Harina de trigo 1kg,Granos,54
+2026-04-02,CR-006,Harina de trigo 1kg,Granos,4
+2026-04-03,CR-006,Harina de trigo 1kg,Granos,9
+2026-04-04,CR-006,Harina de trigo 1kg,Granos,44
+2026-04-05,CR-006,Harina de trigo 1kg,Granos,10
+2026-04-06,CR-006,Harina de trigo 1kg,Granos,40
+2026-04-07,CR-006,Harina de trigo 1kg,Granos,46
+2026-04-08,CR-006,Harina de trigo 1kg,Granos,40
+2026-04-09,CR-006,Harina de trigo 1kg,Granos,36
+2026-04-10,CR-006,Harina de trigo 1kg,Granos,47
+2026-04-11,CR-006,Harina de trigo 1kg,Granos,5
+2026-04-12,CR-006,Harina de trigo 1kg,Granos,7
+2026-04-13,CR-006,Harina de trigo 1kg,Granos,47
+2026-04-14,CR-006,Harina de trigo 1kg,Granos,45
+2026-04-15,CR-006,Harina de trigo 1kg,Granos,41
+2026-04-16,CR-006,Harina de trigo 1kg,Granos,59
+2026-04-17,CR-006,Harina de trigo 1kg,Granos,54
+2026-04-18,CR-006,Harina de trigo 1kg,Granos,39
+2026-04-19,CR-006,Harina de trigo 1kg,Granos,10
+2026-04-20,CR-006,Harina de trigo 1kg,Granos,34
+2026-04-21,CR-006,Harina de trigo 1kg,Granos,34
+2026-04-22,CR-006,Harina de trigo 1kg,Granos,49
+2026-04-23,CR-006,Harina de trigo 1kg,Granos,38
+2026-04-24,CR-006,Harina de trigo 1kg,Granos,37
+2026-04-25,CR-006,Harina de trigo 1kg,Granos,58
+2026-04-26,CR-006,Harina de trigo 1kg,Granos,6
+2026-04-27,CR-006,Harina de trigo 1kg,Granos,52
+2026-04-28,CR-006,Harina de trigo 1kg,Granos,40
+2026-04-29,CR-006,Harina de trigo 1kg,Granos,44
+2026-04-30,CR-006,Harina de trigo 1kg,Granos,41
+2026-05-01,CR-006,Harina de trigo 1kg,Granos,12
+2026-05-02,CR-006,Harina de trigo 1kg,Granos,44
+2026-05-03,CR-006,Harina de trigo 1kg,Granos,13
+2026-05-04,CR-006,Harina de trigo 1kg,Granos,37
+2026-05-05,CR-006,Harina de trigo 1kg,Granos,36
+2026-05-06,CR-006,Harina de trigo 1kg,Granos,33
+2026-05-07,CR-006,Harina de trigo 1kg,Granos,39
+2026-05-08,CR-006,Harina de trigo 1kg,Granos,51
+2026-05-09,CR-006,Harina de trigo 1kg,Granos,49
+2026-05-10,CR-006,Harina de trigo 1kg,Granos,11
+2026-05-11,CR-006,Harina de trigo 1kg,Granos,40
+2026-05-12,CR-006,Harina de trigo 1kg,Granos,36
+2026-05-13,CR-006,Harina de trigo 1kg,Granos,37
+2026-05-14,CR-006,Harina de trigo 1kg,Granos,58
+2026-05-15,CR-006,Harina de trigo 1kg,Granos,62
+2026-05-16,CR-006,Harina de trigo 1kg,Granos,50
+2026-05-17,CR-006,Harina de trigo 1kg,Granos,8
+2026-05-18,CR-006,Harina de trigo 1kg,Granos,41
+2026-05-19,CR-006,Harina de trigo 1kg,Granos,41
+2026-05-20,CR-006,Harina de trigo 1kg,Granos,37
+2026-05-21,CR-006,Harina de trigo 1kg,Granos,46
+2026-05-22,CR-006,Harina de trigo 1kg,Granos,41
+2026-05-23,CR-006,Harina de trigo 1kg,Granos,48
+2026-05-24,CR-006,Harina de trigo 1kg,Granos,8
+2026-05-25,CR-006,Harina de trigo 1kg,Granos,41
+2026-05-26,CR-006,Harina de trigo 1kg,Granos,28
+2026-05-27,CR-006,Harina de trigo 1kg,Granos,44
+2026-05-28,CR-006,Harina de trigo 1kg,Granos,48
+2026-05-29,CR-006,Harina de trigo 1kg,Granos,31
+2026-05-30,CR-006,Harina de trigo 1kg,Granos,48
+2026-05-31,CR-006,Harina de trigo 1kg,Granos,5
+2026-06-01,CR-006,Harina de trigo 1kg,Granos,46
+2026-06-02,CR-006,Harina de trigo 1kg,Granos,36
+2026-06-03,CR-006,Harina de trigo 1kg,Granos,39
+2026-06-04,CR-006,Harina de trigo 1kg,Granos,34
+2026-06-05,CR-006,Harina de trigo 1kg,Granos,51
+2026-06-06,CR-006,Harina de trigo 1kg,Granos,51
+2026-06-07,CR-006,Harina de trigo 1kg,Granos,11
+2026-06-08,CR-006,Harina de trigo 1kg,Granos,37
+2026-06-09,CR-006,Harina de trigo 1kg,Granos,40
+2026-06-10,CR-006,Harina de trigo 1kg,Granos,36
+2026-06-11,CR-006,Harina de trigo 1kg,Granos,58
+2026-06-12,CR-006,Harina de trigo 1kg,Granos,55
+2026-06-13,CR-006,Harina de trigo 1kg,Granos,40
+2026-06-14,CR-006,Harina de trigo 1kg,Granos,12
+2026-06-15,CR-006,Harina de trigo 1kg,Granos,46
+2026-06-16,CR-006,Harina de trigo 1kg,Granos,50
+2026-06-17,CR-006,Harina de trigo 1kg,Granos,33
+2026-06-18,CR-006,Harina de trigo 1kg,Granos,40
+2026-06-19,CR-006,Harina de trigo 1kg,Granos,59
+2026-06-20,CR-006,Harina de trigo 1kg,Granos,44
+2026-06-21,CR-006,Harina de trigo 1kg,Granos,7
+2026-06-22,CR-006,Harina de trigo 1kg,Granos,36
+2026-06-23,CR-006,Harina de trigo 1kg,Granos,40
+2026-06-24,CR-006,Harina de trigo 1kg,Granos,43
+2026-06-25,CR-006,Harina de trigo 1kg,Granos,41
+2026-06-26,CR-006,Harina de trigo 1kg,Granos,49
+2026-06-27,CR-006,Harina de trigo 1kg,Granos,48
+2026-06-28,CR-006,Harina de trigo 1kg,Granos,9
+2026-06-29,CR-006,Harina de trigo 1kg,Granos,55
+2026-06-30,CR-006,Harina de trigo 1kg,Granos,50
+2026-07-01,CR-006,Harina de trigo 1kg,Granos,46
+2026-07-02,CR-006,Harina de trigo 1kg,Granos,55
+2026-07-03,CR-006,Harina de trigo 1kg,Granos,52
+2026-07-04,CR-006,Harina de trigo 1kg,Granos,43
+2026-07-05,CR-006,Harina de trigo 1kg,Granos,9
+2026-07-06,CR-006,Harina de trigo 1kg,Granos,34
+2026-07-07,CR-006,Harina de trigo 1kg,Granos,25
+2026-07-08,CR-006,Harina de trigo 1kg,Granos,38
+2026-07-09,CR-006,Harina de trigo 1kg,Granos,28
+2026-07-10,CR-006,Harina de trigo 1kg,Granos,50
+2026-07-11,CR-006,Harina de trigo 1kg,Granos,53
+2026-07-12,CR-006,Harina de trigo 1kg,Granos,12
+2026-07-13,CR-006,Harina de trigo 1kg,Granos,40
+2026-07-14,CR-006,Harina de trigo 1kg,Granos,48
+2026-07-15,CR-006,Harina de trigo 1kg,Granos,52
+2026-07-16,CR-006,Harina de trigo 1kg,Granos,54
+2026-07-17,CR-006,Harina de trigo 1kg,Granos,59
+2026-07-18,CR-006,Harina de trigo 1kg,Granos,59
+2026-07-19,CR-006,Harina de trigo 1kg,Granos,9
+2026-07-20,CR-006,Harina de trigo 1kg,Granos,50
+2026-07-21,CR-006,Harina de trigo 1kg,Granos,34
+2026-07-22,CR-006,Harina de trigo 1kg,Granos,46
+2026-07-23,CR-006,Harina de trigo 1kg,Granos,50
+2026-07-24,CR-006,Harina de trigo 1kg,Granos,42
+2026-07-25,CR-006,Harina de trigo 1kg,Granos,9
+2026-07-26,CR-006,Harina de trigo 1kg,Granos,13
+2026-07-27,CR-006,Harina de trigo 1kg,Granos,47
+2026-07-28,CR-006,Harina de trigo 1kg,Granos,38
+2026-07-29,CR-006,Harina de trigo 1kg,Granos,42
+2026-07-30,CR-006,Harina de trigo 1kg,Granos,41
+2026-07-31,CR-006,Harina de trigo 1kg,Granos,49
+2026-08-01,CR-006,Harina de trigo 1kg,Granos,46
+2026-08-02,CR-006,Harina de trigo 1kg,Granos,2
+2026-08-03,CR-006,Harina de trigo 1kg,Granos,41
+2026-08-04,CR-006,Harina de trigo 1kg,Granos,32
+2026-08-05,CR-006,Harina de trigo 1kg,Granos,45
+2026-08-06,CR-006,Harina de trigo 1kg,Granos,31
+2026-08-07,CR-006,Harina de trigo 1kg,Granos,39
+2026-08-08,CR-006,Harina de trigo 1kg,Granos,45
+2026-08-09,CR-006,Harina de trigo 1kg,Granos,14
+2026-08-10,CR-006,Harina de trigo 1kg,Granos,36
+2026-08-11,CR-006,Harina de trigo 1kg,Granos,38
+2026-08-12,CR-006,Harina de trigo 1kg,Granos,48
+2026-08-13,CR-006,Harina de trigo 1kg,Granos,41
+2026-08-14,CR-006,Harina de trigo 1kg,Granos,61
+2026-08-15,CR-006,Harina de trigo 1kg,Granos,7
+2026-08-16,CR-006,Harina de trigo 1kg,Granos,15
+2026-08-17,CR-006,Harina de trigo 1kg,Granos,40
+2026-08-18,CR-006,Harina de trigo 1kg,Granos,45
+2026-08-19,CR-006,Harina de trigo 1kg,Granos,33
+2026-08-20,CR-006,Harina de trigo 1kg,Granos,47
+2026-08-21,CR-006,Harina de trigo 1kg,Granos,43
+2026-08-22,CR-006,Harina de trigo 1kg,Granos,43
+2026-08-23,CR-006,Harina de trigo 1kg,Granos,9
+2026-08-24,CR-006,Harina de trigo 1kg,Granos,39
+2026-08-25,CR-006,Harina de trigo 1kg,Granos,45
+2026-08-26,CR-006,Harina de trigo 1kg,Granos,28
+2026-08-27,CR-006,Harina de trigo 1kg,Granos,29
+2026-08-28,CR-006,Harina de trigo 1kg,Granos,41
+2026-08-29,CR-006,Harina de trigo 1kg,Granos,56
+2026-08-30,CR-006,Harina de trigo 1kg,Granos,18
+2026-08-31,CR-006,Harina de trigo 1kg,Granos,44
+2026-09-01,CR-006,Harina de trigo 1kg,Granos,46
+2026-09-02,CR-006,Harina de trigo 1kg,Granos,45
+2026-09-03,CR-006,Harina de trigo 1kg,Granos,45
+2026-09-04,CR-006,Harina de trigo 1kg,Granos,53
+2026-09-05,CR-006,Harina de trigo 1kg,Granos,55
+2026-09-06,CR-006,Harina de trigo 1kg,Granos,9
+2026-09-07,CR-006,Harina de trigo 1kg,Granos,31
+2026-09-08,CR-006,Harina de trigo 1kg,Granos,30
+2026-09-09,CR-006,Harina de trigo 1kg,Granos,42
+2026-09-10,CR-006,Harina de trigo 1kg,Granos,52
+2026-09-11,CR-006,Harina de trigo 1kg,Granos,46
+2026-09-12,CR-006,Harina de trigo 1kg,Granos,53
+2026-09-13,CR-006,Harina de trigo 1kg,Granos,6
+2026-09-14,CR-006,Harina de trigo 1kg,Granos,47
+2026-09-15,CR-006,Harina de trigo 1kg,Granos,5
+2026-09-16,CR-006,Harina de trigo 1kg,Granos,41
+2026-09-17,CR-006,Harina de trigo 1kg,Granos,47
+2026-09-18,CR-006,Harina de trigo 1kg,Granos,48
+2026-09-19,CR-006,Harina de trigo 1kg,Granos,42
+2026-09-20,CR-006,Harina de trigo 1kg,Granos,10
+2026-09-21,CR-006,Harina de trigo 1kg,Granos,35
+2026-09-22,CR-006,Harina de trigo 1kg,Granos,36
+2026-09-23,CR-006,Harina de trigo 1kg,Granos,42
+2026-09-24,CR-006,Harina de trigo 1kg,Granos,40
+2026-09-25,CR-006,Harina de trigo 1kg,Granos,49
+2026-09-26,CR-006,Harina de trigo 1kg,Granos,45
+2026-09-27,CR-006,Harina de trigo 1kg,Granos,9
+2026-09-28,CR-006,Harina de trigo 1kg,Granos,45
+2026-09-29,CR-006,Harina de trigo 1kg,Granos,54
+2026-09-30,CR-006,Harina de trigo 1kg,Granos,59
+2026-10-01,CR-006,Harina de trigo 1kg,Granos,46
+2026-10-02,CR-006,Harina de trigo 1kg,Granos,40
+2026-10-03,CR-006,Harina de trigo 1kg,Granos,46
+2026-10-04,CR-006,Harina de trigo 1kg,Granos,11
+2026-10-05,CR-006,Harina de trigo 1kg,Granos,37
+2026-10-06,CR-006,Harina de trigo 1kg,Granos,33
+2026-10-07,CR-006,Harina de trigo 1kg,Granos,31
+2026-10-08,CR-006,Harina de trigo 1kg,Granos,47
+2026-10-09,CR-006,Harina de trigo 1kg,Granos,42
+2026-10-10,CR-006,Harina de trigo 1kg,Granos,52
+2026-10-11,CR-006,Harina de trigo 1kg,Granos,13
+2026-10-12,CR-006,Harina de trigo 1kg,Granos,40
+2026-10-13,CR-006,Harina de trigo 1kg,Granos,30
+2026-10-14,CR-006,Harina de trigo 1kg,Granos,56
+2026-10-15,CR-006,Harina de trigo 1kg,Granos,47
+2026-10-16,CR-006,Harina de trigo 1kg,Granos,60
+2026-10-17,CR-006,Harina de trigo 1kg,Granos,46
+2026-10-18,CR-006,Harina de trigo 1kg,Granos,12
+2026-10-19,CR-006,Harina de trigo 1kg,Granos,33
+2026-10-20,CR-006,Harina de trigo 1kg,Granos,31
+2026-10-21,CR-006,Harina de trigo 1kg,Granos,38
+2026-10-22,CR-006,Harina de trigo 1kg,Granos,48
+2026-10-23,CR-006,Harina de trigo 1kg,Granos,38
+2026-10-24,CR-006,Harina de trigo 1kg,Granos,44
+2026-10-25,CR-006,Harina de trigo 1kg,Granos,12
+2026-10-26,CR-006,Harina de trigo 1kg,Granos,35
+2026-10-27,CR-006,Harina de trigo 1kg,Granos,38
+2026-10-28,CR-006,Harina de trigo 1kg,Granos,43
+2026-10-29,CR-006,Harina de trigo 1kg,Granos,41
+2026-10-30,CR-006,Harina de trigo 1kg,Granos,54
+2026-10-31,CR-006,Harina de trigo 1kg,Granos,60
+2026-11-01,CR-006,Harina de trigo 1kg,Granos,12
+2026-11-02,CR-006,Harina de trigo 1kg,Granos,35

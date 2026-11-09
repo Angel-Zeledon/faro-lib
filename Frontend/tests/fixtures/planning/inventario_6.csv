@@ -1,0 +1,7 @@
+﻿sku,warehouse,display_name,category,brand,unit_of_measure,barcode,current_stock,min_stock,lead_time_days,unit_cost,sale_price,moq,supplier,notes
+CR-001,principal,Arroz 1kg,Granos,,bolsa,2000000000015,366,620,7,780,1150,50,Granos del Valle S.A.,
+CR-002,principal,Arroz 5kg,Granos,,saco,2000000000022,1456,204,7,3600,5200,20,Granos del Valle S.A.,
+CR-003,principal,Frijol negro 1kg,Granos,,bolsa,2000000000039,1091,382,7,1250,1850,50,Granos del Valle S.A.,
+CR-004,principal,Frijol rojo 1kg,Granos,,bolsa,2000000000046,1056,158,7,1350,1990,50,Granos del Valle S.A.,
+CR-005,principal,Azucar 2kg,Granos,,bolsa,2000000000053,922,343,7,1500,2150,50,Granos del Valle S.A.,
+CR-006,principal,Harina de trigo 1kg,Granos,,bolsa,2000000000060,930,134,7,690,990,50,Granos del Valle S.A.,
