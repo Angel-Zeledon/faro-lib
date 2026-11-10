@@ -17,6 +17,16 @@ import pytest
 from backend.db.connection import execute, query, query_one
 
 
+def _completed_session_id(tid):
+    """A COMPLETED session of the tenant with nothing stored behind it. The
+    planning endpoints refuse an id that is not a session of the tenant (404),
+    so a test that only needs "some run" uses a real, empty one."""
+    sid = f"sess_{uuid4().hex[:8]}"
+    execute("""INSERT INTO sessions (id, tenant_id, name, status, created_by)
+               VALUES (%s, %s, 'Empty', 'COMPLETED', 'usr_test')""", (sid, tid))
+    return sid
+
+
 # ── 11.33 A PO line that fails to insert is swallowed ─────────────────────────
 
 class TestAPurchaseOrderIsAllOfItsLinesOrNone:
@@ -813,12 +823,12 @@ class TestThePriceBreakPanelQuotesTheSupplierOnTheLine:
         _andina, norte = self._two_ladders(tid, sku)
 
         resp = client.post(
-            f"/api/v1/inventory/price-breaks/evaluate?session_id=sess_{uuid4().hex[:6]}",
+            f"/api/v1/inventory/price-breaks/evaluate?session_id={_completed_session_id(tid)}",
             json={"items": [{"sku": sku, "quantity": 50, "supplier_id": norte["id"]}]},
             headers=auth_headers,
         )
         assert resp.status_code == 200, resp.text
-        # No session results behind this id, so there is nothing to quote — what
+        # No session results behind this run, so there is nothing to quote — what
         # is being asserted is that the field is accepted and travels, not the
         # arithmetic (covered above against the service).
         assert "opportunities" in resp.json()["data"]
@@ -931,7 +941,7 @@ class TestTheExportFollowsTheWarehouseTabThatIsOpen:
         inv_svc.upsert_stock(tid, "EXP-2", {"current_stock": 5, "warehouse": "Norte"})
 
         resp = client.get(
-            f"/api/v1/inventory/status/export-po?session_id=sess_{uuid4().hex[:6]}&warehouse=norte",
+            f"/api/v1/inventory/status/export-po?session_id={_completed_session_id(tid)}&warehouse=norte",
             headers=auth_headers,
         )
         assert resp.status_code == 200, resp.text

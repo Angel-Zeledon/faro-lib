@@ -114,6 +114,13 @@ function catalogueKeys(code: string, params: Record<string, unknown>): string[] 
       && typeof params.reason === 'string') {
     return [`errors.${code}.${params.reason}`, `errors.${code}`]
   }
+  // A session that cannot drive planning names why in `reason`. An unfinished
+  // run reads as its own sentence ("it has not finished calculating"); a
+  // back-test or an archived one keeps the shared sentence that names both.
+  if ((code === 'planning_session_not_usable' || code === 'scenario_session_not_usable')
+      && typeof params.reason === 'string') {
+    return [`errors.${code}.${params.reason}`, `errors.${code}`]
+  }
   return code === code.toLowerCase()
     ? [`errors.${code}`]
     : [`errors.${code}`, `errors.${code.toLowerCase()}`]

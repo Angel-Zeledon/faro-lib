@@ -680,9 +680,18 @@ def test_send_now_fires_both_channels_for_any_tenant(
         "UPDATE users SET whatsapp_number=%s WHERE tenant_id=%s",
         ("+573003334444", tenant_id),
     )
+    # A real COMPLETED session of the tenant: send-now refuses an id that is
+    # not one (404 session_not_found) before reading any status.
+    from uuid import uuid4
+    session_id = f"sess_{uuid4().hex[:8]}"
+    execute(
+        """INSERT INTO sessions (id, tenant_id, name, status, created_by)
+           VALUES (%s, %s, 'Alert', 'COMPLETED', 'usr_test')""",
+        (session_id, tenant_id),
+    )
     r = client.post(
         "/api/v1/inventory/alerts/send-now",
-        params={"session_id": "sess_x"},
+        params={"session_id": session_id},
         headers=headers,
     )
     assert r.status_code == 202, r.text
