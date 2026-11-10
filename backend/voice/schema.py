@@ -1,6 +1,8 @@
-"""The request of `POST /voice/resolve`, validated to the contract's limits.
+"""The requests of `POST /voice/resolve` and `POST /voice/ask`, validated to the
+contract's limits.
 
-Mirrors `VoiceResolveRequest` in `Frontend/src/lib/voice/contract.ts`. Field
+Mirrors `VoiceResolveRequest` and `VoiceAskRequest` in
+`Frontend/src/lib/voice/contract.ts`. Field
 names are one letter there because every element is sent to the model; they
 stay one letter here so the two files read side by side.
 
@@ -33,6 +35,12 @@ MAX_OPTION_CHARS = 30
 MAX_VALUE_CHARS = 80
 MAX_REF_CHARS = 12
 MAX_PATH_CHARS = 200
+# POST /voice/ask — contract.ts MAX_HISTORY_TURNS counts question/answer PAIRS,
+# so the history carries up to twice as many messages (alternating user /
+# assistant, oldest first); each message's text is capped.
+MAX_HISTORY_TURNS = 4
+MAX_HISTORY_MESSAGES = 2 * MAX_HISTORY_TURNS
+MAX_TURN_CHARS = 400
 
 VoiceLang = Literal["es", "en", "pt"]
 UiKind = Literal["button", "link", "tab", "input", "search", "textarea",
@@ -112,14 +120,51 @@ class VoiceResolveRequest(BaseModel):
         return value
 
 
-def parse_request(body: object) -> VoiceResolveRequest:
+class VoiceTurn(BaseModel):
+    """One earlier voice Q&A turn, in the shape `assistant.answer` reads."""
+    model_config = ConfigDict(extra="ignore")
+
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=MAX_TURN_CHARS)
+
+
+class VoiceAskRequest(BaseModel):
+    """`VoiceAskRequest` in contract.ts: a spoken QUESTION, answered out loud."""
+    model_config = ConfigDict(extra="ignore")
+
+    question: str
+    lang: VoiceLang
+    # No whitespace: the path is quoted into the assistant's message as context,
+    # so it must not be able to carry a sentence of its own.
+    path: str = Field(min_length=1, max_length=MAX_PATH_CHARS, pattern=r"^/\S*$")
+    # Every message is passed to the core, whose own window
+    # (core.MAX_HISTORY_MESSAGES) is at least this long.
+    history: list[VoiceTurn] = Field(default_factory=list, max_length=MAX_HISTORY_MESSAGES)
+
+    @field_validator("question")
+    @classmethod
+    def _question(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("question is empty")
+        if len(value) > MAX_UTTERANCE_CHARS:
+            raise ValueError(f"question longer than {MAX_UTTERANCE_CHARS} characters")
+        return value
+
+    @field_validator("history", mode="before")
+    @classmethod
+    def _history_null(cls, value: object) -> object:
+        return [] if value is None else value
+
+
+def parse_request(body: object, model: type[BaseModel] = VoiceResolveRequest):
     """The validated request, or `voice_request_invalid` naming the first bad
     field (`params.field`, e.g. "elements.3.n") for whoever reads the log."""
     if not isinstance(body, dict):
         raise AppError("voice_request_invalid", "The voice request must be a JSON object.",
                        status_code=422, params={"field": "body"})
     try:
-        return VoiceResolveRequest.model_validate(body)
+        return model.model_validate(body)
     except ValidationError as exc:
         first = (exc.errors() or [{}])[0]
         field = ".".join(str(p) for p in first.get("loc") or ()) or "body"

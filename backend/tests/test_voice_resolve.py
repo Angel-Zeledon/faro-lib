@@ -101,7 +101,7 @@ class TestAccess:
         assert r.status_code == 200, r.text
         assert r.json()["data"] == {
             "steps": [{"op": "navigate", "path": "/proveedores"}],
-            "reply": "Abro Proveedores", "understood": True,
+            "reply": "Abro Proveedores", "understood": True, "intent": "action",
         }
 
     def test_the_route_is_not_on_the_api_key_surface(self):
@@ -127,7 +127,7 @@ class TestValidPlan:
         r = _resolve(client, auth_headers)
         assert r.status_code == 200, r.text
         assert r.json()["data"] == {"steps": steps, "reply": "Voy a aprobar el aceite",
-                                    "understood": True}
+                                    "understood": True, "intent": "action"}
 
     def test_a_fenced_answer_with_a_preamble_is_still_read(self, client, auth_headers, fake_llm):
         fake_llm('Here you go:\n```json\n' + _answer([{"op": "click", "ref": "e2"}]) + '\n```')
@@ -175,7 +175,8 @@ class TestStripping:
             self, client, auth_headers, fake_llm):
         fake_llm(_answer([{"op": "click", "ref": "e42"}], "Aprobando"))
         data = _resolve(client, auth_headers).json()["data"]
-        assert data == {"steps": [], "reply": "Aprobando", "understood": False}
+        assert data == {"steps": [], "reply": "Aprobando", "understood": False,
+                        "intent": "action"}
 
     def test_more_than_six_steps_keeps_the_first_six(self, client, auth_headers, fake_llm):
         steps = [{"op": "scroll", "to": "down"}] * 9
@@ -192,7 +193,8 @@ class TestStripping:
     def test_a_plan_the_model_doubts_is_not_run(self, client, auth_headers, fake_llm):
         fake_llm(_answer([{"op": "click", "ref": "e1"}], "¿Cuál de los dos?", understood=False))
         data = _resolve(client, auth_headers).json()["data"]
-        assert data == {"steps": [], "reply": "¿Cuál de los dos?", "understood": False}
+        assert data == {"steps": [], "reply": "¿Cuál de los dos?", "understood": False,
+                        "intent": "action"}
 
     @pytest.mark.parametrize("text", [
         "Claro, abro la pantalla de proveedores.",
@@ -204,7 +206,8 @@ class TestStripping:
         fake_llm(text)
         r = _resolve(client, auth_headers)
         assert r.status_code == 200, r.text
-        assert r.json()["data"] == {"steps": [], "reply": None, "understood": False}
+        assert r.json()["data"] == {"steps": [], "reply": None, "understood": False,
+                                    "intent": "action"}
 
     def test_a_non_string_reply_is_dropped_and_a_long_one_capped(
             self, client, auth_headers, fake_llm):
@@ -212,6 +215,46 @@ class TestStripping:
         assert _resolve(client, auth_headers).json()["data"]["reply"] is None
         fake_llm(_answer([{"op": "back"}], "a" * 1000))
         assert len(_resolve(client, auth_headers).json()["data"]["reply"]) == 240
+
+
+# ── A request for information is a question, not a plan ──────────────────────
+
+class TestQuestionIntent:
+    def test_a_question_comes_back_as_intent_question_with_nothing_to_run(
+            self, client, auth_headers, fake_llm):
+        fake_llm(json.dumps({"intent": "question", "steps": [], "understood": True,
+                             "reply": None}))
+        r = _resolve(client, auth_headers, _request(utterance="¿cuánto aceite me queda?"))
+        assert r.status_code == 200, r.text
+        assert r.json()["data"] == {"steps": [], "reply": None, "understood": True,
+                                    "intent": "question"}
+
+    def test_steps_and_a_reply_that_come_with_a_question_are_dropped(
+            self, client, auth_headers, fake_llm):
+        """The model said "information": acting on screen anyway, or speaking a
+        second answer over /voice/ask's, is not what the user asked for."""
+        fake_llm(json.dumps({"intent": "question", "understood": True,
+                             "steps": [{"op": "click", "ref": "e1"},
+                                       {"op": "navigate", "path": "/proveedores"}],
+                             "reply": "Te quedan 12"}))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data == {"steps": [], "reply": None, "understood": True, "intent": "question"}
+
+    @pytest.mark.parametrize("intent", ["action", "QUESTION", "info", None, 1])
+    def test_anything_but_exactly_question_is_an_action(
+            self, client, auth_headers, fake_llm, intent):
+        fake_llm(json.dumps({"intent": intent, "understood": True,
+                             "steps": [{"op": "click", "ref": "e1"}], "reply": "Apruebo"}))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data == {"steps": [{"op": "click", "ref": "e1"}], "reply": "Apruebo",
+                        "understood": True, "intent": "action"}
+
+    def test_the_prompt_tells_questions_from_actions(self, client, auth_headers, fake_llm):
+        calls = fake_llm(_answer([{"op": "back"}]))
+        assert _resolve(client, auth_headers).status_code == 200
+        system = calls[0]["system"]
+        assert '"intent":"question"' in system
+        assert "INFORMATION" in system
 
 
 # ── The model is unavailable: say so, never fake a plan ───────────────────────
