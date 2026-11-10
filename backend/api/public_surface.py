@@ -81,6 +81,7 @@ INTERNAL_TAGS: dict[str, str] = {
     "tenant": "tenant export and deletion",
     "messages": "person-to-person inbox",
     "chats": "a person's own assistant conversations",
+    "voice": "voice mode plans steps for the signed-in person's own screen (elements they see, a session they hold); a key has no screen to drive",
     "demo": "onboarding demo seeding for a person exploring the app",
     # Not decided for keys: exposing it would widen the public API, which is
     # the owner's call. Kept internal until somebody asks for it.

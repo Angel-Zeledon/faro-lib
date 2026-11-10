@@ -1,0 +1,34 @@
+"""Voice mode's planner: a spoken command becomes a short list of UI steps.
+
+The contract is `Frontend/src/lib/voice/contract.ts`. The browser turns speech
+into text and tries to understand it with no model at all; only what it cannot
+resolve reaches `POST /voice/resolve` (`backend/api/v1/voice.py`), which asks
+the one configured LLM for a plan and answers `VoiceResolveResponse`.
+
+What this package does NOT do, on purpose:
+
+* **It executes nothing.** It returns steps (navigate, click a ref, type into a
+  ref, ...). The user's own browser runs them, with the user's own session and
+  permissions, and asks for confirmation first for anything that may change
+  data (`docs/assistant-actions.md`). A viewer can be planned a click on a
+  button the viewer's screen shows; the API behind that button still refuses.
+* **It trusts nothing the model says.** `plan.validate_plan` keeps only the
+  whitelisted ops, only refs that were in the request (and not disabled), only
+  screen paths that were in the request, at most `MAX_STEPS` steps, and stops at
+  the first step that breaks a rule — a plan with a hole in it is not the plan
+  the user asked for.
+* **It writes no business state.** No table is touched by a resolve (the shared
+  rate-limit window aside, which is skipped in testing mode).
+* **It never answers without the model.** A missing key, a provider without
+  credit, a timeout: `voice_llm_unavailable` (503), and the frontend says only
+  simple commands work. A made-up plan would be worse than none.
+
+Modules:
+    schema.py   request validation (field limits from the contract)
+    prompt.py   the system prompt and the compact line format of the screen
+    plan.py     defensive parsing + validation of the model's answer
+    service.py  the call: rate limit, LLM, error mapping, usage log
+"""
+from backend.voice.service import resolve
+
+__all__ = ["resolve"]

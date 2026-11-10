@@ -4307,6 +4307,8 @@ export const translations = {
     'errors.instance_config_disabled':             'Esta instalación no tiene operador: nadie puede editar la configuración de servicios hasta que INSTANCE_ADMIN_EMAILS tenga una dirección.',
     'errors.not_instance_operator':                'Esta cuenta no administra la instalación. La configuración de servicios pertenece a quien opera el servidor.',
     'errors.ai_unavailable': 'El asistente no alcanzó a responder. Tu pregunta sigue aquí — inténtalo de nuevo, o hazla más corta.',
+    'errors.voice_llm_unavailable': 'La IA del modo de voz no está disponible ahora mismo. Solo funcionan los comandos simples: abrir una pantalla, desplazarte, pulsar o escribir en algo por su nombre.',
+    'errors.voice_request_invalid': 'No se pudo enviar el comando de voz. Recarga la página e inténtalo de nuevo.',
 
     // ── What-if scenarios (PENDIENTES #7) ──────────────────────────────────
     'nav.scenarios':                     'Escenarios',
@@ -14192,6 +14194,8 @@ export const translations = {
     'errors.instance_config_disabled':             'This installation has no operator: nobody can edit service configuration until INSTANCE_ADMIN_EMAILS holds an address.',
     'errors.not_instance_operator':                'This account does not administer the installation. Service configuration belongs to whoever operates the server.',
     'errors.ai_unavailable': 'The assistant could not answer in time. Your question is still here — try again, or ask a shorter one.',
+    'errors.voice_llm_unavailable': 'The AI behind voice mode is unavailable right now. Only simple commands work: open a screen, scroll, or press or type into something by its name.',
+    'errors.voice_request_invalid': 'The voice command could not be sent. Reload the page and try again.',
 
     // ── What-if scenarios (PENDIENTES #7) ──────────────────────
     'nav.scenarios':                     'Scenarios',
@@ -23833,6 +23837,8 @@ export const translations = {
     "errors.instance_config_disabled": "Esta instalação não tem operador: ninguém pode editar a configuração de serviços até que INSTANCE_ADMIN_EMAILS tenha um endereço.",
     "errors.not_instance_operator": "Esta conta não administra a instalação. A configuração de serviços pertence a quem opera o servidor.",
     "errors.ai_unavailable": "O assistente não conseguiu responder a tempo. Sua pergunta continua aqui — tente novamente ou faça uma mais curta.",
+    "errors.voice_llm_unavailable": "A IA do modo de voz não está disponível agora. Só funcionam os comandos simples: abrir uma tela, rolar, ou tocar ou digitar em algo pelo nome.",
+    "errors.voice_request_invalid": "Não foi possível enviar o comando de voz. Recarregue a página e tente novamente.",
     "nav.scenarios": "Cenários",
     "scenarios.title": "Simulação de cenários",
     "scenarios.subtitle": "E se você vender mais, se seu fornecedor atrasar ou se aumentar o estoque de segurança? Compare o resultado com seu plano atual antes de comprar.",

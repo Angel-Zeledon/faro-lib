@@ -468,6 +468,9 @@ from backend.api.v1 import ai_provider as ai_provider_router  # noqa: E402
 app.include_router(ai_provider_router.router, prefix=_PREFIX)
 from backend.api.v1 import audit as audit_router  # noqa: E402
 app.include_router(audit_router.router, prefix=_PREFIX)
+# Voice mode: plans UI steps for a spoken command; the browser runs them.
+from backend.api.v1 import voice as voice_router  # noqa: E402
+app.include_router(voice_router.router, prefix=_PREFIX)
 app.include_router(audit_router.manifest_router, prefix=_PREFIX)
 # Service-to-service (the Rust API's report preview): not under /api/v1, so the
 # frontend proxy never reaches it, and HMAC-authenticated.
