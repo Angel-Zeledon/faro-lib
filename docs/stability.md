@@ -3642,7 +3642,7 @@ the `def` itself and the import and calls in `test_pipeline.py` — it was never
 called even from elsewhere inside `pipeline.py`. The function and its six tests
 are gone; the rest of `test_pipeline.py` is untouched.
 
-### l) Three things the audit of consumers turned up — **OPEN, all pre-existing**
+### l) Three things the audit of consumers turned up — **FIXED 2026-11-10 (abe91391)**
 
 Found while tracing who reads what the engine emits. None was caused by this
 work; all three are the same shape — a reader and a writer that agree on a name
@@ -3660,6 +3660,30 @@ and disagree on what is behind it.
   the path every real session now takes**. A regression in the q-key handling or
   in `_point_sigma`'s q90 branch would not be caught by either. A coverage gap,
   not a defect.
+
+**Fixed 2026-11-10 (abe91391), each with a test that fails on the old code**
+(`test_ai_text_units.py`, plus the two files above):
+
+* The holding-cost sentence is gone from the RAG chunk. There was no honest
+  number to put in it: the engine holds neither a unit cost nor a stock level.
+  The same chunk also turned the engine's `stockout_risk=None` (always None —
+  the engine is never given stock) into "0.0%"; it now says "unknown". The
+  `/pronosticos` InventoryPanel's holding-cost card read the same missing field
+  and was removed, with its i18n key.
+* The `days_coverage` item was half wrong. What the engine **serialises** is
+  `InventoryAdvisor.summary_df`, whose column IS `days_coverage`;
+  `days_of_coverage` is only the dataclass field. So the type kept
+  `days_coverage`, dropped `holding_cost`, and gained the `'UNKNOWN'` action
+  the engine has emitted since (j). A test now compares the TS interface's
+  keys with summary_df's columns, so the two sides cannot drift again.
+* Both test files now build forecast rows with the engine's own
+  `_compute_quantile_bounds` and default quantiles (lower/upper + q5…q95). New
+  assertions read the stored q-keys back from the DB and check that
+  `_point_sigma` takes the q90 branch. Dropping q90 in `runner.py` turns 2 of
+  them red. One explicit test keeps the p90_lo/p90_hi fallback, which
+  `engine.predict()` still produces. The integration mock's inventory report
+  also had the wrong envelope (`{"rows"}` where every reader expects
+  `{"recommendations"}`).
 
 ### What was done, and what is left
 
@@ -3697,10 +3721,12 @@ re-reading before anybody proposes them again:
 
 1. **(c)** and the calibration finding under it — needs a real customer file, not
    a fourth synthetic one. Do not write more code against this until one exists.
-2. **(l)** three reader/writer mismatches found while auditing consumers, all
-   pre-existing: a `holding_cost` that does not exist, a `days_coverage` that is
-   spelled differently on each side, and two backend test files whose fixtures
-   no longer resemble what the engine emits.
+2. ~~**(l)** three reader/writer mismatches found while auditing consumers~~ —
+   **fixed 2026-11-10 (abe91391)**, see (l): the holding cost is no longer
+   stated anywhere (there is nothing honest to state), the frontend type now
+   matches summary_df exactly (`days_coverage` was the serialised name all
+   along; `holding_cost` was the real mismatch), and both test files use
+   engine-shaped forecast rows.
 3. **(h-bis)** whether the ensemble line should exist at all, given that no
    purchase order can be computed from it.
 4. Tweedie and log1p against the intermittent catalogue — untested, not refuted.
@@ -4934,7 +4960,7 @@ Notes on the fixes:
 | O6 | MEDIUM | /compras supplier switch | Re-pointing a line at another supplier keeps the SKU's `unit_cost`, which goes into the PO, its PDF, cash and /impacto. | Known §4.7: `sku_suppliers.unit_cost` reaches no planning path. |
 | O7 | MEDIUM | per-warehouse rows (`avg_std *= share`, `risk_scale=share`) | Splits sigma linearly, which assumes branch demands are perfectly correlated. With 4 equal branches each gets 0.25σ; under independence it needs 0.5σ (square-root law), so each branch's safety stock is half. | A modelling assumption. Settling it needs per-branch residuals, not an edit. |
 | O8 | MEDIUM | `formatting.money` (PDF, emails, narratives) | Always comma thousands: `$1,250` for COP/ARS/CLP, where "1,250" reads as 1.25, while the screen renders `$1.250` (Intl) and the recap email `1.250.000,00`. Three conventions for one amount. | Changing every document's format is the owner's call. The anchor market's "₡1,234" is pinned deliberately. |
-| O9 | MEDIUM | narrative / RAG fallback / WhatsApp bot | Per-period coverage and demand labelled as days (`narrative_service.py:272,335,354`). `rag_service.py:753` reads `r.get("recommended")`, a key that does not exist (always null). `holding_cost` 0.00 (§16 l) still live. | AI-assistant area (another agent); the WhatsApp bot is out of scope (§3.3). |
+| O9 | MEDIUM | narrative / RAG fallback / WhatsApp bot | **FIXED 2026-11-10 (abe91391) except the WhatsApp bot.** The RAG fallback now reads `recommended_qty`. It sends coverage and demand under unit-named keys (`coverage_weeks`, `demand_per_week`, …) with `inventory_planning_period`. The inventory insight labels coverage in the planning period: its "{n}d coverage" was the line-272 site, and it also raised on a None coverage. The endpoint passes the period through. The holding cost is no longer stated (§16 l). The morning narrative already labelled per period. Lines 335/354 were the old forecast explanation, rewritten in `backend/advice/sku.py`, which states its coverage unit. Tests: `test_ai_text_units.py`. | The WhatsApp bot (`whatsapp/tools.py`) is untouched: out of scope (§3.3). |
 | O10 | MEDIUM | `export-po` CSV | Coverage in periods under "Días cobertura". "Demanda (lead time)" is lead time **plus review period**. Every non-learned source is labelled "Configurado", including the assumed 15. | API file shared with the public-API workstream. Copy plus a param. |
 | O11 | LOW | various | Coverage rounded to whole periods (0.4 weeks → "0 semanas" on a PEDIR_YA card); /escenarios "Demanda diaria" (per period); `SkuSearchOverlay` "{n}d"; "cost of ignoring" date defaults use the UTC date (one day late after 18:00 CR); `parseInt` truncates a typed 12.5; PDF/WhatsApp/email quantities `:.0f` (unreachable from the UI, which takes integers); "₡X inmovilizados en sobrestock" quotes the full value of overstocked SKUs; `forecast_money` reports steps as `horizon_days`; the optimizer's per-bucket orders are dated as one PO sent today in the cash fit. | Cosmetic, or each needs copy. |
 | O12 | HIGH | purchase orders have no "cancelled" state — **FIXED 2026-10-01** (see *PO cancellation* below) | Since M26 every open PO counts as on its way. A PO the buyer generated and then abandoned keeps lowering the recommendation until somebody records a reception; `not_received` deliberately still counts ("nothing arrived yet"). The overdue list surfaces it, but there is no action that closes it. | A cancel action (endpoint + state + /pedidos button) is new capability — the owner's call. |

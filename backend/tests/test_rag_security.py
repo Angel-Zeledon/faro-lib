@@ -52,7 +52,6 @@ _RESULT_A = {
                 "reorder_point": 4500,
                 "safety_stock": 900,
                 "stockout_risk": 0.72,
-                "holding_cost": 1350.0,
                 "action": "REORDER",
             }
         ]
@@ -103,7 +102,7 @@ _RESULT_B = {
     "metrics": {"by_model": {"arima": {"avg_mae": 55.2, "avg_rmse": 71.0, "avg_wape": 0.21}}, "rows": []},
     "inventory": {"recommendations": [
         {"sku": "RTE-01", "reorder_point": 80, "safety_stock": 20,
-         "stockout_risk": 0.15, "holding_cost": 240.0, "action": "OK"}
+         "stockout_risk": 0.15, "action": "OK"}
     ]},
     "data_quality": {},
     "routing": {"RTE-01": ["arima"]},

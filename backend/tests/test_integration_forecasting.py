@@ -26,25 +26,41 @@ def _make_mock_engine(n_skus: int = 3, horizon: int = 14):
     mock_df.empty = False
     mock_df.__bool__ = lambda self: True
 
+    # Forecast rows in the shape `Pipeline` writes into forecast_df today:
+    # lower/upper plus one q-key per configured quantile, built with the
+    # engine's own band helper and default quantiles. These used to be
+    # `p90_lo`/`p90_hi`, which the engine no longer emits, so every test here
+    # walked runner.py's legacy fallback instead of the path real sessions take.
+    from forecasting_core.config.config import ForecastConfig
+    from forecasting_core.inference.predictor import _compute_quantile_bounds
+    quantiles = ForecastConfig().quantiles
     fc_rows = []
     for sku in skus:
         for step in range(horizon):
-            fc_rows.append({
+            value = round(rng.uniform(10, 100), 2)
+            row = {
                 "sku": sku,
+                "store": None,
                 "model": "lightgbm",
-                "step": step,
+                "step": step + 1,
                 "date": (fc_start + timedelta(days=step)).isoformat(),
-                "forecast": round(rng.uniform(10, 100), 2),
-                "p90_lo": round(rng.uniform(5, 90), 2),
-                "p90_hi": round(rng.uniform(15, 110), 2),
-            })
+                "forecast": value,
+            }
+            row.update(_compute_quantile_bounds(value, round(rng.uniform(1, 8), 2), quantiles))
+            fc_rows.append(row)
 
     metrics_rows = [
         {"sku": sku, "model": "lightgbm", "mae": 3.5, "rmse": 5.1, "wape": 0.12}
         for sku in skus
     ]
+    # `get_inventory_report()` returns {"recommendations": [...]} with the
+    # columns of InventoryAdvisor.summary_df — the engine is never given a stock
+    # level, so risk/coverage are None and the action is UNKNOWN. (This stub
+    # used to return {"rows": [...]}, a key no reader looks for.)
     inventory_rows = [
-        {"sku": sku, "reorder_point": 100.0, "safety_stock": 20.0}
+        {"sku": sku, "action": "UNKNOWN", "stockout_risk": None,
+         "reorder_point": 100.0, "safety_stock": 20.0, "days_coverage": None,
+         "forecast_mean": 50.0, "overstock_alert": False}
         for sku in skus
     ]
 
@@ -59,7 +75,7 @@ def _make_mock_engine(n_skus: int = 3, horizon: int = 14):
             "avg_bias": 0.01, "avg_mape": 0.15, "avg_smape": 0.14,
         }},
     }
-    engine.get_inventory_report.return_value = {"rows": inventory_rows}
+    engine.get_inventory_report.return_value = {"recommendations": inventory_rows}
     engine.generate_report.return_value = {}
     engine.get_routing_plan.return_value = {"rows": [{"sku": s, "assigned_model": "lightgbm"} for s in skus]}
     engine.get_data_quality_report.return_value = {
@@ -140,6 +156,39 @@ class TestMockedTrainingE2E:
         data = resp.json()["data"]
         assert len(data["forecast"]) == 14
         assert data["model"] == "lightgbm"
+
+    def test_e2e_stored_forecast_keeps_the_engine_band(
+        self, client, auth_headers, configured_session, registered_user
+    ):
+        """What the runner persists from an engine-shaped forecast: lower/upper
+        exactly as the engine emitted them and every q-key, read back from the
+        DB. A regression in runner.py's q-key handling fails here; with the old
+        p90_lo/p90_hi fixture it could not."""
+        from backend.db import session_store
+        from backend.inventory.service import _point_sigma, _Q90_Z
+
+        tid = registered_user["tenant"]["id"]
+        sid = configured_session["id"]
+        mock_engine = _make_mock_engine(n_skus=2)
+        emitted = mock_engine.get_forecast.return_value["rows"]
+
+        client.post(f"/api/v1/sessions/{sid}/train", headers=auth_headers)
+        self._run_training_synchronously(tid, sid, mock_engine)
+
+        stored = session_store.get_forecasts(tid, sid)
+        pts = stored["SKU_001"]["lightgbm"]["forecast"]
+        src = [r for r in emitted if r["sku"] == "SKU_001"]
+        assert len(pts) == len(src) == 14
+        for pt, r in zip(pts, src):
+            assert pt["lower"] == r["lower"] and pt["upper"] == r["upper"]
+            for q in ("q5", "q10", "q25", "q50", "q75", "q90", "q95"):
+                assert pt[q] == r[q]
+            assert _point_sigma(pt) == (r["q90"] - r["forecast"]) / _Q90_Z
+
+        # The training-time recommendations land where readers look for them.
+        result = session_store.get_training_result(tid, sid)
+        recs = result["inventory"]["recommendations"]
+        assert {r["sku"] for r in recs} == {"SKU_001", "SKU_002"}
 
     def test_e2e_session_status_is_completed_after_training(
         self, client, auth_headers, configured_session, registered_user

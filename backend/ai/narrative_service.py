@@ -269,13 +269,18 @@ symbol, and never re-format the digits."""
 def generate_inventory_insight(items: list[dict], profile: str = 'distributor',
                                currency: dict | None = None,
                                language: str | None = None,
-                               tenant_id: str | None = None) -> dict:
+                               tenant_id: str | None = None,
+                               period: str = "daily") -> dict:
     """
     Generates a concise insight about the current inventory state.
     Returns: {insight, recommendations, urgency, fallback}
 
     `currency`: as in `generate_morning_narrative` — the fallback sentence quotes
     the overstock value, so it must carry the tenant's symbol.
+
+    `period`: the planning grain `items` were computed at. Their
+    `coverage_days` is in that period (weeks for a weekly tenant), so the
+    coverage is labelled with it rather than with a hardcoded "d".
     """
     client = _get_client(tenant_id) if tenant_id else _get_client()
     profile_ctx = _PROFILE_CONTEXT.get(profile, _PROFILE_CONTEXT['distributor'])
@@ -291,8 +296,13 @@ def generate_inventory_insight(items: list[dict], profile: str = 'distributor',
         abc = item.get('abc', '?')
         abc_dist[abc] = abc_dist.get(abc, 0) + 1
 
+    # Coverage in the items' own period, as the morning briefing does. This
+    # printed "{n}d coverage" whatever the grain, so a weekly tenant's 3 weeks
+    # reached the model as 3 days; and `.get('coverage_days', 0)` returns None
+    # (not 0) for a row whose coverage is unknown, which `:.0f` raised on.
     critical_a_items = [
-        f"{i.get('display_name') or i.get('sku')} ({i.get('coverage_days', 0):.0f}d coverage)"
+        f"{i.get('display_name') or i.get('sku')} "
+        f"({format_coverage_en(i['coverage_days'], period) + ' of coverage' if i.get('coverage_days') is not None else 'coverage unknown'})"
         for i in items
         if i.get('signal') == 'PEDIR_YA' and i.get('abc') == 'A'
     ][:5]

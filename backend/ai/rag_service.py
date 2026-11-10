@@ -312,18 +312,32 @@ class RAGService:
         # Only reached when Pinecone indexing runs (it does not in this
         # deployment); if it is ever turned on, this should read the semáforo
         # too, or the indexed chunks will contradict every screen.
+        #
+        # No holding cost and no invented zeros. This sentence used to quote
+        # `rec_item.get('holding_cost', 0)`, a key the engine never emits
+        # (`InventoryAdvisor.summary_df` has no such column, and the engine
+        # holds neither a unit cost nor a stock level to compute one from), so
+        # every session told the assistant "estimated holding cost 0.00". The
+        # same `or 0` turned an UNKNOWN stockout risk (the engine is never given
+        # stock, so it is always None today) into "0.0%". A figure that does
+        # not exist is left out; a figure that is unknown is said to be.
         for rec_item in (result.get("inventory", {}) or {}).get("recommendations") or []:
             sku    = str(rec_item.get("sku", ""))
-            risk   = (rec_item.get("stockout_risk") or 0) * 100
-            action = rec_item.get("action", "OK")
-            chunks.append(_chunk(f"inventory_{sku}", (
-                f"Inventory recommendation for SKU {sku}: "
-                f"reorder point {rec_item.get('reorder_point', 0):.1f} units, "
-                f"safety stock {rec_item.get('safety_stock', 0):.1f} units, "
-                f"stockout risk {risk:.1f}%, "
-                f"estimated holding cost {rec_item.get('holding_cost', 0):.2f}. "
-                f"Recommended action: {action}."
-            ), {"chunk_type": "inventory", "sku": sku}))
+            action = rec_item.get("action") or "UNKNOWN"
+            parts = [f"Inventory recommendation for SKU {sku}:"]
+            figures = []
+            if rec_item.get("reorder_point") is not None:
+                figures.append(f"reorder point {float(rec_item['reorder_point']):.1f} units")
+            if rec_item.get("safety_stock") is not None:
+                figures.append(f"safety stock {float(rec_item['safety_stock']):.1f} units")
+            if rec_item.get("stockout_risk") is not None:
+                figures.append(f"stockout risk {float(rec_item['stockout_risk']) * 100:.1f}%")
+            else:
+                figures.append("stockout risk unknown (no stock level at training time)")
+            parts.append(", ".join(figures) + ".")
+            parts.append(f"Recommended action: {action}.")
+            chunks.append(_chunk(f"inventory_{sku}", " ".join(parts),
+                                 {"chunk_type": "inventory", "sku": sku}))
 
         # ── 5. Data quality ──────────────────────────────────────────
         for sku, report in (result.get("data_quality") or {}).items():
@@ -752,8 +766,9 @@ class RAGService:
         # briefing make: actual stock against the forecast, in the tenant's
         # active planning period. One question, one source.
         inventory_ctx: list = []
+        planning_period: str | None = None
         try:
-            from backend.inventory.service import get_inventory_status
+            from backend.inventory.service import get_inventory_status, _coverage_unit
             from backend.sessions import planning_service
             # The ACTIVE session, not the chat's.
             #
@@ -768,15 +783,27 @@ class RAGService:
             inv_session = planning_service.resolve_active_session(tenant_id) or session_id
             period = planning_service.get_planning(tenant_id).get("period", "daily")
             rows = get_inventory_status(tenant_id, inv_session, period=period) or []
+            # Named in the period they are measured in. The status row's
+            # `coverage_days` and `daily_demand` are PER PERIOD at the planning
+            # grain (a weekly tenant's "coverage_days": 4 is four weeks), and
+            # they used to reach the model under those names — so it told a
+            # weekly tenant "4 days of coverage" for a month of stock. The key
+            # carries the unit (`coverage_weeks`, `demand_per_week`); the lead
+            # time is a real calendar duration and stays in days.
+            unit = _coverage_unit(period)
+            planning_period = period
             inventory_ctx = [
                 {
                     "sku": r.get("sku"),
                     "name": r.get("display_name"),
                     "signal": r.get("signal"),
                     "current_stock": r.get("current_stock"),
-                    "coverage_days": r.get("coverage_days"),
-                    "recommended_qty": r.get("recommended"),
-                    "daily_demand": r.get("daily_demand"),
+                    f"coverage_{unit}s": r.get("coverage_days"),
+                    # `recommended_qty` is the status row's key. This read
+                    # `r.get("recommended")`, which no row has, so the assistant
+                    # was told every product's recommended quantity was null.
+                    "recommended_qty": r.get("recommended_qty"),
+                    f"demand_per_{unit}": r.get("daily_demand"),
                     "lead_time_days": r.get("lead_time_days"),
                 }
                 for r in rows[:40]
@@ -787,6 +814,7 @@ class RAGService:
         context: dict = {
             "metrics_summary": result.get("metrics", {}).get("by_model", {}),
             "inventory":       inventory_ctx,
+            "inventory_planning_period": planning_period,
             "data_quality":    result.get("data_quality", {}),
             "routing":         result.get("routing", {}),
         }

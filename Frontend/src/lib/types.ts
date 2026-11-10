@@ -549,16 +549,24 @@ export interface MetricsResponse {
   }>
 }
 
+// One row of GET /sessions/{id}/inventory: exactly the columns of
+// `InventoryAdvisor.summary_df` (ForecastingCore business/inventory.py), which
+// is what the engine serialises — NOT the dataclass, whose field is called
+// `days_of_coverage`; summary_df renames it to `days_coverage`, and
+// `test_ai_text_units.py` pins this key list so neither side drifts. There is
+// no `holding_cost`: the engine has no unit cost to compute one from.
 export interface InventoryRecommendation {
   sku:            string
   reorder_point:  number | null
   safety_stock:   number | null
+  /** null when the engine was not given a stock level — which is always, today. */
   stockout_risk:  number | null
-  holding_cost?:  number | null
+  /** In the session's period, not days; null for the same reason as stockout_risk. */
   days_coverage?: number | null
   forecast_mean?: number | null
   overstock_alert?: boolean
-  action:         'REORDER' | 'OVERSTOCK' | 'OK'
+  /** UNKNOWN when no stock level was supplied (see stockout_risk). */
+  action:         'REORDER' | 'OVERSTOCK' | 'OK' | 'UNKNOWN'
 }
 
 export interface InventoryResponse {

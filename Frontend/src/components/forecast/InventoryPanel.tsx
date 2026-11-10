@@ -6,7 +6,6 @@ import type {
 import SignalBadge, { signalColor } from '@/components/ui/SignalBadge'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { coverageUnitShort } from '@/lib/period'
-import { formatMoney } from '@/lib/currency'
 import { ACTION_SIGNAL, pct, fmtK } from './shared'
 
 // ── Inventory panel ───────────────────────────────────────────────────────────
@@ -47,10 +46,13 @@ export function InventoryPanel({ inv, live, coverageUnit, policy, risk }: {
   cards.push({ label: t('skus.inv_reorder_point'), value: fmtNum(inv.reorder_point), color: 'var(--accent)' })
   cards.push({ label: t('skus.inv_safety_stock'),  value: fmtNum(inv.safety_stock),  color: '#3E8E9B' })
   cards.push({ label: t('skus.inv_stockout_risk'), value: pct(inv.stockout_risk),    color: (inv.stockout_risk ?? 0) > 0.2 ? '#C0504D' : '#2E8B62' })
-  if (inv.holding_cost != null) {
-    cards.push({ label: t('skus.inv_holding_cost'), value: formatMoney(inv.holding_cost), color: '#B7791F' })
-  } else if (!live) {
+  // There is no holding-cost card: the engine's recommendation carries no
+  // holding cost (it has neither a unit cost nor a stock level to compute one
+  // from), so the field this read never arrived (docs/stability.md §16 l).
+  if (!live) {
     // No live stock row — keep the training-time coverage as the last resort.
+    // The engine is never given a stock level, so today this is always null
+    // and reads "—", which is the honest answer.
     cards.push({ label: t('skus.inv_days_coverage'), value: fmtNum(inv.days_coverage), color: '#B7791F' })
   }
 
