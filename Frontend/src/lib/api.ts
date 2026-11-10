@@ -18,6 +18,7 @@ import type {
   SignalThresholdFactors, SignalThresholdScope, SignalThresholdRule,
   SignalThresholdsState, SignalThresholdsPreview,
 } from './types'
+import type { VoiceResolveRequest, VoiceResolveResponse } from './voice/contract'
 import { getToken, endSession, tryRefresh } from './auth'
 import { translateErrorParts } from './errorMessage'
 
@@ -4462,3 +4463,11 @@ export const clearData = (kind: CleanupKind, confirm: string) =>
   request<DataCleanup>('POST', `/data-cleanup/${kind}`, { confirm })
 export const restoreDataCleanup = (id: string) =>
   request<DataCleanup>('POST', `/data-cleanup/${encodeURIComponent(id)}/restore`)
+
+// ── Voice mode (backend/voice, components/voice) ─────────────────────────────
+// Only reached when the zero-token local resolver could not understand the
+// command. Silent: the voice panel reports the failure itself, in words, and a
+// toast on top would say it twice. `voice_llm_unavailable` means no AI
+// provider is configured (or it is out of credit) — simple commands still work.
+export const resolveVoice = (body: VoiceResolveRequest) =>
+  request<VoiceResolveResponse>('POST', '/voice/resolve', body, { silent: true })
