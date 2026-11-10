@@ -419,6 +419,16 @@ _ES: dict[str, str] = {
     "assistant_unit_day":             "días",
     "assistant_unit_week":            "semanas",
     "assistant_unit_month":           "meses",
+    # A screen said by its name, never its path: the spoken assistant
+    # (assistant/channels.py VoiceChannel) replaces `/compras` with this. The
+    # names match the sidebar (Frontend nav.* keys).
+    "screen_name_compras":            "Panel de compras",
+    "screen_name_pedidos":            "Pedidos",
+    "screen_name_inventario":         "Inventario",
+    "screen_name_proveedores":        "Proveedores",
+    "screen_name_pronosticos":        "Pronósticos",
+    "screen_name_ventas":             "Mis ventas",
+    "screen_name_impacto":            "Impacto",
     # Scheduled management reports (backend/scheduled_reports/render.py).
     "report_subject":                 "Reporte programado: {name}",
     "report_title":                   "Reporte programado",
@@ -544,6 +554,13 @@ _EN: dict[str, str] = {
     "assistant_unit_day":             "days",
     "assistant_unit_week":            "weeks",
     "assistant_unit_month":           "months",
+    "screen_name_compras":            "Purchasing Panel",
+    "screen_name_pedidos":            "Orders",
+    "screen_name_inventario":         "Inventory",
+    "screen_name_proveedores":        "Suppliers",
+    "screen_name_pronosticos":        "Forecasts",
+    "screen_name_ventas":             "My sales",
+    "screen_name_impacto":            "Impact",
     "digest_scope_subject":           "{subject} (warehouses: {warehouses})",
     "digest_scope_line":              "This summary covers only your warehouses: <strong>{warehouses}</strong>.",
     "digest_scope_whatsapp":          "🏬 Your warehouses only: {warehouses}",

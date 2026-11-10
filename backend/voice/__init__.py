@@ -3,7 +3,10 @@
 The contract is `Frontend/src/lib/voice/contract.ts`. The browser turns speech
 into text and tries to understand it with no model at all; only what it cannot
 resolve reaches `POST /voice/resolve` (`backend/api/v1/voice.py`), which asks
-the one configured LLM for a plan and answers `VoiceResolveResponse`.
+the one configured LLM for a plan and answers `VoiceResolveResponse`. When the
+model says the utterance asks for INFORMATION (`intent: "question"`), nothing
+runs on screen and the client sends it to `POST /voice/ask` (`ask.py`), which
+answers out loud through the assistant core.
 
 What this package does NOT do, on purpose:
 
@@ -19,16 +22,20 @@ What this package does NOT do, on purpose:
   the user asked for.
 * **It writes no business state.** No table is touched by a resolve (the shared
   rate-limit window aside, which is skipped in testing mode).
-* **It never answers without the model.** A missing key, a provider without
+* **A plan never comes without the model.** A missing key, a provider without
   credit, a timeout: `voice_llm_unavailable` (503), and the frontend says only
-  simple commands work. A made-up plan would be worse than none.
+  simple commands work. A made-up plan would be worse than none. (A spoken
+  QUESTION is different: `/voice/ask` answers it from the data by rules, as
+  the chat does, and says so.)
 
 Modules:
     schema.py   request validation (field limits from the contract)
     prompt.py   the system prompt and the compact line format of the screen
     plan.py     defensive parsing + validation of the model's answer
     service.py  the call: rate limit, LLM, error mapping, usage log
+    ask.py      a spoken question -> the assistant core (channel "voice")
 """
+from backend.voice.ask import ask
 from backend.voice.service import resolve
 
-__all__ = ["resolve"]
+__all__ = ["ask", "resolve"]

@@ -32,7 +32,7 @@ place that decides what the assistant knows and says, and every surface calls it
    result or the user's message. One corrective rewrite; whatever still does
    not match is listed to the user as unverified, never silently shipped.
 5. `channels` — the same answer shaped for the surface (markdown on web, short
-   plain text with absolute links on WhatsApp).
+   plain text with absolute links on WhatsApp, a few spoken sentences on voice).
 
 No key, a failing model or no time left -> `core.rules_answer`: the same data,
 written by rules from the backend locale catalog, opening with WHY it is not an
@@ -59,8 +59,10 @@ AI answer.
    WhatsApp: `whatsapp/conversation_store`) and pass the last turns as
    `history` ({"role": "user"|"assistant", "content": str}).
 
-Wired today: the web chat (`api/v1/chats.py`, channel "web") and the WhatsApp
-bot (`whatsapp/agent.py`, channel "whatsapp"). The public MCP server
+Wired today: the web chat (`api/v1/chats.py`, channel "web"), the WhatsApp
+bot (`whatsapp/agent.py`, channel "whatsapp") and voice mode's spoken answers
+(`voice/ask.py`, channel "voice": nothing persisted, the browser keeps the last
+turns and sends them as `history`). The public MCP server
 (`backend/mcp/`) keeps its own narrower read-only catalogue for API-key
 callers; it does not route through this core.
 """

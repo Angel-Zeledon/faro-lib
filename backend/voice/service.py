@@ -51,11 +51,15 @@ def _client(tenant_id: str):
     return local_llm.get_llm_client(tenant_id, timeout=LLM_TIMEOUT_S)
 
 
-def _rate_limit(tenant_id: str) -> None:
-    # The auth limiter (shared Postgres window, in-memory when the DB is
-    # unreachable, skipped under TESTING_MODE); 429 `too_many_attempts`.
+def rate_limit(tenant_id: str, bucket: str = "voice") -> None:
+    """RATE_LIMIT_MAX calls per RATE_LIMIT_WINDOW_S per organization, counted
+    in `bucket` (`voice` for /voice/resolve, `voice-ask` for /voice/ask).
+
+    The auth limiter (shared Postgres window, in-memory when the DB is
+    unreachable, skipped under TESTING_MODE); 429 `too_many_attempts`."""
     from backend.api.v1.auth import _check_rate
-    _check_rate(f"voice:{tenant_id}", max_attempts=RATE_LIMIT_MAX, window_secs=RATE_LIMIT_WINDOW_S)
+    _check_rate(f"{bucket}:{tenant_id}", max_attempts=RATE_LIMIT_MAX,
+                window_secs=RATE_LIMIT_WINDOW_S)
 
 
 def _call_model(tenant_id: str, req: VoiceResolveRequest):
@@ -99,7 +103,7 @@ def _call_model(tenant_id: str, req: VoiceResolveRequest):
 
 def resolve(tenant_id: str, user_id: str, req: VoiceResolveRequest) -> dict:
     """`VoiceResolveResponse` for one validated request."""
-    _rate_limit(tenant_id)
+    rate_limit(tenant_id)
     started = time.monotonic()
     resp = _call_model(tenant_id, req)
 

@@ -11,6 +11,9 @@ A channel contributes two things and nothing else:
 The core never branches on the channel name. Adding a surface (email digest,
 MCP `ask` tool, a future integration) is one class here plus one entry in
 `CHANNELS`; the data, the tools, the persona and the grounding guard are shared.
+
+Wired: "web" (the chat panel), "whatsapp" (the bot) and "voice" (voice mode's
+spoken answers, `POST /voice/ask`).
 """
 from __future__ import annotations
 
@@ -30,9 +33,20 @@ class Channel:
     max_chars: int | None = None
     # Where relative deep links (`/compras`) point. Empty: keep them relative.
     link_base: str = ""
+    # The model's output cap per call. Output length is most of a call's wall
+    # time; the shorter the surface, the smaller the cap.
+    max_output_tokens: int = 600
+    # The answer's language, for channels whose post-pass writes words of its
+    # own (voice says a screen's NAME instead of its path).
+    language: str = "es"
 
     def format(self, text: str) -> str:
         return (text or "").strip()
+
+    def with_note(self, text: str, note: str) -> str:
+        """`text` (already formatted) followed by a notice the core adds after
+        formatting: the grounding guard's "could not verify" line."""
+        return f"{text}\n\n{note}"
 
 
 class WebChannel(Channel):
@@ -93,14 +107,133 @@ class WhatsAppChannel(Channel):
         return text
 
 
+
+# ── Voice ─────────────────────────────────────────────────────────────────────
+
+# Same number as contract.ts MAX_SPOKEN_ANSWER_CHARS: about 40 seconds of speech.
+MAX_SPOKEN_ANSWER_CHARS = 600
+
+VOICE_STYLE = (
+    "Your answer will be SPOKEN aloud by a speech synthesiser, not read. Write 1 to 3 short "
+    "sentences of plain prose: the direct answer first, then at most one reason or next step. "
+    "No markdown, no lists, no bullets, no tables, no headings, no links, no URLs, no screen "
+    "paths, no emoji, no symbols a voice would read out. Round figures and say units and "
+    "currency in words where natural (for example 'unos 1 200 colones', 'about 40 units'). "
+    "Name at most 3 products. If the data does not answer the question, say so in one "
+    "sentence and suggest the screen by its NAME in the user's language (Purchasing Panel, "
+    "Orders, Inventory, Suppliers, Forecasts, My sales, Impact), never its path."
+)
+
+# Stops at a closing bracket or quote, so "(see https://x)" loses the URL, not the ")".
+_URL = re.compile(r"""(?:https?://|www\.)[^\s)\]>"']+""", re.I)
+# A bare app path: "/compras", "/pronosticos/ABC-1". Not "km/h" or "y/o" (a word
+# character before the slash).
+_APP_PATH = re.compile(r"(?<![\w/.:])/([a-z][a-z0-9-]*)(?:/[\w%.-]+)*/?", re.I)
+_MD_IMAGE_OR_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_FENCE = re.compile(r"^\s*```.*$", re.M)
+_TABLE_SEPARATOR = re.compile(r"\s*\|?[\s:|-]*-[\s:|-]*\|?\s*")
+_LINE_MARKER = re.compile(r"^\s*(?:#{1,6}\s*|>\s*|[-*+•·]\s+|\d{1,2}[.)]\s+)+")
+_EMPHASIS = (
+    re.compile(r"\*\*(.+?)\*\*"),
+    re.compile(r"(?<!\w)__(.+?)__(?!\w)"),
+    re.compile(r"\*(.+?)\*"),
+    re.compile(r"(?<!\w)_(.+?)_(?!\w)"),
+    re.compile(r"~~(.+?)~~"),
+    re.compile(r"`([^`]*)`"),
+)
+# Pictographs, dingbats, arrows, flags, keycaps and the joiners that glue them.
+_EMOJI = re.compile(
+    "[\U0001F000-\U0001FAFF☀-➿⬀-⯿"
+    "←-⇿⌀-⏿︎️‍⃣]+")
+_SENTENCE_END = ".!?…"
+
+
+def _sentence(line: str) -> str:
+    """One line read as one sentence: it gets a full stop if it has no ending."""
+    line = line.strip()
+    if line and line[-1] not in _SENTENCE_END + ":;,":
+        line += "."
+    return line
+
+
+class VoiceChannel(Channel):
+    """Text made to be heard: plain sentences, no markup, no URLs, screens by
+    name, at most `max_chars`.
+
+    `format` is deterministic and idempotent, so the voice endpoint runs it again
+    over whatever the core returned and gets the same text."""
+
+    def _screen_name(self, m: re.Match) -> str:
+        from backend.notifications.locale import render
+        slug = m.group(1).lower()
+        return render(self.language, f"screen_name_{slug}") if slug in APP_PATHS else ""
+
+    def _clean(self, text: str) -> str:
+        text = _MD_IMAGE_OR_LINK.sub(r"\1", text or "")
+        text = _URL.sub("", text)
+        text = _APP_PATH.sub(self._screen_name, text)
+        text = _FENCE.sub("", text)
+        sentences = []
+        for line in text.splitlines():
+            if "-" in line and _TABLE_SEPARATOR.fullmatch(line):
+                continue
+            s = line.strip()
+            if s.startswith("|") or s.endswith("|"):
+                s = ", ".join(c.strip() for c in s.strip("|").split("|") if c.strip())
+            s = _LINE_MARKER.sub("", s)
+            for pattern in _EMPHASIS:
+                s = pattern.sub(r"\1", s)
+            s = s.replace("*", "")
+            s = _EMOJI.sub("", s)
+            s = s.replace(" — ", ", ").replace(" – ", ", ")
+            s = re.sub(r"\(\s*\)", "", s)
+            s = " ".join(s.split())
+            s = re.sub(r"\s+([.,;:!?…)])", r"\1", s)
+            s = re.sub(r"([(¿¡])\s+", r"\1", s)
+            if s.strip(" .,;:"):
+                sentences.append(_sentence(s))
+        return " ".join(sentences)
+
+    @staticmethod
+    def _cap(text: str, limit: int) -> str:
+        """At most `limit` characters: cut after a whole sentence when one ends
+        in the last 60% of the window, otherwise at a word, ending in '…'."""
+        if limit <= 0:
+            return ""
+        if len(text) <= limit:
+            return text
+        ends = [i for i in range(limit) if text[i] in _SENTENCE_END and text[i + 1] == " "]
+        if ends and ends[-1] + 1 >= limit * 0.4:
+            return text[: ends[-1] + 1]
+        cut = text[: limit - 1]
+        space = cut.rfind(" ")
+        if space > 0:
+            cut = cut[:space]
+        return cut.rstrip(" ,;:") + "…"
+
+    def format(self, text: str) -> str:
+        return self._cap(self._clean(text), self.max_chars or MAX_SPOKEN_ANSWER_CHARS)
+
+    def with_note(self, text: str, note: str) -> str:
+        """The note is never the part that gets cut: it says a figure could not
+        be verified, so the answer makes room for it."""
+        limit = self.max_chars or MAX_SPOKEN_ANSWER_CHARS
+        note = self._cap(self._clean(note), limit)
+        body = self._cap(text, max(0, limit - len(note) - 1))
+        return f"{body} {note}".strip()
+
+
 def _frontend_url() -> str:
     # Environment-only by design (CLAUDE.md, Configuration): read off settings.
     from backend.config import settings
     return (getattr(settings, "frontend_url", "") or "").strip()
 
 
-def get_channel(name: str) -> Channel:
+def get_channel(name: str, language: str = "es") -> Channel:
     name = (name or "web").lower()
+    if name == "voice":
+        return VoiceChannel(name="voice", style=VOICE_STYLE, max_chars=MAX_SPOKEN_ANSWER_CHARS,
+                            max_output_tokens=300, language=language)
     if name == "whatsapp":
         return WhatsAppChannel(
             name="whatsapp",
@@ -111,6 +244,8 @@ def get_channel(name: str) -> Channel:
             # Twilio refuses a WhatsApp body over 1,600 characters.
             max_chars=1200,
             link_base=_frontend_url(),
+            max_output_tokens=300,
+            language=language,
         )
     return WebChannel(
         name="web",
@@ -118,7 +253,8 @@ def get_channel(name: str) -> Channel:
                "subset: **bold**, bullet lists and ### headings (no tables). Keep it short: a "
                "direct answer first, then at most 6 bullets. Link screens as markdown, e.g. "
                "[Compras](/compras)."),
+        language=language,
     )
 
 
-CHANNELS = ("web", "whatsapp")
+CHANNELS = ("web", "whatsapp", "voice")

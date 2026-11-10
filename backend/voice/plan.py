@@ -19,6 +19,10 @@ the quantity box would still press Save.
 When the model said it did not understand, its steps are discarded: a plan the
 model itself doubts is not run. When no step survives, `understood` is false and
 the model's sentence (a question, or why) is still passed on.
+
+`intent` is "question" only when the model said exactly that (the user asked
+for information; the client sends it to `/voice/ask`), and then nothing else
+the model said survives. Anything else is "action".
 """
 from __future__ import annotations
 
@@ -118,15 +122,27 @@ def _step(raw: Any, elements: dict, screens: set[str]) -> dict | None:
     return {"op": "select", "ref": ref, "option": option}
 
 
+def _plan(steps: list, reply: str | None, understood: bool) -> dict:
+    return {"steps": steps, "reply": reply, "understood": understood, "intent": "action"}
+
+
 def validate_plan(answer: dict | None, req: VoiceResolveRequest) -> dict:
     """`VoiceResolveResponse` built only from what survives the rules above."""
     if not isinstance(answer, dict):
-        return {"steps": [], "reply": None, "understood": False}
+        return _plan([], None, False)
+
+    # A question is answered by POST /voice/ask, out loud; nothing runs on
+    # screen. Steps and a reply that came with it are dropped: the client would
+    # otherwise act on a request for information, or say a second answer.
+    if answer.get("intent") == "question":
+        if answer.get("steps"):
+            log.info("[voice] model marked a question and still proposed steps; dropped them")
+        return {"steps": [], "reply": None, "understood": True, "intent": "question"}
 
     reply = _reply(answer.get("reply"))
     raw_steps = answer.get("steps")
     if answer.get("understood") is False or not isinstance(raw_steps, list):
-        return {"steps": [], "reply": reply, "understood": False}
+        return _plan([], reply, False)
 
     elements = {e.r: e for e in req.elements}
     screens = {s.p for s in req.screens}
@@ -142,5 +158,5 @@ def validate_plan(answer: dict | None, req: VoiceResolveRequest) -> dict:
         log.info("[voice] model proposed %d steps; kept the first %d", len(raw_steps), MAX_STEPS)
 
     if not steps:
-        return {"steps": [], "reply": reply, "understood": False}
-    return {"steps": steps, "reply": reply, "understood": True}
+        return _plan([], reply, False)
+    return _plan(steps, reply, True)

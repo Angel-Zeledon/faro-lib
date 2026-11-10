@@ -72,6 +72,10 @@ class AssistantReply:
     # {"provider", "code", "params"} when the company's own provider failed.
     # Never a message from the provider (it could echo a key) — codes only.
     provider_error: dict | None = None
+    # Summed over every model call of the turn, as the provider reported them
+    # (None when no call reported usage) — for the caller's usage log.
+    tokens_in: int | None = None
+    tokens_out: int | None = None
 
 
 def _resolve_language(data: AccountData, language: str | None) -> str:
@@ -251,8 +255,8 @@ def answer(
     deadline = started + budget_s
     user = CurrentUser(user_id=user_id, tenant_id=tenant_id, role=role)
     data = AccountData(user)
-    chan = get_channel(channel)
     lang = _resolve_language(data, language)
+    chan = get_channel(channel, language=lang)
     ctx = build_account_context(data, message, language=lang, channel=chan.name)
 
     def _rules(reason: str, provider_error: dict | None = None) -> AssistantReply:
@@ -269,11 +273,19 @@ def answer(
     system = _system_prompt(ctx, data, chan)
     messages = _history_messages(history) + [{"role": "user", "content": message}]
     # Output length is most of a call's wall time; the persona asks for short
-    # answers and these keep a verbose model inside the budget.
-    max_tokens = 300 if chan.name == "whatsapp" else 600
+    # answers and the channel's cap keeps a verbose model inside the budget.
+    max_tokens = chan.max_output_tokens
     evidence: list[str] = [ctx.text, message]
     tools_used: list[str] = []
     specs = assistant_tools.openai_specs()
+    usage: dict[str, int | None] = {"in": None, "out": None}
+
+    def _count(resp) -> None:
+        u = getattr(resp, "usage", None)
+        for key, attr in (("in", "input_tokens"), ("out", "output_tokens")):
+            n = getattr(u, attr, None)
+            if isinstance(n, int):
+                usage[key] = (usage[key] or 0) + n
 
     try:
         text = ""
@@ -283,6 +295,7 @@ def answer(
             offer = round_no < MAX_TOOL_ROUNDS and (deadline - time.monotonic()) > TOOL_ROUND_MIN_S
             resp = _call(deadline, system=system, messages=messages, tenant_id=tenant_id,
                          max_tokens=max_tokens, tools=specs if offer else None)
+            _count(resp)
             calls = list(getattr(resp, "tool_calls", None) or [])
             if not calls or not offer:
                 text = _text_of(resp)
@@ -327,6 +340,7 @@ def answer(
                         "using only figures that appear there; where a figure is missing, say it "
                         "is not available. Reply with the rewritten answer only.")},
                 ])
+                _count(retry)
                 fixed = _text_of(retry).strip()
                 if fixed:
                     still = grounding.unverified_numbers(fixed, *evidence)
@@ -337,7 +351,8 @@ def answer(
 
         formatted = chan.format(text)
         if unverified:
-            formatted += "\n\n" + render(lang, "assistant_unverified", numbers=", ".join(unverified))
+            formatted = chan.with_note(
+                formatted, render(lang, "assistant_unverified", numbers=", ".join(unverified)))
         log.info("[assistant] tenant=%s channel=%s tools=%s sections=%s unverified=%d %.1fs",
                  tenant_id, chan.name, tools_used, ctx.sections, len(unverified),
                  time.monotonic() - started)
@@ -345,6 +360,7 @@ def answer(
             text=formatted, source="assistant", language=lang, channel=chan.name,
             grounded=not unverified, unverified=unverified, tools_used=tools_used,
             context_sections=ctx.sections, first_name=ctx.first_name,
+            tokens_in=usage["in"], tokens_out=usage["out"],
         )
     except LLMNotConfigured:
         return _rules("not_configured")
