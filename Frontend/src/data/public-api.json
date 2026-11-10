@@ -11504,6 +11504,13 @@
          "nullable": true
         },
         {
+         "name": "service_level",
+         "required": false,
+         "type": "number",
+         "exclusive_minimum": 0.0,
+         "nullable": true
+        },
+        {
          "name": "sale_price",
          "required": false,
          "type": "number",
@@ -11680,6 +11687,13 @@
          "name": "notes",
          "required": false,
          "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "service_level",
+         "required": false,
+         "type": "number",
+         "exclusive_minimum": 0.0,
          "nullable": true
         },
         {
