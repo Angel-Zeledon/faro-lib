@@ -117,15 +117,19 @@ export const SCREENS: Screen[] = [
   { href: '/instalacion',           labelKey: 'nav.installation',    Icon: ServerCog,    parent: SETTINGS_HREF, adminOnly: true, visibleWhen: f => f.isInstanceOperator !== false },
   // The other half of the bell, which only carries what needs a decision.
   // Reached from the bell's "see all" link and from Configuración.
-  { href: '/actividad',             labelKey: 'nav.activity',        Icon: ScrollText,   parent: SETTINGS_HREF, visibleWhen: f => has(f.teammates) },
+  // Always drawn (owner, 2026-11-10): it used to hide for a company of one, so
+  // a single buyer lost the record of what happened in their own account.
+  { href: '/actividad',             labelKey: 'nav.activity',        Icon: ScrollText,   parent: SETTINGS_HREF },
 
   // ── No parent: reached from the top bar's messages icon (and "Más") ────────
-  { href: '/mensajes',              labelKey: 'nav.messages',        Icon: MessageSquare, visibleWhen: f => has(f.teammates) },
+  // Always drawn (owner, 2026-11-10), like /actividad above.
+  { href: '/mensajes',              labelKey: 'nav.messages',        Icon: MessageSquare },
 ]
 
-/** The sidebar's daily screens, in order. Configuración is pinned separately
- *  at the foot of the rail (SETTINGS_ITEM). */
-const PRIMARY = ['/compras', '/pedidos', '/inventario', '/proveedores', '/pronosticos', '/asistente']
+/** The sidebar's daily screens, in order (owner, 2026-11-10: the assistant
+ *  second, Pronósticos under it). Configuración is pinned separately at the
+ *  foot of the rail (SETTINGS_ITEM). */
+const PRIMARY = ['/compras', '/asistente', '/pronosticos', '/pedidos', '/inventario', '/proveedores']
 
 /** Standalone tools that belong to no single flow (a what-if, an upload, the
  *  inbox, the activity log). The desktop sidebar lists them under the daily
