@@ -52,14 +52,30 @@ let the caller translate, or take `t` as an argument — the pattern
 `t()` echoes an unmapped key back, so a missing entry puts `inventory.source_file`
 on screen. Always fall back to something meaningful, the way `enumLabels.ts` does.
 
+## Placeholders: pass them through `t()`
+
+`t('key', { from, to })` replaces every `{name}`, everywhere in the string.
+`t('key').replace('{from}', v)` replaces only the FIRST one — a sentence that
+names `{from}` twice (or a translator who repeats it in pt) keeps the second
+raw. Pass params to `t()`; never chain `.replace('{x}', …)` in new code. Every
+language must carry the same set of placeholders as `es`.
+
 ## Verify before committing
 
-Both scripts live in `.claude/skills/stockai-i18n/scripts/`. Run both:
+The scripts live in `.claude/skills/stockai-i18n/scripts/`. Run all three:
 
 ```bash
-python .claude/skills/stockai-i18n/scripts/check_parity.py    # es/en counts, gaps, duplicates
-python .claude/skills/stockai-i18n/scripts/check_missing.py   # keys the UI asks for that the catalogue lacks
+python .claude/skills/stockai-i18n/scripts/check_parity.py        # es/en/pt counts, gaps, duplicates
+python .claude/skills/stockai-i18n/scripts/check_missing.py       # keys the UI asks for that the catalogue lacks
+python .claude/skills/stockai-i18n/scripts/check_placeholders.py  # {x} a call site would render raw, in any language
 ```
+
+`check_placeholders.py` compares each `t('literal.key', …)` call's params (the
+object, a local `const p = {…}` it names, or chained `.replace`s) with the
+placeholders of that key in every language. It fails on a missing param, on
+`.replace('{x}')` against a key that names `{x}` twice, and on placeholder sets
+that differ between languages; calls it cannot follow are listed as
+"unchecked" for a look by hand.
 
 Parity must be exact and duplicates zero — a duplicate key in a JS object
 literal is legal and silently last-wins, which is how a catalogue drifts.

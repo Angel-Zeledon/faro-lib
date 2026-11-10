@@ -552,7 +552,7 @@ export const authResendVerification = (email: string) =>
   request<{ message: string }>('POST', '/auth/resend-verification', { email })
 
 export const authForgotPassword = (email: string) =>
-  request<{ message: string }>('POST', '/auth/forgot-password', { email })
+  request<{ message: string; expires_in_minutes: number }>('POST', '/auth/forgot-password', { email })
 
 export const authForgotPasswordVerify = (email: string, code: string) =>
   request<{ reset_token: string }>('POST', '/auth/forgot-password/verify', { email, code })
