@@ -70,6 +70,7 @@ import HoyMobile from './HoyMobile'
 import { MoreAnalysis, StaleLine, analysisSections, useTabFold } from './folds'
 import { StaleSignalChip } from '@/components/ui/StaleDataBanner'
 import { fmtNum } from '@/lib/numberLocale'
+import { readDecimal } from '@/lib/numberInput'
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 // Money formatting lives in lib/currency.ts — one source of truth for the whole
@@ -559,8 +560,10 @@ function ActionCard({ item, onApprove, onReject, onUndo, onChangeQty, suppliers,
         name="order_qty" aria-label={t('hoy.label_order_qty')}
         onChange={e => setQtyInput(e.target.value)}
         onBlur={() => {
-         const n = parseInt(qtyInput)
-         if (!isNaN(n) && n > 0) { onChangeQty(n); setEditing(false) }
+         // A fraction is a real quantity (a product sold by the kilo); parseInt
+         // turned a typed 12.5 into 12 without a word (math audit O11).
+         const n = readDecimal(qtyInput)
+         if (n != null && n > 0) { onChangeQty(n); setEditing(false) }
          else { setQtyInput(String(item.qty)); setEditing(false) }
         }}
         onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}

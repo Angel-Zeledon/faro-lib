@@ -46,7 +46,8 @@ import { useToast } from '@/contexts/ToastContext'
 import Tooltip from '@/components/ui/Tooltip'
 import { formatMoney, formatMoneyCompact } from '@/lib/currency'
 import { csvCell, csvNumber, buildCsv, downloadCsv } from '@/lib/csvWriter'
-import { coverageUnitShort, formatCoverage } from '@/lib/period'
+import { coverageUnitLabel, coverageUnitShort, formatCoverage } from '@/lib/period'
+import { readDecimal, readNumber } from '@/lib/numberInput'
 import {
   DEFAULT_LEAD_TIME_DAYS, DEFAULT_MOQ, DEFAULT_SERVICE_LEVEL,
   isAssumed, sourceLabelKey, type ValueSource,
@@ -112,13 +113,26 @@ function excludedReasonText(
  return text === key ? e.detail : text
 }
 
+// The money projection's horizon as "{n} {unit}": `horizon_periods` steps of
+// the run's period. It used to print the step count as days, so a 12-step weekly
+// run read "your next 12 days" (math audit O11). A response from before the
+// field existed carried steps in `horizon_days`, read the same way as before.
+function moneyHorizonN(fm: ForecastMoneyResponse): number {
+ return fm.horizon_periods ?? fm.horizon_days
+}
+function moneyHorizonUnit(fm: ForecastMoneyResponse, t: (k: string, p?: Record<string, unknown>) => string): string {
+ return coverageUnitLabel(fm.horizon_periods != null ? fm.coverage_unit : 'day', moneyHorizonN(fm), t)
+}
+
 // `undefined` for a box the user left empty, so the field is omitted from the
 // request body and the stored value survives. Any number the user actually
 // typed goes through, including one the backend will reject — a rejected save
 // tells them something; a silent 15 does not.
+// `readNumber`, not parseInt: parseInt sent a typed 12.5 as 12 (math audit O11).
+// A fraction now goes through as typed and the server refuses it as "must be a
+// whole number" — the same rule as above, a rejected save over a silent edit.
 function leadTimeOrUnset(raw: string): number | undefined {
- const n = parseInt(raw, 10)
- return raw.trim() === '' || Number.isNaN(n) ? undefined : n
+ return readNumber(raw) ?? undefined
 }
 
 /** The lead time to send from a bulk-edit row: only when the user changed the
@@ -1802,8 +1816,8 @@ function ProviderGroup({ name, items, onEdit, editedQty, editingQtySku, setEdite
  defaultValue={effectiveQty(item)}
  onClick={e => e.stopPropagation()}
  onBlur={e => {
- const n = parseInt(e.target.value, 10)
- setEditedQty(prev => (!isNaN(n) && n > 0 ? { ...prev, [item.sku]: n } : prev))
+ const n = readDecimal(e.target.value)
+ setEditedQty(prev => (n != null && n > 0 ? { ...prev, [item.sku]: n } : prev))
  setEditingQtySku(null)
  }}
  onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
@@ -1817,7 +1831,7 @@ function ProviderGroup({ name, items, onEdit, editedQty, editingQtySku, setEdite
  color: editedQty[item.sku] != null ? C.indigo : C.text,
  borderBottom: `2px dashed ${editedQty[item.sku] != null ? 'var(--accent)' : 'var(--dim)'}`, lineHeight: 1 }}
  >
- {fmt(effectiveQty(item), 0)}
+ {fmt(effectiveQty(item), 2)}
  </button>
  )
  ) : item.recommended_qty === 0
@@ -4258,7 +4272,7 @@ export default function InventoryPage() {
   ) : (
    <>
     <p style={{ margin: '0 0 12px', fontSize: 13, color: C.dim, lineHeight: 1.5 }}>
-     {t('inventory.money_intro', { days: forecastMoney.horizon_days, start: forecastMoney.horizon_start ?? '—', end: forecastMoney.horizon_end ?? '—' })}
+     {t('inventory.money_intro', { n: moneyHorizonN(forecastMoney), unit: moneyHorizonUnit(forecastMoney, t), start: forecastMoney.horizon_start ?? '—', end: forecastMoney.horizon_end ?? '—' })}
     </p>
     <div style={{ padding: '10px 12px', borderRadius: 10, fontSize: 13, lineHeight: 1.45, background: 'color-mix(in srgb, var(--dim) 10%, transparent)', color: C.dim, marginBottom: 12 }}>{t('inventory.money_price_caveat')}</div>
     <div style={{ marginBottom: 12 }}>
@@ -4325,7 +4339,8 @@ export default function InventoryPage() {
    <>
     <p style={{ margin: '0 0 12px', fontSize: 12, color: C.dim, maxWidth: 620 }}>
      {t('inventory.money_intro', {
-      days: forecastMoney.horizon_days,
+      n: moneyHorizonN(forecastMoney),
+      unit: moneyHorizonUnit(forecastMoney, t),
       start: forecastMoney.horizon_start ?? '—',
       end: forecastMoney.horizon_end ?? '—',
      })}
@@ -4952,8 +4967,8 @@ export default function InventoryPage() {
  name={`order-qty-${item.sku}`} aria-label={t('inventory.edit_qty_title')}
  defaultValue={effectiveQty(item)}
  onBlur={e => {
- const n = parseInt(e.target.value, 10)
- setEditedQty(prev => (!isNaN(n) && n > 0 ? { ...prev, [item.sku]: n } : prev))
+ const n = readDecimal(e.target.value)
+ setEditedQty(prev => (n != null && n > 0 ? { ...prev, [item.sku]: n } : prev))
  setEditingQtySku(null)
  }}
  onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
@@ -4967,7 +4982,7 @@ export default function InventoryPage() {
  color: editedQty[item.sku] != null ? C.indigo : C.text,
  borderBottom: `2px dashed ${editedQty[item.sku] != null ? 'var(--accent)' : 'var(--dim)'}`, lineHeight: 1 }}
  >
- {fmt(effectiveQty(item), 0)}
+ {fmt(effectiveQty(item), 2)}
  </button>
  )
  ) : item.recommended_qty === 0

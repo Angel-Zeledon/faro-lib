@@ -28,6 +28,7 @@ import { useErrorDetail } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
+import { readNumber } from '@/lib/numberInput'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)',
             red: '#C0504D', amber: '#B7791F', green: '#2F855A' }
@@ -124,7 +125,7 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
     const body: FileDropInput = {
       name: form.name.trim(), kind: form.kind,
       config: sftp
-        ? { host: form.host.trim(), port: parseInt(form.port) || 22, username: form.username.trim(), path: form.path.trim() || '.' }
+        ? { host: form.host.trim(), port: readNumber(form.port) ?? 22, username: form.username.trim(), path: form.path.trim() || '.' }
         : link
           ? { url: form.url.trim(), ...(form.file_name.trim() ? { file_name: form.file_name.trim() } : {}) }
           : { bucket: form.bucket.trim(), endpoint: form.endpoint.trim(), region: form.region.trim(), prefix: form.prefix.trim() },
@@ -135,7 +136,8 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
           : { access_key: form.access_key.trim(), secret_key: form.secret_key },
       // A link IS one file, whatever its name: it is never filtered out by a pattern.
       file_pattern: link ? '*' : (form.pattern.trim() || (form.feeds === 'stock' ? '*' : '*.csv')),
-      interval_minutes: parseInt(form.interval) || (link ? 60 : 15),
+      // As typed (parseInt read 12.5 as 12): the server refuses a fraction.
+      interval_minutes: readNumber(form.interval) ?? (link ? 60 : 15),
       target_kind: form.feeds,
       file_mode: form.file_mode as 'snapshot' | 'partial',
       ...(form.feeds === 'stock'

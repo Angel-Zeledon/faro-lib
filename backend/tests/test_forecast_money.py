@@ -207,6 +207,40 @@ class TestHorizon:
         assert data["horizon_start"] == "2023-04-01"
         assert data["horizon_end"] == "2023-04-14"
 
+    def _set_grain(self, tenant_id: str, session_id: str, grain: str):
+        from backend.db.connection import execute, query_one
+        execute("UPDATE sessions SET granularity = %s WHERE id = %s AND tenant_id = %s",
+                (grain, session_id, tenant_id))
+        assert query_one("SELECT granularity FROM sessions WHERE id = %s",
+                         (session_id,))["granularity"] == grain
+
+    def test_a_weekly_run_states_its_horizon_in_weeks(
+        self, client, auth_headers, test_tenant, completed_session,
+    ):
+        """Math audit O11: the horizon is a count of forecast STEPS, and a step
+        of a weekly run is a week. It was reported as `horizon_days`, so a
+        14-step weekly run read "your next 14 days" — 98 days of sales
+        projected under a two-week label."""
+        tid, sid = test_tenant["id"], completed_session["id"]
+        self._set_grain(tid, sid, "weekly")
+        data = _get(client, auth_headers, sid)
+        assert data["horizon_periods"] == 14
+        assert data["period"] == "weekly"
+        assert data["coverage_unit"] == "week"
+        # Kept for older API clients, and now what its name says: calendar days.
+        assert data["horizon_days"] == 14 * 7
+
+    def test_a_daily_run_states_the_same_number_both_ways(
+        self, client, auth_headers, test_tenant, completed_session,
+    ):
+        tid, sid = test_tenant["id"], completed_session["id"]
+        self._set_grain(tid, sid, "daily")
+        data = _get(client, auth_headers, sid)
+        assert data["horizon_periods"] == 14
+        assert data["period"] == "daily"
+        assert data["coverage_unit"] == "day"
+        assert data["horizon_days"] == 14
+
 
 class TestAccessControl:
     def test_viewer_can_read_it(self, client, viewer_headers, completed_session):

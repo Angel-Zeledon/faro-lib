@@ -23,7 +23,7 @@ from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
-from backend.formatting import DEFAULT_CURRENCY
+from backend.formatting import DEFAULT_CURRENCY, format_qty
 from backend.inventory.value_completeness import floor_prefix
 from backend.notifications.locale import render, render_es, render_month
 from backend.service_config.resolver import effective
@@ -990,7 +990,7 @@ def send_po_to_supplier_email(
             f'<tr style="border-bottom:1px solid #1e2030;">'
             f'<td style="padding:8px 10px;font-family:monospace;font-size:12px;">{sku}</td>'
             f'<td style="padding:8px 10px;font-size:12px;color:{_DIM};">{name}</td>'
-            f'<td style="padding:8px 10px;font-size:12px;font-weight:600;">{qty:,.0f}</td>'
+            f'<td style="padding:8px 10px;font-size:12px;font-weight:600;">{format_qty(qty)}</td>'
             f'</tr>'
         )
 

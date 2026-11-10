@@ -27,6 +27,7 @@ import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { BottomSheet, MobileList, MobileCard } from '@/components/mobile'
 import StickyActionBar from '@/components/mobile/StickyActionBar'
 import { getUser } from '@/lib/auth'
+import { readNumber } from '@/lib/numberInput'
 import {
   Truck, Plus, Edit2, Trash2, Save, Info, ChevronDown, ChevronRight, BarChart3, Tag,
   Mail, Phone, MessageCircle, Search, X, RotateCcw,
@@ -795,16 +796,19 @@ function SuppliersPageInner() {
       whatsapp:       form.whatsapp.trim() || null,
       // Omitted when the field is empty: sending a number is what makes the
       // backend stamp it as the supplier's own declaration (11.32).
+      // The three day counts go as TYPED: parseInt sent 12.5 as 12 (math audit
+      // O11). The server takes whole days only and refuses a fraction with a
+      // translated "must be a whole number", instead of saving another value.
       lead_time_days: form.lead_time_days.trim() === ''
-        ? null : (parseInt(form.lead_time_days) || DEFAULT_LEAD_TIME_DAYS),
+        ? null : (readNumber(form.lead_time_days) ?? DEFAULT_LEAD_TIME_DAYS),
       // `|| 3` turned a typed 0 — a supplier who always delivers on the day —
       // into 3 days of spread, and the safety stock grew by z * demand * 3 for
       // a variability the buyer had just said does not exist (math audit
       // 2026-10-01). Only a blank or unreadable box falls back.
-      lead_time_std:  Number.isNaN(parseInt(form.lead_time_std)) ? 3 : parseInt(form.lead_time_std),
+      lead_time_std:  readNumber(form.lead_time_std) ?? 3,
       // 0 means "no declared cadence" and reproduces the old arithmetic
       // exactly, so an empty box must send 0 rather than nothing.
-      review_period_days: parseInt(form.review_period_days) || 0,
+      review_period_days: readNumber(form.review_period_days) ?? 0,
       payment_terms:  form.payment_terms || null,
       // An empty box clears the code (the server stores it as none).
       erp_code:       form.erp_code.trim(),

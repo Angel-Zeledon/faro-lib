@@ -208,8 +208,11 @@ def generate_morning_narrative(briefing: dict, profile: str = 'distributor',
         # inventory valued in euros, ten pixels under a KPI reading colones.
         "total_inventory_value": money(kpis.get('total_inventory_value', 0) or 0,
                                        currency=currency),
-        "capital_trapped_in_overstock": money(kpis.get('capital_in_overstock', 0) or 0,
-                                              currency=currency),
+        # The WHOLE stock value of the SOBRESTOCK products, not the part above
+        # their overstock line — named for what it is, so the model does not
+        # call all of it "trapped" money a pause would free (math audit O11).
+        "stock_value_of_overstocked_products": money(kpis.get('capital_in_overstock', 0) or 0,
+                                                     currency=currency),
         "product_names_at_immediate_risk": risk_names,
         "products_urgent_order": [w.get('display_name') or w.get('sku') for w in warnings[:3]],
         "demand_rising": demand_up,
@@ -318,7 +321,7 @@ def generate_inventory_insight(items: list[dict], profile: str = 'distributor',
         "products_a_at_critical_risk": critical_a_items,
         # Formatted here for the same reason as the morning briefing's two
         # money fields — see the comment there.
-        "overstock_value": money(overstock_value, currency=currency),
+        "stock_value_of_overstocked_products": money(overstock_value, currency=currency),
         "skus_without_stock_data": signals.get('SIN_DATOS', 0),
     }
 
@@ -414,11 +417,11 @@ def _extract_key_points(data: dict, currency: dict | None = None) -> list[dict]:
             "code": "immediate_stockout_risk", "params": {"n": n},
             "text": f"{n} product(s) at immediate risk of running out",
         })
-    if _has_money(data.get('capital_trapped_in_overstock', 0)):
-        amount = _as_money(data['capital_trapped_in_overstock'], currency)
+    if _has_money(data.get('stock_value_of_overstocked_products', 0)):
+        amount = _as_money(data['stock_value_of_overstocked_products'], currency)
         points.append({
             "code": "capital_in_overstock", "params": {"amount": amount},
-            "text": f"{amount} tied up in overstock",
+            "text": f"{amount} in overstocked products",
         })
     if data.get('demand_change_alerts', 0) > 0:
         n = data['demand_change_alerts']
@@ -442,7 +445,7 @@ def _build_fallback_narrative(data: dict, currency: dict | None = None) -> str:
     # `_has_money` answers "is there anything to report" for both, because a
     # `> 0` on the formatted version raises TypeError — which is exactly what
     # this line did the first time the formatting moved upstream.
-    capital = data.get('capital_trapped_in_overstock', 0)
+    capital = data.get('stock_value_of_overstocked_products', 0)
 
     parts = [f"Of {total} products monitored, "]
     if ya > 0:
@@ -451,7 +454,8 @@ def _build_fallback_narrative(data: dict, currency: dict | None = None) -> str:
     if soon > 0:
         parts.append(f"{soon} need an order this week. ")
     if _has_money(capital):
-        parts.append(f"There is {_as_money(capital, currency)} tied up in overstock that can be freed. ")
+        parts.append(f"{_as_money(capital, currency)} of stock sits in overstocked products; "
+                     f"consider pausing their next orders. ")
 
     demand_up = data.get('demand_rising', [])
     if demand_up:
@@ -470,4 +474,5 @@ def _build_inventory_fallback(data: dict, currency: dict | None = None) -> str:
     over = signals.get('SOBRESTOCK', 0)
     return (f"Of {total} SKUs: {ya} at immediate risk, {soon} need an order this week, "
             f"{ok} are well covered and {over} are overstocked. "
-            f"Overstock value: {_as_money(data.get('overstock_value', 0), currency)}.")
+            f"Stock value of the overstocked products: "
+            f"{_as_money(data.get('stock_value_of_overstocked_products', 0), currency)}.")

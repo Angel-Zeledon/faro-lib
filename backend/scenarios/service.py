@@ -679,6 +679,12 @@ def run_scenario(
         "scenario":     scenario_summary,
         "delta":        _deltas(base_summary, scenario_summary),
         "changes":      changes,
+        # The grain this comparison was read at, and the unit its per-period
+        # figures are in: `base_daily_demand` / `*_coverage_days` in
+        # `changes` are per WEEK on a weekly run (legacy names), and the
+        # screen labelled them "Demanda diaria" whatever the grain (O11).
+        "period":        period,
+        "coverage_unit": inv_svc._coverage_unit(period),
         # Per period, normal vs scenario demand of the products that changed.
         "series":       series,
         # Products the rules reached whose stock is not loaded: their forecast

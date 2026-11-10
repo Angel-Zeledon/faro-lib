@@ -14,6 +14,7 @@ import {
   createScenario, deleteScenario, getInventoryStatus, listScenarios, previewScenario, runScenario,
 } from '@/lib/api'
 import { formatMoney } from '@/lib/currency'
+import { coverageUnitLabel } from '@/lib/period'
 import type {
   Scenario, ScenarioChangeRow, ScenarioRule, ScenarioRuleType, ScenarioRunResult, InventorySignal,
   InventoryStatusItem,
@@ -77,7 +78,9 @@ const fmtNum = (n: number) =>
 // "$1986" for an amount the inventory screen showed as ₡1 986 — the same
 // number, off by an exchange rate, in the panel meant to justify a purchase.
 const fmtMoney = (n: number) => formatMoney(n)
-/** Daily demand to one decimal — a buyer cannot act on the fourth. */
+/** Per-period demand to one decimal — a buyer cannot act on the fourth. The
+ *  row's `*_daily_demand` is per PERIOD of the run (a week on a weekly run);
+ *  label it with `demandLabel`, never as daily. */
 const fmtDemand = (n: number | null | undefined) =>
   n == null ? '—' : new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(n)
 const fmtDelta = (n: number, money = false) => {
@@ -340,7 +343,13 @@ function CompareTable({ result }: { result: ScenarioRunResult }) {
   )
 }
 
-function ChangesTable({ rows }: { rows: ScenarioChangeRow[] }) {
+/** "Demanda por semana" — the column's unit is the run's period, which the
+ *  result states (`coverage_unit`); a result from before it did reads as days. */
+function demandLabel(result: ScenarioRunResult, t: (k: string, p?: Record<string, unknown>) => string): string {
+  return t('scenarios.col_demand', { unit: coverageUnitLabel(result.coverage_unit, 1, t) })
+}
+
+function ChangesTable({ rows, demandHeader }: { rows: ScenarioChangeRow[]; demandHeader: string }) {
   const { t } = useLanguage()
   // 12.5px body type is this table's own: six columns of "before to after"
   // pairs need the half pixel back to stay on one line.
@@ -353,7 +362,7 @@ function ChangesTable({ rows }: { rows: ScenarioChangeRow[] }) {
             <Th divider={false}>{t('scenarios.col_signal')}</Th>
             <Th align="right" divider={false}>{t('scenarios.col_qty')}</Th>
             <Th align="right" divider={false}>{t('scenarios.col_delta')}</Th>
-            <Th align="right" divider={false}>{t('scenarios.col_demand')}</Th>
+            <Th align="right" divider={false}>{demandHeader}</Th>
             <Th align="right" divider={false}>{t('scenarios.col_lead_time')}</Th>
           </tr>
         </thead>
@@ -635,7 +644,7 @@ function ResultPanel({ result, busy }: { result: ScenarioRunResult; busy: boolea
             {t('scenarios.changes_empty')}
           </p>
         ) : (
-          <ChangesTable rows={result.changes} />
+          <ChangesTable rows={result.changes} demandHeader={demandLabel(result, t)} />
         )}
       </Card>
     </>
@@ -1496,7 +1505,7 @@ function ScenariosMobile({
             ))}
             {detailLine(t('scenarios.col_qty'), `${fmtNum(change.base_qty)} → ${fmtNum(change.scenario_qty)}`)}
             {detailLine(t('scenarios.col_delta'), fmtDelta(change.delta_qty), deltaColor(change.delta_qty))}
-            {detailLine(t('scenarios.col_demand'), `${fmtDemand(change.base_daily_demand)} → ${fmtDemand(change.scenario_daily_demand)}`)}
+            {detailLine(result ? demandLabel(result, t) : t('scenarios.col_demand', { unit: coverageUnitLabel(undefined, 1, t) }), `${fmtDemand(change.base_daily_demand)} → ${fmtDemand(change.scenario_daily_demand)}`)}
             {detailLine(t('scenarios.col_lead_time'), `${change.base_lead_time_days ?? '—'} → ${change.scenario_lead_time_days ?? '—'}`)}
           </div>
         )}

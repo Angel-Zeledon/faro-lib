@@ -31,7 +31,7 @@ from backend.assistant import grounding
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "sku-advice-v1"
+PROMPT_VERSION = "sku-advice-v2"
 MAX_EXPLANATION_CHARS = 1200
 
 LINES_EN: dict[str, str] = {
@@ -140,12 +140,23 @@ def rule_lines(item: dict, money) -> list[dict]:
     return lines
 
 
-def _facts(item: dict) -> dict:
-    keep = ("sku", "display_name", "signal", "current_stock", "daily_demand", "coverage_days",
+def _facts(item: dict, coverage_unit: str = "day") -> dict:
+    """What the model may quote. The row's `daily_demand` and `coverage_days`
+    are PER PERIOD on a weekly or monthly plan (the row keeps its legacy names),
+    so they are handed over under their real unit — `demand_per_week`,
+    `coverage_weeks` — or the model read a week of demand as a day's and told
+    the buyer it sold 70 a day (math audit O11). The nested `calculation`
+    carries its own truly per-day `daily_demand` and is left as it is."""
+    unit = coverage_unit if coverage_unit in ("day", "week", "month") else "day"
+    keep = ("sku", "display_name", "signal", "current_stock",
             "lead_time_days", "lead_time_source", "reorder_point", "recommended_qty",
             "incoming_qty", "supplier", "unit_cost", "inventory_value", "moq",
             "service_level", "abc", "xyz", "forecast_source")
     facts = {k: item.get(k) for k in keep if item.get(k) is not None}
+    if item.get("daily_demand") is not None:
+        facts[f"demand_per_{unit}"] = item["daily_demand"]
+    if item.get("coverage_days") is not None:
+        facts[f"coverage_{unit}s"] = item["coverage_days"]
     calc = item.get("calc_explanation") or {}
     facts["calculation"] = {k: v for k, v in calc.items()
                             if isinstance(v, (int, float, str)) and v is not None}
@@ -203,7 +214,7 @@ def explain(*, tenant_id: str, session_id: str, item: dict, language: Optional[s
         return {**base, "explanation": rules_text, "fallback": True, "source": "rules",
                 "degraded": True, "reason": reason, "unverified": unverified or []}
 
-    facts = _facts(item)
+    facts = _facts(item, coverage_unit)
     scope = f"sku:{session_id}:{item.get('sku')}"
     digest = cache.evidence_hash(PROMPT_VERSION, lang, facts, lines,
                                  item.get("explanation_code"), item.get("explanation_params"))

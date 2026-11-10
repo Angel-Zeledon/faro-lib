@@ -69,6 +69,7 @@ import {
   tOr, type ActionItem, IncomingNote, MoneyAtRiskNote, OrderedNote,
 } from './shared'
 import { localeFor } from '@/lib/numberLocale'
+import { readDecimal } from '@/lib/numberInput'
 
 // Thumb-sized: 44px is the smallest control a finger hits reliably. Every
 // tappable thing on this screen is at least this tall.
@@ -611,13 +612,14 @@ function MobileActionCard({ item, briefing, stale, onApprove, onRemove, onRestor
             </StepButton>
             <div style={{ flex: 1, textAlign: 'center', minWidth: 0 }}>
               <input
-                type="number" inputMode="numeric" min={0} enterKeyHint="done"
+                type="number" inputMode="decimal" min={0} enterKeyHint="done"
                 value={item.qty}
                 aria-label={`${t('hoy.label_order_qty')} — ${item.name}`}
                 onFocus={e => e.currentTarget.select()}
                 onChange={e => {
-                  const n = parseInt(e.target.value, 10)
-                  onChangeQty(isNaN(n) || n < 0 ? 0 : n)
+                  // Never truncated: a typed 12.5 is 12.5 (math audit O11).
+                  const n = readDecimal(e.target.value)
+                  onChangeQty(n == null || n < 0 ? 0 : n)
                 }}
                 style={{
                   width: '100%', textAlign: 'center', background: 'transparent',

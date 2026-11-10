@@ -3765,8 +3765,10 @@ def forecast_money(
     """
     Projected revenue, cost and gross margin over the active session's
     forecast horizon, per SKU and in total, ranked so the top contributors
-    are visible — "your next N days: X in sales, Y in margin, and these
-    products carry it."
+    are visible — "your next N periods: X in sales, Y in margin, and these
+    products carry it." The horizon is `horizon_periods` forecast steps of
+    `period` (daily, weekly or monthly); `horizon_days` is deprecated, kept
+    for older clients as the same horizon in calendar days.
     """
     if not session_id:
         session_id = planning_service.resolve_active_session(user.tenant_id)

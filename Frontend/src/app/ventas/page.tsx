@@ -38,6 +38,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { usePlanning } from '@/contexts/PlanningContext'
 import { useTraining } from '@/contexts/TrainingContext'
 import { useSmoothedPercent } from '@/hooks/useSmoothedPercent'
+import { readWhole } from '@/lib/numberInput'
 
 // The worker reports data problems as a stable code (see runner.py's
 // TrainingDataError) so the user reads an actionable sentence instead of a raw
@@ -592,11 +593,13 @@ function PlanSettings({ name, onName, horizonDays, onHorizonDays, granularity, o
  const [unit, setUnit] = useState<HorizonUnit>('weeks')
  const allowedUnits = UNITS_FOR_GRAIN[granularity]
  const unitNow: HorizonUnit = allowedUnits.includes(unit) ? unit : allowedUnits[0]
- const typedN = parseInt(rawN, 10)
- const typedDays = Number.isFinite(typedN) && typedN >= 1 ? typedN * HORIZON_UNIT_DAYS[unitNow] : null
+ // A count of weeks/months is whole: 12.5 is refused, not read as 12
+ // (parseInt truncated it silently — math audit O11).
+ const typedN = readWhole(rawN)
+ const typedDays = typedN != null && typedN >= 1 ? typedN * HORIZON_UNIT_DAYS[unitNow] : null
  const applyCustom = (n: string, u: HorizonUnit) => {
-  const v = parseInt(n, 10)
-  if (!Number.isFinite(v) || v < 1) return
+  const v = readWhole(n)
+  if (v == null || v < 1) return
   onHorizonDays(Math.min(HORIZON_MAX_DAYS, v * HORIZON_UNIT_DAYS[u]))
  }
  const grainKey = granularity === 'auto' ? null : granularity

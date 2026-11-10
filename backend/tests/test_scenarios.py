@@ -588,6 +588,19 @@ class TestRunGranularity:
         assert units(weekly) != units(daily)
         assert data["base"]["total_units_to_order"] == units(weekly)
 
+    def test_the_result_states_the_unit_of_its_per_period_figures(
+            self, client, auth_headers, scenario_session):
+        """`changes[].base_daily_demand` is per WEEK on a weekly run; the result
+        says so, so the screen stops labelling it "Demanda diaria" (O11)."""
+        self._set_grain(scenario_session, "weekly")
+        data = _run(client, auth_headers, scenario_session["session_id"],
+                    [{"type": "demand_multiplier", "multiplier": 1.5}])
+        assert data["period"] == "weekly" and data["coverage_unit"] == "week"
+        self._set_grain(scenario_session, "monthly")
+        data = _run(client, auth_headers, scenario_session["session_id"],
+                    [{"type": "demand_multiplier", "multiplier": 1.5}])
+        assert data["period"] == "monthly" and data["coverage_unit"] == "month"
+
     def test_daily_run_keeps_the_daily_grain(self, client, auth_headers, scenario_session):
         from backend.inventory import service as inv_svc
         self._set_grain(scenario_session, "daily")

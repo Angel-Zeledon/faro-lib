@@ -137,7 +137,11 @@ def forecast_explanation(
     from backend.inventory.service import _coverage_unit, get_inventory_status
 
     try:
-        period   = planning_service.get_planning(user.tenant_id).get("period", "daily")
+        # The run's own grain first, as /inventory/status reads it: one step
+        # of a weekly run is a week of demand, and explaining it at the
+        # company's daily period described a row the panel never showed.
+        period   = (planning_service.period_of_session(user.tenant_id, body.session_id)
+                    or planning_service.get_planning(user.tenant_id).get("period", "daily"))
         items    = get_inventory_status(user.tenant_id, body.session_id, period=period)
         sku_data = next((i for i in items if i['sku'] == body.sku), None)
         if not sku_data:
