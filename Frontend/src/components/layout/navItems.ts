@@ -117,13 +117,12 @@ export const SCREENS: Screen[] = [
   { href: '/instalacion',           labelKey: 'nav.installation',    Icon: ServerCog,    parent: SETTINGS_HREF, adminOnly: true, visibleWhen: f => f.isInstanceOperator !== false },
   // The other half of the bell, which only carries what needs a decision.
   // Reached from the bell's "see all" link and from Configuración.
-  // Always drawn (owner, 2026-11-10): it used to hide for a company of one, so
-  // a single buyer lost the record of what happened in their own account.
-  { href: '/actividad',             labelKey: 'nav.activity',        Icon: ScrollText,   parent: SETTINGS_HREF },
+  // Drawn only for a company with teammates (owner confirmed 2026-11-10).
+  { href: '/actividad',             labelKey: 'nav.activity',        Icon: ScrollText,   parent: SETTINGS_HREF, visibleWhen: f => has(f.teammates) },
 
   // ── No parent: reached from the top bar's messages icon (and "Más") ────────
-  // Always drawn (owner, 2026-11-10), like /actividad above.
-  { href: '/mensajes',              labelKey: 'nav.messages',        Icon: MessageSquare },
+  // Drawn only for a company with teammates (owner confirmed 2026-11-10).
+  { href: '/mensajes',              labelKey: 'nav.messages',        Icon: MessageSquare, visibleWhen: f => has(f.teammates) },
 ]
 
 /** The sidebar's daily screens, in order (owner, 2026-11-10: the assistant
