@@ -5236,6 +5236,15 @@ def run_daily_inventory_alerts() -> None:
             # Company totals: active, unscoped recipients only. A warehouse-
             # scoped buyer gets the digest of their own warehouses below.
             recipients = get_tenant_alert_recipients(tid) if company_has_alert else []
+
+            # The same advice the /compras panel shows (backend/advice/), read
+            # once per tenant as one of the company-wide recipients. Never
+            # raises: without it the digest goes out exactly as before.
+            advice = None
+            if recipients:
+                from backend.advice.digest import advice_for_digest
+                advice = advice_for_digest(tid, recipients[0]["id"], app_url, language="es")
+
             for r in recipients:
                 if not r.get("email"):
                     continue
@@ -5251,6 +5260,7 @@ def run_daily_inventory_alerts() -> None:
                     # stored, shown as in effect, and never used — which is the
                     # failure this whole layer exists to prevent.
                     tenant_id=tid,
+                    advice=advice,
                 )
                 if not delivered:
                     log.warning("alert email not delivered to=%s", r["email"])
@@ -5273,6 +5283,7 @@ def run_daily_inventory_alerts() -> None:
                 critical, warning, inventory_url,
                 transfer_count=transfer_count,
                 period=period,
+                advice=advice,
             )
             for r in recipients:
                 number = (r.get("whatsapp_number") or "").strip()

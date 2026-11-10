@@ -390,6 +390,8 @@ _DELETE_ORDER: list[str] = [
     "spike_edit_applications",
     "spike_edits",
     "sku_analogies",
+    # Cached advice text (backend/advice/): derived, cascades from the tenant.
+    "ai_advice_cache",
     # Inventory sync, children first (all cascade from the tenant too).
     "inventory_sync_staging",
     "inventory_sync_warehouses",

@@ -48,6 +48,7 @@ import { PanelPlaceholder, TabBar } from '@/components/forecast/PanelChrome'
 import { ViewToggle, useForecastView } from '@/components/forecast/ViewToggle'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import PronosticosMobile from './PronosticosMobile'
+import SkuExplanation from '@/components/advice/SkuExplanation'
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 //
@@ -689,6 +690,8 @@ export default function SkusPage() {
                   <QualityWarningList lines={skuWarnings} />
                 </div>
               )}
+
+              {sessionId && <SkuExplanation sessionId={sessionId} sku={selectedSku} />}
 
               <TabBar
                 tourAnchor="skus.tabs"

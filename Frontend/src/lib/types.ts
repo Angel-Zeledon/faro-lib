@@ -3566,9 +3566,66 @@ export interface InventoryInsight {
   fallback: boolean
 }
 
+/** Why a rule-based version is showing: no model, a failing one, a reply
+ *  whose figures did not check out, or one of a company provider's error codes
+ *  (rendered as `errors.llm_<code>`). */
+export type AdviceReason = 'not_configured' | 'llm_error' | 'unverified' | string
+
+/** POST /ai/narrative/forecast-explanation — one product, explained. */
 export interface ForecastExplanation {
-  explanation: string
-  fallback:    boolean
+  sku:          string
+  signal:       string | null
+  coverage_unit: CoverageUnit
+  /** The model's text when `source` is 'ai'; the English rule text otherwise. */
+  explanation:  string
+  fallback:     boolean
+  source:       'ai' | 'rules'
+  degraded:     boolean
+  reason:       AdviceReason | null
+  /** Figures the model wrote that are not in the product's data. */
+  unverified:   string[]
+  /** The reorder sentence (rendered with `renderExplanation`). */
+  explanation_code:   string | null
+  explanation_params: Record<string, unknown> | null
+  /** Breakdown, caveats and the next step, each `advice.sku.<code>`. */
+  lines:  { code: string; params: Record<string, unknown>; text: string }[]
+  action: { route: string; code: string } | null
+  cached: boolean
+}
+
+/** One item of GET /ai/advice. */
+export interface AdviceItem {
+  code:       string
+  /** The catalogue wording: `advice.<text_code>`. */
+  text_code:  string
+  priority:   number
+  severity:   'critical' | 'warning' | 'info'
+  params:     Record<string, unknown>
+  facts:      Record<string, unknown>
+  action:     { route: string; code: string }
+  /** /compras already shows this in its own panel; the digest still uses it. */
+  shown_on_compras: boolean
+  /** English rule sentence, for a catalogue that lacks `text_code`. */
+  text:       string
+  /** The model's wording, only when every figure in it checked out. */
+  ai_text:    string | null
+  source:     'ai' | 'rules'
+  unverified: string[]
+}
+
+/** GET /ai/advice — the purchasing screen's advice panel. */
+export interface AdviceResponse {
+  has_forecast: boolean
+  language:     string
+  items:        AdviceItem[]
+  summary:      string | null
+  source:       'ai' | 'mixed' | 'rules'
+  degraded:     boolean
+  reason:       AdviceReason | null
+  /** Items the model wrote but whose figures did not check out. */
+  replaced:     number
+  generated_at: string
+  cached:       boolean
 }
 
 /** GET /analyst/welcome — the assistant screen's personal opening. */

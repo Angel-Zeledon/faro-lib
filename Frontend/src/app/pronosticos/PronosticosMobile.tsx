@@ -36,6 +36,7 @@ import { seriesTypeLabel } from '@/lib/enumLabels'
 import { SERIES_COLOR, pct } from '@/components/forecast/shared'
 import { SessionSelector } from '@/components/forecast/SessionSelector'
 import { ChartPanel } from '@/components/forecast/ChartPanel'
+import SkuExplanation from '@/components/advice/SkuExplanation'
 import CompareView from '@/components/forecast/CompareView'
 import { SalesPatternPanel } from '@/components/forecast/SalesPatternPanel'
 import { MetricsTable } from '@/components/forecast/MetricsTable'
@@ -285,6 +286,12 @@ export default function PronosticosMobile(p: PronosticosMobileProps) {
           {!p.showTechnical && skuQuality && p.skuWarnings.length > 0 && (
             <div style={{ padding: '10px 12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14 }}>
               <QualityWarningList lines={p.skuWarnings} />
+            </div>
+          )}
+
+          {p.sessionId && (
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden' }}>
+              <SkuExplanation sessionId={p.sessionId} sku={sku} />
             </div>
           )}
 

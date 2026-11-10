@@ -124,6 +124,9 @@ INTERNAL_ROUTES: dict[tuple[str, str], str] = {
         "response and the session's forecast_cfg carry the same facts",
     ("POST", "/entitlements/upgrade-request"):
         "a person asking to talk to us about limits; it names who to answer",
+    ("GET", "/ai/advice"):
+        "the purchasing screen's advice panel (2026-11-09); not published to the "
+        "API until the owner decides to widen the public surface",
 }
 
 API_PREFIX = "/api/v1"
