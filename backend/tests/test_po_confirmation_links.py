@@ -8,6 +8,7 @@ ONLY thing allowed to move an order's expected arrival, and history that is kept
 """
 import io
 import json
+import re
 import zipfile
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
@@ -304,8 +305,12 @@ class TestThePublicPageShowsNoMoreThanItShould:
         text = resp.text
         assert {l["sku"] for l in data["lines"]} == {v["sku"] for v in order["lines"].values()}
         assert {l["quantity"] for l in data["lines"]} == {100.0, 40.0}
-        for forbidden in (str(PRICE_A), str(PRICE_B), "4321", "8765", "987654",
-                          "unit_cost", "cost", "price", "total_value"):
+        # Numbers are matched as whole numbers: a bare substring check failed
+        # whenever a random UUID in the payload happened to contain "4321".
+        for forbidden in (str(PRICE_A), str(PRICE_B), "4321", "8765", "987654"):
+            assert not re.search(rf"(?<![0-9A-Za-z.-]){re.escape(forbidden)}(?![0-9A-Za-z-])",
+                                 text), forbidden
+        for forbidden in ("unit_cost", "cost", "price", "total_value"):
             assert forbidden not in text, forbidden
         for v in other_lines.values():
             assert v["sku"] not in text
