@@ -272,8 +272,16 @@ _ES: dict[str, str] = {
     "inventory_csv_col_supplier":       "Proveedor",
     "inventory_csv_col_signal":         "Señal",
     "inventory_csv_col_stock":          "Stock actual",
-    "inventory_csv_col_coverage":       "Días cobertura",
-    "inventory_csv_col_lead_demand":    "Demanda (lead time)",
+    # Coverage is counted in the planning period's buckets (inventory/service.py
+    # `coverage_days` carries PERIODS on a weekly or monthly tenant), so the
+    # header names the unit the column actually holds: one key per period.
+    "inventory_csv_col_coverage_daily":   "Cobertura (días)",
+    "inventory_csv_col_coverage_weekly":  "Cobertura (semanas)",
+    "inventory_csv_col_coverage_monthly": "Cobertura (meses)",
+    # `lead_time_demand` is the demand over the PROTECTION interval: lead time
+    # plus the supplier's order frequency (review period), not the lead time
+    # alone. Units.
+    "inventory_csv_col_lead_demand":    "Demanda (lead time + frecuencia de pedido, unidades)",
     "inventory_csv_col_lead_time":      "Lead time (días)",
     "inventory_csv_col_lead_source":    "Origen lead time",
     "inventory_csv_col_recommended":    "Cantidad recomendada",
@@ -282,6 +290,9 @@ _ES: dict[str, str] = {
     "inventory_csv_col_order_value":    "Valor orden",
     "inventory_csv_lead_source_learned":   "Aprendido",
     "inventory_csv_lead_source_declared":  "Configurado",
+    # Nobody set a lead time for this product, its supplier or a rule: the
+    # number is StockAI's default (inventory/defaults.py), not the tenant's.
+    "inventory_csv_lead_source_default":   "Supuesto (sin configurar)",
     # ── WhatsApp assistant ────────────────────────────────────────────────────
     # Everything the bot says back on WhatsApp. The channel never reaches the
     # frontend, so this is the catalogue that owns its wording.

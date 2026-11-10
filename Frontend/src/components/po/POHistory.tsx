@@ -588,7 +588,16 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
                 {fmtUnits(entry.total_units)}
               </td>
               <td style={{ padding: '11px 14px', color: entry.total_value ? C.green : C.dim, fontFamily: 'monospace', fontWeight: entry.total_value ? 600 : 400 }}>
-                {entry.total_value != null ? formatMoney(entry.total_value) : '—'}
+                {/* `total_value` sums only the lines that carry a cost (and a
+                    rate): with any left out it is a floor, never the total. */}
+                {entry.total_value != null
+                  ? `${entry.total_value_complete === false ? '≥ ' : ''}${formatMoney(entry.total_value)}`
+                  : '—'}
+                {!!entry.lines_without_cost && entry.total_value != null && (
+                  <span style={{ display: 'block', fontFamily: 'inherit', fontWeight: 400, fontSize: 11, color: 'var(--warning)', marginTop: 2 }}>
+                    {t('roi.lines_without_cost', { n: entry.lines_without_cost })}
+                  </span>
+                )}
                 {!!entry.fx_unconverted_lines && (
                   <span style={{ display: 'block', fontFamily: 'inherit', fontWeight: 400, fontSize: 11, color: 'var(--warning)', marginTop: 2 }}>
                     {t('fx.po_unconverted', { n: entry.fx_unconverted_lines })}

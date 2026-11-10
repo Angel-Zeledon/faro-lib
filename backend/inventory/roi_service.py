@@ -30,6 +30,31 @@ _ORDERED = ("approved", "modified")
 _STANDING = "cancelled_at IS NULL"
 _STANDING_POL = "pol.cancelled_at IS NULL"
 
+# An order's `total_value` sums only the ordered lines that carry a unit cost
+# (a NULL cost annuls the product), and a foreign-currency line with no rate
+# (`fx_unconverted_lines`) is left out too. Every reader that prints such a sum
+# must also say whether it is the whole order or a floor: 40 ordered lines with
+# 6 costed used to print those 6 as THE total, on /impacto's hero and on every
+# /pedidos row. Counted from the line table at read time, the same way the
+# monthly recap does (see get_month_report): no column, no backfill, and it
+# cannot drift from the value it qualifies.
+_LINES_WITHOUT_COST_SQL = """(SELECT COUNT(*) FROM inventory_po_items poi
+           WHERE poi.po_log_id = inventory_po_log.id
+             AND poi.status IN ('approved', 'modified')
+             AND poi.unit_cost IS NULL)::int AS lines_without_cost"""
+
+
+def _with_value_completeness(row: dict) -> dict:
+    """Add `total_value_complete` to one purchase-order row that carries
+    `lines_without_cost` and `fx_unconverted_lines`. True only when no ordered
+    line was left out of `total_value`."""
+    without_cost = int(row.get("lines_without_cost") or 0)
+    row["lines_without_cost"] = without_cost
+    row["total_value_complete"] = (
+        without_cost == 0 and int(row.get("fx_unconverted_lines") or 0) == 0
+    )
+    return row
+
 # How long a keyless re-export of the very same list is treated as the same
 # order (see `find_recent_identical`).
 EXPORT_DEDUP_WINDOW_MINUTES = 15
@@ -554,6 +579,7 @@ def get_roi_summary(tenant_id: str) -> dict:
                COALESCE(SUM(skus_order_now), 0)::int  AS urgent_lines_ordered,
                COALESCE(SUM(total_units), 0)    AS total_units_ordered,
                SUM(total_value)                 AS ordered_value,
+               COALESCE(SUM(fx_unconverted_lines), 0)::int AS fx_unconverted_lines,
                COALESCE(SUM(suggested_count), 0)::int AS total_suggested,
                COALESCE(SUM(approved_count), 0)::int  AS total_approved,
                COALESCE(SUM(rejected_count), 0)::int  AS total_rejected,
@@ -563,6 +589,25 @@ def get_roi_summary(tenant_id: str) -> dict:
            FROM inventory_po_log
            WHERE tenant_id = %s AND """ + _STANDING,
         (str(tz), tenant_id),
+    )
+
+    # How much of the ordered volume `ordered_value` covers (see
+    # _LINES_WITHOUT_COST_SQL). The hero printed the costed part as the total.
+    coverage = query_one(
+        """SELECT COUNT(*)::int              AS n_lines,
+                  COUNT(poi.unit_cost)::int  AS n_lines_costed
+           FROM inventory_po_items poi
+           JOIN inventory_po_log pol ON pol.id = poi.po_log_id
+           WHERE poi.tenant_id = %s
+             AND poi.status IN ('approved', 'modified')
+             AND """ + _STANDING_POL,
+        (tenant_id,),
+    ) or {}
+    n_lines = int(coverage.get("n_lines") or 0)
+    lines_without_cost = n_lines - int(coverage.get("n_lines_costed") or 0)
+    fx_unconverted = int(agg.get("fx_unconverted_lines") or 0) if agg else 0
+    ordered_value_complete = bool(
+        n_lines > 0 and lines_without_cost == 0 and fx_unconverted == 0
     )
 
     now = datetime.now(tz=timezone.utc)
@@ -617,6 +662,13 @@ def get_roi_summary(tenant_id: str) -> dict:
         # carried a cost: "unknown" must not read as "nothing was ordered".
         "ordered_value":            (float(agg["ordered_value"])
                                       if agg and agg.get("ordered_value") is not None else None),
+        # False when some ordered line was left out of `ordered_value` (no unit
+        # cost, or a foreign currency with no rate): the figure is then a floor
+        # and the screen prints "≥". Same rule as the monthly recap's
+        # `managed_purchase_value_complete`.
+        "ordered_value_complete":   ordered_value_complete,
+        "ordered_lines_without_cost": lines_without_cost,
+        "ordered_lines_unconverted":  fx_unconverted,
         "total_suggested":          total_suggested,
         "total_approved":           total_approved,
         "total_rejected":           total_rejected,
@@ -640,7 +692,8 @@ def get_po_history(tenant_id: str, limit: int = 20) -> list[dict]:
                   reception_status, received_at, po_number, sent_at,
                   paid_at, cancelled_at, cancel_reason,
                   destination_warehouse, approval_status, approved_amount,
-                  fx_unconverted_lines, external_ref
+                  fx_unconverted_lines, external_ref,
+                  """ + _LINES_WITHOUT_COST_SQL + """
            FROM inventory_po_log
            WHERE tenant_id = %s
            ORDER BY generated_at DESC
@@ -654,7 +707,7 @@ def get_po_history(tenant_id: str, limit: int = 20) -> list[dict]:
         for k in ("generated_at", "received_at", "paid_at", "cancelled_at"):
             if isinstance(r.get(k), datetime):
                 r[k] = r[k].isoformat()
-        result.append(r)
+        result.append(_with_value_completeness(r))
     return result
 
 
@@ -699,7 +752,8 @@ def get_po_history_page(
                    reception_status, received_at, po_number, sent_at,
                    paid_at, cancelled_at, cancel_reason,
                    destination_warehouse, approval_status, approved_amount,
-                   fx_unconverted_lines, external_ref
+                   fx_unconverted_lines, external_ref,
+                   {_LINES_WITHOUT_COST_SQL}
               FROM inventory_po_log
              WHERE {where}
              ORDER BY generated_at DESC, id DESC
@@ -719,7 +773,7 @@ def get_po_history_page(
         for k in ("generated_at", "received_at", "paid_at", "cancelled_at"):
             if isinstance(r.get(k), datetime):
                 r[k] = r[k].isoformat()
-        items.append(r)
+        items.append(_with_value_completeness(r))
     return {
         "items": items,
         "total": int(total["n"]) if total else 0,
@@ -798,6 +852,7 @@ def get_monthly_summary(tenant_id: str, months: int = 6) -> list[dict]:
                   COUNT(*)::int                          AS pos_count,
                   COALESCE(SUM(skus_order_now), 0)::int    AS skus_order_now,
                   SUM(total_value)                        AS total_value,
+                  COALESCE(SUM(fx_unconverted_lines), 0)::int AS fx_unconverted_lines,
                   COALESCE(SUM(suggested_count), 0)::int  AS total_suggested,
                   COALESCE(SUM(approved_count), 0)::int   AS total_approved
            FROM inventory_po_log
@@ -806,6 +861,22 @@ def get_monthly_summary(tenant_id: str, months: int = 6) -> list[dict]:
         (str(tz), tenant_id, window_start),
     )
     po_by_month = {r["month"].strftime("%Y-%m"): r for r in po_rows}
+
+    # Ordered lines without a unit cost, per local month: the month's
+    # `total_value` leaves them out (see _LINES_WITHOUT_COST_SQL).
+    uncosted_rows = query(
+        """SELECT date_trunc('month', pol.generated_at AT TIME ZONE %s) AS month,
+                  COUNT(*)::int AS n_lines,
+                  (COUNT(*) - COUNT(poi.unit_cost))::int AS lines_without_cost
+           FROM inventory_po_items poi
+           JOIN inventory_po_log pol ON pol.id = poi.po_log_id
+           WHERE poi.tenant_id = %s
+             AND poi.status IN ('approved', 'modified')
+             AND """ + _STANDING_POL + """ AND pol.generated_at >= %s
+           GROUP BY month""",
+        (str(tz), tenant_id, window_start),
+    )
+    uncosted_by_month = {r["month"].strftime("%Y-%m"): r for r in uncosted_rows}
 
     snap_rows = query(
         """SELECT date_trunc('month', recorded_at AT TIME ZONE 'UTC') AS month,
@@ -832,11 +903,20 @@ def get_monthly_summary(tenant_id: str, months: int = 6) -> list[dict]:
 
         capital_freed, capital_status = _capital_freed_during(key, snap_by_month)
 
+        lines = uncosted_by_month.get(key)
+        n_lines = int(lines["n_lines"]) if lines else 0
+        without_cost = int(lines["lines_without_cost"]) if lines else 0
+        unconverted = int(po["fx_unconverted_lines"] or 0) if po else 0
+
         result.append({
             "month":            key,
             "pos_count":        pos_count,
             "urgent_lines_ordered": skus_order_now,
             "total_value":      round(total_value, 2) if total_value is not None else None,
+            # False when the month's value is a floor (see get_roi_summary).
+            "total_value_complete": bool(
+                n_lines > 0 and without_cost == 0 and unconverted == 0),
+            "lines_without_cost": without_cost,
             "adoption_rate":    adoption_rate,
             "capital_freed":    capital_freed,
             "capital_freed_status": capital_status,

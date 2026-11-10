@@ -50,6 +50,9 @@ function HeroCard({ roi }: { roi: InventoryROISummary }) {
   const { t, lang } = useLanguage()
   const narrow = useIsNarrow()
   const hasValue = roi.ordered_value != null
+  // Only some ordered lines carried a cost (or a rate): the sum is a floor.
+  // Same "≥" the monthly recap and the supplier scorecard use.
+  const isFloor = hasValue && roi.ordered_value_complete === false
 
   return (
     <Card radius={14} padding={narrow ? '20px 18px' : '28px 32px'} data-tour="roi.hero" style={{ borderTop: `4px solid ${C.indigo}` }}>
@@ -96,14 +99,24 @@ function HeroCard({ roi }: { roi: InventoryROISummary }) {
           {hasValue ? (
             <>
               <div style={{ fontSize: narrow ? 34 : 42, fontWeight: 900, color: C.green, lineHeight: 1, overflowWrap: 'anywhere' }}>
-                {formatMoney(roi.ordered_value ?? 0)}
+                {isFloor ? '≥ ' : ''}{formatMoney(roi.ordered_value ?? 0)}
               </div>
               <div style={{ fontSize: 14, fontWeight: 600, color: C.text, marginTop: 6 }}>
                 {t('roi.purchases_managed')}
               </div>
               <div style={{ fontSize: 12, color: C.dim, marginTop: 4 }}>
-                {t('roi.purchases_managed_detail')}
+                {isFloor ? t('roi.purchases_managed_floor_detail') : t('roi.purchases_managed_detail')}
               </div>
+              {isFloor && roi.ordered_lines_without_cost > 0 && (
+                <div style={{ fontSize: 12, color: 'var(--warning)', marginTop: 4 }}>
+                  {t('roi.lines_without_cost', { n: roi.ordered_lines_without_cost })}
+                </div>
+              )}
+              {isFloor && roi.ordered_lines_unconverted > 0 && (
+                <div style={{ fontSize: 12, color: 'var(--warning)', marginTop: 4 }}>
+                  {t('fx.po_unconverted', { n: roi.ordered_lines_unconverted })}
+                </div>
+              )}
             </>
           ) : (
             <>
@@ -215,8 +228,10 @@ function MonthlyEvolutionTable({ rows }: { rows: ROIMonthlyRow[] }) {
                 <Td size="lg" divider={false} style={{ color: row.urgent_lines_ordered > 0 ? C.red : C.dim, fontWeight: row.urgent_lines_ordered > 0 ? 700 : 400 }}>
                   {row.urgent_lines_ordered}
                 </Td>
-                <Td size="lg" divider={false} mono style={{ color: C.green }}>
-                  {(row.total_value != null ? formatMoney(row.total_value) : '—')}
+                <Td size="lg" divider={false} mono style={{ color: C.green }}
+                  title={row.total_value != null && row.total_value_complete === false && row.lines_without_cost > 0
+                    ? t('roi.lines_without_cost', { n: row.lines_without_cost }) : undefined}>
+                  {monthValue(row)}
                 </Td>
                 <Td size="lg" divider={false}>
                   {row.adoption_rate != null ? `${Math.round(row.adoption_rate * 100)}%` : '—'}
@@ -239,6 +254,13 @@ function MonthlyEvolutionTable({ rows }: { rows: ROIMonthlyRow[] }) {
       </Table>
     </Card>
   )
+}
+
+// A month whose orders left lines out of the sum (no unit cost, or no rate)
+// shows its value as a floor.
+function monthValue(row: ROIMonthlyRow): string {
+  if (row.total_value == null) return '—'
+  return `${row.total_value_complete === false ? '≥ ' : ''}${formatMoney(row.total_value)}`
 }
 
 // Phones: six columns do not fit 360px. Each month is a card (the month, how
@@ -275,7 +297,7 @@ function MonthlyEvolutionCards({ rows }: { rows: ROIMonthlyRow[] }) {
             key={r.month}
             title={capitalizeFirst(fmtMonthLabel(r.month, lang))}
             subtitle={t('roi.mobile_month_subtitle', { orders: r.pos_count, lines: r.urgent_lines_ordered })}
-            value={(r.total_value != null ? formatMoney(r.total_value) : '—')}
+            value={monthValue(r)}
             onClick={() => setOpen(r.month)}
           />
         ))}
@@ -289,7 +311,16 @@ function MonthlyEvolutionCards({ rows }: { rows: ROIMonthlyRow[] }) {
           <div style={{ paddingBottom: 8 }}>
             {line(t('roi.col_orders'), row.pos_count)}
             {line(t('roi.col_urgent_lines_ordered'), row.urgent_lines_ordered, row.urgent_lines_ordered > 0 ? C.red : C.dim)}
-            {line(t('roi.col_value_managed'), (row.total_value != null ? formatMoney(row.total_value) : '—'), C.green)}
+            {line(t('roi.col_value_managed'), (
+              <>
+                {monthValue(row)}
+                {row.total_value != null && row.total_value_complete === false && row.lines_without_cost > 0 && (
+                  <span style={{ display: 'block', fontSize: 11.5, fontWeight: 400, color: 'var(--warning)', marginTop: 2 }}>
+                    {t('roi.lines_without_cost', { n: row.lines_without_cost })}
+                  </span>
+                )}
+              </>
+            ), C.green)}
             {line(t('roi.col_adoption'), row.adoption_rate != null ? `${Math.round(row.adoption_rate * 100)}%` : '—')}
             {line(t('roi.col_capital_freed'), capitalFreed(row), row.capital_freed != null ? C.green : C.dim)}
           </div>

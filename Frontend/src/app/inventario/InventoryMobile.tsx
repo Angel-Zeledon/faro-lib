@@ -22,7 +22,7 @@ import { BottomSheet, MobileList, MobileCard, StatusBadge, signalTone } from '@/
 import SharedSignalBadge from '@/components/ui/SignalBadge'
 import { SIGNAL_STYLES } from '@/components/ui/SignalBadge'
 import { formatMoney, formatMoneyCompact } from '@/lib/currency'
-import { coverageUnitShort } from '@/lib/period'
+import { coverageUnitShort, formatCoverage } from '@/lib/period'
 import { incomingText } from '@/lib/incomingCopy'
 import { fmtNum } from '@/lib/numberLocale'
 import type { InventoryStatusItem, InventorySignal, CoverageUnit, Supplier } from '@/lib/types'
@@ -124,7 +124,7 @@ export function MobileStockCards({ items, coverageUnit, mode, effectiveQty, edit
         const qty = effectiveQty(item)
         const hasQty = item.recommended_qty != null && item.recommended_qty > 0
         const cov = item.coverage_days != null
-          ? `${fmtNum(Math.round(item.coverage_days))} ${coverageUnitShort(coverageUnit, t)}`
+          ? `${formatCoverage(item.coverage_days)} ${coverageUnitShort(coverageUnit, t)}`
           : null
         const secondary = [
           item.display_name ? item.sku : null,
@@ -334,7 +334,7 @@ export function MobileSkuSheet({
               {it.has_stock ? fmtNum(Math.round(it.current_stock ?? 0)) : <span style={{ color: 'var(--dim)', fontWeight: 400 }}>{t('inventory.no_record')}</span>}
             </Fact>
             <Fact label={t('inventory.wh_col_coverage')}>
-              {it.coverage_days != null ? `${fmtNum(Math.round(it.coverage_days))} ${coverageUnitShort(coverageUnit, t)}` : '—'}
+              {it.coverage_days != null ? `${formatCoverage(it.coverage_days)} ${coverageUnitShort(coverageUnit, t)}` : '—'}
             </Fact>
             <Fact label={t('inventory.col_demand_lt')}>{it.lead_time_demand != null ? fmtNum(Math.round(it.lead_time_demand)) : '—'}</Fact>
             <Fact label={t('inventory.col_lead_time')}>{it.lead_time_days != null ? `${it.lead_time_days}d` : '—'}</Fact>

@@ -46,7 +46,7 @@ import type {
 } from '@/lib/types'
 import type { DataFreshnessInfo } from '@/lib/api'
 import { formatMoney, formatMoneyCompact } from '@/lib/currency'
-import { coverageUnitLabel } from '@/lib/period'
+import { coverageUnitLabel, formatCoverage, roundCoverage } from '@/lib/period'
 import { renderExplanation } from '@/lib/explanationCopy'
 import { StaleSignalChip } from '@/components/ui/StaleDataBanner'
 import { ErrorState, LoadingState, SkeletonCards, useErrorDetail } from '@/components/ui/States'
@@ -771,7 +771,7 @@ function LineDetailSheet({ item, briefing, onClose, canDecide, suppliers, onChan
         )}
         {it.days != null && briefing && (
           <WhyRow label={t('hoy.why_coverage_label')}
-            value={`${Math.round(it.days)} ${coverageUnitLabel(briefing.coverage_unit, Math.round(it.days), t)}`} />
+            value={`${formatCoverage(it.days)} ${coverageUnitLabel(briefing.coverage_unit, roundCoverage(it.days), t)}`} />
         )}
       </div>
     </BottomSheet>

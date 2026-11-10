@@ -2315,6 +2315,11 @@ export interface InventoryROISummary {
   total_units_ordered:       number
   /** Units x unit cost of what was ordered; null when no order carried a cost. */
   ordered_value:             number | null
+  /** False when some ordered line was left out of `ordered_value` (no unit cost,
+   *  or a foreign currency with no rate): the figure is a floor, shown "≥". */
+  ordered_value_complete:    boolean
+  ordered_lines_without_cost: number
+  ordered_lines_unconverted:  number
   // Adoption metrics (decision tracking)
   total_suggested:           number
   total_approved:            number
@@ -2339,6 +2344,9 @@ export interface ROIMonthlyRow {
   urgent_lines_ordered: number
   /** null when no order of the month carried a unit cost: unknown, not zero. */
   total_value:       number | null
+  /** False when the month's value leaves ordered lines out: a floor, "≥". */
+  total_value_complete: boolean
+  lines_without_cost:   number
   adoption_rate:     number | null
   capital_freed:     number | null
   capital_freed_status: CapitalFreedStatus
@@ -2643,6 +2651,11 @@ export interface POLogEntry {
   /** Costed lines priced in another currency that had no exchange rate when the
    *  order was written: `total_value` leaves them out. */
   fx_unconverted_lines?: number
+  /** Ordered lines with no unit cost: `total_value` leaves them out too. */
+  lines_without_cost?: number
+  /** False when `total_value` leaves ordered lines out (either count above):
+   *  it is a floor and is shown "≥". Present on history rows. */
+  total_value_complete?: boolean
   skus_order_now:     number
   skus_order_soon: number
   // Adoption metrics (present once a cart with decisions is logged)
