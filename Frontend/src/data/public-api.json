@@ -2,8 +2,8 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 305,
-  "read": 174,
+  "total": 308,
+  "read": 177,
   "write": 131
  },
  "limits": {
@@ -9863,6 +9863,61 @@
      ]
     },
     {
+     "id": "get-inventory-purchase-plan",
+     "method": "GET",
+     "path": "/inventory/purchase-plan",
+     "tag": "inventory",
+     "scope": "read",
+     "summary": "Constrained Purchase Plan",
+     "description": "The Panel's current recommendations fitted to the purchase budget, MOQs, case packs, price breaks, supplier minimum orders, container capacity and joint replenishment in one optimisation. Read-only: it changes no recommendation and creates no order. `binding` says which constraint bound and what it cost.",
+     "parameters": [
+      {
+       "name": "session_id",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<session_id>"
+      },
+      {
+       "name": "window_days",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 90,
+        "description": "How far ahead a product counts as 'needs ordering soon' for joint replenishment; default: each supplier's review period, else 14 days"
+       },
+       "example": 1
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
      "id": "get-inventory-report-pdf",
      "method": "GET",
      "path": "/inventory/report/pdf",
@@ -10019,6 +10074,52 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 24,
+        "default": 6
+       },
+       "example": 6
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-inventory-roi-what-if",
+     "method": "GET",
+     "path": "/inventory/roi/what-if",
+     "tag": "inventory",
+     "scope": "read",
+     "summary": "Replay recent months with StockAI's policy",
+     "description": "Replay the last N months of the company's own sales twice — once with StockAI's policy, once with a stated simple rule — and set both against what its own records show it did. Read-only; every number carries its assumptions (see backend/inventory/what_if_service.py).",
+     "parameters": [
+      {
+       "name": "months",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 12,
         "default": 6
        },
        "example": 6
@@ -11445,6 +11546,30 @@
          "required": false,
          "type": "string",
          "nullable": true
+        },
+        {
+         "name": "case_pack",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000.0,
+         "nullable": true
+        },
+        {
+         "name": "unit_volume_m3",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "unit_weight_kg",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
         }
        ]
       },
@@ -11599,6 +11724,30 @@
          "name": "warehouse",
          "required": false,
          "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "case_pack",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000.0,
+         "nullable": true
+        },
+        {
+         "name": "unit_volume_m3",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "unit_weight_kg",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
          "nullable": true
         }
        ]
@@ -12122,6 +12271,46 @@
          "type": "string",
          "max_length": 64,
          "nullable": true
+        },
+        {
+         "name": "min_order_value",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "min_order_units",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "shipment_capacity_m3",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "shipment_capacity_kg",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "shipment_cost",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
         }
        ]
       },
@@ -12613,6 +12802,46 @@
          "required": false,
          "type": "string",
          "max_length": 64,
+         "nullable": true
+        },
+        {
+         "name": "min_order_value",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "min_order_units",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "shipment_capacity_m3",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "shipment_capacity_kg",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "shipment_cost",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 1000000000.0,
          "nullable": true
         }
        ]
@@ -13374,6 +13603,67 @@
        "demand_share": 1.0
       }
      },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "tag": "inventory-decision-quality",
+   "endpoints": [
+    {
+     "id": "get-inventory-decision-quality",
+     "method": "GET",
+     "path": "/inventory/decision-quality",
+     "tag": "inventory-decision-quality",
+     "scope": "read",
+     "summary": "Decision Quality",
+     "description": "Decisions (one SKU on one standing purchase order) placed in the window, summarised and broken down by ABC class, supplier, SKU and order month. Open orders are counted but never scored; a completed order with no stock reading during its lead time is `unmeasured`, never a success. `measuring_since` names the first day each input was recorded.",
+     "parameters": [
+      {
+       "name": "from_date",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "format": "date",
+        "description": "First order date in the window (default: 180 days before to_date)"
+       },
+       "example": "2026-10-01"
+      },
+      {
+       "name": "to_date",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "format": "date",
+        "description": "Last order date in the window (default: today)"
+       },
+       "example": "2026-10-01"
+      }
+     ],
+     "request_body": null,
      "success_status": 200,
      "response_content_types": [
       "application/json"

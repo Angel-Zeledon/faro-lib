@@ -679,3 +679,34 @@ class TestTheScheduledChoice:
         self._launch(world, sched)
         made = _sessions_of(tid) - before
         assert made and all(not _session(tid, s)["is_reforecast"] for s in made)
+
+
+def test_a_reforecast_reports_the_newest_sale_it_read_not_its_parents(test_tenant):
+    """A re-forecast copies its parent's inspection, whose date_max is the
+    parent's last sale. The freshness badge read that copy, so a re-forecast on
+    a day of new sales still said "Ventas al <yesterday>". The runner now writes
+    the date of the data the re-forecast actually read."""
+    import pandas as pd
+    from uuid import uuid4
+    from backend.db import session_store
+    from backend.db.connection import execute
+    from backend.notifications.freshness_service import get_sales_freshness
+    from backend.workers.runner import _correct_data_through
+
+    tid = test_tenant["id"]
+    sid = f"sess_{uuid4().hex[:8]}"
+    execute("INSERT INTO sessions (id, tenant_id, name, status, created_by) "
+            "VALUES (%s,%s,'Re-forecast','COMPLETED','usr_test')", (sid, tid))
+    execute("INSERT INTO session_configs (session_id, tenant_id) VALUES (%s,%s) "
+            "ON CONFLICT DO NOTHING", (sid, tid))
+    session_store.set_field(tid, sid, "inspection",
+                            {"profile": {"stats": {"date_max": "2026-11-08", "rows": 10}}})
+    df = pd.DataFrame({"date": ["2026-11-07", "2026-11-09", "2026-11-08"], "sku": ["A"] * 3,
+                       "demand": [1, 2, 3]})
+
+    _correct_data_through(tid, sid, df, {"date": "date"})
+
+    inspection = session_store.get_field(tid, sid, "inspection")
+    assert inspection["profile"]["stats"]["date_max"] == "2026-11-09"
+    assert inspection["profile"]["stats"]["rows"] == 10, "the rest of the inspection is kept"
+    assert get_sales_freshness(tid)["data_through"] == "2026-11-09"

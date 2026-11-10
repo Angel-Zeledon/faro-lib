@@ -1316,6 +1316,25 @@ def _store_data_through(df, col_cfg: dict) -> dict:
         return {}
 
 
+def _correct_data_through(tenant_id: str, session_id: str, df, col_cfg: dict) -> None:
+    """Write the newest sale date of `df` into this session's inspection
+    (`profile.stats.date_max`). Diagnostics only: never fails a run."""
+    try:
+        import pandas as pd
+        date_col = col_cfg.get("date")
+        if df is None or not date_col or date_col not in df.columns:
+            return
+        newest = pd.to_datetime(df[date_col], errors="coerce").max()
+        if pd.isna(newest):
+            return
+        inspection = session_store.get_field(tenant_id, session_id, "inspection") or {}
+        stats = ((inspection.setdefault("profile", {}) or {}).setdefault("stats", {}))
+        stats["date_max"] = newest.date().isoformat()
+        session_store.set_field(tenant_id, session_id, "inspection", inspection)
+    except Exception as e:  # noqa: BLE001 - freshness detail, not worth a failed run
+        log.warning(f"Correcting the re-forecast's data-through date failed (non-fatal): {e}")
+
+
 def _compute_excluded_skus(df, group_col, forecasts: dict, min_history: int) -> list[dict]:
     """
     SKUs that were uploaded but did NOT make it into the forecast — so the UI can
@@ -1955,6 +1974,12 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
         # models will actually train on. Not wrapped as non-fatal: a rollup
         # that fails its own units-in == units-out check must fail the run.
         store_data_through = _store_data_through(engine._df, col_cfg)
+        if reforecast_artifacts is not None:
+            # A re-forecast copies its parent's inspection, whose date_max is the
+            # PARENT's last sale. The point of a re-forecast is newer sales, so
+            # that date is corrected to the data this run actually reads — the
+            # freshness badge and "Datos: ventas al ..." read it.
+            _correct_data_through(tenant_id, session_id, engine._df, col_cfg)
         engine._df, store_rollup = _sum_stores_before_training(
             engine._df, col_cfg, canonical_mapping, prep_notes)
         if store_rollup is not None:

@@ -1140,6 +1140,12 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
         generated_at = po["generated_at"]
         if generated_at.tzinfo is None:
             generated_at = generated_at.replace(tzinfo=timezone.utc)
+        # The driver hands back the instant in the DATABASE SESSION's timezone,
+        # so `.date()` below used to depend on how the server was configured:
+        # the same order was due a day apart on a UTC server and on one set to
+        # the company's zone. The day is always taken in UTC, as a naive value
+        # above already was.
+        generated_at = generated_at.astimezone(timezone.utc)
 
         items = get_po_items(tenant_id, po_log_id)
         ordered = [i for i in items if i["status"] in _ORDERED]

@@ -98,7 +98,13 @@ export default function AdvicePanel({ enabled, compact = false }: {
       )}
 
       {data && items.length === 0 && (
-        <p style={{ fontSize: 13, color: 'var(--dim)', margin: '12px 0 0' }}>{t('advice.empty')}</p>
+        // Two different empties: everything worth saying is already on this
+        // screen (hidden here so it is not said twice), or there is nothing to
+        // say at all. "It is in the order cards" was printed for both, also to
+        // a company with no stock and therefore no cards.
+        <p style={{ fontSize: 13, color: 'var(--dim)', margin: '12px 0 0' }}>
+          {(data.items ?? []).length > 0 ? t('advice.empty_shown_above') : t('advice.empty_nothing')}
+        </p>
       )}
 
       {data?.summary && anyAi && (

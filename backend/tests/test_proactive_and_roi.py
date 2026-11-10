@@ -140,17 +140,27 @@ def _no_db_transaction(monkeypatch, roi_service):
     monkeypatch.setattr(roi_service, "transaction", _fake_transaction)
 
 
+def _offline_header(captured: dict, po_id: str):
+    """`query_one` for an offline `log_po_generation`: the header INSERT is
+    captured and answered; every other read (the idempotency lookup that a
+    replayed export would hit) finds nothing. Answering EVERY call with a row
+    made the function take the replay path and never write the header, which is
+    how these three tests came to fail with a KeyError instead of asserting."""
+    def fake(sql, params, **kwargs):
+        if sql.lstrip().upper().startswith("INSERT INTO INVENTORY_PO_LOG"):
+            captured.update(sql=sql, params=params)
+            return {"id": po_id}
+        return None
+    return fake
+
+
 def test_log_po_generation_persists_decisions_and_aggregates(monkeypatch):
     from backend.inventory import roi_service
 
     captured_header: dict = {}
     line_inserts: list = []
 
-    def fake_query_one(sql, params, **kwargs):
-        # The header INSERT ... RETURNING *
-        captured_header["sql"] = sql
-        captured_header["params"] = params
-        return {"id": "po1"}
+    fake_query_one = _offline_header(captured_header, "po1")
 
     def fake_execute(sql, params, **kwargs):
         line_inserts.append(params)
@@ -192,7 +202,7 @@ def test_log_po_generation_legacy_items_default_to_approved(monkeypatch):
     header: dict = {}
     monkeypatch.setattr(
         roi_service, "query_one",
-        lambda sql, params, **kw: header.update(sql=sql, params=params) or {"id": "po2"})
+        _offline_header(header, "po2"))
     monkeypatch.setattr(roi_service, "execute", lambda sql, params, **kw: None)
     _no_db_transaction(monkeypatch, roi_service)
 
@@ -228,7 +238,7 @@ def test_an_export_with_no_decisions_records_the_order_but_not_an_adoption_readi
     header: dict = {}
     monkeypatch.setattr(
         roi_service, "query_one",
-        lambda sql, params, **kw: header.update(sql=sql, params=params) or {"id": "po3"})
+        _offline_header(header, "po3"))
     lines: list = []
     monkeypatch.setattr(roi_service, "execute",
                         lambda sql, params, **kw: lines.append(params))
