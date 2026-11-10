@@ -3,9 +3,10 @@
  * The top bar's microphone: turns voice mode on and off (also Ctrl+Shift+Space
  * and "Modo de voz" in the Ctrl+K palette).
  *
- * In a browser without speech recognition (Firefox) it stays visible and,
- * pressed, explains that voice mode needs Chrome, Edge or Safari — never a
- * button that silently does nothing.
+ * In a browser without speech recognition (Firefox) voice mode still works
+ * when the company's AI provider transcribes on the server; when it does not,
+ * the button stays visible and, pressed, explains that voice mode needs
+ * Chrome, Edge or Safari — never a button that silently does nothing.
  */
 import { Mic, MicOff } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'

@@ -4,14 +4,23 @@
  * The Web Speech API is not in TypeScript's DOM library, so the little of it
  * voice mode uses is declared here. Recognition is Chrome / Edge / Safari
  * (prefixed `webkitSpeechRecognition`); Firefox has none — `speechSupported()`
- * says so, and the toggle explains instead of being a dead button.
+ * says so. When the company's AI provider can transcribe, voice mode uses
+ * serverRecognition.ts instead (same `Recognition` shape), which only needs
+ * the microphone — Firefox included.
  */
 import type { VoiceLang } from '@/lib/voice/contract'
 
 export interface RecognitionAlternative { transcript: string; confidence: number }
 export interface RecognitionResult { readonly isFinal: boolean; readonly length: number; [i: number]: RecognitionAlternative }
 export interface RecognitionResultList { readonly length: number; [i: number]: RecognitionResult }
-export interface RecognitionEvent extends Event { readonly resultIndex: number; readonly results: RecognitionResultList }
+export interface RecognitionEvent extends Event {
+  readonly resultIndex: number
+  readonly results: RecognitionResultList
+  /** Server transcription only: the clip was recorded while an answer was
+   *  being read aloud. Its text arrives later, when the answer may be over,
+   *  so "is the app speaking now" is not enough to tell. */
+  readonly heardWhileSpeaking?: boolean
+}
 export interface RecognitionErrorEvent extends Event { readonly error: string; readonly message?: string }
 
 export interface Recognition extends EventTarget {

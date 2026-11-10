@@ -4,6 +4,8 @@
  * understood / is doing, the pending "Voy a: …" with Confirmar / Cancelar,
  * and the last reply — or the last ANSWER to a question, with where it came
  * from. The speaker button mutes spoken answers (actions are never spoken).
+ * A small line under the header says who is listening: the server's accurate
+ * transcription or the browser's own recogniser.
  *
  * `data-voice-ui` on the root: the scanner skips it, so voice can never press
  * its own Confirmar. Bottom-centre on desktop, under the header on a phone
@@ -111,6 +113,12 @@ export default function VoiceOverlay() {
           <X size={15} aria-hidden="true" />
         </button>
       </div>
+
+      {v.engine && (
+        <p className="voice-source">
+          {v.engine === 'server' ? t('voice.engine_server') : t('voice.engine_browser')}
+        </p>
+      )}
 
       {v.interim ? (
         <p className="voice-transcript is-interim">{v.interim}</p>
