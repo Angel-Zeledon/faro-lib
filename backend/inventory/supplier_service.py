@@ -307,10 +307,15 @@ def assert_name_available(
     )
 
 
+# The purchase-plan constraints a supplier carries (purchase_plan_service).
+PLAN_CONSTRAINT_FIELDS = ("min_order_value", "min_order_units", "shipment_capacity_m3",
+                          "shipment_capacity_kg", "shipment_cost")
+
+
 def create_supplier(tenant_id: str, data: dict) -> dict:
     allowed = {"name", "email", "phone", "whatsapp", "lead_time_days", "lead_time_std",
                "review_period_days", "payment_terms", "payment_terms_days", "notes",
-               "erp_code"}
+               "erp_code", *PLAN_CONSTRAINT_FIELDS}
     safe = _stamp_lead_time_provenance(
         {k: v for k, v in data.items() if k in allowed}, data)
     if "erp_code" in safe:
@@ -342,7 +347,7 @@ def create_supplier(tenant_id: str, data: dict) -> dict:
 def update_supplier(tenant_id: str, supplier_id: str, data: dict) -> Optional[dict]:
     allowed = {"name", "email", "phone", "whatsapp", "lead_time_days", "lead_time_std",
                "review_period_days", "payment_terms", "payment_terms_days", "notes",
-               "erp_code"}
+               "erp_code", *PLAN_CONSTRAINT_FIELDS}
     safe = _stamp_lead_time_provenance(
         {k: v for k, v in data.items() if k in allowed}, data)
     if "erp_code" in safe:

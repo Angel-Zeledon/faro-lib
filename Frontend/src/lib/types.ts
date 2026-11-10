@@ -1141,6 +1141,10 @@ export interface InventoryStock {
   brand?:         string | null
   unit_of_measure?: string | null
   barcode?: string | null
+  /** Units per case the supplier ships in; null or 0 = loose units. */
+  case_pack?: number | null
+  unit_volume_m3?: number | null
+  unit_weight_kg?: number | null
 }
 
 export interface InventoryCalcExplanation {
@@ -3382,6 +3386,12 @@ export interface Supplier {
   payment_terms:  string | null
   /** The vendor number the company's ERP uses (purchase-order files). */
   erp_code?:      string | null
+  /** What the constrained purchase plan respects. null or 0 = none. */
+  min_order_value?:      number | null
+  min_order_units?:      number | null
+  shipment_capacity_m3?: number | null
+  shipment_capacity_kg?: number | null
+  shipment_cost?:        number | null
   notes:          string | null
   active:         boolean
   created_at:     string
@@ -4331,4 +4341,73 @@ export interface RecurringDeliveryPreview {
   skipped: number
   quantity: number
   total_units: number
+}
+
+// ── Constrained purchase plan (GET /inventory/purchase-plan) ─────────────────
+
+export type PurchasePlanReason =
+  | 'moq' | 'case_pack' | 'price_break' | 'supplier_minimum' | 'container_fill'
+  | 'joint_replenishment' | 'budget' | 'cost_unknown' | 'uncovered'
+
+export interface PurchasePlanLine {
+  key:                string
+  sku:                string
+  display_name?:      string | null
+  supplier:           string | null
+  /** need = the Panel says order; soon = brought forward to share a shipment. */
+  kind:               'need' | 'soon'
+  signal:             string
+  /** The Panel's own quantity, unchanged. */
+  recommended_qty?:   number | null
+  need_qty:           number
+  planned_qty:        number
+  uncovered_qty:      number
+  unit_price:         number | null
+  value:              number | null
+  price_tier_min_qty: number | null
+  early_days:         number | null
+  case_pack?:         number | null
+  reasons:            PurchasePlanReason[]
+}
+
+export interface PurchasePlanSupplier {
+  supplier:        string | null
+  lines:           number
+  units:           number
+  value:           number
+  containers:      number | null
+  fill_volume:     number | null
+  fill_weight:     number | null
+  min_order_value: number | null
+  min_order_units: number | null
+  shipment_cost:   number
+}
+
+export interface PurchasePlanBinding {
+  constraint: 'budget' | 'supplier_minimum' | 'container' | 'moq' | 'case_pack'
+            | 'price_break' | 'joint_replenishment' | 'container_fill'
+  products:   number
+  units:      number
+  value:      number
+  skus:       string[]
+  stays?:     { PEDIR_YA: number; PEDIR_PRONTO: number }
+  partial?:   number
+  saving?:    number
+  shipments_saved?:     number
+  shipment_cost_saved?: number
+  suppliers?: { supplier: string | null; containers?: number; fill_volume?: number | null;
+                fill_weight?: number | null; shipment_cost?: number }[]
+}
+
+export interface PurchasePlanResponse {
+  status:    'optimal' | 'unsolved'
+  lines:     PurchasePlanLine[]
+  suppliers: PurchasePlanSupplier[]
+  budgets:   { key: string; remaining: number; used: number; left: number; binding: boolean;
+               scope_type?: string; currency?: string }[]
+  binding:   PurchasePlanBinding[]
+  warnings:  { code: string; params: Record<string, unknown> }[]
+  summary:   { need_lines: number; planned_lines: number; brought_forward: number;
+               value: number; unknown_cost_lines: number; uncovered_lines: number }
+  session_id: string
 }

@@ -365,6 +365,7 @@ export interface MobileEditState {
   current_stock: string; lead_time_days: string; unit_cost: string; moq: string; supplier: string
   display_name: string; service_level: string; sale_price: string; category: string; family: string
   brand: string; unit_of_measure: string; barcode: string
+  case_pack: string; unit_volume_m3: string; unit_weight_kg: string
 }
 
 export function MobileEditSheet({ sku, state, setState, suppliers, onSave, onCancel, saving, notice }: {
@@ -444,6 +445,17 @@ export function MobileEditSheet({ sku, state, setState, suppliers, onSave, onCan
             <MField label={t('inventory.edit_min_per_order')} hint={t('inventory.help_moq')}>
               <input style={mInput} type="number" inputMode="numeric" min={0} name={`m-edit-moq-${sku}`} value={state.moq} onChange={set('moq')} />
             </MField>
+            <MField label={t('inventory.edit_case_pack')}>
+              <input style={mInput} type="number" inputMode="numeric" min={0} name={`m-edit-case-pack-${sku}`} value={state.case_pack} onChange={set('case_pack')} />
+            </MField>
+            <div style={two}>
+              <MField label={t('inventory.edit_unit_volume')}>
+                <input style={mInput} type="number" inputMode="decimal" min={0} step="any" name={`m-edit-unit-volume-${sku}`} value={state.unit_volume_m3} onChange={set('unit_volume_m3')} />
+              </MField>
+              <MField label={t('inventory.edit_unit_weight')}>
+                <input style={mInput} type="number" inputMode="decimal" min={0} step="any" name={`m-edit-unit-weight-${sku}`} value={state.unit_weight_kg} onChange={set('unit_weight_kg')} />
+              </MField>
+            </div>
           </div>
 
           <div style={group}>

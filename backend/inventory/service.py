@@ -208,7 +208,7 @@ def upsert_stock(
         "lead_time_days", "unit_cost", "moq", "supplier", "notes",
         "service_level",
         "sale_price", "category", "family", "brand", "unit_of_measure", "barcode",
-        "warehouse",
+        "warehouse", "case_pack", "unit_volume_m3", "unit_weight_kg",
     }
 
     # warehouse is NOT NULL with a DB default of 'principal', but the ON CONFLICT
@@ -2645,6 +2645,11 @@ def _compute_inventory_status(
             "brand":              stock.get("brand") if stock else None,
             "unit_of_measure":      stock.get("unit_of_measure") if stock else None,
             "barcode":      stock.get("barcode") if stock else None,
+            # What the constrained purchase plan reads (purchase_plan_service);
+            # carried here so the product row can show and edit them.
+            "case_pack":      stock.get("case_pack") if stock else None,
+            "unit_volume_m3": stock.get("unit_volume_m3") if stock else None,
+            "unit_weight_kg": stock.get("unit_weight_kg") if stock else None,
             "has_forecast":       has_forecast,
             "has_stock":          has_stock,
             "daily_demand":     round(avg_daily, 4) if avg_daily is not None else None,

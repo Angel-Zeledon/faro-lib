@@ -13,6 +13,7 @@ import Pagination from '@/components/table/Pagination'
 import { EmptyState, ErrorState, InlineError, LoadingState, SkeletonTable, useErrorDetail } from '@/components/ui/States'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { DEFAULT_LEAD_TIME_DAYS } from '@/lib/inventoryDefaults'
+import { formatMoney } from '@/lib/currency'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import Card from '@/components/ui/Card'
 import Input, { Field, Select, Textarea } from '@/components/ui/Input'
@@ -148,6 +149,19 @@ interface SupplierForm {
   payment_terms:  string
   erp_code:       string
   notes:          string
+  // What the constrained purchase plan respects. Empty = none.
+  min_order_value:      string
+  min_order_units:      string
+  shipment_capacity_m3: string
+  shipment_capacity_kg: string
+  shipment_cost:        string
+}
+
+const numText = (n: number | null | undefined) => (n ? String(n) : '')
+/** A typed number, or 0 ("no such rule") for an empty or unreadable box. */
+const planNumber = (text: string) => {
+  const v = parseFloat(text)
+  return Number.isFinite(v) && v > 0 ? v : 0
 }
 
 /**
@@ -166,7 +180,8 @@ interface SupplierForm {
  * chose it.
  */
 function blankForm(name = ''): SupplierForm {
-  return { name, email: '', phone: '', whatsapp: '', lead_time_days: '', lead_time_std: '3', review_period_days: '', payment_terms: '', erp_code: '', notes: '' }
+  return { name, email: '', phone: '', whatsapp: '', lead_time_days: '', lead_time_std: '3', review_period_days: '', payment_terms: '', erp_code: '', notes: '',
+    min_order_value: '', min_order_units: '', shipment_capacity_m3: '', shipment_capacity_kg: '', shipment_cost: '' }
 }
 
 function supplierToForm(s: Supplier): SupplierForm {
@@ -181,6 +196,11 @@ function supplierToForm(s: Supplier): SupplierForm {
     payment_terms:  s.payment_terms ?? '',
     erp_code:       s.erp_code ?? '',
     notes:          s.notes ?? '',
+    min_order_value:      numText(s.min_order_value),
+    min_order_units:      numText(s.min_order_units),
+    shipment_capacity_m3: numText(s.shipment_capacity_m3),
+    shipment_capacity_kg: numText(s.shipment_capacity_kg),
+    shipment_cost:        numText(s.shipment_cost),
   }
 }
 
@@ -326,6 +346,52 @@ function SupplierFormPanel({
         </Field>
       </div>
 
+      {/* Minimum order and shipping: what the constrained purchase plan fits
+          the order to. Empty means the supplier has no such rule. */}
+      <div style={{ fontSize: 12, fontWeight: 600, color: C.muted, marginTop: 4 }}>
+        {t('suppliers.form_plan_section')}
+      </div>
+      <div style={{ fontSize: 11, color: C.dim, marginTop: -6, lineHeight: 1.5 }}>{t('suppliers.form_plan_section_hint')}</div>
+      <div style={pair}>
+        <Field label={t('suppliers.form_min_order_value_label')} labelStyle={FORM_LABEL_STYLE}>
+          <Input name="supplier_min_order_value" type="number" inputMode="decimal" min={0}
+                 value={form.min_order_value} onChange={set('min_order_value')}
+                 aria-label={t('suppliers.form_min_order_value_label')} />
+        </Field>
+        <Field label={t('suppliers.form_min_order_units_label')} labelStyle={FORM_LABEL_STYLE}>
+          <Input name="supplier_min_order_units" type="number" inputMode="decimal" min={0}
+                 value={form.min_order_units} onChange={set('min_order_units')}
+                 aria-label={t('suppliers.form_min_order_units_label')} />
+        </Field>
+      </div>
+      <div style={pair}>
+        <Field label={t('suppliers.form_capacity_m3_label')} labelStyle={FORM_LABEL_STYLE}>
+          <Input name="supplier_shipment_capacity_m3" type="number" inputMode="decimal" min={0}
+                 value={form.shipment_capacity_m3} onChange={set('shipment_capacity_m3')}
+                 aria-label={t('suppliers.form_capacity_m3_label')} />
+        </Field>
+        <Field label={t('suppliers.form_capacity_kg_label')} labelStyle={FORM_LABEL_STYLE}>
+          <Input name="supplier_shipment_capacity_kg" type="number" inputMode="decimal" min={0}
+                 value={form.shipment_capacity_kg} onChange={set('shipment_capacity_kg')}
+                 aria-label={t('suppliers.form_capacity_kg_label')} />
+        </Field>
+      </div>
+      <div style={pair}>
+        <Field
+          label={
+            <Tooltip text={t('suppliers.form_shipment_cost_tip')}>
+              <span>{t('suppliers.form_shipment_cost_label')}</span>
+              <Info size={9} color={C.dim} style={{ opacity: 0.5 }} aria-hidden="true" />
+            </Tooltip>
+          }
+          labelStyle={FORM_LABEL_STYLE}
+        >
+          <Input name="supplier_shipment_cost" type="number" inputMode="decimal" min={0}
+                 value={form.shipment_cost} onChange={set('shipment_cost')}
+                 aria-label={t('suppliers.form_shipment_cost_label')} />
+        </Field>
+      </div>
+
       {/* Notes */}
       <Field label={t('suppliers.form_notes_label')} labelStyle={FORM_LABEL_STYLE}>
         <Textarea
@@ -445,6 +511,8 @@ function SupplierSheet({ supplier, onClose, onEdit, onDelete, missingContact, sl
             <div><div style={factLabel}>{t('suppliers.table_variability')}</div><div style={factValue}>±{s.lead_time_std}d</div></div>
             <div><div style={factLabel}>{t('suppliers.table_payment_terms')}</div><div style={factValue}>{s.payment_terms || '—'}</div></div>
             <div><div style={factLabel}>{t('suppliers.form_review_period_label')}</div><div style={factValue}>{s.review_period_days ? `${s.review_period_days}d` : '—'}</div></div>
+            <div><div style={factLabel}>{t('suppliers.form_min_order_value_label')}</div><div style={factValue}>{s.min_order_value ? formatMoney(s.min_order_value) : '—'}</div></div>
+            <div><div style={factLabel}>{t('suppliers.form_capacity_m3_label')}</div><div style={factValue}>{s.shipment_capacity_m3 ? `${s.shipment_capacity_m3} m³` : '—'}</div></div>
           </div>
           <div style={{ fontSize: 13.5, lineHeight: 1.5, padding: '10px 12px', borderRadius: 10, background: C.card, border: `1px solid ${C.border}` }}>
             <LeadTimeLearning supplier={s} />
@@ -735,6 +803,13 @@ function SuppliersPageInner() {
       // An empty box clears the code (the server stores it as none).
       erp_code:       form.erp_code.trim(),
       notes:          form.notes.trim() || null,
+      // An empty box sends 0, which the plan reads as "no such rule" — the
+      // server keeps an omitted field as it was, so clearing must send a value.
+      min_order_value:      planNumber(form.min_order_value),
+      min_order_units:      planNumber(form.min_order_units),
+      shipment_capacity_m3: planNumber(form.shipment_capacity_m3),
+      shipment_capacity_kg: planNumber(form.shipment_capacity_kg),
+      shipment_cost:        planNumber(form.shipment_cost),
     }
     try {
       if (editing) {

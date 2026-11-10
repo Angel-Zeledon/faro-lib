@@ -33,6 +33,7 @@ import { PriceBreakPanel } from '@/components/inventory/PriceBreakPanel'
 import { CashFitPanel } from '@/components/inventory/CashFitPanel'
 import BudgetPanel, { BudgetChip, type BudgetNote } from '@/components/inventory/BudgetPanel'
 import BudgetCartCheck from '@/components/inventory/BudgetCartCheck'
+import ConstrainedPlanPanel from '@/components/inventory/ConstrainedPlanPanel'
 import CostCenterPicker, { useActiveCostCenters } from '@/components/po/CostCenterPicker'
 import { useAutoSession } from '@/hooks/useAutoSession'
 import DataFreshness from '@/components/ui/DataFreshness'
@@ -1119,6 +1120,12 @@ export default function HoyPage() {
   setCart(prev => prev.map(i => i.sku === sku && i.status !== 'ordered' ? { ...i, status: 'rejected' as ActionStatus } : i))
  }
 
+ // The constrained plan's quantities, applied to the lines already in the cart.
+ const cartSkus = new Set(cart.filter(i => i.status !== 'ordered').map(i => i.sku))
+ function applyPlan(lines: { sku: string; qty: number }[]) {
+  for (const l of lines) changeQty(l.sku, l.qty)
+ }
+
  function changeQty(sku: string, qty: number) {
   setCart(prev => prev.map(i => i.sku === sku && i.status !== 'ordered' ? { ...i, qty, status: 'modified' as ActionStatus } : i))
  }
@@ -1620,6 +1627,7 @@ export default function HoyPage() {
       {narrativeNode}
       <AdvicePanel enabled={!!briefing} compact />
       <BudgetPanel sessionId={sessionId} onNotes={setBudgetNotes} reloadToken={budgetReload} />
+      <ConstrainedPlanPanel sessionId={sessionId} cartSkus={cartSkus} canApply={canEdit} onApply={applyPlan} />
       {(briefing?.transfer_suggestions?.length ?? 0) > 0 && (
        <div style={{ marginBottom: 14, minWidth: 0 }}>
         <TransferSuggestions suggestions={briefing?.transfer_suggestions ?? []} canApprove={canEdit} />
@@ -1861,6 +1869,11 @@ export default function HoyPage() {
         {/* Purchase budget: burn against the calendar and what to fund first.
             Annotates the lines below; it never changes a quantity. */}
         <BudgetPanel sessionId={sessionId} onNotes={setBudgetNotes} reloadToken={budgetReload} />
+
+        {/* The constrained plan: the same recommendations fitted to budget,
+            minimums, cases, price breaks, containers and shared shipments.
+            Solved on demand; it changes the cart only when the buyer says so. */}
+        <ConstrainedPlanPanel sessionId={sessionId} cartSkus={cartSkus} canApply={canEdit} onApply={applyPlan} />
 
         {/* The hero: what to order today, as one calm list. Rows share a
             container and are separated by hairlines, so they line up and have
