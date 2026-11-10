@@ -96,19 +96,14 @@ def _usable_session(tenant_id: str, session_id: Optional[str]) -> dict:
         if not session_id:
             raise AppError("demand_plan_no_session",
                            "Train a forecast before saving a demand plan", status_code=409)
+    from backend.sessions.planning_scope import unusable_reason
     row = query_one(
         """SELECT id, name, status, granularity, archived_at, is_backtest
              FROM sessions WHERE id = %s AND tenant_id = %s""",
         (session_id, tenant_id))
     if not row:
         raise AppError("demand_plan_session_not_found", "Forecast not found", status_code=404)
-    reason = None
-    if row["status"] != "COMPLETED":
-        reason = "not_completed"
-    elif row.get("archived_at") is not None:
-        reason = "archived"
-    elif row.get("is_backtest"):
-        reason = "backtest"
+    reason = unusable_reason(row)
     if reason:
         raise AppError("demand_plan_session_not_usable",
                        "A demand plan is built from a completed, active forecast",

@@ -11,6 +11,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useWarehouses } from '@/components/inventory/WarehouseControls'
 import { getUser } from '@/lib/auth'
+import { planningSessions } from '@/lib/planningSessions'
 import { visibleCommands, scoreCommand, scoreSku, type Command } from '@/components/command/commands'
 
 
@@ -234,9 +235,7 @@ export default function SkuSearchOverlay() {
     setListError(null)
     getSessions()
       .then(list => {
-        const completed = list
-          .filter(s => s.status === 'COMPLETED')
-          .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+        const completed = planningSessions(list)
         if (completed.length === 0) {
           setListError(t('search.no_session'))
           setLoadingList(false)

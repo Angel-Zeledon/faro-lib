@@ -24,6 +24,7 @@ from backend.config import settings
 from backend.db import session_store
 from backend.db.connection import execute, query, query_one
 from backend.errors import AppError
+from backend.sessions.planning_scope import planning_sql
 from backend.lineage.hashing import dataset_content_hash
 from backend.model_registry import service as registry
 from backend.sessions import service as session_svc
@@ -299,8 +300,7 @@ def reforecast_parents_for_schedule(
     if not serving:
         return []
     rows = query(
-        """SELECT id FROM sessions WHERE tenant_id = %s AND status = 'COMPLETED'
-             AND archived_at IS NULL AND NOT is_backtest
+        f"""SELECT id FROM sessions WHERE tenant_id = %s AND {planning_sql()}
              AND (id = %s OR (family_id IS NOT NULL AND family_id = %s))
            ORDER BY updated_at DESC""",
         (tenant_id, serving["id"], serving["family_id"]),

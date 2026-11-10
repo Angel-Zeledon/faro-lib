@@ -31,6 +31,9 @@ REASON_LAUNCH_FAILED = "launch_failed"
 # The plan's daily training ceiling was spent: skipped, not failed, and the
 # next due slot tries again. Params: {max, used}.
 REASON_TRAINING_CAP = "training_cap_reached"
+# The template is a back-test (armed before saving one was refused): it is
+# never retrained, because the run would plan on its truncated history.
+REASON_TEMPLATE_BACKTEST = "template_is_backtest"
 
 
 def record_run(

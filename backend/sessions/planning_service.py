@@ -16,6 +16,7 @@ from typing import Optional
 
 from backend.db.connection import query, query_one
 from backend.errors import AppError
+from backend.sessions.planning_scope import eligible_sql, planning_sql
 from backend.sessions.family_service import GENEROUS_REACH
 from backend.tenants import service as tenant_svc
 
@@ -42,9 +43,8 @@ def _newest_family_id(tenant_id: str) -> Optional[str]:
     """The family_id of the most recently created family session, or None when
     the tenant has no family (pre-feature data)."""
     row = query_one(
-        """SELECT family_id FROM sessions
-           WHERE tenant_id = %s AND family_id IS NOT NULL
-             AND archived_at IS NULL AND NOT is_backtest
+        f"""SELECT family_id FROM sessions
+           WHERE tenant_id = %s AND family_id IS NOT NULL AND {eligible_sql()}
            ORDER BY created_at DESC LIMIT 1""",
         (tenant_id,))
     return row["family_id"] if row else None
@@ -56,9 +56,9 @@ def _available_periods(tenant_id: str, family_id: Optional[str]) -> list[str]:
     if not family_id:
         return ["daily"]
     rows = query(
-        """SELECT DISTINCT granularity FROM sessions
+        f"""SELECT DISTINCT granularity FROM sessions
            WHERE tenant_id = %s AND family_id = %s AND granularity IS NOT NULL
-             AND archived_at IS NULL""",
+             AND {eligible_sql()}""",
         (tenant_id, family_id))
     grains = {r["granularity"] for r in rows}
     out = [g for g in _PERIOD_ORDER if g in grains]
@@ -228,9 +228,9 @@ def resolve_active_session(tenant_id: str) -> Optional[str]:
         period, _source, _reason = _period_choice(
             stored, _available_periods(tenant_id, family_id))
         row = query_one(
-            """SELECT id AS session_id FROM sessions
+            f"""SELECT id AS session_id FROM sessions
                WHERE tenant_id = %s AND family_id = %s AND granularity = %s
-                 AND status = 'COMPLETED' AND archived_at IS NULL AND NOT is_backtest
+                 AND {planning_sql()}
                ORDER BY updated_at DESC LIMIT 1""",
             (tenant_id, family_id, period))
         if row:

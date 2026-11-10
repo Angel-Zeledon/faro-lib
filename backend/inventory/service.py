@@ -4956,22 +4956,25 @@ def get_morning_briefing(tenant_id: str, session_id: str, service_level: float =
 # ── Alert logic ───────────────────────────────────────────────────────────────
 
 def get_tenants_with_active_sessions() -> list[dict]:
-    """Returns all tenants that have at least one COMPLETED session."""
+    """Returns all tenants that have at least one session that drives planning."""
+    from backend.sessions.planning_scope import planning_sql
     return query(
-        """SELECT DISTINCT s.tenant_id, t.name AS tenant_name,
+        f"""SELECT DISTINCT s.tenant_id, t.name AS tenant_name,
                   MAX(s.updated_at) AS last_session_at
            FROM sessions s
            JOIN tenants t ON t.id = s.tenant_id
-           WHERE s.status = 'COMPLETED' AND s.archived_at IS NULL AND NOT s.is_backtest
+           WHERE {planning_sql("s")}
            GROUP BY s.tenant_id, t.name""",
     )
 
 
 def get_latest_completed_session(tenant_id: str) -> Optional[dict]:
+    """The newest session that may drive planning (never a back-test or an
+    archived one), or None."""
+    from backend.sessions.planning_scope import planning_sql
     return query_one(
-        """SELECT id AS session_id FROM sessions
-           WHERE tenant_id = %s AND status = 'COMPLETED'
-             AND archived_at IS NULL AND NOT is_backtest
+        f"""SELECT id AS session_id FROM sessions
+           WHERE tenant_id = %s AND {planning_sql()}
            ORDER BY updated_at DESC LIMIT 1""",
         (tenant_id,),
     )

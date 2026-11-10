@@ -26,6 +26,7 @@ from typing import Any, Optional
 
 from backend.db.connection import query, query_one, execute, _json
 from backend.errors import AppError
+from backend.sessions.planning_scope import refuse_excluded_session
 from backend.inventory.defaults import SOURCE_USER
 
 log = logging.getLogger(__name__)
@@ -165,6 +166,16 @@ def normalize_rules(raw_rules: Any) -> list[dict]:
 
 # ── Persistence ───────────────────────────────────────────────────────────────
 
+def _refuse_non_planning(tenant_id: str, session_id: str) -> None:
+    """A scenario is planning on a forecast: never on a back-test (trained on
+    truncated history) nor on an archived session. Refused on save AND on
+    run, so a deep link or an API call cannot do what the picker hides."""
+    refuse_excluded_session(
+        tenant_id, session_id, code="scenario_session_not_usable",
+        message="A scenario is built on an active forecast, not on a back-test "
+                "or an archived session.")
+
+
 def create_scenario(
     tenant_id: str,
     session_id: str,
@@ -176,6 +187,7 @@ def create_scenario(
     if not clean_name:
         raise AppError("scenario_name_required", "A scenario needs a name")
     clean_rules = normalize_rules(rules)
+    _refuse_non_planning(tenant_id, session_id)
     row = query_one(
         """INSERT INTO scenarios (tenant_id, session_id, name, rules, created_by)
            VALUES (%s, %s, %s, %s, %s)
@@ -603,6 +615,7 @@ def run_scenario(
     from backend.scenarios import bridge
 
     clean_rules = normalize_rules(rules)
+    _refuse_non_planning(tenant_id, session_id)
 
     # The grain the semáforo reads the forecast in must be the grain the
     # forecast WAS made in: one step of a weekly run is a week of demand. The

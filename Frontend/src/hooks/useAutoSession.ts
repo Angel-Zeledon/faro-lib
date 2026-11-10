@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getSessions, getPlanning } from '@/lib/api'
 import type { SessionInfo } from '@/lib/types'
 import { usePlanning } from '@/contexts/PlanningContext'
+import { planningSessions } from '@/lib/planningSessions'
 
 export interface AutoSessionResult {
   sessionId:         string
@@ -75,9 +76,7 @@ export function useAutoSession(): AutoSessionResult {
         let preferred = ''
         try { preferred = (await getPlanning()).active_session_id ?? '' } catch { /* fall back */ }
         if (!preferred) {
-          const completed = list
-            .filter(s => s.status === 'COMPLETED')
-            .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+          const completed = planningSessions(list)
           preferred = completed.length ? completed[0].session_id : ''
         }
         if (preferred && !sessionIdRef.current) setSessionId(preferred)
@@ -89,9 +88,8 @@ export function useAutoSession(): AutoSessionResult {
   useEffect(() => { load() }, [load])
 
   const currentSession    = sessions.find(s => s.session_id === sessionId)
-  const completedSessions = sessions
-    .filter(s => s.status === 'COMPLETED')
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  // The sessions a planning screen may offer: never a back-test or an archived one.
+  const completedSessions = planningSessions(sessions)
 
   return { sessionId, setSessionId, currentSession, completedSessions, loading, error, refresh: load }
 }

@@ -14,6 +14,7 @@ import {
   DEFAULT_HOLDING_COST_PCT, DEFAULT_LEAD_TIME_DAYS, DEFAULT_SERVICE_LEVEL,
 } from '@/lib/inventoryDefaults'
 import { defaultRunName, granularityLabels } from '@/lib/runName'
+import { planningSessions } from '@/lib/planningSessions'
 import { validateSalesCsv } from '@/lib/csvCheck'
 import type { CsvIssueGroup } from '@/lib/csvCheck'
 import UploadGuide from '@/components/upload/UploadGuide'
@@ -1025,7 +1026,9 @@ function QuickStartPageContent() {
  // Only completed sessions that still have their dataset can be cloned.
  getSessionSummaries(0, 50)
  .then(r => setClonableSessions(
- (r.items ?? []).filter(s => s.status === 'COMPLETED' && s.dataset_id),
+ // A back-test trained on a truncated copy: cloning it would train
+ // that cut file into an ordinary session that then drives planning.
+ planningSessions(r.items ?? []).filter(s => s.dataset_id),
  ))
  .catch(() => { /* clone tab simply stays hidden */ })
  }, [])

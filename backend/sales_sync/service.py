@@ -44,6 +44,7 @@ from backend.activity.events import record_event
 from backend.config import settings
 from backend.db.connection import _json, execute, query, query_one
 from backend.errors import AppError
+from backend.sessions.planning_scope import planning_sql
 
 log = logging.getLogger(__name__)
 
@@ -533,9 +534,8 @@ def _schedules_on(tenant_id: str, dataset_id: str) -> list[dict]:
 def _forecast_to_follow(tenant_id: str, dataset_id: str) -> Optional[dict]:
     """The newest completed forecast a person trained on this dataset."""
     row = query_one(
-        """SELECT id, name FROM sessions
-            WHERE tenant_id = %s AND dataset_id = %s AND status = 'COMPLETED'
-              AND archived_at IS NULL AND NOT COALESCE(is_backtest, FALSE)
+        f"""SELECT id, name FROM sessions
+            WHERE tenant_id = %s AND dataset_id = %s AND {planning_sql()}
             ORDER BY COALESCE(is_reforecast, FALSE), updated_at DESC LIMIT 1""",
         (tenant_id, dataset_id))
     return dict(row) if row else None

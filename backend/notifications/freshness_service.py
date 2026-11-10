@@ -33,6 +33,7 @@ from typing import Optional
 
 from backend.config import settings
 from backend.db.connection import query, query_one
+from backend.sessions.planning_scope import planning_sql
 
 log = logging.getLogger(__name__)
 
@@ -134,12 +135,11 @@ def get_sales_freshness(tenant_id: str, now: Optional[datetime] = None) -> dict:
     """
     now = _now(now)
     row = query_one(
-        """SELECT s.id AS session_id, s.name AS session_name, s.updated_at,
-                  sc.inspection #>> '{profile,stats,date_max}' AS data_through
+        f"""SELECT s.id AS session_id, s.name AS session_name, s.updated_at,
+                  sc.inspection #>> '{{profile,stats,date_max}}' AS data_through
            FROM sessions s
            LEFT JOIN session_configs sc ON sc.session_id = s.id
-           WHERE s.tenant_id = %s AND s.status = 'COMPLETED'
-             AND s.archived_at IS NULL AND NOT s.is_backtest
+           WHERE s.tenant_id = %s AND {planning_sql("s")}
            ORDER BY s.updated_at DESC LIMIT 1""",
         (tenant_id,),
     )
@@ -192,11 +192,10 @@ def _latest_store_data_through(tenant_id: str) -> dict[str, str]:
     so this is one small JSON read; empty when the sales file has no store
     column or the session predates the field."""
     row = query_one(
-        """SELECT sr.training_result -> 'store_data_through' AS through
+        f"""SELECT sr.training_result -> 'store_data_through' AS through
            FROM sessions s
            JOIN session_results sr ON sr.session_id = s.id
-           WHERE s.tenant_id = %s AND s.status = 'COMPLETED'
-             AND s.archived_at IS NULL AND NOT s.is_backtest
+           WHERE s.tenant_id = %s AND {planning_sql("s")}
            ORDER BY s.updated_at DESC LIMIT 1""",
         (tenant_id,),
     )
@@ -320,7 +319,7 @@ def _tenants_with_completed_sessions() -> list[str]:
     would be nonsense."""
     return [
         r["tenant_id"] for r in query(
-            "SELECT DISTINCT tenant_id FROM sessions WHERE status = 'COMPLETED'")
+            f"SELECT DISTINCT tenant_id FROM sessions WHERE {planning_sql()}")
     ]
 
 

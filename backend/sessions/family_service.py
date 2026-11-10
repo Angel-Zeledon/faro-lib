@@ -316,10 +316,13 @@ def launch_training_family(
                 session_store.set_field(tenant_id, sib_id, field, val)
         session_store.set_field(tenant_id, sib_id, "granularity_cfg",
                                 {"strategy": "aggregate", "target_freq": spec["target_freq"]})
+        # A back-test's siblings are back-tests from birth: flagged only after
+        # the launch returned, a sibling was briefly an ordinary member of the
+        # newest family, which is what the planning resolver follows.
         execute(
-            "UPDATE sessions SET family_id=%s, granularity=%s, updated_at=NOW() "
-            "WHERE id=%s AND tenant_id=%s",
-            (family_id, spec["granularity"], sib_id, tenant_id))
+            "UPDATE sessions SET family_id=%s, granularity=%s, is_backtest=%s, "
+            "updated_at=NOW() WHERE id=%s AND tenant_id=%s",
+            (family_id, spec["granularity"], not counts_as_training, sib_id, tenant_id))
         session_svc.force_status(tenant_id, sib_id, "MODELS_CONFIGURED")
         members.append({"session_id": sib_id, "granularity": spec["granularity"]})
 
