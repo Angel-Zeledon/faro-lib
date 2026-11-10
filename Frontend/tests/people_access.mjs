@@ -484,21 +484,26 @@ await part('viewer walk', async () => {
   check(await appears(pv.getByText('El consumo de la API lo ve un administrador de la cuenta.')),
         '/api tells a viewer that usage is for an administrator')
 
-  // A refused upload says why and writes nothing.
+  // /ventas no longer offers a viewer an upload the server would refuse
+  // (fix/e2e-viewer, 2026-11-10): it says who can load sales, shows no drop
+  // zone, and the server still refuses the upload if it is attempted directly.
   const datasetsBefore = await count(`SELECT count(*) AS n FROM datasets WHERE tenant_id = %(t)s`)
   await visit(pv, '/ventas')
-  const [upload] = await Promise.all([
-    pv.waitForResponse(r => r.url().includes('/api/datasets') && r.request().method() === 'POST', { timeout: 60000 }),
-    (async () => {
-      const [chooser] = await Promise.all([
-        pv.waitForEvent('filechooser', { timeout: 30000 }),
-        pv.getByText('Arrastra tu archivo aquí').first().click(),
-      ])
-      await chooser.setFiles(SAMPLE_CSV)
-    })(),
-  ])
-  check(upload.status() === 403, 'a viewer\'s sales upload is refused by the server (403)', String(upload.status()))
-  check(await appears(pv.getByText('Tu rol no puede hacer esto.')), 'the upload screen says "Tu rol no puede hacer esto."')
+  check(await appears(pv.getByText('Cargar ventas es para analistas y administradores')),
+        '/ventas tells a viewer that loading sales is for analysts and administrators')
+  check(await pv.getByText('Arrastra tu archivo aquí').count() === 0 &&
+        await pv.locator('input[type="file"]').count() === 0,
+        '/ventas offers a viewer no drop zone and no file input')
+  const direct = await pv.evaluate(async () => {
+    const fd = new FormData()
+    fd.append('file', new Blob(['date,sku,sales\n2026-01-01,A,1\n'], { type: 'text/csv' }), 'x.csv')
+    const r = await fetch('/api/datasets', {
+      method: 'POST', body: fd,
+      headers: { Authorization: `Bearer ${localStorage.getItem('fp_access_token')}` },
+    })
+    return r.status
+  })
+  check(direct === 403, 'a viewer\'s direct sales upload is refused by the server (403)', String(direct))
   check(await count(`SELECT count(*) AS n FROM datasets WHERE tenant_id = %(t)s`) === datasetsBefore,
         'DB: no dataset was written')
 
