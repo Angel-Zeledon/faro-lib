@@ -2924,6 +2924,21 @@ export const getMorningNarrative = (
   )
 
 
+// Advice over the company's own data (backend/advice/). `silent` for the same
+// reason as the narrative: both panels render their own state, and a failed
+// advice panel must not raise a toast over a purchasing screen that works.
+export const getAdvice = (language = 'es') =>
+  request<import('./types').AdviceResponse>(
+    'GET', `/ai/advice?language=${encodeURIComponent(language)}`, undefined, { silent: true },
+  )
+
+/** Why one product's recommendation is this number, and what to do. */
+export const explainSku = (sessionId: string, sku: string, language = 'es') =>
+  request<import('./types').ForecastExplanation>(
+    'POST', '/ai/narrative/forecast-explanation',
+    { session_id: sessionId, sku, language }, { silent: true },
+  )
+
 export const getSuggestedQuestions = (profile = 'distributor', hasInventory = true, hasProduction = false) =>
   request<import('./types').SuggestedQuestion[]>(
     'POST', '/ai/suggested-questions', { profile, has_inventory: hasInventory, has_production: hasProduction }

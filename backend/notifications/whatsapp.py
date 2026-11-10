@@ -183,9 +183,14 @@ def build_inventory_alert_text(
     transfer_count: int = 0,
     period: str = "daily",
     scope_warehouses: list[str] | None = None,
+    advice: dict | None = None,
 ) -> str:
     """
     Compact daily-alert message: WhatsApp favours short, scannable text.
+
+    `advice`: the account's top advice, as for the email digest
+    (`backend/advice/digest.py`): listed before the link, with the rule-based
+    note when it applies. None leaves the message as it was.
 
     Callers pass the FULL lists: the counts are taken before the message is
     trimmed to _ALERT_MAX_CRITICAL_LINES, so "y N más" states how many SKUs are
@@ -229,6 +234,14 @@ def build_inventory_alert_text(
             "alert_whatsapp_transfer_one" if transfer_count == 1 else "alert_whatsapp_transfer_many",
             n=transfer_count,
         ))
+    advice_items = (advice or {}).get("items") or []
+    if advice_items:
+        lines.append("")
+        lines.append(render_es("digest_advice_whatsapp_title"))
+        if advice.get("rules_only"):
+            lines.append(render_es("digest_advice_rules_note"))
+        lines.extend(f"• {a.get('text') or ''}" for a in advice_items)
+        lines.append("")
     lines.append(render_es("alert_whatsapp_cta", url=inventory_url))
     return "\n".join(lines)
 

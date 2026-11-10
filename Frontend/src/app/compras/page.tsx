@@ -45,6 +45,7 @@ import {
   EmptyState, ErrorState, LoadingState, SkeletonCards, SkeletonTable, useErrorDetail,
 } from '@/components/ui/States'
 import NarrativeCard from '@/components/ui/NarrativeCard'
+import AdvicePanel from '@/components/advice/AdvicePanel'
 import HelpTip from '@/components/ui/HelpTip'
 import { ReceptionModal } from '@/components/po/POHistory'
 import { ForwardPOActions } from '@/components/po/ForwardPOActions'
@@ -1617,6 +1618,7 @@ export default function HoyPage() {
      loadedAtText={loadedAt ? timeSince(loadedAt, t) : null}
      intro={<>
       {narrativeNode}
+      <AdvicePanel enabled={!!briefing} compact />
       <BudgetPanel sessionId={sessionId} onNotes={setBudgetNotes} reloadToken={budgetReload} />
       {(briefing?.transfer_suggestions?.length ?? 0) > 0 && (
        <div style={{ marginBottom: 14, minWidth: 0 }}>
@@ -1838,6 +1840,10 @@ export default function HoyPage() {
           />
          </div>
         )}
+
+        {/* Account-level advice the cards below do not show (backend/advice/).
+            Loaded after the briefing, so the two heavy reads never race. */}
+        <AdvicePanel enabled={!!briefing} />
 
         {/* Transfer suggestions (feature 5.4) — stock exists, wrong warehouse.
             Rendered before the urgent purchases: moving boxes is free. The

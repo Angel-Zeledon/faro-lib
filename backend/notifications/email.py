@@ -484,6 +484,32 @@ def _coverage_label(value: float, period: str) -> str:
     return render_es(f"unit_{stem}_many", n=f"{value:.0f}")
 
 
+def _advice_block(advice: dict | None) -> str:
+    """The digest's "advice for today" list. Every text is escaped: it carries
+    product, supplier and customer names typed by people, and the model's
+    wording."""
+    items = (advice or {}).get("items") or []
+    if not items:
+        return ""
+    rows = "".join(
+        f'<li style="margin:0 0 10px;font-size:13px;line-height:1.5;">'
+        f'{html_lib.escape(str(i.get("text") or ""))} '
+        f'<a href="{html_lib.escape(str(i.get("url") or ""), quote=True)}" '
+        f'style="color:{_PRIMARY};font-weight:600;text-decoration:none;">'
+        f'{render_es("digest_advice_link")} &rarr;</a></li>'
+        for i in items
+    )
+    note = (
+        f'<p style="color:{_DIM};font-size:11px;margin:0 0 8px;">'
+        f'{render_es("digest_advice_rules_note")}</p>'
+    ) if advice.get("rules_only") else ""
+    return (
+        f'<p style="font-size:15px;font-weight:700;margin:24px 0 8px;">'
+        f'{render_es("digest_advice_title")}</p>'
+        f'{note}<ul style="margin:0;padding-left:18px;">{rows}</ul>'
+    )
+
+
 def send_inventory_alert_email(
     to: str,
     critical_items: list[dict],
@@ -492,9 +518,15 @@ def send_inventory_alert_email(
     period: str = "daily",
     tenant_id: str | None = None,
     scope_warehouses: list[str] | None = None,
+    advice: dict | None = None,
 ) -> bool:
     """
     Daily digest: SKUs at risk of stockout. Returns True if sent.
+
+    `advice`: the account's top advice (`backend/advice/digest.py`):
+    {"items": [{"text", "url"}], "rules_only": bool}, printed under the table
+    with a line saying so when it is the rule-based version. None leaves the
+    message exactly as it was.
 
     `scope_warehouses`: set only for a recipient limited to some warehouses.
     The lists are then their warehouses' rows, the subject and the body name
@@ -617,6 +649,7 @@ def send_inventory_alert_email(
           {summary_warning}
         </p>
         {table_html}
+        {_advice_block(advice)}
         {_button(render_es("alert_email_cta"), inventory_url)}
         <p style="color:{_DIM};font-size:11px;margin:0;">
           {render_es("alert_email_footer")}

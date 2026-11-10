@@ -5,7 +5,7 @@ Generates natural language narratives from structured business data.
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from backend.api.v1.currency import currency_of
@@ -118,9 +118,18 @@ def forecast_explanation(
     """
     Explains a specific SKU's inventory signal and recommendation in plain language.
     """
+    # The docstring above is the published API description (public-api.json);
+    # what the answer holds, since 2026-11-09 (`backend/advice/sku.py`):
+    # built from the product's own row of the stock signal. `explanation_code` /
+    # `explanation_params` are the reorder sentence and `lines` the breakdown,
+    # caveats and next step, each a code + params for the reader's catalogue.
+    # With a model, `explanation` is its rewording — only when every figure in
+    # it is found in the row (`source: "ai"`); otherwise the rule text
+    # (`fallback: true`, `reason` says why, `unverified` lists rejected figures).
     wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
-    from backend.inventory.service import get_inventory_status
-    from backend.ai.narrative_service import generate_forecast_explanation
+    from backend.advice import sku as sku_advice
+    from backend.formatting import money
+    from backend.inventory.service import _coverage_unit, get_inventory_status
 
     try:
         period   = planning_service.get_planning(user.tenant_id).get("period", "daily")
@@ -128,15 +137,38 @@ def forecast_explanation(
         sku_data = next((i for i in items if i['sku'] == body.sku), None)
         if not sku_data:
             raise HTTPException(status_code=404, detail=f"SKU '{body.sku}' not found in inventory status")
-        result = generate_forecast_explanation(body.sku, sku_data, body.profile,
-                                               language=body.language,
-                                               tenant_id=user.tenant_id)
+        currency = currency_of(user.tenant_id)
+        result = sku_advice.explain(
+            tenant_id=user.tenant_id, session_id=body.session_id, item=sku_data,
+            language=body.language, coverage_unit=_coverage_unit(period),
+            money=lambda amount: money(float(amount or 0), currency=currency),
+        )
         return ok(result)
     except HTTPException:
         raise
     except Exception as e:
         log.error("Forecast explanation error: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/advice")
+def purchasing_advice(
+    language: str = Query(default="es", max_length=8,
+                          description="Reader's language: es | en | pt"),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """
+    Advice over the company's own data for the purchasing screen
+    (`backend/advice/`): 0-7 items, most important first, each with a `code`,
+    `text_code` + `params` (rule wording the frontend renders), the `facts` it
+    rests on and an `action` route. `ai_text` is the model's rewording of an
+    item, present only when every figure in it is found in that item's facts
+    (`source: "ai"`). `degraded` + `reason` say when, and why, the panel is the
+    rule-based version. Cached per company, language and facts.
+    """
+    wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
+    from backend.advice.service import get_advice
+    return ok(get_advice(user, language))
 
 
 @router.post("/suggested-questions")

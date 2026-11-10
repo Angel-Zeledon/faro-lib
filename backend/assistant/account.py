@@ -219,6 +219,53 @@ class AccountData:
             lambda: _data(inventory_router.supplier_lead_time_alerts(user=self.user)), [],
         ) or []
 
+    # ── The pipelines that feed the forecast ─────────────────────────────────
+
+    @cached_property
+    def sales_syncs(self) -> list[dict]:
+        """Every SQL data source that keeps sales in step with the company's
+        database, with its sync state (`backend/sales_sync/`). Read per source
+        through the screen's own GET: there is no list route, and only `sql`
+        sources can carry a sync, so files cost nothing here."""
+        from backend.api.v1 import datasources as datasources_router
+
+        def _read() -> list[dict]:
+            listing = _data(datasources_router.list_sources(skip=0, limit=200, user=self.user)) or {}
+            out = []
+            for src in listing.get("items") or []:
+                if src.get("source_type") != "sql":
+                    continue
+                sync = _data(datasources_router.get_sales_sync(source_id=src["id"], user=self.user))
+                if sync:
+                    out.append({**sync, "source_name": src.get("name")})
+            return out
+        return self._safe("sales_syncs", _read, []) or []
+
+    @cached_property
+    def stock_sync_health(self) -> list[dict]:
+        """Each inventory sync profile's health, as `/sincronizacion` reads it."""
+        from backend.api.v1 import inventory_sync as inventory_sync_router
+        data = self._safe(
+            "stock_sync_health",
+            lambda: _data(inventory_sync_router.tenant_health(strict=False, user=self.user)), {},
+        ) or {}
+        return list(data.get("profiles") or [])
+
+    @cached_property
+    def accuracy_tracking(self) -> dict:
+        """The active forecast graded against the sales that arrived after it
+        (`forecast_check/tracking.py`); empty until such sales exist."""
+        from backend.api.v1 import forecasts as forecasts_router
+        session_id = self.planning.get("active_session_id")
+        if not session_id:
+            return {}
+        return self._safe(
+            "accuracy_tracking",
+            lambda: _data(forecasts_router.get_accuracy_tracking(
+                session_id=session_id, user=self.user)),
+            {},
+        ) or {}
+
     # ── What this user did lately ────────────────────────────────────────────
 
     def activity(self, limit: int = 8) -> list[dict]:
