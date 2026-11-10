@@ -176,3 +176,33 @@ export interface VoiceModules {
   /** Most relevant elements first, at most `max`. */
   rankForLlm(utterance: string, elements: UiElement[], max?: number): UiElement[]
 }
+
+/**
+ * Server transcription (owner, 2026-11-10: the browser's recogniser is not
+ * precise enough). When the company configured OpenAI as its AI provider, the
+ * client records only while the user speaks (voice-activity detection), and
+ * POSTs that clip as multipart to /voice/transcribe:
+ *   file  — audio/webm|ogg|mp4|wav|mpeg, at most MAX_CLIP_BYTES / MAX_CLIP_SECONDS
+ *   lang  — VoiceLang
+ *   hints — JSON array of strings (screen names, visible product/supplier
+ *           names): the transcription prompt is biased towards them, which is
+ *           where a generic recogniser fails. At most MAX_HINTS, each ≤ 40 chars.
+ * The audio is never stored. Without OpenAI configured the browser's
+ * recogniser is used, exactly as before.
+ */
+export interface VoiceTranscribeResponse {
+  /** What was said; '' when the clip held no speech. */
+  text: string
+  /** Seconds of audio transcribed (for the usage log / UI). */
+  seconds?: number
+}
+
+/** GET /voice/capabilities — what this company's voice mode can use. */
+export interface VoiceCapabilities {
+  /** True when the company's AI provider can transcribe (OpenAI). */
+  server_transcription: boolean
+}
+
+export const MAX_CLIP_BYTES = 2_000_000
+export const MAX_CLIP_SECONDS = 20
+export const MAX_HINTS = 80
