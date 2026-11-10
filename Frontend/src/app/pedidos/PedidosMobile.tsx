@@ -260,7 +260,14 @@ function OrderCard({ entry, overdue, onOpen, onReceive }: {
         </span>
         <span style={{ flexShrink: 0, textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={{ fontSize: 15, fontWeight: 700, color: entry.total_value != null ? C.text : C.dim, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-            {entry.total_value != null ? formatMoney(entry.total_value) : '—'}
+            {entry.total_value != null
+              ? `${entry.total_value_complete === false ? '≥ ' : ''}${formatMoney(entry.total_value)}`
+              : '—'}
+            {!!entry.lines_without_cost && entry.total_value != null && (
+              <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--warning)' }}>
+                {t('roi.lines_without_cost', { n: entry.lines_without_cost })}
+              </span>
+            )}
             {!!entry.fx_unconverted_lines && (
               <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--warning)' }}>
                 {t('fx.po_unconverted', { n: entry.fx_unconverted_lines })}
@@ -349,7 +356,9 @@ function OrderDetailSheet({ entry, onClose, canEdit, suppliersWithoutContact, on
         display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 16px',
       }}>
         <Fact label={t('roi.col_datetime')} value={fmtShortDateTime(e.generated_at, lang)} />
-        <Fact label={t('roi.col_total_value')} value={(e.total_value != null ? formatMoney(e.total_value) : '—')
+        <Fact label={t('roi.col_total_value')} value={(e.total_value != null
+            ? `${e.total_value_complete === false ? '≥ ' : ''}${formatMoney(e.total_value)}` : '—')
+          + (e.lines_without_cost && e.total_value != null ? ` · ${t('roi.lines_without_cost', { n: e.lines_without_cost })}` : '')
           + (e.fx_unconverted_lines ? ` · ${t('fx.po_unconverted', { n: e.fx_unconverted_lines })}` : '')} />
         <Fact label={t('roi.col_skus_in_order')} value={String(e.sku_count)} />
         <Fact label={t('roi.col_total_units')} value={fmtUnits(e.total_units)} />

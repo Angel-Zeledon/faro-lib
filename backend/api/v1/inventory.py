@@ -3810,7 +3810,10 @@ def export_po(
         render_es("inventory_csv_col_supplier"),
         render_es("inventory_csv_col_signal"),
         render_es("inventory_csv_col_stock"),
-        render_es("inventory_csv_col_coverage"),
+        # The column holds coverage in the planning period's unit (weeks on a
+        # weekly tenant), so the header must name that unit, not "days".
+        render_es("inventory_csv_col_coverage_"
+                  + (period if period in ("daily", "weekly", "monthly") else "daily")),
         render_es("inventory_csv_col_lead_demand"),
         render_es("inventory_csv_col_lead_time"),
         render_es("inventory_csv_col_lead_source"),
@@ -3819,6 +3822,7 @@ def export_po(
         render_es("inventory_csv_col_unit_cost"),
         render_es("inventory_csv_col_order_value"),
     ])
+    from backend.inventory.defaults import SOURCE_DEFAULT, SOURCE_LEARNED
     for i in po_items:
         qty   = i.get("recommended_qty") or 0
         cost  = i.get("unit_cost")
@@ -3831,9 +3835,15 @@ def export_po(
         value = round(qty * cost, 2) if cost is not None else ""
         # Label where the lead time came from so the buyer can trust (or
         # question) it — same distinction the /hoy and /inventory screens show.
-        lead_origin = render_es("inventory_csv_lead_source_learned"
-                                if i.get("lead_time_source") == "learned"
-                                else "inventory_csv_lead_source_declared")
+        # The default is OUR assumption, not something the tenant configured:
+        # calling it "Configurado" made the assumed 15 read as the supplier's.
+        lt_source = i.get("lead_time_source")
+        if lt_source == SOURCE_LEARNED:
+            lead_origin = render_es("inventory_csv_lead_source_learned")
+        elif lt_source == SOURCE_DEFAULT:
+            lead_origin = render_es("inventory_csv_lead_source_default")
+        else:
+            lead_origin = render_es("inventory_csv_lead_source_declared")
         writer.writerow([
             # Neutralize the user-controlled text cells against CSV formula
             # injection — these can carry `=`/`+`/`@` from an imported catalog

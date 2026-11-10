@@ -28,7 +28,7 @@ import {
 } from '@/components/suppliers/SupplierHealthBanners'
 import { TransferSuggestions } from '@/components/inventory/TransferSuggestions'
 import { useWarehouses, defaultWarehouse } from '@/components/inventory/WarehouseControls'
-import { coverageUnitLabel, daysPerUnit } from '@/lib/period'
+import { coverageUnitLabel, daysPerUnit, formatCoverage, roundCoverage } from '@/lib/period'
 import { PriceBreakPanel } from '@/components/inventory/PriceBreakPanel'
 import { CashFitPanel } from '@/components/inventory/CashFitPanel'
 import BudgetPanel, { BudgetChip, type BudgetNote } from '@/components/inventory/BudgetPanel'
@@ -432,7 +432,7 @@ function ActionCard({ item, onApprove, onReject, onUndo, onChangeQty, suppliers,
         {t('hoy.why_coverage_label')}
        </div>
        <div style={{ color: 'var(--text)', fontWeight: 700, marginTop: 2 }}>
-        {Math.round(item.days)} {coverageUnitLabel(item.coverage_unit, Math.round(item.days), t)}
+        {formatCoverage(item.days)} {coverageUnitLabel(item.coverage_unit, roundCoverage(item.days), t)}
        </div>
       </div>
      )}
@@ -689,9 +689,9 @@ function buildActionItems(b: MorningBriefing, t: (k: string) => string): ActionI
  const cu = b.coverage_unit
 
  for (const risk of ((b.risks ?? []) as BriefingItem[])) {
-  const d = risk.coverage_days != null ? Math.round(risk.coverage_days) : null
+  const d = risk.coverage_days != null ? roundCoverage(risk.coverage_days) : null
   const reason = d != null
-   ? `${t('hoy.reason_stock_left_prefix')} ${d} ${coverageUnitLabel(cu, d, t)} ${t('hoy.reason_stock_left_suffix')} ${risk.lead_time_days} ${dayUnit(risk.lead_time_days, t)}`
+   ? `${t('hoy.reason_stock_left_prefix')} ${formatCoverage(d)} ${coverageUnitLabel(cu, d, t)} ${t('hoy.reason_stock_left_suffix')} ${risk.lead_time_days} ${dayUnit(risk.lead_time_days, t)}`
    : `${t('hoy.reason_immediate_risk')} — ${t('hoy.reason_lead_time_label')} ${risk.lead_time_days} ${dayUnit(risk.lead_time_days, t)}`
   items.push({
    sku:            risk.sku,
@@ -740,7 +740,7 @@ function buildActionItems(b: MorningBriefing, t: (k: string) => string): ActionI
  }
 
  for (const w of ((b.warnings ?? []) as BriefingItem[])) {
-  const d = w.coverage_days != null ? Math.round(w.coverage_days) : null
+  const d = w.coverage_days != null ? roundCoverage(w.coverage_days) : null
   items.push({
    sku:            w.sku,
    name:           w.display_name || w.sku,
@@ -778,7 +778,7 @@ function buildActionItems(b: MorningBriefing, t: (k: string) => string): ActionI
    incoming_sources: w.incoming_sources ?? [],
    money_at_risk:       w.money_at_risk ?? null,
    money_at_risk_basis: w.money_at_risk_basis,
-   reason:     `${d != null ? d + ' ' + coverageUnitLabel(cu, d, t) + ' ' + t('hoy.reason_coverage_suffix') : t('hoy.reason_next_order_recommended')} — ${t('hoy.reason_order_this_week')}`,
+   reason:     `${d != null ? formatCoverage(d) + ' ' + coverageUnitLabel(cu, d, t) + ' ' + t('hoy.reason_coverage_suffix') : t('hoy.reason_next_order_recommended')} — ${t('hoy.reason_order_this_week')}`,
    status:      'pending',
   })
  }
@@ -2455,7 +2455,7 @@ export default function HoyPage() {
              <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
               {item.coverage_days != null && (
                <span style={{ fontSize: 12, color: C.dim }}>
-                {Math.round(item.coverage_days)} {coverageUnitLabel(briefing?.coverage_unit, Math.round(item.coverage_days), t)} {t('hoy.reason_coverage_suffix')}
+                {formatCoverage(item.coverage_days)} {coverageUnitLabel(briefing?.coverage_unit, roundCoverage(item.coverage_days), t)} {t('hoy.reason_coverage_suffix')}
                </span>
               )}
               {item.inventory_value != null && (
@@ -2712,7 +2712,7 @@ function HoyMobileExtras({ briefing, optimization, optimizationLoading, canEdit,
          </span>
          {item.coverage_days != null && (
           <span style={{ display: 'block', fontSize: 12, color: C.dim }}>
-           {Math.round(item.coverage_days)} {coverageUnitLabel(briefing.coverage_unit, Math.round(item.coverage_days), t)} {t('hoy.reason_coverage_suffix')}
+           {formatCoverage(item.coverage_days)} {coverageUnitLabel(briefing.coverage_unit, roundCoverage(item.coverage_days), t)} {t('hoy.reason_coverage_suffix')}
           </span>
          )}
         </span>

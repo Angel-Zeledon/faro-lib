@@ -1,4 +1,5 @@
 import type { CoverageUnit } from './types'
+import { fmtNum } from './numberLocale'
 
 // Coverage in the active planning period reads in that period's unit
 // (multi-period Phase C). day/week/month, singular when n === 1, via i18n so
@@ -27,4 +28,18 @@ export function coverageUnitShort(
   t: (k: string) => string,
 ): string {
   return t(`period.${unit ?? 'day'}_short`)
+}
+
+// Coverage rounded to whole periods printed "0 semanas" on a PEDIR_YA card that
+// still holds 0.4 weeks — the card where that difference matters most. Below
+// one period keep one decimal; from one period up, whole periods as before.
+export function roundCoverage(v: number): number {
+  return Math.abs(v) < 1 ? Math.round(v * 10) / 10 : Math.round(v)
+}
+
+// `roundCoverage` as text in the interface language (0,4 in es, 0.4 in en).
+// Pair it with `coverageUnitLabel(unit, roundCoverage(v), t)` so the noun
+// agrees with the number shown.
+export function formatCoverage(v: number): string {
+  return fmtNum(roundCoverage(v), { maximumFractionDigits: 1 })
 }

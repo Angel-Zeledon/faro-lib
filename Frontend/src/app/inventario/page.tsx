@@ -45,7 +45,7 @@ import { useToast } from '@/contexts/ToastContext'
 import Tooltip from '@/components/ui/Tooltip'
 import { formatMoney, formatMoneyCompact } from '@/lib/currency'
 import { csvCell, csvNumber, buildCsv, downloadCsv } from '@/lib/csvWriter'
-import { coverageUnitShort } from '@/lib/period'
+import { coverageUnitShort, formatCoverage } from '@/lib/period'
 import {
   DEFAULT_LEAD_TIME_DAYS, DEFAULT_MOQ, DEFAULT_SERVICE_LEVEL,
   isAssumed, sourceLabelKey, type ValueSource,
@@ -91,6 +91,11 @@ function localeFor(lang: string): string {
 // real-world offset can move the date.
 function dayOf(iso: string): Date {
  return new Date(`${iso}T12:00:00`)
+}
+
+// YYYY-MM-DD of `d` on the browser's calendar (the inverse of dayOf).
+function localIsoDate(d: Date): string {
+ return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 // Why a product the user uploaded is missing from the forecast. The backend
@@ -1786,7 +1791,7 @@ function ProviderGroup({ name, items, onEdit, editedQty, editingQtySku, setEdite
  <div key={item.sku} style={{ display: 'grid', gridTemplateColumns: '160px 100px 90px 90px 80px 60px auto', gap: 12, padding: '10px 16px', alignItems: 'center', fontSize: 12, background: idx % 2 === 0 ? C.surface : C.card, borderBottom: idx < items.length - 1 ? `1px solid ${C.border}` : 'none' }}>
  <div><div style={{ fontFamily: 'monospace', fontWeight: 600, fontSize: 11 }}>{item.sku}</div>{item.display_name && <div style={{ color: C.dim, fontSize: 10 }}>{item.display_name}</div>}</div>
  <SignalBadge s={item.signal} />
- <span style={{ color: signalColor(item.signal), fontWeight: 600 }}>{item.coverage_days != null ? `${item.coverage_days.toFixed(0)} ${coverageUnitShort(coverageUnit, t)}` : '—'}</span>
+ <span style={{ color: signalColor(item.signal), fontWeight: 600 }}>{item.coverage_days != null ? `${formatCoverage(item.coverage_days)} ${coverageUnitShort(coverageUnit, t)}` : '—'}</span>
  <span>
  {item.recommended_qty != null && item.recommended_qty > 0 ? (
  editingQtySku === item.sku ? (
@@ -2287,9 +2292,15 @@ export default function InventoryPage() {
  // session, reads the recommendation log itself. See getCostOfIgnoring.
  const [costOfIgnoring, setCostOfIgnoring] = useState<CostOfIgnoringResponse | null>(null)
  const [loadingCostOfIgnoring, setLoadingCostOfIgnoring] = useState(false)
- const todayIso = new Date().toISOString().slice(0, 10)
- const [ignoringFromDate, setIgnoringFromDate] = useState(
-  new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10))
+ // The buyer's own calendar day, not UTC's: `toISOString()` is already
+ // tomorrow after 18:00 in Costa Rica, so the range ended on a day that had
+ // not started and the date picker's max let them pick it.
+ const todayIso = localIsoDate(new Date())
+ const [ignoringFromDate, setIgnoringFromDate] = useState(() => {
+  const d = new Date()
+  d.setDate(d.getDate() - 30)
+  return localIsoDate(d)
+ })
  const [ignoringToDate, setIgnoringToDate] = useState(todayIso)
  const [ignoringPoWindow, setIgnoringPoWindow] = useState(14)
  const [ignoringPage, setIgnoringPage] = useState(1)
@@ -4866,7 +4877,7 @@ export default function InventoryPage() {
  <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}>
  {item.coverage_days != null ? (
  <span style={{ fontWeight: 600, color: signalColor(item.signal) }}>
- {fmt(item.coverage_days, 0)} {coverageUnitShort(data?.coverage_unit, t)}
+ {formatCoverage(item.coverage_days)} {coverageUnitShort(data?.coverage_unit, t)}
  </span>
  ) : '—'}
  </td>
