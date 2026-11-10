@@ -112,25 +112,55 @@ async function apiLogin(email, password) {
   })
   const j = await r.json()
   if (!r.ok) throw new Error(`login ${email} -> ${r.status} ${JSON.stringify(j).slice(0, 200)}`)
+  CREDENTIALS.set(j.data.access_token, { email, password })
   return j.data.access_token
 }
 
+// An access token lives 15 minutes and this suite can run longer than that
+// (much longer when other suites share the machine). The token a step was
+// handed stays its handle: a 401 `token_expired` signs the same person in
+// again once, the newest token is remembered against every older handle, and
+// the call is retried. Anything else — a 401 for another reason, a 403 — is
+// returned untouched, because that IS what the viewer checks assert.
+const CREDENTIALS = new Map()   // token -> { email, password }
+const RENEWED = new Map()       // any token handed out -> the newest one for that person
+
+async function withFreshToken(token, call) {
+  const current = RENEWED.get(token) || token
+  let res = await call(current)
+  if (res.status === 401 && res.expired && CREDENTIALS.has(current)) {
+    const { email, password } = CREDENTIALS.get(current)
+    const next = await apiLogin(email, password)
+    RENEWED.set(token, next)
+    RENEWED.set(current, next)
+    res = await call(next)
+  }
+  return res
+}
+
 async function api(token, method, route, body) {
-  const r = await fetch(`${BASE}/api${route}`, {
-    method,
-    headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+  return withFreshToken(token, async (t) => {
+    const r = await fetch(`${BASE}/api${route}`, {
+      method,
+      headers: { Authorization: `Bearer ${t}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+    let json = null
+    try { json = await r.json() } catch { /* 204 */ }
+    return { status: r.status, body: json, expired: r.status === 401 && JSON.stringify(json || {}).includes('expired') }
   })
-  let json = null
-  try { json = await r.json() } catch { /* 204 */ }
-  return { status: r.status, body: json }
 }
 
 async function apiUpload(token, route, file) {
-  const fd = new FormData()
-  fd.append('file', new Blob([fs.readFileSync(path.join(FIXTURES, file))]), file)
-  const r = await fetch(`${BASE}/api${route}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
-  return r.status
+  const res = await withFreshToken(token, async (t) => {
+    const fd = new FormData()
+    fd.append('file', new Blob([fs.readFileSync(path.join(FIXTURES, file))]), file)
+    const r = await fetch(`${BASE}/api${route}`, { method: 'POST', headers: { Authorization: `Bearer ${t}` }, body: fd })
+    let text = ''
+    try { text = await r.text() } catch { /* empty */ }
+    return { status: r.status, expired: r.status === 401 && text.includes('expired') }
+  })
+  return res.status
 }
 
 // ── Browser ──────────────────────────────────────────────────────────────────

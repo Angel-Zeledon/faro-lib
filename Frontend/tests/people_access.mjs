@@ -104,7 +104,7 @@ const actions = (action, extra = '') => count(
 
 // ── HTTP (the API a person's browser or an integration calls) ────────────────
 
-async function call(auth, method, p, body) {
+async function rawCall(auth, method, p, body) {
   const r = await fetch(`${BASE}/api${p}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${auth}` } : {}) },
@@ -113,6 +113,29 @@ async function call(auth, method, p, body) {
   let json = null
   try { json = await r.json() } catch { /* empty body */ }
   return { status: r.status, body: json }
+}
+
+// The ADMIN's token is plumbing, not the subject: it is renewed (through the
+// refresh token, as the app does) when it expires mid-run, and the call is
+// retried once. The analyst's and viewer's tokens are never touched here —
+// what happens to THEIR sessions is exactly what the role and deactivation
+// checks assert.
+const RETIRED_ADMIN_TOKENS = new Set()
+async function call(auth, method, p, body) {
+  const res = await rawCall(auth, method, p, body)
+  let a = null
+  try { a = admin } catch { /* before the admin exists (temporal dead zone) */ }
+  const isAdmin = auth && a && (auth === a.token || RETIRED_ADMIN_TOKENS.has(auth))
+  if (res.status === 401 && isAdmin && JSON.stringify(res.body || {}).includes('expired')) {
+    const renewed = await rawCall(null, 'POST', '/auth/refresh', { refresh_token: admin.refresh })
+    if (renewed.status === 200) {
+      RETIRED_ADMIN_TOKENS.add(admin.token)
+      admin.token = renewed.body.data.access_token
+      admin.refresh = renewed.body.data.refresh_token || admin.refresh
+      return rawCall(admin.token, method, p, body)
+    }
+  }
+  return res
 }
 const apiLogin = (email, password) => call(null, 'POST', '/auth/login', { email, password })
 const codeOf = (res) => res?.body?.error_code || res?.body?.error?.code || res?.body?.detail?.error_code || ''

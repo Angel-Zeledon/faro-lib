@@ -97,6 +97,14 @@ _ALLOWED = {
     # names of real customer databases ("existencia", "bodega", "costo") it
     # matches to propose a mapping. They read the customer's schema; not copy.
     "inventory_sync/suggest.py",
+    # Same category, three more readers of user data: the header names that
+    # identify the date / product / store of a sales file when no confirmed
+    # mapping exists (sales_merge), the table and column names of a customer's
+    # database the sales assistant scores to propose a query (sales_suggest),
+    # and the stock-file header aliases of the table-file sync (tablefile).
+    "dataframes/sales_merge.py",
+    "datasources/sales_suggest.py",
+    "inventory_sync/tablefile.py",
     # Dev script that fills docs examples: its CSV headers are user-data aliases.
     "scripts/capture_api_examples.py",
     "datasources/service.py",

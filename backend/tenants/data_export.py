@@ -328,6 +328,15 @@ _DELETE_ORDER: list[str] = [
     "ai_provider_usage_daily",
     "tenant_ai_providers",
     "model_artifacts",
+    # Data feeds (2026-11-09): sales kept in step with a database, file drops
+    # (ledger before its sources) and the ERP's own numbers written back on
+    # purchase orders. The file-drop tables cascade from tenants; listed for the
+    # same reason as the rest. `sales_syncs` and `po_erp_references` are only
+    # cleaned here.
+    "sales_syncs",
+    "file_drop_files",
+    "file_drop_sources",
+    "po_erp_references",
     # Billing (2026-10-05). The first two cascade from tenants; the event log
     # has no FK (an event may name no known tenant) and is only removed here.
     # Erasing the tenant does NOT cancel a live subscription at the provider:
