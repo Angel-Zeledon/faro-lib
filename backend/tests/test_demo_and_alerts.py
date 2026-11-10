@@ -229,6 +229,8 @@ class TestAlertSendNow:
         )
         assert resp.status_code == 202
         assert resp.json()["data"]["sent"] is False
+        # A stable code, never a Spanish sentence from backend logic.
+        assert resp.json()["data"]["reason"] == "no_skus_at_risk"
 
     def test_an_unfinished_session_is_refused(self, client, auth_headers, test_session):
         with mock.patch(

@@ -3484,7 +3484,10 @@ def send_alert_now(
     critical = [i for i in items if i["signal"] == "PEDIR_YA"]
     warning  = [i for i in items if i["signal"] == "PEDIR_PRONTO"]
     if not critical and not warning:
-        return ok({"sent": False, "reason": "No hay SKUs en riesgo — nada que alertar."})
+        # A stable code, not a sentence: this answer reaches API clients and the
+        # language rule keeps Spanish out of backend logic (CLAUDE.md).
+        return ok({"sent": False, "reason": "no_skus_at_risk",
+                   "message": "No SKUs at risk: nothing to alert."})
 
     from backend.config import settings as _settings
     from backend.notifications.email import send_inventory_alert_email
