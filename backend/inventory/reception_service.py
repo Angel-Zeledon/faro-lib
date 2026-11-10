@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory.value_completeness import is_value_complete, unconverted_line_sql
 from backend.inventory.defaults import (
     DEFAULT_LEAD_TIME_DAYS,
     SOURCE_DEFAULT,
@@ -800,12 +801,14 @@ def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
             "purchased_value":   None,
             "n_lines":           0,
             "n_lines_costed":    0,
+            "n_lines_unconverted": 0,
         })
 
         if row["purchased_value"] is not None:
             acc["purchased_value"] = (acc["purchased_value"] or 0.0) + float(row["purchased_value"])
         acc["n_lines"] += int(row["n_lines"] or 0)
         acc["n_lines_costed"] += int(row["n_lines_costed"] or 0)
+        acc["n_lines_unconverted"] += int(row.get("n_lines_unconverted") or 0)
 
         if key not in lead_times:
             lead_times[key] = _effective_lead_time(tenant_id, row["supplier"])[0]
@@ -818,6 +821,19 @@ def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
         acc["order_total"] += float(row["order_total"] or 0)
 
     return out
+
+
+def _purchased_value_complete(fill: Optional[dict]) -> bool:
+    """Whether a supplier's `purchased_value` is the whole of what was ordered
+    from it, by the shared rule (value_completeness)."""
+    if not fill:
+        return False
+    n_lines = int(fill["n_lines"] or 0)
+    return is_value_complete(
+        lines_without_cost=n_lines - int(fill["n_lines_costed"] or 0),
+        lines_unconverted=int(fill.get("n_lines_unconverted") or 0),
+        ordered_lines=n_lines,
+    )
 
 
 def get_supplier_scorecard(tenant_id: str) -> list[dict]:
@@ -910,7 +926,9 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
                   SUM(CASE WHEN poi.currency IS NULL THEN poi.final_qty * poi.unit_cost
                            ELSE poi.value_base::float8 END) AS purchased_value,
                   COUNT(*)::int                      AS n_lines,
-                  COUNT(poi.unit_cost)::int          AS n_lines_costed
+                  COUNT(poi.unit_cost)::int          AS n_lines_costed,
+                  COUNT(*) FILTER (WHERE """ + unconverted_line_sql("poi") + """)::int
+                                                     AS n_lines_unconverted
            FROM inventory_po_items poi
            JOIN inventory_po_log pol ON pol.id = poi.po_log_id
            WHERE poi.tenant_id = %s
@@ -992,13 +1010,12 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
         # cost" are different statements and the column must not merge them.
         raw_value = fill["purchased_value"] if fill else None
         d["purchased_value"] = round(float(raw_value), 2) if raw_value is not None else None
-        # True only when EVERY ordered line carried a cost. Partial coverage
-        # still reports the covered part — throwing away a real, if incomplete,
-        # figure helps nobody — but the row no longer presents it as the total.
-        d["purchased_value_complete"] = bool(
-            fill and int(fill["n_lines"] or 0) > 0
-            and int(fill["n_lines_costed"] or 0) == int(fill["n_lines"] or 0)
-        )
+        # True only when no ordered line is left out of the sum (no unit cost,
+        # or a foreign currency with no rate — value_completeness, the rule
+        # every purchase total uses). Partial coverage still reports the covered
+        # part — throwing away a real, if incomplete, figure helps nobody — but
+        # the row no longer presents it as the total.
+        d["purchased_value_complete"] = _purchased_value_complete(fill)
 
         out.append(d)
 
@@ -1031,10 +1048,7 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
                 round(float(fill["purchased_value"]), 2)
                 if fill["purchased_value"] is not None else None
             ),
-            "purchased_value_complete": bool(
-                int(fill["n_lines"] or 0) > 0
-                and int(fill["n_lines_costed"] or 0) == int(fill["n_lines"] or 0)
-            ),
+            "purchased_value_complete": _purchased_value_complete(fill),
             # No lead-time observations at all, so nothing to disbelieve, no
             # trend to report and no punctuality to grade. Keys present on every
             # row so the UI never has to tell "false" from "absent".

@@ -25,6 +25,9 @@ from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 from backend.db.connection import query, query_one
+from backend.inventory.value_completeness import (
+    ORDERED_LINE_STATUSES, completeness, without_cost_line_sql,
+)
 from backend.scheduled_reports import catalog
 from backend.scheduled_reports.schedule_math import window_bounds_utc
 
@@ -62,7 +65,10 @@ def purchasing_summary(tenant_id: str, start: date, end: date, tz_name: str) -> 
                                 AND cancelled_at IS NULL
                                 AND total_value IS NOT NULL)                   AS generated_with_value,
              SUM(total_value) FILTER (WHERE generated_at >= %(lo)s AND generated_at < %(hi)s
-                                AND cancelled_at IS NULL)                      AS generated_value
+                                AND cancelled_at IS NULL)                      AS generated_value,
+             COALESCE(SUM(fx_unconverted_lines) FILTER (
+                 WHERE generated_at >= %(lo)s AND generated_at < %(hi)s
+                   AND cancelled_at IS NULL), 0)::int                          AS lines_unconverted
            FROM inventory_po_log
           WHERE tenant_id = %(tenant)s""",
         {"tenant": tenant_id, "lo": lo, "hi": hi}) or {}
@@ -74,6 +80,26 @@ def purchasing_summary(tenant_id: str, start: date, end: date, tz_name: str) -> 
     value: Optional[float] = None
     if with_value:
         value = round(float(row.get("generated_value") or 0.0), 2)
+    # An order WITH a value can still leave lines out of it: a line with no unit
+    # cost, or a foreign line with no exchange rate. Counting only valueless
+    # orders printed such a sum as the window's total. Same rule and same counts
+    # as /impacto, /pedidos and the monthly recap (value_completeness).
+    lines = query_one(
+        """SELECT COUNT(*) FILTER (WHERE """ + without_cost_line_sql("poi") + """)::int
+                      AS lines_without_cost
+             FROM inventory_po_items poi
+             JOIN inventory_po_log pol ON pol.id = poi.po_log_id
+            WHERE poi.tenant_id = %(tenant)s
+              AND poi.status IN %(ordered)s
+              AND pol.cancelled_at IS NULL
+              AND pol.generated_at >= %(lo)s AND pol.generated_at < %(hi)s""",
+        {"tenant": tenant_id, "lo": lo, "hi": hi,
+         "ordered": ORDERED_LINE_STATUSES}) or {}
+    value_cov = completeness(
+        lines_without_cost=lines.get("lines_without_cost"),
+        lines_unconverted=row.get("lines_unconverted"),
+    )
+    orders_without_value = generated - with_value
     return {
         "code": catalog.PURCHASING_SUMMARY, "available": True,
         "period": {"start": start.isoformat(), "end": end.isoformat()},
@@ -83,7 +109,13 @@ def purchasing_summary(tenant_id: str, start: date, end: date, tz_name: str) -> 
         "received": int(row.get("received") or 0),
         "received_partially": int(row.get("received_partially") or 0),
         "generated_value": value,
-        "orders_without_value": generated - with_value,
+        "orders_without_value": orders_without_value,
+        # False when `generated_value` is a floor: an order with no value at
+        # all, or a valued order that leaves lines out of its sum.
+        "generated_value_complete": (orders_without_value == 0
+                                     and value_cov["complete"]),
+        "lines_without_cost": value_cov["lines_without_cost"],
+        "lines_unconverted": value_cov["lines_unconverted"],
     }
 
 
@@ -120,8 +152,10 @@ def budget_vs_spend(tenant_id: str, today: date) -> dict[str, Any]:
             "period_start": r["period_start"].isoformat(),
             "period_end": r["period_end"].isoformat(),
             "hard_cap": bool(r["hard_cap"]),
-            # Ordered lines with no unit cost are NOT in `spent`/`committed`.
+            # Ordered lines with no unit cost are NOT in `spent`/`committed`,
+            # and neither are foreign lines with no exchange rate.
             "unknown_cost_lines": use["unknown_cost_lines"],
+            "unconverted_lines": use.get("unconverted_lines", 0),
         })
     return {"code": catalog.BUDGET_VS_SPEND, "available": True, "budgets": out,
             "budgets_not_shown": len(rows) - len(shown)}

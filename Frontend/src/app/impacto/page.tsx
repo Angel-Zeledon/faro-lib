@@ -229,8 +229,7 @@ function MonthlyEvolutionTable({ rows }: { rows: ROIMonthlyRow[] }) {
                   {row.urgent_lines_ordered}
                 </Td>
                 <Td size="lg" divider={false} mono style={{ color: C.green }}
-                  title={row.total_value != null && row.total_value_complete === false && row.lines_without_cost > 0
-                    ? t('roi.lines_without_cost', { n: row.lines_without_cost }) : undefined}>
+                  title={leftOutText(row, t) || undefined}>
                   {monthValue(row)}
                 </Td>
                 <Td size="lg" divider={false}>
@@ -261,6 +260,20 @@ function MonthlyEvolutionTable({ rows }: { rows: ROIMonthlyRow[] }) {
 function monthValue(row: ROIMonthlyRow): string {
   if (row.total_value == null) return '—'
   return `${row.total_value_complete === false ? '≥ ' : ''}${formatMoney(row.total_value)}`
+}
+
+// Which ordered lines a floor leaves out, both kinds, in one line. Empty when
+// the value is whole (or unknown).
+function leftOutText(
+  row: { total_value: number | null; total_value_complete: boolean;
+         lines_without_cost: number; lines_unconverted?: number },
+  t: (key: string, params?: Record<string, unknown>) => string,
+): string {
+  if (row.total_value == null || row.total_value_complete !== false) return ''
+  const parts: string[] = []
+  if (row.lines_without_cost > 0) parts.push(t('roi.lines_without_cost', { n: row.lines_without_cost }))
+  if ((row.lines_unconverted ?? 0) > 0) parts.push(t('fx.po_unconverted', { n: row.lines_unconverted ?? 0 }))
+  return parts.join(' · ')
 }
 
 // Phones: six columns do not fit 360px. Each month is a card (the month, how
@@ -314,9 +327,9 @@ function MonthlyEvolutionCards({ rows }: { rows: ROIMonthlyRow[] }) {
             {line(t('roi.col_value_managed'), (
               <>
                 {monthValue(row)}
-                {row.total_value != null && row.total_value_complete === false && row.lines_without_cost > 0 && (
+                {leftOutText(row, t) && (
                   <span style={{ display: 'block', fontSize: 11.5, fontWeight: 400, color: 'var(--warning)', marginTop: 2 }}>
-                    {t('roi.lines_without_cost', { n: row.lines_without_cost })}
+                    {leftOutText(row, t)}
                   </span>
                 )}
               </>
@@ -457,8 +470,9 @@ function MonthlyRecapCard({ report }: { report: ROIMonthReport }) {
             dataTour="roi.recap_managed"
             value={report.managed_purchase_value == null
               ? t('recap.unavailable')
-              /* Only some lines carried a cost, so this is a floor. Same "≥"
-                 convention the supplier scorecard uses for the same reason. */
+              /* Some ordered lines are left out of the sum (no unit cost, or
+                 a foreign currency with no rate), so this is a floor. Same "≥"
+                 convention the hero, the monthly table and /pedidos use. */
               : report.managed_purchase_value_complete
                 ? formatMoney(report.managed_purchase_value)
                 : `≥ ${formatMoney(report.managed_purchase_value)}`}
@@ -467,7 +481,13 @@ function MonthlyRecapCard({ report }: { report: ROIMonthReport }) {
               ? t('recap.unavailable_managed')
               : report.managed_purchase_value_complete
                 ? t('recap.metric_managed_note')
-                : t('recap.metric_managed_partial_note')}
+                : [t('recap.metric_managed_partial_note'),
+                   leftOutText({
+                     total_value: report.managed_purchase_value,
+                     total_value_complete: report.managed_purchase_value_complete,
+                     lines_without_cost: report.managed_purchase_lines_without_cost ?? 0,
+                     lines_unconverted: report.managed_purchase_lines_unconverted ?? 0,
+                   }, t)].filter(Boolean).join(' ')}
             color={report.managed_purchase_value != null ? C.text : C.dim}
             muted={report.managed_purchase_value == null}
           />

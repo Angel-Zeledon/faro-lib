@@ -2347,6 +2347,8 @@ export interface ROIMonthlyRow {
   /** False when the month's value leaves ordered lines out: a floor, "≥". */
   total_value_complete: boolean
   lines_without_cost:   number
+  /** Costed lines in another currency with no exchange rate, also left out. */
+  lines_unconverted:    number
   adoption_rate:     number | null
   capital_freed:     number | null
   capital_freed_status: CapitalFreedStatus
@@ -2363,9 +2365,12 @@ export interface ROIMonthReport {
   adoption_rate:           number | null
   urgent_lines_ordered:    number | null
   managed_purchase_value:  number | null
-  /** false when only SOME ordered lines carried a unit cost, so the value above
-   *  is a floor rather than the month's total. */
+  /** false when some ordered line is left out of the value above (no unit
+   *  cost, or a foreign currency with no rate), so it is a floor rather than
+   *  the month's total. Same rule as the hero, the monthly table and /pedidos. */
   managed_purchase_value_complete: boolean
+  managed_purchase_lines_without_cost: number
+  managed_purchase_lines_unconverted:  number
   capital_freed:           number | null
   capital_freed_status:    CapitalFreedStatus
 }

@@ -242,6 +242,26 @@ def _overstock(data: AccountData) -> Section | None:
                    hidden=max(0, total - len(lines)))
 
 
+def _po_value_text(data: AccountData, p: dict) -> str:
+    """An order's value as the model must repeat it. Unknown is not zero (the
+    old `or 0` told the model an uncosted order was worth nothing), and a sum
+    that leaves lines out is a floor — the rule every purchase total shares
+    (value_completeness)."""
+    if p.get("total_value") is None:
+        return "value unknown (no unit costs)"
+    text = f"value {data.money(p['total_value'])}"
+    if p.get("total_value_complete") is False:
+        left_out = []
+        if p.get("lines_without_cost"):
+            left_out.append(f"{_num(p['lines_without_cost'])} lines with no unit cost")
+        if p.get("fx_unconverted_lines"):
+            left_out.append(f"{_num(p['fx_unconverted_lines'])} lines in another "
+                            "currency with no exchange rate")
+        text = (f"value AT LEAST {data.money(p['total_value'])} (a floor, not the total: "
+                f"{' and '.join(left_out) or 'some lines'} not counted)")
+    return text
+
+
 def _orders(data: AccountData) -> Section | None:
     from backend.inventory.roi_service import format_po_number
     open_pos = [p for p in data.po_history if p.get("reception_status") in ("pending", "partial")]
@@ -258,7 +278,7 @@ def _orders(data: AccountData) -> Section | None:
         ref = format_po_number(p.get("po_number"), p.get("id"))
         sent = str(p.get("sent_at") or "")[:10]
         line = (f"- {ref}: {p.get('reception_status')}, {_num(p.get('sku_count'))} SKUs, "
-                f"{_num(p.get('total_units'))} units, {data.money(p.get('total_value') or 0)}, "
+                f"{_num(p.get('total_units'))} units, {_po_value_text(data, p)}, "
                 f"created {str(p.get('generated_at') or '')[:10]}"
                 + (f", sent {sent}" if sent else ", not sent yet"))
         for o in late_by_po.get(p.get("id"), []):

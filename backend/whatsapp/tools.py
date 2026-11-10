@@ -20,6 +20,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from backend.db.connection import query
+from backend.inventory.value_completeness import (
+    count_left_out, floor_prefix, is_value_complete,
+)
 from backend.notifications.locale import render_es
 
 _ANALYST_ROLES = ("admin", "analyst")
@@ -93,7 +96,10 @@ def list_pending_pos(ctx: ToolContext, args: dict) -> str:
     for p in pending[:10]:
         ref = format_po_number(p.get("po_number"), p["id"])
         total = p.get("total_value")
-        total_s = f" · {_money(total, currency)}" if total else ""
+        # A total that leaves lines out (no unit cost, or no exchange rate) is a
+        # floor: "≥", the same rule as /pedidos (value_completeness).
+        total_s = (f" · {floor_prefix(p.get('total_value_complete') is not False)}"
+                   f"{_money(total, currency)}") if total else ""
         lines.append(render_es("wa_pending_po_line", reference=ref,
                                skus=p.get("sku_count", 0), total=total_s,
                                status=p.get("reception_status")))
@@ -145,9 +151,16 @@ def propose_approve_po(ctx: ToolContext, args: dict) -> dict:
     ordered = [i for i in items if i["status"] in ("approved", "modified")]
     suppliers = sorted({(i.get("supplier") or "").strip() for i in ordered if (i.get("supplier") or "").strip()})
     ref = format_po_number(po.get("po_number"), po_log_id)
+    # The total the buyer confirms by replying SÍ: when lines are left out of it
+    # (no unit cost, or no exchange rate) it is a floor and says so.
+    without_cost, unconverted = count_left_out(ordered)
+    complete = is_value_complete(lines_without_cost=without_cost,
+                                 lines_unconverted=unconverted)
+    amount = _money(po.get("total_value"), _tenant_currency(ctx.tenant_id))
+    if po.get("total_value") is not None:
+        amount = floor_prefix(complete) + amount
     summary = render_es("wa_confirm_send_po", reference=ref, suppliers=len(suppliers),
-                        amount=_money(po.get("total_value"),
-                                      _tenant_currency(ctx.tenant_id))) \
+                        amount=amount) \
         + render_es("wa_confirm_suffix")
     return {"type": "approve_po", "po_log_id": po_log_id, "summary": summary}
 
