@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io as _io
 import math
+import re
 from typing import Optional, Union
 
 import pandas as pd
@@ -88,6 +89,54 @@ def read_csv_any_encoding(source, **kwargs) -> pd.DataFrame:
     raise last                                  # pragma: no cover - latin-1 cannot fail
 
 
+# Largest integer a browser's JSON parser holds exactly (2**53). A longer
+# digit string — a 19-digit barcode — must travel as text or JavaScript
+# rounds its last digits into another product.
+_JS_SAFE_INT = 2 ** 53
+_NUMERIC_TEXT = re.compile(r"-?\d+(\.\d+)?")
+
+
+def _as_number(text: str):
+    """``text`` as an int/float when that loses NOTHING, else ``None``.
+
+    Lossless means the number prints back as the exact same characters:
+    ``"5"`` -> 5 and ``"-12.5"`` -> -12.5, but ``"00123"`` (a product code),
+    ``"1.50"`` (a price as written), ``"-0"`` or a 19-digit barcode stay text.
+    """
+    if not _NUMERIC_TEXT.fullmatch(text):
+        return None
+    if "." not in text:
+        n = int(text)
+        return n if str(n) == text and abs(n) <= _JS_SAFE_INT else None
+    f = float(text)
+    return f if repr(f) == text else None
+
+
+def read_csv_as_written(source, **kwargs) -> pd.DataFrame:
+    """A CSV read that never rewrites a cell's text.
+
+    pandas' default inference turns ``00123`` into ``123`` — a different product
+    code, with no error and no warning. The file preview showed it, the editor
+    loaded it, and the editor's save-as-new wrote it back to disk that way.
+    Every cell is read as text first; a column becomes numbers only when EVERY
+    one of its values converts losslessly (``_as_number``), so an ordinary
+    quantity column is still numeric and a code column is never touched.
+    """
+    df = read_csv_any_encoding(source, dtype=str, **kwargs)
+    for col in df.columns:
+        values = df[col]
+        present = values.dropna()
+        if present.empty:
+            continue
+        numbers = [_as_number(v) for v in present]
+        if any(n is None for n in numbers):
+            continue
+        converted = pd.Series([None] * len(values), index=values.index, dtype=object)
+        converted[present.index] = numbers
+        df[col] = converted
+    return df
+
+
 def _to_records(df: pd.DataFrame) -> list[dict]:
     """DataFrame -> list[dict] with NaN -> None and numpy scalars -> Python."""
     df = df.where(pd.notna(df), None)
@@ -166,7 +215,7 @@ def _read_df(source: _Source, fmt: Optional[str], nrows: Optional[int]) -> pd.Da
     if fmt == "parquet":
         df = pd.read_parquet(buf)
         return df.head(nrows) if nrows is not None else df
-    return read_csv_any_encoding(buf, nrows=nrows, sep=_csv_sep(source))
+    return read_csv_as_written(buf, nrows=nrows, sep=_csv_sep(source))
 
 
 def peek_columns(content: bytes, suffix: str) -> list[str]:
@@ -230,7 +279,7 @@ def read_columns(path: str, cols: list[str]) -> list[dict]:
     if fmt == "excel":
         df = pd.read_excel(path, usecols=cols)
     else:
-        df = read_csv_any_encoding(path, usecols=cols, sep=_csv_sep(path))
+        df = read_csv_as_written(path, usecols=cols, sep=_csv_sep(path))
     return _to_records(df)
 
 
@@ -262,7 +311,7 @@ def dataset_preview(path: str, rows: int, sheet: Optional[str] = None) -> dict:
             total_rows = None
         df = pd.read_parquet(path).head(rows)
     else:
-        df = read_csv_any_encoding(path, nrows=rows, sep=_csv_sep(path))
+        df = read_csv_as_written(path, nrows=rows, sep=_csv_sep(path))
         # Full row count without loading the whole file into memory.
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as _f:
@@ -291,7 +340,7 @@ def read_table(path: str, sheet: Optional[str] = None) -> dict:
     elif fmt == "parquet":
         df = pd.read_parquet(path)
     else:
-        df = read_csv_any_encoding(path, sep=_csv_sep(path))
+        df = read_csv_as_written(path, sep=_csv_sep(path))
     return {"columns": list(df.columns), "rows": _to_records(df)}
 
 

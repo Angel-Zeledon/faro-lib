@@ -384,3 +384,49 @@ class TestUploadRejectionCodes:
         )
         assert resp.status_code == 400, resp.text
         assert resp.json()["error_code"] == "data_source_not_connected"
+
+
+# ── Product codes are text, not numbers ─────────────────────────────────────
+# "00123" read through the default number parser came back as 123: the preview
+# showed a different product code, and the editor's save-as-new wrote
+# `2026-01-01,123,55` to disk — a code the supplier has never heard of.
+
+CODES_CSV = (
+    b"fecha,sku,cantidad\n"
+    b"2026-01-01,00123,5\n"
+    b"2026-01-01,00456,2\n"
+    b"2026-01-02,00123,6\n"
+)
+
+
+def test_preview_keeps_leading_zeros_of_codes(client, analyst_headers):
+    src = _upload_csv(client, analyst_headers, CODES_CSV, name="codes.csv")
+    resp = client.get(f"/api/v1/data-sources/{src['id']}/preview", headers=analyst_headers)
+    assert resp.status_code == 200, resp.text
+    rows = resp.json()["data"]["rows"]
+    assert [r["sku"] for r in rows] == ["00123", "00456", "00123"]
+    # A real quantity column stays a number.
+    assert [r["cantidad"] for r in rows] == [5, 2, 6]
+
+
+def test_editor_load_and_save_as_new_keep_the_code_text(client, analyst_headers):
+    src = _upload_csv(client, analyst_headers, CODES_CSV, name="codes.csv")
+    loaded = client.get(f"/api/v1/data-sources/{src['id']}/edit-table", headers=analyst_headers)
+    assert loaded.status_code == 200, loaded.text
+    table = loaded.json()["data"]
+    assert table["rows"][0] == {"fecha": "2026-01-01", "sku": "00123", "cantidad": 5}
+
+    # The browser sends back what it loaded, with one cell edited (as text, the
+    # way an <input> hands it over) and the last row deleted.
+    rows = [dict(r) for r in table["rows"][:-1]]
+    rows[0]["cantidad"] = "55"
+    resp = client.post(
+        f"/api/v1/data-sources/{src['id']}/save-as-new",
+        json={"name": "codes (edited)", "columns": table["columns"], "rows": rows},
+        headers=analyst_headers,
+    )
+    assert resp.status_code == 200, resp.text
+    row = query_one("SELECT file_path, row_count FROM datasets WHERE id=%s", (resp.json()["data"]["id"],))
+    assert row["row_count"] == 2
+    lines = Path(row["file_path"]).read_text(encoding="utf-8").splitlines()
+    assert lines == ["fecha,sku,cantidad", "2026-01-01,00123,55", "2026-01-01,00456,2"]
