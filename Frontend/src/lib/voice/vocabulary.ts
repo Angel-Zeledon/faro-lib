@@ -79,6 +79,7 @@ const ES: LangVocab = {
     'sí', 'si', 'sí por favor', 'sí claro', 'claro', 'claro que sí', 'dale', 'sí dale', 'confirma', 'confirmo',
     'confirmar', 'hazlo', 'sí hazlo', 'adelante', 'de acuerdo', 'ok', 'okay', 'okey', 'vale', 'correcto',
     'afirmativo', 'perfecto', 'listo', 'sale', 'va', 'eso', 'exacto',
+    'sí confirmar', 'sí confirma', 'sí confirmo', 'acepto', 'aceptar', 'sí acepto',
   ],
   no: [
     'no', 'no gracias', 'cancela', 'cancelar', 'cancélalo', 'mejor no', 'nada', 'olvídalo', 'déjalo',
@@ -172,6 +173,7 @@ const EN: LangVocab = {
   yes: [
     'yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'confirm', 'confirmed', 'do it', 'go ahead', 'yes please',
     'yes do it', 'correct', 'right', 'affirmative', 'sounds good', 'please do', 'go for it',
+    'yes confirm', 'accept', 'i accept',
   ],
   no: [
     'no', 'nope', 'nah', 'cancel', 'no thanks', 'no thank you', "don't", 'do not', 'never mind', 'nevermind',
@@ -245,6 +247,7 @@ const PT: LangVocab = {
   yes: [
     'sim', 'sim por favor', 'claro', 'pode', 'pode sim', 'confirma', 'confirmo', 'confirmar', 'faça', 'faz',
     'faz isso', 'faça isso', 'ok', 'okay', 'beleza', 'isso', 'certo', 'manda', 'vai', 'pode fazer', 'com certeza',
+    'sim confirmar', 'sim confirma', 'aceito', 'aceitar',
   ],
   no: [
     'não', 'nao', 'não obrigado', 'não obrigada', 'cancela', 'cancelar', 'cancele', 'melhor não', 'deixa',

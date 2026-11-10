@@ -179,6 +179,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button
                 onClick={() => close(false)}
+                // Voice mode answers an open dialog: "no" presses this.
+                data-confirm-dialog="cancel"
                 className="confirm-btn"
                 style={{
                   padding: '9px 16px', borderRadius: 9, cursor: 'pointer',
@@ -194,6 +196,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 // Voice mode never presses a danger confirm (lib/voice/uiMap.ts
                 // isDangerConfirm): the user clicks it by hand.
                 data-danger={opts.danger ? 'true' : undefined}
+                data-confirm-dialog="accept"
                 onClick={() => close(true)}
                 style={{
                   padding: '9px 16px', borderRadius: 9, cursor: 'pointer', border: 'none',

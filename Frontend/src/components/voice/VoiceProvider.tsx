@@ -32,7 +32,7 @@ import {
   MAX_UTTERANCE_CHARS,
   type UiElement, type UiScreen, type VoiceLang, type VoiceResolveRequest, type VoiceStep,
 } from '@/lib/voice/contract'
-import { scanUi } from '@/lib/voice/uiMap'
+import { scanUi, isDangerConfirm } from '@/lib/voice/uiMap'
 import { resolveLocally } from '@/lib/voice/localIntent'
 import { rankForLlm } from '@/lib/voice/rank'
 import { runSteps, type ScanSnapshot } from './executor'
@@ -458,6 +458,29 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     const local = resolveLocally(utterance, vlang, snap.elements, allScreens)
 
     if (local?.answer) {
+      // A yes/no answers the app's own ConfirmDialog when one is open — the
+      // dialog IS the confirmation step, so "no" presses Cancel and "sí"
+      // presses its confirm button. Except a DANGER dialog: voice never
+      // confirms an irreversible action; the user presses it by hand.
+      const accept = document.querySelector<HTMLElement>('[data-confirm-dialog="accept"]')
+      const cancel = document.querySelector<HTMLElement>('[data-confirm-dialog="cancel"]')
+      if (accept && local.answer === 'no' && cancel) {
+        cancel.click()
+        showReply(tt('voice.cancelled'))
+        return
+      }
+      if (accept && local.answer === 'yes') {
+        const name = (accept.getAttribute('aria-label') || accept.innerText || '').trim()
+        if (isDangerConfirm(accept)) {
+          accept.classList.add('voice-highlight')
+          setTimeout(() => accept.classList.remove('voice-highlight'), 1200)
+          showReply(tt('voice.blocked_danger', { name }), 'warn')
+          return
+        }
+        accept.click()
+        showReply(tt('voice.doing_click', { name }))
+        return
+      }
       // A yes/no with nothing open is not a command.
       showReply(tt('voice.nothing_to_confirm'))
       return
