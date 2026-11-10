@@ -65,7 +65,7 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     ("po_confirmation_requests", "po_confirmation_requests",
      "id, tenant_id, po_log_id, supplier, requested_date, language, expires_at, "
      "revoked_at, revoked_by, created_by, created_at, token_issued_at, "
-     "last_viewed_at, submitted_at, reopened_at, reopened_by"),
+     "last_viewed_at, submitted_at, reopened_at, reopened_by, delivered_at"),
     ("po_line_confirmations", "po_line_confirmations", "*"),
     ("po_confirmation_acceptances", "po_confirmation_acceptances", "*"),
     # Customer portal links. The link's token hash is a credential and is never

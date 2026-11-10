@@ -128,6 +128,8 @@ def issue_link(
                                              EXCLUDED.expires_at),
                   revoked_at      = NULL,
                   revoked_by      = NULL,
+                  -- A new token reached nobody until its message leaves.
+                  delivered_at    = NULL,
                   language        = EXCLUDED.language,
                   requested_date  = COALESCE(po_confirmation_requests.requested_date,
                                              EXCLUDED.requested_date)
@@ -136,6 +138,23 @@ def issue_link(
          lang, expires, created_by),
     )
     return token, rows[0]
+
+
+def mark_delivered(tenant_id: str, request_id: str) -> None:
+    """Record that a message carrying the CURRENT token left. Called by the
+    send flow only after the e-mail (or the WhatsApp text with the link) was
+    accepted; a bounced send leaves `delivered_at` NULL, which the buyer's views
+    report as "link not delivered" instead of "waiting for the supplier"."""
+    execute(
+        "UPDATE po_confirmation_requests SET delivered_at = NOW() "
+        "WHERE id = %s AND tenant_id = %s",
+        (request_id, tenant_id),
+    )
+
+
+def _undelivered(req: dict) -> bool:
+    """The current link reached nobody (a revoked one is dead either way)."""
+    return req["delivered_at"] is None and req["revoked_at"] is None
 
 
 # ── The supplier's door ──────────────────────────────────────────────────────
@@ -343,7 +362,7 @@ def list_for_po(tenant_id: str, po_log_id: str) -> list[dict]:
     now = _now()
     reqs = query(
         """SELECT id, supplier, requested_date, language, expires_at, revoked_at,
-                  created_at, submitted_at, reopened_at
+                  created_at, submitted_at, reopened_at, delivered_at
              FROM po_confirmation_requests
             WHERE tenant_id = %s AND po_log_id = %s
             ORDER BY supplier""",
@@ -378,11 +397,17 @@ def list_for_po(tenant_id: str, po_log_id: str) -> list[dict]:
                 },
             })
         answered = req["submitted_at"] is not None
+        undelivered = _undelivered(req)
         out.append({
             "request_id": req["id"],
             "supplier": req["supplier"],
-            "status": core.derive_overall(statuses) if answered and statuses else "pending",
+            "status": (core.derive_overall(statuses) if answered and statuses
+                       else "undelivered" if undelivered else "pending"),
             "state": _request_state(req, now),
+            # False when the message carrying the current link bounced: nobody
+            # holds it, so "waiting for a reply" would be a lie.
+            "delivered": not undelivered,
+            "delivered_at": _iso(req["delivered_at"]),
             "locked": core.is_locked(req["submitted_at"], req["reopened_at"]),
             "submitted_at": _iso(req["submitted_at"]),
             "expires_at": _iso(req["expires_at"]),
@@ -399,7 +424,7 @@ def summary(tenant_id: str, limit: int = 500) -> list[dict]:
     shows. Computed from the latest answer of every line."""
     rows = query(
         """SELECT r.po_log_id, r.id AS request_id, r.supplier, r.submitted_at,
-                  r.revoked_at, r.expires_at, l.status, (a.confirmation_id IS NOT NULL) AS accepted
+                  r.revoked_at, r.expires_at, r.delivered_at, l.status, (a.confirmation_id IS NOT NULL) AS accepted
              FROM po_confirmation_requests r
              LEFT JOIN LATERAL (
                   SELECT DISTINCT ON (c.po_item_id) c.id, c.status
@@ -418,8 +443,11 @@ def summary(tenant_id: str, limit: int = 500) -> list[dict]:
     by_po: dict[str, dict] = {}
     for r in rows:
         po = by_po.setdefault(r["po_log_id"], {"requests": set(), "statuses": [],
-                                               "pending": 0, "answered": False})
+                                               "pending": 0, "answered": False,
+                                               "undelivered": set()})
         po["requests"].add(r["request_id"])
+        if _undelivered(r):
+            po["undelivered"].add(r["request_id"])
         if r["submitted_at"] is not None:
             po["answered"] = True
         if r["status"]:
@@ -429,10 +457,13 @@ def summary(tenant_id: str, limit: int = 500) -> list[dict]:
     return [
         {
             "po_log_id": po_id,
-            "status": core.derive_overall(v["statuses"]) if v["answered"] and v["statuses"]
-                      else "pending",
+            # Nobody answered and at least one supplier never got its link: the
+            # chip must not read "waiting for the supplier" for that order.
+            "status": (core.derive_overall(v["statuses"]) if v["answered"] and v["statuses"]
+                       else "undelivered" if v["undelivered"] else "pending"),
             "pending_acceptance": v["pending"],
             "suppliers": len(v["requests"]),
+            "undelivered": len(v["undelivered"]),
         }
         for po_id, v in by_po.items()
     ]

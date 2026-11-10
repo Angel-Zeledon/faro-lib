@@ -2418,6 +2418,9 @@ def send_po_to_suppliers(
         link_by_email = bool(email_ok and supplier.get("email"))
         link_by_whatsapp = bool(whatsapp_ok and link_in_whatsapp)
         if confirm_url and (link_by_email or link_by_whatsapp):
+            # Recorded on the link row too, so the order's chip and panel can
+            # tell "waiting for the supplier" from "the supplier never got it".
+            confirm_svc.mark_delivered(user.tenant_id, link_req["id"])
             confirmation_links.append({
                 "supplier": supplier_name,
                 "email": link_by_email,
