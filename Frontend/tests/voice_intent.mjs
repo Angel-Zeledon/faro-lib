@@ -487,6 +487,15 @@ RANK.push(['split: every chunk under 200 chars', () => splitForSpeech(LONG).ever
 RANK.push(['split: no word lost', () =>
   splitForSpeech(LONG).join(' ').replace(/\s+/g, ' ') === LONG.replace(/\s+/g, ' ')])
 RANK.push(['split: empty text says nothing', () => splitForSpeech('   ').length === 0])
+// Walked in the browser: a rules answer was spoken as "quedan 26 (1." / "2 días)".
+RANK.push(['split: decimals and S.A. are never cut', () => {
+  const chunks = splitForSpeech('Aceite: quedan 26 (1.2 días), pedir 255 a Andina S.A. Harina: quedan 151 (3.2 días).')
+  return chunks.some(c => c.includes('(1.2 días)')) && chunks.some(c => c.includes('(3.2 días)'))
+    && chunks.some(c => c.includes('S.A.')) && !chunks.some(c => /(\(\d\.|S\.)$/.test(c))
+}])
+RANK.push(['split: an abbreviation does not end a sentence', () => same(
+  splitForSpeech('Habla con el Sr. Pérez, aprox. 40 unidades. Listo.'),
+  ['Habla con el Sr. Pérez, aprox. 40 unidades.', 'Listo.'])])
 
 for (const [name, fn] of RANK) {
   let ok = false

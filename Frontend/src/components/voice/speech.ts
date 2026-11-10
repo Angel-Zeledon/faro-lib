@@ -115,10 +115,44 @@ const MAX_CHUNK = 180
 
 /** Sentences of `text`, each at most MAX_CHUNK chars (a long one is cut at
  *  a comma, else at a space). */
+/** Words a period follows without ending the sentence ("Sr. Pérez",
+ *  "aprox. 40"). Lower-cased, without the period. */
+const ABBREVIATIONS = new Set([
+  'sr', 'sra', 'srta', 'dr', 'dra', 'lic', 'ing', 'aprox', 'approx', 'etc', 'no', 'nro', 'núm', 'num',
+  'vs', 'mr', 'mrs', 'ms', 'st', 'av', 'ave', 'sto', 'sta', 'cía', 'cia', 'ltda', 'inc', 'co',
+])
+
+/** Sentence boundaries: a terminator FOLLOWED BY WHITESPACE. Splitting on any
+ *  period cut "quedan 26 (1.2 días)" into "…(1." / "2 días)" and "Andina S.A."
+ *  into "S." / "A." — the voice stopped mid-number. A period after a single
+ *  letter (an initial, "S.A.") or a known abbreviation does not end one. */
+function sentencesOf(clean: string): string[] {
+  const out: string[] = []
+  let start = 0
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i]
+    if (!'.!?…;'.includes(ch)) continue
+    let j = i
+    while (j + 1 < clean.length && '.!?…;'.includes(clean[j + 1])) j++
+    if (j + 1 < clean.length && clean[j + 1] !== ' ') { i = j; continue }
+    if (ch === '.' && j === i) {
+      const word = clean.slice(start, i).split(' ').pop() ?? ''
+      const bare = word.replace(/^[(«"']+/, '').toLowerCase()
+      if (bare.length === 1 || ABBREVIATIONS.has(bare) || /\.[a-záéíóúñ]$/i.test(word)) { continue }
+    }
+    out.push(clean.slice(start, j + 1).trim())
+    start = j + 1
+    i = j
+  }
+  const rest = clean.slice(start).trim()
+  if (rest) out.push(rest)
+  return out.filter(Boolean)
+}
+
 export function splitForSpeech(text: string): string[] {
   const clean = text.replace(/\s+/g, ' ').trim()
   if (!clean) return []
-  const sentences = clean.match(/[^.!?…;]+(?:[.!?…;]+|$)/g) ?? [clean]
+  const sentences = sentencesOf(clean)
   const out: string[] = []
   for (const raw of sentences) {
     let s = raw.trim()
