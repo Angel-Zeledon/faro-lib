@@ -12,6 +12,7 @@ import { formatMoney } from '@/lib/currency'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { BottomSheet, MobileList, MobileCard } from '@/components/mobile'
 import ScreenExplainer from '@/components/ui/ScreenExplainer'
+import WhatIfCard from '@/components/roi/WhatIfCard'
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const C = {
@@ -548,6 +549,9 @@ export default function ROIPage() {
 
           {/* Section 2 — Monthly evolution */}
           <MonthlyEvolutionTable rows={monthly} />
+
+          {/* Section 3 — What-if: the last months replayed (a simulation, labelled as one) */}
+          <WhatIfCard />
 
           {/* Orders now live in /orders */}
           <Link href="/pedidos" data-tour="roi.orders" className="tap-feedback" style={{
