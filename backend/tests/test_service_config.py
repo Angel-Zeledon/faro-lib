@@ -467,6 +467,11 @@ def test_with_no_operator_configured_nobody_edits_the_instance(
     client, auth_headers, monkeypatch
 ):
     monkeypatch.setattr("backend.config.settings.instance_admin_emails", [])
+    # With exactly ONE company in the database its admins operate the
+    # installation implicitly (access.sole_tenant_id, the virgin-install rule),
+    # so on a fresh test database this answered 200. The case under test is a
+    # deployment with several companies and no operator named.
+    monkeypatch.setattr("backend.service_config.access.sole_tenant_id", lambda: None)
     resp = client.get(f"{API}/services", headers=auth_headers)
     assert resp.status_code == 403
     assert resp.json()["error_code"] == "instance_config_disabled"
