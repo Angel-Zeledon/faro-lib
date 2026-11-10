@@ -100,7 +100,43 @@ export interface VoiceResolveResponse {
   reply: string | null
   /** False when the model could not map the command to anything on screen. */
   understood: boolean
+  /** 'question' when the user asked for INFORMATION rather than an action
+   *  (steps is then empty and the client sends it to /voice/ask). Optional so
+   *  an older backend that never sets it reads as 'action'. */
+  intent?: 'action' | 'question'
 }
+
+/**
+ * Spoken answers (owner, 2026-11-10): actions run SILENTLY — the panel shows
+ * what was done, nothing is said; when the user ASKS for information the app
+ * answers OUT LOUD. The answer comes from the company assistant
+ * (backend/assistant, channel "voice": 1-3 short spoken sentences, no
+ * markdown, figures verified against the data, rules answer when no model).
+ */
+export interface VoiceAskRequest {
+  /** The question as heard; max 300 chars. */
+  question: string
+  lang: VoiceLang
+  /** Current route, so "¿cuánto hay de este?" can be read against the screen
+   *  the user is on. */
+  path: string
+  /** Up to 4 previous voice Q&A turns of this session, oldest first, each
+   *  text max 400 chars — lets "¿y el de oliva?" follow the last answer. */
+  history?: { role: 'user' | 'assistant'; content: string }[]
+}
+
+export interface VoiceAskResponse {
+  /** Plain text, made to be spoken: no markdown, no lists, no URLs. */
+  answer: string
+  /** 'model' when the AI answered, 'rules' when it answered from the data by
+   *  rules (no model available) — the panel labels it. */
+  source: 'model' | 'rules'
+  /** True when every figure in a model answer was checked against the data. */
+  grounded: boolean
+}
+
+export const MAX_HISTORY_TURNS = 4
+export const MAX_SPOKEN_ANSWER_CHARS = 600
 
 export const MAX_UTTERANCE_CHARS = 300
 export const MAX_LLM_ELEMENTS = 60
@@ -117,6 +153,14 @@ export interface LocalResolution {
   answer?: 'yes' | 'no'
   /** Set when the user asked to stop voice mode ("para", "detente", "stop"). */
   stop?: true
+  /** Set when the utterance is a request for INFORMATION ("¿qué tengo que
+   *  pedir hoy?", "dime cuánto stock queda", "how much did we sell") and no
+   *  action on screen matched it confidently. The provider sends it to
+   *  /voice/ask without spending a /voice/resolve call. */
+  question?: true
+  /** Set when the user asked to stop SPEAKING only ("cállate", "silencio",
+   *  "basta", "shut up", "be quiet", "cala a boca") — voice mode stays on. */
+  hush?: true
 }
 
 export const LOCAL_CONFIDENCE = 0.8
