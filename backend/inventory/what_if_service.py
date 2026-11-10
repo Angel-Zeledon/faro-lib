@@ -240,10 +240,21 @@ def _fingerprint(tenant_id: str) -> tuple:
              (SELECT COUNT(*) FROM inventory_po_items WHERE tenant_id = %s) AS lines_n,
              (SELECT MAX(GREATEST(generated_at, cancelled_at)) FROM inventory_po_log
                WHERE tenant_id = %s) AS po_at,
-             (SELECT MAX(updated_at) FROM sessions WHERE tenant_id = %s) AS sessions_at""",
-        (tenant_id,) * 6) or {}
+             (SELECT MAX(updated_at) FROM sessions WHERE tenant_id = %s) AS sessions_at,
+             -- The order cadence each SKU is simulated with comes from its
+             -- supplier; neither table has an updated_at, so the settings
+             -- themselves are hashed — a changed cadence must not keep
+             -- serving the replay computed with the old one.
+             (SELECT md5(string_agg(id || ':' || active::text || ':'
+                                    || COALESCE(review_period_days, 0)::text, ',' ORDER BY id))
+                FROM suppliers WHERE tenant_id = %s) AS suppliers_h,
+             (SELECT md5(string_agg(sku || '>' || supplier_id || ':' || is_primary::text,
+                                    ',' ORDER BY sku, supplier_id))
+                FROM sku_suppliers WHERE tenant_id = %s) AS sku_suppliers_h""",
+        (tenant_id,) * 8) or {}
     return tuple(str(row.get(k)) for k in
-                 ("stock_n", "stock_at", "snap_n", "lines_n", "po_at", "sessions_at"))
+                 ("stock_n", "stock_at", "snap_n", "lines_n", "po_at", "sessions_at",
+                  "suppliers_h", "sku_suppliers_h"))
 
 
 def _status(status: str, **extra) -> dict:
@@ -331,8 +342,21 @@ def compute_what_if(tenant_id: str, months: int) -> dict:
     until = datetime.combine(spans[-1][1] + timedelta(days=1), datetime.min.time(),
                              tzinfo=timezone.utc)
 
-    from backend.inventory.service import _aggregate_stock_rows_by_sku, list_stock
+    from backend.inventory import supplier_service as sup_svc
+    from backend.inventory.service import (
+        _aggregate_stock_rows_by_sku, _resolve_review_period_days, list_stock,
+    )
     stock = _aggregate_stock_rows_by_sku(list_stock(tenant_id))
+    # The order cadence the Panel's recommendation uses (`_calc_recommended`'s
+    # review period): the SKU's supplier — its own field, else its primary
+    # supplier — and that supplier's declared `review_period_days`. The replay
+    # used to review EVERY bucket regardless, so a buyer who orders weekly was
+    # shown a policy that ordered daily: hundreds of times the order lines and
+    # far less stock than the recommendation it claims to replay would carry.
+    # No declared cadence still means "every bucket", as before, and the
+    # payload says how many SKUs that was.
+    primary_suppliers = sup_svc.get_primary_suppliers_map(tenant_id)
+    review_period_map = sup_svc.get_review_period_map(tenant_id)
     record = _stock_points(tenant_id, skus, since, until)
     lines = _order_lines(tenant_id, skus, since, until)
     backtest = _backtest_forecast(tenant_id, grain, labels[start])
@@ -342,9 +366,16 @@ def compute_what_if(tenant_id: str, months: int) -> dict:
     rows: list[dict] = []
     lead_days_used: list[float] = []
     service_used: list[float] = []
-    defaults = {"lead_time": 0, "service_level": 0}
+    review_used: list[int] = []
+    defaults = {"lead_time": 0, "service_level": 0, "review": 0}
     for sku in skus:
         row = stock.get(sku) or {}
+        supplier = row.get("supplier") or (primary_suppliers.get(sku) or {}).get("supplier_name")
+        review_days = _resolve_review_period_days(supplier, review_period_map)
+        if review_days <= 0:
+            defaults["review"] += 1
+        review = max(1, int(round(review_days / BUCKET_DAYS[grain])))
+        review_used.append(review)
         lead_days = row.get("lead_time_days")
         if lead_days is None:
             lead_days = DEFAULT_LEAD_TIME_DAYS
@@ -373,7 +404,7 @@ def compute_what_if(tenant_id: str, months: int) -> dict:
         result = what_if_sku(
             histories[sku], start, n,
             lead_time=lead, service_level=float(level), lookback=lookback,
-            rule_period=rule_period,
+            rule_period=rule_period, review_period=review,
             unit_cost=(float(row["unit_cost"]) if row.get("unit_cost") is not None else None),
             sale_price=(float(row["sale_price"]) if row.get("sale_price") is not None else None),
             moq=float(row.get("moq") if row.get("moq") is not None else DEFAULT_MOQ),
@@ -412,7 +443,10 @@ def compute_what_if(tenant_id: str, months: int) -> dict:
             "demand": "recorded_sales",
             "unmet_demand": "lost",
             "lookback_buckets": lookback,
-            "review_buckets": 1,
+            # Spread of the per-SKU review period in buckets; `undeclared_skus`
+            # had no supplier cadence and were reviewed every bucket.
+            "review_buckets": {**_spread([float(v) for v in review_used]),
+                               "undeclared_skus": defaults["review"]},
             "rule_period_buckets": rule_period,
             "lead_time_days": {**_spread(lead_days_used),
                                "defaulted_skus": defaults["lead_time"],

@@ -2411,7 +2411,9 @@ export interface WhatIfReport {
   window?:         { months: number; buckets: number; from: string; to: string }
   assumptions?: {
     lookback_buckets:    number
-    review_buckets:      number
+    /** Per-SKU order cadence in buckets (the supplier's review_period_days);
+     *  `undeclared_skus` had none and were reviewed every bucket. */
+    review_buckets:      { min: number; max: number; median: number; undeclared_skus: number }
     rule_period_buckets: number
     lead_time_days:      WhatIfSpread
     service_level:       WhatIfSpread

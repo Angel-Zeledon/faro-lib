@@ -59,29 +59,29 @@ WAREHOUSES = [
 
 SUPPLIERS = [
     {"name": "Distribuidora Andina S.A.", "lead_time_days": 7, "lead_time_std": 2,
-     "email": "ventas@andina.co", "whatsapp": "+573001112233", "payment_terms": "contado"},
+     "email": "ventas@andina.co", "whatsapp": "+573001112233", "payment_terms": "contado", "review_period_days": 7},
     {"name": "Granos del Valle", "lead_time_days": 12, "lead_time_std": 3,
-     "email": "pedidos@granosdelvalle.co", "whatsapp": "+573004445566", "payment_terms": "quincenal"},
+     "email": "pedidos@granosdelvalle.co", "whatsapp": "+573004445566", "payment_terms": "quincenal", "review_period_days": 15},
     {"name": "ImportMax LatAm", "lead_time_days": 21, "lead_time_std": 5,
-     "email": "orders@importmax.com", "whatsapp": "+573007778899", "payment_terms": "contra entrega"},
+     "email": "orders@importmax.com", "whatsapp": "+573007778899", "payment_terms": "contra entrega", "review_period_days": 30},
     {"name": "Comercial El Sol", "lead_time_days": 5, "lead_time_std": 1,
-     "email": "ventas@elsol.co", "whatsapp": "+573010001001", "payment_terms": "contado"},
+     "email": "ventas@elsol.co", "whatsapp": "+573010001001", "payment_terms": "contado", "review_period_days": 7},
     {"name": "Mayorista Central", "lead_time_days": 9, "lead_time_std": 2,
-     "email": "pedidos@central.co", "whatsapp": "+573010002002", "payment_terms": "quincenal"},
+     "email": "pedidos@central.co", "whatsapp": "+573010002002", "payment_terms": "quincenal", "review_period_days": 15},
     {"name": "Abarrotes del Pacífico", "lead_time_days": 14, "lead_time_std": 4,
-     "email": "orders@pacifico.co", "whatsapp": "+573010003003", "payment_terms": "contra entrega"},
+     "email": "orders@pacifico.co", "whatsapp": "+573010003003", "payment_terms": "contra entrega", "review_period_days": 30},
     {"name": "Distribuciones Norte", "lead_time_days": 6, "lead_time_std": 2,
-     "email": "ventas@disnorte.co", "whatsapp": "+573010004004", "payment_terms": "contado"},
+     "email": "ventas@disnorte.co", "whatsapp": "+573010004004", "payment_terms": "contado", "review_period_days": 7},
     {"name": "Proveedora Global", "lead_time_days": 18, "lead_time_std": 5,
-     "email": "orders@global.com", "whatsapp": "+573010005005", "payment_terms": "quincenal"},
+     "email": "orders@global.com", "whatsapp": "+573010005005", "payment_terms": "quincenal", "review_period_days": 15},
     {"name": "Surtidora Andes", "lead_time_days": 8, "lead_time_std": 2,
-     "email": "ventas@andes.co", "whatsapp": "+573010006006", "payment_terms": "contado"},
+     "email": "ventas@andes.co", "whatsapp": "+573010006006", "payment_terms": "contado", "review_period_days": 7},
     {"name": "La Bodega Mayor", "lead_time_days": 11, "lead_time_std": 3,
-     "email": "pedidos@bodegamayor.co", "whatsapp": "+573010007007", "payment_terms": "quincenal"},
+     "email": "pedidos@bodegamayor.co", "whatsapp": "+573010007007", "payment_terms": "quincenal", "review_period_days": 15},
     {"name": "Insumos Express", "lead_time_days": 4, "lead_time_std": 1,
-     "email": "ventas@express.co", "whatsapp": "+573010008008", "payment_terms": "contado"},
+     "email": "ventas@express.co", "whatsapp": "+573010008008", "payment_terms": "contado", "review_period_days": 7},
     {"name": "Comercializadora Sur", "lead_time_days": 16, "lead_time_std": 4,
-     "email": "orders@comsur.co", "whatsapp": "+573010009009", "payment_terms": "contra entrega"},
+     "email": "orders@comsur.co", "whatsapp": "+573010009009", "payment_terms": "contra entrega", "review_period_days": 30},
 ]
 
 # SKU catalog. `target` is the semáforo band we want the demo to show for this
@@ -133,12 +133,15 @@ for _i in range(15, 41):  # SKU-015 .. SKU-040 -> 40 SKUs total
         _i % len(SUPPLIERS), _band,
     ))
 
-# Coverage multiple of the lead time we aim for per band (mid-band so small
-# forecast noise doesn't tip it into a neighbour).
+# Coverage multiple we aim for per band (mid-band so small forecast noise
+# doesn't tip it into a neighbour): of the lead time for PEDIR_YA / TRANSFER, of
+# the protection interval (lead time + order cadence) for the others — see
+# `_seed_stock_and_sku_suppliers`. OK sits between the reorder point (~1.0x
+# plus safety stock) and the overstock line (>= 2x the reorder point).
 _TARGET_COVERAGE = {
     "PEDIR_YA": 0.30,
     "PEDIR_PRONTO": 0.85,
-    "OK": 1.9,
+    "OK": 1.5,
     "SOBRESTOCK": 4.0,
     # Transfer SKU: principal is short (needs an order) but the network holds
     # plenty elsewhere, so the per-warehouse view suggests a transfer instead.
@@ -395,7 +398,15 @@ def _seed_stock_and_sku_suppliers(
         avg_daily = _avg_daily_for(tenant_id, session_id, sku, lead_time) if trained else 0.0
         if avg_daily <= 0:
             avg_daily = base
-        total_stock = max(moq, round(_TARGET_COVERAGE[target] * lead_time * avg_daily))
+        # The reorder point, and so the PEDIR_PRONTO / OK / SOBRESTOCK
+        # boundaries, are sized on the PROTECTION INTERVAL — lead time plus the
+        # supplier's order cadence (`_calc_recommended`). PEDIR_YA alone stays
+        # "under half a lead time". Placing every band on the lead time alone
+        # put 28 of 40 demo products in "order this week" once the suppliers
+        # carried a realistic cadence.
+        protection = lead_time + supplier.get("review_period_days", 0)
+        band_days = lead_time if target in ("PEDIR_YA", "TRANSFER") else protection
+        total_stock = max(moq, round(_TARGET_COVERAGE[target] * band_days * avg_daily))
 
         if target == "TRANSFER":
             # principal starved, Norte holding a big surplus of the same SKU →

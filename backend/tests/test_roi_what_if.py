@@ -158,6 +158,55 @@ class TestReplayWithoutARecord:
         assert _sku(_get(client, auth_headers), "A")["stockai"]["capital_tied_up"] == 4.0
 
 
+class TestTheSuppliersOrderCadence:
+    """The replay reviews each SKU as often as the Panel's recommendation
+    assumes the buyer orders: its supplier's `review_period_days`. It used to
+    review every bucket regardless, so a weekly buyer was shown a policy that
+    ordered daily."""
+
+    def _weekly_supplier_for_a(self, tenant_id: str, review_days: int = 7) -> None:
+        execute("INSERT INTO suppliers (tenant_id, name, review_period_days, active) "
+                "VALUES (%s, 'Weekly Co', %s, TRUE)", (tenant_id, review_days))
+        execute("UPDATE inventory_stock SET supplier = 'Weekly Co' "
+                "WHERE tenant_id = %s AND sku = 'A'", (tenant_id,))
+
+    def test_a_weekly_supplier_is_reviewed_weekly(self, client, auth_headers, tenant_id):
+        _active_session(client, auth_headers, tenant_id)
+        _stock_a(tenant_id)
+        self._weekly_supplier_for_a(tenant_id)
+        d = _get(client, auth_headers)
+
+        a = _sku(d, "A")
+        # Order-up-to: 10/day x (lead 2 + review 7) + safety 0 = 90.
+        assert a["starting_stock"] == 90.0
+        # Reviews only on buckets 0, 7, 14, 21 and 28 of the 30-day window.
+        assert 1 <= a["stockai"]["orders_placed"] <= 5
+        assert a["stockai"]["units_short"] == 0.0
+        # B has no supplier: reviewed every bucket, and the payload says so.
+        assert _sku(d, "B")["stockai"]["orders_placed"] > 5
+        assert d["assumptions"]["review_buckets"] == {
+            "min": 1.0, "max": 7.0, "median": 7.0, "undeclared_skus": 1}
+
+    def test_no_supplier_cadence_reviews_every_bucket(self, client, auth_headers, tenant_id):
+        _active_session(client, auth_headers, tenant_id)
+        _stock_a(tenant_id)
+        d = _get(client, auth_headers)
+        assert _sku(d, "A")["stockai"]["orders_placed"] == 29
+        assert d["assumptions"]["review_buckets"] == {
+            "min": 1.0, "max": 1.0, "median": 1.0, "undeclared_skus": 2}
+
+    def test_a_changed_cadence_is_not_served_from_the_cache(
+            self, client, auth_headers, tenant_id):
+        _active_session(client, auth_headers, tenant_id)
+        _stock_a(tenant_id)
+        self._weekly_supplier_for_a(tenant_id)
+        assert _sku(_get(client, auth_headers), "A")["starting_stock"] == 90.0
+        execute("UPDATE suppliers SET review_period_days = 14 "
+                "WHERE tenant_id = %s AND name = 'Weekly Co'", (tenant_id,))
+        # 10/day x (2 + 14) = 160.
+        assert _sku(_get(client, auth_headers), "A")["starting_stock"] == 160.0
+
+
 class TestAgainstTheCompanysOwnRecord:
 
     def _record(self, tenant_id: str) -> None:

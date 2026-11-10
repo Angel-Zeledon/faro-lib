@@ -15,7 +15,7 @@ import Spinner from '@/components/ui/Spinner'
 import { MobileList, MobileCard } from '@/components/mobile'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
-import { formatMoney } from '@/lib/currency'
+import { activeCurrency, formatMoney } from '@/lib/currency'
 import { getROIWhatIf } from '@/lib/api'
 import type { WhatIfGrain, WhatIfReport, WhatIfTotals } from '@/lib/types'
 
@@ -29,8 +29,18 @@ const SKU_ROWS = 10
 
 type T = (k: string, p?: Record<string, unknown>) => string
 
+// Counts are written in the same locale as the money next to them. They used
+// the BROWSER's locale, so one table read "3260", "42.288" and "₡11 001": es-ES
+// does not group four digits and uses a dot, while the tenant's es-CR money
+// groups with a space.
 function fmtUnits(n: number): string {
-  return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
+  return Math.round(n).toLocaleString(activeCurrency().locale)
+}
+
+function fmtPct(fraction: number): string {
+  return `${(fraction * 100).toLocaleString(activeCurrency().locale, {
+    minimumFractionDigits: 1, maximumFractionDigits: 1,
+  })}%`
 }
 
 function fmtDay(iso: string, lang: string): string {
@@ -43,11 +53,39 @@ function buckets(t: T, grain: WhatIfGrain, n: number): string {
   return n === 1 ? t(`roi.what_if.unit_${grain}_one`) : t(`roi.what_if.unit_${grain}`, { n: fmtUnits(n) })
 }
 
+/** A catalogue total of buckets is summed over products: two products out of
+ *  stock on the same day are two product-days. Labelled "days" it read as
+ *  impossible — 243 days with lost sales inside a 180-day window. */
+function productBuckets(t: T, grain: WhatIfGrain, n: number): string {
+  return n === 1 ? t(`roi.what_if.unit_${grain}_sku_one`) : t(`roi.what_if.unit_${grain}_sku`, { n: fmtUnits(n) })
+}
+
 /** A money total that only covers some SKUs is a floor: "≥", same convention
  *  as the recap's managed value. */
 function money(value: number | null, pricedSkus: number, skus: number): string {
   if (value == null) return '—'
   return pricedSkus < skus ? `≥ ${formatMoney(value)}` : formatMoney(value)
+}
+
+/** How often each side placed orders, said next to the numbers it explains.
+ *  StockAI follows each supplier's declared order cadence; with none declared
+ *  it reviews every bucket, which is why it can show hundreds of order lines
+ *  and little stock against a monthly rule — the reader must not have to open
+ *  "how it was computed" to learn that. */
+function cadenceNote(t: T, r: WhatIfReport): string {
+  const a = r.assumptions!
+  const grain = r.grain!
+  const rv = a.review_buckets
+  const total = r.skus_simulated ?? 0
+  const period = buckets(t, grain, a.rule_period_buckets)
+  const bucket = t(`roi.what_if.bucket_${grain}`)
+  if (rv.undeclared_skus >= total) return t('roi.what_if.cadence_none', { bucket, period })
+  if (rv.undeclared_skus > 0) {
+    return t('roi.what_if.cadence_some', { n: rv.undeclared_skus, total, bucket, period })
+  }
+  return rv.min === rv.max
+    ? t('roi.what_if.cadence_all_same', { every: buckets(t, grain, rv.min), period })
+    : t('roi.what_if.cadence_all', { min: buckets(t, grain, rv.min), max: buckets(t, grain, rv.max), period })
 }
 
 interface Row { label: string; values: string[] }
@@ -56,16 +94,16 @@ function rowsFor(t: T, grain: WhatIfGrain, sides: WhatIfTotals[]): Row[] {
   const notObservable = t('roi.what_if.not_observable')
   return [
     { label: t('roi.what_if.row_stockout'),
-      values: sides.map(s => s.stockout_buckets == null ? notObservable : buckets(t, grain, s.stockout_buckets)) },
+      values: sides.map(s => s.stockout_buckets == null ? notObservable : productBuckets(t, grain, s.stockout_buckets)) },
     { label: t('roi.what_if.row_lost_units'),
       values: sides.map(s => s.units_short == null ? notObservable : fmtUnits(s.units_short)) },
     { label: t('roi.what_if.row_lost_value'),
       values: sides.map(s => s.units_short == null ? notObservable
         : money(s.lost_sales_value, s.lost_sales_value_skus, s.skus)) },
     { label: t('roi.what_if.row_fill'),
-      values: sides.map(s => s.fill_rate == null ? notObservable : `${(s.fill_rate * 100).toFixed(1)}%`) },
+      values: sides.map(s => s.fill_rate == null ? notObservable : fmtPct(s.fill_rate)) },
     { label: t('roi.what_if.row_empty'),
-      values: sides.map(s => buckets(t, grain, s.empty_buckets)) },
+      values: sides.map(s => productBuckets(t, grain, s.empty_buckets)) },
     { label: t('roi.what_if.row_avg_stock'),
       values: sides.map(s => fmtUnits(s.avg_inventory)) },
     { label: t('roi.what_if.row_capital'),
@@ -132,9 +170,8 @@ function HowItWasComputed({ r }: { r: WhatIfReport }) {
   const pct = (x: number) => `${Math.round(x * 1000) / 10}`
   const lines: string[] = [
     t('roi.what_if.how_demand', { dataset: r.dataset_name ?? '—' }),
-    t('roi.what_if.how_walk_forward', {
-      bucket: t(`roi.what_if.bucket_${grain}`), lookback: buckets(t, grain, a.lookback_buckets),
-    }),
+    t('roi.what_if.how_walk_forward', { lookback: buckets(t, grain, a.lookback_buckets) }),
+    t('roi.what_if.how_product_days', { unit: t(`roi.what_if.unit_${grain}_sku`, { n: 2 }) }),
     a.forecast.skus_from_backtest > 0
       ? t('roi.what_if.how_forecast_backtest', {
           n: a.forecast.skus_from_backtest, name: a.forecast.backtest_session_name ?? '—',
@@ -348,7 +385,7 @@ export default function WhatIfCard() {
             <Comparison
               dataTour="roi.what_if_rule"
               title={t('roi.what_if.basis_rule_title', { n: report.stockai!.skus })}
-              note={t('roi.what_if.basis_rule_note')}
+              note={`${t('roi.what_if.basis_rule_note')} ${cadenceNote(t, report)}`}
               headers={[heads.stockai, heads.rule]}
               rows={rowsFor(t, grain, [report.stockai!, report.simple_rule!])}
             />
