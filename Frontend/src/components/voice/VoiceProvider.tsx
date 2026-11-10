@@ -216,16 +216,22 @@ function spokenPart(text: string): string {
 
 const capText = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
 
-/** Provider reasons (backend/ai/providers/errors.py CODES) that the next clip
- *  would hit again: server transcription is left for the session. */
-const PERMANENT_TRANSCRIPTION_FAILURES = new Set(['invalid_key', 'quota_exceeded', 'model_not_found', 'base_url_refused'])
+/** Reasons the next clip would hit again: server transcription is left for
+ *  the session. The backend (backend/voice/transcribe.py `_REASONS`) renames
+ *  some provider codes — quota_exceeded → no_credit, circuit_open → paused —
+ *  so both spellings are accepted. */
+const PERMANENT_TRANSCRIPTION_FAILURES = new Set([
+  'invalid_key', 'no_credit', 'quota_exceeded', 'model_not_found', 'base_url_refused',
+])
 
 /** The sentence for a failed transcription (502 voice_transcription_failed). */
 function transcriptionFailureText(reason: string, t: (key: string) => string): string {
   switch (reason) {
     case 'invalid_key':    return t('voice.stt_invalid_key')
+    case 'no_credit':
     case 'quota_exceeded': return t('voice.stt_no_credit')
     case 'rate_limited':
+    case 'paused':
     case 'circuit_open':   return t('voice.stt_rate_limited')
     case 'timeout':        return t('voice.stt_timeout')
     default:               return t('voice.stt_failed')
