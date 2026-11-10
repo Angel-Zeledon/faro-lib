@@ -45,6 +45,8 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
     "planning", "forecasts", "artifacts", "reports", "analyst",
     "documents", "webhooks", "schedule",
     "inventory", "inventory-recommendation-log", "inventory-reversals",
+    # Purchase decisions scored against what happened (read-only report).
+    "inventory-decision-quality",
     "scenarios", "ai-insights", "entitlements", "currency", "timezone",
     "freshness", "alerts",
     # Inventory sync STATUS: profiles, their freshness and run history (reads).

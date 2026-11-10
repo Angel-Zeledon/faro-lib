@@ -439,6 +439,7 @@ class TestStatus:
         "/inventory/setup-gaps", "/inventory/optimize", "/inventory/report/pdf",
         "/inventory/recommendation-log/cost-of-ignoring",
         "/inventory/recommendation-log/A/why-changed",
+        "/inventory/decision-quality",
     ])
     def test_company_totals_are_refused_to_a_scoped_user_and_not_to_others(self, world, path):
         sep = "&" if "?" in path else "?"
