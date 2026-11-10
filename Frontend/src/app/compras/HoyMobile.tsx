@@ -490,7 +490,7 @@ function MobileActionCard({ item, briefing, stale, onApprove, onRemove, onRestor
   // A line the buyer said not to order collapses to one row they can undo.
   if (isRejected) {
     return (
-      <div style={{
+      <div data-voice-scope={item.name} style={{
         display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10,
         padding: '8px 8px 8px 14px', borderRadius: 12, minHeight: 56, boxSizing: 'border-box',
         border: `1px dashed ${C.border}`, background: 'var(--surface-2)',
@@ -515,7 +515,7 @@ function MobileActionCard({ item, briefing, stale, onApprove, onRemove, onRestor
   }
 
   return (
-    <div style={{
+    <div data-voice-scope={item.name} style={{
       border: `1px solid ${inCart ? 'var(--accent)' : C.border}`,
       borderRadius: 14, marginBottom: 10, overflow: 'hidden',
       background: 'var(--surface)',

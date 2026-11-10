@@ -317,7 +317,9 @@ function ActionCard({ item, onApprove, onReject, onUndo, onChangeQty, suppliers,
   || item.days != null || item.explanation != null
 
  return (
-  <div style={{
+  // data-voice-scope: voice mode reads "aprueba el aceite" as THIS card's
+  // Aprobar button (lib/voice/uiMap.ts).
+  <div data-voice-scope={item.name} style={{
    padding:    '18px 20px',
    background: 'var(--surface)',
    opacity:    isRejected ? 0.55 : 1,

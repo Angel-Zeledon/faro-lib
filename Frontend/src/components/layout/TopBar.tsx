@@ -9,6 +9,7 @@ import AlertBell from '@/components/alerts/AlertBell'
 import MessagesBadge from '@/components/messages/MessagesBadge'
 import TrainingPill from './TrainingPill'
 import TourLauncher from '@/components/tour/TourLauncher'
+import VoiceToggle from '@/components/voice/VoiceToggle'
 import TopBarOverflowMenu from './TopBarOverflowMenu'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { useMobileHeaderOverride } from '@/components/mobile/MobileHeaderContext'
@@ -243,6 +244,7 @@ export default function TopBar() {
           {mobileTitle}
         </h1>
         <TopBarOverflowMenu />
+        <VoiceToggle compact />
         <AlertBell
           localNotices={notifs}
           onLocalRead={markLocalRead}
@@ -329,6 +331,9 @@ export default function TopBar() {
 
         {/* Unread direct messages — renders nothing on plans without messaging */}
         <MessagesBadge />
+
+        {/* Voice mode on/off (also Ctrl+Shift+Space and the palette). */}
+        <VoiceToggle />
 
         {/* Replay the guided tour. Only appears on screens that have one, so
             it is never a dead control, and it is how someone who dismissed the

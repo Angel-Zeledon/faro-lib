@@ -1,0 +1,134 @@
+/**
+ * Voice mode — the contract every part of it is built against.
+ *
+ * Owner's request (2026-11-10): a voice mode that drives the whole UI — scrolls
+ * the page and performs what the user asks — precise, but frugal with tokens.
+ *
+ * How a spoken command becomes an action:
+ *
+ *   1. The browser's own speech recognition turns speech into text
+ *      (Web Speech API, in the app language: es-CR / en-US / pt-BR). No tokens.
+ *   2. `scanUi()` (uiMap.ts) reads what is on screen into a compact list of
+ *      `UiElement`s, each tagged in the DOM with `data-voice-ref`.
+ *   3. `resolveLocally()` (localIntent.ts) tries to understand the command
+ *      with no LLM at all: navigation by screen name, scrolling, "click X",
+ *      "type Y in X", "back", yes/no. Most commands end here — zero tokens.
+ *   4. Only when that fails or is ambiguous: `rankForLlm()` keeps the elements
+ *      most related to the utterance (at most MAX_LLM_ELEMENTS) and the client
+ *      POSTs a `VoiceResolveRequest` to `/api/voice/resolve`. The backend asks
+ *      the one configured LLM for a `VoiceResolveResponse` (JSON only), and
+ *      validates it against the request before answering.
+ *   5. The executor (components/voice) runs the steps one by one: scrolls the
+ *      element into view, highlights it, then acts as the user would.
+ *
+ * Safety rules (docs/assistant-actions.md — confirmation first, the LLM never
+ * has freedom until confirmed, nothing irreversible):
+ *   - navigate / scroll / back / opening a tab or a disclosure / typing into a
+ *     search or filter box run at once;
+ *   - any other `click` (a button that may change data) and any `fill`/`select`
+ *     outside a search box is SHOWN first ("Voy a: …") and runs only after the
+ *     user says yes (or presses the on-screen confirm);
+ *   - voice never presses the confirm button of a DANGER ConfirmDialog
+ *     (delete, cancel, irreversible): the user must click it by hand;
+ *   - voice never types into password fields, never acts inside third-party
+ *     iframes (the ONVO payment frame), and only sees what the signed-in role
+ *     sees on screen — it has no permission of its own.
+ */
+
+export type VoiceLang = 'es' | 'en' | 'pt'
+
+/** What kind of control an element is. Kept to one short word: it is sent to
+ *  the LLM for every element, so every character costs tokens. */
+export type UiKind =
+  | 'button' | 'link' | 'tab' | 'input' | 'search' | 'textarea'
+  | 'select' | 'checkbox' | 'radio' | 'switch' | 'heading'
+
+/** One control on screen, as the LLM sees it. Field names are one letter on
+ *  purpose (token budget). */
+export interface UiElement {
+  /** Short ref, unique within one scan ("e12"); also set on the DOM node as
+   *  `data-voice-ref` so the executor can find it again. */
+  r: string
+  k: UiKind
+  /** Accessible name: aria-label, label text or visible text; max 60 chars. */
+  n: string
+  /** Context: the nearest card/section/row title the element belongs to, e.g.
+   *  the product name above an "Aprobar" button; max 40 chars. Omitted when
+   *  it adds nothing. */
+  c?: string
+  /** Current value of an input/select/checkbox (short), when it helps. */
+  v?: string
+  /** For a <select>: its option labels (max 12, each max 30 chars). */
+  o?: string[]
+  /** 1 when disabled — sent so the model does not pick it. */
+  d?: 1
+  /** 1 when it is off screen (needs scrolling). */
+  h?: 1
+}
+
+/** A screen the app can navigate to (from components/layout/navItems SCREENS,
+ *  filtered by what the role can see). */
+export interface UiScreen { p: string; n: string }
+
+export type VoiceStep =
+  | { op: 'navigate'; path: string }
+  | { op: 'click'; ref: string }
+  | { op: 'fill'; ref: string; text: string }
+  | { op: 'select'; ref: string; option: string }
+  | { op: 'scroll'; to: 'up' | 'down' | 'top' | 'bottom' }
+  | { op: 'scroll'; ref: string }
+  | { op: 'back' }
+
+export interface VoiceResolveRequest {
+  /** What the user said, trimmed; max 300 chars. */
+  utterance: string
+  lang: VoiceLang
+  /** Current route, e.g. "/compras". */
+  path: string
+  /** At most MAX_LLM_ELEMENTS, most relevant first. */
+  elements: UiElement[]
+  /** At most MAX_LLM_SCREENS. */
+  screens: UiScreen[]
+}
+
+export interface VoiceResolveResponse {
+  /** Validated server-side: every ref exists in the request, every path is
+   *  one of the request's screens, at most MAX_STEPS steps, texts capped. */
+  steps: VoiceStep[]
+  /** One short sentence for the user, in their language ("Abro Proveedores"),
+   *  or the question when the command was ambiguous. Null when nothing to say. */
+  reply: string | null
+  /** False when the model could not map the command to anything on screen. */
+  understood: boolean
+}
+
+export const MAX_UTTERANCE_CHARS = 300
+export const MAX_LLM_ELEMENTS = 60
+export const MAX_LLM_SCREENS = 60
+export const MAX_STEPS = 6
+export const MAX_FILL_CHARS = 200
+
+/** Result of the zero-token local resolver. */
+export interface LocalResolution {
+  steps: VoiceStep[]
+  /** 0..1. The provider sends the command to the LLM below LOCAL_CONFIDENCE. */
+  confidence: number
+  /** Set when the utterance is a yes/no answer to a pending confirmation. */
+  answer?: 'yes' | 'no'
+  /** Set when the user asked to stop voice mode ("para", "detente", "stop"). */
+  stop?: true
+}
+
+export const LOCAL_CONFIDENCE = 0.8
+
+/** Signatures the voice modules implement (uiMap.ts, localIntent.ts, rank.ts).
+ *  Declared here so the UI and the resolver can be written in parallel. */
+export interface VoiceModules {
+  /** Scan the visible app (inside `root`, default document.body), tag every
+   *  element with data-voice-ref, and return the list plus a lookup. */
+  scanUi(root?: HTMLElement): { elements: UiElement[]; byRef: Map<string, HTMLElement> }
+  /** Zero-token understanding; null when it does not recognise the command. */
+  resolveLocally(utterance: string, lang: VoiceLang, elements: UiElement[], screens: UiScreen[]): LocalResolution | null
+  /** Most relevant elements first, at most `max`. */
+  rankForLlm(utterance: string, elements: UiElement[], max?: number): UiElement[]
+}

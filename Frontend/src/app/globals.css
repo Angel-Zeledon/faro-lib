@@ -1488,3 +1488,81 @@ input[type="password"]::-ms-clear { display: none; }
 .auto-table .data-table { margin: 0; }
 .auto-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 20px; text-align: center; font-size: 13px; color: var(--dim); border: 1px dashed var(--border); border-radius: 12px; background: var(--surface-2); }
 .auto-empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+/* ── Voice mode (components/voice) ─────────────────────────────────────────
+   The panel floats bottom-centre on desktop and under the header on a phone,
+   where the tab bar and the toasts own the bottom edge. `.voice-panel-top`
+   applies while a modal dialog is open, so it never covers its buttons. It
+   sits above the ConfirmDialog backdrop (10000) on purpose: a pending
+   "Voy a: …" must stay answerable. */
+.voice-panel {
+  position: fixed; z-index: 10001;
+  left: 16px; right: 16px; bottom: 20px; margin: 0 auto;
+  max-width: 440px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px 12px; border-radius: 14px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 44px -18px rgba(0,0,0,0.45);
+  overflow-wrap: anywhere;
+}
+.voice-panel-top { top: calc(60px + env(safe-area-inset-top, 0px)); bottom: auto; }
+@media (max-width: 768px) {
+  .voice-panel { top: calc(60px + env(safe-area-inset-top, 0px)); bottom: auto; }
+}
+.voice-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.voice-phase { font-size: 12px; font-weight: 600; color: var(--muted); }
+.voice-dot {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 24px; height: 24px; border-radius: 999px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.voice-dot.is-live { animation: voicePulse 1.6s var(--ease-out, ease-out) infinite; }
+@keyframes voicePulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  70%  { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.voice-icon { display: inline-flex; flex-shrink: 0; color: var(--muted); }
+.voice-icon-warn { color: var(--warning); }
+.voice-icon-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0;
+  width: 30px; height: 30px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--muted);
+}
+.voice-icon-btn:hover { background: var(--surface-2); color: var(--text); }
+.voice-icon-btn:focus-visible, .voice-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.voice-icon-btn[aria-pressed="true"] { color: var(--accent); }
+.voice-transcript { font-size: 13px; color: var(--text); }
+.voice-transcript.is-interim { color: var(--dim); font-style: italic; }
+.voice-label { font-weight: 600; color: var(--muted); margin-right: 4px; }
+.voice-text { font-size: 13px; line-height: 1.45; color: var(--text); }
+.voice-hint { font-size: 12px; line-height: 1.45; color: var(--dim); }
+.voice-reply-warn { color: var(--warning); }
+.voice-reply-error { color: var(--danger); }
+.voice-pending {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+.voice-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.voice-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 36px;
+  padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
+  border: 1px solid var(--border); color: var(--text); background: transparent;
+}
+.voice-btn-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+/* The element voice is about to act on: a 600 ms ring, and a steady one while
+   a "Voy a: …" waits for an answer. Outline, so the layout never moves. */
+.voice-highlight { outline: 3px solid var(--accent); outline-offset: 3px; animation: voiceRing 600ms var(--ease-out, ease-out); }
+.voice-target { outline: 3px solid var(--accent); outline-offset: 3px; }
+@keyframes voiceRing {
+  0%   { outline-color: transparent; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); }
+  40%  { outline-color: var(--accent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-dot.is-live, .voice-highlight { animation: none; }
+}

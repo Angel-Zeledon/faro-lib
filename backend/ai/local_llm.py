@@ -125,6 +125,8 @@ class _DeepSeekMessages:
         messages: list | None = None,
         tools: list | None = None,
         tool_choice: str | None = None,
+        temperature: float | None = None,
+        response_format: dict | None = None,
         **_ignored,
     ) -> _LLMResponse:
         payload_messages = []
@@ -144,6 +146,12 @@ class _DeepSeekMessages:
             payload["tools"] = tools
             if tool_choice:
                 payload["tool_choice"] = tool_choice
+        # Same rule for sampling and JSON mode (the voice planner asks for
+        # temperature 0 and `{"type": "json_object"}`): absent unless asked for.
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if response_format:
+            payload["response_format"] = response_format
 
         resp = httpx.post(
             f"{self._base_url}/chat/completions",
