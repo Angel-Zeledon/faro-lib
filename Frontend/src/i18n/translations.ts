@@ -10111,6 +10111,14 @@ export const translations = {
     'voice.error_network': 'El reconocimiento de voz necesita conexión a internet y ahora no la tiene.',
     'voice.error_language': 'Este navegador no reconoce la voz en este idioma.',
     'voice.error_generic': 'El reconocimiento de voz se detuvo. Vuelve a activarlo cuando quieras.',
+    'voice.engine_server': 'Transcripción precisa (OpenAI)',
+    'voice.engine_browser': 'Reconocimiento del navegador',
+    'voice.stt_invalid_key': 'La transcripción precisa no funciona: la clave de OpenAI de tu empresa no es válida. Pide a un administrador que la revise.',
+    'voice.stt_no_credit': 'La transcripción precisa no funciona: la cuenta de OpenAI de tu empresa se quedó sin crédito.',
+    'voice.stt_rate_limited': 'Demasiadas transcripciones seguidas. Espera un momento y vuelve a decirlo.',
+    'voice.stt_timeout': 'La transcripción tardó demasiado. Vuelve a decirlo.',
+    'voice.stt_failed': 'No pude transcribir lo que dijiste. Vuelve a decirlo.',
+    'voice.stt_using_browser': 'Mientras tanto uso el reconocimiento del navegador.',
   },
   en: {
     // ── Auth screens (pre-login) — see the `es` block.
@@ -20068,6 +20076,14 @@ export const translations = {
     'voice.error_network': 'Speech recognition needs an internet connection and there is none right now.',
     'voice.error_language': 'This browser cannot recognise speech in this language.',
     'voice.error_generic': 'Speech recognition stopped. Turn it back on whenever you like.',
+    'voice.engine_server': 'Accurate transcription (OpenAI)',
+    'voice.engine_browser': 'Browser speech recognition',
+    'voice.stt_invalid_key': 'Accurate transcription is not working: your company\'s OpenAI key is not valid. Ask an administrator to check it.',
+    'voice.stt_no_credit': 'Accurate transcription is not working: your company\'s OpenAI account has run out of credit.',
+    'voice.stt_rate_limited': 'Too many transcriptions in a row. Wait a moment and say it again.',
+    'voice.stt_timeout': 'The transcription took too long. Say it again.',
+    'voice.stt_failed': 'I couldn\'t transcribe what you said. Say it again.',
+    'voice.stt_using_browser': 'Meanwhile I\'m using the browser\'s speech recognition.',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -29735,6 +29751,14 @@ export const translations = {
     "voice.error_network": "O reconhecimento de voz precisa de conexão com a internet e não há agora.",
     "voice.error_language": "Este navegador não reconhece voz neste idioma.",
     "voice.error_generic": "O reconhecimento de voz parou. Ative de novo quando quiser.",
+    "voice.engine_server": "Transcrição precisa (OpenAI)",
+    "voice.engine_browser": "Reconhecimento do navegador",
+    "voice.stt_invalid_key": "A transcrição precisa não está funcionando: a chave da OpenAI da sua empresa não é válida. Peça a um administrador para verificá-la.",
+    "voice.stt_no_credit": "A transcrição precisa não está funcionando: a conta da OpenAI da sua empresa ficou sem crédito.",
+    "voice.stt_rate_limited": "Transcrições demais seguidas. Aguarde um momento e diga de novo.",
+    "voice.stt_timeout": "A transcrição demorou demais. Diga de novo.",
+    "voice.stt_failed": "Não consegui transcrever o que você disse. Diga de novo.",
+    "voice.stt_using_browser": "Enquanto isso, uso o reconhecimento do navegador.",
   },
 } as const
 

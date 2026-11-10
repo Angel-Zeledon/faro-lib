@@ -21,6 +21,13 @@
  * navigation; while it speaks the recogniser's results are ignored (it would
  * hear the app itself), except a hush or a stop.
  *
+ * Who listens (owner, 2026-11-10): when the company's AI provider can
+ * transcribe (GET /voice/capabilities) and the browser can record, the
+ * server does it (serverRecognition.ts — Firefox included); otherwise the
+ * browser's own recogniser, exactly as before. A 409 from /voice/transcribe,
+ * or a key that no longer works, switches to the browser's recogniser for the
+ * rest of the session. The panel says which one is listening.
+ *
  * The rules this file keeps (lib/voice/contract.ts, docs/assistant-actions.md):
  *   · nothing that changes data runs until the user says yes (or clicks
  *     Confirmar); anything else they say discards it; it expires on its own;
@@ -36,7 +43,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTenantFacts } from '@/hooks/useTenantFacts'
 import { getToken, getUser } from '@/lib/auth'
-import { askVoice, isApiError, resolveVoice } from '@/lib/api'
+import { askVoice, getVoiceCapabilities, isApiError, resolveVoice } from '@/lib/api'
 import { SCREENS, canSee } from '@/components/layout/navItems'
 import {
   LOCAL_CONFIDENCE, MAX_FILL_CHARS, MAX_HISTORY_TURNS, MAX_LLM_ELEMENTS, MAX_LLM_SCREENS, MAX_SPOKEN_ANSWER_CHARS,
@@ -47,15 +54,20 @@ import {
 import { scanUi, isDangerConfirm } from '@/lib/voice/uiMap'
 import { resolveLocally } from '@/lib/voice/localIntent'
 import { rankForLlm } from '@/lib/voice/rank'
+import { buildHints } from '@/lib/voice/hints'
 import { runSteps, type ScanSnapshot } from './executor'
 import {
   SPEECH_LOCALE, createRecognition, primeVoices, speak, speechSupported, stopSpeaking, synthesisSupported,
   type Recognition,
 } from './speech'
+import { SERVER_ERRORS, ServerRecognition, serverCaptureSupported } from './serverRecognition'
 import VoiceOverlay from './VoiceOverlay'
 
 export type VoicePhase = 'off' | 'listening' | 'thinking' | 'acting' | 'confirming' | 'speaking' | 'paused'
 export type VoiceTone = 'info' | 'warn' | 'error'
+/** Who turns speech into text: the server (the company's OpenAI key) or the
+ *  browser's own recogniser. */
+export type VoiceEngine = 'server' | 'browser'
 
 /** What the panel shows last. `source` is set only for an ANSWER to a
  *  question, and says where it came from (the panel labels it). */
@@ -67,8 +79,11 @@ export interface VoiceReply {
 }
 
 export interface VoiceContextValue {
-  /** The browser can recognise speech (Chrome / Edge / Safari). */
+  /** Voice mode can run here: the browser recognises speech (Chrome / Edge /
+   *  Safari), or the server transcribes and the browser can record. */
   supported: boolean
+  /** Who is listening; null while off or still deciding. */
+  engine: VoiceEngine | null
   on: boolean
   phase: VoicePhase
   /** What is being heard right now (interim result). */
@@ -100,7 +115,7 @@ export interface VoiceContextValue {
 
 const noop = () => {}
 const VoiceContext = createContext<VoiceContextValue>({
-  supported: false, on: false, phase: 'off', interim: '', heard: '', status: null, reply: null,
+  supported: false, engine: null, on: false, phase: 'off', interim: '', heard: '', status: null, reply: null,
   pending: null, notice: null, answersMuted: false, speaking: false, canSpeak: false,
   toggle: noop, setOn: noop, confirmPending: noop, setAnswersMuted: noop, stopSpeech: noop, dismissNotice: noop,
 })
@@ -201,6 +216,22 @@ function spokenPart(text: string): string {
 
 const capText = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
 
+/** Provider reasons (backend/ai/providers/errors.py CODES) that the next clip
+ *  would hit again: server transcription is left for the session. */
+const PERMANENT_TRANSCRIPTION_FAILURES = new Set(['invalid_key', 'quota_exceeded', 'model_not_found', 'base_url_refused'])
+
+/** The sentence for a failed transcription (502 voice_transcription_failed). */
+function transcriptionFailureText(reason: string, t: (key: string) => string): string {
+  switch (reason) {
+    case 'invalid_key':    return t('voice.stt_invalid_key')
+    case 'quota_exceeded': return t('voice.stt_no_credit')
+    case 'rate_limited':
+    case 'circuit_open':   return t('voice.stt_rate_limited')
+    case 'timeout':        return t('voice.stt_timeout')
+    default:               return t('voice.stt_failed')
+  }
+}
+
 // ── Provider ─────────────────────────────────────────────────────────────────
 
 export function VoiceProvider({ children }: { children: React.ReactNode }) {
@@ -221,6 +252,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [answersMuted, setAnswersMutedState] = useState(false)
   const [speaking, setSpeaking] = useState(false)
+  const [engine, setEngine] = useState<VoiceEngine | null>(null)
 
   // Mirrors for the recognition callbacks, which outlive any one render.
   const onRef = useRef(false)
@@ -228,6 +260,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const tRef = useRef(t)
   const mutedRef = useRef(false)
   const recRef = useRef<Recognition | null>(null)
+  const engineRef = useRef<VoiceEngine | null>(null)
+  /** Bumped on every switch on/off: a capabilities answer for an earlier
+   *  session is ignored. */
+  const sessionRef = useRef(0)
   const hiddenRef = useRef(false)
   const hiddenTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const restarts = useRef<number[]>([])
@@ -252,7 +288,15 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   tRef.current = t
 
   useEffect(() => {
-    setSupported(speechSupported())
+    const browser = speechSupported()
+    setSupported(browser)
+    // No recogniser in this browser (Firefox): voice mode still works when the
+    // server transcribes. Asked once here so the toggle does not say otherwise.
+    if (!browser && serverCaptureSupported()) {
+      getVoiceCapabilities()
+        .then(caps => { if (caps?.server_transcription === true) setSupported(true) })
+        .catch(() => { /* stays unsupported */ })
+    }
     setCanSpeak(synthesisSupported())
     const muted = readAnswersMuted()
     mutedRef.current = muted
@@ -341,6 +385,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
 
   const turnOff = useCallback((why?: string) => {
     onRef.current = false
+    sessionRef.current += 1
+    engineRef.current = null
+    setEngine(null)
     setOnState(false)
     setPhase('off')
     setInterim('')
@@ -357,9 +404,14 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const handleFinalRef = useRef<(text: string, duringSpeech: boolean) => void>(noop)
 
   const startRecognition = useCallback(() => {
-    if (!onRef.current || hiddenRef.current || recRef.current) return
-    const rec = createRecognition()
+    if (!onRef.current || hiddenRef.current || recRef.current || !engineRef.current) return
+    const rec: Recognition | null = engineRef.current === 'server' ? new ServerRecognition() : createRecognition()
     if (!rec) { turnOff(tRef.current('voice.unsupported')); return }
+    if (rec instanceof ServerRecognition) {
+      // What is on screen right now: product, supplier and screen names.
+      rec.getHints = () => buildHints(scanUi().elements, screensRef.current)
+      rec.isSpeaking = () => speakingRef.current
+    }
     rec.lang = SPEECH_LOCALE[langRef.current]
     rec.continuous = true
     rec.interimResults = true
@@ -368,12 +420,16 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     rec.onresult = (e) => {
       // While an answer is read aloud the recogniser mostly hears the app
       // itself: those results are ignored, except a hush or a stop.
-      const duringSpeech = speakingRef.current
+      // A server clip says itself whether it was recorded while the app spoke:
+      // its text arrives later, possibly after the answer ended.
+      const duringSpeech = speakingRef.current || e.heardWhileSpeaking === true
       let partial = ''
+      let sawFinal = false
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i]
         const text = res[0]?.transcript ?? ''
         if (res.isFinal) {
+          sawFinal = true
           networkErrors.current = 0
           restarts.current = []
           if (!duringSpeech) setInterim('')
@@ -382,7 +438,25 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           partial += text
         }
       }
-      if (partial && !duringSpeech) setInterim(partial.trim())
+      if (!duringSpeech) {
+        if (partial.trim()) setInterim(partial.trim())
+        // An empty interim clears the "…" of a clip that held no words.
+        else if (!sawFinal) setInterim('')
+      }
+    }
+
+    /** Leave server transcription for the browser's recogniser, for the rest
+     *  of this session; with no recogniser in this browser, turn off. */
+    const toBrowser = (why?: string) => {
+      if (!speechSupported()) { turnOff(why ?? tRef.current('voice.unsupported')); return }
+      engineRef.current = 'browser'
+      setEngine('browser')
+      if (why) showReply(why, 'warn')
+      setTimeout(() => {
+        if (!onRef.current) return
+        if (recRef.current === rec) stopRecognition()
+        startRecognition()
+      }, 0)
     }
 
     rec.onerror = (e) => {
@@ -395,6 +469,19 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           turnOff(tt('voice.error_no_mic')); break
         case 'language-not-supported':
           turnOff(tt('voice.error_language')); break
+        case SERVER_ERRORS.unavailable:
+          toBrowser(); break
+        case SERVER_ERRORS.failed: {
+          const reason = e.message ?? ''
+          const text = transcriptionFailureText(reason, tt)
+          // A key that no longer works will not work on the next clip either.
+          if (PERMANENT_TRANSCRIPTION_FAILURES.has(reason)) {
+            toBrowser(speechSupported() ? `${text} ${tt('voice.stt_using_browser')}` : text)
+          } else showReply(text, 'warn')
+          break
+        }
+        case SERVER_ERRORS.rejected:
+          showReply(tt('voice.stt_failed'), 'warn'); break
         case 'network':
           networkErrors.current += 1
           if (networkErrors.current >= 2) turnOff(tt('voice.error_network'))
@@ -427,14 +514,19 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       recRef.current = null
       setTimeout(() => startRecognition(), 300)
     }
-  }, [showReply, turnOff])
+  }, [showReply, stopRecognition, turnOff])
 
   const setOn = useCallback((next: boolean) => {
     // Switched off by hand: nothing to explain, the button says it.
     if (!next) { turnOff(); return }
-    if (!speechSupported()) { setNotice(tRef.current('voice.unsupported')); return }
+    const browser = speechSupported()
+    const capture = serverCaptureSupported()
+    if (!browser && !capture) { setNotice(tRef.current('voice.unsupported')); return }
     if (onRef.current) return
     onRef.current = true
+    const session = ++sessionRef.current
+    engineRef.current = null
+    setEngine(null)
     abortRef.current = false
     restarts.current = []
     networkErrors.current = 0
@@ -444,7 +536,22 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     setHeard('')
     setOnState(true)
     setPhase('listening')
-    startRecognition()
+    // Who listens is decided per session: the company may have configured
+    // (or removed) OpenAI since the last one.
+    void (async () => {
+      let server = false
+      if (capture) {
+        try { server = (await getVoiceCapabilities())?.server_transcription === true }
+        catch { /* the browser's recogniser, then */ }
+      }
+      if (!onRef.current || sessionRef.current !== session) return
+      setSupported(server || browser)
+      const chosen: VoiceEngine | null = server ? 'server' : browser ? 'browser' : null
+      if (!chosen) { turnOff(tRef.current('voice.unsupported')); return }
+      engineRef.current = chosen
+      setEngine(chosen)
+      startRecognition()
+    })()
   }, [startRecognition, turnOff])
 
   const toggle = useCallback(() => setOn(!onRef.current), [setOn])
@@ -761,9 +868,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const dismissNotice = useCallback(() => setNotice(null), [])
 
   const value = useMemo<VoiceContextValue>(() => ({
-    supported, on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
+    supported, engine, on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
     toggle, setOn, confirmPending: settlePending, setAnswersMuted, stopSpeech: hush, dismissNotice,
-  }), [supported, on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
+  }), [supported, engine, on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
     toggle, setOn, settlePending, setAnswersMuted, hush, dismissNotice])
 
   return (

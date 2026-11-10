@@ -18,7 +18,10 @@ import type {
   SignalThresholdFactors, SignalThresholdScope, SignalThresholdRule,
   SignalThresholdsState, SignalThresholdsPreview,
 } from './types'
-import type { VoiceAskRequest, VoiceAskResponse, VoiceResolveRequest, VoiceResolveResponse } from './voice/contract'
+import type {
+  VoiceAskRequest, VoiceAskResponse, VoiceCapabilities, VoiceResolveRequest, VoiceResolveResponse,
+  VoiceTranscribeResponse,
+} from './voice/contract'
 import { getToken, endSession, tryRefresh } from './auth'
 import { translateErrorParts } from './errorMessage'
 
@@ -4476,3 +4479,14 @@ export const resolveVoice = (body: VoiceResolveRequest) =>
 // reason as resolveVoice — the panel says what went wrong.
 export const askVoice = (body: VoiceAskRequest) =>
   request<VoiceAskResponse>('POST', '/voice/ask', body, { silent: true })
+// What this company's voice mode can use: `server_transcription` is true when
+// its AI provider can turn speech into text (OpenAI). Silent: a failure just
+// means the browser's own recogniser is used.
+export const getVoiceCapabilities = () =>
+  request<VoiceCapabilities>('GET', '/voice/capabilities', undefined, { silent: true })
+// One spoken clip (multipart: `file`, `lang`, `hints` as a JSON array) → its
+// text. Silent: the voice panel says what went wrong. 409
+// `voice_transcription_unavailable` means "use the browser's recogniser";
+// 502 `voice_transcription_failed` carries the provider's reason in params.
+export const transcribeVoice = (form: FormData) =>
+  request<VoiceTranscribeResponse>('POST', '/voice/transcribe', form, { silent: true })
