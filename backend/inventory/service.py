@@ -1327,7 +1327,13 @@ def _calc_signal(coverage_days: float, lead_time: float, reorder_point_days: flo
     - `coverage_days >= 9990` (the 9999-day sentinel for `avg_daily <= 0`, no
       measurable demand) -> SOBRESTOCK, unchanged from before this fix. A
       dead/discontinued SKU with any stock at all is overstock, never an
-      ordering signal — there is nothing to order it FOR.
+      ordering signal — there is nothing to order it FOR. The sentinel cannot
+      tell "units nobody buys" from an EMPTY shelf nobody buys from (0 / 0
+      lands on it too), and this function never sees the stock: BOTH callers
+      (`_compute_inventory_status`, `get_inventory_status_by_warehouse`)
+      override the result to OK when `avg_daily <= 0 and current_stock <= 0`
+      (math audit O2a, test_math_audit_open_thresholds.py). A new caller
+      must do the same.
     - `coverage_days < 0.5 * lead_time` -> PEDIR_YA. Unchanged: PEDIR_YA has
       always meant "already in trouble" — less than half a lead time of cover
       — independent of the safety cushion. Half a lead time is always <= the

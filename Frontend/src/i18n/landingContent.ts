@@ -392,7 +392,7 @@ const es: ContentCopy = {
   method: {
     label: 'Cómo se calcula',
     title: 'Cómo se calcula lo que StockAI te dice que pidas.',
-    intro: 'Sin cajas negras: los modelos compiten sobre tu propio historial, gana el que menos te cuesta equivocarse, el plazo de tu proveedor se aprende de tus recepciones y la regla del semáforo se puede hacer a mano. Esta página lo cuenta en lenguaje llano.',
+    intro: 'Sin cajas negras: los modelos compiten sobre tu propio historial, gana el que menos te cuesta equivocarse, el plazo de tu proveedor se aprende de tus recepciones y la regla del semáforo se puede comprobar a mano. Esta página lo cuenta en lenguaje llano.',
     metaTitle: 'StockAI: cómo pronostica la venta, precisión y qué pedir',
     metaDesc: 'Cómo pronostica StockAI: modelos que compiten sobre tu historial, el mejor por producto, plazos aprendidos de tus recepciones y el error siempre a la vista.',
     stepsTitle: 'De tu archivo a la cantidad sugerida',
@@ -825,7 +825,7 @@ const en: ContentCopy = {
   method: {
     label: 'How it is calculated',
     title: 'How StockAI calculates what to order.',
-    intro: 'No black boxes: models compete on your own history, the one that costs you least to be wrong wins, your supplier’s lead time is learned from your receptions, and the signal rule can be done by hand. This page explains it in plain language.',
+    intro: 'No black boxes: models compete on your own history, the one that costs you least to be wrong wins, your supplier’s lead time is learned from your receptions, and the signal rule can be checked by hand. This page explains it in plain language.',
     metaTitle: 'How StockAI forecasts sales: models, accuracy and what to order',
     metaDesc: 'How StockAI’s forecast works: models that compete on your history, the best one per product, supplier lead times learned from your receptions, and how error is shown.',
     stepsTitle: 'From your file to the suggested quantity',
