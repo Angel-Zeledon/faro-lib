@@ -8,6 +8,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Plus, Trash2, Tag } from 'lucide-react'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { getUser } from '@/lib/auth'
 
 const C = {
   card: 'var(--surface-2)', border: 'var(--border)',
@@ -30,6 +31,11 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
     ? { ...inputS, minHeight: 44, fontSize: 16, borderRadius: 10, padding: '8px 10px', boxSizing: 'border-box', width: '100%' }
     : inputS
   const { undoable } = useToast()
+  // A viewer reads the tiers; the server refuses every change for that role,
+  // so the add form and the delete buttons are not offered (same rule as the
+  // supplier rows around this panel).
+  const role = getUser()?.role
+  const canEdit = role === 'admin' || role === 'analyst'
 
   const [breaks,  setBreaks]  = useState<PriceBreak[]>([])
   const [loading, setLoading] = useState(true)
@@ -158,14 +164,14 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
                   {pb.notes ? ` · ${pb.notes}` : ''}
                 </span>
               </span>
-              <button
+              {canEdit && <button
                 onClick={() => handleDelete(pb)}
                 aria-label={`${t('suppliers.pb_row_delete')}: ${pb.sku}`}
                 style={{ all: 'unset', cursor: 'pointer', width: 44, height: 44, borderRadius: 10, color: C.dim,
                          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
               >
                 <Trash2 size={16} aria-hidden="true" />
-              </button>
+              </button>}
             </li>
           ))}
         </ul>
@@ -179,7 +185,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
                   t('suppliers.pb_col_min_qty'),
                   t('suppliers.pb_col_unit_price'),
                   t('suppliers.pb_col_notes'),
-                  t('suppliers.pb_col_actions'),
+                  ...(canEdit ? [t('suppliers.pb_col_actions')] : []),
                 ].map(label => (
                   <th key={label} style={{
                     padding: '4px 8px', textAlign: 'left', whiteSpace: 'nowrap',
@@ -199,7 +205,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
                   <td style={{ padding: '6px 8px', color: C.text }}>{pb.min_qty}</td>
                   <td style={{ padding: '6px 8px', color: C.text }}>{pb.unit_price}</td>
                   <td style={{ padding: '6px 8px', color: C.dim }}>{pb.notes || '—'}</td>
-                  <td style={{ padding: '6px 8px' }}>
+                  {canEdit && <td style={{ padding: '6px 8px' }}>
                     <button
                       onClick={() => handleDelete(pb)}
                       title={t('suppliers.pb_row_delete')}
@@ -210,7 +216,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
                     >
                       <Trash2 size={12} aria-hidden="true" />
                     </button>
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -219,7 +225,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
       )}
 
       {/* Add-tier form */}
-      <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'repeat(2, minmax(0, 1fr))' : '1.2fr 0.8fr 0.8fr 1.4fr auto', gap: 8, alignItems: 'end' }}>
+      {canEdit && <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'repeat(2, minmax(0, 1fr))' : '1.2fr 0.8fr 0.8fr 1.4fr auto', gap: 8, alignItems: 'end' }}>
         <div>
           <label style={{ fontSize: 9, fontWeight: 600, color: C.dim, display: 'block', marginBottom: 3, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             {t('suppliers.pb_form_sku_label')}
@@ -259,7 +265,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
           {saving ? <Spinner size={11} /> : <Plus size={11} aria-hidden="true" />}
           {t('suppliers.pb_form_submit')}
         </button>
-      </div>
+      </div>}
     </div>
   )
 }

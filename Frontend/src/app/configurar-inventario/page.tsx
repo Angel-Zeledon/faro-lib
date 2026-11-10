@@ -20,6 +20,7 @@ import ServiceLevelClassesPanel from '@/components/inventory/ServiceLevelClasses
 import StockImportWizard from '@/components/inventory/StockImportWizard'
 import { useSetupCopy } from '@/i18n/useSetupCopy'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { getUser } from '@/lib/auth'
 
 export default function InventorySetupPage() {
   const c = useSetupCopy()
@@ -30,6 +31,10 @@ export default function InventorySetupPage() {
   // reflects the rows that just landed instead of the state before them.
   const [version, setVersion] = useState(0)
   const refresh = useCallback(() => setVersion(v => v + 1), [])
+  // The importer writes stock; a viewer is not offered it (and no tour step
+  // points at an empty wrapper). The panels below gate their own controls.
+  const role = getUser()?.role
+  const canImport = role === 'admin' || role === 'analyst'
 
   return (
     <div style={{ padding: narrow ? 0 : '22px 26px', maxWidth: 1180, margin: '0 auto' }}>
@@ -55,9 +60,11 @@ export default function InventorySetupPage() {
       {/* Tour anchors sit on wrappers, not on the panels: both are shared
           components that do not forward unknown props to the DOM. */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <div data-tour="setup.import">
-          <StockImportWizard onImported={refresh} />
-        </div>
+        {canImport && (
+          <div data-tour="setup.import">
+            <StockImportWizard onImported={refresh} />
+          </div>
+        )}
         <div data-tour="setup.gaps">
           <SetupGapsPanel key={version} onChanged={refresh} />
         </div>

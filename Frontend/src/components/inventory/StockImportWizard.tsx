@@ -24,6 +24,7 @@ import type {
 } from '@/lib/stockSetupTypes'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import SyncOwnedNotice from '@/components/inventory/SyncOwnedNotice'
+import { getUser } from '@/lib/auth'
 
 const RED   = '#C0504D'
 const AMBER = '#B7791F'
@@ -113,6 +114,12 @@ export default function StockImportWizard({ onImported }: { onImported?: () => v
   const missingSku = preview ? preview.missing_required.includes('sku') : false
   // Present only while the file is genuinely ambiguous AND nobody has answered.
   const numberQuestion = preview?.number_format?.ambiguous ? preview.number_format : null
+
+  // Importing writes stock (analyst or above): a viewer is not offered an
+  // importer whose only outcome would be a refusal. Same rule as
+  // BulkImportButton.
+  const role = getUser()?.role
+  if (role !== 'admin' && role !== 'analyst') return null
 
   return (
     <section style={{

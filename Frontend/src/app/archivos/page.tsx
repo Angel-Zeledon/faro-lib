@@ -1569,6 +1569,9 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  // Phone: a full screen of its own (the list is one back-tap away in the
  // header), tabs as a swipeable strip, the page itself scrolls.
  const narrow = useIsNarrow()
+ // Renaming, deleting, editing into a new dataset and replacing the file all
+ // need analyst or above; a viewer reads the preview and the analysis.
+ const canEdit = getUser()?.role !== 'viewer'
  const [tab, setTab] = useState<'preview' | 'analysis' | 'edit' | 'sql-editor' | 'connection'>('preview')
  const [preview, setPreview] = useState<DataPreview | null>(null)
  const [loadingPreview, setLoadingPreview] = useState(false)
@@ -1687,6 +1690,7 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  ? (isDocumentDb ? [{ id: 'connection', label: t('data.tab_connection') }]
  : [{ id: 'sql-editor', label: t('data.tab_query_editor') }, { id: 'connection', label: t('data.tab_connection') }])
  : [{ id: 'preview', label: t('data.tab_data_preview') }, { id: 'edit', label: t('data.tab_edit') }, { id: 'analysis', label: t('data.tab_analysis') }, { id: 'connection', label: t('data.tab_replace_file') }]
+   .filter(x => canEdit || (x.id !== 'edit' && x.id !== 'connection'))
 
  return (
  <div style={{ display: 'flex', flexDirection: 'column', height: narrow ? 'auto' : '100%', minHeight: 0 }}>
@@ -1736,12 +1740,12 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  overflow: 'hidden', overflowWrap: 'anywhere', }}>
  {source.name}
  </h2>
- <button onClick={() => setEditName(true)} aria-label={t('data.field_source_name')}
+ {canEdit && <button onClick={() => setEditName(true)} aria-label={t('data.field_source_name')}
  style={{ background: 'transparent', border: 'none', color: C.muted,
  cursor: 'pointer', padding: 2, opacity: 0.6, display: 'flex',
  ...(narrow ? { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 } : {}) }}>
  <Edit2 size={narrow ? 16 : 13} />
- </button>
+ </button>}
  </div>
  )}
  {/* Filename and DSN are machine identifiers, not prose — monospace. */}
@@ -1772,13 +1776,13 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  {t('data.btn_test_connection')}
  </button>
  )}
- <button className="btn" onClick={doDelete} disabled={deletingId}
+ {canEdit && <button className="btn" onClick={doDelete} disabled={deletingId}
  aria-label={t('common.delete')} title={t('common.delete')}
  style={{ padding: '7px 12px', borderRadius: 8, background: C.redDim,
  border: `1px solid ${alpha(C.red, 30)}`, color: C.red, cursor: 'pointer', display: 'flex',
  ...(narrow ? { minWidth: 44, justifyContent: 'center' } : {}) }}>
  <Trash2 size={14} aria-hidden="true" />
- </button>
+ </button>}
  </div>
  </div>
 
@@ -1917,7 +1921,7 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  )}
 
  {/* Edit tab */}
- {tab === 'edit' && !isSql && (
+ {tab === 'edit' && !isSql && canEdit && (
  <DatasetEditorPanel
  source={source}
  onCreated={(created) => {
@@ -1976,7 +1980,7 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  )}
 
  {/* Replace file tab */}
- {tab === 'connection' && !isSql && (
+ {tab === 'connection' && !isSql && canEdit && (
  <div>
  <div role="radiogroup" aria-label={t('data.update_mode_label')} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16, maxWidth: 640 }}>
  {(['append', 'replace'] as const).map(m => (
@@ -2245,6 +2249,8 @@ export default function DataPage() {
  // form full screen with the header's back arrow returning to the list.
  const narrow = useIsNarrow()
  const mobileDetail = narrow && (!!creating || !!selected)
+ // Adding a source uploads or connects (analyst or above): not offered to a viewer.
+ const canCreate = getUser()?.role !== 'viewer'
  useMobileHeader(mobileDetail
   ? { title: creating ? t('data.new_data_source') : selected?.name, onBack: () => { setCreating(null); setSelected(null) } }
   : null)
@@ -2347,12 +2353,12 @@ export default function DataPage() {
    ))}
    </MobileList>
   )}
-  <StickyActionBar>
+  {canCreate && <StickyActionBar>
    <button type="button" data-tour="data.new" className="mobile-btn mobile-btn-primary"
    onClick={() => { setCreating('new'); setSelected(null) }}>
    <Plus size={18} aria-hidden="true" /> {t('data.new_data_source')}
    </button>
-  </StickyActionBar>
+  </StickyActionBar>}
   </>
  )}
  </div>
@@ -2425,7 +2431,7 @@ export default function DataPage() {
  </div>
 
  {/* New item button */}
- <div style={{ padding: '10px 12px', borderBottom: `1px solid ${C.border}` }}>
+ {canCreate && <div style={{ padding: '10px 12px', borderBottom: `1px solid ${C.border}` }}>
  <button
  data-tour="data.new"
  className="btn"
@@ -2442,7 +2448,7 @@ export default function DataPage() {
  >
  <Plus size={13} /> {t('data.new_data_source')}
  </button>
- </div>
+ </div>}
 
  {/* Source list */}
  <div style={{ flex: 1, overflowY: 'auto' }}>

@@ -132,7 +132,6 @@ READ_ONLY_POSTS = {
     "evaluate": "scores an option without saving it",
     "/drift": "compares stored results against newer data",
     "/predict": "runs inference over a trained session and returns it",
-    "/reconcile": "recomputes a hierarchy total and returns it",
     "/run": "runs a saved scenario and returns the comparison",
     "cash-calendar/fit": "fits a payment pattern and returns it",
     "budget/plan": "splits the current recommendations into funded / deferred under a budget and returns it; creates no order",

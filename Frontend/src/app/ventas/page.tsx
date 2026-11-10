@@ -27,7 +27,8 @@ import type {
  GuidanceReport, GuidedRecord, HorizonPreview,
 } from '@/lib/types'
 import HelpTip from '@/components/ui/HelpTip'
-import { useErrorDetail } from '@/components/ui/States'
+import { EmptyState, useErrorDetail } from '@/components/ui/States'
+import { getUser } from '@/lib/auth'
 import Link from 'next/link'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import StickyActionBar from '@/components/mobile/StickyActionBar'
@@ -2415,7 +2416,21 @@ function QuickStartPageContent() {
  )
 }
 
+// Every step of this screen writes (upload, mapping, training): a viewer was
+// handed the whole wizard and met the 403 on the first file it picked. Said
+// up front instead, the way /conteo-fisico and /reportes-programados do.
+function ViewerNotice() {
+ const { t } = useLanguage()
+ return (
+ <div style={{ padding: '32px 16px' }}>
+ <EmptyState title={t('qs.viewer_title')} body={t('qs.viewer_body')} compact />
+ </div>
+ )
+}
+
 export default function QuickStartPage() {
+ const role = getUser()?.role
+ if (role !== 'admin' && role !== 'analyst') return <ViewerNotice />
  return (
  <Suspense fallback={null}>
  <QuickStartPageContent />

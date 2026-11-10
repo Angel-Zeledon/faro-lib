@@ -301,7 +301,10 @@ async def reconcile_actuals(
     date_col:   str = Query("date"),
     sku_col:    Optional[str] = Query(None),
     target_col: str = Query("actual"),
-    user: CurrentUser = Depends(get_current_user),
+    # It writes `accuracy_snapshots` (upsert per sku+date), which every reader of
+    # /accuracy sees: a write, so analyst or above. It used to take any logged-in
+    # user, excused by the write-guard audit as a read under a wrong reason.
+    user: CurrentUser = Depends(require_analyst_or_above),
 ):
     """Upload a CSV of actual values to compare against the stored forecast."""
     _require_completed(user.tenant_id, session_id)

@@ -3,8 +3,8 @@
  "base_path": "/api/v1",
  "counts": {
   "total": 308,
-  "read": 177,
-  "write": 131
+  "read": 176,
+  "write": 132
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -6736,7 +6736,7 @@
      "method": "POST",
      "path": "/sessions/{session_id}/reconcile",
      "tag": "forecasts",
-     "scope": "read",
+     "scope": "write",
      "summary": "Reconcile actual values",
      "description": "Upload a CSV of actual values to compare against the stored forecast.",
      "parameters": [
