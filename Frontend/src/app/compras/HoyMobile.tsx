@@ -52,8 +52,9 @@ import { StaleSignalChip } from '@/components/ui/StaleDataBanner'
 import { ErrorState, LoadingState, SkeletonCards, useErrorDetail } from '@/components/ui/States'
 import { ForwardPOActions } from '@/components/po/ForwardPOActions'
 import {
-  RequestConfirmationCheckbox, useRequestConfirmationPref, confirmationNote,
+  RequestConfirmationCheckbox, useRequestConfirmationPref,
 } from '@/components/po/SupplierConfirmation'
+import SendOutcome from '@/components/po/SendOutcome'
 import { RequestApprovalButton, usePOApproval } from '@/components/po/POApproval'
 import {
   SupplierContactHealthBanner, SupplierLeadTimeAlertBanner,
@@ -116,7 +117,6 @@ interface HoyMobileProps {
   sendResult: SendPOResult | null
   sendError: unknown
   onSendNow: () => void
-  sendReason: (reason: string) => string
   onDismissGenerated: () => void
   pendingReceptions: number
   overduePOs: OverdueReception[]
@@ -143,7 +143,7 @@ export default function HoyMobile(props: HoyMobileProps) {
     cart, approved, onApprove, onRemove, onReject, onChangeQty, suppliers, onChangeSupplier,
     onClearCart, onGenerate, budgetNotes, generating = false, canDecide,
     multiWarehouse, warehouses, destWarehouse, onDestWarehouse,
-    generatedPO, generatedLines, sendState, sendResult, sendError, onSendNow, sendReason,
+    generatedPO, generatedLines, sendState, sendResult, sendError, onSendNow,
     onDismissGenerated, pendingReceptions, overduePOs, onReceive,
     leadTimeAlerts, contactHealth, noInventory, intro, cartPanels, extras, loadedAtText,
   } = props
@@ -442,7 +442,6 @@ export default function HoyMobile(props: HoyMobileProps) {
         sendResult={sendResult}
         sendError={sendError}
         onSendNow={onSendNow}
-        sendReason={sendReason}
         canDecide={canDecide}
         onClose={onDismissGenerated}
       />
@@ -962,14 +961,13 @@ function MobileCartBar({ approved, onOpen, onGenerate, generating }: {
 }
 
 // ── Right after generating: send it, or forward it yourself ──────────────────
-function GeneratedSheet({ po, lines, sendState, sendResult, sendError, onSendNow, sendReason, canDecide, onClose }: {
+function GeneratedSheet({ po, lines, sendState, sendResult, sendError, onSendNow, canDecide, onClose }: {
   po: POLogEntry | null
   lines: ActionItem[]
   sendState: 'idle' | 'sending' | 'done'
   sendResult: SendPOResult | null
   sendError: unknown
   onSendNow: () => void
-  sendReason: (reason: string) => string
   canDecide: boolean
   onClose: () => void
 }) {
@@ -1022,25 +1020,8 @@ function GeneratedSheet({ po, lines, sendState, sendResult, sendError, onSendNow
       </ul>
 
       {canDecide && (sendState === 'done' && sendResult ? (
-        <div role="status" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 14 }}>
-          {sendResult.sent.map(s => (
-            <div key={s.supplier} style={{ fontSize: 13, color: C.muted }}>
-              ✓ {s.supplier}{s.email ? ' · email' : ''}{s.whatsapp ? ' · WhatsApp' : ''}
-            </div>
-          ))}
-          {sendResult.skipped.map((s, idx) => (
-            <div key={`${s.supplier}-${idx}`} style={{ fontSize: 13, color: C.muted }}>
-              {s.supplier || '—'}: {sendReason(s.reason)}
-            </div>
-          ))}
-          {(sendResult.unresolved ?? []).length > 0 && (
-            <div style={{ fontSize: 13, color: C.muted }}>
-              {t('roi.send_po_unresolved')} {(sendResult.unresolved ?? []).map(u => u.sku).join(', ')}
-            </div>
-          )}
-          {confirmationNote(sendResult, t) && (
-            <div style={{ fontSize: 13, color: C.muted }}>{confirmationNote(sendResult, t)}</div>
-          )}
+        <div style={{ marginBottom: 14 }}>
+          <SendOutcome result={sendResult} fontSize={13} />
         </div>
       ) : (
         approval?.required ? (

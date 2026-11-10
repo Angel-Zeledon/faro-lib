@@ -194,6 +194,101 @@ class TestIssuingTheLink:
                          (po_id,))["n"] == 0
 
 
+class TestTheSendReportsWhatActuallyLeft:
+    """The link travels inside the message. When the message does not leave,
+    neither does the link — and the answer must not say it was sent. The screen
+    used to read "No supplier has contact details" plus "Confirmation link sent
+    to X" for a supplier WITH an e-mail whose delivery failed: both false."""
+
+    def test_a_bounced_email_reports_delivery_failed_and_no_link_sent(
+        self, client, auth_headers, test_tenant, monkeypatch,
+    ):
+        from backend.notifications import email as email_mod
+        attempts = []
+        monkeypatch.setattr(email_mod, "send_po_to_supplier_email",
+                            lambda **kw: attempts.append(kw) or False)
+        tid = test_tenant["id"]
+        supplier = _supplier(tid)
+        po_id, _ = _po(tid, supplier)
+
+        data = _send(client, auth_headers, po_id, None)
+
+        # The link WAS issued and placed in the message that then failed...
+        assert len(attempts) == 1 and attempts[0]["confirm_url"]
+        assert query_one("SELECT COUNT(*) AS n FROM po_confirmation_requests WHERE po_log_id = %s",
+                         (po_id,))["n"] == 1
+        # ...so the answer reports the real per-supplier outcome.
+        assert data["sent"] == []
+        assert data["skipped"] == [{"supplier": supplier, "reason": "delivery_failed"}]
+        assert data["confirmation_links"] == []
+        assert data["confirmation_failed"] == []
+        assert query_one("SELECT sent_at FROM inventory_po_log WHERE id = %s",
+                         (po_id,))["sent_at"] is None
+        events = _events(tid, "purchase.order_not_sent", po_id)
+        assert len(events) == 1
+        assert events[0]["context"]["reason"] in ("no_transport_configured", "transport_error")
+
+    def test_a_whatsapp_text_without_the_link_does_not_count_as_the_link_sent(
+        self, client, auth_headers, test_tenant, monkeypatch,
+    ):
+        import backend.entitlements.service as ent
+        from backend.notifications import email as email_mod, whatsapp as wa_mod
+        monkeypatch.setattr(ent, "tenant_has_feature", lambda *_a, **_k: False)
+        monkeypatch.setattr(email_mod, "send_po_to_supplier_email", lambda **kw: False)
+        texts = []
+        monkeypatch.setattr(wa_mod, "send_whatsapp",
+                            lambda *a, **kw: texts.append(a[1]) or True)
+        tid = test_tenant["id"]
+        supplier = _supplier(tid, whatsapp="+15551234567")
+        po_id, _ = _po(tid, supplier)
+
+        data = _send(client, auth_headers, po_id, None)
+
+        # The order reached the supplier by WhatsApp; the link did not (the
+        # plan has no bot, so the text carries none, and the e-mail failed).
+        assert data["sent"] == [{"supplier": supplier, "email": False, "whatsapp": True}]
+        assert "/proveedor/" not in texts[0]
+        assert data["confirmation_links"] == []
+        assert query_one("SELECT sent_at FROM inventory_po_log WHERE id = %s",
+                         (po_id,))["sent_at"] is not None
+
+    def test_each_supplier_gets_its_own_outcome(
+        self, client, auth_headers, test_tenant, monkeypatch,
+    ):
+        from backend.notifications import email as email_mod
+        monkeypatch.setattr(email_mod, "send_po_to_supplier_email",
+                            lambda **kw: kw["to"] != "bounce@proveedor.test")
+        tid = test_tenant["id"]
+        reached = _supplier(tid)
+        bounced = _supplier(tid, email="bounce@proveedor.test")
+        silent = _supplier(tid, email=None)
+        po = query_one(
+            "INSERT INTO inventory_po_log (tenant_id, session_id, sku_count, total_units, "
+            "generated_at) VALUES (%s, %s, 3, 30, now()) RETURNING id",
+            (tid, "sess-" + uuid4().hex[:8]))
+        for name in (reached, bounced, silent):
+            execute(
+                "INSERT INTO inventory_po_items (po_log_id, tenant_id, sku, display_name, supplier, "
+                "recommended_qty, final_qty, unit_cost, status, warehouse) "
+                "VALUES (%s, %s, %s, 'P', %s, 10, 10, 1, 'approved', 'principal')",
+                (po["id"], tid, f"CF-{uuid4().hex[:6]}", name))
+
+        data = _send(client, auth_headers, po["id"], None)
+
+        assert data["sent"] == [{"supplier": reached, "email": True, "whatsapp": False}]
+        assert sorted(data["skipped"], key=lambda s: s["supplier"]) == sorted([
+            {"supplier": bounced, "reason": "delivery_failed"},
+            {"supplier": silent, "reason": "no_contact_details"},
+        ], key=lambda s: s["supplier"])
+        assert data["confirmation_links"] == [
+            {"supplier": reached, "email": True, "whatsapp": False}]
+        links = query("SELECT supplier FROM po_confirmation_requests WHERE po_log_id = %s",
+                      (po["id"],))
+        assert sorted(r["supplier"] for r in links) == sorted([reached, bounced])
+        assert query_one("SELECT sent_at FROM inventory_po_log WHERE id = %s",
+                         (po["id"],))["sent_at"] is not None
+
+
 # ── What a stranger can see ──────────────────────────────────────────────────
 
 class TestThePublicPageShowsNoMoreThanItShould:

@@ -3043,13 +3043,13 @@ export interface ReceptionResult {
 export interface SendPOResult {
   sent:    { supplier: string; email: boolean; whatsapp: boolean }[]
   /** `reason` is a stable code (e.g. 'no_contact_details') rendered via
-   *  `roi.send_po_reason_<code>`; unknown codes fall back to the raw string. */
+   *  `roi.send_po_reason_<code>`; unknown codes render a generic "not sent" line, never the code. */
   skipped: { supplier: string | null; reason: string }[]
   /** Lines whose supplier could not be resolved to a supplier record at all —
    *  previously dropped in silence. */
   unresolved?: { sku: string; supplier: string | null }[]
   /** Present only when the send asked for confirmation links: which suppliers
-   *  received one, and by which channel. */
+   *  received one in a message that actually left, and by which channel. */
   confirmation_links?:  { supplier: string; email: boolean; whatsapp: boolean }[]
   /** Suppliers whose link could not be created (the order still went out). */
   confirmation_failed?: string[]
