@@ -91,6 +91,10 @@ class TestNoBackendModuleHardcodesTheColon:
     _ALLOWED = {
         Path("formatting.py"),
         Path("api/v1/currency.py"),
+        # READS ₡ instead of writing it: `_is_number_like` recognises a cell
+        # such as "₡1.250" in the customer's own file as a number. Nothing in
+        # that module renders money to a user.
+        Path("inventory_sync/tablefile.py"),
     }
 
     def _docstring_ids(self, tree: ast.AST) -> set[int]:
