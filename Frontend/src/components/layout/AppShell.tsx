@@ -17,6 +17,7 @@ import { PlanningProvider } from '@/contexts/PlanningContext'
 import { TourProvider } from '@/contexts/TourContext'
 import { TrainingProvider } from '@/contexts/TrainingContext'
 import TourOverlay from '@/components/tour/TourOverlay'
+import { VoiceProvider } from '@/components/voice/VoiceProvider'
 import ToastContainer from '@/components/ui/Toast'
 import ApiErrorBridge from './ApiErrorBridge'
 import { EntitlementsProvider } from '@/lib/entitlements'
@@ -50,16 +51,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <SidebarProvider>
             <SkuSearchProvider>
               <TourProvider>
-                <MobileHeaderProvider>
-                  <Shell>{children}</Shell>
-                </MobileHeaderProvider>
-                <ToastContainer />
-                <ApiErrorBridge />
-                <SkuSearchOverlay />
-                {/* Last child, so its overlay sits above the app chrome but
-                    below nothing that matters — it must never cover a toast
-                    reporting that something failed. */}
-                <TourOverlay />
+                {/* Voice mode: signed-in shell only, never the landing or the
+                    sign-in pages. Inside the router-aware providers it reads,
+                    around the top bar (mic button) and the palette ("Modo de
+                    voz"); it renders its own floating panel. */}
+                <VoiceProvider>
+                  <MobileHeaderProvider>
+                    <Shell>{children}</Shell>
+                  </MobileHeaderProvider>
+                  <ToastContainer />
+                  <ApiErrorBridge />
+                  <SkuSearchOverlay />
+                  {/* Last child, so its overlay sits above the app chrome but
+                      below nothing that matters — it must never cover a toast
+                      reporting that something failed. */}
+                  <TourOverlay />
+                </VoiceProvider>
               </TourProvider>
             </SkuSearchProvider>
           </SidebarProvider>

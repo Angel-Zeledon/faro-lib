@@ -13,6 +13,7 @@ import { useWarehouses } from '@/components/inventory/WarehouseControls'
 import { getUser } from '@/lib/auth'
 import { planningSessions } from '@/lib/planningSessions'
 import { visibleCommands, scoreCommand, scoreSku, type Command } from '@/components/command/commands'
+import { useVoice } from '@/components/voice/VoiceProvider'
 
 
 // ── Signal presentation ──────────────────────────────────────────────────────
@@ -153,6 +154,7 @@ export default function SkuSearchOverlay() {
   const { isOpen, close, toggle } = useSkuSearch()
   const { t, lang, setLang } = useLanguage()
   const { toggle: toggleTheme } = useTheme()
+  const { toggle: toggleVoice } = useVoice()
   const router = useRouter()
   const role = getUser()?.role
 
@@ -353,8 +355,8 @@ export default function SkuSearchOverlay() {
   const runCommand = useCallback((cmd: Command) => {
     close()
     if (cmd.href) { router.push(cmd.href); return }
-    cmd.run?.({ navigate: (href: string) => router.push(href), toggleTheme, lang, setLang })
-  }, [close, router, toggleTheme, lang, setLang])
+    cmd.run?.({ navigate: (href: string) => router.push(href), toggleTheme, lang, setLang, toggleVoice })
+  }, [close, router, toggleTheme, lang, setLang, toggleVoice])
 
   const activate = useCallback((entry: Entry) => {
     if (entry.kind === 'command') runCommand(entry.cmd)

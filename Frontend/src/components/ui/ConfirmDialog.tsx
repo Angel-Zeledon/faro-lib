@@ -191,6 +191,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               <button
                 autoFocus
                 className="confirm-btn"
+                // Voice mode never presses this when it is a danger confirm
+                // (components/voice/executor.ts): the user clicks it by hand.
+                data-voice-danger={opts.danger ? 'true' : undefined}
                 onClick={() => close(true)}
                 style={{
                   padding: '9px 16px', borderRadius: 9, cursor: 'pointer', border: 'none',

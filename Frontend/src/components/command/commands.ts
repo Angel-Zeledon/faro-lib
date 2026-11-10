@@ -2,7 +2,7 @@ import {
   ShoppingCart, ClipboardList, Package, Boxes, Truck, TrendingUp, Database,
   History, MessagesSquare, FlaskConical, Plug, Settings, Users, KeyRound,
   Upload, Plus, SunMoon, Languages, LifeBuoy, MessageSquare, ListChecks, ScrollText,
-  Clock, Code2, ServerCog, User, ScanLine, FileCheck2, Scale, RefreshCw, type LucideIcon,
+  Clock, Code2, ServerCog, User, ScanLine, FileCheck2, Scale, RefreshCw, Mic, type LucideIcon,
 } from 'lucide-react'
 import { siteHref } from '@/lib/siteUrls'
 import type { InventoryStatusItem } from '@/lib/types'
@@ -23,6 +23,8 @@ export interface CommandContext {
   toggleTheme: () => void
   lang:        Lang
   setLang:     (l: Lang) => void
+  /** Voice mode on/off (components/voice). Absent outside the signed-in shell. */
+  toggleVoice?: () => void
 }
 
 export interface Command {
@@ -84,6 +86,7 @@ export const COMMANDS: Command[] = [
   // the URL; the page opens the modal and cleans the query string up.
   { id: 'act.new_order', group: 'action', href: '/pedidos?new=1', labelKey: 'cmd.create_order',    aliasKey: 'cmd.alias.create_order', Icon: Plus,      writerOnly: true },
   { id: 'act.theme',     group: 'action',                         labelKey: 'cmd.toggle_theme',    aliasKey: 'cmd.alias.theme',        Icon: SunMoon,   run: c => c.toggleTheme() },
+  { id: 'act.voice',     group: 'action',                         labelKey: 'cmd.voice_mode',      aliasKey: 'cmd.alias.voice',        Icon: Mic,       run: c => c.toggleVoice?.() },
   { id: 'act.language',  group: 'action',                         labelKey: 'cmd.toggle_language', aliasKey: 'cmd.alias.language',     Icon: Languages, run: c => c.setLang(nextLang(c.lang)) },
   // The help center is on the landing (maybe another origin): a new tab, not a route.
   { id: 'act.help',      group: 'action',                         labelKey: 'help.center',         aliasKey: 'cmd.alias.help',         Icon: LifeBuoy,  run: () => { window.open(siteHref('/docs'), '_blank', 'noopener') } },
