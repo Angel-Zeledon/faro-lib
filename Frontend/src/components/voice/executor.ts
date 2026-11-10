@@ -59,7 +59,10 @@ export type RunOutcome =
   | { status: 'failed'; message: string }
 
 const HIGHLIGHT_MS = 600
-const ROUTE_TIMEOUT_MS = 6000
+// Generous: a first visit to a route can take several seconds on a slow
+// connection (or while the dev server compiles it), and reporting "the screen
+// did not open" for a screen that then opens is a false failure.
+const ROUTE_TIMEOUT_MS = 15000
 const SETTLE_TIMEOUT_MS = 4000
 
 // ── Waiting for the page ─────────────────────────────────────────────────────
