@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
@@ -51,6 +51,12 @@ class PolicyOutcome:
     avg_inventory: float = 0.0
     peak_inventory: float = 0.0
     unit_cost: Optional[float] = None
+    # How many times the policy placed an order (one per SKU per decision).
+    orders_placed: int = 0
+    # Buckets that CLOSED with nothing on the shelf. Unlike `stockout_buckets`
+    # (demand went unmet) this is observable in a real stock record too, so it
+    # is the one figure a simulation and a company's own history can share.
+    empty_buckets: int = 0
 
     @property
     def fill_rate(self) -> float:
@@ -90,6 +96,8 @@ class PolicyOutcome:
             "days_of_cover": round(self.days_of_cover, 2),
             "capital_tied_up": (round(self.capital_tied_up, 2)
                                 if self.capital_tied_up is not None else None),
+            "orders_placed": self.orders_placed,
+            "empty_buckets": self.empty_buckets,
         }
 
 
@@ -112,29 +120,27 @@ def _forecast_window(forecast: Sequence[float], start: int, length: int) -> np.n
     return window
 
 
-def simulate_policy(
+def replay(
     demand: Sequence[float],
-    forecast: Sequence[float],
     lead_time: int,
-    safety_stock: float,
-    initial_stock: float = 0.0,
+    initial_stock: float,
+    decide: Callable[[int, float, float], float],
     unit_cost: Optional[float] = None,
-    moq: float = 0.0,
-    review_period: int = 1,
 ) -> PolicyOutcome:
     """
-    Replay a continuous-review reorder-point policy over actual demand.
+    The bucket-by-bucket mechanics every ordering rule shares.
 
-    At each review the inventory POSITION (on hand plus everything already
-    ordered and in transit) is compared against a reorder point built from the
-    forecast of the next `lead_time` buckets plus the safety stock. Counting
-    in-transit stock is what stops the policy from re-ordering the same
-    shortfall on every bucket of the lead time — a simulator that omits it
-    reports enormous inventory and flatters any forecast, because the excess is
-    an artefact of the simulation rather than of the decision being tested.
+    Each bucket: receive what was ordered `lead_time` buckets ago, ask
+    `decide(t, on_hand, on_order)` how much to order now, then serve the
+    bucket's demand from the shelf. Unmet demand is LOST, not backordered: a
+    distributor's customer buys from somebody else that day.
 
-    Unmet demand is LOST, not backordered: a distributor's customer buys from
-    somebody else that day.
+    `decide` sees only the state at the start of bucket t; it is the rule's
+    job not to look at demand from t onward.
+
+    A zero lead time means the order is on the shelf the same bucket. It used
+    to be parked for bucket `t + 0` AFTER that bucket's arrivals had been
+    collected, so it never arrived at all and sat in `on_order` forever.
     """
     actual = np.asarray(demand, dtype=float)
     n = actual.size
@@ -150,31 +156,19 @@ def simulate_policy(
     inventory_trace: List[float] = []
 
     for t in range(n):
-        # Receive whatever was ordered `lead` buckets ago.
         arriving = arrivals.pop(t, 0.0)
         on_hand += arriving
         on_order -= arriving
 
-        review = max(1, int(review_period))
-        if t % review == 0:
-            # The PROTECTION INTERVAL is the lead time plus the review period,
-            # not the lead time alone. An order placed now does not protect
-            # anything until it lands, and the next chance to react is one
-            # review later — so the position has to cover both. Sizing the
-            # reorder point on L alone leaves the policy exactly one review
-            # period short, which shows up as a permanent low-level stockout
-            # rate that looks like a forecasting problem and is not one.
-            expected = float(np.sum(_forecast_window(forecast, t, lead + review)))
-            reorder_point = expected + float(safety_stock)
-            position = on_hand + on_order
-            if position < reorder_point:
-                qty = reorder_point - position
-                if moq and moq > 0:
-                    qty = math.ceil(qty / moq) * moq
-                if qty > 0:
-                    arrivals[t + lead] = arrivals.get(t + lead, 0.0) + qty
-                    on_order += qty
-                    outcome.units_ordered += qty
+        qty = float(decide(t, on_hand, on_order) or 0.0)
+        if qty > 0:
+            outcome.units_ordered += qty
+            outcome.orders_placed += 1
+            if lead == 0:
+                on_hand += qty
+            else:
+                arrivals[t + lead] = arrivals.get(t + lead, 0.0) + qty
+                on_order += qty
 
         want = float(actual[t])
         sold = min(on_hand, want)
@@ -185,12 +179,90 @@ def simulate_policy(
         if short > 1e-9:
             outcome.units_short += short
             outcome.stockout_buckets += 1
+        if on_hand <= 1e-9:
+            outcome.empty_buckets += 1
 
         inventory_trace.append(on_hand)
 
-    outcome.avg_inventory = float(np.mean(inventory_trace)) if inventory_trace else 0.0
-    outcome.peak_inventory = float(np.max(inventory_trace)) if inventory_trace else 0.0
+    outcome.avg_inventory = float(np.mean(inventory_trace))
+    outcome.peak_inventory = float(np.max(inventory_trace))
     return outcome
+
+
+def _at(value: Union[float, Sequence[float]], t: int) -> float:
+    """A per-bucket value: a scalar applies to every bucket."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    return float(value[t])
+
+
+def simulate_policy(
+    demand: Sequence[float],
+    forecast: Sequence[float],
+    lead_time: int,
+    safety_stock: Union[float, Sequence[float]],
+    initial_stock: float = 0.0,
+    unit_cost: Optional[float] = None,
+    moq: float = 0.0,
+    review_period: int = 1,
+    *,
+    expected_demand: Optional[Sequence[float]] = None,
+    moq_is_minimum: bool = False,
+) -> PolicyOutcome:
+    """
+    Replay a continuous-review reorder-point policy over actual demand.
+
+    At each review the inventory POSITION (on hand plus everything already
+    ordered and in transit) is compared against a reorder point built from the
+    forecast of the next `lead_time` buckets plus the safety stock. Counting
+    in-transit stock is what stops the policy from re-ordering the same
+    shortfall on every bucket of the lead time — a simulator that omits it
+    reports enormous inventory and flatters any forecast, because the excess is
+    an artefact of the simulation rather than of the decision being tested.
+
+    Unmet demand is LOST, not backordered: a distributor's customer buys from
+    somebody else that day.
+
+    Walk-forward callers (the what-if screen) pass `expected_demand`: the
+    protection-interval demand AS KNOWN at each bucket, computed only from what
+    happened before it. It replaces the forecast-window sum, and
+    `safety_stock` may then be a per-bucket sequence for the same reason.
+
+    `moq_is_minimum` applies the MOQ the way the product's recommendation does
+    (`backend/inventory/service._calc_recommended`): a floor under the order,
+    rounded up to whole units. The default keeps the pack-multiple rounding
+    this simulator has always used for the training-time backtest.
+    """
+    lead = max(0, int(lead_time))
+    review = max(1, int(review_period))
+
+    def decide(t: int, on_hand: float, on_order: float) -> float:
+        if t % review:
+            return 0.0
+        # The PROTECTION INTERVAL is the lead time plus the review period,
+        # not the lead time alone. An order placed now does not protect
+        # anything until it lands, and the next chance to react is one
+        # review later — so the position has to cover both. Sizing the
+        # reorder point on L alone leaves the policy exactly one review
+        # period short, which shows up as a permanent low-level stockout
+        # rate that looks like a forecasting problem and is not one.
+        if expected_demand is not None:
+            expected = float(expected_demand[t])
+        else:
+            expected = float(np.sum(_forecast_window(forecast, t, lead + review)))
+        reorder_point = expected + _at(safety_stock, t)
+        position = on_hand + on_order
+        if position >= reorder_point:
+            return 0.0
+        qty = reorder_point - position
+        if moq and moq > 0:
+            if moq_is_minimum:
+                qty = max(float(math.ceil(qty - 1e-9)), float(moq))
+            else:
+                qty = math.ceil(qty / moq) * moq
+        return qty
+
+    return replay(demand, lead, initial_stock, decide, unit_cost=unit_cost)
 
 
 def naive_forecast(history: Sequence[float], horizon: int) -> np.ndarray:

@@ -2354,6 +2354,88 @@ export interface ROIMonthReport {
   capital_freed_status:    CapitalFreedStatus
 }
 
+// ── What-if on the company's own history (/impacto) ──────────────────────────
+// One column's totals. A null means "not observable / not priced", never zero:
+// the observed column has no lost sales because a stock record cannot show
+// demand that walked away.
+export interface WhatIfTotals {
+  skus:                   number
+  total_demand:           number
+  units_short:            number | null
+  fill_rate:              number | null
+  lost_sales_value:       number | null
+  lost_sales_value_skus:  number
+  stockout_buckets:       number | null
+  empty_buckets:          number
+  avg_inventory:          number
+  capital_tied_up:        number | null
+  capital_skus:           number
+  orders_placed:          number
+  units_ordered:          number
+}
+
+export interface WhatIfSide {
+  total_demand:     number
+  units_short:      number | null
+  stockout_buckets: number | null
+  empty_buckets:    number
+  avg_inventory:    number
+  capital_tied_up:  number | null
+  orders_placed:    number
+  units_ordered:    number
+  lost_sales_value: number | null
+}
+
+export interface WhatIfSkuRow {
+  sku:                   string
+  display_name:          string | null
+  lead_time_days:        number
+  starting_stock:        number
+  starting_stock_source: 'stock_record' | 'assumed_order_up_to'
+  stockai:               WhatIfSide
+  simple_rule:           WhatIfSide
+  actual:                WhatIfSide | null
+}
+
+export type WhatIfGrain = 'daily' | 'weekly' | 'monthly'
+
+export interface WhatIfSpread { min: number; max: number; median: number; defaulted_skus: number; default: number }
+
+export interface WhatIfReport {
+  status: 'ok' | 'no_session' | 'dataset_missing' | 'columns_missing' | 'no_rows'
+        | 'unreadable' | 'insufficient_history' | 'no_series'
+  max_months?:     number
+  session_name?:   string | null
+  dataset_name?:   string | null
+  grain?:          WhatIfGrain
+  window?:         { months: number; buckets: number; from: string; to: string }
+  assumptions?: {
+    lookback_buckets:    number
+    review_buckets:      number
+    rule_period_buckets: number
+    lead_time_days:      WhatIfSpread
+    service_level:       WhatIfSpread
+    starting_stock:      { stock_record: number; assumed_order_up_to: number }
+    forecast: {
+      backtest_session_id:   string | null
+      backtest_session_name: string | null
+      skus_from_backtest:    number
+      skus_trailing_average: number
+    }
+    unit_cost_skus:   number
+    sale_price_skus:  number
+    parameters_as_of: string
+  }
+  skus_simulated?:  number
+  skus_with_sales?: number
+  stockai?:         WhatIfTotals
+  simple_rule?:     WhatIfTotals
+  actual?:          { observed: WhatIfTotals; stockai: WhatIfTotals; simple_rule: WhatIfTotals } | null
+  actual_skus?:     number
+  skus?:            WhatIfSkuRow[]
+  computed_at?:     string
+}
+
 export interface IncomingSource {
   kind:      'po' | 'transfer'
   reference: string

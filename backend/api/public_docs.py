@@ -490,6 +490,7 @@ SUMMARIES: dict[tuple[str, str], str] = {
     ("GET", "/inventory/roi"): "Read accumulated ROI",
     ("GET", "/inventory/roi/month-report"): "Read one month's ROI report",
     ("GET", "/inventory/roi/monthly"): "List monthly ROI",
+    ("GET", "/inventory/roi/what-if"): "Replay recent months with StockAI's policy",
     ("GET", "/inventory/setup-gaps"): "List SKUs missing setup",
     ("GET", "/inventory/shrinkage"): "List shrinkage",
     ("POST", "/inventory/shrinkage"): "Record shrinkage",

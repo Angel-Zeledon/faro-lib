@@ -2035,6 +2035,11 @@ export const getROIMonthReport = (year?: number, month?: number) =>
       : '/inventory/roi/month-report',
   )
 
+// The last N months replayed with StockAI's policy and a simple rule, against
+// what the company's own records show. Read-only; can take a few seconds.
+export const getROIWhatIf = (months = 6) =>
+  request<import('./types').WhatIfReport>('GET', `/inventory/roi/what-if?months=${months}`)
+
 export const getPOHistory = (limit = 20, opts?: RequestOpts) =>
   request<POLogEntry[]>('GET', `/inventory/po-history?limit=${limit}`, undefined, opts)
 

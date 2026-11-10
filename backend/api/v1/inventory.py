@@ -2020,6 +2020,20 @@ def get_roi_month_report(
     return ok(get_month_report(user.tenant_id, year, month))
 
 
+@router.get("/roi/what-if")
+def get_roi_what_if(
+    months: int = Query(default=6, ge=1, le=12),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Replay the last N months of the company's own sales twice — once with
+    StockAI's policy, once with a stated simple rule — and set both against
+    what its own records show it did. Read-only; every number carries its
+    assumptions (see backend/inventory/what_if_service.py)."""
+    wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
+    from backend.inventory.what_if_service import compute_what_if
+    return ok(compute_what_if(user.tenant_id, months))
+
+
 @router.get("/po-history")
 def po_history(
     limit: int = Query(default=20, ge=1, le=100),
