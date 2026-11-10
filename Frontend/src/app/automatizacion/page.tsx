@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/ui/States'
 import { Key, Webhook as WebhookIcon, Clock, Copy, Check, X, Plus, Trash2, AlertTriangle } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { webhookEventLabel, timezoneLabel } from '@/lib/enumLabels'
+import { planningSessions } from '@/lib/planningSessions'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/contexts/ToastContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
@@ -658,7 +659,9 @@ function SchedulesTab() {
   useEffect(() => {
     getSessions()
       .then(ss => {
-        const completed = ss.filter(s => s.status === 'COMPLETED')
+        // Never a back-test: each run trains a new ordinary session from the
+        // template, so a schedule on one would plan on truncated history.
+        const completed = planningSessions(ss)
         setSessions(completed)
         if (completed.length) setSessionId(completed[0].session_id)
         setSessionsLoaded(true)

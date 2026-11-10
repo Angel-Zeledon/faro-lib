@@ -14,6 +14,7 @@ from backend.db.connection import execute, query, query_one
 from backend.errors import AppError
 from backend.schemas.common import ok
 from backend.sessions import service as session_svc
+from backend.sessions.planning_scope import REASON_BACKTEST
 
 router = APIRouter(
     tags=["schedule"],
@@ -208,8 +209,19 @@ def save_schedule(
     request: Request,
     user: CurrentUser = Depends(require_analyst_or_above),
 ):
-    if not session_svc.get_session(user.tenant_id, session_id):
+    session = session_svc.get_session(user.tenant_id, session_id)
+    if not session:
         raise AppError("session_not_found", "Session not found", status_code=404)
+    # A back-test was trained on deliberately truncated history. Each run of a
+    # schedule trains a NEW ordinary session from its template, so a schedule
+    # armed on a back-test turned that truncated file into the active plan.
+    # Refused on update too; an existing one can still be deleted.
+    if session.get("is_backtest"):
+        raise AppError(
+            "schedule_session_is_backtest",
+            "A back-test is a measurement on truncated history; it cannot be "
+            "retrained on a schedule.",
+            status_code=409, params={"reason": REASON_BACKTEST})
     next_run = _next_run(body.cron_expr, user.tenant_id)
     existing = query_one(
         "SELECT id, cron_expr, enabled, retrain_mode FROM scheduled_jobs WHERE session_id = %s AND tenant_id = %s",

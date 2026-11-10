@@ -39,6 +39,7 @@ from backend.dataframes.actuals import load_actual_series
 from backend.datasets.service import get_dataset
 from backend.db import session_store
 from backend.db.connection import execute, query, query_one
+from backend.sessions.planning_scope import planning_sql
 from backend.forecast_check.service import _champion_forecasts, grading_group_cols
 from backend.service_config.resolver import effective
 from backend.workers.runner import build_engine_config
@@ -201,9 +202,8 @@ def track_dataset(tenant_id: str, dataset_id: str) -> list[dict]:
     if not dataset:
         return []
     sessions = query(
-        """SELECT id, name FROM sessions
-           WHERE tenant_id = %s AND status = 'COMPLETED'
-             AND archived_at IS NULL AND NOT is_backtest
+        f"""SELECT id, name FROM sessions
+           WHERE tenant_id = %s AND {planning_sql()}
            ORDER BY updated_at DESC LIMIT %s""",
         (tenant_id, MAX_SESSIONS_PER_UPLOAD),
     )

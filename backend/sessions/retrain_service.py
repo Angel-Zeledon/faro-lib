@@ -46,7 +46,8 @@ from backend.lineage.hashing import dataset_content_hash
 from backend.sessions import service as session_svc
 from backend.sessions.schedule_runs import (
     FAILED, LAUNCHED, REASON_LAUNCH_FAILED, REASON_NO_NEW_DATA, REASON_STILL_RUNNING,
-    REASON_SOURCE_REFRESH_FAILED, REASON_TRAINING_CAP, SKIPPED, last_successful_hash, record_run,
+    REASON_SOURCE_REFRESH_FAILED, REASON_TEMPLATE_BACKTEST, REASON_TRAINING_CAP, SKIPPED,
+    last_successful_hash, record_run,
 )
 
 log = logging.getLogger(__name__)
@@ -127,6 +128,17 @@ def _template(tenant_id: str, session_id: str) -> dict:
             "The session this schedule retrains no longer exists.",
             status_code=404, params={"session_id": session_id},
         )
+    if session.get("is_backtest"):
+        # Saving such a schedule is refused (api/v1/schedule.py), but one armed
+        # before that refusal existed must not keep turning a truncated file
+        # into the active plan every night. Fails visibly; it can be deleted.
+        exc = AppError(
+            "scheduled_retrain_template_is_backtest",
+            "The session this schedule retrains is a back-test; it is never retrained.",
+            status_code=409, params={"session_id": session_id},
+        )
+        exc._schedule_run_reason = REASON_TEMPLATE_BACKTEST  # type: ignore[attr-defined]
+        raise exc
     if not session.get("dataset_id"):
         raise AppError(
             "scheduled_retrain_template_has_no_dataset",

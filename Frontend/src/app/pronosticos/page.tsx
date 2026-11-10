@@ -34,6 +34,7 @@ import {
   SERIES_COLOR, ACTION_SIGNAL, championError, pct,
 } from '@/components/forecast/shared'
 import { SessionSelector } from '@/components/forecast/SessionSelector'
+import { drivesPlanning } from '@/lib/planningSessions'
 import { SkuList, sortSkus, type SkuRowInfo, type SkuSort } from '@/components/forecast/SkuList'
 import { ChartPanel } from '@/components/forecast/ChartPanel'
 import CompareView from '@/components/forecast/CompareView'
@@ -188,7 +189,7 @@ export default function SkusPage() {
     // test of the engine, not a plan: never land on one by default. It stays
     // pickable by hand (the selector tags it) and only wins when it is all
     // there is.
-    const landing = trained.find(s => !s.is_backtest && !s.archived_at) ?? trained[0]
+    const landing = trained.find(drivesPlanning) ?? trained[0]
     if (!sessionId) {
       const pick = active ?? landing.session_id
       lastAutoRef.current = pick
