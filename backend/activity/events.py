@@ -690,6 +690,11 @@ EVENTS: dict[str, EventSpec] = {
     "account.user_deactivated": EventSpec(
         kind="account", severity=WARNING, detail_keys=("email",),
     ),
+    # Giving access back is a warning for the same reason losing it is: it is
+    # one of the things an admin gets asked about later.
+    "account.user_reactivated": EventSpec(
+        kind="account", severity=WARNING, detail_keys=("email",),
+    ),
     # Custom roles (backend/auth/permissions.py): changing what a role may do,
     # or who holds it, changes who can do what, so each one reaches the bell.
     "account.custom_role_created": EventSpec(

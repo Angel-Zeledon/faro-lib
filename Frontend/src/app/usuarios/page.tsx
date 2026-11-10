@@ -19,6 +19,7 @@ import { IpAllowlistSettings } from '@/components/users/IpAllowlistSettings'
 import { RolesPanel, CustomRoleSelect } from '@/components/users/RolesPanel'
 import { SessionPolicyCard } from '@/components/users/SessionPolicySettings'
 import { SamlSettings } from '@/components/users/SamlSettings'
+import { InviteOutcomeNotice, type InviteOutcome } from '@/components/users/InviteOutcome'
 import Card from '@/components/ui/Card'
 import { thStyle } from '@/components/ui/Table'
 import Input, { Field, Select } from '@/components/ui/Input'
@@ -151,7 +152,8 @@ function UserFormModal({
 }: {
   user: AdminUser | null
   onClose: () => void
-  onSaved: () => void
+  /** `invite` is set after a create: whether the invitation e-mail left. */
+  onSaved: (invite?: InviteOutcome) => void
 }) {
   const { t } = useLanguage()
   const isCreate = !target
@@ -167,15 +169,16 @@ function UserFormModal({
     setLoading(true)
     try {
       if (isCreate) {
-        await createAdminUser({ email, role, full_name: fullName || undefined })
+        const res = await createAdminUser({ email, role, full_name: fullName || undefined })
+        onSaved({ email, emailSent: res.email_sent, emailError: res.email_error })
       } else {
         await updateAdminUser(target.id, {
           full_name: fullName || undefined,
           role,
           email: email !== target.email ? email : undefined,
         })
+        onSaved()
       }
-      onSaved()
       onClose()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t('users.operation_failed'))
@@ -509,6 +512,8 @@ export default function UsersPage() {
   const [editUser,   setEditUser]       = useState<AdminUser | null>(null)
   const [deleteUser, setDeleteUser]     = useState<AdminUser | null>(null)
   const [loadError,  setLoadError]      = useState<string | null>(null)
+  // Whether the last invitation e-mail actually left (see InviteOutcome).
+  const [invite,     setInvite]         = useState<InviteOutcome | null>(null)
   // The "Bodegas" control appears only when there is something to choose from.
   const [warehouses, setWarehouses]     = useState<Warehouse[]>([])
 
@@ -562,6 +567,7 @@ export default function UsersPage() {
         filterRole={filterRole} setFilterRole={setFilterRole}
         offset={offset} setOffset={setOffset} limit={limit}
         load={load} currentUser={currentUser}
+        invite={invite} setInvite={setInvite}
       />
     )
   }
@@ -603,6 +609,8 @@ export default function UsersPage() {
           </button>
         </div>
       </div>
+
+      {invite && <InviteOutcomeNotice outcome={invite} onDismiss={() => setInvite(null)} />}
 
       {/* Alone in the workspace: one step, not a table with one row. */}
       {!loading && total === 1 && users.length === 1 && users[0].id === currentUser?.id
@@ -790,7 +798,10 @@ export default function UsersPage() {
 
       {/* Modals */}
       {showCreate && (
-        <UserFormModal user={null} onClose={() => setShowCreate(false)} onSaved={load} />
+        <UserFormModal
+          user={null} onClose={() => setShowCreate(false)}
+          onSaved={outcome => { setInvite(outcome ?? null); load() }}
+        />
       )}
       {editUser && (
         <UserFormModal user={editUser} onClose={() => setEditUser(null)} onSaved={load} />

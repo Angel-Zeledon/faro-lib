@@ -21,6 +21,7 @@ import {
   BottomSheet, MobileList, MobileCard, StickyActionBar, type StatusTone,
 } from '@/components/mobile'
 import MobileFormScope from '@/components/mobile/MobileFormScope'
+import { InviteOutcomeNotice, type InviteOutcome } from '@/components/users/InviteOutcome'
 import Input, { Field, Select } from '@/components/ui/Input'
 import { localeFor } from '@/lib/numberLocale'
 import type { Lang } from '@/i18n/translations'
@@ -74,6 +75,9 @@ export interface UsersMobileProps {
   limit: number
   load: () => void
   currentUser: ReturnType<typeof getUser>
+  /** Whether the last invitation e-mail left; owned by the page. */
+  invite: InviteOutcome | null
+  setInvite: (v: InviteOutcome | null) => void
 }
 
 type SheetState =
@@ -102,6 +106,8 @@ export default function UsersMobile(p: UsersMobileProps) {
         <div style={{ fontSize: 13, color: 'var(--muted)', padding: '0 4px' }}>
           {p.total} {p.total !== 1 ? t('users.user_plural') : t('users.user_singular')} {t('users.in_workspace')}
         </div>
+
+        {p.invite && <InviteOutcomeNotice outcome={p.invite} onDismiss={() => p.setInvite(null)} />}
 
         {/* Search + refresh */}
         <div style={{ display: 'flex', gap: 8 }}>
@@ -258,7 +264,7 @@ export default function UsersMobile(p: UsersMobileProps) {
         open={sheet.kind === 'form'}
         user={sheet.kind === 'form' ? sheet.user : null}
         onClose={close}
-        onSaved={p.load}
+        onSaved={outcome => { if (outcome) p.setInvite(outcome); p.load() }}
       />
       <DeleteSheet
         user={sheet.kind === 'delete' ? sheet.user : null}
@@ -407,7 +413,8 @@ function FormSheet({ open, user: target, onClose, onSaved }: {
   open: boolean
   user: AdminUser | null
   onClose: () => void
-  onSaved: () => void
+  /** `invite` is set after a create: whether the invitation e-mail left. */
+  onSaved: (invite?: InviteOutcome) => void
 }) {
   const { t } = useLanguage()
   const isCreate = !target
@@ -432,15 +439,16 @@ function FormSheet({ open, user: target, onClose, onSaved }: {
     setError(null); setLoading(true)
     try {
       if (isCreate) {
-        await createAdminUser({ email, role, full_name: fullName || undefined })
+        const res = await createAdminUser({ email, role, full_name: fullName || undefined })
+        onSaved({ email, emailSent: res.email_sent, emailError: res.email_error })
       } else {
         await updateAdminUser(target.id, {
           full_name: fullName || undefined,
           role,
           email: email !== target.email ? email : undefined,
         })
+        onSaved()
       }
-      onSaved()
       onClose()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t('users.operation_failed'))

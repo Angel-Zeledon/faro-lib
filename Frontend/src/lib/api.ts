@@ -1233,7 +1233,15 @@ export const updateMe = (body: { full_name?: string; whatsapp_number?: string })
   request<Record<string, unknown>>('PATCH', '/users/me', body)
 
 export const requestPasswordChange = (new_password: string) =>
-  request<{ message: string }>('POST', '/users/me/change-password/request', { new_password })
+  request<{
+    message: string
+    /** False when no mail transport accepted the code: the screen must say so. */
+    email_sent: boolean
+    /** Stable code for WHY it failed (`not_configured` / `transport_error`). */
+    email_error: string | null
+    /** The code's real lifetime (OTP_EXPIRE_MINUTES on the server). */
+    expires_in_minutes: number
+  }>('POST', '/users/me/change-password/request', { new_password })
 
 export const confirmPasswordChange = (code: string, new_password: string) =>
   request<{ message: string }>('POST', '/users/me/change-password/confirm', { code, new_password })
@@ -1284,7 +1292,13 @@ export const listAdminUsers = (params?: {
 }
 
 export const createAdminUser = (body: { email: string; role: string; full_name?: string }) =>
-  request<{ user: AdminUser }>('POST', '/users', body)
+  request<{
+    user: AdminUser
+    /** False when no mail transport accepted the invitation. */
+    email_sent: boolean
+    /** Stable code for WHY it failed (`not_configured` / `transport_error`). */
+    email_error: string | null
+  }>('POST', '/users', body)
 
 export const updateAdminUser = (id: string, body: { full_name?: string; role?: string; email?: string }) =>
   request<AdminUser>('PATCH', `/users/${id}`, body)

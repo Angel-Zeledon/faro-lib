@@ -164,6 +164,7 @@ const EVENTS: &[Spec] = &[
     ("account.user_invited", "account", INFO, &["email", "role"]),
     ("account.user_role_changed", "account", WARNING, &["email", "role", "previous_role"]),
     ("account.user_deactivated", "account", WARNING, &["email"]),
+    ("account.user_reactivated", "account", WARNING, &["email"]),
     ("account.custom_role_created", "account", WARNING, &["role_name"]),
     ("account.custom_role_updated", "account", WARNING, &["role_name"]),
     ("account.custom_role_deleted", "account", WARNING, &["role_name"]),

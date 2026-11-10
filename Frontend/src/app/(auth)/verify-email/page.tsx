@@ -81,6 +81,17 @@ function VerifyEmailContent() {
               background: 'var(--accent)', color: '#fff', borderRadius: 8,
               fontSize: 13, fontWeight: 600, textDecoration: 'none',
             }}>{t('auth.login_title')}</Link>
+            {/* An invited person never chose a password: the account was
+                created with a random one nobody was shown. The same link
+                verifies a self-signup (who has one) and an invitation (who
+                does not), so the way to choose one is offered to both, through
+                the existing recovery flow. */}
+            <p style={{ fontSize: 12.5, color: 'var(--dim)', margin: '20px 0 0' }}>
+              {t('auth.verify_no_password_hint')}{' '}
+              <Link href="/forgot-password" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                {t('auth.verify_choose_password')}
+              </Link>
+            </p>
           </>
         )}
         {status === 'error' && (

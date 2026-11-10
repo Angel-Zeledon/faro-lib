@@ -500,6 +500,16 @@ async def refresh(body: RefreshRequest, request: Request):
         raise AppError(
             "refresh_token_invalid", "Invalid or expired refresh token", status_code=401,
         )
+    # Deactivation deletes the refresh tokens, but a status an admin sets by
+    # other means (suspended, back to pending) must not leave a session that
+    # renews itself: an account that may not sign in may not renew either.
+    if (user.get("status") or "active") != "active":
+        raise AppError(
+            "account_not_active",
+            "Account is not active. Contact your administrator.",
+            status_code=401,
+            params={"status": user.get("status") or ""},
+        )
     from backend.tenants.service import get_tenant
     from backend.trial.service import is_expired_trial
     if is_expired_trial(get_tenant(user["tenant_id"])):

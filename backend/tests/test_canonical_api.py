@@ -115,6 +115,12 @@ _STARTUP_PATCHES = [
     mock.patch("backend.db.connection.execute"),
     mock.patch("backend.db.connection.query",          return_value=[]),
     mock.patch("backend.db.connection.query_one",      return_value=None),
+    # The guard reads the account on every request (role and status come from
+    # the row, not the token). With no database, the account is the token.
+    mock.patch("backend.auth.guards._current_account", side_effect=lambda p: {
+        "tenant_id": p["tenant_id"], "role": p["role"], "status": "active",
+        "sessions_invalid_before": None,
+    }),
 ]
 
 
