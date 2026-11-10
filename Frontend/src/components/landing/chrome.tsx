@@ -145,9 +145,8 @@ export function Nav(props: ChromeProps) {
  }, [props.hideSearch, openSearch])
  const docsC = DOCS_CHROME[contentLang(lang)]
 
- // The bar is transparent over the hero and turns to glass once the page
- // moves, so the first screen reads as one composition instead of a strip of
- // chrome on top of it.
+ // The bar is solid (theme.ts .nav-shell); once the page moves it only gains
+ // a bottom rule, so it reads as separate from the content scrolling under it.
  const [scrolled, setScrolled] = useState(false)
  useEffect(() => {
   const onScroll = () => setScrolled(window.scrollY > 8)

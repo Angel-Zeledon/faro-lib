@@ -70,7 +70,7 @@ export const LANDING_CSS = `
  --lp-cta-bg: #0C3A40;
  --lp-cta-fg: #ffffff;
  --lp-cta-hover: #0F4C53;
- --lp-nav: rgba(255,255,255,0.74);
+ --lp-nav: #ffffff;
  --lp-glass: rgba(255,255,255,0.66);
  --lp-shadow: rgba(12,58,64,0.16);
  --lp-strip: #0C3A40;
@@ -100,7 +100,7 @@ export const LANDING_CSS = `
  --lp-cta-bg: #2BA79A;
  --lp-cta-fg: #04201D;
  --lp-cta-hover: #35BAAC;
- --lp-nav: rgba(10,21,23,0.72);
+ --lp-nav: #0A1517;
  --lp-glass: rgba(16,29,32,0.66);
  --lp-shadow: rgba(0,0,0,0.45);
  --lp-strip: #0B2E33;
@@ -145,18 +145,17 @@ section[id], #demo { scroll-margin-top: 88px; }
  padding: 0 48px; height: 64px;
  background: transparent; isolation: isolate;
 }
-/* The glass lives on a layer of its own, always blurred, and only its
-   OPACITY changes when the page starts to move. Transitioning
-   backdrop-filter itself (what this used to do) re-renders the blur on every
-   frame of the fade — measured: the nav was the one element animating a
-   non-composited property during scroll. */
+/* Solid, never see-through (owner, 2026-11-10): the translucent bar let the
+   page's text and screenshots show through it while scrolling and got in the
+   way of reading. The background is the page's own, so over the hero it still
+   reads as one composition; only the bottom rule appears once the page moves.
+   No backdrop-filter: nothing behind the bar is ever visible. */
 .nav-shell::before {
  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
- background: var(--lp-nav); border-bottom: 1px solid var(--lp-border);
- backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px);
- opacity: 0; transition: opacity 240ms ease;
+ background: var(--lp-nav); border-bottom: 1px solid transparent;
+ transition: border-color 240ms ease;
 }
-.nav-shell.is-scrolled::before { opacity: 1; }
+.nav-shell.is-scrolled::before { border-bottom-color: var(--lp-border); }
 .nav-links { display: flex; align-items: center; gap: 4px; }
 .nav-link {
  font-size: 13.5px; color: var(--lp-muted); text-decoration: none; font-weight: 500;
