@@ -368,7 +368,7 @@ export interface MobileEditState {
   case_pack: string; unit_volume_m3: string; unit_weight_kg: string
 }
 
-export function MobileEditSheet({ sku, state, setState, suppliers, onSave, onCancel, saving, notice }: {
+export function MobileEditSheet({ sku, state, setState, suppliers, onSave, onCancel, saving, notice, stockReadOnlyHint }: {
   sku: string | null
   state: MobileEditState | null
   setState: (fn: (s: MobileEditState | null) => MobileEditState | null) => void
@@ -378,6 +378,9 @@ export function MobileEditSheet({ sku, state, setState, suppliers, onSave, onCan
   saving: boolean
   /** Shown above the fields: e.g. "a sync will overwrite these values". */
   notice?: React.ReactNode
+  /** Set when the count shown is a sum over several warehouses: the field is
+   *  read-only and this says where to edit it instead. */
+  stockReadOnlyHint?: string
 }) {
   const { t } = useLanguage()
   const open = !!sku && !!state
@@ -425,8 +428,8 @@ export function MobileEditSheet({ sku, state, setState, suppliers, onSave, onCan
           <div style={group}>
             <h3 style={h}>{t('inventory.m_section_replenishment')}</h3>
             <div style={two}>
-              <MField label={t('inventory.col_current_stock')} hint={t('inventory.edit_stock_hint')}>
-                <input style={mInput} type="number" inputMode="decimal" min={0} name={`m-edit-current-stock-${sku}`} value={state.current_stock} onChange={set('current_stock')} />
+              <MField label={t('inventory.col_current_stock')} hint={stockReadOnlyHint ?? t('inventory.edit_stock_hint')}>
+                <input style={stockReadOnlyHint ? { ...mInput, opacity: 0.7 } : mInput} type="number" inputMode="decimal" min={0} name={`m-edit-current-stock-${sku}`} readOnly={!!stockReadOnlyHint} aria-readonly={!!stockReadOnlyHint} value={state.current_stock} onChange={set('current_stock')} />
               </MField>
               <MField label={t('inventory.col_lead_time_days')} hint={t('inventory.edit_provider_days_hint')}>
                 <input style={mInput} type="number" inputMode="numeric" min={1} max={365} name={`m-edit-lead-time-${sku}`} value={state.lead_time_days} onChange={set('lead_time_days')} />

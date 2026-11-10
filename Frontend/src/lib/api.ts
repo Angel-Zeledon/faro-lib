@@ -1786,6 +1786,27 @@ export const getStockRowCount = () =>
   request<{ total: number }>('GET', '/inventory/stock/page?limit=1', undefined, { silent: true })
     .then(r => Number(r?.total ?? 0))
 
+/**
+ * Every stock row of ONE SKU — one per warehouse it is held in — or null when
+ * that cannot be established. The product editor needs it to know which row it
+ * is writing: the all-warehouses view shows one line per SKU with the network
+ * total, and a save that named no warehouse used to land on a row the SKU did
+ * not have (docs/stability.md §1.decies).
+ *
+ * The page search is a substring match ordered by (sku, warehouse); when it is
+ * cut short the SKU's own rows may sit past the cut, so a truncated answer
+ * that could be missing some of them is "unknown", never "these are all".
+ */
+export const listSkuStockRows = async (sku: string): Promise<InventoryStock[] | null> => {
+  const page = await request<{ items: InventoryStock[]; total: number }>(
+    'GET', `/inventory/stock/page?limit=500&q=${encodeURIComponent(sku)}`, undefined, { silent: true })
+  const items = page?.items ?? []
+  const rows = items.filter(r => r.sku === sku)
+  const truncated = Number(page?.total ?? 0) > items.length
+  if (truncated && (rows.length === 0 || items[items.length - 1]?.sku === sku)) return null
+  return rows
+}
+
 export const upsertInventoryStock = (sku: string, body: Partial<InventoryStock>) =>
   request<InventoryStock>('PUT', `/inventory/stock/${encodeURIComponent(sku)}`, body)
 

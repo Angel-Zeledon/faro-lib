@@ -206,6 +206,9 @@ export default function SkusPage() {
   // session and throw away the SKU the user had selected.
   const tRef = useRef(t)
   tRef.current = t
+  // Read inside the load below without re-running it when the list refreshes.
+  const sessionsRef = useRef(sessions)
+  sessionsRef.current = sessions
   // Bumped by the Refresh button: re-runs the load below for the SAME session.
   const [reloadTick, setReloadTick] = useState(0)
 
@@ -230,7 +233,14 @@ export default function SkusPage() {
       getQuality(sessionId).catch(() => { failedParts.push(t('skus.part_data_quality')); return {} }),
       // Live stock/coverage/signal. Failing soft — the panels fall back to the
       // training recommendation if this is unavailable, so no error is surfaced.
-      getInventoryStatus(sessionId, 0.95, { silent: true }).catch(() => ({ items: [], coverage_unit: undefined })),
+      // A back-test or an archived run never drives planning, and the API
+      // refuses its semaforo (409 planning_session_not_usable): not asked.
+      (() => {
+        const picked = sessionsRef.current.find(s => s.session_id === sessionId)
+        return picked && !drivesPlanning(picked)
+          ? Promise.resolve({ items: [] as InventoryStatusItem[], coverage_unit: undefined as CoverageUnit | undefined })
+          : getInventoryStatus(sessionId, 0.95, { silent: true }).catch(() => ({ items: [], coverage_unit: undefined }))
+      })(),
     ]).then(([res, q, status]) => {
       if (cancelled) return
       const rows = res.metrics?.rows ?? []

@@ -34,6 +34,7 @@ from backend.bi_datasets.spec import Dataset
 from backend.db import session_store
 from backend.db.connection import query, query_one
 from backend.errors import AppError
+from backend.sessions.planning_scope import refuse_non_planning_session
 
 log = logging.getLogger(__name__)
 
@@ -98,6 +99,9 @@ def inventory_status(user: CurrentUser, params: dict, page: int, limit: int):
 
     session = resolve_session(user.tenant_id, params.get("session_id"))
     session_id = session["id"]
+    # The semaforo is planning: never on a back-test or an archived run. The
+    # forecast and accuracy datasets read any completed run on purpose.
+    refuse_non_planning_session(user.tenant_id, session_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
 
     rows = wscope.scoped_status_rows(user, svc.get_inventory_status_by_warehouse(

@@ -24,6 +24,7 @@ from backend.auth.guards import CurrentUser, get_current_user, require_analyst_o
 from backend.errors import AppError
 from backend.inventory import purchase_budget_service as svc
 from backend.schemas.common import ok
+from backend.sessions.planning_scope import refuse_non_planning_session
 
 router = APIRouter(tags=["purchase-budgets"])
 
@@ -149,6 +150,7 @@ def budget_plan(body: PlanBody, user: CurrentUser = Depends(get_current_user)):
     """What a budget funds first among the CURRENT recommendations. Read-only:
     creates no order and changes no recommended quantity. A POST because of the
     body, so it needs no write role."""
+    refuse_non_planning_session(user.tenant_id, body.session_id)
     allowed = wscope.scope_warehouse_ids(user)
     return ok(svc.plan(user, allowed, date.today(), body.budget_id, body.session_id))
 

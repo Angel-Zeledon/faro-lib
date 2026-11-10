@@ -35,6 +35,7 @@ from backend.auth import warehouse_scope as wscope
 from backend.config import settings
 from backend.errors import AppError
 from backend.sessions import planning_service
+from backend.sessions.planning_scope import refuse_non_planning_session
 from backend.inventory import service as svc
 from backend.inventory import status_snapshot
 from backend.inventory import supplier_service as sup_svc
@@ -198,10 +199,17 @@ def _put_target_warehouse(user: CurrentUser, sku: str, requested: Optional[str])
     falling to 'principal' fabricated a second row for a SKU that lives only in
     other warehouses (the editor never names one):
 
-      · no rows yet           → the default warehouse, a brand-new SKU;
-      · one row               → that one, whatever it is called;
-      · several, 'principal'  → 'principal';
-      · several, no principal → 422 naming them; there is no safe guess.
+      · no rows yet → the default warehouse, a brand-new SKU;
+      · one row     → that one, whatever it is called;
+      · several     → 422 naming them; there is no safe guess.
+
+    "Several" refuses even when one of them is 'principal'. A PUT always
+    carries `current_stock`, and a caller that names no warehouse for a SKU
+    held in several is, as often as not, holding the NETWORK total (the
+    all-warehouses view of /inventario shows the sum): a buyer who read 615
+    (575 + 40) and typed 600 left 'principal' at 600 and the network at 640.
+    PATCH keeps its 'principal' rule (§1.nonies) because it can update other
+    fields without touching the count.
     """
     if requested is not None and requested.strip():
         return wh_svc.resolve_canonical_name(user.tenant_id, requested)
@@ -212,8 +220,6 @@ def _put_target_warehouse(user: CurrentUser, sku: str, requested: Optional[str])
         return wh_svc.resolve_canonical_name(user.tenant_id, None)
     if len(warehouses) == 1:
         return warehouses[0]
-    if wh_svc.DEFAULT_WAREHOUSE in warehouses:
-        return wh_svc.DEFAULT_WAREHOUSE
     raise AppError(
         "stock_warehouse_required",
         f"SKU '{sku}' exists in more than one warehouse; name the one to update",
@@ -985,6 +991,7 @@ def setup_gaps(
                 status_code=400,
             )
 
+    refuse_non_planning_session(user.tenant_id, session_id)
     return ok(gaps_svc.get_setup_gaps(
         user.tenant_id, session_id,
         horizon_days=horizon_days, limit=limit, target_pct=target_pct,
@@ -1059,6 +1066,8 @@ def inventory_status(
                     status_code=400,
                 )
             stock_only = True
+    if not stock_only:
+        refuse_non_planning_session(user.tenant_id, session_id)
 
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     # A specific run is read at its OWN grain (the active one already matches
@@ -1382,6 +1391,7 @@ def dashboard_summary(
     Lightweight endpoint for the dashboard widget.
     Returns only the summary counts without the full item list.
     """
+    refuse_non_planning_session(user.tenant_id, session_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     if wscope.is_scoped(user):
         items = wscope.scoped_status_rows(user, svc.get_inventory_status_by_warehouse(
@@ -1484,6 +1494,7 @@ def simulate_event(body: SimulateEventRequest, user: CurrentUser = Depends(get_c
     What-if simulator — project a promo/season's impact per SKU: extra demand,
     stock survival, quantity to order and the latest order date. Read-only.
     """
+    refuse_non_planning_session(user.tenant_id, body.session_id)
     if body.event_id:
         ev = svc.get_event(user.tenant_id, body.event_id)
         if not ev:
@@ -1719,6 +1730,7 @@ def download_pdf_report(
 ):
     """Generates and streams a one-page executive PDF inventory summary."""
     wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
+    refuse_non_planning_session(user.tenant_id, session_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     try:
         pdf_bytes = svc.generate_inventory_pdf(user.tenant_id, session_id, service_level, period)
@@ -1826,6 +1838,7 @@ def log_po(
     )
 
     idempotency_key = validate_idempotency_key(idempotency_key)
+    refuse_non_planning_session(user.tenant_id, session_id)
     # Where the order arrives: the caller's own warehouse, never a default that
     # lands outside their scope (`scoped_destination` names one or refuses).
     po_destination = wscope.scoped_destination(
@@ -2626,6 +2639,7 @@ def evaluate_price_breaks(
     which is what the daily briefing surface needs.
     """
     wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
+    refuse_non_planning_session(user.tenant_id, session_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     status_items = svc.get_inventory_status(user.tenant_id, session_id, period=period)
 
@@ -2700,6 +2714,7 @@ def cash_calendar_fit(
     business can pay for it in the window it lands in.
     """
     wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
+    refuse_non_planning_session(user.tenant_id, session_id)
     budget = body.budget if body else None
     # None on the cart path: nothing was solved, so there is no plan to qualify.
     plan_status: Optional[str] = None
@@ -3456,6 +3471,7 @@ def send_alert_now(
     # Same grain the 8:00 loop uses, so the test send previews the real thing
     # rather than a differently-computed one.
     wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
+    refuse_non_planning_session(user.tenant_id, session_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     items = svc.get_inventory_status(user.tenant_id, session_id, period=period)
     critical = [i for i in items if i["signal"] == "PEDIR_YA"]
@@ -3542,6 +3558,7 @@ def morning_briefing(
                 "No completed session for this tenant yet",
                 status_code=400,
             )
+    refuse_non_planning_session(user.tenant_id, session_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     data = svc.get_morning_briefing(user.tenant_id, session_id, service_level, period)
     return ok(data)
@@ -3647,6 +3664,7 @@ def production_requirements(
     returns required quantities of each component and raw material,
     flagging shortages and purchase requirements.
     """
+    refuse_non_planning_session(user.tenant_id, session_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     result = bom_svc.explode_requirements(user.tenant_id, session_id, horizon_days, period)
     return ok(result)
@@ -3752,6 +3770,7 @@ def forecast_money(
                 status_code=400,
             )
 
+    refuse_non_planning_session(user.tenant_id, session_id)
     result = forecast_money_svc.get_forecast_money(user.tenant_id, session_id)
     return ok(result)
 
@@ -3787,6 +3806,7 @@ def export_po(
     rows of that warehouse, from the same per-warehouse computation the tab
     renders.
     """
+    refuse_non_planning_session(user.tenant_id, session_id)
     include_signals = {s.strip().upper() for s in signals.split(",")}
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     if warehouse:
@@ -3897,6 +3917,7 @@ def constrained_purchase_plan(
     and what it cost."""
     from backend.inventory import purchase_plan_service as plan_svc
     wscope.require_company_wide(user)  # company totals and company budgets
+    refuse_non_planning_session(user.tenant_id, session_id)
     try:
         return ok(plan_svc.plan(user, session_id=session_id, window_days=window_days))
     except opt_svc.OptimizerBusy:
@@ -3935,6 +3956,7 @@ def optimize_inventory(
                 "No completed session for this tenant yet",
                 status_code=400,
             )
+    refuse_non_planning_session(user.tenant_id, session_id)
     if horizon_days is None:
         horizon_days = int(plan.get("horizon", 14)) * svc._days_per_period(period)
         horizon_days = max(1, min(horizon_days, 360))

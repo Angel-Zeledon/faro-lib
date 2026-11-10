@@ -475,6 +475,7 @@ Verified to fail against the previous code: 4 of the 10 red.
   fixed for exactly this, §1.nonies; the PUT was not). The stock-only list also
   cannot pick a warehouse (the selector needs a session), so the bulk editor is
   read-only for a multi-warehouse tenant with no forecast.
+  Fixed 2026-11-10 (dd705201, fix/s2-stockput): the PUT writes the SKU's only row and refuses (422) when it is in several; the editor names the warehouse it edits and keeps a multi-warehouse sum read-only.
 - **Docker's 64 MB `/dev/shm` breaks large PostgreSQL parallel queries.** The
   bundled `db` service in `deploy/docker-compose.prod.yml` now sets
   `shm_size: 256mb` (fixed 90d523f); any other PostgreSQL container that serves

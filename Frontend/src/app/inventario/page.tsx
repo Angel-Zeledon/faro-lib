@@ -10,6 +10,7 @@ import RowActions from '@/components/inventory/RowActions'
 import { useRouter } from 'next/navigation'
 import {
  getInventoryStatusPage, getActionableStatusItems, upsertInventoryStock, deleteInventoryStock,
+ patchInventoryStock, listSkuStockRows,
  importInventoryCSV, exportInventoryPO, downloadInventoryPDF,
  listInventoryEvents, createInventoryEvent, updateInventoryEvent, deleteInventoryEvent,
  listSuppliers, getDeadCapital, simulateEvent, logPOGeneration, downloadInventoryTemplate,
@@ -21,7 +22,7 @@ import {
  ApiError,
 } from '@/lib/api'
 import type {
- InventoryStatusItem, InventorySignal, AbcClass,
+ InventoryStatusItem, InventoryStock, InventorySignal, AbcClass,
  InventoryCalcExplanation, InventoryEvent, Supplier, DeadCapitalResponse, ExcludedSku,
  EventSimulationResult, POLineDecision, ShrinkageReason, CalendarCatalogEntry, CoverageUnit,
  EventMultiplier,
@@ -2733,8 +2734,33 @@ export default function InventoryPage() {
  return d >= 0 && d <= 30 && dayOf(e.end_date) >= new Date()
  }), [events])
 
- function startEdit(item: InventoryStatusItem) { setEditId(item.sku); setEditState(rowToEdit(item)) }
- function cancelEdit() { setEditId(null); setEditState(null) }
+ // The stock rows of the SKU being edited, one per warehouse it is held in.
+ // 'loading' while asked; null when it could not be established (the save then
+ // names no warehouse and the API resolves it, refusing when it is ambiguous).
+ // A save that named no warehouse used to land on a row the SKU did not have:
+ // ART-002, held only in Norte, saved 17 into a NEW 'principal' row and left
+ // Norte at 16 (docs/stability.md §1.decies).
+ const [editRows, setEditRows] = useState<{ warehouse: string; current_stock: number | null }[] | 'loading' | null>(null)
+ const editRowsFor = useRef<string | null>(null)
+ const editMultiRow = Array.isArray(editRows) && editRows.length > 1
+ function startEdit(item: InventoryStatusItem) {
+  setEditId(item.sku); setEditState(rowToEdit(item))
+  editRowsFor.current = item.sku
+  // Stock-only rows already say where their units sit.
+  const known = item.warehouses?.filter(w => w.warehouse)
+  if (known && known.length > 0 && known.length === item.warehouses?.length) {
+   setEditRows(known.map(w => ({ warehouse: w.warehouse as string, current_stock: w.current_stock })))
+   return
+  }
+  setEditRows('loading')
+  listSkuStockRows(item.sku)
+   .then(rows => {
+    if (editRowsFor.current !== item.sku) return
+    setEditRows(rows ? rows.filter(r => r.warehouse).map(r => ({ warehouse: r.warehouse as string, current_stock: r.current_stock })) : null)
+   })
+   .catch(() => { if (editRowsFor.current === item.sku) setEditRows(null) })
+ }
+ function cancelEdit() { setEditId(null); setEditState(null); setEditRows(null); editRowsFor.current = null }
 
  async function commitEdit(sku: string) {
  // Guard with a ref, not just the `saving` state: a fast double-click fires
@@ -2753,8 +2779,42 @@ export default function InventoryPage() {
  const before = shown ? rowToEdit(shown) : null
  const leadChanged = !before || editState.lead_time_days !== before.lead_time_days
  const moqChanged = !before || editState.moq !== before.moq
- await upsertInventoryStock(sku, { display_name: editState.display_name || undefined, current_stock: parseFloat(editState.current_stock) || 0, lead_time_days: leadChanged ? leadTimeOrUnset(editState.lead_time_days) : undefined, unit_cost: editState.unit_cost ? parseFloat(editState.unit_cost) : undefined, moq: moqChanged ? (parseFloat(editState.moq) || DEFAULT_MOQ) : undefined, supplier: editState.supplier || undefined, service_level: parseFloat(editState.service_level) || DEFAULT_SERVICE_LEVEL, sale_price: editState.sale_price ? parseFloat(editState.sale_price) : undefined, category: editState.category || undefined, family: editState.family || undefined, brand: editState.brand || undefined, unit_of_measure: editState.unit_of_measure || undefined, barcode: editState.barcode || undefined, case_pack: sizeIfChanged(editState.case_pack, before?.case_pack), unit_volume_m3: sizeIfChanged(editState.unit_volume_m3, before?.unit_volume_m3), unit_weight_kg: sizeIfChanged(editState.unit_weight_kg, before?.unit_weight_kg) })
- setEditId(null); setEditState(null); await load(sessionId)
+ const rows = Array.isArray(editRows) ? editRows : null
+ if (rows && rows.length > 1) {
+  // Held in several warehouses: the count on this line is their SUM, so it is
+  // read-only here and never sent, there is no row it belongs to. What the
+  // buyer did change describes the product, and is written to each of its
+  // rows by name; a field left as shown is not sent, so one warehouse's own
+  // value is never flattened by the figure this view happened to display.
+  const changed = (k: keyof EditState) => !before || editState[k] !== before[k]
+  const patch: Partial<InventoryStock> = {}
+  if (changed('display_name') && editState.display_name) patch.display_name = editState.display_name
+  if (leadChanged) patch.lead_time_days = leadTimeOrUnset(editState.lead_time_days)
+  if (changed('unit_cost') && editState.unit_cost) patch.unit_cost = parseFloat(editState.unit_cost)
+  if (moqChanged) patch.moq = parseFloat(editState.moq) || DEFAULT_MOQ
+  if (changed('supplier') && editState.supplier) patch.supplier = editState.supplier
+  if (changed('service_level')) patch.service_level = parseFloat(editState.service_level) || DEFAULT_SERVICE_LEVEL
+  if (changed('sale_price') && editState.sale_price) patch.sale_price = parseFloat(editState.sale_price)
+  if (changed('category') && editState.category) patch.category = editState.category
+  if (changed('family') && editState.family) patch.family = editState.family
+  if (changed('brand') && editState.brand) patch.brand = editState.brand
+  if (changed('unit_of_measure') && editState.unit_of_measure) patch.unit_of_measure = editState.unit_of_measure
+  if (changed('barcode') && editState.barcode) patch.barcode = editState.barcode
+  const casePack = sizeIfChanged(editState.case_pack, before?.case_pack)
+  const volume = sizeIfChanged(editState.unit_volume_m3, before?.unit_volume_m3)
+  const weight = sizeIfChanged(editState.unit_weight_kg, before?.unit_weight_kg)
+  if (casePack !== undefined) patch.case_pack = casePack
+  if (volume !== undefined) patch.unit_volume_m3 = volume
+  if (weight !== undefined) patch.unit_weight_kg = weight
+  for (const [k, v] of Object.entries(patch)) if (v === undefined) delete patch[k as keyof InventoryStock]
+  if (Object.keys(patch).length > 0) {
+   for (const row of rows) await patchInventoryStock(sku, { ...patch, warehouse: row.warehouse })
+  }
+  cancelEdit(); await load(sessionId)
+  return
+ }
+ await upsertInventoryStock(sku, { warehouse: rows?.length === 1 ? rows[0].warehouse : undefined, display_name: editState.display_name || undefined, current_stock: parseFloat(editState.current_stock) || 0, lead_time_days: leadChanged ? leadTimeOrUnset(editState.lead_time_days) : undefined, unit_cost: editState.unit_cost ? parseFloat(editState.unit_cost) : undefined, moq: moqChanged ? (parseFloat(editState.moq) || DEFAULT_MOQ) : undefined, supplier: editState.supplier || undefined, service_level: parseFloat(editState.service_level) || DEFAULT_SERVICE_LEVEL, sale_price: editState.sale_price ? parseFloat(editState.sale_price) : undefined, category: editState.category || undefined, family: editState.family || undefined, brand: editState.brand || undefined, unit_of_measure: editState.unit_of_measure || undefined, barcode: editState.barcode || undefined, case_pack: sizeIfChanged(editState.case_pack, before?.case_pack), unit_volume_m3: sizeIfChanged(editState.unit_volume_m3, before?.unit_volume_m3), unit_weight_kg: sizeIfChanged(editState.unit_weight_kg, before?.unit_weight_kg) })
+ cancelEdit(); await load(sessionId)
  } catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_saving')) }
  finally { savingRef.current = false; setSaving(false) }
  }
@@ -4729,8 +4789,8 @@ export default function InventoryPage() {
  </div>
  </td>
  <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
- <input style={{ ...inputS, width: 80 }} name={`edit-current-stock-${item.sku}`} aria-label={t('inventory.col_current_stock')} type="number" min={0} value={editState.current_stock} onChange={e => setEditState(s => s ? { ...s, current_stock: e.target.value } : s)} />
- <div style={{ fontSize: 10, color: C.dim, marginTop: 2 }}>{t('inventory.edit_stock_hint')}</div>
+ <input style={{ ...inputS, width: 80, ...(editMultiRow ? { opacity: 0.7, cursor: 'not-allowed' } : {}) }} name={`edit-current-stock-${item.sku}`} aria-label={t('inventory.col_current_stock')} type="number" min={0} readOnly={editMultiRow} aria-readonly={editMultiRow} value={editState.current_stock} onChange={e => setEditState(s => s ? { ...s, current_stock: e.target.value } : s)} />
+ <div style={{ fontSize: 10, color: C.dim, marginTop: 2 }}>{editMultiRow && Array.isArray(editRows) ? t('inventory.edit_stock_network_readonly', { n: editRows.length }) : t('inventory.edit_stock_hint')}</div>
  </td>
  <td colSpan={2} style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}`, color: C.dim, fontSize: 11 }}>{t('inventory.edit_recalculated_on_save')}</td>
  <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
@@ -4789,7 +4849,7 @@ export default function InventoryPage() {
  </td>
  <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
  <div style={{ display: 'flex', gap: 4 }}>
- <button onClick={() => commitEdit(item.sku)} disabled={saving} style={{ all: 'unset', cursor: saving ? 'default' : 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: '5px 12px', borderRadius: 6, fontSize: 11, fontWeight: 600, background: C.indigo, color: '#fff', opacity: saving ? 0.6 : 1 }}>
+ <button onClick={() => commitEdit(item.sku)} disabled={saving || editRows === 'loading'} style={{ all: 'unset', cursor: saving || editRows === 'loading' ? 'default' : 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: '5px 12px', borderRadius: 6, fontSize: 11, fontWeight: 600, background: C.indigo, color: '#fff', opacity: saving || editRows === 'loading' ? 0.6 : 1 }}>
  {saving ? <Spinner size={10} /> : <Save size={10} />} {t('inventory.btn_save')}
  </button>
  <button onClick={cancelEdit} aria-label={t('common.cancel')} title={t('common.cancel')} style={{ all: 'unset', cursor: 'pointer', padding: '5px 8px', borderRadius: 6, border: `1px solid ${C.border}`, color: C.dim, fontSize: 11 }}><X size={11} aria-hidden="true" /></button>
@@ -5029,8 +5089,9 @@ export default function InventoryPage() {
    suppliers={suppliers}
    onSave={() => editId && commitEdit(editId)}
    onCancel={cancelEdit}
-   saving={saving}
+   saving={saving || editRows === 'loading'}
    notice={editNotice}
+   stockReadOnlyHint={editMultiRow && Array.isArray(editRows) ? t('inventory.edit_stock_network_readonly', { n: editRows.length }) : undefined}
   />
  )}
 

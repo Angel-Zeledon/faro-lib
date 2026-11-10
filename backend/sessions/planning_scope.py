@@ -81,3 +81,30 @@ def refuse_excluded_session(tenant_id: str, session_id: str, *, code: str,
     else:
         return
     raise AppError(code, message, status_code=409, params={"reason": reason})
+
+
+# The one code every planning endpoint answers with when it is handed a
+# session that must not drive planning (the semaforo, purchase orders, the
+# briefing, the optimizer, the exports).
+PLANNING_SESSION_NOT_USABLE = "planning_session_not_usable"
+
+
+def refuse_non_planning_session(tenant_id: str, session_id: Optional[str]) -> None:
+    """Refuse (409 `planning_session_not_usable`) a session id passed EXPLICITLY
+    to a planning endpoint when it is archived or a back-test.
+
+    The resolvers never pick one, and the screens filter them out of every
+    picker, but an endpoint that takes `session_id` used to plan on whatever it
+    was given: a deep link, an API key or the assistant could order against a
+    forecast trained on truncated history, or against a run retired from the
+    library. None / empty is a no-op (the caller resolves the active session,
+    which is always eligible). The what-if replay reads back-test forecasts on
+    purpose and calls the service layer directly, so it is untouched."""
+    # Only a real id: a router function called directly (the assistant, MCP)
+    # may hand over an unfilled FastAPI `Query(...)` default instead of None.
+    if not isinstance(session_id, str) or not session_id:
+        return
+    refuse_excluded_session(
+        tenant_id, session_id, code=PLANNING_SESSION_NOT_USABLE,
+        message="Planning runs on an active forecast, not on a back-test "
+                "or an archived session.")
