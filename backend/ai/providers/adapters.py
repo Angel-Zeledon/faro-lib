@@ -73,9 +73,23 @@ def openai_headers(spec: ProviderSpec, *, api_key: str, base_url: str,
     return h
 
 
+def is_openai_reasoning_model(model: Optional[str]) -> bool:
+    """OpenAI's reasoning families (o1/o3/o4…, gpt-5 and its mini/nano) think
+    before answering. They refuse a non-default `temperature`, and the hidden
+    reasoning is paid out of `max_completion_tokens` — a small cap can be spent
+    entirely on thinking and come back with an EMPTY answer. The `-chat`
+    variants of gpt-5 are not reasoning models."""
+    name = (model or "").strip().lower().rsplit("/", 1)[-1]
+    if not name:
+        return False
+    if name.startswith("gpt-5"):
+        return "chat" not in name
+    return len(name) > 1 and name[0] == "o" and name[1].isdigit()
+
+
 def openai_body(spec: ProviderSpec, *, model: str, system: Optional[str], messages: list,
                 max_tokens: int, tools: Optional[list], tool_choice: Optional[str],
-                temperature: Optional[float]) -> dict:
+                temperature: Optional[float], reasoning_effort: Optional[str] = None) -> dict:
     payload_messages: list = []
     if system:
         payload_messages.append({"role": "system", "content": system})
@@ -87,7 +101,17 @@ def openai_body(spec: ProviderSpec, *, model: str, system: Optional[str], messag
         body["max_completion_tokens"] = max_tokens
     else:
         body["max_tokens"] = max_tokens
-    if temperature is not None:
+    reasoning = spec.key == "openai" and is_openai_reasoning_model(model)
+    if reasoning:
+        # A configured temperature would be a 400 here ("Unsupported value");
+        # these models only run at their default, so it is not sent.
+        if reasoning_effort:
+            effort = reasoning_effort
+            # "minimal" exists on gpt-5; the o-series' lowest is "low".
+            if effort == "minimal" and not model.strip().lower().rsplit("/", 1)[-1].startswith("gpt-5"):
+                effort = "low"
+            body["reasoning_effort"] = effort
+    elif temperature is not None:
         body["temperature"] = temperature
     if tools:
         body["tools"] = tools

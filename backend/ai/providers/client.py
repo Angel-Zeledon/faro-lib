@@ -161,9 +161,12 @@ class _TenantMessages:
     def create(self, model: Optional[str] = None, max_tokens: int = 1024,
                system: Optional[str] = None, messages: Optional[list] = None,
                tools: Optional[list] = None, tool_choice: Optional[str] = None,
+               reasoning_effort: Optional[str] = None,
                **_ignored):
         """`model` is accepted and ignored, like the instance client: the
-        company's configured model is what runs."""
+        company's configured model is what runs. `reasoning_effort` only
+        reaches OpenAI reasoning models (adapters.is_openai_reasoning_model);
+        a caller that needs a fast, short answer asks for "minimal"."""
         cfg = self._cfg
         s = _settings()
         spec = catalog.get(cfg.provider)
@@ -200,7 +203,8 @@ class _TenantMessages:
             body = adapters.openai_body(spec, model=cfg.model, system=system,
                                         messages=messages or [], max_tokens=min(max_tokens, cap),
                                         tools=tools, tool_choice=tool_choice,
-                                        temperature=cfg.temperature)
+                                        temperature=cfg.temperature,
+                                        reasoning_effort=reasoning_effort)
 
         sem = _semaphore(cfg.tenant_id, s["concurrency"])
         if not sem.acquire(timeout=min(10.0, budget)):
@@ -279,9 +283,13 @@ def test_connection(cfg: store.ProviderConfig, *, budget_s: float = 20.0) -> dic
             body = adapters.anthropic_body(model=cfg.model, system=None, messages=prompt,
                                            max_tokens=16, tools=None, tool_choice=None)
         else:
+            # A reasoning model spends tokens thinking before it says "OK":
+            # 16 tokens came back empty and failed a key that works. Minimal
+            # effort and a little headroom.
             body = adapters.openai_body(spec, model=cfg.model, system=None, messages=prompt,
-                                        max_tokens=16, tools=None, tool_choice=None,
-                                        temperature=cfg.temperature)
+                                        max_tokens=16 if not adapters.is_openai_reasoning_model(cfg.model) else 256,
+                                        tools=None, tool_choice=None,
+                                        temperature=cfg.temperature, reasoning_effort="minimal")
         res, _ = call_with_retries(cfg, method="POST", path=adapters.chat_path(spec), body=body,
                                    budget_s=budget_s, s={**s, "retries": 0})
         try:

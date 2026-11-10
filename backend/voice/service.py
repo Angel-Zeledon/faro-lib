@@ -25,8 +25,10 @@ log = logging.getLogger(__name__)
 # to fit well under the Next proxy's ~30 s ceiling (api/v1/chats.py).
 LLM_TIMEOUT_S = 15.0
 # A plan of six steps with a short sentence is ~150 tokens of JSON; the cap only
-# keeps a rambling model from running up the bill and the wait.
-MAX_OUTPUT_TOKENS = 250
+# keeps a rambling model from running up the bill and the wait. Higher than the
+# JSON needs because an OpenAI reasoning model (gpt-5-nano/mini) pays its
+# thinking out of the same cap — only tokens actually generated are billed.
+MAX_OUTPUT_TOKENS = 600
 
 # The chat's ceiling, per organization: 20 model calls a minute. Most voice
 # commands never get here (the browser resolves them with no model).
@@ -68,6 +70,9 @@ def _call_model(tenant_id: str, req: VoiceResolveRequest):
             messages=[{"role": "user", "content": voice_prompt.user_message(req)}],
             temperature=0,
             response_format={"type": "json_object"},
+            # Fast and short: a voice command is a lookup, not an analysis.
+            # Only OpenAI reasoning models read it (providers/adapters.py).
+            reasoning_effort="minimal",
         )
     except LLMNotConfigured:
         log.warning("[voice] no AI key configured (tenant=%s)", tenant_id)

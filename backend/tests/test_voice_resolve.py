@@ -296,6 +296,14 @@ class TestRequestValidation:
 # ── What the model is sent ────────────────────────────────────────────────────
 
 class TestPrompt:
+    def test_it_asks_for_minimal_reasoning_and_room_for_it(self, client, auth_headers, fake_llm):
+        # An OpenAI reasoning model (gpt-5-nano) pays its thinking out of the
+        # output cap: without "minimal" a 250-token cap came back empty.
+        calls = fake_llm(_answer([{"op": "back"}]))
+        assert _resolve(client, auth_headers).status_code == 200
+        assert calls[0]["reasoning_effort"] == "minimal"
+        assert calls[0]["max_tokens"] >= 500
+
     def test_the_screen_goes_as_compact_lines_not_json(self, client, auth_headers, fake_llm):
         calls = fake_llm(_answer([{"op": "back"}]))
         assert _resolve(client, auth_headers).status_code == 200
@@ -323,7 +331,7 @@ class TestPrompt:
         assert "Aceite" not in sent["system"] and "JSON" in sent["system"]
         assert sent["temperature"] == 0
         assert sent["response_format"] == {"type": "json_object"}
-        assert sent["max_tokens"] <= 250
+        assert sent["max_tokens"] <= 600  # bounded; room for an OpenAI reasoning model's thinking
 
     def test_a_name_cannot_forge_a_field_or_a_line(self, client, auth_headers, fake_llm):
         calls = fake_llm(_answer([{"op": "back"}]))
