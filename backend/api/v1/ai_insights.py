@@ -103,7 +103,8 @@ def inventory_insight(
         result = generate_inventory_insight(items, body.profile,
                                            currency_of(user.tenant_id),
                                            language=body.language,
-                                           tenant_id=user.tenant_id)
+                                           tenant_id=user.tenant_id,
+                                           period=period)
         return ok(result)
     except Exception as e:
         log.error("Inventory insight error: %s", e)
