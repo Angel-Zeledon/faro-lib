@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory.value_completeness import completeness
 from backend.inventory.warehouse_service import DEFAULT_WAREHOUSE as _DEFAULT_WAREHOUSE
 
 log = logging.getLogger(__name__)
@@ -46,13 +47,12 @@ _LINES_WITHOUT_COST_SQL = """(SELECT COUNT(*) FROM inventory_po_items poi
 
 def _with_value_completeness(row: dict) -> dict:
     """Add `total_value_complete` to one purchase-order row that carries
-    `lines_without_cost` and `fx_unconverted_lines`. True only when no ordered
-    line was left out of `total_value`."""
-    without_cost = int(row.get("lines_without_cost") or 0)
-    row["lines_without_cost"] = without_cost
-    row["total_value_complete"] = (
-        without_cost == 0 and int(row.get("fx_unconverted_lines") or 0) == 0
-    )
+    `lines_without_cost` and `fx_unconverted_lines`. The rule is
+    value_completeness.is_value_complete, the one every total uses."""
+    c = completeness(lines_without_cost=row.get("lines_without_cost"),
+                     lines_unconverted=row.get("fx_unconverted_lines"))
+    row["lines_without_cost"] = c["lines_without_cost"]
+    row["total_value_complete"] = c["complete"]
     return row
 
 # How long a keyless re-export of the very same list is treated as the same
@@ -604,10 +604,10 @@ def get_roi_summary(tenant_id: str) -> dict:
         (tenant_id,),
     ) or {}
     n_lines = int(coverage.get("n_lines") or 0)
-    lines_without_cost = n_lines - int(coverage.get("n_lines_costed") or 0)
-    fx_unconverted = int(agg.get("fx_unconverted_lines") or 0) if agg else 0
-    ordered_value_complete = bool(
-        n_lines > 0 and lines_without_cost == 0 and fx_unconverted == 0
+    value_cov = completeness(
+        lines_without_cost=n_lines - int(coverage.get("n_lines_costed") or 0),
+        lines_unconverted=(agg.get("fx_unconverted_lines") if agg else 0),
+        ordered_lines=n_lines,
     )
 
     now = datetime.now(tz=timezone.utc)
@@ -666,9 +666,9 @@ def get_roi_summary(tenant_id: str) -> dict:
         # cost, or a foreign currency with no rate): the figure is then a floor
         # and the screen prints "≥". Same rule as the monthly recap's
         # `managed_purchase_value_complete`.
-        "ordered_value_complete":   ordered_value_complete,
-        "ordered_lines_without_cost": lines_without_cost,
-        "ordered_lines_unconverted":  fx_unconverted,
+        "ordered_value_complete":   value_cov["complete"],
+        "ordered_lines_without_cost": value_cov["lines_without_cost"],
+        "ordered_lines_unconverted":  value_cov["lines_unconverted"],
         "total_suggested":          total_suggested,
         "total_approved":           total_approved,
         "total_rejected":           total_rejected,
@@ -904,19 +904,21 @@ def get_monthly_summary(tenant_id: str, months: int = 6) -> list[dict]:
         capital_freed, capital_status = _capital_freed_during(key, snap_by_month)
 
         lines = uncosted_by_month.get(key)
-        n_lines = int(lines["n_lines"]) if lines else 0
-        without_cost = int(lines["lines_without_cost"]) if lines else 0
-        unconverted = int(po["fx_unconverted_lines"] or 0) if po else 0
+        value_cov = completeness(
+            lines_without_cost=lines["lines_without_cost"] if lines else 0,
+            lines_unconverted=po["fx_unconverted_lines"] if po else 0,
+            ordered_lines=int(lines["n_lines"]) if lines else 0,
+        )
 
         result.append({
             "month":            key,
             "pos_count":        pos_count,
             "urgent_lines_ordered": skus_order_now,
             "total_value":      round(total_value, 2) if total_value is not None else None,
-            # False when the month's value is a floor (see get_roi_summary).
-            "total_value_complete": bool(
-                n_lines > 0 and without_cost == 0 and unconverted == 0),
-            "lines_without_cost": without_cost,
+            # False when the month's value is a floor (see value_completeness).
+            "total_value_complete": value_cov["complete"],
+            "lines_without_cost": value_cov["lines_without_cost"],
+            "lines_unconverted":  value_cov["lines_unconverted"],
             "adoption_rate":    adoption_rate,
             "capital_freed":    capital_freed,
             "capital_freed_status": capital_status,
@@ -955,9 +957,13 @@ def get_monthly_summary(tenant_id: str, months: int = 6) -> list[dict]:
 #                           without cost data is told the figure is unavailable
 #                           instead of being shown a fake zero.
 #   managed_purchase_value_complete
-#                           False when only SOME ordered lines carried a cost,
-#                           which makes the figure above a floor. Without it a
-#                           partial sum was indistinguishable from a total.
+#                           False when some ordered line is left out of the
+#                           figure above — no unit cost, or a foreign currency
+#                           with no rate — which makes it a floor. Without it a
+#                           partial sum was indistinguishable from a total. The
+#                           rule is value_completeness.is_value_complete.
+#   managed_purchase_lines_without_cost / _unconverted
+#                           How many ordered lines of each kind are left out.
 #   capital_freed           See _capital_freed_during: difference of two
 #                           measured overstock snapshots. NOT attributable to
 #                           StockAI — overstock also falls on sales, shrinkage,
@@ -997,7 +1003,8 @@ def get_month_report(tenant_id: str, year: int, month: int) -> dict:
                   COALESCE(SUM(suggested_count), 0)::int  AS recommendations_shown,
                   COALESCE(SUM(approved_count), 0)::int   AS recommendations_followed,
                   COALESCE(SUM(skus_order_now), 0)::int    AS urgent_lines_ordered,
-                  SUM(total_value)                        AS managed_purchase_value
+                  SUM(total_value)                        AS managed_purchase_value,
+                  COALESCE(SUM(fx_unconverted_lines), 0)::int AS fx_unconverted_lines
            FROM inventory_po_log
            WHERE tenant_id = %s AND """ + _STANDING + """
              AND generated_at >= %s AND generated_at < %s""",
@@ -1028,9 +1035,18 @@ def get_month_report(tenant_id: str, year: int, month: int) -> dict:
              AND pol.generated_at >= %s AND pol.generated_at < %s""",
         (tenant_id, start, end),
     ) or {}
+    #
+    # A costed foreign line with no exchange rate is left out of the sum too, so
+    # it makes the figure a floor exactly like a missing cost. This recap used
+    # to count only the costs, and mailed such a month as a complete total while
+    # /impacto showed the same month as "≥" (stability O4). One rule now:
+    # value_completeness.
     n_lines = int(coverage.get("n_lines") or 0)
-    n_costed = int(coverage.get("n_lines_costed") or 0)
-    managed_value_complete = bool(n_lines > 0 and n_costed == n_lines)
+    value_cov = completeness(
+        lines_without_cost=n_lines - int(coverage.get("n_lines_costed") or 0),
+        lines_unconverted=agg.get("fx_unconverted_lines"),
+        ordered_lines=n_lines,
+    )
 
     # Overstock snapshots opening this month and the next one. These stay on
     # the UTC calendar on purpose: a snapshot is a measurement the worker takes
@@ -1063,6 +1079,8 @@ def get_month_report(tenant_id: str, year: int, month: int) -> dict:
             "urgent_lines_ordered": None,
             "managed_purchase_value": None,
             "managed_purchase_value_complete": False,
+            "managed_purchase_lines_without_cost": 0,
+            "managed_purchase_lines_unconverted": 0,
             "capital_freed": capital_freed,
             "capital_freed_status": capital_status,
         }
@@ -1082,7 +1100,11 @@ def get_month_report(tenant_id: str, year: int, month: int) -> dict:
         "managed_purchase_value": (
             round(float(raw_value), 2) if raw_value is not None else None
         ),
-        "managed_purchase_value_complete": managed_value_complete,
+        "managed_purchase_value_complete": value_cov["complete"],
+        # The two kinds of ordered line the value above leaves out; the recap
+        # names both when the value is a floor.
+        "managed_purchase_lines_without_cost": value_cov["lines_without_cost"],
+        "managed_purchase_lines_unconverted": value_cov["lines_unconverted"],
         "capital_freed": capital_freed,
         "capital_freed_status": capital_status,
     }

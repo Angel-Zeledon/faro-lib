@@ -63,11 +63,23 @@ def _purchasing(section: dict, cur: dict) -> str:
     if section["generated_then_cancelled"]:
         rows.append(_kv(render_es("report_orders_cancelled"), str(section["generated_then_cancelled"])))
     value = section.get("generated_value")
+    # What the sum leaves out. Line counts first (a snapshot stored before they
+    # existed has none, and falls back to the count of valueless orders).
+    missing = []
+    if section.get("lines_without_cost"):
+        missing.append(render_es("report_value_missing_without_cost",
+                                 n=section["lines_without_cost"]))
+    if section.get("lines_unconverted"):
+        missing.append(render_es("report_value_missing_unconverted",
+                                 n=section["lines_unconverted"]))
+    if not missing and section.get("orders_without_value"):
+        missing.append(render_es("report_value_missing_orders",
+                                 n=section["orders_without_value"]))
     if value is None:
         shown = render_es("report_value_unknown") if section["generated"] else "-"
-    elif section["orders_without_value"]:
+    elif missing:
         shown = render_es("report_value_partial", value=money(value, currency=cur),
-                          n=section["orders_without_value"])
+                          missing="; ".join(missing))
     else:
         shown = money(value, currency=cur)
     rows.append(_kv(render_es("report_orders_value"), shown))
@@ -94,6 +106,8 @@ def _budgets(section: dict, cur: dict) -> str:
             notes.append(render_es("report_budget_pace_on_track"))
         if b["unknown_cost_lines"]:
             notes.append(render_es("report_budget_unknown_cost", n=b["unknown_cost_lines"]))
+        if b.get("unconverted_lines"):
+            notes.append(render_es("report_budget_unconverted", n=b["unconverted_lines"]))
         if b["limited_by_parent"]:
             notes.append(render_es("report_budget_limited_parent"))
         sub = f'<br><span style="color:{_DIM};font-size:12px;">{_e(" ".join(notes))}</span>' if notes else ""

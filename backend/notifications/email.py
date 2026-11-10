@@ -24,6 +24,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 from backend.formatting import DEFAULT_CURRENCY
+from backend.inventory.value_completeness import floor_prefix
 from backend.notifications.locale import render, render_es, render_month
 from backend.service_config.resolver import effective
 
@@ -1156,14 +1157,31 @@ def send_monthly_roi_email(to: str, report: dict, roi_url: str,
 
     managed = report.get("managed_purchase_value")
     if managed is not None:
-        # When some ordered lines carry no cost the figure covers only the
-        # costed ones. /impacto prints it as "≥ ₡X" (stability 2.6); this tile
-        # printed the partial sum as the month's total (math audit 2026-10-01).
-        partial = report.get("managed_purchase_value_complete") is False
+        # When some ordered lines are left out of the sum — no unit cost, or a
+        # foreign currency with no rate — the figure is a floor. /impacto prints
+        # it as "≥ X" (stability 2.6, O4); this tile printed the partial sum as
+        # the month's total (math audit 2026-10-01), and then still did for a
+        # month whose only gap was an unconverted line. The flag and both counts
+        # come from value_completeness, the rule every total shares.
+        complete = report.get("managed_purchase_value_complete") is not False
+        note = render_es("roi_email_metric_purchases_note")
+        if not complete:
+            missing = []
+            without_cost = int(report.get("managed_purchase_lines_without_cost") or 0)
+            unconverted = int(report.get("managed_purchase_lines_unconverted") or 0)
+            if without_cost:
+                missing.append(render_es("roi_email_metric_purchases_without_cost",
+                                         n=without_cost))
+            if unconverted:
+                missing.append(render_es("roi_email_metric_purchases_unconverted",
+                                         n=unconverted))
+            if missing:
+                note = (f'{note} {render_es("roi_email_metric_purchases_floor")} '
+                        f'{"; ".join(missing)}.')
         tiles.append(_recap_metric_block(
-            ("≥ " if partial else "") + _fmt_money(managed, currency),
+            floor_prefix(complete) + _fmt_money(managed, currency),
             render_es("roi_email_metric_purchases_label"),
-            render_es("roi_email_metric_purchases_note"),
+            note,
             _TEXT,
         ))
 

@@ -217,6 +217,20 @@ def get_supplier(data: AccountData, args: dict) -> dict:
     return out
 
 
+def _value_fields(p: dict) -> dict:
+    """An order's value with whether it is the whole order. When some ordered
+    line is left out of `total_value` (no unit cost, or a foreign currency with
+    no rate) the figure is a floor and the model must say "at least" — the same
+    rule as /pedidos (value_completeness)."""
+    return {
+        "total_value": p.get("total_value"),
+        "total_value_is_floor": (p.get("total_value") is not None
+                                 and p.get("total_value_complete") is False),
+        "lines_without_cost": int(p.get("lines_without_cost") or 0),
+        "lines_unconverted": int(p.get("fx_unconverted_lines") or 0),
+    }
+
+
 def list_purchase_orders(data: AccountData, args: dict) -> dict:
     from backend.inventory.roi_service import format_po_number
     status = (args.get("status") or "open").lower()
@@ -235,7 +249,7 @@ def list_purchase_orders(data: AccountData, args: dict) -> dict:
             "reference": format_po_number(p.get("po_number"), p.get("id")),
             "reception_status": p.get("reception_status"),
             "sku_count": p.get("sku_count"), "total_units": p.get("total_units"),
-            "total_value": p.get("total_value"),
+            **_value_fields(p),
             "created": str(p.get("generated_at") or "")[:10],
             "sent": str(p.get("sent_at") or "")[:10] or None,
             "overdue": p.get("id") in overdue_ids,
@@ -267,7 +281,7 @@ def get_purchase_order(data: AccountData, args: dict) -> dict:
         "reception_status": po.get("reception_status"),
         "created": str(po.get("generated_at") or "")[:10],
         "sent": str(po.get("sent_at") or "")[:10] or None,
-        "total_value": po.get("total_value"),
+        **_value_fields(po),
         "lines": [{k: l.get(k) for k in ("sku", "display_name", "supplier", "final_qty",
                                           "received_qty", "unit_cost", "warehouse", "status")
                    if l.get(k) is not None} for l in lines[:25]],

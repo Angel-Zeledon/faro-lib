@@ -216,6 +216,11 @@ _ES: dict[str, str] = {
     "roi_email_metric_capital_note":    "Diferencia medida entre el valor de tu inventario en sobrestock al inicio y al final del mes. No sabemos cuánto de esa baja fue por tus compras: el sobrestock también baja al vender, al registrar merma, al borrar productos y al reentrenar.",
     "roi_email_metric_purchases_label": "en compras gestionadas",
     "roi_email_metric_purchases_note":  "Unidades ordenadas × costo unitario de tus propios datos, hayan llegado o no.",
+    # A partial month is a floor ("≥"): the note says which lines are missing
+    # from the sum, both kinds, so it is never read as the month's total.
+    "roi_email_metric_purchases_floor": "Es un mínimo, no el total del mes. No suma:",
+    "roi_email_metric_purchases_without_cost": "{n} línea(s) sin costo unitario",
+    "roi_email_metric_purchases_unconverted": "{n} línea(s) en otra moneda sin tipo de cambio",
     "roi_email_cta":                    "Ver el resumen completo",
     "roi_email_footer":                 "Cada cifra sale de tus propios registros en StockAI: las órdenes que generaste y las mediciones mensuales de tu inventario. No estimamos ahorros ni contamos quiebres evitados, porque eso no se puede medir con certeza — solo te mostramos lo que quedó registrado. Y “registrado” no es lo mismo que “atribuido a StockAI”: son cosas que pasaron en tu inventario mientras lo usabas.",
     # ── Inventory summary PDF (downloaded, then forwarded to other people) ────
@@ -436,12 +441,17 @@ _ES: dict[str, str] = {
     "report_orders_received_partial": "Órdenes recibidas parcialmente",
     "report_orders_value":            "Valor de las órdenes generadas",
     "report_value_unknown":           "No disponible: ninguna orden tiene costo registrado",
-    "report_value_partial":           "{value} (sin contar {n} orden(es) sin costo)",
+    # A floor, never printed as the total: "≥" plus what the sum leaves out.
+    "report_value_partial":           "≥ {value} (sin contar {missing})",
+    "report_value_missing_orders":    "{n} orden(es) sin costo",
+    "report_value_missing_without_cost": "{n} línea(s) sin costo unitario",
+    "report_value_missing_unconverted":  "{n} línea(s) en otra moneda sin tipo de cambio",
     "report_budget_line":             "{label}: gastado {spent}, comprometido {committed}, disponible {remaining} de {amount}",
     "report_budget_pace_over":        "Se pasó del presupuesto",
     "report_budget_pace_ahead":       "Va por encima del ritmo; proyección de exceso {overrun}",
     "report_budget_pace_on_track":    "Dentro del ritmo",
     "report_budget_unknown_cost":     "{n} línea(s) ordenadas sin costo no están incluidas en estas cifras.",
+    "report_budget_unconverted":      "{n} línea(s) ordenadas en otra moneda sin tipo de cambio no están incluidas en estas cifras.",
     "report_budget_limited_parent":   "El disponible está limitado por el presupuesto superior.",
     "report_budget_more":             "… y {n} presupuesto(s) más en la app.",
     "report_scope_company":           "Toda la empresa",
