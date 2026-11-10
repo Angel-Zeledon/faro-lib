@@ -146,7 +146,7 @@ export function gateFor(step: VoiceStep, el: HTMLElement | null): StepGate {
   if (step.op === 'click') {
     // Checked before anything that could let it through: a danger confirm is
     // never pressed by voice, whatever else it looks like.
-    if (isDangerConfirm(el) || el.closest('[data-voice-danger="true"]')) return { gate: 'blocked', reason: 'danger' }
+    if (isDangerConfirm(el) || el.closest('[data-danger="true"]')) return { gate: 'blocked', reason: 'danger' }
     if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') {
       return { gate: 'blocked', reason: 'disabled' }
     }
