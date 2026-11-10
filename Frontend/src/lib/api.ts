@@ -18,7 +18,7 @@ import type {
   SignalThresholdFactors, SignalThresholdScope, SignalThresholdRule,
   SignalThresholdsState, SignalThresholdsPreview,
 } from './types'
-import type { VoiceResolveRequest, VoiceResolveResponse } from './voice/contract'
+import type { VoiceAskRequest, VoiceAskResponse, VoiceResolveRequest, VoiceResolveResponse } from './voice/contract'
 import { getToken, endSession, tryRefresh } from './auth'
 import { translateErrorParts } from './errorMessage'
 
@@ -4471,3 +4471,8 @@ export const restoreDataCleanup = (id: string) =>
 // provider is configured (or it is out of credit) — simple commands still work.
 export const resolveVoice = (body: VoiceResolveRequest) =>
   request<VoiceResolveResponse>('POST', '/voice/resolve', body, { silent: true })
+// A spoken QUESTION ("¿qué tengo que pedir hoy?"): the company assistant
+// answers in 1-3 short sentences made to be read aloud. Silent for the same
+// reason as resolveVoice — the panel says what went wrong.
+export const askVoice = (body: VoiceAskRequest) =>
+  request<VoiceAskResponse>('POST', '/voice/ask', body, { silent: true })

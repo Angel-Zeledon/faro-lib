@@ -1540,6 +1540,13 @@ input[type="password"]::-ms-clear { display: none; }
 .voice-hint { font-size: 12px; line-height: 1.45; color: var(--dim); }
 .voice-reply-warn { color: var(--warning); }
 .voice-reply-error { color: var(--danger); }
+/* An answer to a spoken question, with where it came from underneath. */
+.voice-answer {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 8px 10px; border-radius: 10px;
+  background: var(--surface-2); max-height: 40vh; overflow-y: auto;
+}
+.voice-source { font-size: 11px; line-height: 1.4; color: var(--dim); }
 .voice-pending {
   display: flex; flex-direction: column; gap: 6px;
   padding: 10px; border-radius: 10px;
