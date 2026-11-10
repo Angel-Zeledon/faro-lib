@@ -33,3 +33,23 @@ def test_write_only_declared_columns(tmp_path):
     out = read_table(path)
     assert out["columns"] == ["a"]
     assert out["rows"] == [{"a": 1}]
+
+
+@pytest.mark.offline
+def test_read_never_rewrites_a_cells_text(tmp_path):
+    """A column becomes numbers only when no cell loses a character doing so:
+    codes with leading zeros, long barcodes and '1.50' prices keep their text."""
+    from backend.dataframes.io import dataset_preview, read_rows
+    path = tmp_path / "codes.csv"
+    path.write_bytes(
+        b"sku,ean,price,qty,adj,note\n"
+        b"00123,7701234567890123456,1.50,5,-12.5,a\n"
+        b"456,7701234567890123457,2.25,,3,\n"
+    )
+    expected = [
+        {"sku": "00123", "ean": "7701234567890123456", "price": "1.50", "qty": 5, "adj": -12.5, "note": "a"},
+        {"sku": "456", "ean": "7701234567890123457", "price": "2.25", "qty": None, "adj": 3, "note": None},
+    ]
+    assert read_table(str(path))["rows"] == expected
+    assert dataset_preview(str(path), rows=10)["rows"] == expected
+    assert read_rows(path.read_bytes(), fmt="csv") == expected
