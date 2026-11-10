@@ -122,12 +122,17 @@ def _resolve(host: str, port: int, *, allow_private_hosts: bool, timeout_s: floa
 def request(method: str, url: str, *, headers: dict[str, str],
             json_body: Optional[dict] = None, connect_timeout: float,
             read_timeout: float, deadline: float,
-            allow_private_hosts: bool) -> HttpResult:
+            allow_private_hosts: bool, form_data: Optional[dict] = None,
+            files: Optional[dict] = None) -> HttpResult:
     """One HTTP exchange under every rule in the module header.
 
     `deadline` is a `time.monotonic()` instant; nothing here runs past it.
     Raises `ProviderError` for every failure of the exchange itself; an HTTP
-    error status is RETURNED (the caller classifies it with the body)."""
+    error status is RETURNED (the caller classifies it with the body).
+
+    `form_data` + `files` send a multipart body instead of JSON (audio
+    transcription, `backend/voice/transcribe.py`); the caller then leaves
+    Content-Type out of `headers` so httpx writes the boundary."""
     started = time.monotonic()
     check_base_url(url, allow_private_hosts=allow_private_hosts)
     parts = urlsplit(url)
@@ -164,6 +169,7 @@ def request(method: str, url: str, *, headers: dict[str, str],
         try:
             with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
                 with client.stream(method, target, headers=send_headers, json=json_body,
+                                   data=form_data, files=files,
                                    extensions=extensions) as response:
                     declared = response.headers.get("content-length")
                     if declared and declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:

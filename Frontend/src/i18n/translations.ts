@@ -4309,6 +4309,8 @@ export const translations = {
     'errors.ai_unavailable': 'El asistente no alcanzó a responder. Tu pregunta sigue aquí — inténtalo de nuevo, o hazla más corta.',
     'errors.voice_llm_unavailable': 'La IA del modo de voz no está disponible ahora mismo. Solo funcionan los comandos simples: abrir una pantalla, desplazarte, pulsar o escribir en algo por su nombre.',
     'errors.voice_request_invalid': 'No se pudo enviar el comando de voz. Recarga la página e inténtalo de nuevo.',
+    'errors.voice_transcription_unavailable': 'La transcripción en el servidor necesita OpenAI como proveedor de IA de la empresa. Se usa el reconocimiento de voz del navegador.',
+    'errors.voice_transcription_failed': 'OpenAI no pudo transcribir lo que dijiste. Se usa el reconocimiento de voz del navegador; si sigue pasando, revisa el proveedor de IA en la configuración.',
 
     // ── What-if scenarios (PENDIENTES #7) ──────────────────────────────────
     'nav.scenarios':                     'Escenarios',
@@ -14264,6 +14266,8 @@ export const translations = {
     'errors.ai_unavailable': 'The assistant could not answer in time. Your question is still here — try again, or ask a shorter one.',
     'errors.voice_llm_unavailable': 'The AI behind voice mode is unavailable right now. Only simple commands work: open a screen, scroll, or press or type into something by its name.',
     'errors.voice_request_invalid': 'The voice command could not be sent. Reload the page and try again.',
+    'errors.voice_transcription_unavailable': 'Server transcription needs OpenAI as the company\'s AI provider. The browser\'s speech recognition is used instead.',
+    'errors.voice_transcription_failed': 'OpenAI could not transcribe what you said. The browser\'s speech recognition is used instead; if it keeps happening, check the AI provider in settings.',
 
     // ── What-if scenarios (PENDIENTES #7) ──────────────────────
     'nav.scenarios':                     'Scenarios',
@@ -23975,6 +23979,8 @@ export const translations = {
     "errors.ai_unavailable": "O assistente não conseguiu responder a tempo. Sua pergunta continua aqui — tente novamente ou faça uma mais curta.",
     "errors.voice_llm_unavailable": "A IA do modo de voz não está disponível agora. Só funcionam os comandos simples: abrir uma tela, rolar, ou tocar ou digitar em algo pelo nome.",
     "errors.voice_request_invalid": "Não foi possível enviar o comando de voz. Recarregue a página e tente novamente.",
+    "errors.voice_transcription_unavailable": "A transcrição no servidor precisa do OpenAI como fornecedor de IA da empresa. É usado o reconhecimento de voz do navegador.",
+    "errors.voice_transcription_failed": "O OpenAI não conseguiu transcrever o que você disse. É usado o reconhecimento de voz do navegador; se continuar acontecendo, verifique o fornecedor de IA nas configurações.",
     "nav.scenarios": "Cenários",
     "scenarios.title": "Simulação de cenários",
     "scenarios.subtitle": "E se você vender mais, se seu fornecedor atrasar ou se aumentar o estoque de segurança? Compare o resultado com seu plano atual antes de comprar.",

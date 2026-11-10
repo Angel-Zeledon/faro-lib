@@ -25,8 +25,12 @@ from backend.errors import AppError
 from backend.schemas.common import ok
 from backend.voice import ask, resolve
 from backend.voice.schema import VoiceAskRequest, parse_request
+from backend.api.v1.voice_transcribe import router as _transcribe_router
 
 router = APIRouter(tags=["voice"])
+# Server transcription (GET /voice/capabilities, POST /voice/transcribe) lives in
+# its own module; included here so it carries this router's `voice` tag.
+router.include_router(_transcribe_router)
 
 
 async def _json_body(request: Request) -> object:
