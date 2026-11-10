@@ -266,3 +266,31 @@ class TestPasswordChangeRequestTellsTheTruth:
         assert data["email_sent"] is False
         assert data["email_error"] in ("transport_error", "not_configured")
         assert isinstance(data["expires_in_minutes"], int)
+
+
+class TestPasswordResetRequestTellsTheTruth:
+    """The forgot-password screen printed its own "15 minutes"; it now prints
+    the lifetime the stored reset code really has."""
+
+    def test_it_reports_the_real_lifetime_of_the_reset_code(self, client, registered_user):
+        from backend.config import OTP_EXPIRE_MINUTES
+        uid = registered_user["user"]["id"]
+        r = client.post("/api/v1/auth/forgot-password", json={"email": registered_user["email"]})
+        assert r.status_code == 200, r.text
+        assert r.json()["data"]["expires_in_minutes"] == OTP_EXPIRE_MINUTES
+
+        row = query_one(
+            "SELECT expires_at FROM pw_change_codes WHERE user_id = %s AND purpose = 'reset' "
+            "AND used = FALSE ORDER BY created_at DESC LIMIT 1", (uid,),
+        )
+        assert row is not None, "no reset code was stored"
+        left = row["expires_at"] - datetime.now(timezone.utc)
+        assert timedelta(minutes=OTP_EXPIRE_MINUTES - 1) < left <= timedelta(minutes=OTP_EXPIRE_MINUTES)
+
+    def test_an_unknown_address_gets_the_same_answer(self, client, registered_user):
+        """The lifetime must not become an enumeration oracle: same body either way."""
+        known = client.post("/api/v1/auth/forgot-password", json={"email": registered_user["email"]})
+        unknown = client.post("/api/v1/auth/forgot-password",
+                              json={"email": f"nobody-{uuid4().hex[:8]}@example.com"})
+        assert known.status_code == unknown.status_code == 200
+        assert known.json()["data"] == unknown.json()["data"]

@@ -3056,7 +3056,8 @@ export interface SendPOResult {
 }
 
 // ── Supplier confirmation link ────────────────────────────────────────────────
-export type POConfirmationStatus = 'pending' | 'confirmed' | 'changed' | 'declined'
+/** `undelivered`: nobody answered and the message carrying the link bounced. */
+export type POConfirmationStatus = 'pending' | 'confirmed' | 'changed' | 'declined' | 'undelivered'
 
 /** One row per order that has a confirmation link (the history chip). */
 export interface POConfirmationSummary {
@@ -3065,6 +3066,8 @@ export interface POConfirmationSummary {
   /** Proposed changes the buyer has not accepted yet. */
   pending_acceptance:  number
   suppliers:           number
+  /** Suppliers whose current link reached nobody (its message bounced). */
+  undelivered:         number
 }
 
 export interface POConfirmationLineResponse {
@@ -3095,6 +3098,9 @@ export interface POConfirmationRequest {
   supplier:            string
   status:              POConfirmationStatus
   state:               'active' | 'expired' | 'revoked'
+  /** False when the message carrying the current link was not delivered. */
+  delivered:           boolean
+  delivered_at:        string | null
   locked:              boolean
   submitted_at:        string | null
   expires_at:          string

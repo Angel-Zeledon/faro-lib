@@ -27,7 +27,9 @@ export default function ForgotPasswordPage() {
   const [pw,        setPw]        = useState('')
   const [pw2,       setPw2]       = useState('')
   const [resetToken, setResetToken] = useState('')
-  const [loading,   setLoading]   = useState(false)
+  // The code's real lifetime, as the server issued it (null until it answers).
+  const [codeMinutes, setCodeMinutes] = useState<number | null>(null)
+  const [loading,  setLoading]   = useState(false)
   const [error,     setError]     = useState<string | null>(null)
 
   const codeRefs = useRef<(HTMLInputElement | null)[]>([])
@@ -39,7 +41,8 @@ export default function ForgotPasswordPage() {
     setError(null)
     setLoading(true)
     try {
-      await authForgotPassword(email)
+      const res = await authForgotPassword(email)
+      setCodeMinutes(typeof res.expires_in_minutes === 'number' ? res.expires_in_minutes : null)
       setStep('code')
     } catch (err: unknown) {
       setError(authErrorText(err, 'auth.recover_request_failed'))
@@ -200,7 +203,7 @@ export default function ForgotPasswordPage() {
             </div>
             <p style={{ fontSize: 12, color: 'var(--dim)', margin: '0 0 16px' }}>
               {t('auth.recover_code_sent_to')} <strong style={{ color: 'var(--muted)' }}>{email}</strong>.
-              {' '}{t('auth.recover_code_expires')}
+              {codeMinutes != null && <>{' '}{t('auth.recover_code_expires', { minutes: codeMinutes })}</>}
             </p>
             {error && <ErrorBox msg={error} />}
             <form method="post" onSubmit={handleCodeSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

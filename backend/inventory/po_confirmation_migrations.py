@@ -77,4 +77,27 @@ MIGRATIONS: list[tuple[str, str]] = [
     ("create_po_confirmation_acceptances_idx",
      "CREATE INDEX IF NOT EXISTS po_confirmation_acceptances_po_idx "
      "ON po_confirmation_acceptances (tenant_id, po_log_id)"),
+    # When a message CARRYING the current token left (e-mail accepted by the
+    # provider, or a WhatsApp text that had the link in it). NULL means the
+    # link reached nobody: the send that issued it bounced. Re-sending rotates
+    # the token and clears it until the new message leaves. Without this the
+    # order's chip read "waiting for the supplier" for a link the supplier
+    # never got.
+    #
+    # Added and backfilled in one guarded block so the backfill runs exactly
+    # once: rows issued before this column existed are taken as delivered
+    # (their outcome was never recorded, and calling them undelivered would be
+    # a claim nobody can back).
+    ("add_po_confirmation_requests_delivered_at",
+     """DO $$
+        BEGIN
+          IF NOT EXISTS (
+            SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'po_confirmation_requests'
+               AND column_name = 'delivered_at'
+          ) THEN
+            ALTER TABLE po_confirmation_requests ADD COLUMN delivered_at TIMESTAMPTZ;
+            UPDATE po_confirmation_requests SET delivered_at = token_issued_at;
+          END IF;
+        END $$"""),
 ]

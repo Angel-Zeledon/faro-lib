@@ -78,6 +78,8 @@ const CHIP: Record<POConfirmationStatus, { fg: string; bg: string }> = {
   confirmed: { fg: 'var(--signal-ok-fg)', bg: 'var(--signal-ok-bg)' },
   changed:   { fg: 'var(--signal-order-soon-fg)', bg: 'var(--signal-order-soon-bg)' },
   declined:  { fg: 'var(--signal-order-now-fg)', bg: 'var(--signal-order-now-bg)' },
+  // The supplier never got the link: something for the buyer to fix, not to wait on.
+  undelivered: { fg: 'var(--signal-order-now-fg)', bg: 'var(--signal-order-now-bg)' },
 }
 
 export function ConfirmationChip({ summary, onOpen }: {
@@ -87,8 +89,12 @@ export function ConfirmationChip({ summary, onOpen }: {
   const { t } = useLanguage()
   const look = CHIP[summary.status] ?? CHIP.pending
   const label = t(`po.confirm_chip_${summary.status}`)
-  const pending = summary.pending_acceptance > 0
-    ? ` · ${t('po.confirm_pending_count', { n: summary.pending_acceptance })}` : ''
+  // Some suppliers answered while another never got its link: the answers set
+  // the status, and the missing delivery still shows.
+  const undelivered = summary.status !== 'undelivered' && (summary.undelivered ?? 0) > 0
+    ? ` · ${t('po.confirm_undelivered_count', { n: summary.undelivered })}` : ''
+  const pending = (summary.pending_acceptance > 0
+    ? ` · ${t('po.confirm_pending_count', { n: summary.pending_acceptance })}` : '') + undelivered
   return (
     <button type="button" onClick={onOpen}
             aria-label={`${t('po.confirm_section_title')}: ${label}${pending}`}
@@ -169,6 +175,7 @@ function Panel({ poId, onChanged }: { poId: string; onChanged: () => void }) {
   const stateNote = (r: POConfirmationRequest) =>
     r.state === 'revoked' ? t('po.confirm_state_revoked')
     : r.state === 'expired' ? t('po.confirm_state_expired')
+    : r.delivered === false ? t('po.confirm_not_delivered')
     : r.locked ? t('po.confirm_locked', { date: fmtDay(r.submitted_at, lang) })
     : r.submitted_at ? t('po.confirm_reopened') : t('po.confirm_waiting')
 
@@ -196,10 +203,20 @@ function Panel({ poId, onChanged }: { poId: string; onChanged: () => void }) {
               )}
             </span>
           </div>
+          {r.state === 'active' && r.delivered === false && (
+            // The fix is the order's own "Send order" button beside the chip:
+            // a re-send issues a new link and records whether it arrived.
+            <p role="status" style={{
+              margin: '0 0 8px', fontSize: 12, lineHeight: 1.5, color: C.red,
+            }}>
+              {t('po.confirm_not_delivered_hint')}
+            </p>
+          )}
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {r.lines.map(l => {
               const resp = l.response
-              const status: POConfirmationStatus = resp ? resp.status : 'pending'
+              const status: POConfirmationStatus = resp ? resp.status
+                : r.state === 'active' && r.delivered === false ? 'undelivered' : 'pending'
               const look = CHIP[status]
               return (
                 <li key={l.line_id} style={{

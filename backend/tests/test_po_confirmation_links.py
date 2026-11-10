@@ -290,6 +290,112 @@ class TestTheSendReportsWhatActuallyLeft:
                          (po["id"],))["sent_at"] is not None
 
 
+class TestTheLinkStateSaysWhetherTheSupplierGotIt:
+    """A link whose message bounced reached nobody. The order's chip and panel
+    used to read "waiting for the supplier" for it all the same: a buyer then
+    waited on an answer that could never come."""
+
+    @staticmethod
+    def _views(client, headers, po_id):
+        rows = client.get(f"/api/v1/inventory/po/{po_id}/confirmations",
+                          headers=headers).json()["data"]
+        summary = client.get("/api/v1/inventory/po-confirmations", headers=headers).json()["data"]
+        return rows, [s for s in summary if s["po_log_id"] == po_id]
+
+    @staticmethod
+    def _delivered_at(po_id):
+        return query_one("SELECT delivered_at FROM po_confirmation_requests WHERE po_log_id = %s",
+                         (po_id,))["delivered_at"]
+
+    def test_a_bounced_send_reports_the_link_as_not_delivered(
+        self, client, auth_headers, test_tenant, monkeypatch,
+    ):
+        from backend.notifications import email as email_mod
+        monkeypatch.setattr(email_mod, "send_po_to_supplier_email", lambda **kw: False)
+        tid = test_tenant["id"]
+        supplier = _supplier(tid)
+        po_id, _ = _po(tid, supplier)
+
+        _send(client, auth_headers, po_id, None)
+
+        # The row exists (the link was issued) but nothing records it as delivered.
+        assert self._delivered_at(po_id) is None
+        rows, mine = self._views(client, auth_headers, po_id)
+        assert [(r["supplier"], r["status"], r["delivered"]) for r in rows] == [
+            (supplier, "undelivered", False)]
+        assert mine == [{"po_log_id": po_id, "status": "undelivered",
+                         "pending_acceptance": 0, "suppliers": 1, "undelivered": 1}]
+
+    def test_a_delivered_send_is_waiting_for_the_supplier(self, client, auth_headers, order):
+        assert self._delivered_at(order["po_id"]) is not None
+        rows, mine = self._views(client, auth_headers, order["po_id"])
+        assert (rows[0]["status"], rows[0]["delivered"]) == ("pending", True)
+        assert mine[0]["status"] == "pending" and mine[0]["undelivered"] == 0
+
+    def test_a_resend_that_bounces_takes_the_delivery_back(
+        self, client, auth_headers, order, monkeypatch,
+    ):
+        # The re-send rotates the token, so the link the supplier HAD is dead
+        # and the new one reached nobody.
+        from backend.notifications import email as email_mod
+        monkeypatch.setattr(email_mod, "send_po_to_supplier_email", lambda **kw: False)
+        _send(client, auth_headers, order["po_id"], None)
+        assert self._delivered_at(order["po_id"]) is None
+        rows, mine = self._views(client, auth_headers, order["po_id"])
+        assert (rows[0]["status"], rows[0]["delivered"]) == ("undelivered", False)
+        assert mine[0]["status"] == "undelivered"
+
+    def test_a_resend_that_arrives_clears_the_warning(
+        self, client, auth_headers, test_tenant, monkeypatch,
+    ):
+        from backend.notifications import email as email_mod
+        outcome = {"ok": False}
+        monkeypatch.setattr(email_mod, "send_po_to_supplier_email", lambda **kw: outcome["ok"])
+        tid = test_tenant["id"]
+        po_id, _ = _po(tid, _supplier(tid))
+        _send(client, auth_headers, po_id, None)
+        assert self._delivered_at(po_id) is None
+
+        outcome["ok"] = True
+        _send(client, auth_headers, po_id, None)
+        assert self._delivered_at(po_id) is not None
+        rows, mine = self._views(client, auth_headers, po_id)
+        assert (rows[0]["status"], rows[0]["delivered"]) == ("pending", True)
+        assert mine[0]["undelivered"] == 0
+
+    def test_an_answer_still_wins_over_a_later_bounced_resend(
+        self, client, auth_headers, order, monkeypatch,
+    ):
+        # What the supplier answered stays the order's status; the panel still
+        # learns that the newest link reached nobody.
+        _changed_order(client, order)
+        from backend.notifications import email as email_mod
+        monkeypatch.setattr(email_mod, "send_po_to_supplier_email", lambda **kw: False)
+        _send(client, auth_headers, order["po_id"], None)
+        rows, mine = self._views(client, auth_headers, order["po_id"])
+        assert (rows[0]["status"], rows[0]["delivered"]) == ("changed", False)
+        assert (mine[0]["status"], mine[0]["undelivered"]) == ("changed", 1)
+
+    def test_a_revoked_link_is_not_reported_as_undelivered(self, client, auth_headers, order):
+        req = query_one("SELECT id FROM po_confirmation_requests WHERE po_log_id = %s",
+                        (order["po_id"],))
+        execute("UPDATE po_confirmation_requests SET delivered_at = NULL, revoked_at = NOW() "
+                "WHERE id = %s", (req["id"],))
+        rows, mine = self._views(client, auth_headers, order["po_id"])
+        assert (rows[0]["state"], rows[0]["status"], rows[0]["delivered"]) == (
+            "revoked", "pending", True)
+        assert mine[0]["undelivered"] == 0
+
+    def test_rerunning_the_migration_does_not_mark_a_bounced_link_delivered(self, order):
+        # Migrations run on every boot; the backfill of legacy rows must run once.
+        from backend.inventory.po_confirmation_migrations import MIGRATIONS
+        execute("UPDATE po_confirmation_requests SET delivered_at = NULL WHERE po_log_id = %s",
+                (order["po_id"],))
+        sql = dict(MIGRATIONS)["add_po_confirmation_requests_delivered_at"]
+        execute(sql)
+        assert self._delivered_at(order["po_id"]) is None
+
+
 # ── What a stranger can see ──────────────────────────────────────────────────
 
 class TestThePublicPageShowsNoMoreThanItShould:
@@ -555,7 +661,7 @@ class TestTheBuyersView:
         summary = client.get("/api/v1/inventory/po-confirmations", headers=auth_headers).json()["data"]
         mine = [s for s in summary if s["po_log_id"] == order["po_id"]]
         assert mine == [{"po_log_id": order["po_id"], "status": "changed",
-                         "pending_acceptance": 1, "suppliers": 1}]
+                         "pending_acceptance": 1, "suppliers": 1, "undelivered": 0}]
 
     def test_an_order_nobody_answered_is_pending(self, client, auth_headers, order):
         rows = client.get(f"/api/v1/inventory/po/{order['po_id']}/confirmations",

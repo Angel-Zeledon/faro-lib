@@ -122,7 +122,7 @@ _OTP_MAX_ATTEMPTS   = 5
 
 
 def _issue_reset_otp(user_id: str, tenant_id: str) -> str:
-    """Generate a 6-digit OTP for password reset (purpose='reset', expires in 15 min)."""
+    """Generate a 6-digit OTP for password reset (purpose='reset', lives OTP_EXPIRE_MINUTES)."""
     code = f"{random.SystemRandom().randint(0, 999999):06d}"
     execute(
         "DELETE FROM pw_change_codes WHERE user_id = %s AND purpose = 'reset' AND used = FALSE",
@@ -558,7 +558,12 @@ async def forgot_password(body: ForgotPasswordRequest):
     # Deliberately never reports delivery: the response is identical for an
     # unknown address, and leaking "sent/not sent" would turn this into an
     # account-enumeration oracle. The outcome goes to the server log only.
-    return ok({"message": "If the email exists, a verification code has been sent."})
+    # The code's lifetime is the same for every address, so it leaks nothing,
+    # and the screen prints it instead of a "15 minutes" of its own.
+    return ok({
+        "message": "If the email exists, a verification code has been sent.",
+        "expires_in_minutes": _OTP_EXPIRE_MINUTES,
+    })
 
 
 @router.post("/forgot-password/verify")
