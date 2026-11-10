@@ -58,6 +58,7 @@ def horizon_bands(
     quantiles: Sequence[float],
     horizons: Optional[Iterable[int]] = None,
     pool_across_horizons: bool = True,
+    finite_sample: bool = False,
 ) -> Dict[int, Dict[float, float]]:
     """
     Residual offsets per (horizon, quantile), in the residuals' own units.
@@ -77,6 +78,14 @@ def horizon_bands(
                               sum and returns a number that describes neither.
                               Callers working with cumulative residuals must
                               pass False.
+        finite_sample:        take the split-conformal order statistic
+                              (`lead_time_demand.conformal_quantile`) instead
+                              of interpolating inside the sample. That is the
+                              rank whose coverage of the NEXT draw is at least
+                              q; interpolation delivers ~q*n/(n+1). The
+                              lead-time cushion asks for it (a service level is
+                              a promise about the next lead time); the chart
+                              bands keep the interpolated quantile.
 
     Returns:
         {h: {q: offset}} — add the offset to the point forecast to get that
@@ -96,7 +105,11 @@ def horizon_bands(
         sample = sample[np.isfinite(sample)]
         if pool_across_horizons and sample.size < MIN_RESIDUALS_PER_HORIZON:
             sample = pooled[np.isfinite(pooled)] if pooled.size else sample
-        bands[int(h)] = {float(q): _empirical_quantile(sample, float(q)) for q in quantiles}
+        if finite_sample:
+            from forecasting_core.evaluation.lead_time_demand import conformal_quantile
+            bands[int(h)] = {float(q): conformal_quantile(sample, float(q)) for q in quantiles}
+        else:
+            bands[int(h)] = {float(q): _empirical_quantile(sample, float(q)) for q in quantiles}
     return bands
 
 

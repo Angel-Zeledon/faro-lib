@@ -4133,6 +4133,180 @@ gap, not headroom.
 product computes the cushion from. A periodic-review policy — an order cadence
 per supplier — would need a new field and is **not** proposed here.
 
+### g) The promised service level, made true — **[FIXED 2026-11-09]**
+
+Owner's request: "make the promised service level true". Measured first on
+the code as it stood (base `34d4147c`), then fixed, then re-measured with the
+same harness.
+
+**How it was measured.** `scripts/measure_service_level.py`, reproducible. For
+each (SKU, rolling origin) it trains the real `ForecastEngine` / `Pipeline`
+with the quick-start defaults (`backend/sessions/defaults.py`: five models,
+routing on, 8 walk-forward windows, horizon 30) on the history BEFORE the
+origin, stores the forecast with the runner's own `_generate_forecast_series`,
+picks the champion with `best_model_by_sku`, and asks the shipped
+`_safety_stock` for the cushion — so the stock is exactly what the backend
+orders up to. Covered = `sum(actual over the lead time) <= sum(forecast over
+L) + safety_stock`. Origins 15 days apart. Lead times 7 and 15; nominal 90%
+and 95%; supplier lead time fixed (std 0) or random (std 2 / 3 days — the
+coverage is then the exact expectation over a discretised-normal lead time,
+the stock positioned for the mean lead time, as the product positions it).
+Catalogues as in 17b: **dense** = the demo file (10 SKUs x 450 days), 6
+origins; **drift** = 20 synthetic SKUs, multi-scale levels, weekly shape,
+random-walk drift, 5 origins; **intermittent** = 24 synthetic slow movers,
+60-90% zero days, lumpy sizes, 6 origins. "Cushion" is the safety stock as a
+share of the lead-time demand that actually arrived — the over-buying check.
+
+Reproduce: `python scripts/measure_service_level.py --cache <dir>` measures
+the checkout it runs in. `--base-pipeline <file>` (the base commit's
+`pipelines/pipeline.py`, from `git archive`) adds a "before" column computed by
+the base's own `_demand_risk` from the SAME trained state — valid only while
+training is identical on both sides. That held for dense and drift here; for
+intermittent it does not (cause 4 below changes training), so its "before"
+was trained by the base engine and its "after" by this one, same origins.
+
+#### What was shipped, and what was wrong with it
+
+`8af44365` (17a) shipped the lead-time term; `67834225` made every speed
+validate on 8 windows "as the cushion was calibrated". The cushion itself was
+`_measured_safety_stock` reading `demand_risk` — the champion's pooled
+walk-forward bank — with `z*sigma*sqrt(L)` whenever there was no band. Four
+causes kept the printed level from being the delivered one, found in this
+order:
+
+1. **The bank was read with an interpolated quantile.** `np.quantile` over n
+   residuals covers the next one with probability ~q·n/(n+1). Now the
+   split-conformal order statistic (`evaluation/lead_time_demand.py::
+   conformal_quantile`, `horizon_bands(finite_sample=True)`); per-step chart
+   bands are untouched.
+2. **A statistical champion had no band at all.** Prophet won 51 of 100
+   (SKU, origin) pairs on the drifting catalogue, and statistical runners have
+   no walk-forward folds, so `_demand_risk` published nothing and the backend
+   fell back to `z*sigma*sqrt(L)`. Now `Pipeline._statistical_demand_risk`
+   refits the champion's own runner at 4 rolling origins (each fit sees only
+   the history before it), banks the summed-forecast error per (model,
+   stratum) in scaled units like the Trainer, and reads it at the conformal
+   rank. A stratum too thin to fund 30 residuals per horizon still publishes
+   nothing (never pooled across strata).
+3. **Intermittent demand was read from the pooled bank** — the instrument 17b
+   refuted four times — and croston/ETS champions again had no band. Now
+   `Pipeline._intermittent_demand_risk`: the empirical quantile (conformal
+   rank) of the SKU's OWN realised L-bucket sums over the last year, minus
+   the champion's summed forecast, so forecast + offset lands on that
+   quantile whatever the champion forecasts. Under 60 windows of history it
+   falls back to the compound count x size simulation of
+   `evaluation/compound.py`; with fewer than 5 demand occasions it publishes
+   nothing.
+4. **The outlier clip erased slow movers.** `auto_correct_data` clips each
+   SKU at `q3 + 3*IQR`. On a series that is 75%+ zero, q3 = IQR = 0: the
+   upper bound was 0 and **every sale was set to zero**. The models trained
+   on a flat line, the champion forecast 0, and with 0 demand the semáforo
+   reads infinite cover and gates the order to zero — no cushion can reach
+   that SKU. A zero-inflated series (q1 = 0) is now judged by its demand
+   occasions (bounds from the positive values); a dense series clips exactly
+   as before. The cushion itself is read from the demand as OBSERVED
+   (`Pipeline._observed_target`, before the clip), because it has to cover
+   the big orders the clip still trims.
+
+**The lead-time term does not double-count.** 17b's "stacked, they
+double-count" came from measuring with the lead time FIXED while adding a term
+for a random one; any lead-time term over-covers that measurement by
+construction. Measured with the lead time actually drawn (the "LT std > 0"
+rows), the demand term in quadrature with `z*d*sigma_L` lands on nominal. So
+it stays exactly as shipped in 17a.
+
+#### Before / after
+
+Coverage = share of (SKU, origin) pairs whose stock lasted the lead time.
+"Cushion" = safety stock / lead-time demand that arrived. Before = base
+`34d4147c`; after = this change. "LT std" 0 = the supplier always takes L; >0
+= the lead time drawn per order.
+
+| catalogue (pairs) | L | LT std | nominal | before | after | cushion before → after |
+|---|---|---|---|---|---|---|
+| dense (60) | 7 | 0 | 90% | 83.3% | **86.7%** | 6% → 7% |
+| dense | 7 | 0 | 95% | 90.0% | **93.3%** | 8% → 8% |
+| dense | 7 | 2 | 90% | 88.8% | **88.8%** | 37% → 37% |
+| dense | 7 | 2 | 95% | 94.3% | **94.4%** | 47% → 47% |
+| dense | 15 | 0 | 90% | 86.7% | **88.3%** | 7% → 7% |
+| dense | 15 | 0 | 95% | 95.0% | **95.0%** | 9% → 10% |
+| dense | 15 | 3 | 90% | 89.2% | **89.3%** | 27% → 27% |
+| dense | 15 | 3 | 95% | 94.6% | **94.7%** | 34% → 34% |
+| drift (100) | 7 | 0 | 90% | 83.0% | **91.0%** | 11% → 16% |
+| drift | 7 | 0 | 95% | 88.0% | **94.0%** | 15% → 21% |
+| drift | 7 | 2 | 90% | 89.6% | **91.2%** | 39% → 41% |
+| drift | 7 | 2 | 95% | 94.8% | **95.7%** | 50% → 52% |
+| drift | 15 | 0 | 90% | 80.0% | **86.0%** | 10% → 12% |
+| drift | 15 | 0 | 95% | 81.0% | **90.0%** | 13% → 16% |
+| drift | 15 | 3 | 90% | 89.4% | **90.2%** | 28% → 29% |
+| drift | 15 | 3 | 95% | 94.1% | **94.8%** | 36% → 37% |
+| intermittent (144) | 7 | 0 | 90% | 41.7% | **91.0%** | 37% → 111% |
+| intermittent | 7 | 0 | 95% | 43.8% | **96.5%** | 50% → 156% |
+| intermittent | 7 | 2 | 90% | 42.5% | **90.2%** | 40% → 118% |
+| intermittent | 7 | 2 | 95% | 44.1% | **95.1%** | 54% → 164% |
+| intermittent | 15 | 0 | 90% | 34.7% | **88.9%** | 27% → 82% |
+| intermittent | 15 | 0 | 95% | 37.5% | **95.8%** | 36% → 105% |
+| intermittent | 15 | 3 | 90% | 33.5% | **89.5%** | 29% → 88% |
+| intermittent | 15 | 3 | 95% | 36.6% | **95.2%** | 34% → 112% |
+
+Read it this way:
+
+* **Intermittent: from 34-46% to within 1.5 points of nominal in all eight
+  rows.** The cushion grows to 1-1.6x the lead-time demand, and that is not
+  over-buying: the 95th percentile of a 7-day sum of a slow mover IS about
+  2.5x its mean, and coverage lands on nominal, not above it. The calibrated
+  band alone was not enough — computed on the clipped training frame (an
+  intermediate run, same origins) it delivered 37.5% at L=15 / 95% and 44.4%
+  at L=7 / 95%: cause 4 was the one holding the rest down.
+* **Drift: L=7 lands (91.0 / 94.0), L=15 with a fixed lead time improves but
+  does not land (80/81 → 86/90).** By method at L=15: the statistical
+  backtest (51 of 100 pairs, Prophet champions) 82.4% / 88.2%, the ML residual
+  bank (48) 89.6% / 91.7% with a -4% mean forecast bias. Both banks are funded
+  from few origins on a random-walk level (~44 pooled residuals per horizon
+  for the statistical one), and L=15 of a drifting level is the hardest
+  question in the table. The next things to try, in order: more rolling
+  origins for the statistical backtest (cost: Prophet fits), then a bank
+  scaled by each series' own recent volatility rather than its mean. Not
+  built — listed here.
+* **Dense was already close and stays close.** Every dense pair's champion is
+  an ML model with a bank; the conformal rank moves L=7 from 83.3/90.0 to
+  86.7/93.3. Dense "after" was measured with the band changes but before the
+  clip and statistical-backtest changes, neither of which touches this
+  catalogue (no zero days, no statistical champion), so it is the same code
+  path.
+* **With the lead time drawn, every row lands** (88.8-95.7%): the 17a term in
+  quadrature is calibrated, not a double count.
+
+#### What it does NOT settle
+
+* **Drift at L=15 with a fixed lead time** — 86% / 90% against 90% / 95%; see
+  above. The promise is kept on that catalogue only when the supplier's own
+  lead-time spread is in the cushion.
+* **Sample size.** 60-144 (SKU, origin) pairs per row: the binomial standard
+  error is ~2.8 points at 95% and ~3.9 at 90% for 60 pairs, so a row cannot
+  resolve ±2 on its own; the claim rests on every row of a catalogue landing
+  around nominal together, not on any single cell.
+* **Synthetic drift and intermittent catalogues.** Same generators as 17b in
+  spirit, not the same files (17b's were never committed). A real tenant's
+  slow movers are the measurement that would settle it.
+* **The cushion is not the order.** The harness measures the order-up-to
+  level. On screen the semáforo still decides whether to order at all
+  (`_calc_signal`), which is unchanged.
+* **Cost.** `_statistical_demand_risk` adds 4 runner calls per SKU whose
+  champion is statistical (Prophet: ~8 fits per such SKU).
+
+The caveat of 17b (`service_level_caveat = "intermittent_demand"`) is now
+dropped for a SKU whose champion band is `lead_time_sums` — the calibrated
+one — and kept otherwise (older sessions, a band from another model, no band).
+Guarded by `ForecastingCore/tests/test_lead_time_demand_calibration.py`
+(coverage on 1,200 simulated slow movers within ±2 of nominal at 7/15 x 90/95;
+the conformal rank; each path through the real Pipeline),
+`test_auto_correct.py::TestZeroInflatedSeriesKeepTheirSales`, and
+`backend/tests/test_calibrated_cushion_reaches_semaforo.py` (the band is what
+reaches the row's reorder point, safety stock and signal; the supplier term
+is added once in quadrature; the caveat follows the band). Each was run once
+against the code with its fix removed and went red.
+
 ---
 
 ## 20. Financial forecasting as a service — the list and the plan (2026-09-21)

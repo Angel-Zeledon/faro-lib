@@ -1379,18 +1379,42 @@ def _calc_signal(coverage_days: float, lead_time: float, reorder_point_days: flo
 # A code, not a sentence: the frontend renders it in the reader's language.
 _SERVICE_LEVEL_CAVEAT_BY_FLAG = {"intermittent": "intermittent_demand"}
 
+# Demand-risk methods the engine publishes for a series that the caveat above
+# would otherwise flag, and that were MEASURED keeping the service level on
+# that class (stability.md 17, 2026-11-09): the quantile of the SKU's own
+# realised lead-time sums, calibrated to within ~2 points of nominal on the
+# intermittent catalogue. A row whose cushion came from one of these keeps its
+# percentage without a caveat; a session trained before it existed (no
+# `method`), or a SKU the engine could not calibrate, still says so.
+_CALIBRATED_RISK_METHODS = {"lead_time_sums"}
 
-def _service_level_caveats(result: dict) -> dict[str, str]:
+
+def _service_level_caveats(
+    result: dict, best_model: Optional[dict[str, str]] = None,
+) -> dict[str, str]:
     """{sku: caveat code} from the run's stored routing plan.
 
     `routing[sku]["flags"]` is the engine's multi-label series classification
     (`ForecastEngine.get_routing_plan`), stored with every training result. A
     session trained before flags were stored yields {} — no caveat is invented
     for a series nobody classified.
+
+    No caveat when the SKU's published demand risk is a calibrated method
+    (`_CALIBRATED_RISK_METHODS`) AND belongs to the model the purchase is
+    computed from (`best_model`) — the same pairing the reorder point itself
+    insists on before it reads the band. A band from another model is not used,
+    so it cannot lift the caveat either.
     """
+    risk = result.get("demand_risk") or {}
     caveats: dict[str, str] = {}
     for sku, plan in (result.get("routing") or {}).items():
         if not isinstance(plan, dict):
+            continue
+        entry = risk.get(sku) if isinstance(risk, dict) else None
+        if (isinstance(entry, dict)
+                and entry.get("method") in _CALIBRATED_RISK_METHODS
+                and best_model is not None
+                and entry.get("model") == best_model.get(str(sku))):
             continue
         flags = set(plan.get("flags") or [])
         for flag, code in _SERVICE_LEVEL_CAVEAT_BY_FLAG.items():
@@ -2109,12 +2133,12 @@ def _compute_inventory_status(
     service_level_caveats: dict[str, str] = {}
     try:
         result = {} if stock_only else (session_store.get_training_result(tenant_id, session_id) or {})
-        service_level_caveats = _service_level_caveats(result)
         quality: dict = result.get("data_quality") or {}
         for sku_key, q in quality.items():
             if isinstance(q, dict):
                 cv_by_sku[str(sku_key)] = q.get("cv")
         best_model = best_model_by_sku((result.get("metrics") or {}).get("rows") or [])
+        service_level_caveats = _service_level_caveats(result, best_model)
         demand_risk = {
             str(k): v for k, v in (result.get("demand_risk") or {}).items()
             if isinstance(v, dict)
@@ -2839,8 +2863,8 @@ def get_inventory_status_by_warehouse(
     service_level_caveats: dict[str, str] = {}
     try:
         _res = session_store.get_training_result(tenant_id, session_id) or {}
-        service_level_caveats = _service_level_caveats(_res)
         best_model = best_model_by_sku((_res.get("metrics") or {}).get("rows") or [])
+        service_level_caveats = _service_level_caveats(_res, best_model)
         demand_risk = {
             str(k): v for k, v in (_res.get("demand_risk") or {}).items()
             if isinstance(v, dict)

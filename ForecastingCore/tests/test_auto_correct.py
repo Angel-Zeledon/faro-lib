@@ -261,3 +261,44 @@ class TestAutoCorrectData:
         actions = [c.action for c in log.corrections]
         assert "clip_outliers" in actions
         assert df_out["sales"].max() < 99999.0
+
+
+class TestZeroInflatedSeriesKeepTheirSales:
+    """stability.md 17 (2026-11-09): on a series that is 75%+ zero, q3 and the
+    IQR are both 0, so `q3 + 3*IQR` was an upper bound of 0 and the clip erased
+    every sale — the models trained on a flat zero and the semáforo said "no
+    pedir" on exactly the slow movers. A zero-inflated series is now judged by
+    its demand occasions."""
+
+    @staticmethod
+    def _slow_mover(n=200, every=6, size=7.0):
+        values = [size if i % every == 0 else 0.0 for i in range(n)]
+        dates = pd.date_range("2022-01-01", periods=n, freq="D")
+        return pd.DataFrame({"date": dates, "sku": "SLOW", "sales": values})
+
+    def test_an_83_percent_zero_series_keeps_every_sale(self):
+        df = self._slow_mover()
+        assert (df["sales"] == 0).mean() > 0.75          # q3 == IQR == 0
+        df_out, log = auto_correct_data(df, _cfg(), clip_outliers=True)
+        assert df_out["sales"].tolist() == df["sales"].tolist()
+        assert "clip_outliers" not in [c.action for c in log.corrections]
+
+    def test_a_spike_among_the_occasions_is_still_clipped(self):
+        df = self._slow_mover()
+        sizes = [4.0, 6.0, 7.0, 8.0, 10.0]
+        positive_rows = df.index[df["sales"] > 0]
+        for k, idx in enumerate(positive_rows):
+            df.loc[idx, "sales"] = sizes[k % len(sizes)]
+        df.loc[positive_rows[3], "sales"] = 5000.0
+        df_out, _ = auto_correct_data(df, _cfg(), clip_outliers=True)
+        assert 10.0 < df_out.loc[positive_rows[3], "sales"] < 5000.0
+        untouched = [i for i in positive_rows if i != positive_rows[3]]
+        assert (df_out.loc[untouched, "sales"] == df.loc[untouched, "sales"]).all()
+        assert (df_out.loc[df["sales"] == 0, "sales"] == 0).all()
+
+    def test_a_dense_series_is_clipped_exactly_as_before(self):
+        df = _make_df(n=60, add_outlier=True)
+        s = df["sales"]
+        q1, q3 = s.quantile(0.25), s.quantile(0.75)
+        df_out, _ = auto_correct_data(df, _cfg(), clip_outliers=True)
+        assert df_out["sales"].max() == pytest.approx(q3 + 3 * (q3 - q1))
