@@ -18,7 +18,7 @@ const SELECTOR = [
   'button', 'a[href]', 'summary', 'input', 'select', 'textarea',
   '[role="button"]', '[role="tab"]', '[role="link"]', '[role="checkbox"]', '[role="switch"]',
   '[role="radio"]', '[role="menuitem"]', '[role="menuitemcheckbox"]', '[role="menuitemradio"]',
-  '[role="searchbox"]', 'h1', 'h2', 'h3',
+  '[role="searchbox"]', '[role="option"]', 'h1', 'h2', 'h3',
   '[role="heading"][aria-level="1"]', '[role="heading"][aria-level="2"]', '[role="heading"][aria-level="3"]',
 ].join(',')
 
@@ -78,7 +78,8 @@ function kindOf(el: Element): UiKind | null {
   if (role === 'radio' || role === 'menuitemradio') return 'radio'
   if (role === 'switch') return 'switch'
   if (role === 'searchbox') return 'search'
-  if (role === 'button' || role === 'menuitem') return 'button'
+  // A listbox row (the SKU list on /pronosticos) is picked by a click.
+  if (role === 'button' || role === 'menuitem' || role === 'option') return 'button'
   if (role === 'link') return 'link'
   if (tag === 'A') return 'link'
   if (tag === 'BUTTON' || tag === 'SUMMARY') return 'button'

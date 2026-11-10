@@ -205,7 +205,8 @@ export function TransfersPanel() {
         const pending = tr.status === 'pending_approval'
         const reversible = tr.status === 'received' || tr.status === 'partial'
         return (
-          <div key={tr.id} style={{ borderRadius: 10, border: `1px solid ${C.border}`,
+          <div key={tr.id} data-voice-scope={`${tr.from_warehouse} → ${tr.to_warehouse}`}
+               style={{ borderRadius: 10, border: `1px solid ${C.border}`,
                                     background: C.surface }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px' }}>
               <ArrowLeftRight size={15} color={C.indigo} />

@@ -67,7 +67,7 @@ export function TransferSuggestions({ suggestions, canApprove }: {
           ? transferReasonText({ reason_code: ts.reason_code, params: ts.params! }, t)
           : null
         return (
-          <div key={key} style={{
+          <div key={key} data-voice-scope={row.display_name || row.sku} style={{
             display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px',
             borderRadius: 10, background: C.surface,
             border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.indigo}`,

@@ -511,7 +511,7 @@ export function MobileStockEntry({ items, draft, modified, readOnly, savingRow, 
         const name = item.display_name || item.sku
         const field = (col: string) => `${col} — ${name}`
         return (
-          <li key={item.sku} className="mobile-list-item"
+          <li key={item.sku} className="mobile-list-item" data-voice-scope={name}
             style={{ padding: '12px 14px', background: isMod ? 'color-mix(in srgb, var(--signal-order-soon-fg) 6%, transparent)' : undefined, opacity: busy ? 0.6 : 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, minWidth: 0 }}>
               {isMod && (

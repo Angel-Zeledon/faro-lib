@@ -466,7 +466,7 @@ export default function ConsensusPage() {
             )}
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {(versions?.items ?? []).map(v => (
-                <li key={v.id}>
+                <li key={v.id} data-voice-scope={v.name}>
                   <Card padding={narrow ? '12px 14px' : '12px 16px'} highlighted={selected === v.id}
                     style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ minWidth: 0, flex: '1 1 260px', overflowWrap: 'anywhere' }}>

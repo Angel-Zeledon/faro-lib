@@ -187,7 +187,7 @@ export function ApprovalInbox({ onChanged, alwaysShow = false, focusId }: {
       {error && <p role="alert" style={{ margin: '0 0 10px', fontSize: 12, color: C.red }}>{error}</p>}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {items.map(it => (
-          <li key={it.approval_id} style={{
+          <li key={it.approval_id} data-voice-scope={it.reference} style={{
             border: `1px solid ${it.po_log_id === focusId ? 'var(--accent)' : C.border}`,
             borderRadius: 10, padding: 12, background: 'var(--surface-2)',
           }}>

@@ -212,7 +212,7 @@ function OrderCard({ entry, overdue, onOpen, onReceive }: {
   const status = receptionStatus(entry)
 
   return (
-    <li style={{
+    <li data-voice-scope={formatPoNumber(entry.po_number)} style={{
       border: `1px solid ${C.border}`, borderRadius: 14, background: C.surface,
       overflow: 'hidden',
     }}>
