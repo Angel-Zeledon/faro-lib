@@ -149,8 +149,9 @@ export function TransfersPanel() {
   async function onCancel(tr: Transfer) {
     const okd = await confirm({
       title: t('transfers.cancel_title'),
-      message: t('transfers.cancel_msg')
-        .replace('{from}', tr.from_warehouse).replace('{to}', tr.to_warehouse),
+      // Params through t(): `.replace` swaps only the first match, and this
+      // sentence names the origin twice ("... regresará a {from}").
+      message: t('transfers.cancel_msg', { from: tr.from_warehouse, to: tr.to_warehouse }),
       danger: true,
     })
     if (!okd) return
