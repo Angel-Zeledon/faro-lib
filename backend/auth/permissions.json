@@ -60,6 +60,7 @@
 
     {"class": "write", "prefix": "/ai", "permission": "run_analysts"},
     {"class": "write", "prefix": "/analyst", "permission": "run_analysts"},
+    {"class": "write", "prefix": "/voice", "permission": "run_analysts"},
     {"class": "write", "prefix": "/documents", "permission": "run_analysts"},
 
     {"class": "write", "prefix": "/datasets", "permission": "manage_data_sources"},
@@ -134,6 +135,7 @@
     {"class": "read", "prefix": "/sessions/{}/export-config", "permission": "export_data"},
     {"class": "read", "prefix": "/sessions/{}/analyst", "permission": "view_analysts"},
     {"class": "read", "prefix": "/analyst", "permission": "view_analysts"},
+    {"class": "read", "prefix": "/voice", "permission": "view_analysts"},
     {"class": "read", "prefix": "/documents", "permission": "view_analysts"},
     {"class": "read", "prefix": "/datasets", "permission": "view_data_sources"},
     {"class": "read", "prefix": "/data-sources", "permission": "view_data_sources"},

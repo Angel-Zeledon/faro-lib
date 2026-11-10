@@ -122,6 +122,9 @@ READ_ONLY_POSTS = {
     # test_datasource_sql_guard.py); the probe stores `datasets.connection_status`,
     # so it is a write too. All three carry require_analyst_or_above.
     "simulate": "computes a scenario without persisting it",
+    "voice/resolve": "plans UI steps for the user's own browser; executes nothing",
+    "voice/ask": "answers a question about existing data; saves no chat",
+    "voice/transcribe": "turns the user's speech into text; stores nothing",
     "preview": "renders what an action would do",
     "narrative": "asks the LLM to describe existing data",
     "narrate": "asks the LLM to describe existing data",
