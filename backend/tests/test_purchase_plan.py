@@ -165,6 +165,19 @@ class TestPlanFromTheDatabase:
         assert sup["containers"] == 2 and sup["fill_volume"] == 0.75
         assert _binding(d, "container")["suppliers"][0]["containers"] == 2
 
+    def test_an_empty_plan_says_when_products_could_not_be_judged(
+            self, client, world, analyst_headers, monkeypatch):
+        # Nothing to order AND two products with no stock on record: the screen
+        # must say "we cannot tell", so the plan reports how many were blind.
+        from backend.inventory import service as inv_svc
+        rows = [_row("A", "SIN_DATOS", "Alfa"), _row("B", "SIN_DATOS", "Alfa"),
+                _row("C", "OK", "Alfa")]
+        monkeypatch.setattr(inv_svc, "get_inventory_status", lambda *a, **k: rows)
+        d, lines = _plan(client, analyst_headers)
+        assert lines == {} and d["summary"]["planned_lines"] == 0
+        assert d["summary"]["products"] == 3
+        assert d["summary"]["products_without_stock"] == 2
+
     def test_a_warehouse_scoped_user_is_refused(self, client, world, analyst_headers, monkeypatch):
         from backend.auth import warehouse_scope as wscope
         monkeypatch.setattr(wscope, "is_scoped", lambda user: True)

@@ -290,5 +290,9 @@ def plan(user, session_id: Optional[str] = None, window_days: Optional[int] = No
         "unknown_cost_lines": sum(1 for ln in out["lines"]
                                   if ln["planned_qty"] > 0 and ln["value"] is None),
         "uncovered_lines": sum(1 for ln in out["lines"] if ln["uncovered_qty"] > 0),
+        # Products the semáforo cannot judge (no stock on record): with any of
+        # them, an empty plan means "we cannot tell", not "nothing to order".
+        "products": len(rows),
+        "products_without_stock": sum(1 for r in rows if r.get("signal") == "SIN_DATOS"),
     }
     return out

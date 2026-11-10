@@ -4490,6 +4490,7 @@ export interface PurchasePlanResponse {
   binding:   PurchasePlanBinding[]
   warnings:  { code: string; params: Record<string, unknown> }[]
   summary:   { need_lines: number; planned_lines: number; brought_forward: number;
+               products?: number; products_without_stock?: number;
                value: number; unknown_cost_lines: number; uncovered_lines: number }
   session_id: string
 }

@@ -152,7 +152,16 @@ export default function ConstrainedPlanPanel({ sessionId, cartSkus, canApply, on
             </ul>
           )}
           {shown.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 12.5, color: C.muted }}>{t('plan.nothing')}</p>
+            // "Nothing to order" is only true when every product could be
+            // judged. A product with no stock on record is not "fine", it is
+            // unknown — the same panel used to tell a company with no stock at
+            // all that there was nothing to buy.
+            <p style={{ margin: 0, fontSize: 12.5, color: C.muted }}>
+              {(plan.summary.products_without_stock ?? 0) > 0
+                ? t('plan.nothing_unknown', { n: plan.summary.products_without_stock ?? 0,
+                                              total: plan.summary.products ?? 0 })
+                : t('plan.nothing')}
+            </p>
           ) : (
             <>
               {plan.binding.length > 0 && (
