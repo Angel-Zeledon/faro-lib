@@ -18,6 +18,7 @@ import pytest
 
 from backend.db.connection import execute, query_one
 from backend.inventory import supplier_health_service as health_svc
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -35,7 +36,7 @@ def _make_supplier(tenant_id: str, name: str, *, email=None, whatsapp=None,
 def _make_po(client, headers, *, sku: str, supplier: str, qty: float = 10.0) -> str:
     resp = client.post(
         "/api/v1/inventory/log-po",
-        params={"session_id": f"sess_test_{uuid.uuid4().hex[:6]}"},
+        params={"session_id": completed_session(tenant_of(headers))},
         json={"items": [{
             "sku": sku, "display_name": f"Prod {sku}", "supplier": supplier,
             "signal": "PEDIR_YA", "recommended_qty": qty,
@@ -190,7 +191,7 @@ class TestContactHealthMatchesSendBehaviour:
         # One PO spanning all three suppliers.
         resp = client.post(
             "/api/v1/inventory/log-po",
-            params={"session_id": f"sess_test_{uuid.uuid4().hex[:6]}"},
+            params={"session_id": completed_session(tenant_of(auth_headers))},
             json={"items": [
                 {"sku": f"A-{uuid.uuid4().hex[:5]}", "supplier": p, "signal": "PEDIR_YA",
                  "recommended_qty": 5, "final_qty": 5,

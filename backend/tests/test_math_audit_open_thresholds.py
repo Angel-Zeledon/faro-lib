@@ -21,6 +21,7 @@ from backend.db import session_store
 from backend.db.connection import query_one
 from backend.inventory import service as inv_svc
 from backend.sessions.service import create_session
+from tests.fixtures.planning_sessions import mark_completed
 
 
 def _zero_forecast(tid: str, sid: str, sku: str) -> None:
@@ -30,7 +31,7 @@ def _zero_forecast(tid: str, sid: str, sku: str) -> None:
 
 
 def _arrange(client, auth_headers, tid: str, sku: str, stock: float) -> str:
-    sid = create_session(tid, "usr_test", f"ma-{sku.lower()}")["id"]
+    sid = mark_completed(create_session(tid, "usr_test", f"ma-{sku.lower()}")["id"])
     r = client.put(f"/api/v1/inventory/stock/{sku}",
                    json={"current_stock": stock, "lead_time_days": 10, "moq": 1},
                    headers=auth_headers)

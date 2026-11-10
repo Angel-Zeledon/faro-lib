@@ -23,6 +23,7 @@ import uuid
 import pytest
 
 from backend.db.connection import query, query_one
+from tests.fixtures.planning_sessions import completed_session, mark_completed, tenant_of
 
 
 def _po_count(tenant_id: str) -> int:
@@ -39,7 +40,20 @@ def _cart(sku: str, qty: float = 120) -> dict:
     }]}
 
 
-def _post(client, headers, body, key=None, session_id="sess-idem"):
+_SESSIONS: dict = {}
+
+
+def _session_of(headers) -> str:
+    """One COMPLETED session per tenant: log-po refuses an id that is not a
+    finished session of the caller's tenant (it used to take "sess-idem")."""
+    tid = tenant_of(headers)
+    if tid not in _SESSIONS:
+        _SESSIONS[tid] = completed_session(tid)
+    return _SESSIONS[tid]
+
+
+def _post(client, headers, body, key=None, session_id=None):
+    session_id = session_id or _session_of(headers)
     h = dict(headers)
     if key is not None:
         h["Idempotency-Key"] = key
@@ -127,9 +141,9 @@ class TestReplayingASubmissionCreatesOneOrder:
         re-derives, instead of reporting a false 'key reused'."""
         tid = test_tenant["id"]
         key = str(uuid.uuid4())
-        first = _post(client, analyst_headers, None, key, session_id="sess-none")
+        first = _post(client, analyst_headers, None, key)
         assert first.status_code == 201, first.text
-        second = _post(client, analyst_headers, None, key, session_id="sess-none")
+        second = _post(client, analyst_headers, None, key)
         assert second.status_code == 200, second.text
         assert second.json()["data"]["id"] == first.json()["data"]["id"]
         assert _po_count(tid) == 1
@@ -214,7 +228,7 @@ def needs_ordering(test_tenant):
 
     tid = test_tenant["id"]
     sku = f"ONORD_{uuid.uuid4().hex[:6]}"
-    sid = create_session(tid, "usr_test", "on-order")["id"]
+    sid = mark_completed(create_session(tid, "usr_test", "on-order")["id"])
     inv_svc.upsert_stock(tid, sku, {
         "current_stock": 40, "lead_time_days": 7, "moq": 1,
         "unit_cost": 5.0, "supplier": "Andina", "warehouse": "principal"})

@@ -16,6 +16,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from tests.fixtures.planning_sessions import completed_session, mark_completed, tenant_of
 
 from backend.db.connection import execute, query_one
 from backend.inventory.defaults import (
@@ -87,7 +88,7 @@ def _learn_lead_time(client, headers, *, sku: str, supplier: str, days_ago: int)
     """
     resp = client.post(
         "/api/v1/inventory/log-po",
-        params={"session_id": f"sess_test_{uuid.uuid4().hex[:6]}"},
+        params={"session_id": completed_session(tenant_of(headers))},
         json={"items": [{
             "sku": sku, "display_name": f"Prod {sku}", "supplier": supplier,
             "signal": "PEDIR_YA", "recommended_qty": 10,
@@ -279,7 +280,7 @@ class TestLearnedLeadTimeThreshold:
             headers=auth_headers,
         )
 
-        session_id = create_session(tid, "usr_test", "threshold-test")["id"]
+        session_id = mark_completed(create_session(tid, "usr_test", "threshold-test")["id"])
         session_store.set_forecasts(tid, session_id, {sku: _flat_forecast(10.0, 4.0)})
 
         item = next(
@@ -334,7 +335,7 @@ class TestStatusExposesWhyFields:
         assert 11.5 <= float(obs["avg_days"]) <= 12.5
         assert round(get_learned_lead_times(tid)[prov.lower()]) == 12
 
-        session_id = create_session(tid, "usr_test", "why-test")["id"]
+        session_id = mark_completed(create_session(tid, "usr_test", "why-test")["id"])
         session_store.set_forecasts(tid, session_id, {sku: _flat_forecast(10.0, 4.0)})
 
         item = next(
@@ -386,7 +387,7 @@ class TestStatusExposesWhyFields:
                   "supplier": f"Nuevo-{uuid.uuid4().hex[:6]}"},
             headers=auth_headers,
         )
-        session_id = create_session(tid, "usr_test", "why-test-2")["id"]
+        session_id = mark_completed(create_session(tid, "usr_test", "why-test-2")["id"])
         session_store.set_forecasts(tid, session_id, {sku: _flat_forecast(10.0, 0.0)})
 
         item = next(
@@ -417,7 +418,7 @@ class TestStatusExposesWhyFields:
                   "unit_cost": 3.5, "sale_price": 5.9},
             headers=auth_headers,
         )
-        session_id = create_session(tid, "usr_test", "briefing-why")["id"]
+        session_id = mark_completed(create_session(tid, "usr_test", "briefing-why")["id"])
         session_store.set_forecasts(tid, session_id, {sku: _flat_forecast(10.0, 1.0)})
 
         data = _ok(client.get(
@@ -454,7 +455,7 @@ class TestMargenEnCarrito:
                    json={"current_stock": 5, "lead_time_days": 10, "sale_price": 5.9},
                    headers=auth_headers)
 
-        session_id = create_session(tid, "usr_test", "margin-test")["id"]
+        session_id = mark_completed(create_session(tid, "usr_test", "margin-test")["id"])
         session_store.set_forecasts(tid, session_id, {
             s: _flat_forecast(10.0, 1.0) for s in (sku_full, sku_no_price, sku_no_cost)
         })

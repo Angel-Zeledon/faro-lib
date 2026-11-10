@@ -640,7 +640,9 @@ class TestTheCashAnswerSaysWhichPlanItPriced:
         from backend.db import session_store
 
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "cash-status")["id"]
+        from tests.fixtures.planning_sessions import mark_completed
+        # A finished run: the fit refuses a session still in training (409).
+        sid = mark_completed(create_session(tid, "usr_test", "cash-status")["id"])
         r = client.put("/api/v1/inventory/stock/CASHST",
                        json={"current_stock": 0, "lead_time_days": 5,
                              "moq": 1, "unit_cost": 10.0},

@@ -1,5 +1,16 @@
 from uuid import uuid4
 
+import pytest
+
+from tests.fixtures.planning_sessions import completed
+
+
+@pytest.fixture
+def test_session(test_session):
+    """A finished run: /inventory/optimize refuses a DRAFT session (409
+    planning_session_not_usable, reason not_completed)."""
+    return completed(test_session)
+
 
 def _sku():
     return f"OPTEP_{uuid4().hex[:8]}"

@@ -25,6 +25,7 @@ from backend.inventory.service import (
     _resolve_lead_time_std, _safety_stock, best_model_by_sku,
     compute_session_accuracy, get_learned_lead_time_stds,
 )
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 
 def _risk(offsets: dict, model: str = "global_lgbm") -> dict:
@@ -328,7 +329,7 @@ class TestLearnedLeadTimeStdThreshold:
     def _seed_po(self, client, auth_headers, supplier: str) -> str:
         resp = client.post(
             "/api/v1/inventory/log-po",
-            params={"session_id": f"sess_test_{uuid.uuid4().hex[:6]}"},
+            params={"session_id": completed_session(tenant_of(auth_headers))},
             json={"items": [{
                 "sku": f"STDSEED-{uuid.uuid4().hex[:8]}",
                 "display_name": "seed", "supplier": supplier,
@@ -414,7 +415,7 @@ def _flat_forecast(daily: float, spread: float, days: int = 30) -> dict:
 def _make_po(client, auth_headers, *, sku: str, supplier: str, qty: float = 1.0) -> str:
     resp = client.post(
         "/api/v1/inventory/log-po",
-        params={"session_id": f"sess_test_{uuid.uuid4().hex[:6]}"},
+        params={"session_id": completed_session(tenant_of(auth_headers))},
         json={"items": [{
             "sku": sku, "display_name": f"Prod {sku}", "supplier": supplier,
             "signal": "PEDIR_YA", "recommended_qty": qty,

@@ -29,12 +29,23 @@ def _upload(client, headers) -> str:
     return r.json()["data"]["id"]
 
 
+def _completed_session(tenant_id: str, prefix: str) -> str:
+    """A COMPLETED session of the tenant whose id starts with `prefix`. The PDF
+    report refuses an id that is not a session of the tenant (404), so the
+    markup has to live in a real session id."""
+    sid = f"{prefix}-{uuid4().hex[:8]}"
+    execute("""INSERT INTO sessions (id, tenant_id, name, status, created_by)
+               VALUES (%s, %s, 'Pdf', 'COMPLETED', 'usr_test')""", (sid, tenant_id))
+    return sid
+
+
 class TestInventoryPdfEscapesUserText:
 
-    @pytest.mark.parametrize("session_id", ["<b>x", "x</para>", "a&b<c>d"])
+    @pytest.mark.parametrize("prefix", ["<b>x", "x</para>", "a&b<c>d"])
     def test_markup_in_the_session_id_still_yields_a_pdf(
-        self, client, auth_headers, session_id,
+        self, client, auth_headers, registered_user, prefix,
     ):
+        session_id = _completed_session(registered_user["tenant"]["id"], prefix)
         resp = client.get("/api/v1/inventory/report/pdf",
                           params={"session_id": session_id}, headers=auth_headers)
         assert resp.status_code == 200, resp.text
@@ -42,7 +53,7 @@ class TestInventoryPdfEscapesUserText:
         assert resp.content.startswith(b"%PDF")
 
     def test_markup_in_names_suppliers_and_notes_still_yields_a_pdf(
-        self, client, auth_headers, monkeypatch,
+        self, client, auth_headers, registered_user, monkeypatch,
     ):
         def _items(tenant_id, session_id, service_level=0.95, period="daily"):
             base = {
@@ -58,7 +69,9 @@ class TestInventoryPdfEscapesUserText:
 
         monkeypatch.setattr(inv_svc, "get_inventory_status", _items)
         resp = client.get("/api/v1/inventory/report/pdf",
-                          params={"session_id": "s<1>"}, headers=auth_headers)
+                          params={"session_id": _completed_session(
+                              registered_user["tenant"]["id"], "s<1>")},
+                          headers=auth_headers)
         assert resp.status_code == 200, resp.text
         assert resp.content.startswith(b"%PDF")
 

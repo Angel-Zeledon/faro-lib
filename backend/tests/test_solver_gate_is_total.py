@@ -38,6 +38,14 @@ import pytest
 
 import backend.api.v1.inventory as inventory_api
 from backend.inventory import optimizer_service as opt_svc
+from tests.fixtures.planning_sessions import completed
+
+
+@pytest.fixture
+def test_session(test_session):
+    """A finished run: the planning endpoints refuse a DRAFT session (409
+    planning_session_not_usable, reason not_completed)."""
+    return completed(test_session)
 
 
 class _SolveWatcher:

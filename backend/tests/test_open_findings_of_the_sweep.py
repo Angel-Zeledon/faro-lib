@@ -273,10 +273,10 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
             (tid, name, lead_time_days),
         )
 
-    def _po(self, client, headers, *, sku, qty, supplier, days_ago):
+    def _po(self, client, headers, tid, *, sku, qty, supplier, days_ago):
         resp = client.post(
             "/api/v1/inventory/log-po",
-            params={"session_id": f"sess_{uuid4().hex[:6]}"},
+            params={"session_id": _completed_session_id(tid)},
             json={"items": [{
                 "sku": sku, "supplier": supplier, "signal": "PEDIR_YA",
                 "recommended_qty": qty, "final_qty": qty, "unit_cost": 1.0,
@@ -304,7 +304,7 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
         prov = f"OnTime-{uuid4().hex[:6]}"
         self._supplier(tid, prov, lead_time_days=30)
 
-        po = self._po(client, auth_headers, sku="FR-1", qty=100, supplier=prov, days_ago=3)
+        po = self._po(client, auth_headers, tid, sku="FR-1", qty=100, supplier=prov, days_ago=3)
         resp = client.post(f"/api/v1/inventory/po/{po}/receive",
                            json={"lines": [{"sku": "FR-1", "received_qty": 50}]},
                            headers=auth_headers)
@@ -326,7 +326,7 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
         prov = f"Late-{uuid4().hex[:6]}"
         self._supplier(tid, prov, lead_time_days=5)
 
-        po = self._po(client, auth_headers, sku="FR-2", qty=100, supplier=prov, days_ago=40)
+        po = self._po(client, auth_headers, tid, sku="FR-2", qty=100, supplier=prov, days_ago=40)
         client.post(f"/api/v1/inventory/po/{po}/receive",
                     json={"lines": [{"sku": "FR-2", "received_qty": 50}]},
                     headers=auth_headers)
@@ -343,7 +343,7 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
         prov = f"Full-{uuid4().hex[:6]}"
         self._supplier(tid, prov, lead_time_days=60)
 
-        po = self._po(client, auth_headers, sku="FR-3", qty=10, supplier=prov, days_ago=1)
+        po = self._po(client, auth_headers, tid, sku="FR-3", qty=10, supplier=prov, days_ago=1)
         client.post(f"/api/v1/inventory/po/{po}/receive",
                     json={"lines": [{"sku": "FR-3", "received_qty": 10}]},
                     headers=auth_headers)
@@ -361,7 +361,7 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
         prov = f"Value-{uuid4().hex[:6]}"
         self._supplier(tid, prov, lead_time_days=45)
 
-        po = self._po(client, auth_headers, sku="FR-4", qty=7, supplier=prov, days_ago=2)
+        po = self._po(client, auth_headers, tid, sku="FR-4", qty=7, supplier=prov, days_ago=2)
         client.post(f"/api/v1/inventory/po/{po}/receive",
                     json={"lines": [{"sku": "FR-4", "received_qty": 1}]},
                     headers=auth_headers)

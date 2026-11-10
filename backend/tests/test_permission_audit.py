@@ -23,6 +23,7 @@ multipliers. That is the gap this file closes.
 from uuid import uuid4
 
 from backend.db.connection import query, query_one
+from tests.fixtures.planning_sessions import completed_session, mark_completed, tenant_of
 
 
 def _warehouse_name():
@@ -78,14 +79,16 @@ class TestOptimizerCrossTenant:
         Tenant B calling /inventory/optimize with tenant A's session_id must
         not see tenant A's forecasts/stock. build_optimization_input scopes
         both the forecasts (session_store, tenant+session) and the stock
-        rows (list_stock, tenant) by the CALLING user's tenant_id, so a
-        foreign session_id should simply yield no data rather than leaking it.
+        rows (list_stock, tenant) by the CALLING user's tenant_id. A foreign
+        session_id is now refused outright as one that does not exist (404
+        session_not_found) before any data is read; it used to answer 200
+        with an empty plan.
         """
         from backend.inventory import service as inv_svc
         from backend.db import session_store
 
         tid = test_tenant["id"]
-        sid = test_session["id"]
+        sid = mark_completed(test_session["id"])  # a finished run of tenant A
         sku = f"OPTAUDIT_{uuid4().hex[:8]}"
 
         inv_svc.upsert_stock(tid, sku, {
@@ -112,12 +115,10 @@ class TestOptimizerCrossTenant:
             params={"session_id": sid, "horizon_days": 7},
             headers=other_headers,
         )
-        assert foreign_resp.status_code == 200
-        data = foreign_resp.json()["data"]
-        assert not any(o["sku"] == sku for o in data["orders"]), \
-            "tenant B must not receive an order recommendation derived from tenant A's data"
-        assert data["orders"] == []
-        assert data["transfers"] == []
+        assert foreign_resp.status_code == 404, foreign_resp.text
+        assert foreign_resp.json()["error_code"] == "session_not_found"
+        assert sku not in foreign_resp.text, \
+            "tenant B must not receive anything derived from tenant A's data"
 
 
 # ── Events: cross-tenant isolation ──────────────────────────────────────────
@@ -224,7 +225,9 @@ class TestEventCrossTenant:
 
         resp = client.post(
             "/api/v1/inventory/events/simulate",
-            json={"session_id": "sess_x", "event_id": ev["id"]},
+            json={"session_id": completed_session(tenant_of(other_headers)),
+                  "event_id": ev["id"]},
             headers=other_headers,
         )
         assert resp.status_code == 404
+        assert resp.json()["error_code"] == "event_not_found"

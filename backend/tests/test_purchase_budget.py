@@ -14,6 +14,7 @@ from backend.auth.jwt_handler import create_access_token
 from backend.db.connection import execute, query, query_one
 from backend.inventory import service as inv_svc
 from backend.users import service as user_svc
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 BUDGETS = "/api/v1/inventory/budgets"
 STATUS = "/api/v1/inventory/budget/status"
@@ -40,7 +41,7 @@ def _order(client, headers, *, qty, cost, supplier="Acme", reason=None, warehous
         body["budget_override_reason"] = reason
     if warehouse:
         body["destination_warehouse"] = warehouse
-    return client.post(LOG_PO, params={"session_id": f"sess_{uuid4().hex[:6]}"},
+    return client.post(LOG_PO, params={"session_id": completed_session(tenant_of(headers))},
                        json=body, headers=headers)
 
 
@@ -257,7 +258,8 @@ class TestOrderHook:
         client.post(BUDGETS, json=_body(amount=1, hard_cap=True), headers=analyst_headers)
         body = {"items": [{"sku": "NC", "signal": "PEDIR_YA", "recommended_qty": 50,
                            "final_qty": 50, "status": "approved"}]}
-        r = client.post(LOG_PO, params={"session_id": "s1"}, json=body, headers=analyst_headers)
+        r = client.post(LOG_PO, params={"session_id": completed_session(test_tenant["id"])},
+                        json=body, headers=analyst_headers)
         # nothing measurable to compare: the order is not blocked by a made-up zero
         assert r.status_code == 201
 
@@ -277,11 +279,12 @@ class TestOrderHook:
         # First order fits.
         body = {"items": [{"sku": "K", "signal": "PEDIR_YA", "recommended_qty": 8, "final_qty": 8,
                            "unit_cost": 10, "status": "approved"}]}
-        first = client.post(LOG_PO, params={"session_id": "s"}, json=body,
+        sid = completed_session(tid)
+        first = client.post(LOG_PO, params={"session_id": sid}, json=body,
                             headers={**analyst_headers, "Idempotency-Key": key})
         assert first.status_code == 201
         # The replay now sees only 20 free but must answer with the existing order.
-        again = client.post(LOG_PO, params={"session_id": "s"}, json=body,
+        again = client.post(LOG_PO, params={"session_id": sid}, json=body,
                             headers={**analyst_headers, "Idempotency-Key": key})
         assert again.status_code == 200 and again.json()["data"]["replayed"] is True
         assert query_one("SELECT COUNT(*) AS n FROM inventory_po_log WHERE tenant_id = %s", (tid,))["n"] == 1
@@ -312,7 +315,7 @@ class TestPlan:
              "signal": "PEDIR_PRONTO", "abc": "C", "moq": 1, "money_at_risk": 50.0, "display_name": "C"},
         ]
         monkeypatch.setattr(svc, "candidate_rows", lambda user, session_id, row: (rows, "daily"))
-        r = client.post(PLAN, json={"session_id": "s"}, headers=viewer_headers)
+        r = client.post(PLAN, json={"session_id": completed_session(tid)}, headers=viewer_headers)
         assert r.status_code == 200, r.text
         d = r.json()["data"]
         by = {ln["sku"]: ln for ln in d["lines"]}
@@ -331,7 +334,8 @@ class TestPlan:
                  "unit_cost": 3.0, "signal": "PEDIR_YA", "abc": "A", "moq": 1,
                  "money_at_risk": 10.0 * i} for i in range(1, 6)]
         monkeypatch.setattr(svc, "candidate_rows", lambda user, session_id, row: (rows, "daily"))
-        d = client.post(PLAN, json={"session_id": "s"}, headers=analyst_headers).json()["data"]
+        d = client.post(PLAN, json={"session_id": completed_session(test_tenant["id"])},
+                        headers=analyst_headers).json()["data"]
         assert all(ln["status"] == "funded" and ln["funded_qty"] == ln["recommended_qty"]
                    for ln in d["lines"])
 

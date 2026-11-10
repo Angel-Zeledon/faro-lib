@@ -35,6 +35,7 @@ import pytest
 from backend.api.v1.currency import DEFAULT_CODE, SUPPORTED, currency_of
 from backend.db.connection import query_one
 from backend.formatting import DEFAULT_CURRENCY, money
+from tests.fixtures.planning_sessions import mark_completed
 
 USD = {"code": "USD", **SUPPORTED["USD"]}
 CRC = {"code": "CRC", **SUPPORTED["CRC"]}
@@ -345,7 +346,7 @@ class TestBriefingAndNarrativeThreadTheSetting:
     ):
         from backend.sessions.service import create_session
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "cur-briefing")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "cur-briefing")["id"])
         self._pile_of_stock(client, auth_headers, tid, sid, "CURBRF")
         self._set_currency(client, auth_headers, "USD")
 
@@ -371,7 +372,7 @@ class TestBriefingAndNarrativeThreadTheSetting:
         monkeypatch.setattr(ns, "_get_client", lambda *a, **k: None)
 
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "cur-narrative")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "cur-narrative")["id"])
         self._pile_of_stock(client, auth_headers, tid, sid, "CURNAR")
         self._set_currency(client, auth_headers, "USD")
 
@@ -423,7 +424,7 @@ class TestBriefingAndNarrativeThreadTheSetting:
         monkeypatch.setattr(ns, "_call_llm", fake_call)
 
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "cur-prompt")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "cur-prompt")["id"])
         self._pile_of_stock(client, auth_headers, tid, sid, "CURPMT")
         self._set_currency(client, auth_headers, "USD")
 
@@ -451,7 +452,7 @@ class TestBriefingAndNarrativeThreadTheSetting:
         """The anchor market must be untouched by all of the above."""
         from backend.sessions.service import create_session
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "cur-anchor")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "cur-anchor")["id"])
         self._pile_of_stock(client, auth_headers, tid, sid, "CURCRC")
 
         r = client.get(f"/api/v1/inventory/morning-briefing?session_id={sid}",
@@ -473,7 +474,7 @@ class TestInventoryPdfCarriesTheTenantsCurrency:
         from backend.inventory import service as svc
 
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "cur-pdf")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "cur-pdf")["id"])
         r = client.put("/api/v1/inventory/stock/PDFCUR",
                        json={"current_stock": 50, "lead_time_days": 10,
                              "moq": 1, "unit_cost": 100.0}, headers=auth_headers)

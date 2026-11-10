@@ -20,6 +20,7 @@ import csv
 import io
 
 from backend.db.connection import execute, query, query_one
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 
 def _po(tid: str, lines: list[tuple[str, float, float | None, str]]) -> dict:
@@ -178,7 +179,9 @@ def _export(client, headers, monkeypatch, period: str) -> list[list[str]]:
     monkeypatch.setattr(inv, "get_inventory_status", lambda *a, **k: [dict(r) for r in _ROWS])
     monkeypatch.setattr(planning_service, "get_planning",
                         lambda t: {"period": period, "horizon": 4})
-    r = client.get("/api/v1/inventory/status/export-po?session_id=sess-csv", headers=headers)
+    # A finished run of the caller's tenant (the export refuses an unknown id).
+    sid = completed_session(tenant_of(headers))
+    r = client.get(f"/api/v1/inventory/status/export-po?session_id={sid}", headers=headers)
     assert r.status_code == 200, r.text
     return list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
 
