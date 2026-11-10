@@ -8,6 +8,11 @@ import type { PlanningState, PlanningPeriod } from '@/lib/types'
 
 interface PlanningValue {
   planning: PlanningState | null
+  // True once the first load has answered (or spent its retries). Until then
+  // `planning === null` means "not known yet", not "there is none" — a screen
+  // that picks a default session from it must wait for this, or it races the
+  // request and settles on whichever session happened to be listed first.
+  loaded: boolean
   // Persist a new period/horizon and refresh the shared state so consumers
   // (useAutoSession, the inventory/hoy pages) react to the new active session.
   apply: (period: PlanningPeriod, horizon: number) => Promise<void>
@@ -21,6 +26,7 @@ const PlanningContext = createContext<PlanningValue | null>(null)
 
 export function PlanningProvider({ children }: { children: React.ReactNode }) {
   const [planning, setPlanningState] = useState<PlanningState | null>(null)
+  const [loaded, setLoaded] = useState(false)
 
   // Load the active planning view. A transient failure (e.g. a /planning 401
   // that races the silent token refresh right after the quick-start redirect)
@@ -43,7 +49,7 @@ export function PlanningProvider({ children }: { children: React.ReactNode }) {
 
   const reload = useCallback(() => load(1), [load])
 
-  useEffect(() => { load(2) }, [load])
+  useEffect(() => { load(2).finally(() => setLoaded(true)) }, [load])
 
   const apply = useCallback(async (period: PlanningPeriod, horizon: number) => {
     await setPlanning(period, horizon)
@@ -54,7 +60,7 @@ export function PlanningProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <PlanningContext.Provider value={{ planning, apply, reload }}>
+    <PlanningContext.Provider value={{ planning, loaded, apply, reload }}>
       {children}
     </PlanningContext.Provider>
   )

@@ -63,7 +63,9 @@ export default function ConsensusPage() {
   const narrow = useIsNarrow()
   const errorDetail = useErrorDetail()
   const confirm = useConfirm()
-  const planning = usePlanning()?.planning ?? null
+  const planningCtx = usePlanning()
+  const planning = planningCtx?.planning ?? null
+  const planningSettled = !planningCtx || planningCtx.loaded
   const me = getUser()
   const canWrite = me?.role === 'admin' || me?.role === 'analyst'
   const locale = localeFor(lang)
@@ -108,11 +110,13 @@ export default function ConsensusPage() {
       .catch(e => { setSessions([]); setError(errorDetail(e)) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // Waits for the planning state, like /precision: picking before it answered
+  // fell back to the newest session and never looked again.
   useEffect(() => {
-    if (sessionId || !sessions?.length) return
+    if (sessionId || !sessions?.length || !planningSettled) return
     const active = planning?.active_session_id
     setSessionId((sessions.find(s => s.session_id === active) ?? sessions[0]).session_id)
-  }, [sessions, planning, sessionId])
+  }, [sessions, planning, planningSettled, sessionId])
 
   const loadSettings = useCallback(() => {
     getConsensusSettings().then(s => {

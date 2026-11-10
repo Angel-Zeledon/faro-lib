@@ -136,7 +136,10 @@ function PrecisionInner() {
   const { t, lang } = useLanguage()
   const router = useRouter()
   const params = useSearchParams()
-  const planning = usePlanning()?.planning ?? null
+  const planningCtx = usePlanning()
+  const planning = planningCtx?.planning ?? null
+  // Outside the provider there is nothing to wait for.
+  const planningSettled = !planningCtx || planningCtx.loaded
   const canEdit = ['admin', 'analyst'].includes(getUser()?.role ?? '')
   const narrow = useIsNarrow()
 
@@ -161,14 +164,18 @@ function PrecisionInner() {
   }, [])
 
   // Default to the session named in the link, else the one the app plans from.
+  // Without a link it waits for the planning state: picking before it answered
+  // fell back to the newest session (a weekly sibling, say) and never looked
+  // again, so the screen opened on a run planning does not use.
   useEffect(() => {
     if (sessionId || !sessions?.length) return
     const wanted = params.get('session')
+    if (!wanted && !planningSettled) return
     const active = planning?.active_session_id
     const pick = sessions.find(s => s.session_id === wanted)
       ?? sessions.find(s => s.session_id === active) ?? sessions[0]
     setSessionId(pick.session_id)
-  }, [sessions, planning, sessionId, params])
+  }, [sessions, planning, planningSettled, sessionId, params])
 
   useEffect(() => {
     if (!sessionId) return
