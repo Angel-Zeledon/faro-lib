@@ -21,6 +21,7 @@ from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.inventory import signal_thresholds as svc
 from backend.schemas.common import ok
+from backend.sessions.planning_scope import refuse_non_planning_session
 
 router = APIRouter(prefix="/inventory/signal-thresholds", tags=["inventory-signal-thresholds"])
 
@@ -82,6 +83,7 @@ def preview_thresholds(
     wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
     from backend.sessions import planning_service
 
+    refuse_non_planning_session(user.tenant_id, body.session_id)
     session_id = body.session_id or planning_service.resolve_active_session(user.tenant_id)
     if not session_id:
         # Degrade out loud: no trained session means there is no semáforo to

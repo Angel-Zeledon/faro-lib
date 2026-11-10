@@ -19,6 +19,7 @@ from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.inventory import service_level_classes as svc
 from backend.schemas.common import ok
+from backend.sessions.planning_scope import refuse_non_planning_session
 
 router = APIRouter(prefix="/inventory/service-level-classes", tags=["inventory-service-level-classes"])
 
@@ -34,6 +35,7 @@ def get_service_level_classes(
     user: CurrentUser = Depends(get_current_user),
 ):
     wscope.require_company_wide(user)  # company-wide classification
+    refuse_non_planning_session(user.tenant_id, session_id)
     return ok(svc.get_suggestions(user.tenant_id, session_id))
 
 
@@ -44,6 +46,7 @@ def apply_service_level_class(
     user: CurrentUser = Depends(require_analyst_or_above),
 ):
     wscope.require_company_wide(user)
+    refuse_non_planning_session(user.tenant_id, body.session_id)
     result = svc.apply_suggestion(user.tenant_id, body.abc, body.session_id)
     audit.note(
         request, target_id=result["abc"], label=f"service level class {result['abc']}",

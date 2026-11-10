@@ -46,14 +46,32 @@ class TestPutLandsOnTheRowTheSkuHas:
         assert _rows(tid, sku) == {"Norte": 55.0}       # no phantom 'principal'
         assert r.json()["data"]["warehouse"] == "Norte"
 
-    def test_a_sku_in_two_warehouses_with_principal_updates_principal_only(
+    def test_a_sku_in_two_warehouses_with_principal_is_a_422_that_changes_nothing(
+            self, client, analyst_headers, test_tenant):
+        # A PUT always carries the count, and with no warehouse named the
+        # figure is as likely the network total the all-warehouses view shows
+        # (30 here) as principal's own 10. Writing it into principal used to
+        # leave the network at 99 + 20.
+        tid = test_tenant["id"]
+        sku = _sku()
+        _seed(tid, sku, "principal", 10)
+        _seed(tid, sku, "Norte", 20)
+        r = _put(client, analyst_headers, sku, {"current_stock": 99})
+        assert r.status_code == 422, r.text
+        body = r.json()
+        assert body["error_code"] == "stock_warehouse_required"
+        assert set(body["error_params"]["warehouses"].split(", ")) == {"principal", "Norte"}
+        assert _rows(tid, sku) == {"principal": 10.0, "Norte": 20.0}
+
+    def test_a_sku_in_two_warehouses_updates_the_one_named(
             self, client, analyst_headers, test_tenant):
         tid = test_tenant["id"]
         sku = _sku()
         _seed(tid, sku, "principal", 10)
         _seed(tid, sku, "Norte", 20)
-        assert _put(client, analyst_headers, sku, {"current_stock": 99}).status_code == 200
-        assert _rows(tid, sku) == {"principal": 99.0, "Norte": 20.0}
+        r = _put(client, analyst_headers, sku, {"current_stock": 17, "warehouse": "Norte"})
+        assert r.status_code == 200, r.text
+        assert _rows(tid, sku) == {"principal": 10.0, "Norte": 17.0}
 
     def test_a_sku_in_several_warehouses_and_no_principal_is_a_422_that_changes_nothing(
             self, client, analyst_headers, test_tenant):

@@ -13,6 +13,7 @@ from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user
 from backend.schemas.common import ok
 from backend.sessions import planning_service
+from backend.sessions.planning_scope import refuse_non_planning_session
 
 router = APIRouter(
     prefix="/ai", tags=["ai-insights"],
@@ -66,6 +67,8 @@ def morning_narrative(
     from backend.inventory.service import get_morning_briefing
     from backend.ai.narrative_service import generate_morning_narrative
 
+    # Outside the try: the refusal is a 409 with its own code, not a 500.
+    refuse_non_planning_session(user.tenant_id, body.session_id)
     try:
         # Read the briefing in the tenant's ACTIVE planning period — the same
         # resolution /inventory/morning-briefing uses for the KPI tile. Without
@@ -97,6 +100,7 @@ def inventory_insight(
     from backend.inventory.service import get_inventory_status
     from backend.ai.narrative_service import generate_inventory_insight
 
+    refuse_non_planning_session(user.tenant_id, body.session_id)
     try:
         period = planning_service.get_planning(user.tenant_id).get("period", "daily")
         items  = get_inventory_status(user.tenant_id, body.session_id, period=period)
