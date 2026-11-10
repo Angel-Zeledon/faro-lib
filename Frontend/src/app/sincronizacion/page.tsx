@@ -426,8 +426,11 @@ export default function InventorySyncPage() {
         // Nothing to read: the preview is a dry_run batch from the customer's system.
         setNotice(t('isync.push_saved'))
       } else {
-        // The preview that allows turning it on is of the SAVED configuration.
-        setDry(await dryRunSyncProfile(saved.id))
+        // The preview that allows turning it on is of the SAVED configuration,
+        // and that preview is what clears `needs_dry_run` on the server. The
+        // list read above predates it, so without a second read "Encender"
+        // stayed disabled right next to a successful preview.
+        try { setDry(await dryRunSyncProfile(saved.id)) } finally { load() }
       }
     } catch (e) { setError(errorDetail(e)) } finally { setBusy(false) }
   }
