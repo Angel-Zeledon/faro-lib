@@ -16,6 +16,7 @@ Example:
 from __future__ import annotations
 
 import logging
+import zlib
 from enum import Enum
 
 import numpy as np
@@ -131,6 +132,11 @@ class Pipeline:
         # so the ONE band it publishes per SKU belongs to the model the purchase
         # is actually computed from.
         self._champion_by_sku: Dict[str, str] = {}
+        # The target as it arrived, before auto-correct clipped it; set by
+        # run(). None for a caller that never ran the pipeline.
+        self._observed_target: Optional[pd.Series] = None
+        # {runners: {model: (fn, extra kwargs)}, args, horizon}; set by run().
+        self._stat_backtest: Optional[dict] = None
 
     def _maybe_resample(self, df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -256,7 +262,13 @@ class Pipeline:
         log.info("Pipeline: running validation layers...")
         validation_findings = self._run_validation(df, val_cfg)
 
-        # 2b. Auto-correct: fill NaN gaps, clip outliers per SKU
+        # 2b. Auto-correct: fill NaN gaps, clip outliers per SKU.
+        # The demand as OBSERVED is kept aside (same index — auto-correct and
+        # censoring rewrite values, never rows): clipping is a choice about
+        # what the models learn from, but the lead-time cushion has to cover
+        # the demand that actually arrives, spikes included. See
+        # `_intermittent_demand_risk`.
+        self._observed_target = df[c.target].astype(float).copy()
         df, correction_log = auto_correct_data(df, val_cfg, clip_outliers=True)
         for entry in correction_log.to_list():
             log.info(f"[auto_correct] {entry['action']}: {entry['description']}")
@@ -501,6 +513,20 @@ class Pipeline:
         if stat_total <= 0:
             _stage("stat_training", skipped=True)
 
+        # Kept for `_statistical_demand_risk`, which refits a statistical
+        # CHAMPION at a few rolling origins with the same runner and the same
+        # arguments it was trained with here.
+        self._stat_backtest = {
+            "runners": {
+                name: (fn, ({"holiday_country": getattr(cfg.features, "holiday_country", "") or ""}
+                            if name == "prophet" else {}))
+                for name, fn in stat_runners
+            },
+            "args": (c.date, c.target, _primary_group(c), t.train_ratio,
+                     t.min_history, t.seasonal_period),
+            "horizon": h,
+        }
+
         for model_name, run_fn in stat_runners:
             skus = router.skus_for_model(routing, model_name)
             if not skus:
@@ -621,7 +647,9 @@ class Pipeline:
             forecast_df=forecast_df,
             inventory_df=inventory_df,
             quality_df=quality_df,
-            demand_risk=self._demand_risk(results_ml, cfg.forecast.quantiles),
+            demand_risk=self._demand_risk(
+                results_ml, cfg.forecast.quantiles, df=df, forecast_df=forecast_df,
+            ),
             policy_backtest=self._policy_backtest(results_ml, b),
             run_id=run_id,
             config_hash=cfg.hash,
@@ -1186,7 +1214,7 @@ class Pipeline:
             return {}
         return {"summary": aggregate(comparisons), "by_sku": per_sku}
 
-    def _demand_risk(self, results_ml: dict, quantiles) -> dict:
+    def _demand_risk(self, results_ml: dict, quantiles, df=None, forecast_df=None) -> dict:
         """
         Per-SKU uncertainty of CUMULATIVE demand, which is what a reorder point
         is actually exposed to.
@@ -1223,6 +1251,20 @@ class Pipeline:
         absent from the result and the consumer keeps its classical formula
         rather than being handed a quantile estimated from a handful of
         points.
+
+        Calibrated (stability.md 17, 2026-11-09). Two changes made the printed
+        service level the one delivered:
+
+          * the bank's quantile is the split-conformal order statistic, not an
+            interpolation inside the sample (`horizon_bands(finite_sample=
+            True)`) — the rank whose coverage of the NEXT lead time is at least
+            the level asked for;
+          * an INTERMITTENT series is not read from the pooled bank at all.
+            Its cushion is the empirical quantile of its own realised
+            lead-time sums minus the champion's summed forecast
+            (`_intermittent_demand_risk`), whatever family the champion is —
+            a croston or ETS champion used to get no measured band and fell
+            back to `z*sigma*sqrt(L)`, measured at ~50% against 95%.
         """
         from forecasting_core.evaluation.conformal import (
             MIN_RESIDUALS_PER_HORIZON, enforce_horizon_monotonic,
@@ -1257,7 +1299,8 @@ class Pipeline:
             # scale grows with the horizon by construction. The structure is
             # restored afterwards instead, which is where it belongs.
             bands = enforce_horizon_monotonic(
-                horizon_bands(cumulative, levels, pool_across_horizons=False)
+                horizon_bands(cumulative, levels, pool_across_horizons=False,
+                              finite_sample=True)
             )
             offsets = {
                 str(h): {
@@ -1295,8 +1338,201 @@ class Pipeline:
                 "model": entry.get("model"),
                 "quantiles": levels,
                 "cumulative_offsets": offsets,
+                "method": "residual_bank",
             }
+        # A statistical champion (prophet, ETS, ARIMA...) has no walk-forward
+        # bank of its own; it gets one from a few rolling refits.
+        risk.update(self._statistical_demand_risk(df, levels, skip=set(risk)))
+        # Intermittent series REPLACE whatever the bank said — see the
+        # docstring and `_intermittent_demand_risk`.
+        risk.update(self._intermittent_demand_risk(df, forecast_df, levels))
         return risk
+
+    # Rolling origins refitted per statistical champion. Pooled across every
+    # SKU that shares the champion model and series stratum (as the Trainer
+    # pools its walk-forward bank), so a horizon needs MIN_RESIDUALS_PER_HORIZON
+    # residuals from roughly eight such SKUs; a thinner pool publishes nothing.
+    STAT_BACKTEST_ORIGINS = 4
+
+    def _statistical_demand_risk(self, df, levels, skip=()) -> dict:
+        """
+        {sku: risk entry} for every SKU whose CHAMPION is a statistical model.
+
+        Measured 2026-11-09 (stability.md 17): on the drifting catalogue more
+        than half the SKUs were won by Prophet, and a statistical champion had
+        no rolling-origin residuals at all — `_demand_risk` published nothing
+        for it and the backend fell back to `z*sigma*sqrt(L)`, the formula 17b
+        measured delivering 69-84% against 95%.
+
+        The cure is the one the ML champions already have: the cumulative error
+        of the champion's OWN forecast, measured from rolling origins. Each
+        origin refits the champion's runner on the history BEFORE it (the exact
+        call `run()` made, truncated) and scores the summed forecast against
+        what followed. Residuals are divided by the series' scale, pooled per
+        (model, stratum), read at the split-conformal rank, and scaled back —
+        the Trainer's bank, built for a family that has no folds of its own.
+
+        Cost: `STAT_BACKTEST_ORIGINS` runner calls per statistical-champion
+        SKU, nothing for any other SKU. A runner failure at one origin loses
+        that origin only.
+        """
+        from forecasting_core.data.quality import SERIES_INTERMITTENT, classify_series
+        from forecasting_core.evaluation.conformal import (
+            MIN_RESIDUALS_PER_HORIZON, enforce_horizon_monotonic, enforce_monotonic,
+            horizon_bands,
+        )
+        from forecasting_core.training.trainer import _series_scale
+
+        spec = getattr(self, "_stat_backtest", None)
+        if df is None or not spec:
+            return {}
+        runners, args, h = spec["runners"], spec["args"], int(spec["horizon"])
+        date_col, target, group, _ratio, min_history, _period = args
+        if h < 1 or not group or group not in df.columns:
+            return {}
+        todo = {sku: model for sku, model in self._champion_by_sku.items()
+                if model in runners and sku not in skip}
+        if not todo:
+            return {}
+
+        step = max(1, h // 2)
+        bank: Dict[tuple, Dict[int, list]] = {}
+        meta: Dict[str, tuple] = {}
+        groups = {str(k): g for k, g in df.groupby(group)}
+        for sku, model in todo.items():
+            g = groups.get(sku)
+            if g is None:
+                continue
+            g = g.sort_values(date_col)
+            y = g[target].astype(float).fillna(0.0).to_numpy()
+            stratum = classify_series(pd.Series(y))
+            if stratum == SERIES_INTERMITTENT:
+                continue    # read from its own lead-time sums instead
+            meta[sku] = (model, stratum, _series_scale(pd.Series(y)))
+            fn, extra = runners[model]
+            for k in range(self.STAT_BACKTEST_ORIGINS):
+                cut = len(y) - h - k * step
+                if cut < max(int(min_history), 2 * h):
+                    break
+                try:
+                    out = fn(g.iloc[:cut], *args, horizon=h, **extra)
+                    fc = np.asarray((out.get(sku) or {}).get("forecast"), dtype=float)
+                except Exception as e:
+                    log.warning(f"Statistical backtest {model} {sku} @ {cut} failed: {e}")
+                    continue
+                if fc.size < h:
+                    continue
+                err = np.cumsum(y[cut:cut + h]) - np.cumsum(np.clip(fc[:h], 0.0, None))
+                per_h = bank.setdefault((model, stratum), {})
+                for i in range(h):
+                    per_h.setdefault(i + 1, []).append(float(err[i]) / meta[sku][2])
+
+        out_risk: dict = {}
+        for sku, (model, stratum, scale) in meta.items():
+            cumulative = {hh: np.asarray(v) for hh, v in bank.get((model, stratum), {}).items()
+                          if len(v) >= MIN_RESIDUALS_PER_HORIZON}
+            if not cumulative:
+                continue
+            bands = enforce_horizon_monotonic(horizon_bands(
+                cumulative, levels, pool_across_horizons=False, finite_sample=True))
+            out_risk[sku] = {
+                "model": model,
+                "quantiles": levels,
+                "cumulative_offsets": {
+                    str(hh): {str(q): round(float(v) * scale, 4)
+                              for q, v in enforce_monotonic(band).items()}
+                    for hh, band in sorted(bands.items())
+                },
+                "method": "statistical_backtest",
+            }
+        return out_risk
+
+    def _intermittent_demand_risk(self, df, forecast_df, levels) -> dict:
+        """
+        {sku: risk entry} for every INTERMITTENT series with a champion.
+
+        The pooled residual bank fails on zero-inflated series for a structural
+        reason (stability.md 17b: four refutations — per-horizon bands twice,
+        stratification, a compound model folded INTO the bank). The quantity
+        the buyer is exposed to is observable directly instead: every window of
+        L consecutive buckets in the series' own history is one realised
+        lead-time demand. `intermittent_lead_time_offsets` reads its quantile
+        and subtracts the champion's summed forecast, so the reorder point
+        (forecast + offset) lands on that quantile whichever family won the SKU
+        — croston and ETS champions included, which had no measured band at all.
+
+        Classified with the same `classify_series` (and the run's own
+        intermittency threshold) the trainer banks by, so a SKU is never read
+        from the bank in one place and from its own sums in another.
+
+        The sums are read from the demand as OBSERVED (`_observed_target`),
+        not from the frame auto-correct clipped for training: the cushion has
+        to cover the orders that actually arrive, and on a lumpy series the
+        big ones are the point.
+        """
+        from forecasting_core.data.quality import SERIES_INTERMITTENT, classify_series
+        from forecasting_core.evaluation.conformal import enforce_monotonic
+        from forecasting_core.evaluation.lead_time_demand import (
+            intermittent_lead_time_offsets,
+        )
+
+        if df is None or forecast_df is None or getattr(forecast_df, "empty", True):
+            return {}
+        c = self.config.columns
+        group = _primary_group(c)
+        if not group or group not in df.columns or c.target not in df.columns:
+            return {}
+        try:
+            threshold = float(self.config.routing.thresholds.intermittency)
+        except Exception:
+            threshold = 0.4
+        min_history = int(getattr(self.config.training, "min_history", 30) or 30)
+
+        fc_by_key = {
+            (str(sku), str(model)): grp.sort_values("step")["forecast"].to_numpy(dtype=float)
+            for (sku, model), grp in forecast_df.groupby(["sku", "model"])
+        }
+        out: dict = {}
+        for sku_val, g in df.groupby(group):
+            sku = str(sku_val)
+            champion = self._champion_by_sku.get(sku)
+            if champion is None:
+                continue
+            g = g.sort_values(c.date)
+            y = g[c.target].astype(float)
+            observed_all = getattr(self, "_observed_target", None)
+            if observed_all is not None:
+                # Undo the outlier clip, keep any censoring recovery: clipping
+                # only lowers a value and recovery only raises it, so the
+                # larger of observed and corrected is the demand that arrived.
+                observed = observed_all.reindex(g.index)
+                y = pd.Series(np.fmax(y.to_numpy(), observed.to_numpy()), index=g.index)
+            y = y.fillna(0.0)
+            if classify_series(
+                y.reset_index(drop=True), min_history=min_history,
+                intermittency_threshold=threshold,
+            ) != SERIES_INTERMITTENT:
+                continue
+            fc = fc_by_key.get((sku, champion))
+            if fc is None or fc.size == 0:
+                continue
+            seed = zlib.crc32(f"lead_time_sums|{sku}".encode()) & 0xFFFFFFFF
+            bands = intermittent_lead_time_offsets(
+                y.to_numpy(), fc, range(1, fc.size + 1), levels, seed=seed,
+            )
+            if not bands:
+                continue
+            out[sku] = {
+                "model": champion,
+                "quantiles": levels,
+                "cumulative_offsets": {
+                    str(h): {str(q): round(float(v), 4)
+                             for q, v in enforce_monotonic(band).items()}
+                    for h, band in sorted(bands.items())
+                },
+                "method": "lead_time_sums",
+            }
+        return out
 
     def _compute_baselines(self, df, c, t):
         from forecasting_core.evaluation.baselines import BaselineEvaluator

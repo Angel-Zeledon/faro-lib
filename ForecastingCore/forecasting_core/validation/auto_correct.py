@@ -144,6 +144,19 @@ def auto_correct_data(
             q1, q3 = s.quantile(0.25), s.quantile(0.75)
             iqr = q3 - q1
             lo, hi = q1 - 3 * iqr, q3 + 3 * iqr
+            # A zero-inflated series (at least a quarter of its buckets are
+            # zero, so q1 == 0) is judged by its DEMAND OCCASIONS, not by its
+            # zeros. Bounds from every bucket described the zeros: on a series
+            # that is 75%+ zero, q3 = iqr = 0 and the upper bound was 0, so
+            # this "outlier" clip erased every single sale and the models
+            # trained on a flat zero (stability.md 17, 2026-11-09: forecast 0,
+            # semáforo "no pedir", on the slow movers where the cushion is the
+            # whole decision). Spikes among the occasions are still clipped;
+            # a zero is never an outlier.
+            positive = s[s > 0]
+            if q1 <= 0 and len(positive) >= 4:
+                p1, p3 = positive.quantile(0.25), positive.quantile(0.75)
+                lo, hi = min(lo, 0.0), p3 + 3 * (p3 - p1)
             clipped = ((s < lo) | (s > hi)).sum()
             if clipped > 0:
                 # Clip bounds come from quantiles and are almost always

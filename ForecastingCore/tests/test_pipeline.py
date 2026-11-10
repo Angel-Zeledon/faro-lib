@@ -518,9 +518,9 @@ class _FakeGlobalForecaster:
 
 
 def _ascending_residuals(n, scale=1.0):
-    """n ascending values scaled by `scale`. `np.quantile(., 0.95)` on this
-    array is deterministic (index 0.95*(n-1), linear interpolation) — for
-    n=40 that is exactly `37.05 * scale` — which is what the monotonicity
+    """n ascending values scaled by `scale`. The cumulative band reads the
+    split-conformal order statistic (rank ceil((n+1)*0.95)) — for n=40 that is
+    the 39th value, exactly `38 * scale` — which is what the monotonicity
     test below depends on to predict the exact clamped value."""
     return (np.arange(n, dtype=float) * scale).tolist()
 
@@ -637,8 +637,11 @@ class TestDemandRiskBank:
         assert risk["S1"]["model"] == "global_lgbm"
         # Read from the forecaster's own band and scale, not the per-SKU
         # entry's series_scale (10.0, which would give a different number).
+        # The band is the split-conformal order statistic since 2026-11-09
+        # (stability.md 17), not an interpolation inside the sample.
+        from forecasting_core.evaluation.lead_time_demand import conformal_quantile
         expected_offset = round(
-            float(np.quantile(_ascending_residuals(n, scale=5.0), 0.95)) * 5.0, 4,
+            conformal_quantile(_ascending_residuals(n, scale=5.0), 0.95) * 5.0, 4,
         )
         assert risk["S1"]["cumulative_offsets"]["1"]["0.95"] == pytest.approx(expected_offset)
 
@@ -654,9 +657,9 @@ class TestDemandRiskBank:
         entry = {
             "sku": "S1", "model": "lgbm",
             "cumulative_residuals_by_horizon": {
-                1: _ascending_residuals(n, scale=1.0),   # raw q95 ~= 37.05
-                2: _ascending_residuals(n, scale=0.5),   # raw q95 ~= 18.525 (the dip)
-                3: _ascending_residuals(n, scale=2.0),   # raw q95 ~= 74.1
+                1: _ascending_residuals(n, scale=1.0),   # raw q95 = 38
+                2: _ascending_residuals(n, scale=0.5),   # raw q95 = 19 (the dip)
+                3: _ascending_residuals(n, scale=2.0),   # raw q95 = 76
             },
             "series_scale": 1.0,
         }
@@ -670,7 +673,7 @@ class TestDemandRiskBank:
 
         assert v1 <= v2 <= v3, f"bands are not monotonic in the horizon: {v1}, {v2}, {v3}"
         # Not merely non-decreasing by coincidence: h=2's own raw quantile
-        # (~18.525) is smaller than h=1's (~37.05). A monotone result at h=2
+        # (19) is smaller than h=1's (38). A monotone result at h=2
         # equal to h=1 proves the dip was actually clamped upward, not that
         # this fixture happened not to trigger it.
         assert v2 == pytest.approx(v1), (
