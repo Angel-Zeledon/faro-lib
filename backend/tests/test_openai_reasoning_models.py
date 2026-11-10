@@ -54,3 +54,38 @@ class TestTheBody:
         assert b["temperature"] == 0.2
         assert "reasoning_effort" not in b
         assert b["max_tokens"] == 100
+
+
+class TestTheTenantClientDefault:
+    def test_a_feature_that_names_no_effort_gets_minimal(self, monkeypatch):
+        # The client builds the body through adapters.openai_body; capture it
+        # instead of calling OpenAI.
+        from backend.ai.providers import client as client_mod
+        seen = {}
+        real = adapters.openai_body
+
+        def spy(spec, **kw):
+            seen.update(kw)
+            return real(spec, **kw)
+
+        monkeypatch.setattr(client_mod.adapters, "openai_body", spy)
+
+        class Stop(Exception):
+            pass
+
+        def boom(*a, **k):
+            raise Stop()
+
+        monkeypatch.setattr(client_mod, "call_with_retries", boom)
+        monkeypatch.setattr(client_mod.store, "row", lambda tid: None)
+        monkeypatch.setattr(client_mod.store, "breaker_state", lambda r, c: "closed")
+        cfg = client_mod.store.ProviderConfig.__new__(client_mod.store.ProviderConfig)
+        for k, v in dict(tenant_id="t1", provider="openai", model="gpt-5-nano", api_key="k",
+                         temperature=None, max_tokens=None).items():
+            object.__setattr__(cfg, k, v)
+        msgs = client_mod._TenantMessages(cfg, timeout=5)
+        try:
+            msgs.create(max_tokens=350, system="s", messages=[{"role": "user", "content": "x"}])
+        except Stop:
+            pass
+        assert seen.get("reasoning_effort") == "minimal"

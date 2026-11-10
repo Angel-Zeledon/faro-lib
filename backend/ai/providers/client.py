@@ -204,7 +204,12 @@ class _TenantMessages:
                                         messages=messages or [], max_tokens=min(max_tokens, cap),
                                         tools=tools, tool_choice=tool_choice,
                                         temperature=cfg.temperature,
-                                        reasoning_effort=reasoning_effort)
+                                        # Every feature here asks for a few hundred tokens
+                                        # (advice 350, narratives 400-700): at a reasoning
+                                        # model's default effort the thinking alone can use
+                                        # them up and the answer comes back empty. Minimal
+                                        # unless the caller asks for more.
+                                        reasoning_effort=reasoning_effort or "minimal")
 
         sem = _semaphore(cfg.tenant_id, s["concurrency"])
         if not sem.acquire(timeout=min(10.0, budget)):
