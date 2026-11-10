@@ -216,6 +216,14 @@
      viewport, but never shrink below the content, so a long page measures its
      real height instead of reporting a box smaller than what it paints. */
   .page-content > .page-enter { flex: 1 0 auto; }
+  /* A screen that must fill exactly the visible area and scroll INSIDE itself
+     (a chat: the composer pinned at the bottom, only the messages scroll) marks
+     its root `.fills-viewport`. Its wrapper then neither grows past the
+     viewport nor lets `.page-content` scroll the whole screen: with
+     `1 0 auto` the chat grew to its full message history and the input sat at
+     the bottom of a 1,600 px page. */
+  .page-content:has(> .page-enter > .fills-viewport) { overflow-y: hidden; }
+  .page-content > .page-enter:has(> .fills-viewport) { flex: 1 1 0; min-height: 0; }
 
   /* The endpoint rail on /api. A class rather than an inline style because the
      whole point is :hover and :focus-visible, which inline styles cannot

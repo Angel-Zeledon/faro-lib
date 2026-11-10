@@ -624,7 +624,7 @@ export default function AnalystPage() {
         .chat-item-hover:hover { background: rgba(255,255,255,0.03) !important; }
       `}</style>
 
-      <div style={{
+      <div className="fills-viewport" style={{
         display: 'flex',
         // The negative margin pulls the box out over the padding on all four
         // sides, so the height has to grow by the padding too or the panel stops
