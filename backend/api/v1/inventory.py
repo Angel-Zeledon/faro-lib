@@ -79,6 +79,11 @@ class StockUpsert(BaseModel):
     moq:            float           = Field(default=1, ge=1, le=_MAX_MOQ)
     supplier:      Optional[str]   = None
     notes:          Optional[str]   = None
+    # The product editor has always sent this, and the model did not declare
+    # it, so Pydantic dropped it: the buyer picked 99% and kept getting 95%
+    # with no error. Strictly between 0 and 1 — the z-score of 1.0 is infinite
+    # (same bound as schemas/configuration.py).
+    service_level:  Optional[float] = Field(default=None, gt=0.0, lt=1.0)
     sale_price:   Optional[float] = Field(default=None, ge=0, le=_MAX_MONEY)
     category:      Optional[str]   = None
     # Grouping between category and SKU ("Bebidas" > "Gaseosas" > "Coca 1L");
@@ -104,6 +109,8 @@ class StockPatch(BaseModel):
     moq:            Optional[float] = Field(default=None, ge=1, le=_MAX_MOQ)
     supplier:      Optional[str]   = None
     notes:          Optional[str]   = None
+    # See StockUpsert.service_level.
+    service_level:  Optional[float] = Field(default=None, gt=0.0, lt=1.0)
     sale_price:   Optional[float] = Field(default=None, ge=0, le=_MAX_MONEY)
     category:      Optional[str]   = None
     family:         Optional[str]   = None
