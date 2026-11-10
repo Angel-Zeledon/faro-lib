@@ -268,7 +268,7 @@ export const pt: ContentCopy = {
   method: {
     label: 'Como é calculado',
     title: 'Como é calculado o que o StockAI diz para você pedir.',
-    intro: 'Sem caixas-pretas: os modelos competem sobre o seu próprio histórico, vence o que menos custa errar, o prazo do seu fornecedor é aprendido com os seus recebimentos e a regra do semáforo pode ser feita à mão. Esta página conta isso em linguagem simples.',
+    intro: 'Sem caixas-pretas: os modelos competem sobre o seu próprio histórico, vence o que menos custa errar, o prazo do seu fornecedor é aprendido com os seus recebimentos e a regra do semáforo pode ser conferida à mão. Esta página conta isso em linguagem simples.',
     metaTitle: 'StockAI: como prevê a venda, precisão e o que pedir',
     metaDesc: 'Como o StockAI prevê: modelos que competem sobre o seu histórico, o melhor por produto, prazos aprendidos dos seus recebimentos e o erro sempre à vista.',
     stepsTitle: 'Do seu arquivo à quantidade sugerida',

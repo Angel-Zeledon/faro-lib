@@ -395,7 +395,7 @@ const es: LandingCopy = {
       // Serving refit: training/trainer.py (_serving_model); band: inference/predictor.py
       { title: 'Pronóstico con rango', desc: 'El ganador se vuelve a entrenar con todo tu historial, incluido lo más reciente, y proyecta la demanda con un rango probable alrededor.', detail: 'Diario, semanal, mensual o trimestral' },
       // Signal thresholds and safety stock: backend/inventory/service.py
-      { title: 'Semáforo y cantidad', desc: 'La demanda pronosticada se cruza con tus existencias y con el plazo de tu proveedor. Cada producto queda en PEDIR YA, PEDIR PRONTO, OK o SOBRESTOCK, con la cantidad sugerida.', detail: 'La regla está publicada y se puede hacer a mano' },
+      { title: 'Semáforo y cantidad', desc: 'La demanda pronosticada se cruza con tus existencias y con el plazo de tu proveedor. Cada producto queda en PEDIR YA, PEDIR PRONTO, OK o SOBRESTOCK, con la cantidad sugerida.', detail: 'La regla está publicada y cada producto muestra sus números' },
       { title: 'Orden de compra', desc: 'La orden sale armada por proveedor, con el motivo de cada línea. La revisas, la ajustas y la envías por correo, o por WhatsApp.', detail: 'Exportable en CSV o PDF' },
       // Learned lead time: backend/inventory/service.py (MIN_LEAD_TIME_OBSERVATIONS = 3)
       { title: 'Recepción que enseña el plazo', desc: 'Cuando registras la llegada, StockAI anota cuántos días tardó de verdad. A partir de la tercera entrega de un proveedor planifica con ese plazo, no con el prometido.', detail: 'Y ese plazo vuelve al paso del semáforo' },
@@ -452,11 +452,11 @@ const es: LandingCopy = {
   decide: {
     tag: 'La regla, sin misterio',
     title: 'Punto de reorden y semáforo: cómo decide StockAI cuándo comprar.',
-    lead: 'La IA pronostica; la decisión de comprar se apoya en una regla a la vista. Ninguna recomendación sale de una caja negra: puedes hacer la cuenta a mano y comprobar que da lo mismo.',
+    lead: 'La IA pronostica; la decisión de comprar se apoya en una regla a la vista. Ninguna recomendación sale de una caja negra: cada producto muestra su cobertura y su punto de reorden, así que puedes comprobar a mano por qué quedó en su color.',
     formulaTitle: 'La cuenta',
     formulaBody: 'Cobertura = existencias ÷ demanda diaria pronosticada: cuántos días aguantas si no llega nada más. Esa cifra se compara contra dos referencias. El plazo de tu proveedor, los días que tarda en entregarte desde que le pasas la orden. Y tu punto de reorden: lo que vas a vender mientras esperas ese pedido, más un colchón de seguridad.',
     formulaBody2: 'La lógica es la que ya usas de cabeza, solo que aplicada a los miles de códigos que no alcanzas a revisar: si lo que tienes no alcanza a cubrir la espera, es hora de pedir.',
-    configBody: 'El colchón lo decides tú: sale del nivel de servicio que eliges, para toda la empresa, por proveedor, por categoría o por producto. Y si a un proveedor le pides cada cierto tiempo, ese intervalo también entra en el punto de reorden. Y los cortes también son tuyos: «pedir ya» por debajo de la mitad del plazo y «sobrestock» desde tres veces el plazo vienen de fábrica, pero los cambias para toda la empresa, por proveedor o por categoría, y antes de guardar ves cuántos productos cambiarían de señal.',
+    configBody: 'El colchón lo calcula StockAI con lo que varía la venta de cada producto y, si tu proveedor es irregular, también con eso; su tamaño lo decides tú: sale del nivel de servicio que eliges, para toda la empresa, por proveedor, por categoría o por producto. Y si a un proveedor le pides cada cierto tiempo, ese intervalo también entra en el punto de reorden. Y los cortes también son tuyos: «pedir ya» por debajo de la mitad del plazo y «sobrestock» desde tres veces el plazo (o el doble del punto de reorden, si es más) vienen de fábrica, pero los cambias para toda la empresa, por proveedor o por categoría, y antes de guardar ves cuántos productos cambiarían de señal.',
     leadTimeBody: 'El plazo de entrega es media cuenta, así que conviene que sea el real. Cada vez que registras una recepción, StockAI guarda cuántos días pasaron de verdad — y a partir de la tercera empieza a planificar con ese promedio en lugar del que te prometieron.',
     // backend/inventory/service.py::_calc_signal. Example: 20 units/day,
     // 15-day lead time, 5-day safety stock => reorder point 20 days (400 u.);
@@ -661,7 +661,7 @@ const es: LandingCopy = {
       { title: 'Cada quien con su permiso', desc: 'Administrador, analista o solo lectura. Quien solo mira, solo mira: no puede crear pedidos ni cambiar datos.' },
       { title: 'Credenciales cifradas', desc: 'Lo que conectas — como el acceso a tu base de datos — se guarda cifrado. Las contraseñas de tu equipo se guardan con hash bcrypt: nadie puede leerlas, tampoco nosotros.' },
       { title: 'Te llevas tus datos, o los borramos del todo', desc: 'Si un día te vas, te entregamos todos tus datos en un archivo ZIP y borramos la cuenta completa: cada tabla y cada archivo, no solo el registro principal.' },
-      { title: 'No es una caja negra', desc: 'La regla que pone un producto en rojo está publicada en esta página, y la puedes hacer a mano para comprobar que da lo mismo.' },
+      { title: 'No es una caja negra', desc: 'La regla que pone un producto en rojo está publicada en esta página, y cada producto muestra los números con los que se decidió, para que lo compruebes a mano.' },
     ],
     decideLink: 'Ver la regla',
     more: 'Seguridad y privacidad, en detalle',
@@ -825,7 +825,7 @@ const es: LandingCopy = {
       intro: 'Antes de subir tus ventas conviene saber quién puede verlas, qué se guarda cifrado y qué pasa con todo si un día te vas. Esto es lo que hace la aplicación hoy.',
       trialTitle: 'La cuenta de prueba se borra sola',
       trialDesc: 'Si pruebas sin registrarte, la cuenta temporal trae datos de ejemplo, dura 24 horas y después se borra.',
-      ruleDesc: 'La regla que pone un producto en rojo está publicada en «Cómo funciona», y la puedes hacer a mano para comprobar que da lo mismo.',
+      ruleDesc: 'La regla que pone un producto en rojo está publicada en «Cómo funciona», y cada producto muestra los números con los que se decidió, para que lo compruebes a mano.',
     },
     contact: {
       label: 'Contacto',
@@ -972,7 +972,7 @@ const en: LandingCopy = {
       { title: 'A model competition per product', desc: 'Each product is classified by how it sells (steady, seasonal, intermittent or volatile) and the models that handle that pattern best compete, out of nine available: gradient-boosted trees, classical statistical models and a neural network.', detail: 'LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, LSTM and a global model' },
       { title: 'Tested against the past', desc: 'Each model has the last stretch of your history hidden from it and is asked to forecast it, over several cut-offs. The one whose mistakes cost least wins, and it has to beat two naive forecasts.', detail: 'Falling short weighs three times more than overshooting' },
       { title: 'Forecast with a range', desc: 'The winner is trained again on your whole history, the latest weeks included, and projects demand with a likely range around it.', detail: 'Daily, weekly, monthly or quarterly' },
-      { title: 'Signal and quantity', desc: 'Forecast demand is set against your stock on hand and your supplier’s lead time. Every product lands on ORDER NOW, ORDER SOON, OK or OVERSTOCK, with a suggested quantity.', detail: 'The rule is published and can be done by hand' },
+      { title: 'Signal and quantity', desc: 'Forecast demand is set against your stock on hand and your supplier’s lead time. Every product lands on ORDER NOW, ORDER SOON, OK or OVERSTOCK, with a suggested quantity.', detail: 'The rule is published and every product shows its numbers' },
       { title: 'Purchase order', desc: 'The order comes out grouped by supplier, with the reason for every line. You review it, adjust it and send it by email, or by WhatsApp.', detail: 'Exportable as CSV or PDF' },
       { title: 'A reception that teaches the lead time', desc: 'When you record an arrival, StockAI notes how many days it really took. From a supplier’s third delivery it plans with that lead time, not the promised one.', detail: 'And that lead time feeds back into the signal' },
     ],
@@ -1020,11 +1020,11 @@ const en: LandingCopy = {
   decide: {
     tag: 'The rule, no mystery',
     title: 'Reorder point and signal: how StockAI decides when to buy.',
-    lead: 'The AI forecasts; the decision to buy rests on a rule in plain sight. No recommendation comes out of a black box: you can do the arithmetic by hand and check it gives the same answer.',
+    lead: 'The AI forecasts; the decision to buy rests on a rule in plain sight. No recommendation comes out of a black box: every product shows its coverage and its reorder point, so you can check by hand why it got its colour.',
     formulaTitle: 'The arithmetic',
     formulaBody: 'Coverage = stock on hand ÷ forecast daily demand: how many days you last if nothing else arrives. That figure is compared against two references. Your supplier’s lead time, the days they take to deliver once you place the order. And your reorder point: what you will sell while you wait for that order, plus a safety buffer.',
     formulaBody2: 'It is the logic you already run in your head, only applied to the thousands of codes you never get to review: if what you have cannot cover the wait, it is time to order.',
-    configBody: 'You decide the buffer: it comes from the service level you choose, for the whole company, per supplier, per category or per product. And if you order from a supplier on a fixed cycle, that interval goes into the reorder point too. And the cut-offs are yours too: “order now” below half the lead time and “overstock” from three times the lead time come as defaults, but you change them for the whole company, per supplier or per category, and before saving you see how many products would change signal.',
+    configBody: 'StockAI works out the buffer from how much each product’s sales vary and, if your supplier is irregular, from that too; how big it is, you decide: it comes from the service level you choose, for the whole company, per supplier, per category or per product. And if you order from a supplier on a fixed cycle, that interval goes into the reorder point too. And the cut-offs are yours too: “order now” below half the lead time and “overstock” from three times the lead time (or twice the reorder point, if that is more) come as defaults, but you change them for the whole company, per supplier or per category, and before saving you see how many products would change signal.',
     leadTimeBody: 'The lead time is half the arithmetic, so it had better be the real one. Every time you record a reception, StockAI stores how many days actually passed — and from the third one it plans with that average instead of the one you were promised.',
     signals: [
       { signal: 'ORDER NOW', rule: 'Coverage does not even reach half the supplier’s lead time: you are already late', example: 'Under 7.5 days · under 150 units' },
@@ -1225,7 +1225,7 @@ const en: LandingCopy = {
       { title: 'Everyone with their own permission', desc: 'Administrator, analyst or read-only. Whoever only looks, only looks: they cannot create orders or change data.' },
       { title: 'Encrypted credentials', desc: 'What you connect — such as access to your database — is stored encrypted. Your team’s passwords are stored as bcrypt hashes: nobody can read them, us included.' },
       { title: 'Take your data with you, or have it fully erased', desc: 'If you ever leave, we hand you all your data in a ZIP file and erase the whole account: every table and every file, not just the main record.' },
-      { title: 'Not a black box', desc: 'The rule that puts a product in the red is published on this page, and you can do it by hand to check it gives the same answer.' },
+      { title: 'Not a black box', desc: 'The rule that puts a product in the red is published on this page, and every product shows the numbers it was decided with, so you can check it by hand.' },
     ],
     decideLink: 'See the rule',
     more: 'Security and privacy, in detail',
@@ -1374,7 +1374,7 @@ const en: LandingCopy = {
       intro: 'Before you upload your sales it is worth knowing who can see them, what is stored encrypted and what happens to all of it if you ever leave. This is what the application does today.',
       trialTitle: 'The trial account erases itself',
       trialDesc: 'If you try it without signing up, the temporary account comes with sample data, lasts 24 hours and is then erased.',
-      ruleDesc: 'The rule that puts a product in the red is published under “How it works”, and you can do it by hand to check it gives the same answer.',
+      ruleDesc: 'The rule that puts a product in the red is published under “How it works”, and every product shows the numbers it was decided with, so you can check it by hand.',
     },
     contact: {
       label: 'Contact',

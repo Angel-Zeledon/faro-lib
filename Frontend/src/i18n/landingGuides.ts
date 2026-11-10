@@ -176,7 +176,7 @@ const es: GuidesCopy = {
         {
           h: 'Cómo lo resuelve StockAI',
           p: [
-            'Cada mañana ves una lista ordenada por urgencia con cuatro estados: PEDIR YA (menos de medio plazo de entrega de cobertura), PEDIR PRONTO (en el punto de reorden o por debajo), OK y SOBRESTOCK. No es una caja negra: la regla que decide el color es publicada y la puedes hacer a mano; está en [cómo funciona](/como-funciona) y [cómo se calcula](/como-se-calcula).',
+            'Cada mañana ves una lista ordenada por urgencia con cuatro estados: PEDIR YA (menos de medio plazo de entrega de cobertura), PEDIR PRONTO (en el punto de reorden o por debajo), OK y SOBRESTOCK. No es una caja negra: la regla que decide el color es publicada y la puedes comprobar a mano; está en [cómo funciona](/como-funciona) y [cómo se calcula](/como-se-calcula).',
             'La cantidad sugerida descuenta lo que ya viene en camino, de un proveedor o de un traslado entre bodegas, y respeta el mínimo de compra. La orden la ajustas y la envías tú, por correo o por WhatsApp. Hay páginas con ejemplos por rubro, como [consumo masivo, ferretería, farmacia, autopartes y retail](/industrias).',
           ],
         },
@@ -517,7 +517,7 @@ const en: GuidesCopy = {
         {
           h: 'How StockAI solves it',
           p: [
-            'Every morning you see a list ordered by urgency with four states: PEDIR YA (less than half a lead time of cover), PEDIR PRONTO (at or below the reorder point), OK and SOBRESTOCK (overstock). It is not a black box: the rule that decides the colour is published and you can work it out by hand; see [how it works](/como-funciona) and [how it is calculated](/como-se-calcula).',
+            'Every morning you see a list ordered by urgency with four states: PEDIR YA (less than half a lead time of cover), PEDIR PRONTO (at or below the reorder point), OK and SOBRESTOCK (overstock). It is not a black box: the rule that decides the colour is published and you can check it by hand; see [how it works](/como-funciona) and [how it is calculated](/como-se-calcula).',
             'The suggested quantity subtracts what is already on its way, from a supplier or a transfer between warehouses, and respects the minimum order. You adjust the order and send it yourself, by email or by WhatsApp. There are pages with examples by industry, such as [consumer goods, hardware, pharmacy, auto parts and retail](/industrias).',
           ],
         },

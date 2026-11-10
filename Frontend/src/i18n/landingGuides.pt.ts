@@ -104,7 +104,7 @@ export const pt: GuidesCopy = {
         {
           h: 'Como o StockAI resolve isso',
           p: [
-            'Todas as manhãs você vê uma lista ordenada por urgência, com quatro situações: PEDIR JÁ (cobertura menor que meio prazo de entrega), PEDIR EM BREVE (no ponto de pedido ou abaixo), OK e EXCESSO DE ESTOQUE. Não é uma caixa-preta: a regra que decide a cor é publicada e você pode aplicá-la à mão; está em [como funciona](/como-funciona) e [como é calculado](/como-se-calcula).',
+            'Todas as manhãs você vê uma lista ordenada por urgência, com quatro situações: PEDIR JÁ (cobertura menor que meio prazo de entrega), PEDIR EM BREVE (no ponto de pedido ou abaixo), OK e EXCESSO DE ESTOQUE. Não é uma caixa-preta: a regra que decide a cor é publicada e você pode conferi-la à mão; está em [como funciona](/como-funciona) e [como é calculado](/como-se-calcula).',
             'A quantidade sugerida desconta o que já está a caminho, de um fornecedor ou de uma transferência entre depósitos, e respeita o pedido mínimo. O pedido você ajusta e envia, por e-mail ou por WhatsApp. Há páginas com exemplos por setor, como [consumo de massa, ferragens, farmácia, autopeças e varejo](/industrias).',
           ],
         },
