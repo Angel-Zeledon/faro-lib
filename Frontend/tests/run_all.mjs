@@ -59,9 +59,23 @@ const BROWSER = [
     args: [path.join(__dirname, 'critical_flows.mjs')] },
   { name: 'clear stock / suppliers and undo, ERP order number (DB assertions)', cmd: process.execPath,
     args: [path.join(__dirname, 'data_cleanup.mjs')] },
-  // Minutes, not seconds: it trains a real forecast. Last, so the quick suites
+  // The strict per-area suites (2026-11-09): each on its own throwaway company,
+  // every action asserted on screen AND in the DB, viewer/analyst pairs. Each
+  // was shown to go red under a deliberate break of the product code before it
+  // was registered here. They need DATABASE_URL pointing at the app's database.
+  { name: 'suppliers and inventory (DB assertions, viewer pairs)', cmd: process.execPath,
+    args: [path.join(__dirname, 'suppliers_inventory.mjs')] },
+  { name: 'people and access: users, roles, API keys, settings', cmd: process.execPath,
+    args: [path.join(__dirname, 'people_access.mjs')] },
+  { name: 'data sources: files, append, sales sync from a database', cmd: process.execPath,
+    args: [path.join(__dirname, 'data_sources.mjs')] },
+  // Minutes, not seconds: they train a real forecast. Last, so the quick suites
   // report first; skip with --no-slow when only the fast ones are wanted.
   ...(process.argv.includes('--no-slow') ? [] : [
+    { name: 'purchase orders, approvals, supplier confirmation (small training)', cmd: process.execPath,
+      args: [path.join(__dirname, 'purchase_orders.mjs')] },
+    { name: 'schedules, scenarios, demand plan, accuracy (real training, ~35 min)', cmd: process.execPath,
+      args: [path.join(__dirname, 'planning.mjs')] },
     { name: 'from zero to a purchase plan (real training, DB assertions)', cmd: process.execPath,
       args: [path.join(__dirname, 'from_zero.mjs')] },
   ]),
