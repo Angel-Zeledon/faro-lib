@@ -116,6 +116,31 @@ class TestReactivation:
         listed = client.get("/api/v1/inventory/suppliers", headers=analyst_headers)
         assert any(s["id"] == sup["id"] for s in listed.json()["data"])
 
+    def test_the_name_conflict_names_the_row_to_reactivate(
+        self, client, analyst_headers, test_tenant,
+    ):
+        """Re-creating a deactivated supplier's name is refused with a 409 that
+        says the supplier exists but is deactivated. The row is hidden from
+        every list, so the screen can only offer "Reactivar" if the error tells
+        it WHICH row: the id it carries must be the one that comes back."""
+        name = f"Reserved-{uuid4().hex[:6]}"
+        sup = _make_supplier(client, analyst_headers, name)
+        _deactivate(client, analyst_headers, sup["id"])
+
+        r = client.post("/api/v1/inventory/suppliers", json={"name": name},
+                        headers=analyst_headers)
+        assert r.status_code == 409, r.text
+        body = r.json()
+        assert body["error_code"] == "supplier_name_taken_by_deactivated"
+        assert body["error_params"]["supplier_id"] == sup["id"]
+        assert query_one("SELECT COUNT(*) AS n FROM suppliers WHERE tenant_id = %s AND name = %s",
+                         (test_tenant["id"], name))["n"] == 1
+
+        r = client.post(f"/api/v1/inventory/suppliers/{body['error_params']['supplier_id']}/reactivate",
+                        headers=analyst_headers)
+        assert r.status_code == 200, r.text
+        assert _is_active(sup["id"]) is True
+
     def test_viewer_cannot_reactivate_and_the_row_does_not_move(
         self, client, analyst_headers, viewer_headers,
     ):

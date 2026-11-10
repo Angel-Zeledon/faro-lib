@@ -104,7 +104,11 @@ export default function CountReview({ countId, canApply, onLeave, onChanged }: {
   const doCancel = async () => {
     if (!(await confirm({ title: t('count.rv_cancel_title'), message: t('count.rv_cancel_message'), danger: true }))) return
     setWorking(true)
-    try { await cancelStockCount(countId); onChanged() } catch (err) { setActionError(err) } finally { setWorking(false) }
+    // The parent's reload re-renders this same component with the same id, and
+    // this component's own preview is what decides "cancelled" vs "review": it
+    // has to be read again too, or the screen kept offering "Aplicar todas las
+    // diferencias" over a count the server had already cancelled.
+    try { await cancelStockCount(countId); load(); onChanged() } catch (err) { setActionError(err) } finally { setWorking(false) }
   }
 
   const backBtn = (

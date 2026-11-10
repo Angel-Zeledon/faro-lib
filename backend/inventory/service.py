@@ -2574,7 +2574,14 @@ def _compute_inventory_status(
             coverage_days = None
             signal = "SIN_DATOS"
             recommended = None
-            inventory_value = None
+            # What the stock is worth is stock x cost: it needs no forecast. A
+            # company that imported stock with costs and had not trained yet
+            # read "Valor inventario —" over products whose every unit and
+            # cost were on file.
+            inventory_value = (
+                round(current_stock * float(stock["unit_cost"]), 2)
+                if has_stock and stock.get("unit_cost") is not None else None
+            )
             calc_explanation = None
             reorder_point = None
             explanation_obj = None

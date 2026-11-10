@@ -297,7 +297,10 @@ def assert_name_available(
             "supplier_name_taken_by_deactivated",
             "A deactivated supplier is already registered under this name",
             status_code=409,
-            params={"name": existing["name"]},
+            # The id is what lets the screen offer the way out the message
+            # describes (POST /suppliers/{id}/reactivate): the row is hidden
+            # from every list, so the error is the only place that knows it.
+            params={"name": existing["name"], "supplier_id": str(existing["id"])},
         )
     raise AppError(
         "supplier_name_taken",

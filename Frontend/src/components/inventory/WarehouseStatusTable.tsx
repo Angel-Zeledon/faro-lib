@@ -3,8 +3,8 @@
 // by-warehouse status and renders one warehouse's rows, including the
 // TRANSFER suggestions produced by the backend's network pass.
 import { useCallback, useEffect, useState } from 'react'
-import { getStatusByWarehouse, createTransfer, upsertInventoryStock } from '@/lib/api'
-import type { WarehouseStatusItem, CoverageUnit } from '@/lib/types'
+import { getStatusByWarehouse, createTransfer, upsertInventoryStock, listInventoryStock } from '@/lib/api'
+import type { WarehouseStatusItem, CoverageUnit, InventoryStock } from '@/lib/types'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { LoadingState, ErrorState, EmptyState } from '@/components/ui/States'
 import SignalBadge from '@/components/ui/SignalBadge'
@@ -13,12 +13,27 @@ import { transferReasonText } from '@/lib/transferReason'
 import { ArrowLeftRight } from 'lucide-react'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 
+/** A stock row as this table's row, when there is no forecast to compute a
+ *  semáforo from: the quantity is known, the verdict is not (SIN_DATOS), and
+ *  there is nothing to order or move. */
+function stockOnlyRow(r: InventoryStock): WarehouseStatusItem {
+  return {
+    sku: r.sku, warehouse: r.warehouse ?? '', display_name: r.display_name,
+    supplier: r.supplier, current_stock: r.current_stock, lead_time_days: r.lead_time_days,
+    lead_time_source: 'default', moq: r.moq, daily_demand: null, coverage_days: null,
+    reorder_point: null, signal: 'SIN_DATOS', recommended_qty: null, recommended_action: null,
+    transfer_suggestion: null, unit_cost: r.unit_cost,
+  }
+}
+
 const C = {
   surface: 'var(--surface)', border: 'var(--border)',
   text: 'var(--text)', dim: 'var(--dim)', indigo: 'var(--accent)', green: '#2E8B62',
 }
 
 export function WarehouseStatusTable({ sessionId, warehouse, onTransferCreated }: {
+  /** '' when the company has no forecast yet: the tab then lists and edits
+   *  this warehouse's stock alone (the per-warehouse semáforo needs one). */
   sessionId: string
   warehouse: string
   onTransferCreated?: () => void
@@ -36,6 +51,15 @@ export function WarehouseStatusTable({ sessionId, warehouse, onTransferCreated }
 
   const load = useCallback(() => {
     setError(null)
+    if (!sessionId) {
+      // A company with stock in two warehouses and no forecast was told to
+      // pick a warehouse tab to edit its stock; the per-warehouse status
+      // refuses without a session, so the tab reads the stock rows instead.
+      listInventoryStock()
+        .then(rows => { setItems(rows.map(stockOnlyRow)); setCoverageUnit('day') })
+        .catch(e => setError(e))
+      return
+    }
     getStatusByWarehouse(sessionId)
       .then(r => { setItems(r.items); setCoverageUnit(r.coverage_unit ?? 'day') })
       .catch(e => setError(e))
