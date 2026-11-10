@@ -462,10 +462,19 @@ def set_user_status(
     user_svc.update_status(user.tenant_id, user_id, body.status)
     updated = user_svc.get_user(user.tenant_id, user_id)
     # Suspending an account is the same event as deleting one as far as the
-    # person losing access is concerned; reactivating it is not an alarm.
+    # person losing access is concerned. Giving access back is recorded too:
+    # "who let that account in again, and when" needs an answer as much as
+    # "who shut it out" does. Re-saving an active account records nothing.
+    previous = target.get("status") or "active"
     if body.status != "active":
         record_event(
             user.tenant_id, user.user_id, "account.user_deactivated",
+            resource=user_id, reason="changed_by_an_account_admin",
+            details={"email": target["email"]},
+        )
+    elif previous != "active":
+        record_event(
+            user.tenant_id, user.user_id, "account.user_reactivated",
             resource=user_id, reason="changed_by_an_account_admin",
             details={"email": target["email"]},
         )
@@ -539,10 +548,13 @@ def request_password_change(
 
     # The confirm step is unreachable without this code, so "we sent it" when
     # nothing left leaves the user waiting on an email that will never arrive.
+    # The code's real lifetime travels with it: the screen used to print its
+    # own "10 minutes" while the code lived OTP_EXPIRE_MINUTES (15).
     return ok({
         "message": "Verification code sent to your email.",
         "email_sent": sent,
         "email_error": None if sent else email_mod.failure_reason(),
+        "expires_in_minutes": _CODE_EXPIRE_MINUTES,
     })
 
 

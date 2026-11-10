@@ -5,7 +5,7 @@ import {
   Moon, Sun, Globe, CheckCircle2, Edit2, X,
   ChevronDown, Clock, Shield, Lock, Eye, EyeOff, Mail,
   MessageCircle, Unlink, CalendarClock, MessageSquare, Coins, Gauge,
-  FileText, ShieldCheck, Cookie, Scale,
+  FileText, ShieldCheck, Cookie, Scale, AlertTriangle,
 } from 'lucide-react'
 import Link from 'next/link'
 import { LEGAL_HUB_PATH, LEGAL_PATHS } from '@/components/landing/legalPaths'
@@ -807,9 +807,16 @@ function ActivitySection({ t, lang }: { t: (k: string) => string; lang: Lang }) 
 
 type PwStep = 'idle' | 'form' | 'code' | 'done'
 
-function SecuritySection({ t }: { t: (k: string) => string }) {
+function SecuritySection({ t }: { t: (k: string, params?: Record<string, unknown>) => string }) {
   const me = getUser()
   const [step,       setStep]       = useState<PwStep>('idle')
+  // What the request step really did: whether the code left, why not, and how
+  // long it lives. Rendered from the API, never assumed — the screen used to
+  // say "Código enviado a" when nothing was mailed, and "10 minutes" for a
+  // code that lives OTP_EXPIRE_MINUTES (15).
+  const [sent,       setSent]       = useState<{
+    emailSent: boolean; emailError: string | null; expiresInMinutes: number
+  } | null>(null)
   const [newPw,      setNewPw]      = useState('')
   const [showPw,     setShowPw]     = useState(false)
   const [code,       setCode]       = useState('')
@@ -823,7 +830,7 @@ function SecuritySection({ t }: { t: (k: string) => string }) {
   const drill = useContext(DrillIn)
 
   function reset() {
-    setStep('idle'); setNewPw(''); setCode(''); setError(null); setShowPw(false)
+    setStep('idle'); setNewPw(''); setCode(''); setError(null); setShowPw(false); setSent(null)
   }
 
   async function handleRequestCode() {
@@ -831,7 +838,12 @@ function SecuritySection({ t }: { t: (k: string) => string }) {
     if (newPw.trim().length < 8) { setError(t('pw_min_length')); return }
     setLoading(true); setError(null)
     try {
-      await requestPasswordChange(newPw)
+      const res = await requestPasswordChange(newPw)
+      setSent({
+        emailSent: res.email_sent !== false,
+        emailError: res.email_error ?? null,
+        expiresInMinutes: res.expires_in_minutes,
+      })
       setStep('code')
     } catch (e: unknown) {
       setError(errorDetail(e) || t('pw_error_send'))
@@ -947,15 +959,37 @@ function SecuritySection({ t }: { t: (k: string) => string }) {
 
       {step === 'code' && (
         <div data-tour="config.security" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
-            background: 'rgba(46,139,98,0.07)', border: '1px solid rgba(46,139,98,0.2)',
-            borderRadius: 8, fontSize: 12, color: '#2E8B62',
-          }}>
-            <Mail size={13} />
-            {t('code_sent_to')} <strong style={{ marginLeft: 4 }}>{me?.email}</strong>
-            <span style={{ marginLeft: 4 }}>{t('code_expires')}</span>
-          </div>
+          {sent?.emailSent === false ? (
+            <div role="status" style={{
+              display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 14px',
+              background: 'rgba(183,121,31,0.08)', border: '1px solid rgba(183,121,31,0.25)',
+              borderRadius: 8, fontSize: 12, color: 'var(--text)', lineHeight: 1.5,
+            }}>
+              <AlertTriangle size={13} color="#B7791F" style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
+              <span style={{ overflowWrap: 'anywhere' }}>
+                {t('code_not_sent_to')} <strong>{me?.email}</strong>.
+                {sent.emailError && t(`mail_failure.${sent.emailError}`) !== `mail_failure.${sent.emailError}`
+                  && <> {t(`mail_failure.${sent.emailError}`)}</>}
+                {' '}{t('code_not_sent_next')}
+              </span>
+            </div>
+          ) : (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
+              background: 'rgba(46,139,98,0.07)', border: '1px solid rgba(46,139,98,0.2)',
+              borderRadius: 8, fontSize: 12, color: '#2E8B62', flexWrap: 'wrap',
+            }}>
+              <Mail size={13} />
+              {t('code_sent_to')} <strong style={{ marginLeft: 4 }}>{me?.email}</strong>
+            </div>
+          )}
+          {/* The code exists either way (it is stored before the send), so its
+              real lifetime is stated in both cases. */}
+          {sent && (
+            <div style={{ fontSize: 12, color: 'var(--dim)' }}>
+              {t('code_expires', { minutes: sent.expiresInMinutes })}
+            </div>
+          )}
           <div>
             <FieldLabel variant="eyebrow" style={{ ...EYEBROW_STYLE, marginBottom: 8 }}>
               {t('six_digit_code')}

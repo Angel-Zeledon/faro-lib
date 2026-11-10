@@ -114,6 +114,7 @@ pub const LEGACY: &[(&str, &str, &str)] = &[
     ("account.user_invited", "user", "user.invited"),
     ("account.user_role_changed", "user", "user.role_changed"),
     ("account.user_deactivated", "user", "user.deactivated"),
+    ("account.user_reactivated", "user", "user.reactivated"),
     ("account.scim_user_created", "user", "user.provisioned"),
     ("account.scim_user_updated", "user", "user.provisioning_updated"),
     ("account.scim_user_deactivated", "user", "user.deprovisioned"),

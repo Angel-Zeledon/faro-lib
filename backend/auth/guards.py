@@ -179,16 +179,15 @@ def _authenticate_api_key(credential: str, scope: dict | None = None) -> Current
     )
 
 
-def _reject_if_predates_password_change(payload: dict) -> None:
+def _reject_if_predates_password_change(payload: dict, cut) -> None:
     """Refuse a token minted before this account last cut its sessions.
 
     The blocklist above can only disown a token whose `jti` somebody handed us —
     which is why /logout can revoke itself and a password RESET cannot: that
     flow is unauthenticated and never sees the intruder's token. So the cut is
     expressed per user and per time instead: `users.sessions_invalid_before`,
-    set by `update_password`, against the token's own `iat`.
-
-    Costs one primary-key lookup, in the same shape as `is_revoked` right above.
+    set by `update_password`, against the token's own `iat`. `cut` is that
+    column, read by `_current_account` in the same lookup as the role.
 
     Both sides keep sub-second precision, and that is the whole reason this
     comparison is trustworthy. A first version floored both to the second so a
@@ -204,15 +203,6 @@ def _reject_if_predates_password_change(payload: dict) -> None:
     changed a password hold NULL here and never reach that branch, so tokens
     minted before `iat` existed keep working exactly as before.
     """
-    user_id = payload.get("sub")
-    if not user_id:
-        return
-    from backend.db.connection import query_one
-
-    row = query_one(
-        "SELECT sessions_invalid_before FROM users WHERE id = %s", (user_id,),
-    )
-    cut = row.get("sessions_invalid_before") if row else None
     if not cut:
         return
 
@@ -224,6 +214,51 @@ def _reject_if_predates_password_change(payload: dict) -> None:
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Session ended by a password change",
     )
+
+
+def _current_account(payload: dict) -> dict:
+    """The account behind an access token as it is NOW, not as it was at login.
+
+    An access token lives 15 minutes and carries the role it was minted with.
+    Trusting that claim meant an analyst demoted to viewer kept writing, and a
+    person an admin deactivated kept reading AND writing, until the token ran
+    out — measured by the people/access walk, not theorised: 201 on a supplier
+    write after the demotion, 200/201 after the deactivation. So every request
+    reads the row and decides from it: a deleted account, or one moved out of
+    the token's tenant, is refused; a non-active one is refused; the role that
+    gates the route is the role in the database.
+
+    One primary-key lookup, the one the password-change cut already paid for —
+    the extra columns ride on it. No cache on purpose: any TTL would be a
+    window in which a demotion or a deactivation has not happened yet.
+    """
+    user_id = payload.get("sub")
+    row = None
+    if user_id:
+        from backend.db.connection import query_one
+        row = query_one(
+            "SELECT tenant_id, role, status, sessions_invalid_before "
+            "FROM users WHERE id = %s",
+            (user_id,),
+        )
+    if not row or row.get("tenant_id") != payload.get("tenant_id"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Account no longer exists",
+        )
+    account_status = row.get("status") or "active"
+    if account_status != "active":
+        # 401, not 403: the session is over, and the web app answers a 401 by
+        # trying to renew (which a non-active account cannot) and then sending
+        # the person to the login screen, where the same code is explained.
+        raise AppError(
+            "account_not_active",
+            "Account is not active. Contact your administrator.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            params={"status": account_status},
+        )
+    _reject_if_predates_password_change(payload, row.get("sessions_invalid_before"))
+    return row
 
 
 def get_current_user(
@@ -255,7 +290,7 @@ def get_current_user(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has been revoked"
             )
 
-    _reject_if_predates_password_change(payload)
+    account = _current_account(payload)
 
     # The tenant's IP allowlist, after the token proved who this is and before
     # the actor is published: a refused request has no actor to record.
@@ -280,7 +315,8 @@ def get_current_user(
     return CurrentUser(
         user_id=payload["sub"],
         tenant_id=payload["tenant_id"],
-        role=payload["role"],
+        # The role in the database, never the claim: see `_current_account`.
+        role=account["role"],
         # Absent claim → treated as verified. Only tokens minted before the
         # claim existed lack it, and those belong to accounts that could only
         # have logged in by being verified under the old 403-at-login rule.

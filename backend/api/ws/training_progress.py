@@ -43,11 +43,17 @@ async def training_progress_ws(websocket: WebSocket, job_id: str):
         await websocket.close(code=4003, reason="Unauthorized")
         return
 
+    from fastapi import HTTPException
+    from backend.auth.guards import _current_account
     from backend.errors import AppError
     from backend.ip_allowlist import service as ip_allowlist
     try:
+        # The same account check every HTTP request gets: a deactivated or
+        # deleted person, or a token older than a password change, does not
+        # open a live channel either.
+        _current_account(payload)
         ip_allowlist.enforce(websocket, tenant_id, str(payload.get("sub", "")))
-    except AppError:
+    except (AppError, HTTPException):
         await websocket.close(code=4003, reason="Unauthorized")
         return
 
