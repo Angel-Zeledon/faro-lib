@@ -6,6 +6,7 @@ lead-time learning when a purchase order arrives.
 import uuid
 
 from backend.db.connection import execute, query_one
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 
 def _make_po(client, auth_headers, tenant_id, *, skus=None):
@@ -20,7 +21,7 @@ def _make_po(client, auth_headers, tenant_id, *, skus=None):
         })
     resp = client.post(
         "/api/v1/inventory/log-po",
-        params={"session_id": f"sess_test_{uuid.uuid4().hex[:6]}"},
+        params={"session_id": completed_session(tenant_of(auth_headers))},
         json={"items": items},
         headers=auth_headers,
     )

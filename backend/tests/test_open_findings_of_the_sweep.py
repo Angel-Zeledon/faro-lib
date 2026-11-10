@@ -17,6 +17,16 @@ import pytest
 from backend.db.connection import execute, query, query_one
 
 
+def _completed_session_id(tid):
+    """A COMPLETED session of the tenant with nothing stored behind it. The
+    planning endpoints refuse an id that is not a session of the tenant (404),
+    so a test that only needs "some run" uses a real, empty one."""
+    sid = f"sess_{uuid4().hex[:8]}"
+    execute("""INSERT INTO sessions (id, tenant_id, name, status, created_by)
+               VALUES (%s, %s, 'Empty', 'COMPLETED', 'usr_test')""", (sid, tid))
+    return sid
+
+
 # ── 11.33 A PO line that fails to insert is swallowed ─────────────────────────
 
 class TestAPurchaseOrderIsAllOfItsLinesOrNone:
@@ -263,10 +273,10 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
             (tid, name, lead_time_days),
         )
 
-    def _po(self, client, headers, *, sku, qty, supplier, days_ago):
+    def _po(self, client, headers, tid, *, sku, qty, supplier, days_ago):
         resp = client.post(
             "/api/v1/inventory/log-po",
-            params={"session_id": f"sess_{uuid4().hex[:6]}"},
+            params={"session_id": _completed_session_id(tid)},
             json={"items": [{
                 "sku": sku, "supplier": supplier, "signal": "PEDIR_YA",
                 "recommended_qty": qty, "final_qty": qty, "unit_cost": 1.0,
@@ -294,7 +304,7 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
         prov = f"OnTime-{uuid4().hex[:6]}"
         self._supplier(tid, prov, lead_time_days=30)
 
-        po = self._po(client, auth_headers, sku="FR-1", qty=100, supplier=prov, days_ago=3)
+        po = self._po(client, auth_headers, tid, sku="FR-1", qty=100, supplier=prov, days_ago=3)
         resp = client.post(f"/api/v1/inventory/po/{po}/receive",
                            json={"lines": [{"sku": "FR-1", "received_qty": 50}]},
                            headers=auth_headers)
@@ -316,7 +326,7 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
         prov = f"Late-{uuid4().hex[:6]}"
         self._supplier(tid, prov, lead_time_days=5)
 
-        po = self._po(client, auth_headers, sku="FR-2", qty=100, supplier=prov, days_ago=40)
+        po = self._po(client, auth_headers, tid, sku="FR-2", qty=100, supplier=prov, days_ago=40)
         client.post(f"/api/v1/inventory/po/{po}/receive",
                     json={"lines": [{"sku": "FR-2", "received_qty": 50}]},
                     headers=auth_headers)
@@ -333,7 +343,7 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
         prov = f"Full-{uuid4().hex[:6]}"
         self._supplier(tid, prov, lead_time_days=60)
 
-        po = self._po(client, auth_headers, sku="FR-3", qty=10, supplier=prov, days_ago=1)
+        po = self._po(client, auth_headers, tid, sku="FR-3", qty=10, supplier=prov, days_ago=1)
         client.post(f"/api/v1/inventory/po/{po}/receive",
                     json={"lines": [{"sku": "FR-3", "received_qty": 10}]},
                     headers=auth_headers)
@@ -351,7 +361,7 @@ class TestFillRateJudgesOnlyDeliveriesThatAreDue:
         prov = f"Value-{uuid4().hex[:6]}"
         self._supplier(tid, prov, lead_time_days=45)
 
-        po = self._po(client, auth_headers, sku="FR-4", qty=7, supplier=prov, days_ago=2)
+        po = self._po(client, auth_headers, tid, sku="FR-4", qty=7, supplier=prov, days_ago=2)
         client.post(f"/api/v1/inventory/po/{po}/receive",
                     json={"lines": [{"sku": "FR-4", "received_qty": 1}]},
                     headers=auth_headers)
@@ -813,12 +823,12 @@ class TestThePriceBreakPanelQuotesTheSupplierOnTheLine:
         _andina, norte = self._two_ladders(tid, sku)
 
         resp = client.post(
-            f"/api/v1/inventory/price-breaks/evaluate?session_id=sess_{uuid4().hex[:6]}",
+            f"/api/v1/inventory/price-breaks/evaluate?session_id={_completed_session_id(tid)}",
             json={"items": [{"sku": sku, "quantity": 50, "supplier_id": norte["id"]}]},
             headers=auth_headers,
         )
         assert resp.status_code == 200, resp.text
-        # No session results behind this id, so there is nothing to quote — what
+        # No session results behind this run, so there is nothing to quote — what
         # is being asserted is that the field is accepted and travels, not the
         # arithmetic (covered above against the service).
         assert "opportunities" in resp.json()["data"]
@@ -931,7 +941,7 @@ class TestTheExportFollowsTheWarehouseTabThatIsOpen:
         inv_svc.upsert_stock(tid, "EXP-2", {"current_stock": 5, "warehouse": "Norte"})
 
         resp = client.get(
-            f"/api/v1/inventory/status/export-po?session_id=sess_{uuid4().hex[:6]}&warehouse=norte",
+            f"/api/v1/inventory/status/export-po?session_id={_completed_session_id(tid)}&warehouse=norte",
             headers=auth_headers,
         )
         assert resp.status_code == 200, resp.text

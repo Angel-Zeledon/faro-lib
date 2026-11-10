@@ -97,6 +97,10 @@ class TestTheEndpointSurfacesTheCode:
     def test_the_response_body_has_a_code_the_frontend_can_key_on(
         self, client, analyst_headers, test_session,
     ):
+        # A finished run: an unfinished one is refused (409) before the dates
+        # are read, which would hide the code under test.
+        from tests.fixtures.planning_sessions import mark_completed
+        mark_completed(test_session["id"])
         resp = client.post(
             "/api/v1/inventory/events/simulate",
             json={"session_id": test_session["id"], "start_date": "ayer",

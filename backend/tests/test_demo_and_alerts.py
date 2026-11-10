@@ -214,8 +214,14 @@ class TestAlertSendNow:
         )
         assert resp.status_code == 403
 
-    def test_no_risk_no_send(self, client, auth_headers, test_session):
-        # A DRAFT session has no inventory status items → nothing to alert
+    def test_no_risk_no_send(self, client, auth_headers, test_session, registered_user):
+        # A COMPLETED session with no forecast stored has no inventory status
+        # items → nothing to alert. (This used a DRAFT session and expected the
+        # same 202: an alert computed on a run that never trained. An unfinished
+        # session is now refused, see test_an_unfinished_session_is_refused.)
+        from backend.db.connection import execute
+        execute("UPDATE sessions SET status = 'COMPLETED' WHERE id = %s AND tenant_id = %s",
+                (test_session["id"], registered_user["tenant"]["id"]))
         resp = client.post(
             "/api/v1/inventory/alerts/send-now",
             params={"session_id": test_session["id"]},
@@ -223,6 +229,20 @@ class TestAlertSendNow:
         )
         assert resp.status_code == 202
         assert resp.json()["data"]["sent"] is False
+
+    def test_an_unfinished_session_is_refused(self, client, auth_headers, test_session):
+        with mock.patch(
+            "backend.notifications.email.send_inventory_alert_email", return_value=True
+        ) as send:
+            resp = client.post(
+                "/api/v1/inventory/alerts/send-now",
+                params={"session_id": test_session["id"]},
+                headers=auth_headers,
+            )
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["error_code"] == "planning_session_not_usable"
+        assert resp.json()["error_params"] == {"reason": "not_completed"}
+        assert send.call_count == 0
 
 
 class TestWhatsappTransport:

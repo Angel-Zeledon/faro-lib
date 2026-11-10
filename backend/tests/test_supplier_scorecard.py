@@ -7,6 +7,7 @@ already recorded by feature 1.4. No external services involved.
 import uuid
 
 from backend.db.connection import execute
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 
 def _make_supplier(tenant_id: str, name: str, lead_time_days: int = 10) -> None:
@@ -25,7 +26,7 @@ def _make_supplier(tenant_id: str, name: str, lead_time_days: int = 10) -> None:
 def _make_po(client, auth_headers, *, sku: str, qty: float, supplier: str, unit_cost: float = 2.0) -> str:
     resp = client.post(
         "/api/v1/inventory/log-po",
-        params={"session_id": f"sess_test_{uuid.uuid4().hex[:6]}"},
+        params={"session_id": completed_session(tenant_of(auth_headers))},
         json={"items": [{
             "sku": sku, "display_name": f"Prod {sku}", "supplier": supplier,
             "signal": "PEDIR_YA", "recommended_qty": qty,
@@ -169,7 +170,7 @@ class TestPurchasedValueDoesNotInventAZero:
     def _po_without_costs(self, client, auth_headers, *, sku, qty, supplier):
         resp = client.post(
             "/api/v1/inventory/log-po",
-            params={"session_id": f"sess_test_{uuid.uuid4().hex[:6]}"},
+            params={"session_id": completed_session(tenant_of(auth_headers))},
             json={"items": [{
                 "sku": sku, "display_name": f"Prod {sku}", "supplier": supplier,
                 "signal": "PEDIR_YA", "recommended_qty": qty,

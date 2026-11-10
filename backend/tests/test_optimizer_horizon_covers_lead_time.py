@@ -24,6 +24,14 @@ from backend.db import session_store
 from backend.db.connection import execute
 from backend.inventory import optimizer_service as opt_svc
 from backend.inventory import service as inv_svc
+from tests.fixtures.planning_sessions import completed
+
+
+@pytest.fixture
+def test_session(test_session):
+    """A finished run: the planning endpoints refuse a DRAFT session (409
+    planning_session_not_usable, reason not_completed)."""
+    return completed(test_session)
 
 
 def _sku():

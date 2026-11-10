@@ -34,6 +34,7 @@ from backend.inventory import service as inv_svc
 from backend.inventory import stock_defaults_service as sd_svc
 from backend.inventory.defaults import DEFAULT_LEAD_TIME_DAYS, SOURCE_LEARNED
 from backend.inventory.service import MIN_LEAD_TIME_OBSERVATIONS
+from tests.fixtures.planning_sessions import mark_completed
 
 
 def _sku():
@@ -87,6 +88,7 @@ class TestTheOptimizerPlansOnTheSameSupplierInputs:
         used to read straight out of the table and call a plan.
         """
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
+        mark_completed(sid)  # a finished run: the planning endpoints refuse a DRAFT one
         supplier = f"Acme-{uuid.uuid4().hex[:6]}"
 
         _record_receptions(tid, supplier, 20.0, MIN_LEAD_TIME_OBSERVATIONS)
@@ -233,6 +235,7 @@ class TestAZeroUnitCostIsNotAnInvisibleSku:
         1.0.
         """
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
+        mark_completed(sid)  # a finished run: the planning endpoints refuse a DRAFT one
 
         inv_svc.upsert_stock(tid, sku, {
             "current_stock": 0, "unit_cost": 0.0, "warehouse": "principal",

@@ -214,6 +214,9 @@ class TestInventoryInsightUnits:
         sid = create_session(tid, "usr_test", "insight-weekly")["id"]
         _put_stock(client, auth_headers, "IW1", current_stock=5, lead_time_days=14, moq=1)
         session_store.set_forecasts(tid, sid, {"IW1": _forecast(10.0)})
+        # A finished run: the endpoint refuses one still training (409).
+        from backend.db.connection import execute
+        execute("UPDATE sessions SET status = 'COMPLETED' WHERE id = %s", (sid,))
         monkeypatch.setattr(ps, "get_planning", _planning("weekly"))
         fake = _RecordingClient()
         monkeypatch.setattr(ns, "_get_client", lambda *a, **k: fake)

@@ -38,6 +38,7 @@ from backend.errors import AppError
 from backend.inventory import service as inv_svc
 from backend.inventory import signal_thresholds as sig
 from backend.sessions.service import create_session
+from tests.fixtures.planning_sessions import mark_completed
 
 
 # ── Frozen copy of the rule as it shipped (stability.md 17c) ─────────────────
@@ -72,7 +73,10 @@ def _flat_forecast(per_day: float, n_points: int = 40) -> dict:
 
 
 def _session(tenant_id: str) -> str:
-    return create_session(tenant_id, "usr_test", f"thresholds-{uuid4().hex[:6]}")["id"]
+    """A finished run: the status and preview endpoints refuse one still in
+    training (409 planning_session_not_usable, reason not_completed)."""
+    return mark_completed(
+        create_session(tenant_id, "usr_test", f"thresholds-{uuid4().hex[:6]}")["id"])
 
 
 def _status(tenant_id: str, session_id: str) -> dict[str, dict]:
@@ -534,7 +538,7 @@ class TestPreview:
 
     def test_preview_rejects_invalid_values_with_the_same_code(self, client, viewer_headers, test_tenant):
         r = client.post("/api/v1/inventory/signal-thresholds/preview", headers=viewer_headers,
-                        json={"session_id": "whatever", "order_now_factor": 0.5,
+                        json={"session_id": _session(test_tenant["id"]), "order_now_factor": 0.5,
                               "overstock_factor": 20})
         assert r.status_code == 422
         assert r.json()["error_code"] == "signal_thresholds_out_of_range"

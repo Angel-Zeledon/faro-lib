@@ -32,6 +32,7 @@ from uuid import uuid4
 import pytest
 
 from backend.db.connection import execute, query, query_one
+from tests.fixtures.planning_sessions import completed_session, mark_completed, tenant_of
 
 
 # ── Fixture overrides (same as test_inventory.py) ─────────────────────────────
@@ -91,7 +92,8 @@ def _stock_count(tenant_id: str) -> int:
 def _make_session(client, headers, name="audit-session") -> str:
     resp = client.post("/api/v1/sessions", json={"name": name}, headers=headers)
     assert resp.status_code == 201, resp.text
-    return resp.json()["data"]["id"]
+    # A finished run: the planning endpoints refuse one still in DRAFT (409).
+    return mark_completed(resp.json()["data"]["id"])
 
 
 def _seed_forecast(tenant_id: str, session_id: str, skus, daily=5.0, days=30):
@@ -292,7 +294,7 @@ class TestInventoryEdgeCases:
         """/status accepts service_level in [0.5, 0.999]; outside that, 422."""
         for bad_sl in (0.0, 1.0, 1.5, 0.4999):
             resp = client.get(
-                f"/api/v1/inventory/status?session_id={uuid4().hex}&service_level={bad_sl}",
+                f"/api/v1/inventory/status?session_id={completed_session(tenant_of(auth_headers))}&service_level={bad_sl}",
                 headers=auth_headers,
             )
             assert resp.status_code == 422, (
@@ -301,7 +303,7 @@ class TestInventoryEdgeCases:
         # The inclusive ends must still work, or the check above is vacuous.
         for ok_sl in (0.5, 0.999):
             assert client.get(
-                f"/api/v1/inventory/status?session_id={uuid4().hex}&service_level={ok_sl}",
+                f"/api/v1/inventory/status?session_id={completed_session(tenant_of(auth_headers))}&service_level={ok_sl}",
                 headers=auth_headers,
             ).status_code == 200
 
@@ -381,7 +383,8 @@ class TestInventoryCalculationEdgeCases:
         REGRESSION TEST for the Quick Start "phantom entity" bug: inventory_stock
         is a tenant-wide table with no session_id column, so a SKU with stock
         entered under one session must NOT leak into the view of a different
-        (or nonexistent) session that never forecast it.
+        (empty) session that never forecast it. A session id that does not
+        exist at all is now a 404 session_not_found.
 
         The DB read is not decoration: without it, an empty `items` list would
         also pass if the stock write had silently failed, which is the opposite
@@ -396,7 +399,7 @@ class TestInventoryCalculationEdgeCases:
         assert _stock_row(tid, sku) is not None, "the fixture stock row was never written"
 
         resp = client.get(
-            f"/api/v1/inventory/status?session_id={uuid4().hex}",
+            f"/api/v1/inventory/status?session_id={completed_session(tenant_of(auth_headers))}",
             headers=auth_headers,
         )
         assert resp.status_code == 200
@@ -458,7 +461,9 @@ class TestInventoryCalculationEdgeCases:
         starts counting the tenant's whole catalogue under an unrelated session
         (the phantom-SKU bug in its other guise) fails here.
         """
-        session_id = uuid4().hex
+        # A finished run with nothing stored (an id that is not a session of the
+        # tenant is a 404 session_not_found, not an all-zero briefing).
+        session_id = completed_session(tenant_of(auth_headers))
         briefing = client.get(
             f"/api/v1/inventory/morning-briefing?session_id={session_id}",
             headers=auth_headers,
@@ -603,7 +608,7 @@ class TestBOMEdgeCases:
     def test_explode_no_bom_returns_empty(self, client, auth_headers):
         """A session with no BOM must produce an empty explosion, not a 500."""
         resp = client.get(
-            f"/api/v1/inventory/production-requirements?session_id={uuid4().hex}",
+            f"/api/v1/inventory/production-requirements?session_id={completed_session(tenant_of(auth_headers))}",
             headers=auth_headers,
         )
         assert resp.status_code == 200, resp.text
@@ -1534,7 +1539,7 @@ class TestConcurrencyAndConsistency:
         def read_status():
             for _ in range(5):
                 r = client.get(
-                    f"/api/v1/inventory/status?session_id={uuid4().hex}",
+                    f"/api/v1/inventory/status?session_id={completed_session(tenant_of(auth_headers))}",
                     headers=auth_headers,
                 )
                 if r.status_code != 200:

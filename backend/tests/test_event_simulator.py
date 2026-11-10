@@ -10,6 +10,7 @@ from unittest import mock
 import pytest
 
 from backend.inventory import service as inv_svc
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 
 def _item(sku, daily, stock, lead_time=10, moq=5, cost=2.0):
@@ -96,18 +97,21 @@ class TestSimulateEndpoint:
     def test_adhoc_requires_dates_and_multiplier(self, client, auth_headers):
         resp = client.post(
             "/api/v1/inventory/events/simulate",
-            json={"session_id": "sess_x"},
+            json={"session_id": completed_session(tenant_of(auth_headers))},
             headers=auth_headers,
         )
         assert resp.status_code == 422
+        assert resp.json()["error_code"] == "event_simulate_missing_fields"
 
     def test_unknown_event_404(self, client, auth_headers):
         resp = client.post(
             "/api/v1/inventory/events/simulate",
-            json={"session_id": "sess_x", "event_id": "no-existe"},
+            json={"session_id": completed_session(tenant_of(auth_headers)),
+                  "event_id": "no-existe"},
             headers=auth_headers,
         )
         assert resp.status_code == 404
+        assert resp.json()["error_code"] == "event_not_found"
 
     def test_simulate_from_saved_event(self, client, auth_headers, analyst_headers):
         start = (date.today() + timedelta(days=10)).isoformat()
@@ -123,7 +127,10 @@ class TestSimulateEndpoint:
 
         resp = client.post(
             "/api/v1/inventory/events/simulate",
-            json={"session_id": "sess_sin_forecast", "event_id": event_id},
+            # A finished run with no forecast stored (an id that is not a
+            # session at all is a 404 session_not_found).
+            json={"session_id": completed_session(tenant_of(auth_headers)),
+                  "event_id": event_id},
             headers=auth_headers,
         )
         assert resp.status_code == 200, resp.text

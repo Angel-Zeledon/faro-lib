@@ -16,6 +16,7 @@ import pytest
 from backend.db.connection import query, query_one
 from backend.inventory import purchase_plan_service as plan_svc
 from backend.inventory import service as inv_svc
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 BASE = "/api/v1/inventory"
 PLAN = f"{BASE}/purchase-plan"
@@ -86,8 +87,22 @@ def world(client, test_tenant, analyst_headers, monkeypatch):
     return {"tid": tid, "andina": andina, "rows": rows}
 
 
+_SESSIONS: dict = {}
+
+
+def _session_of(headers) -> str:
+    """One COMPLETED session per tenant: the plan refuses an id that is not a
+    finished session of the caller's tenant (these tests used to send "s";
+    the status rows themselves are stubbed)."""
+    tid = tenant_of(headers)
+    if tid not in _SESSIONS:
+        _SESSIONS[tid] = completed_session(tid)
+    return _SESSIONS[tid]
+
+
 def _plan(client, headers, **params):
-    r = client.get(PLAN, params={"session_id": "s", **params}, headers=headers)
+    r = client.get(PLAN, params={"session_id": _session_of(headers), **params},
+                   headers=headers)
     assert r.status_code == 200, r.text
     d = r.json()["data"]
     return d, {ln["sku"]: ln for ln in d["lines"]}
@@ -181,7 +196,8 @@ class TestPlanFromTheDatabase:
     def test_a_warehouse_scoped_user_is_refused(self, client, world, analyst_headers, monkeypatch):
         from backend.auth import warehouse_scope as wscope
         monkeypatch.setattr(wscope, "is_scoped", lambda user: True)
-        r = client.get(PLAN, params={"session_id": "s"}, headers=analyst_headers)
+        r = client.get(PLAN, params={"session_id": _session_of(analyst_headers)},
+                       headers=analyst_headers)
         assert r.status_code == 403
 
     def test_busy_solver_is_a_503(self, client, world, analyst_headers, monkeypatch):
@@ -194,7 +210,8 @@ class TestPlanFromTheDatabase:
             def __exit__(self, *a):
                 return False
         monkeypatch.setattr(opt_svc, "solve_slot", lambda: Busy())
-        r = client.get(PLAN, params={"session_id": "s"}, headers=analyst_headers)
+        r = client.get(PLAN, params={"session_id": _session_of(analyst_headers)},
+                       headers=analyst_headers)
         assert r.status_code == 503 and r.json()["error_code"] == "optimizer_busy"
 
 

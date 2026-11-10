@@ -18,6 +18,7 @@ from uuid import uuid4
 import pytest
 
 from backend.db.connection import execute, query, query_one
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 SUPPLIERS = "/api/v1/inventory/suppliers"
 PO = "/api/v1/inventory/po"
@@ -213,7 +214,7 @@ class TestPurchaseOrderCurrency:
             {"sku": "C2", "supplier": "Acme", "signal": "PEDIR_YA", "recommended_qty": 9,
              "final_qty": 9, "unit_cost": 1.0, "currency": "USD", "status": "rejected"},
         ]}
-        r = client.post(LOG_PO, params={"session_id": "s1"}, json=body, headers=analyst_headers)
+        r = client.post(LOG_PO, params={"session_id": completed_session(tenant_of(analyst_headers))}, json=body, headers=analyst_headers)
         assert r.status_code == 201, r.text
         c1, c2 = _items(tid, r.json()["data"]["id"])
         assert c1["value_base"] == Decimal("4000.00")
@@ -297,7 +298,7 @@ class TestBudgetsInBaseCurrency:
         assert flagged[0]["exceeds"] is False and flagged[0]["over_by"] == 0.0
         body = {"items": [{"sku": "A", "supplier": "Acme", "signal": "PEDIR_YA", "recommended_qty": 4,
                            "final_qty": 4, "unit_cost": 1.0, "currency": "USD", "status": "approved"}]}
-        r = client.post(LOG_PO, params={"session_id": "s1"}, json=body, headers=analyst_headers)
+        r = client.post(LOG_PO, params={"session_id": completed_session(tenant_of(analyst_headers))}, json=body, headers=analyst_headers)
         assert r.status_code == 201, r.text
         assert _count_orders(tid) == 1
         # a warning, not an excess: no "over budget" event is written for it
@@ -311,7 +312,7 @@ class TestBudgetsInBaseCurrency:
         body = {"items": [{"sku": "A", "supplier": "Acme", "signal": "PEDIR_YA", "recommended_qty": 4,
                            "final_qty": 4, "unit_cost": 1.0, "currency": "USD", "status": "approved"}]}
         post = lambda h, **extra: client.post(  # noqa: E731
-            LOG_PO, params={"session_id": "s1"}, json={**body, **extra}, headers=h)
+            LOG_PO, params={"session_id": completed_session(tenant_of(h))}, json={**body, **extra}, headers=h)
         blocked = post(analyst_headers)
         assert blocked.status_code == 409 and blocked.json()["error_code"] == "purchase_budget_fx_rate_missing"
         assert blocked.json()["error_params"]["unconverted_lines"] == 1
@@ -335,7 +336,7 @@ class TestBudgetsInBaseCurrency:
         _budget(client, analyst_headers, 100000.0, hard=True)
         body = {"items": [{"sku": "A", "supplier": "Acme", "signal": "PEDIR_YA", "recommended_qty": 4,
                            "final_qty": 4, "unit_cost": 1.0, "currency": "USD", "status": "approved"}]}
-        assert client.post(LOG_PO, params={"session_id": "s1"}, json=body, headers=analyst_headers).status_code == 201
+        assert client.post(LOG_PO, params={"session_id": completed_session(tenant_of(analyst_headers))}, json=body, headers=analyst_headers).status_code == 201
         assert _count_orders(tid) == 1
 
     def test_hard_cap_still_refuses_a_real_excess_in_converted_money(
@@ -345,7 +346,7 @@ class TestBudgetsInBaseCurrency:
         _budget(client, analyst_headers, 1500.0, hard=True)
         body = {"items": [{"sku": "A", "supplier": "Acme", "signal": "PEDIR_YA", "recommended_qty": 4,
                            "final_qty": 4, "unit_cost": 1.0, "currency": "USD", "status": "approved"}]}
-        r = client.post(LOG_PO, params={"session_id": "s1"}, json=body, headers=analyst_headers)
+        r = client.post(LOG_PO, params={"session_id": completed_session(tenant_of(analyst_headers))}, json=body, headers=analyst_headers)
         assert r.status_code == 409 and r.json()["error_code"] == "purchase_budget_hard_cap"
         assert r.json()["error_params"]["over_by"] == 500.0
         assert _count_orders(tid) == 0

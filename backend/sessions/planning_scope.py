@@ -31,6 +31,10 @@ REASON_NOT_COMPLETED = "not_completed"
 REASON_ARCHIVED = "archived"
 REASON_BACKTEST = "backtest"
 
+# The code a session id that does not exist in the tenant is answered with —
+# the same one the session endpoints use.
+SESSION_NOT_FOUND = "session_not_found"
+
 
 def _col(alias: str, name: str) -> str:
     return f"{alias}.{name}" if alias else name
@@ -62,25 +66,28 @@ def unusable_reason(session: Mapping) -> Optional[str]:
     return None
 
 
-def refuse_excluded_session(tenant_id: str, session_id: str, *, code: str,
+def refuse_unusable_session(tenant_id: str, session_id: str, *, code: str,
                             message: str) -> None:
-    """Raise 409 `code` (`params.reason` = archived | backtest) when the session
-    exists in this tenant but is excluded from planning for good: archived or a
-    back-test. Status is not checked here: callers that also need COMPLETED check
-    `unusable_reason`. A session id that does not exist is left to the
-    caller's own handling."""
+    """Refuse a session id that cannot drive planning.
+
+    - not in this tenant (a typo, a deleted id, another tenant's id): 404
+      `session_not_found`, the code every session-scoped endpoint uses;
+    - in this tenant but not usable: 409 `code` with `params.reason` =
+      not_completed | archived | backtest (`unusable_reason`, same order).
+
+    `not_completed` covers every status but COMPLETED (DRAFT ... QUEUED,
+    RUNNING, FAILED): such a session has no forecast yet, so planning on it
+    answered with an empty semaforo, a zero-line order or a briefing that said
+    "nothing to buy" when nothing had been computed."""
     row = query_one(
-        "SELECT archived_at, is_backtest FROM sessions WHERE id = %s AND tenant_id = %s",
+        "SELECT status, archived_at, is_backtest FROM sessions "
+        "WHERE id = %s AND tenant_id = %s",
         (session_id, tenant_id))
     if not row:
-        return
-    if row.get("archived_at") is not None:
-        reason = REASON_ARCHIVED
-    elif row.get("is_backtest"):
-        reason = REASON_BACKTEST
-    else:
-        return
-    raise AppError(code, message, status_code=409, params={"reason": reason})
+        raise AppError(SESSION_NOT_FOUND, "Session not found", status_code=404)
+    reason = unusable_reason(row)
+    if reason:
+        raise AppError(code, message, status_code=409, params={"reason": reason})
 
 
 # The one code every planning endpoint answers with when it is handed a
@@ -90,8 +97,10 @@ PLANNING_SESSION_NOT_USABLE = "planning_session_not_usable"
 
 
 def refuse_non_planning_session(tenant_id: str, session_id: Optional[str]) -> None:
-    """Refuse (409 `planning_session_not_usable`) a session id passed EXPLICITLY
-    to a planning endpoint when it is archived or a back-test.
+    """Refuse a session id passed EXPLICITLY to a planning endpoint when it
+    cannot drive planning: 404 `session_not_found` when it is not in the
+    tenant, 409 `planning_session_not_usable` (`params.reason` = not_completed
+    | archived | backtest) otherwise.
 
     The resolvers never pick one, and the screens filter them out of every
     picker, but an endpoint that takes `session_id` used to plan on whatever it
@@ -104,7 +113,7 @@ def refuse_non_planning_session(tenant_id: str, session_id: Optional[str]) -> No
     # may hand over an unfilled FastAPI `Query(...)` default instead of None.
     if not isinstance(session_id, str) or not session_id:
         return
-    refuse_excluded_session(
+    refuse_unusable_session(
         tenant_id, session_id, code=PLANNING_SESSION_NOT_USABLE,
-        message="Planning runs on an active forecast, not on a back-test "
-                "or an archived session.")
+        message="Planning runs on a completed, active forecast: not on an "
+                "unfinished run, a back-test or an archived session.")

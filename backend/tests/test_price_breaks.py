@@ -391,7 +391,7 @@ class TestEvaluateEndpoint:
     def test_viewer_may_evaluate_it_is_read_only(self, client, viewer_headers, completed_session):
         """Evaluation writes nothing, so a viewer is allowed to run it."""
         r = client.post(
-            f"/api/v1/inventory/price-breaks/evaluate?session_id={completed_session}",
+            f"/api/v1/inventory/price-breaks/evaluate?session_id={completed_session['id']}",
             headers=viewer_headers, json={"items": []},
         )
         assert r.status_code == 200

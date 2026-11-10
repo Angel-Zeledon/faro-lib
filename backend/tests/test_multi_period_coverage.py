@@ -9,6 +9,7 @@ from backend.inventory.service import (
     _steps_for_lead_time,
     generate_recommendations,
 )
+from tests.fixtures.planning_sessions import mark_completed
 
 
 class TestRecommendationUnitLabels:
@@ -153,7 +154,7 @@ class TestWeeklyCoverage:
         self, client, auth_headers, test_tenant
     ):
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "weekly-cov")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "weekly-cov")["id"])
         sku = "WK_COV"
         _put_stock(client, auth_headers, sku, current_stock=40, lead_time_days=14, moq=1)
         session_store.set_forecasts(tid, sid, {sku: _forecast(10.0, 0.0)})
@@ -168,7 +169,7 @@ class TestWeeklyCoverage:
         self, client, auth_headers, test_tenant
     ):
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "flip")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "flip")["id"])
         sku = "FLIP"
         _put_stock(client, auth_headers, sku, current_stock=20, lead_time_days=14, moq=1)
         session_store.set_forecasts(tid, sid, {sku: _forecast(10.0, 0.0)})
@@ -204,7 +205,7 @@ class TestEverySurfaceReadsTheTenantsGrain:
         from backend.sessions import planning_service
 
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "grain-surfaces")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "grain-surfaces")["id"])
         # 40 units, 10/week, 14-day lead. Weekly: 4 weeks of cover against 2
         # weeks of lead -> OK. Read as daily: 4 "days" against 14 -> PEDIR_YA.
         _put_stock(client, auth_headers, "GRAIN", current_stock=40,
@@ -275,7 +276,7 @@ class TestDailyRegression:
         self, client, auth_headers, test_tenant
     ):
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "daily-regression")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "daily-regression")["id"])
         _put_stock(client, auth_headers, "R_SHORT", current_stock=1, lead_time_days=10, moq=1)
         _put_stock(client, auth_headers, "R_OK", current_stock=130, lead_time_days=10, moq=1)
         _put_stock(client, auth_headers, "R_PILE", current_stock=9999, lead_time_days=10, moq=1)
@@ -293,7 +294,7 @@ class TestDailyRegression:
         self, client, auth_headers, test_tenant
     ):
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "daily-hand")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "daily-hand")["id"])
         _put_stock(client, auth_headers, "HAND", current_stock=40, lead_time_days=10, moq=1)
         session_store.set_forecasts(tid, sid, {"HAND": _forecast(10.0, 0.0, n=14)})
         it = next(i for i in svc.get_inventory_status(tid, sid) if i["sku"] == "HAND")
@@ -307,7 +308,7 @@ class TestByWarehousePeriod:
         self, client, auth_headers, test_tenant
     ):
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "wh-weekly")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "wh-weekly")["id"])
         sku = "WHWK"
         _put_stock(client, auth_headers, sku, current_stock=40, lead_time_days=14,
                    moq=1, warehouse="principal")
@@ -322,7 +323,7 @@ class TestByWarehousePeriod:
         self, client, auth_headers, test_tenant
     ):
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "wh-daily")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "wh-daily")["id"])
         sku = "WHDL"
         _put_stock(client, auth_headers, sku, current_stock=40, lead_time_days=10,
                    moq=1, warehouse="principal")
@@ -341,7 +342,7 @@ class TestStatusEndpointPeriod:
     ):
         import backend.api.v1.inventory as inv_api
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "ep-weekly")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "ep-weekly")["id"])
         _put_stock(client, auth_headers, "EP", current_stock=40, lead_time_days=14, moq=1)
         session_store.set_forecasts(tid, sid, {"EP": _forecast(10.0, 0.0)})
 
@@ -364,7 +365,7 @@ class TestStatusEndpointPeriod:
     ):
         import backend.api.v1.inventory as inv_api
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "ep-default")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "ep-default")["id"])
         _put_stock(client, auth_headers, "EPD", current_stock=1, lead_time_days=10, moq=1)
         session_store.set_forecasts(tid, sid, {"EPD": _forecast(100.0, 0.0, n=14)})
         monkeypatch.setattr(inv_api.planning_service, "resolve_active_session",
@@ -404,7 +405,7 @@ class TestOptimizerHorizonConversion:
                             lambda t: {"period": "monthly", "horizon": 4,
                                        "available_periods": ["daily", "monthly"],
                                        "max_horizon": 12})
-        r = client.get(f"/api/v1/inventory/optimize?session_id={test_session['id']}",
+        r = client.get(f"/api/v1/inventory/optimize?session_id={mark_completed(test_session['id'])}",
                        headers=auth_headers)
         assert r.status_code == 200, r.text
         assert captured["horizon_days"] == 120
@@ -417,7 +418,7 @@ class TestOptimizerHorizonConversion:
         monkeypatch.setattr(inv_api.planning_service, "get_planning",
                             lambda t: {"period": "monthly", "horizon": 12,
                                        "available_periods": ["monthly"], "max_horizon": 12})
-        r = client.get(f"/api/v1/inventory/optimize?session_id={test_session['id']}",
+        r = client.get(f"/api/v1/inventory/optimize?session_id={mark_completed(test_session['id'])}",
                        headers=auth_headers)
         assert r.status_code == 200, r.text
 
@@ -426,7 +427,7 @@ class TestOptimizerLeadTimeBuckets:
     def test_lead_time_periodized(self, client, auth_headers, test_tenant):
         from backend.inventory import optimizer_service as opt
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "opt-lead")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "opt-lead")["id"])
         _put_stock(client, auth_headers, "OPTL", current_stock=5, lead_time_days=30,
                    moq=1, warehouse="principal")
         session_store.set_forecasts(tid, sid, {"OPTL": _forecast(10.0, 0.0)})
@@ -448,7 +449,7 @@ class TestBriefingPeriodAware:
         everything PEDIR_YA; period-aware, it agrees with /inventory."""
         import backend.api.v1.inventory as inv_api
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "brief-weekly")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "brief-weekly")["id"])
         # 10 units/week, 40 stock, lead 14d -> 4 weeks coverage vs 2-week lead
         # -> OK weekly. Read as DAILY it would be 4 "days" vs 14 -> PEDIR_YA.
         _put_stock(client, auth_headers, "BRF", current_stock=40, lead_time_days=14, moq=1)
@@ -503,7 +504,7 @@ class TestNarrativeKpiConsistency:
         import backend.sessions.planning_service as ps
         self._force_rule_based_fallback(monkeypatch)
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "narr-weekly")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "narr-weekly")["id"])
         # 10 units/week, 40 stock, lead 14d -> 4 weeks coverage vs 2-week lead
         # -> OK weekly (order_now=0). Read as DAILY it is 4 "days" vs 14 ->
         # PEDIR_YA (order_now>=1) — the exact mismatch the bug produced.
@@ -541,7 +542,7 @@ class TestNarrativeKpiConsistency:
         import backend.sessions.planning_service as ps
         self._force_rule_based_fallback(monkeypatch)
         tid = test_tenant["id"]
-        sid = create_session(tid, "usr_test", "narr-daily")["id"]
+        sid = mark_completed(create_session(tid, "usr_test", "narr-daily")["id"])
         _put_stock(client, auth_headers, "DRF", current_stock=4, lead_time_days=14, moq=1)
         session_store.set_forecasts(tid, sid, {"DRF": _forecast(10.0, 0.0, n=14)})
         monkeypatch.setattr(ps, "get_planning",

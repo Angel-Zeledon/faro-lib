@@ -18,6 +18,7 @@ import pytest
 from backend.db.connection import execute, query, query_one
 from backend.inventory import roi_service
 from backend.inventory.po_cancel_service import cancel, uncancel
+from tests.fixtures.planning_sessions import completed_session
 
 UTC = timezone.utc
 _MARCH = datetime(2026, 3, 15, 12, 0, tzinfo=UTC)
@@ -194,10 +195,11 @@ class TestExportingTheSameListTwice:
         self, client, analyst_headers, analyst_user, monkeypatch,
     ):
         tid = analyst_user["tenant"]["id"]
+        sid = completed_session(tid)
         body = {"items": _cart()}
-        r1 = client.post("/api/v1/inventory/log-po?session_id=s1", json=body,
+        r1 = client.post(f"/api/v1/inventory/log-po?session_id={sid}", json=body,
                          headers=analyst_headers)
-        r2 = client.post("/api/v1/inventory/log-po?session_id=s1", json=body,
+        r2 = client.post(f"/api/v1/inventory/log-po?session_id={sid}", json=body,
                          headers=analyst_headers)
         assert r1.status_code == 201
         assert r2.status_code == 200 and r2.json()["data"]["replayed"] is True
@@ -207,7 +209,8 @@ class TestExportingTheSameListTwice:
 
     def test_a_viewer_cannot_log_an_order(self, client, viewer_headers, viewer_user):
         tid = viewer_user["tenant"]["id"]
-        r = client.post("/api/v1/inventory/log-po?session_id=s1", json={"items": _cart()},
+        sid = completed_session(tid)
+        r = client.post(f"/api/v1/inventory/log-po?session_id={sid}", json={"items": _cart()},
                         headers=viewer_headers)
         assert r.status_code == 403
         assert _count(tid) == 0
@@ -340,10 +343,11 @@ class TestDownloadsAreAudited:
         from backend.inventory import service as inv
         tid, uid = registered_user["tenant"]["id"], registered_user["user"]["id"]
         monkeypatch.setattr(inv, "generate_inventory_pdf", lambda *a, **k: b"%PDF-1.4 x")
-        r = client.get("/api/v1/inventory/report/pdf?session_id=sess-1", headers=auth_headers)
+        sid = completed_session(tid)
+        r = client.get(f"/api/v1/inventory/report/pdf?session_id={sid}", headers=auth_headers)
         assert r.status_code == 200
         (row,) = _audit(tid, "audit.export.inventory_pdf")
-        assert row["user_id"] == uid and row["resource"] == "sess-1"
+        assert row["user_id"] == uid and row["resource"] == sid
         assert row["context"]["after"]["format"] == "pdf"
         assert row["context"]["after"]["bytes"] == len(b"%PDF-1.4 x")
 
@@ -358,7 +362,7 @@ class TestDownloadsAreAudited:
             {"sku": "C", "signal": "OK", "recommended_qty": 0},
         ]
         monkeypatch.setattr(inv, "get_inventory_status", lambda *a, **k: rows)
-        r = client.get("/api/v1/inventory/status/export-po?session_id=sess-1",
+        r = client.get(f"/api/v1/inventory/status/export-po?session_id={completed_session(tid)}",
                        headers=auth_headers)
         assert r.status_code == 200
         (row,) = _audit(tid, "audit.export.purchase_orders")

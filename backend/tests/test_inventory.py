@@ -9,6 +9,8 @@ import io
 import pytest
 from uuid import uuid4
 
+from tests.fixtures.planning_sessions import completed_session, mark_completed, tenant_of
+
 
 # ── Fixture override: @pytest.local fails email-validator — use @example.com ──
 
@@ -721,14 +723,16 @@ class TestInventoryStatus:
         assert resp.status_code == 400
 
     def test_status_unknown_session_returns_sin_datos(self, client, auth_headers):
-        """If session has no forecast data, all SKUs with stock return SIN_DATOS."""
+        """If a completed session has no forecast data, all SKUs with stock
+        return SIN_DATOS. (An id that is not a session of the tenant is a 404
+        session_not_found: test_planning_endpoints_refuse_excluded_sessions.)"""
         sku = _sku()
         client.put(f"/api/v1/inventory/stock/{sku}",
                    json={"current_stock": 50, "lead_time_days": 10},
                    headers=auth_headers)
 
         resp = client.get(
-            f"/api/v1/inventory/status?session_id={uuid4().hex}",
+            f"/api/v1/inventory/status?session_id={completed_session(tenant_of(auth_headers))}",
             headers=auth_headers,
         )
         data = _ok(resp)
@@ -739,7 +743,7 @@ class TestInventoryStatus:
     def test_status_signal_filter(self, client, auth_headers):
         """signal= query param filters the response."""
         resp = client.get(
-            f"/api/v1/inventory/status?session_id={uuid4().hex}&signal=OK",
+            f"/api/v1/inventory/status?session_id={completed_session(tenant_of(auth_headers))}&signal=OK",
             headers=auth_headers,
         )
         data = _ok(resp)
@@ -747,7 +751,7 @@ class TestInventoryStatus:
 
     def test_status_summary_keys(self, client, auth_headers):
         resp = client.get(
-            f"/api/v1/inventory/status?session_id={uuid4().hex}",
+            f"/api/v1/inventory/status?session_id={completed_session(tenant_of(auth_headers))}",
             headers=auth_headers,
         )
         data = _ok(resp)
@@ -772,6 +776,7 @@ class TestInventoryStatus:
 
         tid = test_tenant["id"]
         session = create_session(tid, "usr_test", "signal-gating-test")
+        mark_completed(session["id"])
         session_id = session["id"]
 
         sku_short, sku_plenty = _sku(), _sku()
@@ -828,7 +833,7 @@ class TestPOExport:
 
     def test_export_returns_csv(self, client, auth_headers):
         resp = client.get(
-            f"/api/v1/inventory/status/export-po?session_id={uuid4().hex}",
+            f"/api/v1/inventory/status/export-po?session_id={completed_session(tenant_of(auth_headers))}",
             headers=auth_headers,
         )
         assert resp.status_code == 200
@@ -837,7 +842,7 @@ class TestPOExport:
 
     def test_export_csv_has_header_row(self, client, auth_headers):
         resp = client.get(
-            f"/api/v1/inventory/status/export-po?session_id={uuid4().hex}",
+            f"/api/v1/inventory/status/export-po?session_id={completed_session(tenant_of(auth_headers))}",
             headers=auth_headers,
         )
         # `utf-8-sig`, not `utf-8`: the file starts with a UTF-8 BOM so Excel on
@@ -862,7 +867,7 @@ class TestPOExport:
 class TestLogPOZeroQtyGuard:
 
     def test_log_po_excludes_zero_qty_ordered_line(self, client, analyst_headers, viewer_headers):
-        session_id = f"sess_test_{uuid4().hex[:6]}"
+        session_id = completed_session(tenant_of(analyst_headers))
         body = {"items": [
             {"sku": "A", "signal": "PEDIR_YA",     "recommended_qty": 0, "final_qty": 0,  "status": "approved"},
             {"sku": "B", "signal": "PEDIR_PRONTO", "recommended_qty": 20, "final_qty": 20, "status": "approved"},

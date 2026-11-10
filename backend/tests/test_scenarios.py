@@ -47,6 +47,20 @@ def _forecast_series() -> dict:
     }
 
 
+def _complete(tenant_id: str, session_id: str) -> None:
+    from backend.db.connection import execute
+    execute("UPDATE sessions SET status = 'COMPLETED' WHERE id = %s AND tenant_id = %s",
+            (session_id, tenant_id))
+
+
+def _completed_session(tenant_id: str) -> str:
+    """Another COMPLETED session of the tenant, with no forecasts stored."""
+    from backend.sessions.service import create_session
+    sid = create_session(tenant_id, "usr_test", f"scn-{uuid4().hex[:6]}")["id"]
+    _complete(tenant_id, sid)
+    return sid
+
+
 @pytest.fixture
 def scenario_session(client, auth_headers, registered_user, test_session):
     """
@@ -64,6 +78,9 @@ def scenario_session(client, auth_headers, registered_user, test_session):
 
     forecasts = {sku: {"lightgbm": _forecast_series()} for sku in ("SCN_A", "SCN_B", "SCN_C")}
     session_store.set_forecasts(tenant_id, session_id, forecasts)
+    # A scenario is built on a finished forecast only: the API refuses an
+    # unfinished run (409 scenario_session_not_usable, reason not_completed).
+    _complete(tenant_id, session_id)
 
     stock = {"SCN_A": (40.0, "Bebidas"), "SCN_B": (90.0, "Abarrotes"), "SCN_C": (250.0, "Abarrotes")}
     for sku, (units, category) in stock.items():
@@ -399,18 +416,23 @@ class TestScenarioCrud:
             headers=analyst_headers,
         )
         # A scenario of the same tenant on ANOTHER session must not show up.
-        client.post(
-            "/api/v1/sessions/otra-sesion/scenarios",
+        # (That other session used to be the made-up id "otra-sesion", and the
+        # save was accepted: an orphan scenario on a session that does not
+        # exist. Saving there is now a 404, so the other session is real.)
+        other = _completed_session(tenant_id)
+        created = client.post(
+            f"/api/v1/sessions/{other}/scenarios",
             json={"name": "otra", "rules": []},
             headers=analyst_headers,
         )
+        assert created.status_code == 201, created.text
         resp = client.get(f"/api/v1/sessions/{session_id}/scenarios", headers=auth_headers)
         assert resp.status_code == 200
         names = [s["name"] for s in resp.json()["data"]]
         assert "mio" in names and "otra" not in names
 
         rows = query("SELECT session_id FROM scenarios WHERE tenant_id = %s", (tenant_id,))
-        assert {r["session_id"] for r in rows} == {session_id, "otra-sesion"}
+        assert {r["session_id"] for r in rows} == {session_id, other}
 
     def test_get_unknown_scenario_is_404(self, client, auth_headers):
         resp = client.get("/api/v1/scenarios/no-existe", headers=auth_headers)
@@ -508,14 +530,99 @@ class TestRunSavedScenario:
         assert query_one("SELECT * FROM scenarios WHERE id = %s", (scenario_id,)) == row_before
 
     def test_session_without_forecasts_returns_a_valid_empty_comparison(
-        self, client, auth_headers
+        self, client, auth_headers, test_tenant
     ):
-        data = _run(client, auth_headers, "sesion-sin-forecast",
+        # This ran on the made-up id "sesion-sin-forecast" and expected a 200:
+        # a session that does not exist was planned on as if it were empty. A
+        # missing id is now a 404 (TestScenarioSessionMustBeUsable); an empty
+        # comparison is what a COMPLETED run with no stored forecast gives.
+        sid = _completed_session(test_tenant["id"])
+        data = _run(client, auth_headers, sid,
                     [{"type": "demand_multiplier", "multiplier": 2.0}])
         assert data["base"]["skus_evaluated"] == 0
         assert data["scenario"]["skus_evaluated"] == 0
         assert data["delta"]["total_units_to_order"] == 0.0
         assert data["changes"] == []
+
+
+# ── The session a scenario is built on must exist and be finished ────────────
+
+def _unfinished_session(tenant_id: str, status: str) -> str:
+    from backend.db.connection import execute
+    from backend.sessions.service import create_session
+    sid = create_session(tenant_id, "usr_test", f"scn-{uuid4().hex[:6]}")["id"]
+    execute("UPDATE sessions SET status = %s WHERE id = %s", (status, sid))
+    return sid
+
+
+class TestScenarioSessionMustBeUsable:
+    """Save, preview and run used to accept any session id: one that does not
+    exist stored an orphan scenario no screen lists, and one still training
+    answered an all-zero comparison as if the plan had nothing to buy. Both
+    are refused now, and nothing is stored."""
+
+    @pytest.mark.parametrize("status", ["DRAFT", "MODELS_CONFIGURED", "QUEUED",
+                                        "RUNNING", "FAILED"])
+    def test_saving_on_an_unfinished_session_is_refused_and_nothing_is_stored(
+        self, client, analyst_headers, test_tenant, status
+    ):
+        tid = test_tenant["id"]
+        sid = _unfinished_session(tid, status)
+        before = _count_scenarios(tid)
+        resp = client.post(f"/api/v1/sessions/{sid}/scenarios",
+                           json={"name": "temprano", "rules": []}, headers=analyst_headers)
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["error_code"] == "scenario_session_not_usable"
+        assert resp.json()["error_params"] == {"reason": "not_completed"}
+        assert _count_scenarios(tid) == before
+
+    def test_saving_on_a_missing_session_is_404_and_nothing_is_stored(
+        self, client, analyst_headers, test_tenant
+    ):
+        tid = test_tenant["id"]
+        before = _count_scenarios(tid)
+        resp = client.post(f"/api/v1/sessions/sess_{uuid4().hex[:12]}/scenarios",
+                           json={"name": "huerfano", "rules": []}, headers=analyst_headers)
+        assert resp.status_code == 404, resp.text
+        assert resp.json()["error_code"] == "session_not_found"
+        assert _count_scenarios(tid) == before
+
+    def test_previewing_on_an_unfinished_session_is_refused(
+        self, client, auth_headers, test_tenant
+    ):
+        sid = _unfinished_session(test_tenant["id"], "RUNNING")
+        resp = client.post(f"/api/v1/sessions/{sid}/scenarios/preview",
+                           json={"rules": []}, headers=auth_headers)
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["error_code"] == "scenario_session_not_usable"
+        assert resp.json()["error_params"] == {"reason": "not_completed"}
+
+    def test_previewing_on_a_missing_session_is_404(self, client, auth_headers):
+        resp = client.post(f"/api/v1/sessions/sess_{uuid4().hex[:12]}/scenarios/preview",
+                           json={"rules": []}, headers=auth_headers)
+        assert resp.status_code == 404, resp.text
+        assert resp.json()["error_code"] == "session_not_found"
+
+    def test_running_a_saved_scenario_while_its_session_retrains_is_refused(
+        self, client, analyst_headers, auth_headers, scenario_session
+    ):
+        """A saved scenario whose session went back to training (a retrain
+        re-queues the same session) is not run against a half-written forecast."""
+        from backend.db.connection import execute
+        tid, sid = scenario_session["tenant_id"], scenario_session["session_id"]
+        created = client.post(f"/api/v1/sessions/{sid}/scenarios",
+                              json={"name": "guardado", "rules": []}, headers=analyst_headers)
+        assert created.status_code == 201, created.text
+        scenario_id = created.json()["data"]["id"]
+        execute("UPDATE sessions SET status = 'RUNNING' WHERE id = %s", (sid,))
+        row_before = query_one("SELECT * FROM scenarios WHERE id = %s", (scenario_id,))
+
+        resp = client.post(f"/api/v1/sessions/{sid}/scenarios/{scenario_id}/run",
+                           headers=auth_headers)
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["error_params"] == {"reason": "not_completed"}
+        assert query_one("SELECT * FROM scenarios WHERE id = %s", (scenario_id,)) == row_before
+        assert _count_scenarios(tid) == 1
 
 
 # ── Bridge: the demand adjustment goes through ForecastingCore ───────────────

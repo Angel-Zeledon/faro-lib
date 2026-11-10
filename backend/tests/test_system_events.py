@@ -19,6 +19,7 @@ from backend.activity.events import (
 )
 from backend.db.connection import query, query_one
 from backend.notifications import alert_history
+from tests.fixtures.planning_sessions import completed_session, tenant_of
 
 _ROOT = Path(__file__).resolve().parents[2]
 _TRANSLATIONS = _ROOT / "Frontend" / "src" / "i18n" / "translations.ts"
@@ -298,7 +299,7 @@ class TestTheRealCallSitesRecord:
     ):
         resp = client.post(
             "/api/v1/inventory/log-po",
-            params={"session_id": f"sess_{uuid4().hex[:6]}"},
+            params={"session_id": completed_session(tenant_of(auth_headers))},
             json={"items": [{
                 "sku": "EV-1", "display_name": "Prod", "supplier": "Acme",
                 "signal": "PEDIR_YA", "recommended_qty": 10, "final_qty": 10,
@@ -325,7 +326,7 @@ class TestTheRealCallSitesRecord:
     ):
         po = client.post(
             "/api/v1/inventory/log-po",
-            params={"session_id": f"sess_{uuid4().hex[:6]}"},
+            params={"session_id": completed_session(tenant_of(auth_headers))},
             json={"items": [{
                 "sku": "EV-2", "supplier": "Acme", "signal": "PEDIR_YA",
                 "recommended_qty": 8, "final_qty": 8, "unit_cost": 1.0,

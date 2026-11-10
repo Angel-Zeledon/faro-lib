@@ -57,8 +57,12 @@ def _session_with_forecasts(tenant_id: str, forecasts: dict) -> str:
     from backend.db import session_store
     from backend.sessions.service import create_session
 
+    from backend.db.connection import execute
+
     session = create_session(tenant_id, "usr_test", "setup-gaps-test")
     session_store.set_forecasts(tenant_id, session["id"], forecasts)
+    # A finished run: setup-gaps refuses a session still in training (409).
+    execute("UPDATE sessions SET status = 'COMPLETED' WHERE id = %s", (session["id"],))
     return session["id"]
 
 
@@ -347,16 +351,18 @@ class TestSetupGapsAccess:
             "SELECT 1 FROM inventory_stock WHERE tenant_id = %s AND sku = %s", (tid, sku),
         ) is None, "the gaps endpoint must not materialize rows for unconfigured SKUs"
 
-    def test_other_tenant_session_is_empty(self, client, auth_headers, test_tenant):
-        """Forecasts are read tenant-scoped: another tenant's session is blank."""
+    def test_other_tenant_session_is_not_found(self, client, auth_headers, test_tenant):
+        """Another tenant's session is answered as one that does not exist
+        (404 session_not_found), before anything is read. It used to answer an
+        empty list, which proved the same isolation less directly."""
         from backend.tenants.service import create_tenant
 
         other = create_tenant(name=f"other-{uuid4().hex[:6]}")
         other_session = _session_with_forecasts(other["id"], {_sku(): _flat_forecast(9.0)})
-        data = _ok(client.get(
-            f"/api/v1/inventory/setup-gaps?session_id={other_session}", headers=auth_headers))
-        assert data["items"] == []
-        assert data["total_skus"] == 0
+        resp = client.get(
+            f"/api/v1/inventory/setup-gaps?session_id={other_session}", headers=auth_headers)
+        assert resp.status_code == 404, resp.text
+        assert resp.json()["error_code"] == "session_not_found"
 
 
 class TestProjectedDemandHelper:

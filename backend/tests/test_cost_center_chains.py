@@ -20,6 +20,7 @@ from backend.errors import AppError
 from backend.inventory import po_approval_service as svc
 from backend.inventory import roi_service
 from backend.users import service as user_svc
+from tests.fixtures.planning_sessions import completed_session
 
 LOG_PO = "/api/v1/inventory/log-po"
 BUDGETS = "/api/v1/inventory/budgets"
@@ -473,7 +474,7 @@ class TestAttributionAndBudget:
         body = {"cost_center_id": ops, "items": [{
             "sku": "S1", "supplier": "Acme", "signal": "PEDIR_YA", "recommended_qty": 3,
             "final_qty": 3, "unit_cost": 10.0, "status": "approved"}]}
-        ok = client.post(LOG_PO, params={"session_id": "sess_x1"}, json=body, headers=analyst_headers)
+        ok = client.post(LOG_PO, params={"session_id": completed_session(tid)}, json=body, headers=analyst_headers)
         assert ok.status_code == 201, ok.text
         po = ok.json()["data"]["id"]
         assert query_one("SELECT cost_center_id, chain_escalate FROM inventory_po_log WHERE id = %s",
@@ -481,7 +482,7 @@ class TestAttributionAndBudget:
         before = query_one("SELECT COUNT(*) AS n FROM inventory_po_log WHERE tenant_id = %s", (tid,))["n"]
         for center, status, code in ((old, 409, "cost_center_inactive"),
                                      ("ghost", 404, "cost_center_not_found")):
-            bad = client.post(LOG_PO, params={"session_id": "sess_x2"},
+            bad = client.post(LOG_PO, params={"session_id": completed_session(tid)},
                               json={**body, "cost_center_id": center}, headers=analyst_headers)
             assert bad.status_code == status and bad.json()["error_code"] == code
         assert query_one("SELECT COUNT(*) AS n FROM inventory_po_log WHERE tenant_id = %s",
@@ -491,7 +492,7 @@ class TestAttributionAndBudget:
                                                    make_tenant_user_headers):
         _, other_tid = make_tenant_user_headers(role="admin", return_tenant_id=True)
         foreign = _center(other_tid, "OPS")
-        resp = client.post(LOG_PO, params={"session_id": "sess_x3"}, headers=analyst_headers,
+        resp = client.post(LOG_PO, params={"session_id": completed_session(test_tenant["id"])}, headers=analyst_headers,
                            json={"cost_center_id": foreign, "items": [{
                                "sku": "S1", "supplier": "Acme", "signal": "PEDIR_YA",
                                "recommended_qty": 1, "final_qty": 1, "unit_cost": 1.0,
@@ -517,7 +518,7 @@ class TestAttributionAndBudget:
                 "recommended_qty": qty, "final_qty": qty, "unit_cost": 10.0, "status": "approved"}]}
             if reason:
                 body["budget_override_reason"] = reason
-            return client.post(LOG_PO, params={"session_id": f"s_{uuid4().hex[:5]}"}, json=body,
+            return client.post(LOG_PO, params={"session_id": completed_session(tid)}, json=body,
                                headers=headers)
 
         assert order(child, 60).status_code == 201                  # 600 of 1000, via the child

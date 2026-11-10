@@ -35,6 +35,7 @@ from backend.inventory.defaults import (
     VALUE_SOURCES,
 )
 from backend.inventory.service import build_explanation, bulk_upsert, upsert_stock
+from tests.fixtures.planning_sessions import mark_completed
 
 
 # ── Fixture override: @pytest.local fails email-validator — use @example.com ──
@@ -95,7 +96,7 @@ def _flat_forecast(daily: float, spread: float = 0.0, days: int = 30) -> dict:
 def _status_item(client, headers, tid, sku, session_name="prov"):
     from backend.db import session_store
     from backend.sessions.service import create_session
-    session_id = create_session(tid, "usr_test", session_name)["id"]
+    session_id = mark_completed(create_session(tid, "usr_test", session_name)["id"])
     session_store.set_forecasts(tid, session_id, {sku: _flat_forecast(10.0, 0.0)})
     items = _ok(client.get(
         f"/api/v1/inventory/status?session_id={session_id}", headers=headers,

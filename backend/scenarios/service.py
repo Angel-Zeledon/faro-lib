@@ -26,7 +26,7 @@ from typing import Any, Optional
 
 from backend.db.connection import query, query_one, execute, _json
 from backend.errors import AppError
-from backend.sessions.planning_scope import refuse_excluded_session
+from backend.sessions.planning_scope import refuse_unusable_session
 from backend.inventory.defaults import SOURCE_USER
 
 log = logging.getLogger(__name__)
@@ -167,13 +167,17 @@ def normalize_rules(raw_rules: Any) -> list[dict]:
 # ── Persistence ───────────────────────────────────────────────────────────────
 
 def _refuse_non_planning(tenant_id: str, session_id: str) -> None:
-    """A scenario is planning on a forecast: never on a back-test (trained on
-    truncated history) nor on an archived session. Refused on save AND on
-    run, so a deep link or an API call cannot do what the picker hides."""
-    refuse_excluded_session(
+    """A scenario is planning on a forecast: never on a session that does not
+    exist in the tenant (404 `session_not_found`), nor on one that has not
+    finished training (no forecast to compare against), a back-test (trained
+    on truncated history) or an archived session (409
+    `scenario_session_not_usable`, `params.reason`). Refused on save AND on
+    run, so a deep link or an API call cannot do what the picker hides. A
+    save on a missing id used to store an orphan scenario no screen lists."""
+    refuse_unusable_session(
         tenant_id, session_id, code="scenario_session_not_usable",
-        message="A scenario is built on an active forecast, not on a back-test "
-                "or an archived session.")
+        message="A scenario is built on a completed, active forecast: not on "
+                "an unfinished run, a back-test or an archived session.")
 
 
 def create_scenario(
