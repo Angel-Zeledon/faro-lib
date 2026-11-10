@@ -3,10 +3,13 @@
  * "Continue with Google / Microsoft / Apple" — only for the providers this
  * installation enabled.
  *
- * Google and Microsoft always appear. A provider the backend reports as
- * configured is the real, working link; any other is a disabled mould (owner's
- * request) that navigates nowhere and sends no request. Apple appears only when
- * configured. The mould renders first, so the block never shifts on load.
+ * Only providers the backend reports as configured are drawn, as the real,
+ * working link. There used to be a disabled "Continue with Google · coming
+ * soon" mould that rendered FIRST, until /auth/providers answered — so on
+ * production, where Google works, a slow or failed answer told people it was
+ * not ready yet (owner, 2026-11-10). While the answer is pending an invisible
+ * placeholder of the same height holds the space; an installation with no
+ * provider shows email + password only, as CLAUDE.md requires.
  *
  * Each button follows its brand's published guidelines: Google's four-colour
  * "G" on white (or #131314 in dark), Microsoft's four-square mark on white (or #2F2F2F in dark), Apple's logo in black/white. The label is the provider's own wording, "Continue with …".
@@ -17,7 +20,7 @@
  * sign-in through a provider CREATES an account.
  */
 import TermsSentence from '@/components/legal/TermsSentence'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getAuthProviders, socialStartUrl, type SocialProvider } from '@/lib/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -71,9 +74,6 @@ function brand(provider: SocialProvider, dark: boolean): BrandStyle {
     : { bg: '#000000', fg: '#FFFFFF', border: '#000000', logo: <AppleLogo color="#FFFFFF" /> }
 }
 
-// Microsoft is hidden until it is configured (owner's request, 2026-10-06):
-// add 'microsoft' back here to show its disabled mould again.
-const ALWAYS_SHOWN: SocialProvider[] = ['google']
 const ORDER: SocialProvider[] = ['google', 'microsoft', 'apple']
 
 const BASE_STYLE = {
@@ -86,14 +86,10 @@ const BASE_STYLE = {
 export function SocialButtons({ intent }: { intent: 'login' | 'signup' }) {
   const { t } = useLanguage()
   const { theme } = useTheme()
-  // Until /auth/providers answers (or if it fails) nothing counts as
-  // configured: Google and Microsoft render as the disabled mould, so the
-  // block never changes size when the answer arrives.
-  const [providers, setProviders] = useState<SocialProvider[]>([])
+  // null until /auth/providers answers. A failed answer counts as "none":
+  // never a claim about a provider we could not confirm.
+  const [providers, setProviders] = useState<SocialProvider[] | null>(null)
   const [going, setGoing] = useState<SocialProvider | null>(null)
-  const [hint, setHint] = useState<SocialProvider | null>(null)
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => { if (hintTimer.current) clearTimeout(hintTimer.current) }, [])
 
   useEffect(() => {
     let alive = true
@@ -113,14 +109,9 @@ export function SocialButtons({ intent }: { intent: 'login' | 'signup' }) {
   }, [])
 
   const dark = theme === 'dark'
-  // Microsoft and Apple only when the backend reports them; Google always.
-  const shown = ORDER.filter(p => ALWAYS_SHOWN.includes(p) || providers.includes(p))
-
-  const showHint = (p: SocialProvider) => {
-    setHint(p)
-    if (hintTimer.current) clearTimeout(hintTimer.current)
-    hintTimer.current = setTimeout(() => setHint(null), 3500)
-  }
+  const shown = ORDER.filter(p => (providers ?? []).includes(p))
+  // Answered, and nothing configured: no divider, no buttons, no notice.
+  if (providers !== null && shown.length === 0) return null
 
   // The divider sits between the form and the buttons: the buttons come
   // below the form (owner's request, 2026-10-06), so the "or" goes above them.
@@ -132,37 +123,12 @@ export function SocialButtons({ intent }: { intent: 'login' | 'signup' }) {
         <span style={{ flex: 1, height: 1, background: 'var(--a-line)' }} />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {providers === null && (
+          // Same height as one button, nothing written on it: holds the space
+          // until the answer, so the form does not jump when Google appears.
+          <div aria-hidden="true" style={{ ...BASE_STYLE, visibility: 'hidden' }} />
+        )}
         {shown.map(p => {
-          if (!providers.includes(p)) {
-            // Disabled mould: same shape, no navigation, no request.
-            const label = t(`auth.social_continue_${p}`)
-            const why = t(`auth.social_inactive_${p}`)
-            return (
-              <button
-                key={p}
-                type="button"
-                data-provider={p}
-                data-mould="true"
-                aria-disabled="true"
-                title={why}
-                aria-label={`${label}. ${why}`}
-                onClick={() => showHint(p)}
-                style={{
-                  ...BASE_STYLE, width: '100%', cursor: 'not-allowed',
-                  background: 'transparent', color: 'var(--a-muted)',
-                  border: '1px solid var(--a-line)',
-                }}
-              >
-                {p === 'google' ? <GoogleLogo /> : <MicrosoftLogo />}
-                <span>{label}</span>
-                <span style={{
-                  fontSize: 10.5, fontWeight: 600, letterSpacing: '0.02em',
-                  padding: '2px 7px', borderRadius: 999,
-                  color: 'var(--a-dim)', border: '1px solid var(--a-line)',
-                }}>{t('auth.social_soon')}</span>
-              </button>
-            )
-          }
           const b = brand(p, dark)
           const busy = going === p
           return (
@@ -195,10 +161,8 @@ export function SocialButtons({ intent }: { intent: 'login' | 'signup' }) {
           )
         })}
       </div>
-      <p role="status" aria-live="polite" style={{ margin: '10px 0 0', minHeight: 34, fontSize: 11.5, lineHeight: 1.5, color: hint ? 'var(--a-muted)' : 'var(--a-dim)', textAlign: 'center' }}>
-        {hint
-          ? t(`auth.social_inactive_${hint}`)
-          : <TermsSentence templateKey="auth.social_terms_notice" linkStyle={{ color: 'var(--a-muted)', textDecoration: 'underline', textUnderlineOffset: 2 }} />}
+      <p style={{ margin: '10px 0 0', minHeight: 34, fontSize: 11.5, lineHeight: 1.5, color: 'var(--a-dim)', textAlign: 'center' }}>
+        <TermsSentence templateKey="auth.social_terms_notice" linkStyle={{ color: 'var(--a-muted)', textDecoration: 'underline', textUnderlineOffset: 2 }} />
       </p>
     </div>
   )

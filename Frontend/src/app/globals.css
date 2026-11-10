@@ -1093,6 +1093,13 @@ input[type="password"]::-ms-clear { display: none; }
 }
 .auth-tool:hover { color: var(--a-ink); border-color: var(--a-line-hover); }
 .auth-tool:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
+/* ES | EN | PT, one segmented control: the chosen language reads as pressed. */
+.auth-lang {
+  display: inline-flex; gap: 2px; height: 36px; padding: 2px; box-sizing: border-box;
+  border: 1px solid var(--a-line); border-radius: 10px;
+}
+.auth-lang .auth-tool { border: none; height: 30px; min-width: 32px; padding: 0 8px; border-radius: 8px; }
+.auth-lang .auth-tool[aria-pressed="true"] { color: var(--a-ink); background: var(--a-line); }
 .auth-split-foot {
   flex-shrink: 0; padding: 0 clamp(24px, 5vw, 64px) clamp(18px, 2.4vw, 28px);
   font-size: 12px; color: var(--a-dim);

@@ -7,7 +7,7 @@ import { TipsPanel } from '@/components/auth/TipsPanel'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import '@/components/mobile/mobileForms.css'
-import { LANG_LABEL, nextLang } from '@/i18n/lang'
+import { LANGS, LANG_LABEL, LANG_NAME } from '@/i18n/lang'
 
 // Persistent stage for /login, /signup and /prueba (the trial account): the form on the left, the product's
 // own morning list on the right. Because this layout wraps both routes, the
@@ -59,13 +59,20 @@ function AuthStage({ children }: { children: React.ReactNode }) {
         <header className="auth-split-head">
           <BrandMark size={36} />
           <div className="auth-split-tools">
-            <button
-              type="button" className="auth-tool"
-              onClick={() => setLang(nextLang(lang))}
-              aria-label={t('auth.switch_language')}
-            >
-              {LANG_LABEL[nextLang(lang)]}
-            </button>
+            {/* All three languages in view (owner, 2026-11-10). A single
+                button that cycled ES → EN → PT showed only the NEXT one, so
+                Portuguese was two clicks away and looked missing. */}
+            <div className="auth-lang" role="group" aria-label={t('auth.language')}>
+              {LANGS.map(l => (
+                <button
+                  key={l} type="button" className="auth-tool"
+                  aria-pressed={lang === l} aria-label={LANG_NAME[l]} lang={l}
+                  onClick={() => setLang(l)}
+                >
+                  {LANG_LABEL[l]}
+                </button>
+              ))}
+            </div>
             <button
               type="button" className="auth-tool"
               onClick={toggle}
