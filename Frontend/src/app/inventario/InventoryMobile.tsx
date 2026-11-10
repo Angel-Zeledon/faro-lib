@@ -25,6 +25,7 @@ import { formatMoney, formatMoneyCompact } from '@/lib/currency'
 import { coverageUnitShort, formatCoverage } from '@/lib/period'
 import { incomingText } from '@/lib/incomingCopy'
 import { fmtNum } from '@/lib/numberLocale'
+import { readDecimal } from '@/lib/numberInput'
 import type { InventoryStatusItem, InventorySignal, CoverageUnit, Supplier } from '@/lib/types'
 
 // ── Shared form styles for phone forms ──────────────────────────────────────
@@ -250,13 +251,14 @@ export function MobileSkuSheet({
 
   function commit(raw: string) {
     if (!it) return
-    const n = parseInt(raw, 10)
-    if (!isNaN(n) && n > 0) onQtyChange(it.sku, n)
+    // Never truncated: a typed 12.5 is 12.5 (math audit O11).
+    const n = readDecimal(raw)
+    if (n != null && n > 0) onQtyChange(it.sku, n)
     setDraft(null)
   }
   function step(d: number) {
     if (!it) return
-    const n = Math.max(1, (parseInt(shownQty, 10) || qty) + d)
+    const n = Math.max(1, readDecimal((readDecimal(shownQty) || qty) + d) ?? qty)
     onQtyChange(it.sku, n)
     setDraft(null)
   }
@@ -303,7 +305,7 @@ export function MobileSkuSheet({
                 <button type="button" className="mobile-btn mobile-btn-secondary" style={{ flex: '0 0 48px', padding: 0 }}
                   onClick={() => step(-1)} aria-label={t('mobile.qty_decrease')}><Minus size={18} aria-hidden="true" /></button>
                 <input
-                  type="number" inputMode="numeric" min={1} enterKeyHint="done"
+                  type="number" inputMode="decimal" min={1} enterKeyHint="done"
                   name={`m-order-qty-${it.sku}`} aria-label={t('inventory.edit_qty_title')}
                   value={shownQty}
                   onChange={e => setDraft(e.target.value)}
@@ -446,7 +448,7 @@ export function MobileEditSheet({ sku, state, setState, suppliers, onSave, onCan
               </select>
             </MField>
             <MField label={t('inventory.edit_min_per_order')} hint={t('inventory.help_moq')}>
-              <input style={mInput} type="number" inputMode="numeric" min={0} name={`m-edit-moq-${sku}`} value={state.moq} onChange={set('moq')} />
+              <input style={mInput} type="number" inputMode="decimal" min={0} name={`m-edit-moq-${sku}`} value={state.moq} onChange={set('moq')} />
             </MField>
             <MField label={t('inventory.edit_case_pack')}>
               <input style={mInput} type="number" inputMode="numeric" min={0} name={`m-edit-case-pack-${sku}`} value={state.case_pack} onChange={set('case_pack')} />

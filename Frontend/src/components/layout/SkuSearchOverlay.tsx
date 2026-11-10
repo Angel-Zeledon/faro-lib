@@ -3,7 +3,8 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, X, Package, AlertTriangle, CornerDownLeft, ArrowUp, ArrowDown, ChevronRight } from 'lucide-react'
 import { getSessions, getInventoryStatus, getSkuIntelligence, listInventoryStock } from '@/lib/api'
-import type { InventoryStatusItem, InventorySignal, InventoryStock, SkuIntelligenceData } from '@/lib/types'
+import type { CoverageUnit, InventoryStatusItem, InventorySignal, InventoryStock, SkuIntelligenceData } from '@/lib/types'
+import { coverageUnitShort, formatCoverage } from '@/lib/period'
 import Spinner from '@/components/ui/Spinner'
 import SignalBadge, { SIGNAL_ORDER } from '@/components/ui/SignalBadge'
 import { useSkuSearch } from '@/contexts/SkuSearchContext'
@@ -160,6 +161,8 @@ export default function SkuSearchOverlay() {
 
   const [sessionId,   setSessionId]   = useState<string | null>(null)
   const [items,        setItems]      = useState<InventoryStatusItem[] | null>(null)
+  // Coverage is in the run's period (weeks on a weekly run); it printed "{n}d".
+  const [coverageUnit, setCoverageUnit] = useState<CoverageUnit | undefined>(undefined)
   const [loadingList,  setLoadingList] = useState(false)
   const [listError,    setListError]  = useState<string | null>(null)
 
@@ -257,7 +260,7 @@ export default function SkuSearchOverlay() {
     setLoadingList(true)
     setListError(null)
     getInventoryStatus(sessionId)
-      .then(res => setItems(res.items))
+      .then(res => { setItems(res.items); setCoverageUnit(res.coverage_unit) })
       .catch(() => setListError(t('search.error_loading_items')))
       .finally(() => setLoadingList(false))
   }, [sessionId, t])
@@ -455,6 +458,7 @@ export default function SkuSearchOverlay() {
         {selectedItem ? (
           <SkuDetail
             item={selectedItem}
+            coverageUnit={coverageUnit}
             intel={intel}
             loading={intelLoading}
             error={intelError}
@@ -533,8 +537,9 @@ export default function SkuSearchOverlay() {
 
 // ── Detail panel ──────────────────────────────────────────────────────────────
 
-function SkuDetail({ item, intel, loading, error, warehouseBreakdown, onBack }: {
+function SkuDetail({ item, coverageUnit, intel, loading, error, warehouseBreakdown, onBack }: {
   item: InventoryStatusItem
+  coverageUnit: CoverageUnit | undefined
   intel: SkuIntelligenceData | null
   loading: boolean
   error: string | null
@@ -575,7 +580,7 @@ function SkuDetail({ item, intel, loading, error, warehouseBreakdown, onBack }: 
         </div>
         <div style={{ padding: '9px 10px', textAlign: 'center', borderRight: '1px solid var(--border)' }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>
-            {item.coverage_days != null ? `${fmtNum(item.coverage_days)}d` : '—'}
+            {item.coverage_days != null ? `${formatCoverage(item.coverage_days)} ${coverageUnitShort(coverageUnit, t)}` : '—'}
           </div>
           <div style={{ fontSize: 10, color: 'var(--dim)', marginTop: 1 }}>{t('search.stat_coverage_days')}</div>
         </div>

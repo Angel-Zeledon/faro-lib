@@ -58,6 +58,15 @@ TOP_CONTRIBUTORS = 10
 _MAX_STEPS = 400
 
 
+def _session_period(tenant_id: str, session_id: str) -> str:
+    """The grain one step of this session's forecast stands for: the run's
+    own granularity, else the company's planning period (the same fallback
+    `scenarios.service._session_period` uses)."""
+    from backend.sessions import planning_service
+    return (planning_service.period_of_session(tenant_id, session_id)
+            or planning_service.get_planning(tenant_id).get("period", "daily"))
+
+
 def get_forecast_money(tenant_id: str, session_id: str) -> dict:
     """
     Per-SKU and total projected revenue, cost and gross margin over this
@@ -191,9 +200,20 @@ def get_forecast_money(tenant_id: str, session_id: str) -> dict:
         round(top10_margin / total_margin * 100, 1) if total_margin else None
     )
 
+    # The horizon is counted in FORECAST STEPS, and one step of a weekly run
+    # is a week (a month on a monthly run). This used to be reported as
+    # `horizon_days`, so a 12-week run read "your next 12 days" (math audit
+    # O11). `horizon_periods` + `period` are the truthful pair;
+    # `horizon_days` stays for older API clients and now holds what its name
+    # says — calendar days, steps x days per step (exact for daily runs,
+    # where both are the same number).
+    period = _session_period(tenant_id, session_id)
     return {
         "session_id": session_id,
-        "horizon_days": horizon_len,
+        "horizon_periods": horizon_len,
+        "period": period,
+        "coverage_unit": svc._coverage_unit(period),
+        "horizon_days": horizon_len * svc._days_per_period(period),
         "horizon_start": horizon_start,
         "horizon_end": horizon_end,
         # See module docstring point 2: today's price, not a claim about

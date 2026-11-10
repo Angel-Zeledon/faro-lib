@@ -8591,7 +8591,7 @@
      "tag": "inventory",
      "scope": "read",
      "summary": "Project revenue, cost and margin",
-     "description": "Projected revenue, cost and gross margin over the active session's forecast horizon, per SKU and in total, ranked so the top contributors are visible — \"your next N days: X in sales, Y in margin, and these products carry it.\"",
+     "description": "Projected revenue, cost and gross margin over the active session's forecast horizon, per SKU and in total, ranked so the top contributors are visible — \"your next N periods: X in sales, Y in margin, and these products carry it.\" The horizon is `horizon_periods` forecast steps of `period` (daily, weekly or monthly); `horizon_days` is deprecated, kept for older clients as the same horizon in calendar days.",
      "parameters": [
       {
        "name": "session_id",

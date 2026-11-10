@@ -10,6 +10,7 @@ Recipient numbers come from users.whatsapp_number (E.164, e.g. +573001234567).
 
 import logging
 
+from backend.formatting import format_qty
 from backend.notifications.locale import coverage_short, render, render_es
 from backend.service_config.resolver import effective
 
@@ -292,7 +293,7 @@ def build_po_supplier_text(supplier_name: str, po_log_id: str, items: list[dict]
     for i in items[:10]:
         lines.append(render_es(
             "po_supplier_line",
-            name=_line_label(i), qty=f"{(i.get('final_qty') or 0):,.0f}",
+            name=_line_label(i), qty=format_qty(i.get('final_qty') or 0),
         ))
     if n > 10:
         lines.append(render_es("po_supplier_more", n=n - 10))
@@ -315,7 +316,7 @@ def build_po_forward_text(reference: str, groups: list[dict]) -> str:
         for i in items[:15]:
             lines.append(render_es(
                 "po_forward_line",
-                name=_line_label(i), qty=f"{(i.get('final_qty') or 0):,.0f}",
+                name=_line_label(i), qty=format_qty(i.get('final_qty') or 0),
             ))
         if len(items) > 15:
             lines.append(render_es("po_forward_more", n=len(items) - 15))

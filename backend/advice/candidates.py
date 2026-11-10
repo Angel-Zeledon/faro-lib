@@ -123,12 +123,15 @@ TEXTS_EN: dict[str, str] = {
         "{supplier} arrived on time in only {pct}% of its last {receptions} deliveries, "
         "and products at risk depend on it: {names}. Keep a larger cushion for them "
         "or line up a second supplier.",
+    # `amount` is the WHOLE stock value of the overstocked products, not the
+    # part above their overstock line, so it is worded as what they hold — not
+    # as money the overstock ties up or a pause would free (math audit O11).
     "overstock_concentrated":
-        "{amount} is tied up in overstock. {names} hold {top_amount} of it ({pct}%): "
-        "pause their next orders first.",
+        "You hold {amount} in overstocked products. {names} hold {top_amount} of it "
+        "({pct}%): pause their next orders first.",
     "overstock_single":
-        "{amount} is tied up in overstock, all of it in {names}. Pause its next order "
-        "to free that cash.",
+        "You hold {amount} in overstocked products, all of it in {names}. Pause its "
+        "next order so no more cash gets tied up.",
     "demand_rising":
         "Demand is rising for several products at once (up to +{pct}%): {names}. If "
         "it holds, they will need to be ordered sooner; check their forecasts before "
@@ -426,7 +429,8 @@ def _overstock(data) -> list[dict]:
     priority = 60 if total_value and capital / total_value > 0.25 else 52
     params = {"amount": data.money(capital), "n": int(k.get("overstock") or len(over)),
               "names": _names(top), "top_amount": data.money(top_value), "pct": pct}
-    facts = {"capital_in_overstock": round(capital, 2), "top_value": round(top_value, 2),
+    facts = {"stock_value_of_overstocked_products": round(capital, 2),
+             "top_value": round(top_value, 2),
              "total_inventory_value": round(total_value, 2)}
     if len(over) == 1:
         return [_item("overstock_concentrated", priority, params, ("inventory", "review_overstock"),

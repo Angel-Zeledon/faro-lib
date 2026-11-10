@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 from backend.storage import paths
-from backend.formatting import money
+from backend.formatting import format_qty, money
 from backend.notifications.locale import render, render_es
 
 log = logging.getLogger(__name__)
@@ -161,7 +161,7 @@ def generate_po_pdf(
             rows.append([
                 str(i.get("sku", "")),
                 str(i.get("display_name") or i.get("sku", "")),
-                f"{qty:,.0f}",
+                format_qty(qty),
                 # Precision comes from the currency, not from this table: the two
                 # decimals hardcoded here rendered "₡8.50" for a colón cost the
                 # app itself shows as "₡9" everywhere else, and would have shown
@@ -203,7 +203,7 @@ def generate_po_pdf(
             cost = i.get("unit_cost")
             shown = (render_es("po_pdf_cost_unknown") if cost is None
                      else money(cost, currency=currency_dict(i.get("currency"), currency)))
-            lines.append(f"  {i.get('sku')}: {i.get('display_name') or ''} — {qty:,.0f} x {shown}")
+            lines.append(f"  {i.get('sku')}: {i.get('display_name') or ''} — {format_qty(qty)} x {shown}")
         lines.append(f"\n{_total_line(priced, items, total_value, currency)}")
         path.with_suffix(".txt").write_text("\n".join(lines), encoding="utf-8")
         return path.with_suffix(".txt")

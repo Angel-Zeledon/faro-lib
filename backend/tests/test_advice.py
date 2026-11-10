@@ -126,8 +126,13 @@ class TestRules:
         item = _one(_build(stub), "overstock_concentrated")
         assert item["params"] == {"amount": "$10,000", "n": 4, "names": "Harina, Azúcar, Sal",
                                   "top_amount": "$8,000", "pct": 80}
-        assert item["text"] == ("$10,000 is tied up in overstock. Harina, Azúcar, Sal hold "
-                                "$8,000 of it (80%): pause their next orders first.")
+        # `capital_in_overstock` is the WHOLE stock value of the overstocked
+        # products, so the sentence says that and no more: "tied up in
+        # overstock" claimed every unit on those shelves was excess (O11).
+        assert item["text"] == ("You hold $10,000 in overstocked products. Harina, Azúcar, Sal "
+                                "hold $8,000 of it (80%): pause their next orders first.")
+        assert item["facts"]["stock_value_of_overstocked_products"] == 10000
+        assert "capital_in_overstock" not in item["facts"]
         # Half of the warehouse's value in overstock is a cash problem.
         assert item["priority"] == 60
 
@@ -137,8 +142,8 @@ class TestRules:
                                                "inventory_value": 900}]})
         item = _one(_build(stub), "overstock_concentrated")
         assert item["text_code"] == "overstock_single"
-        assert item["text"] == ("$900 is tied up in overstock, all of it in Harina. "
-                                "Pause its next order to free that cash.")
+        assert item["text"] == ("You hold $900 in overstocked products, all of it in Harina. "
+                                "Pause its next order so no more cash gets tied up.")
 
     @pytest.mark.parametrize("age_s, text_code", [
         (5 * 86400, "stock_sync_failing"),
@@ -670,3 +675,121 @@ class TestTheProductExplanation:
         resp = _explain(client, headers, completed_session["id"])
         assert resp.status_code == 404
         assert "Aceite Piloto" not in resp.text
+
+
+# ── Math audit O11: every figure named for what it is ───────────────────────
+
+class RecordingEcho(EchoLLM):
+    """EchoLLM that keeps the last prompt it was sent."""
+
+    def create(self, **kw):
+        self.user = kw["messages"][0]["content"]
+        return super().create(**kw)
+
+
+def _overstocked_stock_value(tid: str) -> float:
+    """What the overstocked product (SKU_003, `_seed`) holds, read from the DB."""
+    row = query_one("SELECT current_stock, unit_cost FROM inventory_stock "
+                    "WHERE tenant_id = %s AND sku = 'SKU_003'", (tid,))
+    return float(row["current_stock"]) * float(row["unit_cost"])
+
+
+class TestTheOverstockFigureIsWhatItSays:
+    """`kpis.capital_in_overstock` is the WHOLE stock value of the SOBRESTOCK
+    products, not the part above their overstock line. It was quoted as money
+    "inmovilizado / parado / tied up" in overstock that a pause "would free" —
+    every unit on those shelves counted as excess. Each place it reaches now
+    names it as the stock value of the overstocked products."""
+
+    def test_the_digest_sentence_quotes_it_as_stock_in_overstocked_products(
+            self, client, auth_headers, registered_user, completed_session, llm):
+        from backend.advice.digest import render_item
+        tid = registered_user["tenant"]["id"]
+        _seed(tid)
+        llm(LLMNotConfigured("no key"))
+        row = _row(client, auth_headers, "SKU_003")
+        assert row["signal"] == "SOBRESTOCK"
+        assert row["inventory_value"] == pytest.approx(_overstocked_stock_value(tid))
+
+        item = {i["code"]: i for i in _advice(client, auth_headers)["items"]}["overstock_concentrated"]
+        es = render_item(item, "es")
+        en = render_item(item, "en")
+        assert es.startswith(f"Tienes {item['params']['amount']} en productos con sobrestock, "
+                             "todo en Harina Piloto."), es
+        assert "parados" not in es and "liberar ese dinero" not in es
+        assert en.startswith(f"You hold {item['params']['amount']} in overstocked products"), en
+        assert "tied up in overstock" not in en
+
+    def test_the_model_is_handed_it_under_its_real_name(
+            self, client, auth_headers, registered_user, completed_session, llm):
+        tid = registered_user["tenant"]["id"]
+        _seed(tid)
+        fake = llm(RecordingEcho())
+        _advice(client, auth_headers)
+        assert fake.calls == 1
+        findings = [json.loads(line) for line in fake.user.splitlines() if line.startswith('{"id"')]
+        over = next(f for f in findings if f["situation"] == "overstock_concentrated")
+        assert "capital_in_overstock" not in over["facts"]
+        assert over["facts"]["stock_value_of_overstocked_products"] == pytest.approx(
+            _overstocked_stock_value(tid))
+
+    def test_the_morning_narrative_does_not_call_it_money_a_pause_frees(
+            self, monkeypatch, registered_user, completed_session):
+        from backend.ai import narrative_service
+        from backend.inventory import service as inv_svc
+        tid = registered_user["tenant"]["id"]
+        _seed(tid)
+        monkeypatch.setattr(narrative_service, "_get_client", lambda *a, **k: None)
+        briefing = inv_svc.get_morning_briefing(tid, completed_session["id"])
+        assert briefing["kpis"]["capital_in_overstock"] == pytest.approx(_overstocked_stock_value(tid))
+
+        out = narrative_service.generate_morning_narrative(briefing, tenant_id=tid)
+        assert out["fallback"] is True
+        assert "of stock sits in overstocked products" in out["narrative"]
+        assert "tied up in overstock" not in out["narrative"]
+        point = next(p for p in out["key_points"] if p["code"] == "capital_in_overstock")
+        assert point["text"].endswith(" in overstocked products")
+
+
+class TestTheProductExplanationNamesThePeriod:
+    """A weekly run's row carries demand PER WEEK under the legacy name
+    `daily_demand`. Handed to the model under that name, it read a week of
+    demand as a day's and told the buyer the product sold that much a day."""
+
+    def _weekly(self, tid, sid):
+        execute("UPDATE sessions SET granularity = 'weekly' WHERE id = %s AND tenant_id = %s",
+                (sid, tid))
+
+    def test_weekly_demand_reaches_the_model_as_demand_per_week(
+            self, client, auth_headers, registered_user, completed_session, llm):
+        tid, sid = registered_user["tenant"]["id"], completed_session["id"]
+        _seed(tid)
+        self._weekly(tid, sid)
+        resp = client.get(f"/api/v1/inventory/status?session_id={sid}", headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        body = resp.json()["data"]
+        assert body["coverage_unit"] == "week"
+        row = next(i for i in body["items"] if i["sku"] == "SKU_001")
+
+        fake = llm(FixedLLM("Pide hoy."))
+        assert _explain(client, auth_headers, sid).status_code == 200
+        user = fake.last["messages"][0]["content"]
+        facts = json.loads(user.split("FACTS:\n", 1)[1].split("\n\nRULE EXPLANATION", 1)[0])
+        assert "daily_demand" not in facts
+        assert facts["demand_per_week"] == row["daily_demand"]
+        assert "coverage_days" not in facts
+        assert "Coverage is in weeks" in fake.last["system"]
+
+    def test_a_daily_run_keeps_demand_per_day(
+            self, client, auth_headers, registered_user, completed_session, llm):
+        tid, sid = registered_user["tenant"]["id"], completed_session["id"]
+        _seed(tid)
+        execute("UPDATE sessions SET granularity = 'daily' WHERE id = %s AND tenant_id = %s",
+                (sid, tid))
+        row = _row(client, auth_headers, "SKU_001")
+        fake = llm(FixedLLM("Pide hoy."))
+        assert _explain(client, auth_headers, sid).status_code == 200
+        user = fake.last["messages"][0]["content"]
+        facts = json.loads(user.split("FACTS:\n", 1)[1].split("\n\nRULE EXPLANATION", 1)[0])
+        assert facts["demand_per_day"] == row["daily_demand"]
+        assert "daily_demand" not in facts

@@ -18,6 +18,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { usePlanning } from '@/contexts/PlanningContext'
 import { fmtNum } from '@/lib/numberLocale'
 import { localeFor } from '@/lib/numberLocale'
+import { readWhole } from '@/lib/numberInput'
 
 // "Forecast vs. reality": what a finished run predicted for dates that have
 // since passed, graded against the sales uploaded afterwards. All the maths is
@@ -205,7 +206,10 @@ function PrecisionInner() {
   // The hold-out starts at a value that fits the run's grain until the person
   // types one (4 days was a meaningless default for a monthly run).
   const holdoutValue = holdout === '' ? String(DEFAULT_HOLDOUT[unitKey] ?? 4) : holdout
-  const span = trainingFile?.last_date ? holdoutSpan(trainingFile.last_date, parseInt(holdoutValue, 10), unitKey) : null
+  // Whole periods only: 2.5 is refused (the button stays off), never read as 2
+  // the way parseInt did (math audit O11).
+  const holdoutN = readWhole(holdoutValue)
+  const span = trainingFile?.last_date && holdoutN != null ? holdoutSpan(trainingFile.last_date, holdoutN, unitKey) : null
 
   // Once a back-test is launched, watch for it to finish and open it here, so
   // the person does not have to go and find it in the run list.
@@ -232,8 +236,8 @@ function PrecisionInner() {
   }, [launched])
 
   const runBacktest = async () => {
-    const n = parseInt(holdoutValue, 10)
-    if (!sessionId || !Number.isFinite(n) || n < 1 || launching) return
+    const n = holdoutN
+    if (!sessionId || n == null || n < 1 || launching) return
     setLaunching(true)
     try {
       const r = await startBacktest(sessionId, n, t('precision.backtest_session_name', { name: session?.name ?? '', n }),
@@ -552,7 +556,7 @@ function PrecisionInner() {
               <input type="number" min={1} max={90} value={holdoutValue} onChange={e => setHoldout(e.target.value)}
                      data-testid="precision-holdout" style={{ ...selectStyle, width: 70 }} /> {unit}
             </label>
-            <button className="btn-primary" disabled={launching || !(parseInt(holdoutValue, 10) >= 1)} onClick={runBacktest}
+            <button className="btn-primary" disabled={launching || !(holdoutN != null && holdoutN >= 1)} onClick={runBacktest}
                     data-testid="precision-run-backtest"
                     style={{ ...selectStyle, background: 'var(--accent)', color: '#fff', border: 'none', cursor: launching ? 'wait' : 'pointer', fontWeight: 600 }}>
               {launching ? t('precision.backtest_starting') : t('precision.backtest_run')}

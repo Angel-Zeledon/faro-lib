@@ -46,6 +46,17 @@ def money(amount: float, decimals: int | None = None, currency: dict | None = No
     return f"{symbol}{amount:,.{decimals}f}"
 
 
+def format_qty(qty: float) -> str:
+    """An order quantity as a document prints it: "1,250" for whole units, and
+    up to two decimals when the line carries a fraction ("12.5" for a product
+    sold by the kilo). `:,.0f` printed a typed 12.5 as "12" on the purchase
+    order a supplier fulfils (math audit O11) once the screens stopped
+    truncating what the buyer typed. Two places: the precision an order line
+    is stored and rounded to."""
+    text = f"{float(qty or 0):,.2f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 # The Spanish nouns live in `backend/notifications/locale.py`, keyed in English,
 # because that is where copy for the channels the frontend never renders belongs
 # (CLAUDE.md, Language). These helpers only decide WHICH key applies — the number

@@ -3557,6 +3557,9 @@ export interface MorningBriefingKPIs {
   // recorded a unit cost, so the total is not "₡0 of stock" — it is unknown.
   // Optional: a briefing from before this existed does not carry it.
   valued_skus?:          number
+  /** The WHOLE stock value of the SOBRESTOCK products — not the part above
+   *  their overstock line. Label it as what they hold, never as money the
+   *  overstock ties up or a pause would free. */
   capital_in_overstock:  number
   demand_alerts:         number
   demand_spikes?:        number
@@ -3916,8 +3919,13 @@ export interface ForecastMoneyItem {
 
 export interface ForecastMoneyResponse {
   session_id:                  string
-  /** The session's real forecast horizon, in days — derived from the
-   *  forecast actually stored, not a screen default. */
+  /** The session's real forecast horizon, in forecast STEPS of `period` —
+   *  derived from the forecast actually stored, not a screen default. */
+  horizon_periods?:             number
+  period?:                      PlanningPeriod
+  coverage_unit?:               CoverageUnit
+  /** @deprecated The same horizon in calendar days (steps x days per step);
+   *  it used to carry the step count. Read `horizon_periods` + `coverage_unit`. */
   horizon_days:                number
   horizon_start:               string | null
   horizon_end:                 string | null
@@ -4183,6 +4191,11 @@ export interface ScenarioRunResult {
   /** Per period, normal vs scenario demand of the products that changed (the
    *  curve the semáforo planned on), and what the order is judged against. */
   series?: ScenarioSeries[]
+  /** The grain this comparison was read at. `changes[].*_daily_demand` and
+   *  `*_coverage_days` are per PERIOD of it (a week on a weekly run) despite
+   *  their legacy names. Absent on a result from before it was sent. */
+  period?:        PlanningPeriod
+  coverage_unit?: CoverageUnit
   applied: {
     demand_rules:    number
     series_adjusted: number
