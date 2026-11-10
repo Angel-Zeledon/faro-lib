@@ -2569,7 +2569,9 @@ export default function InventoryPage() {
  }
 
  async function handleSaveAll() {
- if (!sessionId) return
+ // No session guard: counting stock needs no forecast. A company with stock
+ // and no training yet pressed "Guardar 1 cambio" and nothing happened — no
+ // write, no toast — while Enter on the same row saved it.
  setUpdateSaving(true)
  const toSave = Object.entries(updateDraft).filter(([sku, draft]) => {
  const original = rowBaseline[sku]
@@ -3172,7 +3174,10 @@ export default function InventoryPage() {
 
  {/* Warehouse selector (feature 5.4). With 2+ warehouses: full selector;
      mono-warehouse: only the discreet add-warehouse entry point. */}
- {sessionId && (
+ {/* Stock-only too: a company with stock in two warehouses and no forecast
+     yet is told to "pick one above" to edit its stock, so the tabs have to
+     be there. An empty company keeps its welcome card alone. */}
+ {(sessionId || (stockOnly && !!summary)) && (
  <WarehouseSelector
  value={selectedWarehouse}
  onChange={setSelectedWarehouse}
@@ -3182,7 +3187,7 @@ export default function InventoryPage() {
  )}
 
  {/* Per-warehouse semáforo replaces the main table while a warehouse is selected */}
- {selectedWarehouse && sessionId ? (
+ {selectedWarehouse && (sessionId || stockOnly) ? (
  <>
  {/* How stock gets INTO this warehouse. A newly created location showed
      "Sin datos en esta bodega" and offered nothing: the only route was a

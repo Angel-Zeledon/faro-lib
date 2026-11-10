@@ -1111,7 +1111,10 @@ def inventory_status(
                 "with_forecast": 0,
                 "overstock":     sum(1 for i in items if i["signal"] == "SOBRESTOCK"),
                 "sin_datos":     sum(1 for i in items if i["signal"] == "SIN_DATOS"),
-                "total_inventory_value": 0,
+                # Stock x cost is known without a forecast; a hard 0 here made
+                # the screen say "—" over a fully costed stock list.
+                "total_inventory_value": round(sum(
+                    i["inventory_value"] for i in items if i.get("inventory_value")), 2),
             },
             "computed_at": datetime.now(timezone.utc).isoformat(),
         })

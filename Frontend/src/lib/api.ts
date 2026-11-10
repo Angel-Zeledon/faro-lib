@@ -2826,6 +2826,12 @@ export const updateSupplier   = (id: string, body: Partial<SupplierInput>) =>
 export const deleteSupplier   = (id: string) =>
   request<void>('DELETE', `/inventory/suppliers/${id}`)
 
+/** Undo a deactivation (idempotent). The deactivated row is hidden from every
+ *  list; its id reaches the screen through the create conflict
+ *  `supplier_name_taken_by_deactivated` (`params.supplier_id`). */
+export const reactivateSupplier = (id: string) =>
+  request<Supplier>('POST', `/inventory/suppliers/${id}/reactivate`)
+
 /** Manual purchase order — supplier chosen explicitly, no forecast session. */
 /** Deliver a PO to the buyer's own WhatsApp; always returns text + wa.me link. */
 export const sendPOToSelf = (poLogId: string) =>

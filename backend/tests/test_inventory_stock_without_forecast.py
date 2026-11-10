@@ -96,6 +96,32 @@ class TestStatusWithoutForecast:
         # Nobody was told to buy anything: nothing is written to the recommendation log.
         assert _rec_log(tid) == log_before == 0
 
+    def test_the_inventory_value_is_stock_times_cost_without_a_forecast(self, client, test_tenant):
+        """What the stock is worth needs no forecast. A company that imported
+        stock with costs and had not trained yet read "Valor inventario —":
+        the stock-only summary hard-coded 0 and the rows carried no value."""
+        tid = test_tenant["id"]
+        _hand(tid, "V1", "principal", 120)
+        _hand(tid, "V2", "principal", 80)
+        _hand(tid, "V2", "Norte", 20)
+        _hand(tid, "NOCOST", "principal", 50)
+        execute("UPDATE inventory_stock SET unit_cost = 1500 WHERE tenant_id = %s AND sku = 'V1'", (tid,))
+        execute("UPDATE inventory_stock SET unit_cost = 700 WHERE tenant_id = %s AND sku = 'V2'", (tid,))
+        stored = query_one("SELECT SUM(current_stock * unit_cost) AS v FROM inventory_stock "
+                           "WHERE tenant_id = %s AND unit_cost IS NOT NULL", (tid,))["v"]
+        assert float(stored) == 120 * 1500 + 100 * 700
+
+        data = client.get(STATUS, params={"without_forecast": "true", "limit": 50},
+                          headers=_headers(tid, "viewer")).json()["data"]
+
+        items = {i["sku"]: i for i in data["items"]}
+        assert items["V1"]["inventory_value"] == 180000.0
+        assert items["V2"]["inventory_value"] == 70000.0       # both warehouses
+        assert items["NOCOST"]["inventory_value"] is None       # unknown, never a zero
+        assert data["summary"]["total_inventory_value"] == float(stored) == 250000.0
+        # Still no verdict without demand: every row stays SIN_DATOS.
+        assert {i["signal"] for i in items.values()} == {"SIN_DATOS"}
+
     def test_filters_and_paging_work_on_the_stock_list(self, client, test_tenant):
         tid = test_tenant["id"]
         for i in range(5):

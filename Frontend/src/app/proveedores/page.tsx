@@ -3,7 +3,7 @@ import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import {
-  listSuppliersPage, createSupplier, updateSupplier, deleteSupplier,
+  listSuppliersPage, createSupplier, updateSupplier, deleteSupplier, reactivateSupplier, ApiError,
 } from '@/lib/api'
 import type { Supplier, SupplierLeadTimeAlert } from '@/lib/types'
 import { useAttention } from '@/hooks/useAttention'
@@ -29,7 +29,7 @@ import StickyActionBar from '@/components/mobile/StickyActionBar'
 import { getUser } from '@/lib/auth'
 import {
   Truck, Plus, Edit2, Trash2, Save, Info, ChevronDown, ChevronRight, BarChart3, Tag,
-  Mail, Phone, MessageCircle, Search, X,
+  Mail, Phone, MessageCircle, Search, X, RotateCcw,
 } from 'lucide-react'
 
 // Suppliers are read one server page at a time; the search runs on the server
@@ -705,6 +705,11 @@ function SuppliersPageInner() {
   // `actionError` is a save/delete failure over an already-rendered list.
   const [loadError,   setLoadError]   = useState<unknown>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  // Set when a create was refused because a DEACTIVATED supplier holds the
+  // name. That row is hidden from every list, so the error was the only place
+  // it appeared — and it named the answer ("existe pero está dado de baja")
+  // without offering the verb. The 409 carries its id; this offers it back.
+  const [deactivatedMatch, setDeactivatedMatch] = useState<{ id: string; name: string } | null>(null)
   // The banner used to print `e.message`, which for an AppError is the ENGLISH
   // fallback the backend ships for clients that have no catalogue. This screen
   // has one. The global toast was already rendering `errors.<code>` in the
@@ -781,7 +786,7 @@ function SuppliersPageInner() {
   }, [highlightId])
 
   async function handleSave(form: SupplierForm) {
-    setSaving(true); setActionError(null)
+    setSaving(true); setActionError(null); setDeactivatedMatch(null)
     const payload = {
       name:           form.name.trim(),
       email:          form.email.trim() || null,
@@ -822,6 +827,27 @@ function SuppliersPageInner() {
       reloadAttention()
     } catch (e: unknown) {
       setActionError(errorDetail(e) || t('suppliers.err_saving'))
+      const heldBy = e instanceof ApiError && e.code === 'supplier_name_taken_by_deactivated'
+        ? e.params?.supplier_id : undefined
+      if (typeof heldBy === 'string' && heldBy) {
+        setDeactivatedMatch({ id: heldBy, name: String(e instanceof ApiError ? e.params?.name ?? payload.name : payload.name) })
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleReactivate() {
+    if (!deactivatedMatch) return
+    setSaving(true)
+    try {
+      await reactivateSupplier(deactivatedMatch.id)
+      setActionError(null); setDeactivatedMatch(null)
+      setShowForm(false); setEditing(null); setPrefillName(undefined)
+      await load()
+      reloadAttention()
+    } catch (e: unknown) {
+      setActionError(errorDetail(e) || t('suppliers.err_saving'))
     } finally {
       setSaving(false)
     }
@@ -836,7 +862,7 @@ function SuppliersPageInner() {
       message: t('suppliers.delete_confirm_warn'),
       danger: true,
     }))) return
-    setActionError(null)
+    setActionError(null); setDeactivatedMatch(null)
     try { await deleteSupplier(id); await load() }
     catch (e: unknown) { setActionError(errorDetail(e) || t('suppliers.err_deleting')) }
   }
@@ -886,7 +912,20 @@ function SuppliersPageInner() {
 
       {/* Save / delete failure over an already-loaded list. */}
       {actionError && (
-        <InlineError error={new Error(actionError)} onDismiss={() => setActionError(null)} />
+        <InlineError error={new Error(actionError)} onDismiss={() => { setActionError(null); setDeactivatedMatch(null) }} />
+      )}
+      {actionError && deactivatedMatch && canEditSuppliers() && (
+        <div>
+          <button type="button" onClick={() => void handleReactivate()} disabled={saving}
+            style={{
+              all: 'unset', cursor: saving ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6,
+              padding: '7px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
+              border: `1px solid ${C.border}`, color: C.indigo, opacity: saving ? 0.6 : 1,
+              ...(narrow ? { minHeight: 44, boxSizing: 'border-box', fontSize: 14 } : {}),
+            }}>
+            <RotateCcw size={13} aria-hidden="true" /> {t('suppliers.reactivate_btn', { name: deactivatedMatch.name })}
+          </button>
+        </div>
       )}
 
       {/* Form panel (add / edit) */}
