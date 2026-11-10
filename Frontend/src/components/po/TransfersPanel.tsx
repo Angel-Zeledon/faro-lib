@@ -133,6 +133,9 @@ export function TransfersPanel() {
   const [reversingId, setReversingId] = useState<string | null>(null)
   // Approving, rejecting and reversing are administrator decisions.
   const isAdmin = getUser()?.role === 'admin'
+  // Receiving, cancelling and closing need analyst or above; a viewer reads
+  // the list but the server refuses every one of those (403).
+  const canWrite = isAdmin || getUser()?.role === 'analyst'
 
   const load = useCallback(() => {
     setError(null)
@@ -242,11 +245,13 @@ export function TransfersPanel() {
                       </button>
                     </>
                   )}
-                  <button onClick={() => onCancel(tr)}
-                          aria-label={t('transfers.cancel_btn')}
-                          style={{ all: 'unset', cursor: 'pointer', display: 'flex' }}>
-                    <XCircle size={14} color={C.dim} />
-                  </button>
+                  {canWrite && (
+                    <button onClick={() => onCancel(tr)}
+                            aria-label={t('transfers.cancel_btn')}
+                            style={{ all: 'unset', cursor: 'pointer', display: 'flex' }}>
+                      <XCircle size={14} color={C.dim} />
+                    </button>
+                  )}
                 </>
               )}
               {reversible && isAdmin && (
@@ -257,7 +262,7 @@ export function TransfersPanel() {
                   <Undo2 size={14} /> {t('transfers.reverse_btn')}
                 </button>
               )}
-              {receivable && (
+              {receivable && canWrite && (
                 <>
                   <button onClick={() => setReceivingId(id => id === tr.id ? null : tr.id)}
                           style={{ all: 'unset', cursor: 'pointer', display: 'flex',
@@ -298,7 +303,7 @@ export function TransfersPanel() {
             {reversingId === tr.id && reversible && isAdmin && (
               <ReverseForm transfer={tr} onDone={() => { setReversingId(null); load() }} />
             )}
-            {receivingId === tr.id && receivable && (
+            {receivingId === tr.id && receivable && canWrite && (
               <ReceiveForm transfer={tr} onDone={() => { setReceivingId(null); load() }} />
             )}
           </div>

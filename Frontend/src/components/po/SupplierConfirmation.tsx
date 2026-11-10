@@ -23,6 +23,7 @@ import Spinner from '@/components/ui/Spinner'
 import BottomSheet from '@/components/mobile/BottomSheet'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { localeFor } from '@/lib/numberLocale'
+import { getUser } from '@/lib/auth'
 
 const C = {
   surface: 'var(--surface)', card: 'var(--surface-2)', border: 'var(--border)',
@@ -121,6 +122,10 @@ function Panel({ poId, onChanged }: { poId: string; onChanged: () => void }) {
   const [requests, setRequests] = useState<POConfirmationRequest[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  // Anyone may read what the supplier answered; reopening, revoking and
+  // accepting need analyst or above (the server refuses a viewer).
+  const role = getUser()?.role
+  const canAct = role === 'admin' || role === 'analyst'
 
   const load = useCallback(() => {
     getPOConfirmations(poId)
@@ -176,14 +181,14 @@ function Panel({ poId, onChanged }: { poId: string; onChanged: () => void }) {
             <strong style={{ fontSize: 14, color: C.text }}>{r.supplier}</strong>
             <span style={{ fontSize: 12, color: C.dim }}>{stateNote(r)}</span>
             <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
-              {r.state === 'active' && r.locked && (
+              {canAct && r.state === 'active' && r.locked && (
                 <button type="button" disabled={busy !== null}
                         onClick={() => void act(r.request_id, () => reopenPOConfirmationLink(poId, r.request_id))}
                         style={smallButton}>
                   {t('po.confirm_reopen')}
                 </button>
               )}
-              {r.state === 'active' && (
+              {canAct && r.state === 'active' && (
                 <button type="button" disabled={busy !== null} onClick={() => void revoke(r.request_id)}
                         style={{ ...smallButton, color: C.red }}>
                   {t('po.confirm_revoke')}
@@ -231,7 +236,7 @@ function Panel({ poId, onChanged }: { poId: string; onChanged: () => void }) {
                           <span style={{ color: C.dim }}>{t('po.confirm_note')}: </span>{resp.note}
                         </div>
                       )}
-                      {resp.acceptable && (
+                      {canAct && resp.acceptable && (
                         <div style={{ marginTop: 8 }}>
                           <button type="button" disabled={busy !== null}
                                   onClick={() => void accept(resp.confirmation_id, r.supplier)}

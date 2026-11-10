@@ -5,6 +5,7 @@ import {
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useEntitlements } from '@/lib/entitlements'
 import { requestUpgrade } from '@/lib/api'
+import { getUser } from '@/lib/auth'
 import Button from '@/components/ui/Button'
 import UpgradeToFull, {
   canBuyOnline, showPaymentPlaceholder, useBillingStatus,
@@ -99,6 +100,10 @@ function UpgradePanel({ limitKey, feature, onClose }: {
   // press the button, not after.
   const trial = ent?.tier === 'demo'
   const needsContact = trial && !contact.trim()
+  // Filing the request is admin/analyst only (the endpoint refuses a viewer).
+  // A viewer keeps the WhatsApp / email buttons, which reach the same people.
+  const role = getUser()?.role
+  const canRequest = role === 'admin' || role === 'analyst'
   // Read when the dialog opens, so a plan bought five minutes ago is not
   // offered again. Null (unread, failed, or billing off) = the dialog is
   // exactly the "write to us" dialog it always was.
@@ -207,6 +212,10 @@ function UpgradePanel({ limitKey, feature, onClose }: {
           }}>
             {t('limits.form.sent')}
           </p>
+        ) : !canRequest ? (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+            <Button variant="primary" onClick={onClose}>{t('limits.dialog.close')}</Button>
+          </div>
         ) : (
           <div style={{ marginTop: 18, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
             <p style={{ margin: '0 0 10px', fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>

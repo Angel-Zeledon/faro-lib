@@ -455,7 +455,9 @@ function OrderDetailSheet({ entry, onClose, canEdit, suppliersWithoutContact, on
                          onChanged={onChanged} />
       </div>
 
-      <div style={{
+      {/* Forwarding POSTs (send-to-me, analyst or above): the desktop row
+          hides it from a viewer, and so does the sheet. */}
+      {canEdit && <div style={{
         marginTop: 16, padding: 12, borderRadius: 12,
         background: C.card, border: `1px solid ${C.border}`,
       }}>
@@ -465,7 +467,7 @@ function OrderDetailSheet({ entry, onClose, canEdit, suppliersWithoutContact, on
         {/* Shared with the desktop table on purpose — the WhatsApp payload and
             the wa.me link must be the same message wherever it is sent from. */}
         <ForwardPOActions key={e.id} poLogId={e.id} approval={e.approval} />
-      </div>
+      </div>}
     </BottomSheet>
   )
 }

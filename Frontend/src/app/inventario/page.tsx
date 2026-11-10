@@ -172,6 +172,14 @@ function notYetLabel(
     : t('inventory.not_yet')
 }
 
+/** Whether the signed-in role may write inventory (analyst or above). The
+ *  page's sub-panels read it themselves; the server refuses a viewer every
+ *  write they host, so a viewer is not offered the control. */
+function roleCanEdit(): boolean {
+ const role = getUser()?.role
+ return role === 'admin' || role === 'analyst'
+}
+
 const C = {
  surface: 'var(--surface)', card: 'var(--surface-2)', border: 'var(--border)',
  text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)',
@@ -783,6 +791,7 @@ function MultiplierExplainer({ result, eventId, onEdited }: {
  const [busy, setBusy] = useState(false)
  const [err, setErr] = useState('')
  const exp = result.explanation
+ const canEdit = roleCanEdit()
 
  const load = useCallback(() => {
   listEventMultipliers(eventId).then(setRows).catch(() => setRows([]))
@@ -839,17 +848,17 @@ function MultiplierExplainer({ result, eventId, onEdited }: {
       </div>
      )}
     </div>
-    <button
+    {canEdit && <button
      onClick={() => setOpen(v => !v)}
      aria-expanded={open}
      style={{ all: 'unset', cursor: 'pointer', flexShrink: 0, fontSize: 11, fontWeight: 600, color: C.indigo, padding: '2px 4px',
       ...(narrow ? { minHeight: 44, display: 'inline-flex', alignItems: 'center', fontSize: 13, padding: '0 6px' } : {}) }}
     >
      {open ? t('inventory.mult_btn_hide') : t('inventory.mult_btn_adjust')}
-    </button>
+    </button>}
    </div>
 
-   {open && (
+   {open && canEdit && (
     <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
      <div style={{ fontSize: 11, color: C.dim, marginBottom: 8 }}>
       {t('inventory.mult_edit_hint')}
@@ -1436,6 +1445,8 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
  const [country, setCountry] = useState('')   // '' = default del backend (CR)
  const [busy, setBusy] = useState<string | null>(null)
  const [err, setErr] = useState('')
+ // Loading the catalogue and switching an entry write events (analyst+).
+ const canEdit = roleCanEdit()
 
  const load = useCallback(() => {
   getCalendarCatalog(country || undefined)
@@ -1493,7 +1504,7 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
       </>
      )}
    </div>
-    {!anySeeded && (
+    {!anySeeded && canEdit && (
      <button
       onClick={handleSeed}
       disabled={busy === '__seed__'}
@@ -1522,7 +1533,7 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
          : t('inventory.calendar_not_loaded')}
        </div>
       </div>
-      <button
+      {canEdit && <button
        role="switch"
        aria-checked={on}
        aria-label={`${on ? t('inventory.calendar_toggle_off_aria') : t('inventory.calendar_toggle_on_aria')}: ${entry.name}`}
@@ -1542,7 +1553,7 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
         width: 15, height: 15, borderRadius: '50%', background: '#fff',
         transition: 'left 0.15s',
        }} />
-      </button>
+      </button>}
       {/* Estado en texto: el toggle no puede comunicarse sólo por posición/color. */}
       <span style={{ fontSize: 10, fontWeight: 600, width: 52, textAlign: 'right', flexShrink: 0, color: on ? C.indigo : C.dim }}>
        {entry.seeded ? (on ? t('inventory.calendar_state_on') : t('inventory.calendar_state_off')) : '—'}
@@ -1551,7 +1562,7 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
     )
    })}
 
-   {anySeeded && (
+   {anySeeded && canEdit && (
     <button
      onClick={handleSeed}
      disabled={busy === '__seed__'}
@@ -1578,6 +1589,8 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
  const [adding, setAdding] = useState(false)
  const [tab, setTab] = useState<'mine' | 'catalog'>('mine')
  const [form, setForm] = useState({ name: '', start_date: '', end_date: '', multiplier: '1.5', notes: '' })
+ // Adding and deleting an event need analyst or above; simulating is a read.
+ const canEdit = roleCanEdit()
 
  const visible = events.filter(e => e.active !== false)
  const upcoming = visible.filter(e => dayOf(e.end_date) >= new Date())
@@ -1653,7 +1666,7 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
  >
  <Sliders size={11} aria-hidden="true" /> {t('inventory.events_btn_simulate')}
  </button>
- <button
+ {canEdit && <button
  onClick={() => onDelete(ev.id)}
  aria-label={`${t('inventory.events_btn_delete')}: ${ev.name}`}
  title={t('inventory.events_btn_delete')}
@@ -1663,7 +1676,7 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
  onMouseLeave={e => (e.currentTarget.style.color = C.dim)}
  >
  <Trash2 size={narrow ? 16 : 12} aria-hidden="true" />
- </button>
+ </button>}
  </div>
  )
  })}
@@ -1675,7 +1688,7 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
  )}
 
  {/* Add form */}
- {adding ? (
+ {!canEdit ? null : adding ? (
  <div style={{ padding: '12px 14px', borderRadius: 8, background: C.card, border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
  <input style={inputS2} name="event_name" aria-label={t('inventory.events_name_placeholder')} placeholder={t('inventory.events_name_placeholder')} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} autoFocus />
  <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'repeat(2, minmax(0, 1fr))' : '1fr 1fr 1fr', gap: 8 }}>
@@ -1807,7 +1820,7 @@ function ProviderGroup({ name, items, onEdit, editedQty, editingQtySku, setEdite
  </span>
  <span style={{ color: C.dim }}>{item.current_stock?.toFixed(0) ?? '—'}</span>
  <AbcXyzBadge value={item.abc_xyz} />
- <button onClick={() => onEdit(item)} aria-label={t('inventory.title_edit')} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', color: C.dim, display: 'flex', padding: 4 }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={12} aria-hidden="true" /></button>
+ {roleCanEdit() && <button onClick={() => onEdit(item)} aria-label={t('inventory.title_edit')} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', color: C.dim, display: 'flex', padding: 4 }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={12} aria-hidden="true" /></button>}
  </div>
  ))}
  </div>
@@ -2963,8 +2976,13 @@ export default function InventoryPage() {
    icon={<Download size={12} />}
    items={[
     { label: t('inventory.btn_template'),      icon: <Download size={12} />,  onSelect: () => downloadInventoryTemplate().catch(err => setError(err instanceof Error ? err.message : String(err))) },
+    // Both PO exports also RECORD the order (logPOGeneration, analyst+): for
+    // a viewer the file downloaded and then an error said the order was not
+    // saved. The template and the PDF are reads and stay.
+    ...(canEdit ? [
     { label: t('inventory.btn_export_po'),     icon: <Download size={12} />,  onSelect: handleExport,   disabled: exporting || !sessionId },
     { label: t('inventory.btn_export_edited'), icon: <Download size={12} />,  onSelect: exportEditedPO, disabled: !sessionId },
+    ] : []),
     { label: t('inventory.menu_pdf'),          icon: <FileText size={12} />,  onSelect: handlePDF,      disabled: pdfLoading || !sessionId },
    ]}
   />
@@ -4894,8 +4912,8 @@ export default function InventoryPage() {
    <Sliders size={13} />
   </button>
  )}
- <button data-tour={idx === 0 ? 'inv.edit' : undefined} onClick={() => startEdit(item)} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={13} /></button>
- {item.has_stock && <button onClick={() => handleDelete(item.sku)} title={t('inventory.title_delete')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.red)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Trash2 size={13} /></button>}
+ {canEdit && <button data-tour={idx === 0 ? 'inv.edit' : undefined} onClick={() => startEdit(item)} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={13} /></button>}
+ {canEdit && item.has_stock && <button onClick={() => handleDelete(item.sku)} title={t('inventory.title_delete')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.red)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Trash2 size={13} /></button>}
  </div>
  </td>
  </tr>
@@ -4905,7 +4923,7 @@ export default function InventoryPage() {
  {isExpanded && (
  <ExpandedCalcRow item={item} background={crit ? 'rgba(239,68,68,0.01)' : rowBg}
   sessionId={sessionId} coverageUnit={data?.coverage_unit}
-  onOrdered={() => { void load(sessionId) }} onEdit={startEdit} />
+  onOrdered={() => { void load(sessionId) }} onEdit={canEdit ? startEdit : undefined} />
  )}
  </Fragment>
  )

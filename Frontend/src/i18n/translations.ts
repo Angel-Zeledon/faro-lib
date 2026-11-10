@@ -1340,6 +1340,8 @@ export const translations = {
     // series has, so the wrong calendar quietly makes the forecast worse.
     'qs.plan_country_label': '¿En qué país vendes?',
     'qs.plan_country_help':  'Lo usamos para los días feriados: son de los días que más mueven las ventas, y los de cada país son distintos.',
+    'qs.viewer_title': 'Cargar ventas es para analistas y administradores',
+    'qs.viewer_body':  'Tu rol puede ver los pronósticos y el inventario, pero no subir archivos ni entrenar. Pídele a un analista o administrador que cargue las ventas.',
     'qs.country_CR': 'Costa Rica',
     'qs.country_CO': 'Colombia',
     'qs.country_MX': 'México',
@@ -11315,6 +11317,8 @@ export const translations = {
 
     'qs.plan_country_label': 'Which country do you sell in?',
     'qs.plan_country_help':  'We use it for public holidays: they are among the days that move sales the most, and every country has its own.',
+    'qs.viewer_title': 'Loading sales is for analysts and administrators',
+    'qs.viewer_body':  'Your role can see the forecasts and the inventory, but not upload files or train. Ask an analyst or administrator to load the sales.',
     'qs.country_CR': 'Costa Rica',
     'qs.country_CO': 'Colombia',
     'qs.country_MX': 'Mexico',
@@ -21118,6 +21122,8 @@ export const translations = {
     "qs.plan_granularity_monthly": "Mensal",
     "qs.plan_country_label": "Em que país você vende?",
     "qs.plan_country_help": "Usamos isso para os feriados: são dos dias que mais movimentam as vendas, e cada país tem os seus.",
+    "qs.viewer_title": "Carregar vendas é para analistas e administradores",
+    "qs.viewer_body": "Seu perfil pode ver as previsões e o estoque, mas não enviar arquivos nem treinar. Peça a um analista ou administrador que carregue as vendas.",
     "qs.country_CR": "Costa Rica",
     "qs.country_CO": "Colômbia",
     "qs.country_MX": "México",

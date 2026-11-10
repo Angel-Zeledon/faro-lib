@@ -12,6 +12,7 @@ import { coverageUnitShort } from '@/lib/period'
 import { transferReasonText } from '@/lib/transferReason'
 import { ArrowLeftRight } from 'lucide-react'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { getUser } from '@/lib/auth'
 
 const C = {
   surface: 'var(--surface)', border: 'var(--border)',
@@ -26,6 +27,10 @@ export function WarehouseStatusTable({ sessionId, warehouse, onTransferCreated }
   const { t } = useLanguage()
   // Phone: one card per SKU instead of a five-column table.
   const narrow = useIsNarrow()
+  // Recording stock and sending a transfer need analyst or above. A viewer
+  // reads the same rows: the count as a number, the suggestion as text.
+  const role = getUser()?.role
+  const canWrite = role === 'admin' || role === 'analyst'
   const [items, setItems] = useState<WarehouseStatusItem[] | null>(null)
   const [coverageUnit, setCoverageUnit] = useState<CoverageUnit>('day')
   const [error, setError] = useState<unknown>(null)
@@ -130,7 +135,7 @@ export function WarehouseStatusTable({ sessionId, warehouse, onTransferCreated }
               <tr key={key} style={narrow ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '6px 12px', padding: '12px 14px', borderTop: `1px solid ${C.border}` } : undefined}>
                 <td style={narrow ? { gridColumn: '1 / -1', fontSize: 15, fontWeight: 600, color: C.text, minWidth: 0 } : td}>{row.display_name || row.sku}</td>
                 <td style={tdHalf}>
-                  <input
+                  {!canWrite ? (row.current_stock ?? '—') : <input
                     type="number" min={0}
                     name={`wh-stock-${row.sku}`}
                     aria-label={`${t('inventory.wh_col_stock')} — ${row.display_name || row.sku} — ${warehouse}`}
@@ -149,7 +154,7 @@ export function WarehouseStatusTable({ sessionId, warehouse, onTransferCreated }
                              borderRadius: 6, padding: '4px 7px', fontSize: 12, color: C.text,
                              outline: 'none',
                              ...(narrow ? { width: 120, minHeight: 44, fontSize: 16, borderRadius: 10, padding: '8px 10px', boxSizing: 'border-box' } : {}) }}
-                  />
+                  />}
                 </td>
                 <td style={narrow ? { ...tdHalf, textAlign: 'right' } : td}>
                   {narrow && <span style={{ display: 'block', fontSize: 11.5, color: C.dim }}>{t('inventory.wh_col_coverage')}</span>}
@@ -177,6 +182,12 @@ export function WarehouseStatusTable({ sessionId, warehouse, onTransferCreated }
                       <span style={{ fontSize: 12, color: C.green, fontWeight: 600 }}>
                         {t('inventory.wh_transfer_sent')}
                       </span>
+                    ) : !canWrite ? (
+                      <span style={{ fontSize: 12, color: C.dim }}>
+                        {t('inventory.wh_transfer_btn')
+                          .replace('{qty}', String(ts.qty))
+                          .replace('{from}', ts.from_warehouse)}
+                      </span>
                     ) : (
                       <button onClick={() => sendTransfer(row)}
                               disabled={sendingSku === key}
@@ -203,7 +214,7 @@ export function WarehouseStatusTable({ sessionId, warehouse, onTransferCreated }
                           has is the buyer's call to make, and they can only make
                           it if it is on screen. Taking it shrinks the purchase on
                           its own: in-transit units net out of the next one. */}
-                      {row.partial_transfer && !sent && (
+                      {row.partial_transfer && !sent && canWrite && (
                         <button onClick={() => sendPartial(row)}
                                 disabled={sendingSku === key}
                                 style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex',

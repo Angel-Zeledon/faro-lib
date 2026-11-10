@@ -21,6 +21,7 @@ import Spinner from '@/components/ui/Spinner'
 import Tooltip from '@/components/ui/Tooltip'
 import { useSetupCopy } from '@/i18n/useSetupCopy'
 import { getSetupGaps, patchInventoryStock, upsertInventoryStock } from '@/lib/api'
+import { getUser } from '@/lib/auth'
 import type { SetupGapItem, SetupGapsResponse } from '@/lib/stockSetupTypes'
 import type { InventoryStock } from '@/lib/types'
 import { fmtNum } from '@/lib/numberLocale'
@@ -51,6 +52,11 @@ export default function SetupGapsPanel({
   // Phone: the 8-column table (720px minimum) becomes one card per product
   // with the three boxes stacked under it — same rows, same save.
   const narrow = useIsNarrow()
+  // Filling the gaps writes stock rows (analyst or above). A viewer still sees
+  // which products are missing what and how much spend they carry; the boxes
+  // and the save button are not offered.
+  const role = getUser()?.role
+  const canEdit = role === 'admin' || role === 'analyst'
   const [data, setData]       = useState<SetupGapsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed]   = useState(false)
@@ -208,7 +214,7 @@ export default function SetupGapsPanel({
           times thirty rows of question marks is noise, and the answer is the
           same every time. The cost one is spelled out because entering the sale
           price there is the mistake people actually make. */}
-      {data.items.length > 0 && (
+      {data.items.length > 0 && canEdit && (
         <div style={{
           marginTop: 14, padding: '10px 12px', borderRadius: 8,
           background: 'var(--surface-2)', border: '1px solid var(--border)',
@@ -256,6 +262,7 @@ export default function SetupGapsPanel({
                 <div style={{ fontSize: 12.5, color: AMBER, marginTop: 2 }}>
                   {c('setupStock.gaps.col_missing')}: {item.missing.map(f => c(`setupStock.gaps.missing.${f}`)).join(', ')}
                 </div>
+                {canEdit && <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 10 }}>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                     {label('setupStock.gaps.field_stock')}
@@ -294,6 +301,7 @@ export default function SetupGapsPanel({
                     {c('setupStock.gaps.save_error')}
                   </div>
                 )}
+                </>}
               </li>
             )
           })}
@@ -340,7 +348,7 @@ export default function SetupGapsPanel({
                     <Info size={10} style={{ opacity: 0.5, flexShrink: 0 }} />
                   </Tooltip>
                 </th>
-                <th style={{ padding: '6px 8px', fontWeight: 600 }}>{c('setupStock.gaps.col_fill')}</th>
+                {canEdit && <th style={{ padding: '6px 8px', fontWeight: 600 }}>{c('setupStock.gaps.col_fill')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -385,7 +393,7 @@ export default function SetupGapsPanel({
                     <td style={{ padding: '7px 8px', color: 'var(--dim)' }}>
                       {item.missing.map(f => c(`setupStock.gaps.missing.${f}`)).join(', ')}
                     </td>
-                    <td style={{ padding: '7px 8px' }}>
+                    {canEdit && <td style={{ padding: '7px 8px' }}>
                       <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
                         {/* A placeholder alone does not say what the number
                             means, and it disappears the moment you type. The
@@ -435,7 +443,7 @@ export default function SetupGapsPanel({
                           {c('setupStock.gaps.save_error')}
                         </div>
                       )}
-                    </td>
+                    </td>}
                   </tr>
                 )
               })}
