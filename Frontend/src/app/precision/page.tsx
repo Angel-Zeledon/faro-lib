@@ -13,6 +13,7 @@ import { EmptyState, InlineError, LoadingState, SkeletonTable } from '@/componen
 import Card from '@/components/ui/Card'
 import AccuracyTrackingCard from '@/components/precision/AccuracyTrackingCard'
 import AdjustmentValueCard from '@/components/precision/AdjustmentValueCard'
+import DecisionQualityPanel from '@/components/precision/DecisionQualityPanel'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { usePlanning } from '@/contexts/PlanningContext'
 import { fmtNum } from '@/lib/numberLocale'
@@ -565,10 +566,46 @@ function PrecisionInner() {
   )
 }
 
+// Two readings of "was it right": the forecast, period by period, and the
+// purchase decisions it led to, order by order. The decisions do not belong to
+// one run, so they sit in their own tab rather than under the run selector.
+function PrecisionTabs() {
+  const { t } = useLanguage()
+  const router = useRouter()
+  const params = useSearchParams()
+  const tab = params.get('tab') === 'decisions' ? 'decisions' : 'forecast'
+  const select = (id: 'forecast' | 'decisions') => {
+    const next = new URLSearchParams(params.toString())
+    if (id === 'decisions') next.set('tab', 'decisions')
+    else next.delete('tab')
+    const qs = next.toString()
+    router.replace(`/precision${qs ? `?${qs}` : ''}`, { scroll: false })
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div role="tablist" style={{ display: 'flex', gap: 4 }}>
+        {(['forecast', 'decisions'] as const).map(id => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => select(id)}
+                  data-testid={`precision-tab-${id}`}
+                  style={{
+                    all: 'unset', cursor: 'pointer', padding: '5px 12px', borderRadius: 7,
+                    fontSize: 12, fontWeight: 600,
+                    background: tab === id ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'transparent',
+                    color: tab === id ? 'var(--accent)' : 'var(--dim)',
+                  }}>
+            {t(id === 'forecast' ? 'precision.tab_forecast' : 'precision.tab_decisions')}
+          </button>
+        ))}
+      </div>
+      {tab === 'decisions' ? <DecisionQualityPanel /> : <PrecisionInner />}
+    </div>
+  )
+}
+
 export default function PrecisionPage() {
   return (
     <Suspense fallback={null}>
-      <PrecisionInner />
+      <PrecisionTabs />
     </Suspense>
   )
 }

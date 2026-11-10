@@ -2155,6 +2155,10 @@ _MIGRATIONS += _PO_ERP
 # File-drop sources: SFTP / S3 directories that feed a dataset (backend/file_drop/).
 from backend.file_drop.migrations import MIGRATIONS as _FILE_DROP  # noqa: E402
 _MIGRATIONS += _FILE_DROP
+# Decision outcomes: what each order's recommendation promised and the stock it
+# landed on (backend/inventory/decision_outcomes.py).
+from backend.inventory.decision_outcome_migrations import MIGRATIONS as _DECISION_OUTCOMES  # noqa: E402
+_MIGRATIONS += _DECISION_OUTCOMES
 # Sales kept in step with a company's database (backend/sales_sync/).
 from backend.sales_sync.migrations import MIGRATIONS as _SALES_SYNC  # noqa: E402
 _MIGRATIONS += _SALES_SYNC

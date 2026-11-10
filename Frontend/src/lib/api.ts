@@ -2881,6 +2881,49 @@ export const getCostOfIgnoring = (fromDate?: string, toDate?: string, poWindowDa
   return request<CostOfIgnoringResponse>('GET', `/inventory/recommendation-log/cost-of-ignoring?${params}`)
 }
 
+// ── Decision quality (stability.md 17b) ──────────────────────────────────────
+// Every ordered SKU on a standing PO, scored once the order is complete: did
+// the stock last the lead time, the cover it landed on, and whether it came
+// within the lead time the plan assumed. Read-only; dates are `YYYY-MM-DD`
+// ORDER dates (default: the last 180 days).
+export interface DecisionQualityReading {
+  decisions: number
+  open: number
+  overdue: number
+  complete: number
+  without_context: number
+  service: {
+    measured: number; unmeasured: number; stockouts: number
+    achieved_rate: number | null; promised_rate: number | null
+    promised_measured: number; achieved_rate_where_promised: number | null
+  }
+  on_time: { measured: number; on_time: number; rate: number | null; mean_days_late: number | null }
+  cover: { measured: number; median_weeks: number | null; overstocked: number; overstocked_rate: number | null }
+}
+export interface DecisionQualityResponse {
+  window: { from: string; to: string }
+  measuring_since: {
+    plan_of_the_day: string | null
+    promised_service_level: string | null
+    stock_on_arrival: string | null
+  }
+  grace_days: number
+  context_lookback_days: number
+  summary: DecisionQualityReading
+  by_abc: (DecisionQualityReading & { abc_class: string | null })[]
+  by_supplier: (DecisionQualityReading & { supplier: string | null })[]
+  by_sku: (DecisionQualityReading & { sku: string; display_name: string | null })[]
+  trend: (DecisionQualityReading & { month: string })[]
+}
+
+export const getDecisionQuality = (fromDate?: string, toDate?: string) => {
+  const params = new URLSearchParams()
+  if (fromDate) params.set('from_date', fromDate)
+  if (toDate) params.set('to_date', toDate)
+  const qs = params.toString()
+  return request<DecisionQualityResponse>('GET', `/inventory/decision-quality${qs ? `?${qs}` : ''}`)
+}
+
 // ── "Why is today's number different" (stability.md 19.7) ───────────────────
 // Read-only, no session: the recommendation log the semáforo itself writes on
 // every computation. `available: false` means the log has fewer than two

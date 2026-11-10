@@ -118,6 +118,20 @@ def mark_po_sent(tenant_id: str, po_log_id: str) -> None:
         emit_po_event(tenant_id, "purchase_order.sent", po_log_id)
 
 
+def _tenant_wide_stock(tenant_id: str, sku: str, conn: Any) -> Optional[float]:
+    """The SKU's stock summed over every warehouse, or None when it has no
+    stock row anywhere (a product never stocked is not an empty shelf)."""
+    row = query_one(
+        """SELECT COUNT(*)::int AS n, COALESCE(SUM(current_stock), 0) AS total
+           FROM inventory_stock WHERE tenant_id = %s AND sku = %s""",
+        (tenant_id, sku),
+        conn=conn,
+    )
+    if not row or not row["n"]:
+        return None
+    return float(row["total"])
+
+
 def receive_po(
     tenant_id: str,
     po_log_id: str,
@@ -299,6 +313,18 @@ def receive_po(
                 adding=len(new_sku_warehouse_pairs), conn=conn,
             )
 
+        # 0b. Tenant-wide stock of every SKU this event brings, BEFORE it lands
+        # (decision_outcomes.py: "was the shelf empty when the truck came" and
+        # "how many weeks of cover did it land on"). Read on this transaction,
+        # after the lock, so no concurrent write can slip between it and step 2.
+        qty_by_sku: dict[str, float] = {}
+        for i in ordered:
+            if received_by_item[i["id"]] > 0:
+                qty_by_sku[i["sku"]] = qty_by_sku.get(i["sku"], 0.0) + received_by_item[i["id"]]
+        stock_before_by_sku = {
+            sku: _tenant_wide_stock(tenant_id, sku, conn) for sku in qty_by_sku
+        }
+
         # 1. Per-line: accumulate received_qty (partial receptions add up)
         for i in ordered:
             qty = received_by_item[i["id"]]
@@ -364,6 +390,23 @@ def receive_po(
             (status, received_at, user_id, po_log_id, tenant_id),
             conn=conn,
         )
+
+        # 3b. What this reception did to each SKU's tenant-wide stock — the
+        # outcome side of the purchase decision (decision_outcomes.py). Same
+        # transaction: a reception that rolls back leaves no outcome behind.
+        for sku in sorted(qty_by_sku):
+            after = _tenant_wide_stock(tenant_id, sku, conn)
+            execute(
+                """INSERT INTO po_reception_stock_events
+                       (tenant_id, po_log_id, sku, received_qty, stock_before,
+                        stock_after, received_at, completes_order)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                (tenant_id, po_log_id, sku, qty_by_sku[sku],
+                 stock_before_by_sku[sku],
+                 after if after is not None else qty_by_sku[sku],
+                 received_at, status == "received"),
+                conn=conn,
+            )
 
         # 4. Learn real lead times — one observation per supplier, written only
         # when the PO reaches 'received', dated by the event that completed it.
@@ -578,6 +621,12 @@ def unreceive_po(tenant_id: str, po_log_id: str, user_id: str) -> dict:
         )
         execute(
             "DELETE FROM supplier_lead_time_obs WHERE tenant_id = %s AND po_log_id = %s",
+            (tenant_id, po_log_id),
+            conn=conn,
+        )
+        # The stock outcome of a reception that is being undone did not happen.
+        execute(
+            "DELETE FROM po_reception_stock_events WHERE tenant_id = %s AND po_log_id = %s",
             (tenant_id, po_log_id),
             conn=conn,
         )

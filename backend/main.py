@@ -392,6 +392,8 @@ from backend.api.v1 import inventory_import as inventory_import_router  # noqa: 
 app.include_router(inventory_import_router.router, prefix=_PREFIX)
 from backend.api.v1 import inventory_recommendation_log as recommendation_log_router  # noqa: E402
 app.include_router(recommendation_log_router.router, prefix=_PREFIX)
+from backend.api.v1 import decision_quality as decision_quality_router  # noqa: E402
+app.include_router(decision_quality_router.router, prefix=_PREFIX)
 from backend.api.v1 import signal_thresholds as signal_thresholds_router  # noqa: E402
 app.include_router(signal_thresholds_router.router, prefix=_PREFIX)
 from backend.api.v1 import service_level_classes as service_level_classes_router  # noqa: E402

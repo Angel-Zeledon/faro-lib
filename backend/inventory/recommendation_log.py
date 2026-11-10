@@ -95,6 +95,12 @@ def record_recommendations(
              if item.get("daily_demand") is not None else None),
             item.get("lead_time_days"),
             session_id,
+            # What the day's recommendation PROMISED, kept so a later reading
+            # of the achieved service level is compared against the promise
+            # made at the time, not against whatever the SKU is set to now
+            # (decision_outcomes.py). '?' is the semáforo's "unclassified".
+            (float(item["service_level"]) if item.get("service_level") is not None else None),
+            (item.get("abc") if item.get("abc") not in (None, "", "?") else None),
         ))
 
     if not rows:
@@ -104,14 +110,15 @@ def record_recommendations(
     # 2.000-SKU tenant hits on every screen load, from the assistant and from
     # the public API — a round trip per product there is not a logging cost,
     # it is the page.
-    values = ", ".join(["(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())"] * len(rows))
+    values = ", ".join(["(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())"] * len(rows))
     params = tuple(value for row in rows for value in row)
     try:
         execute(
             f"""INSERT INTO inventory_recommendation_log
                     (tenant_id, sku, recorded_on, signal, recommended_qty,
                      current_stock, reorder_point, safety_stock,
-                     avg_daily_demand, lead_time_days, session_id, updated_at)
+                     avg_daily_demand, lead_time_days, session_id,
+                     service_level, abc_class, updated_at)
                 VALUES {values}
                 ON CONFLICT (tenant_id, sku, recorded_on) DO UPDATE
                 SET signal           = EXCLUDED.signal,
@@ -122,6 +129,8 @@ def record_recommendations(
                     avg_daily_demand = EXCLUDED.avg_daily_demand,
                     lead_time_days   = EXCLUDED.lead_time_days,
                     session_id       = EXCLUDED.session_id,
+                    service_level    = EXCLUDED.service_level,
+                    abc_class        = EXCLUDED.abc_class,
                     updated_at       = NOW()""",
             params,
         )
