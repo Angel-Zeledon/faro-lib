@@ -14,7 +14,7 @@ import {
   getPOConfirmations, acceptPOConfirmation, reopenPOConfirmationLink, revokePOConfirmationLink,
 } from '@/lib/api'
 import type {
-  POConfirmationRequest, POConfirmationStatus, POConfirmationSummary, SendPOResult,
+  POConfirmationRequest, POConfirmationStatus, POConfirmationSummary,
 } from '@/lib/types'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
@@ -68,22 +68,6 @@ export function RequestConfirmationCheckbox({ checked, onChange }: {
       </span>
     </label>
   )
-}
-
-/** What the buyer is told about the links after a send that asked for them —
- *  which suppliers got one, and which did not (and the order still went out). */
-export function confirmationNote(
-  res: SendPOResult, t: (k: string, p?: Record<string, unknown>) => string,
-): string | null {
-  if (!res.confirmation_links && !res.confirmation_failed) return null
-  const linked = new Set((res.confirmation_links ?? []).map(l => l.supplier))
-  const parts: string[] = []
-  if (linked.size > 0) parts.push(t('po.confirm_links_sent', { list: Array.from(linked).join(', ') }))
-  const failed = res.confirmation_failed ?? []
-  if (failed.length > 0) parts.push(t('po.confirm_links_failed', { list: failed.join(', ') }))
-  const without = res.sent.map(s => s.supplier).filter(s => !linked.has(s) && !failed.includes(s))
-  if (without.length > 0) parts.push(t('po.confirm_links_missing', { list: without.join(', ') }))
-  return parts.join(' ') || null
 }
 
 // ── Status chip ──────────────────────────────────────────────────────────────
@@ -154,7 +138,7 @@ function Panel({ poId, onChanged }: { poId: string; onChanged: () => void }) {
 
   async function accept(confirmationId: string, supplier: string) {
     const ok = await confirm({
-      title: t('po.confirm_accept_title'),
+      title: t('po.confirm_accept_title', { supplier }),
       message: t('po.confirm_accept_body', { supplier }),
       confirmLabel: t('po.confirm_accept'),
     })

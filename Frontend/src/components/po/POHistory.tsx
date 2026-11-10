@@ -3,11 +3,12 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getPOItems, receivePO, sendPOToSuppliers, getPOConfirmationSummary } from '@/lib/api'
 import { getUser } from '@/lib/auth'
 import { isReceivable } from '@/lib/poReception'
+import { poSendSummary } from '@/lib/poSendOutcome'
 import type {
   POLogEntry, POItemLine, OverdueReception, POApprovalBadge, POConfirmationSummary,
 } from '@/lib/types'
 import {
-  ConfirmationChip, SupplierConfirmationModal, confirmationNote,
+  ConfirmationChip, SupplierConfirmationModal,
   readRequestConfirmationPref, writeRequestConfirmationPref,
 } from '@/components/po/SupplierConfirmation'
 import AttentionChip from '@/components/layout/AttentionChip'
@@ -405,18 +406,11 @@ export function SendPOButton({ poLogId, suppliersWithoutContact, onSent, approva
       if (!ok) { setState('idle'); return }
 
       const sendRes = await sendPOToSuppliers(poLogId, { requestConfirmation })
-      const anySent = sendRes.sent.length > 0
-      const anySkipped = sendRes.skipped.length > 0
-      const linkNote = confirmationNote(sendRes, t)
-      const message = [
-        !anySent
-          ? t('roi.send_po_none_sent')
-          : anySkipped ? t('roi.send_po_partial') : t('roi.send_po_success'),
-        linkNote,
-      ].filter(Boolean).join(' ')
-      setResult({ ok: anySent, message })
+      // One wording for every screen that sends (see lib/poSendOutcome).
+      const outcome = poSendSummary(sendRes, t)
+      setResult({ ok: outcome.ok, message: outcome.text })
       setState('done')
-      if (anySent) onSent?.()
+      if (outcome.ok) onSent?.()
     } catch (e: unknown) {
       setResult({ ok: false, message: errorDetail(e) || t('roi.send_po_error') })
       setState('done')

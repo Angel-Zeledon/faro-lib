@@ -2407,11 +2407,18 @@ def send_po_to_suppliers(
                                                media_url=media_url,
                                                tenant_id=user.tenant_id)
 
-        if confirm_url:
+        # A link is "sent" only when a message that CARRIES it left. The link
+        # travels inside the message, so a link issued for a supplier whose
+        # e-mail bounced (or whose only delivered channel was a WhatsApp text
+        # without the link) reached nobody — listing it here made the screen
+        # say "confirmation link sent to X" when X had received nothing.
+        link_by_email = bool(email_ok and supplier.get("email"))
+        link_by_whatsapp = bool(whatsapp_ok and link_in_whatsapp)
+        if confirm_url and (link_by_email or link_by_whatsapp):
             confirmation_links.append({
                 "supplier": supplier_name,
-                "email": bool(email_ok and supplier.get("email")),
-                "whatsapp": bool(whatsapp_ok and link_in_whatsapp),
+                "email": link_by_email,
+                "whatsapp": link_by_whatsapp,
             })
         if email_ok or whatsapp_ok:
             sent.append({"supplier": supplier_name, "email": email_ok, "whatsapp": whatsapp_ok})

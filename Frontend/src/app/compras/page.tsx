@@ -51,9 +51,10 @@ import HelpTip from '@/components/ui/HelpTip'
 import { ReceptionModal } from '@/components/po/POHistory'
 import { ForwardPOActions } from '@/components/po/ForwardPOActions'
 import {
- RequestConfirmationCheckbox, useRequestConfirmationPref, confirmationNote,
+ RequestConfirmationCheckbox, useRequestConfirmationPref,
  readRequestConfirmationPref,
 } from '@/components/po/SupplierConfirmation'
+import SendOutcome from '@/components/po/SendOutcome'
 import { RequestApprovalButton, usePOApproval } from '@/components/po/POApproval'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useToast } from '@/contexts/ToastContext'
@@ -87,15 +88,6 @@ function timeSince(date: Date, t: (k: string) => string) {
 // "1 días de stock" without it — the exact screen shown when stock is lowest.
 function dayUnit(n: number, t: (k: string) => string) {
  return Math.round(n) === 1 ? t('hoy.reason_day_unit_singular') : t('hoy.reason_days_unit')
-}
-
-// The backend reports why a supplier was skipped as a stable code (English
-// keys, localized here). Anything unrecognized — e.g. a transport error
-// message — is shown as-is rather than swallowed.
-function sendReason(reason: string, t: (k: string) => string) {
- const key = `roi.send_po_reason_${reason}`
- const label = t(key)
- return label === key ? reason : label
 }
 
 /** Today in the browser's own time zone, as YYYY-MM-DD. */
@@ -1614,7 +1606,6 @@ export default function HoyPage() {
      sendResult={sendResult}
      sendError={sendError}
      onSendNow={sendGeneratedPONow}
-     sendReason={r => sendReason(r, t)}
      onDismissGenerated={dismissGeneratedPO}
      pendingReceptions={pendingPOs.length}
      overduePOs={overduePOs}
@@ -2132,27 +2123,7 @@ export default function HoyPage() {
           </div>
 
           {sendState === 'done' && sendResult ? (
-           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {sendResult.sent.map(s => (
-             <div key={s.supplier} style={{ fontSize: 12, color: C.muted }}>
-              {s.supplier}{s.email ? ' · email' : ''}{s.whatsapp ? ' · WhatsApp' : ''}
-             </div>
-            ))}
-            {sendResult.skipped.map((s, idx) => (
-             <div key={`${s.supplier}-${idx}`} style={{ fontSize: 12, color: C.muted }}>
-              {s.supplier || '—'}: {sendReason(s.reason, t)}
-             </div>
-            ))}
-            {(sendResult.unresolved ?? []).length > 0 && (
-             <div style={{ fontSize: 12, color: C.muted }}>
-              {t('roi.send_po_unresolved')}{' '}
-              {(sendResult.unresolved ?? []).map(u => u.sku).join(', ')}
-             </div>
-            )}
-            {confirmationNote(sendResult, t) && (
-             <div style={{ fontSize: 12, color: C.muted }}>{confirmationNote(sendResult, t)}</div>
-            )}
-           </div>
+           <SendOutcome result={sendResult} />
           ) : (
            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {sendError != null && (
