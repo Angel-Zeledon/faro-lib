@@ -162,7 +162,9 @@ export function MobileCard({
   }
 
   return (
-    <li className="mobile-list-item">
+    // data-voice-scope: voice mode reads "edita <title>" as an action of THIS
+    // card (lib/voice/uiMap.ts). Only a plain-text title can name it.
+    <li className="mobile-list-item" data-voice-scope={typeof title === 'string' ? title : undefined}>
       {href ? (
         <Link href={href} onClick={onClick} aria-label={ariaLabel} className="tap-feedback" style={rowStyle}>{body}</Link>
       ) : onClick ? (

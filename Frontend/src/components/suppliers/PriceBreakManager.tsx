@@ -124,7 +124,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
   }
 
   return (
-    <div style={{
+    <div data-voice-scope={supplier.name} style={{
       background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,
       padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12,
     }}>
@@ -156,7 +156,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
       ) : narrow ? (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {breaks.map(pb => (
-            <li key={pb.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${C.border}` }}>
+            <li key={pb.id} data-voice-scope={pb.sku} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${C.border}` }}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontFamily: 'monospace', fontSize: 13, color: C.text }}>{pb.sku}</span>
                 <span style={{ display: 'block', fontSize: 12.5, color: C.dim }}>
@@ -200,7 +200,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
             </thead>
             <tbody>
               {breaks.map(pb => (
-                <tr key={pb.id} style={{ borderBottom: `1px solid ${C.border}` }}>
+                <tr key={pb.id} data-voice-scope={pb.sku} style={{ borderBottom: `1px solid ${C.border}` }}>
                   <td style={{ padding: '6px 8px', fontFamily: 'monospace', color: C.text }}>{pb.sku}</td>
                   <td style={{ padding: '6px 8px', color: C.text }}>{pb.min_qty}</td>
                   <td style={{ padding: '6px 8px', color: C.text }}>{pb.unit_price}</td>

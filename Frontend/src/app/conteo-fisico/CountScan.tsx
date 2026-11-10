@@ -521,7 +521,7 @@ export default function CountScan({ count, onLeave, onClosed }: Props) {
               const key = `errors.${r.error?.code}`
               const text = r.error?.code && t(key, r.error.params) !== key ? t(key, r.error.params) : t('count.rejected_generic')
               return (
-                <div key={r.ref} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '4px 0' }}>
+                <div key={r.ref} data-voice-scope={r.sku} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '4px 0' }}>
                   <span style={{ flex: 1, color: C.text }}>{r.sku} × {fmt(r.quantity)} — <span style={{ color: C.muted }}>{text}</span></span>
                   <button type="button" onClick={() => commit(queueRef.current.filter(q => q.ref !== r.ref))} style={{ ...btn, minHeight: 36, fontSize: 12 }}>
                     {t('count.rejected_discard')}
@@ -542,7 +542,7 @@ export default function CountScan({ count, onLeave, onClosed }: Props) {
                 const system = server[sku]?.system ?? catalogue.find(c => c.sku === sku)?.qty[warehouse] ?? 0
                 const diff = counted - system
                 return (
-                  <div key={sku} style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: i ? `1px solid ${C.border}` : 'none' }}>
+                  <div key={sku} data-voice-scope={nameOf(sku) || sku} style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: i ? `1px solid ${C.border}` : 'none' }}>
                     <button
                       type="button"
                       onClick={() => { setShown({ sku, name: nameOf(sku), uom: catalogue.find(c => c.sku === sku)?.unit_of_measure ?? null, system, inWarehouse: true }); setDraft('') }}

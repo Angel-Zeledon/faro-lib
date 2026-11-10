@@ -1146,7 +1146,7 @@ function EventSimModal({ ev, sessionId, onClose, onReload }: {
  </thead>
  <tbody>
  {result.items.map(r => (
- <tr key={r.sku} style={{ borderBottom: `1px solid ${C.border}`, background: r.en_risk ? 'rgba(245,158,11,0.04)' : undefined }}>
+ <tr key={r.sku} data-voice-scope={r.display_name || r.sku} style={{ borderBottom: `1px solid ${C.border}`, background: r.en_risk ? 'rgba(245,158,11,0.04)' : undefined }}>
  <th scope="row" style={{ padding: '8px', textAlign: 'left', fontWeight: 400 }}>
  <div style={{ fontWeight: 600, color: C.text }}>{r.display_name || r.sku}</div>
  <div style={{ fontSize: 10, color: C.dim, fontFamily: 'monospace' }}>{r.sku}</div>
@@ -1527,7 +1527,7 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
    {entries.map(entry => {
     const on = entry.seeded && entry.active
     return (
-     <div key={entry.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 8, background: C.card, border: `1px solid ${C.border}`, opacity: entry.seeded ? 1 : 0.55 }}>
+     <div key={entry.key} data-voice-scope={entry.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 8, background: C.card, border: `1px solid ${C.border}`, opacity: entry.seeded ? 1 : 0.55 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
        <div style={{ fontSize: 12.5, fontWeight: 600, color: C.text }}>{entry.name}</div>
        <div style={{ fontSize: 10.5, color: C.dim, marginTop: 2, lineHeight: 1.45 }}>{entry.notes}</div>
@@ -1650,7 +1650,7 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
  const until = daysUntil(ev.start_date)
  const isClose = until && ![TODAY_LABEL, TOMORROW_LABEL].includes(until) ? parseInt(until) <= 14 : !!until
  return (
- <div key={ev.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 8, background: isClose ? 'rgba(245,158,11,0.06)' : C.card, border: `1px solid ${isClose ? 'rgba(245,158,11,0.25)' : C.border}`, ...(narrow ? { flexWrap: 'wrap', gap: 8, padding: '12px', borderRadius: 12 } : {}) }}>
+ <div key={ev.id} data-voice-scope={ev.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 8, background: isClose ? 'rgba(245,158,11,0.06)' : C.card, border: `1px solid ${isClose ? 'rgba(245,158,11,0.25)' : C.border}`, ...(narrow ? { flexWrap: 'wrap', gap: 8, padding: '12px', borderRadius: 12 } : {}) }}>
  <Calendar size={14} color={isClose ? C.amber : C.dim} style={{ flexShrink: 0 }} />
  <div style={{ flex: 1, minWidth: narrow ? 'calc(100% - 90px)' : 0 }}>
  <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{ev.name}</div>
@@ -1789,7 +1789,7 @@ function ProviderGroup({ name, items, onEdit, editedQty, editingQtySku, setEdite
  <ChevronDown size={13} color={C.dim} style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
  </div>
  {open && items.map((item, idx) => (
- <div key={item.sku} style={{ display: 'grid', gridTemplateColumns: '160px 100px 90px 90px 80px 60px auto', gap: 12, padding: '10px 16px', alignItems: 'center', fontSize: 12, background: idx % 2 === 0 ? C.surface : C.card, borderBottom: idx < items.length - 1 ? `1px solid ${C.border}` : 'none' }}>
+ <div key={item.sku} data-voice-scope={item.display_name || item.sku} style={{ display: 'grid', gridTemplateColumns: '160px 100px 90px 90px 80px 60px auto', gap: 12, padding: '10px 16px', alignItems: 'center', fontSize: 12, background: idx % 2 === 0 ? C.surface : C.card, borderBottom: idx < items.length - 1 ? `1px solid ${C.border}` : 'none' }}>
  <div><div style={{ fontFamily: 'monospace', fontWeight: 600, fontSize: 11 }}>{item.sku}</div>{item.display_name && <div style={{ color: C.dim, fontSize: 10 }}>{item.display_name}</div>}</div>
  <SignalBadge s={item.signal} />
  <span style={{ color: signalColor(item.signal), fontWeight: 600 }}>{item.coverage_days != null ? `${formatCoverage(item.coverage_days)} ${coverageUnitShort(coverageUnit, t)}` : '—'}</span>
@@ -2160,7 +2160,7 @@ function ExpandedCalcPanel({ item, sessionId, coverageUnit, onOrdered, onEdit }:
 }) {
  const open = useOpenAfterMount()
  return (
-    <div className="reveal-panel" data-open={open ? 'true' : 'false'}>
+    <div className="reveal-panel" data-open={open ? 'true' : 'false'} data-voice-scope={item.display_name || item.sku}>
      <div>
       <div style={{ padding: '0 16px 12px 48px' }}>
        {/* Why this signal, and what to do about it: first, before the maths. */}
@@ -3550,6 +3550,7 @@ export default function InventoryPage() {
  return (
  <tr
  key={item.sku}
+ data-voice-scope={item.display_name || item.sku}
  style={{ background: isModified ? 'rgba(245,158,11,0.04)' : rowBg }}
  >
  {/* Modified indicator */}
@@ -3868,7 +3869,7 @@ export default function InventoryPage() {
       </thead>
       <tbody>
        {deadCapitalPaged.rows.map((item, i: number) => (
-        <tr key={item.sku} style={{
+        <tr key={item.sku} data-voice-scope={item.display_name || item.sku} style={{
          background: (deadCapitalPaged.offset + i) % 2 === 0 ? C.surface : C.card,
          borderBottom: `1px solid ${C.border}`,
         }}>
@@ -4029,7 +4030,7 @@ export default function InventoryPage() {
       </thead>
       <tbody>
        {costInflationPaged.rows.map((sp, i: number) => (
-        <tr key={sp.supplier} style={{
+        <tr key={sp.supplier} data-voice-scope={sp.supplier} style={{
          background: (costInflationPaged.offset + i) % 2 === 0 ? C.surface : C.card,
          borderBottom: `1px solid ${C.border}`,
         }}>
@@ -4205,7 +4206,7 @@ export default function InventoryPage() {
       </thead>
       <tbody>
        {marginErosionPaged.rows.map((item, i: number) => (
-        <tr key={item.sku} style={{
+        <tr key={item.sku} data-voice-scope={item.display_name || item.sku} style={{
          background: (marginErosionPaged.offset + i) % 2 === 0 ? C.surface : C.card,
          borderBottom: `1px solid ${C.border}`,
         }}>
@@ -4415,7 +4416,7 @@ export default function InventoryPage() {
       </thead>
       <tbody>
        {forecastMoneyPaged.rows.map((item, i: number) => (
-        <tr key={item.sku} style={{
+        <tr key={item.sku} data-voice-scope={item.display_name || item.sku} style={{
          background: (forecastMoneyPaged.offset + i) % 2 === 0 ? C.surface : C.card,
          borderBottom: `1px solid ${C.border}`,
         }}>
@@ -4678,7 +4679,7 @@ export default function InventoryPage() {
       </thead>
       <tbody>
        {costOfIgnoringPaged.rows.map((row, i: number) => (
-        <tr key={row.sku} style={{
+        <tr key={row.sku} data-voice-scope={skuDisplayName[row.sku] || row.sku} style={{
          background: (costOfIgnoringPaged.offset + i) % 2 === 0 ? C.surface : C.card,
          borderBottom: `1px solid ${C.border}`,
         }}>
@@ -4773,7 +4774,7 @@ export default function InventoryPage() {
  <td colSpan={99} style={{ padding: '8px 12px 0' }}><div style={{ position: 'sticky', left: 12, maxWidth: 820 }}>{editNotice}</div></td>
  </tr>
  )}
- <tr style={{ background: 'color-mix(in srgb, var(--accent) 4%, transparent)' }}>
+ <tr data-voice-scope={item.display_name || item.sku} style={{ background: 'color-mix(in srgb, var(--accent) 4%, transparent)' }}>
  <td style={{ padding: '8px 6px', borderBottom: `1px solid ${C.border}` }} />
  <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}><SignalBadge s={item.signal} /></td>
  <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
@@ -4865,6 +4866,7 @@ export default function InventoryPage() {
  // unkeyed list item and re-creates both on every reorder.
  <Fragment key={item.sku}>
  <tr
+ data-voice-scope={item.display_name || item.sku}
  onClick={e => {
   // Its own buttons, inputs and links keep their meaning.
   if ((e.target as HTMLElement).closest('button, a, input, select, textarea, label')) return

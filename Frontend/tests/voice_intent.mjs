@@ -222,12 +222,122 @@ const CASES = [
   ['en', 'tell me a joke', { low: true }],
 ]
 
+// ── Per-item context on other screens ───────────────────────────────────────
+// Rows and cards carry data-voice-scope={item name} (uiMap.ts), so a repeated
+// button ("Editar", "Registrar llegada") arrives with the item as `c`. Labels
+// are the real ones from translations.ts; where the app's aria-label already
+// names the item (suppliers' "Editar: X"), the fixture does too.
+const row = (label, ctx, more = {}) => ({ k: 'button', n: label, c: ctx, ...more })
+const withRefs = list => list.map((e, i) => ({ r: `e${i + 1}`, ...e }))
+const OC = ['OC-000004', 'OC-000005', 'OC-000012']
+
+// /pedidos: OC-000004 pending, OC-000005 overdue, OC-000012 received.
+const pedidos = (labels) => withRefs([
+  { k: 'heading', n: labels.title },
+  { k: 'tab', n: labels.tabAll, v: 'on' },
+  { k: 'tab', n: labels.tabUnpaid },
+  { k: 'button', n: labels.manual },
+  row(labels.receive, OC[0]), row(labels.send, OC[0]), row(labels.more, OC[0]),
+  row(labels.confirm, OC[1]), row(labels.send, OC[1]), row(labels.more, OC[1]),
+  row(labels.send, OC[2]), row(labels.more, OC[2]),
+])
+const PEDIDOS = {
+  es: pedidos({ title: 'Pedidos', tabAll: 'Todos', tabUnpaid: 'Sin pagar', manual: 'Nuevo pedido manual',
+    receive: 'Registrar llegada', confirm: 'Confirmar llegada', send: 'Enviar pedido', more: 'Más acciones' }),
+  en: pedidos({ title: 'Orders', tabAll: 'All', tabUnpaid: 'Unpaid', manual: 'New manual order',
+    receive: 'Log arrival', confirm: 'Confirm arrival', send: 'Send order', more: 'More actions' }),
+  pt: pedidos({ title: 'Pedidos', tabAll: 'Todos', tabUnpaid: 'Não pagos', manual: 'Novo pedido manual',
+    receive: 'Registrar chegada', confirm: 'Confirmar chegada', send: 'Enviar pedido', more: 'Mais ações' }),
+}
+// e5/e6/e7 = OC-000004, e8/e9/e10 = OC-000005, e11/e12 = OC-000012
+
+// /proveedores desktop rows.
+const proveedores = (labels, names) => withRefs([
+  { k: 'search', n: labels.search },
+  { k: 'button', n: labels.add },
+  ...names.flatMap(n => [
+    row(`${labels.pb}: ${n}`, n), row(`${labels.edit}: ${n}`, n), row(`${labels.del}: ${n}`, n),
+  ]),
+])
+const PROVEEDORES = {
+  es: proveedores({ search: 'Buscar proveedor', add: 'Nuevo proveedor', pb: 'Escalas de precio', edit: 'Editar', del: 'Eliminar' },
+    ['Granos del Valle', 'Acme Distribuciones', 'Lácteos del Norte']),
+  en: proveedores({ search: 'Search supplier', add: 'New supplier', pb: 'Price breaks', edit: 'Edit', del: 'Delete' },
+    ['Granos del Valle', 'Acme Distribution', 'Northern Dairy']),
+  pt: proveedores({ search: 'Pesquisar fornecedor', add: 'Novo fornecedor', pb: 'Faixas de preço', edit: 'Editar', del: 'Excluir' },
+    ['Grãos do Vale', 'Acme Distribuidora', 'Laticínios do Norte']),
+}
+// e3/e4/e5 = first supplier, e6/e7/e8 = second, e9/e10/e11 = third
+
+// /inventario full table: icon buttons named by their title only — the
+// product reaches them only through the row's data-voice-scope.
+const inventario = (labels, products) => withRefs([
+  { k: 'search', n: labels.search },
+  { k: 'button', n: labels.export },
+  ...products.flatMap(([p, qty]) => [
+    row(labels.calc, p), row(qty, p), row(labels.sim, p), row(labels.edit, p), row(labels.del, p),
+  ]),
+])
+const INVENTARIO = {
+  es: inventario({ search: 'Buscar SKU o producto', export: 'Exportar', calc: 'Ver cómo se calculó',
+    sim: 'Simular escenarios', edit: 'Editar', del: 'Eliminar' },
+  [['Aceite Vegetal 1L', '120'], ['Arroz Diana 500g', '80'], ['Frijol Rojo 1kg', '45']]),
+  en: inventario({ search: 'Search SKU or product', export: 'Export', calc: 'See how this was calculated',
+    sim: 'Simulate scenarios', edit: 'Edit', del: 'Delete' },
+  [['Vegetable Oil 1L', '120'], ['Rice 500g', '80'], ['Red Beans 1kg', '45']]),
+  pt: inventario({ search: 'Pesquisar SKU ou produto', export: 'Exportar', calc: 'Ver como foi calculado',
+    sim: 'Simular cenários', edit: 'Editar', del: 'Excluir' },
+  [['Óleo Vegetal 1L', '120'], ['Arroz Tio João 1kg', '80'], ['Feijão Carioca 1kg', '45']]),
+}
+// product 1 = e3..e7, product 2 = e8..e12, product 3 = e13..e17 (calc, qty, sim, edit, delete)
+
+const click = ref => ({ step: { op: 'click', ref } })
+const SCOPED_CASES = [
+  // /pedidos — the OC number is the row's context
+  [PEDIDOS, 'es', 'registra la llegada de la OC-000004', click('e5')],
+  [PEDIDOS, 'es', 'registrar llegada OC cuatro', click('e5')],
+  [PEDIDOS, 'es', 'envía el pedido OC-000005', click('e9')],
+  [PEDIDOS, 'es', 'confirma la llegada de la OC-000005', click('e8')],
+  [PEDIDOS, 'es', 'más acciones de la OC-000012', click('e12')],
+  [PEDIDOS, 'es', 'pulsa enviar pedido de la OC 12', click('e11')],
+  [PEDIDOS, 'es', 'enviar pedido', { low: true }],
+  [PEDIDOS, 'en', 'log arrival for OC-000004', click('e5')],
+  [PEDIDOS, 'en', 'send order OC 5', click('e9')],
+  [PEDIDOS, 'en', 'send order', { low: true }],
+  [PEDIDOS, 'pt', 'registre a chegada da OC-000004', click('e5')],
+  [PEDIDOS, 'pt', 'enviar o pedido OC-000012', click('e11')],
+  // /proveedores — "Editar: X" / "Eliminar: X" per row
+  [PROVEEDORES, 'es', 'edita granos del valle', click('e4')],
+  [PROVEEDORES, 'es', 'elimina acme', click('e8')],
+  [PROVEEDORES, 'es', 'escalas de precio de lácteos del norte', click('e9')],
+  [PROVEEDORES, 'es', 'editar', { low: true }],
+  [PROVEEDORES, 'en', 'edit acme', click('e7')],
+  [PROVEEDORES, 'en', 'delete granos del valle', click('e5')],
+  [PROVEEDORES, 'pt', 'exclua laticínios do norte', click('e11')],
+  [PROVEEDORES, 'pt', 'editar grãos do vale', click('e4')],
+  // /inventario — the product lives only in the row's context
+  [INVENTARIO, 'es', 'edita el arroz diana', click('e11')],
+  [INVENTARIO, 'es', 'elimina el frijol rojo', click('e17')],
+  [INVENTARIO, 'es', 'simular escenarios del aceite vegetal', click('e5')],
+  [INVENTARIO, 'es', 'pulsa editar del aceite', click('e6')],
+  [INVENTARIO, 'es', 'eliminar', { low: true }],
+  [INVENTARIO, 'en', 'edit the rice', click('e11')],
+  [INVENTARIO, 'en', 'delete red beans', click('e17')],
+  [INVENTARIO, 'en', 'simulate scenarios for vegetable oil', click('e5')],
+  [INVENTARIO, 'pt', 'edite o feijão carioca', click('e16')],
+  [INVENTARIO, 'pt', 'exclua o óleo vegetal', click('e7')],
+]
+
 let passed = 0
 const failures = []
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-for (const [lang, utterance, expect] of CASES) {
-  const { els, screens } = FIX[lang]
+const ALL_CASES = [
+  ...CASES.map(([lang, utterance, expect]) => [FIX[lang], lang, utterance, expect]),
+  ...SCOPED_CASES.map(([fix, lang, utterance, expect]) => [{ els: fix[lang], screens: FIX[lang].screens }, lang, utterance, expect]),
+]
+
+for (const [{ els, screens }, lang, utterance, expect] of ALL_CASES) {
   const res = resolveLocally(utterance, lang, els, screens)
   let ok = true
   let why = ''
@@ -280,7 +390,7 @@ for (const [name, fn] of RANK) {
   else failures.push(`rank: ${name}`)
 }
 
-const total = CASES.length + RANK.length
+const total = ALL_CASES.length + RANK.length
 for (const f of failures) console.log('FAIL', f)
 console.log(`${passed}/${total} passed`)
 process.exit(failures.length ? 1 : 0)

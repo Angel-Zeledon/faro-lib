@@ -174,7 +174,7 @@ function RuleEditor({ rule, onChange, onRemove, tourAnchor }: {
   const isDemand = rule.type === 'demand_multiplier' || rule.type === 'promo'
 
   return (
-    <Card data-tour={tourAnchor} radius={10} padding={12} style={{ marginBottom: 10, background: 'var(--bg)' }}>
+    <Card data-tour={tourAnchor} data-voice-scope={t(`scenarios.type_${rule.type}`)} radius={10} padding={12} style={{ marginBottom: 10, background: 'var(--bg)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
         <Select
           value={rule.type}
@@ -986,6 +986,7 @@ export default function ScenariosPage() {
             ) : saved.map(scenario => (
               <div
                 key={scenario.id}
+                data-voice-scope={scenario.name}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8,
                   padding: '8px 0', borderTop: `1px solid ${C.border}`,

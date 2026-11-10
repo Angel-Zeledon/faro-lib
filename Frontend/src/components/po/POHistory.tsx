@@ -161,7 +161,7 @@ export function ReceptionModal({ poId, onClose, onSaved }: {
             {items.map(i => {
               const pending = Math.max(0, (i.final_qty || 0) - (i.received_qty || 0))
               return (
-                <div key={i.sku} style={{
+                <div key={i.sku} data-voice-scope={i.display_name || i.sku} style={{
                   border: `1px solid ${C.border}`, borderRadius: 12, padding: '12px 14px',
                   background: C.card,
                 }}>
@@ -271,7 +271,7 @@ export function ReceptionModal({ poId, onClose, onSaved }: {
               </thead>
               <tbody>
                 {items.map(i => (
-                  <tr key={i.sku} style={{ borderBottom: `1px solid ${C.border}` }}>
+                  <tr key={i.sku} data-voice-scope={i.display_name || i.sku} style={{ borderBottom: `1px solid ${C.border}` }}>
                     <td style={{ padding: '8px' }}>
                       <div style={{ fontWeight: 600, color: C.text }}>{i.display_name || i.sku}</div>
                       <div style={{ fontSize: 10, color: C.dim, fontFamily: 'monospace' }}>{i.sku}</div>
@@ -548,7 +548,7 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
         </thead>
         <tbody>
           {entries.map((entry, idx) => (
-            <tr key={entry.id} style={{
+            <tr key={entry.id} data-voice-scope={formatPoNumber(entry.po_number)} style={{
               background: idx % 2 === 0 ? C.surface : C.card,
               borderBottom: `1px solid ${C.border}`,
             }}>

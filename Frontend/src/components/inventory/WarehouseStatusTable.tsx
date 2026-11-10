@@ -156,7 +156,7 @@ export function WarehouseStatusTable({ sessionId, warehouse, onTransferCreated }
             const sent = sentSkus.has(key)
             const rejected = transferReasonText(row.transfer_rejected_reason, t)
             return (
-              <tr key={key} style={narrow ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '6px 12px', padding: '12px 14px', borderTop: `1px solid ${C.border}` } : undefined}>
+              <tr key={key} data-voice-scope={row.display_name || row.sku} style={narrow ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '6px 12px', padding: '12px 14px', borderTop: `1px solid ${C.border}` } : undefined}>
                 <td style={narrow ? { gridColumn: '1 / -1', fontSize: 15, fontWeight: 600, color: C.text, minWidth: 0 } : td}>{row.display_name || row.sku}</td>
                 <td style={tdHalf}>
                   {!canWrite ? (row.current_stock ?? '—') : <input

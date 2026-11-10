@@ -710,6 +710,7 @@ export default function UsersPage() {
         ) : users.map((u, idx) => (
           <div
             key={u.id}
+            data-voice-scope={u.full_name || u.email}
             style={{
               display: 'grid', gridTemplateColumns: '2fr 1.2fr 1fr 1fr 1fr auto',
               gap: 0, padding: '12px 16px', alignItems: 'center',

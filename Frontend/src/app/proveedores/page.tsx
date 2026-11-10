@@ -562,6 +562,7 @@ function SupplierRow({
     <>
       <tr
         id={`supplier-row-${supplier.id}`}
+        data-voice-scope={supplier.name}
         style={{
           borderBottom: expanded ? 'none' : `1px solid ${C.border}`,
           background: highlighted ? 'color-mix(in srgb, var(--accent) 9%, transparent)' : 'transparent',

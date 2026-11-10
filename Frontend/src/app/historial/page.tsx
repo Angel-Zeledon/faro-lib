@@ -383,6 +383,7 @@ export default function SessionsHistoryPage() {
                   return (
                     <tr
                       key={s.session_id}
+                      data-voice-scope={s.name}
                       data-tour={idx === 0 ? 'ses.row' : undefined}
                       data-archived={archived ? 'true' : undefined}
                       onClick={() => { if (!isEditing) openResults(s) }}
