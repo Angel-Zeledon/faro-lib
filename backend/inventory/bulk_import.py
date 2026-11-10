@@ -57,6 +57,13 @@ _MAX_NOTES = 2_000
 SUPPLIER_FIELDS = (
     "name", "email", "phone", "whatsapp", "lead_time_days", "lead_time_std",
     "review_period_days", "payment_terms", "payment_terms_days", "notes",
+    "min_order_value", "min_order_units", "shipment_capacity_m3",
+    "shipment_capacity_kg", "shipment_cost",
+)
+# Numbers that may carry decimals (the purchase-plan constraints).
+SUPPLIER_FLOAT_FIELDS = (
+    "min_order_value", "min_order_units", "shipment_capacity_m3",
+    "shipment_capacity_kg", "shipment_cost",
 )
 SUPPLIER_INT_FIELDS = (
     "lead_time_days", "lead_time_std", "review_period_days", "payment_terms_days",
@@ -99,6 +106,26 @@ _SUPPLIER_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
         "terminos pago", "forma de pago", "plazo pago", "credito",
     )),
     ("notes", ("notes", "notas", "observaciones", "comentarios", "nota")),
+    ("min_order_value", (
+        "min order value", "minimum order value", "pedido minimo monto",
+        "monto minimo", "compra minima monto", "valor minimo pedido",
+    )),
+    ("min_order_units", (
+        "min order units", "minimum order units", "pedido minimo unidades",
+        "unidades minimas", "compra minima unidades",
+    )),
+    ("shipment_capacity_m3", (
+        "shipment capacity m3", "container m3", "capacidad m3", "capacidad contenedor m3",
+        "capacidad camion m3", "volumen contenedor",
+    )),
+    ("shipment_capacity_kg", (
+        "shipment capacity kg", "container kg", "capacidad kg", "capacidad contenedor kg",
+        "capacidad camion kg", "peso maximo envio",
+    )),
+    ("shipment_cost", (
+        "shipment cost", "freight cost", "costo flete", "flete", "costo envio",
+        "costo contenedor", "costo camion",
+    )),
 )
 
 PO_FIELDS = (
@@ -139,9 +166,10 @@ _PO_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
 SUPPLIER_TEMPLATE_COLUMNS = list(SUPPLIER_FIELDS)
 SUPPLIER_TEMPLATE_ROWS = [
     ["Distribuidora Sur", "ventas@distribuidorasur.com", "2222 3333",
-     "+50688887777", "7", "2", "14", "30 dias", "30", "Entrega los martes"],
+     "+50688887777", "7", "2", "14", "30 dias", "30", "Entrega los martes",
+     "", "", "", "", ""],
     ["Importadora Andina", "pedidos@andina.example", "", "", "21", "5", "30",
-     "contado", "", ""],
+     "contado", "", "", "1500", "", "33", "", "1200"],
 ]
 PO_TEMPLATE_COLUMNS = list(PO_FIELDS)
 PO_TEMPLATE_ROWS = [
@@ -416,7 +444,8 @@ def parse_supplier_rows(
 
     from backend.api.v1.inventory import SupplierCreate
 
-    numeric_sources = [mapping[f] for f in SUPPLIER_INT_FIELDS if f in mapping]
+    numeric_sources = [mapping[f] for f in SUPPLIER_INT_FIELDS + SUPPLIER_FLOAT_FIELDS
+                       if f in mapping]
     samples = [
         str(r.get(col)) for r in raw_rows for col in numeric_sources
         if r.get(col) not in (None, "")
@@ -469,6 +498,19 @@ def parse_supplier_rows(
                         f"column '{field}' is not a whole number: '{text[:40]}'")
                     break
                 parsed[field] = int(number)
+        if problem is None:
+            for field in SUPPLIER_FLOAT_FIELDS:
+                text = _cell(raw_row, mapping.get(field))
+                if not text:
+                    continue
+                number = stock_import.parse_number(text, decimal_comma=decimal_comma)
+                if number is None:
+                    problem = row_error(
+                        line_no, _clean_ref(name), "bulk_import_row_not_a_number",
+                        {"column": field, "value": text[:40]},
+                        f"column '{field}' is not a number: '{text[:40]}'")
+                    break
+                parsed[field] = float(number)
         if problem is not None:
             errors.append(problem)
             continue

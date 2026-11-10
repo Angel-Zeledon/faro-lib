@@ -197,6 +197,8 @@ async def suppliers_import_preview(
 _SUPPLIER_WRITE_FIELDS = (
     "name", "email", "phone", "whatsapp", "lead_time_days", "lead_time_std",
     "review_period_days", "payment_terms", "payment_terms_days", "notes",
+    "min_order_value", "min_order_units", "shipment_capacity_m3",
+    "shipment_capacity_kg", "shipment_cost",
 )
 
 

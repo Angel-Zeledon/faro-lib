@@ -9,7 +9,7 @@ import type {
   InventoryStock, InventoryStatusResponse, InventoryDashboardSummary,
   InventoryEvent, InventoryROISummary, POLogEntry, POLineDecision,
   CalendarCatalogResponse, CalendarSeedResult, EventMultiplier,
-  Supplier, SkuSupplier, MorningBriefing, DeadCapitalResponse, OptimizationResponse,
+  Supplier, SkuSupplier, MorningBriefing, DeadCapitalResponse, OptimizationResponse, PurchasePlanResponse,
   SupplierCostInflationResponse, MarginErosionResponse, ForecastMoneyResponse,
   CostOfIgnoringResponse, WhyChangedResponse,
   ShrinkageReason, ShrinkageRecord,
@@ -2898,6 +2898,12 @@ export const getWhyChanged = (sku: string) =>
 // purchase lines; 30 days fell back to 5 purchase lines and no transfers — the
 // opposite advice, presented as "the optimisation plan". Asking for the horizon
 // the buyer actually plans on is both more honest and far likelier to solve.
+/** The Panel's recommendations fitted to budget, MOQ, case packs, price
+ *  breaks, supplier minimums, containers and joint replenishment. Read-only. */
+export const getPurchasePlan = (sessionId: string) =>
+  request<PurchasePlanResponse>(
+    'GET', `/inventory/purchase-plan?session_id=${encodeURIComponent(sessionId)}`)
+
 export const optimizeInventory = (sessionId: string, horizonDays?: number) => {
   const horizon = horizonDays != null ? `&horizon_days=${horizonDays}` : ''
   return request<OptimizationResponse>(

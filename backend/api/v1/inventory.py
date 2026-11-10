@@ -87,6 +87,11 @@ class StockUpsert(BaseModel):
     unit_of_measure:  Optional[str]   = None
     barcode:  Optional[str]   = None
     warehouse:         Optional[str]   = None
+    # Units per case the supplier ships in, and one unit's volume and weight
+    # (the constrained purchase plan). 0 means "none".
+    case_pack:      Optional[float] = Field(default=None, ge=0, le=_MAX_MOQ)
+    unit_volume_m3: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    unit_weight_kg: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
 
 
 class StockPatch(BaseModel):
@@ -105,6 +110,9 @@ class StockPatch(BaseModel):
     unit_of_measure:  Optional[str]   = None
     barcode:  Optional[str]   = None
     warehouse:         Optional[str]   = None
+    case_pack:      Optional[float] = Field(default=None, ge=0, le=_MAX_MOQ)
+    unit_volume_m3: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    unit_weight_kg: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
 
 
 # ── Stock CRUD ─────────────────────────────────────────────────────────────────
@@ -2853,6 +2861,13 @@ class SupplierCreate(BaseModel):
     # The vendor number the company's ERP uses for this supplier; the purchase-order
     # feed and ERP files carry it (backend/po_erp/).
     erp_code:       Optional[str] = Field(default=None, max_length=64)
+    # Constraints the constrained purchase plan respects (purchase_plan_service).
+    # 0 means "none", the same as never setting it.
+    min_order_value: Optional[float] = Field(default=None, ge=0, le=_MAX_MONEY)
+    min_order_units: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    shipment_capacity_m3: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    shipment_capacity_kg: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    shipment_cost: Optional[float] = Field(default=None, ge=0, le=_MAX_MONEY)
 
     @field_validator("email")
     @classmethod
@@ -2877,6 +2892,13 @@ class SupplierPatch(BaseModel):
     payment_terms_days: Optional[int] = Field(default=None, ge=0, le=365)
     notes:          Optional[str]   = None
     erp_code:       Optional[str]   = Field(default=None, max_length=64)
+    # Constraints the constrained purchase plan respects (purchase_plan_service).
+    # 0 means "none", the same as never setting it.
+    min_order_value: Optional[float] = Field(default=None, ge=0, le=_MAX_MONEY)
+    min_order_units: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    shipment_capacity_m3: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    shipment_capacity_kg: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    shipment_cost: Optional[float] = Field(default=None, ge=0, le=_MAX_MONEY)
 
     @field_validator("email")
     @classmethod
@@ -3818,6 +3840,34 @@ def export_po(
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=purchase_order.csv"},
     )
+
+
+# ── Constrained purchase plan ────────────────────────────────────────────────
+
+@router.get("/purchase-plan")
+def constrained_purchase_plan(
+    session_id: Optional[str] = Query(default=None),
+    window_days: Optional[int] = Query(
+        default=None, ge=1, le=90,
+        description="How far ahead a product counts as 'needs ordering soon' for joint "
+                    "replenishment; default: each supplier's review period, else 14 days"),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """The Panel's current recommendations fitted to the purchase budget, MOQs,
+    case packs, price breaks, supplier minimum orders, container capacity and
+    joint replenishment in one optimisation. Read-only: it changes no
+    recommendation and creates no order. `binding` says which constraint bound
+    and what it cost."""
+    from backend.inventory import purchase_plan_service as plan_svc
+    wscope.require_company_wide(user)  # company totals and company budgets
+    try:
+        return ok(plan_svc.plan(user, session_id=session_id, window_days=window_days))
+    except opt_svc.OptimizerBusy:
+        raise AppError(
+            "optimizer_busy",
+            "Optimizer busy (too many concurrent requests); please retry.",
+            status_code=503,
+        )
 
 
 # ── MILP purchasing/transfers optimizer (MW-3) ───────────────────────────────

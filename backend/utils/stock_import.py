@@ -25,7 +25,8 @@ TEXT_FIELDS = (
     "display_name", "supplier", "notes", "category", "brand",
     "unit_of_measure", "barcode", "warehouse",
 )
-FLOAT_FIELDS = ("current_stock", "min_stock", "unit_cost", "moq", "sale_price")
+FLOAT_FIELDS = ("current_stock", "min_stock", "unit_cost", "moq", "sale_price",
+                "case_pack", "unit_volume_m3", "unit_weight_kg")
 INT_FIELDS = ("lead_time_days",)
 NUMERIC_FIELDS = FLOAT_FIELDS + INT_FIELDS
 # Order matters: this is the order the mapping wizard lists the fields in, so
@@ -35,6 +36,7 @@ CANONICAL_FIELDS = (
     "sku", "display_name", "current_stock", "unit_cost", "sale_price",
     "lead_time_days", "supplier", "min_stock", "moq", "category", "brand",
     "unit_of_measure", "barcode", "warehouse", "notes",
+    "case_pack", "unit_volume_m3", "unit_weight_kg",
 )
 
 # Ordered alias table. Written WITHOUT accents and in lowercase: normalize()
@@ -88,6 +90,18 @@ _ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("moq", (
         "moq", "pedido minimo", "compra minima", "cantidad minima compra",
         "lote minimo", "minimum order quantity",
+    )),
+    ("case_pack", (
+        "case pack", "units per case", "pack size", "unidades por caja",
+        "unidades por empaque", "unidades por bulto",
+    )),
+    ("unit_volume_m3", (
+        "unit volume m3", "volume m3", "volumen m3", "volumen unitario m3",
+        "volumen unitario",
+    )),
+    ("unit_weight_kg", (
+        "unit weight kg", "weight kg", "peso kg", "peso unitario kg",
+        "peso unitario",
     )),
     ("supplier", (
         "supplier", "proveedor", "suplidor", "distribuidor", "vendor",

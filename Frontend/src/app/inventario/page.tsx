@@ -1721,9 +1721,15 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
 }
 
 // ── Inline edit state ─────────────────────────────────────────────────────────
-interface EditState { current_stock: string; lead_time_days: string; unit_cost: string; moq: string; supplier: string; display_name: string; service_level: string; sale_price: string; category: string; family: string; brand: string; unit_of_measure: string; barcode: string }
+interface EditState { current_stock: string; lead_time_days: string; unit_cost: string; moq: string; supplier: string; display_name: string; service_level: string; sale_price: string; category: string; family: string; brand: string; unit_of_measure: string; barcode: string; case_pack: string; unit_volume_m3: string; unit_weight_kg: string }
 function rowToEdit(item: InventoryStatusItem): EditState {
- return { current_stock: String(item.current_stock ?? ''), lead_time_days: String(item.lead_time_days ?? DEFAULT_LEAD_TIME_DAYS), unit_cost: String(item.unit_cost ?? ''), moq: String(item.moq ?? DEFAULT_MOQ), supplier: item.supplier ?? '', display_name: item.display_name ?? '', service_level: String(item.service_level ?? DEFAULT_SERVICE_LEVEL), sale_price: String(item.sale_price ?? ''), category: item.category ?? '', family: item.family ?? '', brand: item.brand ?? '', unit_of_measure: item.unit_of_measure ?? '', barcode: item.barcode ?? '' }
+ return { current_stock: String(item.current_stock ?? ''), lead_time_days: String(item.lead_time_days ?? DEFAULT_LEAD_TIME_DAYS), unit_cost: String(item.unit_cost ?? ''), moq: String(item.moq ?? DEFAULT_MOQ), supplier: item.supplier ?? '', display_name: item.display_name ?? '', service_level: String(item.service_level ?? DEFAULT_SERVICE_LEVEL), sale_price: String(item.sale_price ?? ''), category: item.category ?? '', family: item.family ?? '', brand: item.brand ?? '', unit_of_measure: item.unit_of_measure ?? '', barcode: item.barcode ?? '', case_pack: item.case_pack ? String(item.case_pack) : '', unit_volume_m3: item.unit_volume_m3 ? String(item.unit_volume_m3) : '', unit_weight_kg: item.unit_weight_kg ? String(item.unit_weight_kg) : '' }
+}
+/** The constrained plan's product sizes: sent only when edited; an emptied box sends 0 ("none"). */
+function sizeIfChanged(now: string, before: string | undefined): number | undefined {
+ if (before !== undefined && now === before) return undefined
+ const v = parseFloat(now)
+ return Number.isFinite(v) && v > 0 ? v : 0
 }
 /** "Norte 4 · Sur 6": where a stock-only row's quantity sits. */
 function warehouseLine(item: InventoryStatusItem): string {
@@ -2721,7 +2727,7 @@ export default function InventoryPage() {
  const before = shown ? rowToEdit(shown) : null
  const leadChanged = !before || editState.lead_time_days !== before.lead_time_days
  const moqChanged = !before || editState.moq !== before.moq
- await upsertInventoryStock(sku, { display_name: editState.display_name || undefined, current_stock: parseFloat(editState.current_stock) || 0, lead_time_days: leadChanged ? leadTimeOrUnset(editState.lead_time_days) : undefined, unit_cost: editState.unit_cost ? parseFloat(editState.unit_cost) : undefined, moq: moqChanged ? (parseFloat(editState.moq) || DEFAULT_MOQ) : undefined, supplier: editState.supplier || undefined, service_level: parseFloat(editState.service_level) || DEFAULT_SERVICE_LEVEL, sale_price: editState.sale_price ? parseFloat(editState.sale_price) : undefined, category: editState.category || undefined, family: editState.family || undefined, brand: editState.brand || undefined, unit_of_measure: editState.unit_of_measure || undefined, barcode: editState.barcode || undefined })
+ await upsertInventoryStock(sku, { display_name: editState.display_name || undefined, current_stock: parseFloat(editState.current_stock) || 0, lead_time_days: leadChanged ? leadTimeOrUnset(editState.lead_time_days) : undefined, unit_cost: editState.unit_cost ? parseFloat(editState.unit_cost) : undefined, moq: moqChanged ? (parseFloat(editState.moq) || DEFAULT_MOQ) : undefined, supplier: editState.supplier || undefined, service_level: parseFloat(editState.service_level) || DEFAULT_SERVICE_LEVEL, sale_price: editState.sale_price ? parseFloat(editState.sale_price) : undefined, category: editState.category || undefined, family: editState.family || undefined, brand: editState.brand || undefined, unit_of_measure: editState.unit_of_measure || undefined, barcode: editState.barcode || undefined, case_pack: sizeIfChanged(editState.case_pack, before?.case_pack), unit_volume_m3: sizeIfChanged(editState.unit_volume_m3, before?.unit_volume_m3), unit_weight_kg: sizeIfChanged(editState.unit_weight_kg, before?.unit_weight_kg) })
  setEditId(null); setEditState(null); await load(sessionId)
  } catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_saving')) }
  finally { savingRef.current = false; setSaving(false) }
@@ -4715,6 +4721,13 @@ export default function InventoryPage() {
  <div style={{ fontSize: 10, color: C.dim, marginTop: 2, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
  {t('inventory.edit_min_per_order')}
  <HelpTip text={t('inventory.help_moq')} width={240} />
+ </div>
+ {/* What the constrained purchase plan fits orders to: whole cases, and
+     each unit's size for containers. Empty = none. */}
+ <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+ <input style={{ ...inputS, width: 90 }} name={`edit-case-pack-${item.sku}`} aria-label={t('inventory.edit_case_pack')} placeholder={t('inventory.edit_case_pack')} title={t('inventory.edit_case_pack')} type="number" min={0} value={editState.case_pack} onChange={e => setEditState(s => s ? { ...s, case_pack: e.target.value } : s)} />
+ <input style={{ ...inputS, width: 90 }} name={`edit-unit-volume-${item.sku}`} aria-label={t('inventory.edit_unit_volume')} placeholder={t('inventory.edit_unit_volume')} title={t('inventory.edit_unit_volume')} type="number" min={0} step="any" value={editState.unit_volume_m3} onChange={e => setEditState(s => s ? { ...s, unit_volume_m3: e.target.value } : s)} />
+ <input style={{ ...inputS, width: 90 }} name={`edit-unit-weight-${item.sku}`} aria-label={t('inventory.edit_unit_weight')} placeholder={t('inventory.edit_unit_weight')} title={t('inventory.edit_unit_weight')} type="number" min={0} step="any" value={editState.unit_weight_kg} onChange={e => setEditState(s => s ? { ...s, unit_weight_kg: e.target.value } : s)} />
  </div>
  </td>
  <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}><AbcXyzBadge value={item.abc_xyz} /></td>
