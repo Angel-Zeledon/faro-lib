@@ -1455,8 +1455,12 @@ look:
   prediction", has declared observation minimums and refuses on weekly data. The
   most honest panel in the app.
 - **The landing's checkable mechanics do hold up**: "by the third reception" = 3
-  exactly, the plan-limits table matches the code, and the semáforo threshold
-  table matches `_calc_signal`.
+  exactly, and the plan-limits table matches the code. *(Corrected 2026-11-10,
+  math audit O2: when this line was written the semáforo table still printed
+  the retired 1.2x boundary. The table was rewritten to the reorder-point rule
+  on 2026-10-01 (`c00f5cd`) and is now checked against `_calc_signal` in es, en
+  and pt by `test_landing_signal_table.py` (`dd67cbe`); the plan-limits figures
+  have since moved to `pricingModel.ts` and were not re-checked here.)*
 
 ## Order of work
 
@@ -4855,7 +4859,7 @@ them. Method: for each number, find the code path, work out the correct formula
 from first principles, and check it against concrete inputs. Every FIXED item
 has a test that failed on the code before this date. Most are in
 `backend/tests/test_math_audit_2026_10_01.py`. The open threshold finding is in
-`test_math_audit_open_thresholds.py`, which **is red on purpose** (see O2).
+`test_math_audit_open_thresholds.py` (O2, fixed — green since `5f7b830`, widened in `dd67cbe`).
 Nothing here is marked [verified] on reading alone. Each item was either run as
 a test or computed with a probe.
 
@@ -4923,7 +4927,7 @@ Notes on the fixes:
 | # | Sev. | Where | Proof | Why it is open |
 |---|---|---|---|---|
 | O1 | HIGH | optimizer horizon | **FIXED 2026-10-01** (owner's decision, commit 3848d13) — see *O1 and O3, fixed* below. | — |
-| O2 | HIGH | semáforo thresholds — **owned by the threshold workstream, code not touched** | (a) `test_math_audit_open_thresholds.py` (red): 0 on hand and a forecast of 0 → `coverage = 0/0` → 9999 sentinel → **SOBRESTOCK on an empty shelf**. `_calc_signal`'s docstring says the sentinel applies to a SKU "with any stock at all"; the caller never checks. (b) The landing (`i18n/landing.ts` signals table, both languages) still promises PEDIR PRONTO below 1.2× lead time and OK from 1.2× to 3×. Since §17c the boundary is the reorder point (L + SS/d), and SOBRESTOCK starts at max(3L, 2·reorder-point days). "You can do it by hand to check it gives the same answer" is no longer true for any SKU with a safety stock. The "landing's checkable mechanics hold up" line in *What was tested and is solid* is stale. | Another agent owns the threshold multipliers and the landing. |
+| O2 | HIGH | semáforo thresholds | **FIXED 2026-11-10** (`dd67cbe`). (a) Empty shelf + forecast 0: both call sites (aggregated `_compute_inventory_status`, `get_inventory_status_by_warehouse`) override the 9999 sentinel to **OK** with a recommendation of 0 when `avg_daily <= 0 and current_stock <= 0` — the guard landed on 2026-10-02 (`5f7b830`) and this row was never updated, so "red" was stale. OK, not SIN_DATOS: the count (0) and the forecast (0) are both known; the row's own explanation already says "nothing to replenish right now" (`inventory_explain_no_demand`). A dead SKU that still holds units stays SOBRESTOCK. `test_math_audit_open_thresholds.py` now pins the aggregated row, the per-warehouse row, the stored `inventory_status_snapshot` row and the counter-case; removing either guard turns three of them red. Every other surface (snapshot, preview of threshold changes, scenarios, alerts) reads these two paths. (b) The landing table had been rewritten to the reorder-point rule on 2026-10-01 (`c00f5cd`); `test_landing_signal_table.py` now recomputes every printed cut-off (es/en/pt) from `DEFAULT_THRESHOLDS` and `_calc_signal` and refuses a 1.2x boundary anywhere in the landing copy. The "do it by hand and get the same answer" claim became "each product shows its coverage and reorder point, so you can check the colour by hand" (the buffer comes from the forecast's measured spread, which nobody recomputes by hand). Not done: the Rust port's `calc_signal` (`backend-rs/src/inventory/calc.rs`) has no caller that computes a status, so it carries no empty-shelf guard. | — |
 | O3 | HIGH | `cash_service` | **FIXED 2026-10-01** (owner's decision, commit 3848d13) — see *O1 and O3, fixed* below. | — |
 | O4 | HIGH | /impacto hero "compras gestionadas"; /pedidos PO `total_value` | Both sum only the costed lines (`roi_service.py:297`, `:54`) and print the result as the total, with no "≥". §2.6 fixed this on the monthly report only. | Needs a completeness field on two responses, like `managed_purchase_value_complete`. |
 | O5 | HIGH | /inventario bulk update + edit form | `current_stock: parseFloat('') \|\| 0`. Changing only the supplier of an uncounted SKU creates its row with stock **0** → PEDIR_YA at full quantity. | The §1.2 class: the DB cannot hold a row without a count (`current_stock NOT NULL DEFAULT 0`). The fix is the pending `current_stock_set_by` decision, or refusing the save with new copy. |
