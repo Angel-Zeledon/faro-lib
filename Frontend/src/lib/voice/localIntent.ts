@@ -13,7 +13,7 @@
  * is either null or a low-confidence alternative, so the LLM can explain why.
  */
 import {
-  MAX_FILL_CHARS, MAX_UTTERANCE_CHARS,
+  LOCAL_CONFIDENCE, MAX_FILL_CHARS, MAX_UTTERANCE_CHARS,
   type LocalResolution, type UiElement, type UiKind, type UiScreen, type VoiceLang, type VoiceStep,
 } from './contract'
 import { confidenceFrom, fold, phraseKey, scoreWords, tokenize, type Tok } from './scorer'
@@ -26,6 +26,9 @@ type VerbKind =
 
 interface Compiled {
   stop: Set<string>
+  hush: Set<string>
+  /** Question openers, longest first. */
+  questionOpeners: string[][]
   yes: Set<string>
   no: Set<string>
   preambles: string[][]
@@ -75,7 +78,8 @@ function compile(v: LangVocab): Compiled {
   const ordinals = new Map<string, number>()
   for (const [k, n] of Object.entries(v.ordinals)) ordinals.set(fold(k), n)
   return {
-    stop: keySet(v.stop), yes: keySet(v.yes), no: keySet(v.no),
+    stop: keySet(v.stop), hush: keySet(v.hush), yes: keySet(v.yes), no: keySet(v.no),
+    questionOpeners: v.questionOpeners.map(words).filter(w => w.length).sort((a, b) => b.length - a.length),
     preambles: v.preambles.map(words).sort((a, b) => b.length - a.length),
     trailers: v.trailers.map(words).sort((a, b) => b.length - a.length),
     back: keySet(v.back),
@@ -101,13 +105,14 @@ function vocab(lang: VoiceLang): Compiled {
   return c
 }
 
-/** Stop and yes/no are matched in every language: someone running the app in
- *  Spanish who says "stop" or "ok" means it. */
-let answerSets: { stop: Set<string>; yes: Set<string>; no: Set<string> } | null = null
+/** Hush, stop and yes/no are matched in every language: someone running the
+ *  app in Spanish who says "stop", "shut up" or "ok" means it. */
+let answerSets: { hush: Set<string>; stop: Set<string>; yes: Set<string>; no: Set<string> } | null = null
 function answers() {
   if (!answerSets) {
     const all = (['es', 'en', 'pt'] as VoiceLang[]).map(vocab)
     answerSets = {
+      hush: new Set(all.flatMap(c => Array.from(c.hush))),
       stop: new Set(all.flatMap(c => Array.from(c.stop))),
       yes: new Set(all.flatMap(c => Array.from(c.yes))),
       no: new Set(all.flatMap(c => Array.from(c.no))),
@@ -316,6 +321,21 @@ function scrollDirection(toks: Tok[], c: Compiled): 'up' | 'down' | 'top' | 'bot
   return d
 }
 
+/**
+ * Is this a request for INFORMATION? A "¿" or "?" the recogniser kept, or a
+ * question opener ("cuánto", "dime", "how many") at the start — of the
+ * utterance as said, of it without its preambles ("oye, ¿cuánto…"), or right
+ * after a navigate verb ("muéstrame cuánto vendí"). Shape only: whether an
+ * action on screen still wins is decided by the caller.
+ */
+function looksLikeQuestion(text: string, raw: Tok[], stripped: Tok[], c: Compiled): boolean {
+  if (/[¿?]/.test(text)) return true
+  const opensWith = (toks: Tok[], at = 0) => c.questionOpeners.some(o => startsWith(toks, o, at))
+  if (opensWith(raw) || opensWith(stripped)) return true
+  const verb = c.verbs.find(v => v.kind === 'navigate' && startsWith(stripped, v.words))
+  return !!verb && opensWith(stripped, verb.words.length)
+}
+
 // ── Intent handlers ─────────────────────────────────────────────────────────
 
 interface Ctx {
@@ -522,6 +542,9 @@ export function resolveLocally(
 
   const ans = answers()
   const checkAnswer = (k: string): LocalResolution | null => {
+    // Hush before stop: the two never share a phrase, but if a language ever
+    // did, stopping the speech is the harmless reading.
+    if (ans.hush.has(k)) return { steps: [], confidence: 1, hush: true }
     if (ans.stop.has(k)) return { steps: [], confidence: 1, stop: true }
     if (ans.yes.has(k)) return { steps: [], confidence: 1, answer: 'yes' }
     if (ans.no.has(k)) return { steps: [], confidence: 1, answer: 'no' }
@@ -530,6 +553,7 @@ export function resolveLocally(
   const direct = checkAnswer(keyOf(toks))
   if (direct) return direct
 
+  const raw = toks
   toks = stripEdges(toks, c)
   if (!toks.length) return null
   const key = keyOf(toks)
@@ -547,15 +571,27 @@ export function resolveLocally(
   const asSteps = (r: ReturnType<typeof pick>): LocalResolution | null =>
     r && { steps: [r.step], confidence: r.confidence }
 
-  switch (verb?.kind) {
-    case 'navigate': return asSteps(resolveNavigate(toTarget(rest, c), x))
-    case 'click': return asSteps(resolveClick(toTarget(rest, c), x))
-    case 'scrollTo': return asSteps(resolveScrollTo(toTarget(rest, c), x))
-    case 'fill': return resolveFill(rest, x, false)
-    case 'search': return resolveFill(rest, x, true)
-    case 'fillReverse': return resolveFieldValue(rest, c.with, false, x)
-    case 'setReverse': return resolveFieldValue(rest, c.to, false, x)
-    case 'select': return resolveSelect(rest, x)
-    default: return asSteps(resolveBare(toTarget(rest, c), x))
+  const action = ((): LocalResolution | null => {
+    switch (verb?.kind) {
+      case 'navigate': return asSteps(resolveNavigate(toTarget(rest, c), x))
+      case 'click': return asSteps(resolveClick(toTarget(rest, c), x))
+      case 'scrollTo': return asSteps(resolveScrollTo(toTarget(rest, c), x))
+      case 'fill': return resolveFill(rest, x, false)
+      case 'search': return resolveFill(rest, x, true)
+      case 'fillReverse': return resolveFieldValue(rest, c.with, false, x)
+      case 'setReverse': return resolveFieldValue(rest, c.to, false, x)
+      case 'select': return resolveSelect(rest, x)
+      default: return asSteps(resolveBare(toTarget(rest, c), x))
+    }
+  })()
+
+  // A question keeps its shape unless an ACTION VERB led it to a confident
+  // match ("¿me llevas a pedidos?", "can you open orders?"). A verb-less match
+  // does not count: "¿cuántos pedidos tengo?" names the Pedidos screen, but
+  // it asks a number, not to go there.
+  if (looksLikeQuestion(text, raw, toks, c)) {
+    if (verb && action && action.steps.length && action.confidence >= LOCAL_CONFIDENCE) return action
+    return { steps: [], confidence: 1, question: true }
   }
+  return action
 }

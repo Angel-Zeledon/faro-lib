@@ -2,7 +2,8 @@
 /**
  * Voice mode's floating panel: listening indicator, live transcript, what it
  * understood / is doing, the pending "Voy a: …" with Confirmar / Cancelar,
- * and the last reply.
+ * and the last reply — or the last ANSWER to a question, with where it came
+ * from. The speaker button mutes spoken answers (actions are never spoken).
  *
  * `data-voice-ui` on the root: the scanner skips it, so voice can never press
  * its own Confirmar. Bottom-centre on desktop, under the header on a phone
@@ -10,7 +11,7 @@
  * a modal dialog is open, so it never sits over a ConfirmDialog's buttons.
  */
 import { useEffect, useState } from 'react'
-import { Mic, MicOff, Volume2, VolumeX, X, AlertTriangle } from 'lucide-react'
+import { Mic, MicOff, Volume2, VolumeX, X, AlertTriangle, Square } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useVoice } from './VoiceProvider'
 
@@ -45,6 +46,7 @@ export default function VoiceOverlay() {
   const phaseLabel = v.phase === 'thinking' ? t('voice.thinking')
     : v.phase === 'acting' ? t('voice.acting')
     : v.phase === 'confirming' ? t('voice.confirming')
+    : v.phase === 'speaking' ? t('voice.speaking')
     : v.phase === 'paused' ? t('voice.paused')
     : t('voice.listening')
 
@@ -76,16 +78,27 @@ export default function VoiceOverlay() {
         </span>
         <span className="voice-phase" aria-live="polite">{phaseLabel}</span>
         <span style={{ flex: 1 }} />
+        {v.speaking && (
+          <button
+            type="button"
+            className="voice-icon-btn"
+            onClick={v.stopSpeech}
+            aria-label={t('voice.stop_speaking')}
+            title={t('voice.stop_speaking')}
+          >
+            <Square size={13} aria-hidden="true" />
+          </button>
+        )}
         {v.canSpeak && (
           <button
             type="button"
             className="voice-icon-btn"
-            onClick={() => v.setSpeakReplies(!v.speakReplies)}
-            aria-pressed={v.speakReplies}
-            aria-label={v.speakReplies ? t('voice.speak_off') : t('voice.speak_on')}
-            title={v.speakReplies ? t('voice.speak_off') : t('voice.speak_on')}
+            onClick={() => v.setAnswersMuted(!v.answersMuted)}
+            aria-pressed={!v.answersMuted}
+            aria-label={v.answersMuted ? t('voice.answers_unmute') : t('voice.answers_mute')}
+            title={v.answersMuted ? t('voice.answers_unmute') : t('voice.answers_mute')}
           >
-            {v.speakReplies ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
+            {v.answersMuted ? <VolumeX size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
           </button>
         )}
         <button
@@ -122,6 +135,15 @@ export default function VoiceOverlay() {
         </div>
       ) : v.status ? (
         <p className="voice-text" aria-live="polite">{v.status}</p>
+      ) : v.reply?.source ? (
+        <div className="voice-answer" aria-live="polite">
+          <p className="voice-text">{v.reply.text}</p>
+          <p className="voice-source">
+            {v.reply.source === 'rules' ? t('voice.source_rules')
+              : v.reply.grounded ? t('voice.source_verified')
+              : t('voice.source_unverified')}
+          </p>
+        </div>
       ) : v.reply ? (
         <p className={`voice-text voice-reply-${v.reply.tone}`} role={v.reply.tone === 'info' ? undefined : 'alert'}>
           {v.reply.tone !== 'info' && <AlertTriangle size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 5 }} />}

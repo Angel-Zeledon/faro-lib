@@ -10,6 +10,17 @@
  *     → POST /api/voice/resolve  — never the DOM, at most MAX_LLM_ELEMENTS
  *   → executor.runSteps()        — scroll, ring, act; the safety gate lives there
  *
+ * A QUESTION ("¿qué tengo que pedir hoy?") takes another road: the local
+ * resolver flags it (or /voice/resolve answers intent 'question') and it goes
+ * to POST /api/voice/ask, with the last few Q&A turns kept in memory.
+ *
+ * What is said out loud (owner, 2026-11-10): ACTIONS run silently — the panel
+ * shows what was done, confirmations ("Voy a: …") and errors included; only
+ * ANSWERS to questions are spoken, unless the user muted answers in the panel.
+ * Speech stops on a new command, Esc, "cállate", turning voice off, and
+ * navigation; while it speaks the recogniser's results are ignored (it would
+ * hear the app itself), except a hush or a stop.
+ *
  * The rules this file keeps (lib/voice/contract.ts, docs/assistant-actions.md):
  *   · nothing that changes data runs until the user says yes (or clicks
  *     Confirmar); anything else they say discards it; it expires on its own;
@@ -25,25 +36,35 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTenantFacts } from '@/hooks/useTenantFacts'
 import { getToken, getUser } from '@/lib/auth'
-import { isApiError, resolveVoice } from '@/lib/api'
+import { askVoice, isApiError, resolveVoice } from '@/lib/api'
 import { SCREENS, canSee } from '@/components/layout/navItems'
 import {
-  LOCAL_CONFIDENCE, MAX_FILL_CHARS, MAX_LLM_ELEMENTS, MAX_LLM_SCREENS, MAX_STEPS,
-  MAX_UTTERANCE_CHARS,
-  type UiElement, type UiScreen, type VoiceLang, type VoiceResolveRequest, type VoiceStep,
+  LOCAL_CONFIDENCE, MAX_FILL_CHARS, MAX_HISTORY_TURNS, MAX_LLM_ELEMENTS, MAX_LLM_SCREENS, MAX_SPOKEN_ANSWER_CHARS,
+  MAX_STEPS, MAX_UTTERANCE_CHARS,
+  type UiElement, type UiScreen, type VoiceAskRequest, type VoiceAskResponse, type VoiceLang,
+  type VoiceResolveRequest, type VoiceStep,
 } from '@/lib/voice/contract'
 import { scanUi, isDangerConfirm } from '@/lib/voice/uiMap'
 import { resolveLocally } from '@/lib/voice/localIntent'
 import { rankForLlm } from '@/lib/voice/rank'
 import { runSteps, type ScanSnapshot } from './executor'
 import {
-  SPEECH_LOCALE, createRecognition, speak, speechSupported, stopSpeaking, synthesisSupported,
+  SPEECH_LOCALE, createRecognition, primeVoices, speak, speechSupported, stopSpeaking, synthesisSupported,
   type Recognition,
 } from './speech'
 import VoiceOverlay from './VoiceOverlay'
 
-export type VoicePhase = 'off' | 'listening' | 'thinking' | 'acting' | 'confirming' | 'paused'
+export type VoicePhase = 'off' | 'listening' | 'thinking' | 'acting' | 'confirming' | 'speaking' | 'paused'
 export type VoiceTone = 'info' | 'warn' | 'error'
+
+/** What the panel shows last. `source` is set only for an ANSWER to a
+ *  question, and says where it came from (the panel labels it). */
+export interface VoiceReply {
+  text: string
+  tone: VoiceTone
+  source?: VoiceAskResponse['source']
+  grounded?: boolean
+}
 
 export interface VoiceContextValue {
   /** The browser can recognise speech (Chrome / Edge / Safari). */
@@ -56,26 +77,32 @@ export interface VoiceContextValue {
   heard: string
   /** What it understood / is doing. */
   status: string | null
-  /** The last reply or outcome, and how loud to make it. */
-  reply: { text: string; tone: VoiceTone } | null
+  /** The last reply, outcome or answer. */
+  reply: VoiceReply | null
   /** "Voy a: …" waiting for a yes. */
   pending: string | null
   /** Shown even with voice mode off: unsupported browser, mic refused, … */
   notice: string | null
-  speakReplies: boolean
+  /** Answers are spoken unless the user muted them (persisted per browser). */
+  answersMuted: boolean
+  /** An answer is being said right now. */
+  speaking: boolean
+  /** The browser can speak at all. */
   canSpeak: boolean
   toggle: () => void
   setOn: (on: boolean) => void
   confirmPending: (ok: boolean) => void
-  setSpeakReplies: (on: boolean) => void
+  setAnswersMuted: (muted: boolean) => void
+  /** Stop saying the current answer; voice mode stays on. */
+  stopSpeech: () => void
   dismissNotice: () => void
 }
 
 const noop = () => {}
 const VoiceContext = createContext<VoiceContextValue>({
   supported: false, on: false, phase: 'off', interim: '', heard: '', status: null, reply: null,
-  pending: null, notice: null, speakReplies: false, canSpeak: false,
-  toggle: noop, setOn: noop, confirmPending: noop, setSpeakReplies: noop, dismissNotice: noop,
+  pending: null, notice: null, answersMuted: false, speaking: false, canSpeak: false,
+  toggle: noop, setOn: noop, confirmPending: noop, setAnswersMuted: noop, stopSpeech: noop, dismissNotice: noop,
 })
 
 export const useVoice = () => useContext(VoiceContext)
@@ -92,14 +119,19 @@ const DUPLICATE_WINDOW_MS = 1500
  *  heard, means recognition is failing in a loop: stop instead of spinning. */
 const MAX_RESTARTS = 8
 const RESTART_WINDOW_MS = 15_000
-const SPEAK_PREF_KEY = 'stockai_voice_speak'
+/** Per-browser preference: '1' when the user muted spoken answers. */
+const ANSWERS_MUTED_KEY = 'stockai_voice_answers_muted'
+/** Each history text is capped to this (VoiceAskRequest.history). */
+const HISTORY_TEXT_CHARS = 400
+/** The longest answer the panel shows; the spoken part is shorter still. */
+const MAX_SHOWN_ANSWER_CHARS = 2000
 const TOKEN_KEY = 'fp_access_token'
 
 // ── LLM answers, cached for the page's life ──────────────────────────────────
 // Keyed by route + normalised utterance + a signature of the element names
 // sent. The same command on the same screen never costs tokens twice.
 
-const llmCache = new Map<string, { steps: VoiceStep[]; reply: string | null; understood: boolean }>()
+const llmCache = new Map<string, { steps: VoiceStep[]; reply: string | null; understood: boolean; question?: true }>()
 const LLM_CACHE_MAX = 200
 
 const normUtterance = (s: string) =>
@@ -154,9 +186,20 @@ function validSteps(steps: unknown, refs: Set<string>, paths: Set<string>): Voic
   return out
 }
 
-function readSpeakPref(): boolean {
-  try { return localStorage.getItem(SPEAK_PREF_KEY) === '1' } catch { return false }
+function readAnswersMuted(): boolean {
+  try { return localStorage.getItem(ANSWERS_MUTED_KEY) === '1' } catch { return false }
 }
+
+/** The part of an answer that is read aloud: at most MAX_SPOKEN_ANSWER_CHARS,
+ *  cut at the end of a sentence when there is one. The panel shows it all. */
+function spokenPart(text: string): string {
+  if (text.length <= MAX_SPOKEN_ANSWER_CHARS) return text
+  const head = text.slice(0, MAX_SPOKEN_ANSWER_CHARS)
+  const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '))
+  return end > MAX_SPOKEN_ANSWER_CHARS / 3 ? head.slice(0, end + 1) : head
+}
+
+const capText = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
 
 // ── Provider ─────────────────────────────────────────────────────────────────
 
@@ -173,16 +216,17 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const [interim, setInterim] = useState('')
   const [heard, setHeard] = useState('')
   const [status, setStatus] = useState<string | null>(null)
-  const [reply, setReply] = useState<{ text: string; tone: VoiceTone } | null>(null)
+  const [reply, setReply] = useState<VoiceReply | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [speakReplies, setSpeakRepliesState] = useState(false)
+  const [answersMuted, setAnswersMutedState] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
 
   // Mirrors for the recognition callbacks, which outlive any one render.
   const onRef = useRef(false)
   const langRef = useRef<VoiceLang>(lang)
   const tRef = useRef(t)
-  const speakRef = useRef(false)
+  const mutedRef = useRef(false)
   const recRef = useRef<Recognition | null>(null)
   const hiddenRef = useRef(false)
   const hiddenTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -193,6 +237,14 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const queuedRef = useRef<string | null>(null)
   const lastFinal = useRef<{ text: string; at: number }>({ text: '', at: 0 })
   const speakingRef = useRef(false)
+  /** Bumped by everything that must silence an answer (new command, Esc,
+   *  hush, voice off, navigation): an answer is spoken only when the counter
+   *  has not moved since its question was asked. */
+  const speechGen = useRef(0)
+  /** Which speech the 400 ms "still hearing myself" tail belongs to. */
+  const speechTail = useRef(0)
+  /** The last MAX_HISTORY_TURNS questions and answers — memory only. */
+  const historyRef = useRef<{ q: string; a: string }[]>([])
   const pendingRef = useRef<{ resolve: (ok: boolean) => void; timer: ReturnType<typeof setTimeout> } | null>(null)
   const screensRef = useRef<UiScreen[]>([])
 
@@ -202,9 +254,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setSupported(speechSupported())
     setCanSpeak(synthesisSupported())
-    setSpeakRepliesState(readSpeakPref())
+    const muted = readAnswersMuted()
+    mutedRef.current = muted
+    setAnswersMutedState(muted)
+    // Chrome loads its voice list asynchronously: start now, so the first
+    // answer already has the good voice.
+    primeVoices()
   }, [])
-  useEffect(() => { speakRef.current = speakReplies }, [speakReplies])
 
   // The screens this user can see, by name in their language (sent to the LLM
   // and used by the local resolver). Role + tenant facts, as the nav draws them.
@@ -216,20 +272,33 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
 
   // ── Saying things ──────────────────────────────────────────────────────────
 
-  const say = useCallback(async (text: string | null) => {
-    if (!text || !speakRef.current) return
+  /** Stop saying whatever is being said, and keep an answer still on its way
+   *  from being said. Voice mode stays on. */
+  const hush = useCallback(() => {
+    speechGen.current += 1
+    stopSpeaking()
+  }, [])
+
+  /** Read an ANSWER aloud — the only thing voice mode ever says. Skipped when
+   *  answers are muted, or when anything silenced speech since `gen`. */
+  const speakAnswer = useCallback(async (text: string, gen: number) => {
+    if (!text || mutedRef.current || gen !== speechGen.current || !onRef.current) return
+    const mine = ++speechTail.current
     speakingRef.current = true
-    try { await speak(text, langRef.current) }
+    setSpeaking(true)
+    setPhase('speaking')
+    try { await speak(spokenPart(text), langRef.current) }
     finally {
+      setSpeaking(false)
       // A short tail: the recogniser delivers the end of our own voice late.
-      setTimeout(() => { speakingRef.current = false }, 400)
+      setTimeout(() => { if (speechTail.current === mine) speakingRef.current = false }, 400)
     }
   }, [])
 
-  const showReply = useCallback((text: string, tone: VoiceTone = 'info', spoken = true) => {
+  /** Actions, confirmations and errors: shown in the panel, never spoken. */
+  const showReply = useCallback((text: string, tone: VoiceTone = 'info') => {
     setReply({ text, tone })
-    if (spoken) void say(text)
-  }, [say])
+  }, [])
 
   // ── Pending confirmation ───────────────────────────────────────────────────
 
@@ -254,12 +323,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     pendingRef.current = { resolve, timer }
     setPending(description)
     setPhase('confirming')
-    void say(tRef.current('voice.confirm_spoken', { action: description }))
-  }), [say, settlePending, showReply])
+  }), [settlePending, showReply])
 
-  // The user moved to another screen by hand: whatever was proposed was about
-  // the one they left.
-  useEffect(() => { settlePending(false) }, [pathname, settlePending])
+  // The user moved to another screen: whatever was proposed was about the one
+  // they left, and an answer still being read belongs to it too.
+  useEffect(() => { settlePending(false); hush() }, [pathname, settlePending, hush])
 
   // ── Recognition lifecycle ──────────────────────────────────────────────────
 
@@ -280,12 +348,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     queuedRef.current = null
     settlePending(false)
     stopRecognition()
-    stopSpeaking()
+    hush()
+    historyRef.current = []
     if (why) setNotice(why)
-  }, [settlePending, stopRecognition])
+  }, [settlePending, stopRecognition, hush])
 
   // Declared before startRecognition uses it; assigned below.
-  const handleFinalRef = useRef<(text: string) => void>(noop)
+  const handleFinalRef = useRef<(text: string, duringSpeech: boolean) => void>(noop)
 
   const startRecognition = useCallback(() => {
     if (!onRef.current || hiddenRef.current || recRef.current) return
@@ -297,7 +366,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     rec.maxAlternatives = 1
 
     rec.onresult = (e) => {
-      if (speakingRef.current) return
+      // While an answer is read aloud the recogniser mostly hears the app
+      // itself: those results are ignored, except a hush or a stop.
+      const duringSpeech = speakingRef.current
       let partial = ''
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i]
@@ -305,13 +376,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         if (res.isFinal) {
           networkErrors.current = 0
           restarts.current = []
-          setInterim('')
-          handleFinalRef.current(text)
+          if (!duringSpeech) setInterim('')
+          handleFinalRef.current(text, duringSpeech)
         } else {
           partial += text
         }
       }
-      if (partial) setInterim(partial.trim())
+      if (partial && !duringSpeech) setInterim(partial.trim())
     }
 
     rec.onerror = (e) => {
@@ -327,7 +398,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         case 'network':
           networkErrors.current += 1
           if (networkErrors.current >= 2) turnOff(tt('voice.error_network'))
-          else showReply(tt('voice.error_network'), 'warn', false)
+          else showReply(tt('voice.error_network'), 'warn')
           break
         // 'no-speech' (silence) and 'aborted' (we stopped it) are routine:
         // onend restarts it while voice mode is on.
@@ -440,13 +511,70 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       if (e.code === 'Space' && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey) {
         e.preventDefault()
         toggle()
-      } else if (e.key === 'Escape' && pendingRef.current) {
-        settlePending(false)
+      } else if (e.key === 'Escape') {
+        if (pendingRef.current) settlePending(false)
+        if (speakingRef.current) hush()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggle, settlePending])
+  }, [toggle, settlePending, hush])
+
+  // ── One question ───────────────────────────────────────────────────────────
+
+  const ask = useCallback(async (question: string) => {
+    const tt = tRef.current
+    const gen = speechGen.current
+    setPhase('thinking')
+    setStatus(tt('voice.thinking'))
+    const history = historyRef.current.flatMap(h => [
+      { role: 'user' as const, content: h.q },
+      { role: 'assistant' as const, content: h.a },
+    ])
+    const body: VoiceAskRequest = {
+      question: question.slice(0, MAX_UTTERANCE_CHARS),
+      lang: langRef.current,
+      path: window.location.pathname,
+      ...(history.length ? { history } : {}),
+    }
+    let res: VoiceAskResponse
+    try {
+      try {
+        res = await askVoice(body)
+      } catch (e) {
+        // The contract caps history at MAX_HISTORY_TURNS turns; should the
+        // server count messages instead of Q&A pairs, it answers 422 — ask
+        // again with the newest messages rather than not answering.
+        if (isApiError(e) && e.status === 422 && history.length > MAX_HISTORY_TURNS) {
+          res = await askVoice({ ...body, history: history.slice(-MAX_HISTORY_TURNS) })
+        } else throw e
+      }
+    } catch (e) {
+      if (abortRef.current || !onRef.current) return
+      setStatus(null)
+      if (isApiError(e) && (e.status === 429 || e.code === 'rate_limited')) showReply(tt('voice.rate_limited'), 'warn')
+      else showReply(tt('voice.ask_failed'), 'error')
+      return
+    }
+    if (abortRef.current || !onRef.current) return
+    setStatus(null)
+    const answer = typeof res?.answer === 'string' ? res.answer.trim() : ''
+    if (!answer) { showReply(tt('voice.ask_empty'), 'warn'); return }
+    const shown = capText(answer, MAX_SHOWN_ANSWER_CHARS)
+    setReply({
+      text: shown, tone: 'info',
+      source: res.source === 'rules' ? 'rules' : 'model',
+      grounded: res.grounded === true,
+    })
+    historyRef.current = [
+      ...historyRef.current,
+      { q: capText(question, HISTORY_TEXT_CHARS), a: capText(answer, HISTORY_TEXT_CHARS) },
+    ].slice(-MAX_HISTORY_TURNS)
+    // The user already said something else while this was on its way: show
+    // the answer, do not talk over what they asked next.
+    if (queuedRef.current) return
+    await speakAnswer(shown, gen)
+  }, [showReply, speakAnswer])
 
   // ── One command ────────────────────────────────────────────────────────────
 
@@ -456,6 +584,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     const allScreens = screensRef.current
     const snap: ScanSnapshot = scanUi()
     const local = resolveLocally(utterance, vlang, snap.elements, allScreens)
+
+    if (local?.hush) { hush(); return }
+    // A request for information: answered out loud, no /voice/resolve call.
+    if (local?.question) { await ask(utterance); return }
 
     if (local?.answer) {
       // A yes/no answers the app's own ConfirmDialog when one is open — the
@@ -512,9 +644,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         try {
           const res = await resolveVoice(req)
           const ok = validSteps(res?.steps, new Set(elements.map(e => e.r)), new Set(req.screens.map(s => s.p)))
-          answer = ok
-            ? { steps: ok, reply: typeof res.reply === 'string' ? res.reply.slice(0, 300) : null, understood: !!res.understood }
-            : { steps: [], reply: null, understood: false }
+          answer = res?.intent === 'question'
+            ? { steps: [], reply: null, understood: true, question: true }
+            : ok
+              ? { steps: ok, reply: typeof res.reply === 'string' ? res.reply.slice(0, 300) : null, understood: !!res.understood }
+              : { steps: [], reply: null, understood: false }
           if (llmCache.size >= LLM_CACHE_MAX) llmCache.delete(llmCache.keys().next().value as string)
           llmCache.set(key, answer)
         } catch (e) {
@@ -527,6 +661,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         }
       }
       if (abortRef.current || !onRef.current) return
+      if (answer.question) { setStatus(null); await ask(utterance); return }
       if (!answer.understood || answer.steps.length === 0) {
         setStatus(null)
         showReply(answer.reply || tt('voice.not_understood'), 'warn')
@@ -558,9 +693,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       case 'blocked':   showReply(outcome.message, 'warn'); break
       case 'failed':    showReply(outcome.message, 'error'); break
     }
-  }, [askConfirm, router, showReply])
+  }, [ask, askConfirm, hush, router, showReply])
 
   const runCommand = useCallback(async (utterance: string) => {
+    // A new command silences whatever was still being said.
+    hush()
     busyRef.current = true
     abortRef.current = false
     try {
@@ -574,11 +711,17 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       queuedRef.current = null
       if (next && onRef.current) void runCommand(next)
     }
-  }, [execute, showReply])
+  }, [execute, hush, showReply])
 
-  handleFinalRef.current = (raw: string) => {
+  handleFinalRef.current = (raw: string, duringSpeech: boolean) => {
     const text = raw.trim()
     if (!text || !onRef.current) return
+    if (duringSpeech) {
+      const heardWhileSpeaking = resolveLocally(text, langRef.current, [], [])
+      if (heardWhileSpeaking?.hush) hush()
+      else if (heardWhileSpeaking?.stop) turnOff(tRef.current('voice.turned_off'))
+      return
+    }
     const n = normUtterance(text)
     const now = Date.now()
     if (n === lastFinal.current.text && now - lastFinal.current.at < DUPLICATE_WINDOW_MS) return
@@ -589,6 +732,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     // it is that command's turn (the screen may change before then).
     const quick = resolveLocally(text, langRef.current, [], screensRef.current)
     if (quick?.stop) { turnOff(tRef.current('voice.turned_off')); return }
+    // "Cállate": stop talking, nothing else — a pending "Voy a: …" stays.
+    if (quick?.hush) { hush(); return }
 
     if (pendingRef.current) {
       if (quick?.answer === 'yes') { settlePending(true); return }
@@ -606,19 +751,20 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     void runCommand(text)
   }
 
-  const setSpeakReplies = useCallback((next: boolean) => {
-    setSpeakRepliesState(next)
-    if (!next) stopSpeaking()
-    try { localStorage.setItem(SPEAK_PREF_KEY, next ? '1' : '0') } catch { /* per-viewer nicety only */ }
-  }, [])
+  const setAnswersMuted = useCallback((muted: boolean) => {
+    mutedRef.current = muted
+    setAnswersMutedState(muted)
+    if (muted) hush()
+    try { localStorage.setItem(ANSWERS_MUTED_KEY, muted ? '1' : '0') } catch { /* per-viewer nicety only */ }
+  }, [hush])
 
   const dismissNotice = useCallback(() => setNotice(null), [])
 
   const value = useMemo<VoiceContextValue>(() => ({
-    supported, on, phase, interim, heard, status, reply, pending, notice, speakReplies, canSpeak,
-    toggle, setOn, confirmPending: settlePending, setSpeakReplies, dismissNotice,
-  }), [supported, on, phase, interim, heard, status, reply, pending, notice, speakReplies, canSpeak,
-    toggle, setOn, settlePending, setSpeakReplies, dismissNotice])
+    supported, on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
+    toggle, setOn, confirmPending: settlePending, setAnswersMuted, stopSpeech: hush, dismissNotice,
+  }), [supported, on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
+    toggle, setOn, settlePending, setAnswersMuted, hush, dismissNotice])
 
   return (
     <VoiceContext.Provider value={value}>

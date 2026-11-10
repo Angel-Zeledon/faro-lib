@@ -15,6 +15,15 @@ import type { UiKind, VoiceLang } from './contract'
 export interface LangVocab {
   /** Whole utterance: leave voice mode. */
   stop: string[]
+  /** Whole utterance: stop SPEAKING only; voice mode stays on. Never shares a
+   *  phrase with `stop` (a test checks it): "silencio" must not switch the
+   *  microphone off. */
+  hush: string[]
+  /** Openers that make an utterance a request for INFORMATION ("¿cuánto…",
+   *  "dime…", "how many…"). Matched at the start of the utterance, before or
+   *  after the preambles are dropped, or right after a `navigate` verb
+   *  ("muéstrame cuánto…"). A leading "¿" or a "?" counts too. */
+  questionOpeners: string[]
   /** Whole utterance: answers to "Voy a: … ¿lo hago?". */
   yes: string[]
   no: string[]
@@ -71,9 +80,23 @@ export interface LangVocab {
 
 const ES: LangVocab = {
   stop: [
-    'para', 'detente', 'alto', 'basta', 'para ya', 'apaga la voz', 'apagar la voz', 'desactiva la voz',
+    'para', 'detente', 'alto', 'para ya', 'apaga la voz', 'apagar la voz', 'desactiva la voz',
     'desactivar la voz', 'sal del modo voz', 'salir del modo voz', 'termina el modo voz', 'deja de escuchar',
-    'para de escuchar', 'apaga el micrófono', 'cierra la voz', 'silencio',
+    'para de escuchar', 'apaga el micrófono', 'cierra la voz',
+  ],
+  hush: [
+    'cállate', 'cállese', 'calla', 'cállate ya', 'ya cállate', 'silencio', 'silencio por favor', 'basta',
+    'basta ya', 'ya basta', 'ya', 'ya está', 'ya está bien', 'suficiente', 'deja de hablar', 'para de hablar',
+    'no hables', 'no hables más', 'shh', 'shhh', 'chitón',
+  ],
+  questionOpeners: [
+    'qué', 'cuánto', 'cuánta', 'cuántos', 'cuántas', 'cuál', 'cuáles', 'cuándo', 'dónde', 'adónde',
+    'por qué', 'cómo', 'quién', 'quiénes', 'hay', 'tengo', 'tenemos', 'me queda', 'nos queda', 'queda',
+    'quedan', 'debo', 'debería', 'deberíamos', 'conviene', 'vamos a quedarnos', 'se va a', 'se me va a',
+    'dime', 'dime qué', 'cuéntame', 'explícame', 'explica', 'me explicas', 'me cuentas', 'me dices',
+    'me puedes decir', 'puedes decirme', 'podrías decirme', 'me podrías decir', 'quiero saber',
+    'quisiera saber', 'necesito saber', 'me gustaría saber', 'sabes', 'infórmame', 'resúmeme',
+    'dame un resumen',
   ],
   yes: [
     'sí', 'si', 'sí por favor', 'sí claro', 'claro', 'claro que sí', 'dale', 'sí dale', 'confirma', 'confirmo',
@@ -100,6 +123,9 @@ const ES: LangVocab = {
     'abrir', 'ábreme', 'muéstrame', 'muestra', 'mostrar', 'enséñame', 'navega a', 'navegar a', 'pasa a',
     'cambia a', 'entra a', 'entra en', 'entrar a', 'regresa a', 'vuelve a', 'quiero ver', 'ver', 've',
     'abre la pantalla de', 've a la pantalla de',
+    // Navigation asked as a question stays an action: "¿me llevas a Pedidos?"
+    'me llevas a', 'me llevas al', 'llévame', 'llevar a', 'llevar al', 'llevarme a', 'llevarme al',
+    'me abres', 'abres', 'me muestras', 'me enseñas',
   ],
   click: [
     'haz clic en', 'haz click en', 'haz clic', 'haz click', 'hacer clic en', 'da clic en', 'da click en',
@@ -168,7 +194,16 @@ const ES: LangVocab = {
 const EN: LangVocab = {
   stop: [
     'stop', 'stop listening', 'turn off voice', 'turn voice off', 'voice off', 'exit voice mode',
-    'stop voice mode', 'quit voice', 'be quiet', 'silence',
+    'stop voice mode', 'quit voice',
+  ],
+  hush: [
+    'shut up', 'be quiet', 'quiet', 'quiet please', 'silence', 'stop talking', 'stop speaking', 'enough',
+    "that's enough", 'hush', 'shh', 'shhh', 'shush', 'okay stop talking',
+  ],
+  questionOpeners: [
+    'what', 'how', 'which', 'when', 'where', 'why', 'who', 'whose', 'is', 'are', 'do', 'does', 'did',
+    'have i', 'have we', 'has', 'should', 'will', 'can i', 'can we', 'tell me', 'explain', 'i want to know',
+    'i would like to know', "i'd like to know", 'do you know', 'give me a summary',
   ],
   yes: [
     'yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'confirm', 'confirmed', 'do it', 'go ahead', 'yes please',
@@ -181,7 +216,7 @@ const EN: LangVocab = {
   ],
   preambles: [
     'please', 'hey', 'can you', 'could you', 'would you', 'i want to', 'i would like to', "i'd like to",
-    'now', 'then', 'and', "let's", 'lets', 'ok', 'okay',
+    'now', 'then', 'and', "let's", 'lets', 'ok', 'okay', 'will you',
   ],
   trailers: ['please', 'thanks', 'thank you'],
   back: [
@@ -191,6 +226,7 @@ const EN: LangVocab = {
   navigate: [
     'go to', 'go to the', 'open', 'open the', 'show', 'show me', 'take me to', 'navigate to', 'switch to',
     'bring up', 'return to', 'go back to', 'view', 'see', 'open the screen', 'go to the screen',
+    'take me', 'bring me to',
   ],
   click: ['click on', 'click', 'press', 'tap', 'tap on', 'hit', 'push', 'click the', 'press the'],
   scrollTo: [
@@ -242,7 +278,19 @@ const EN: LangVocab = {
 const PT: LangVocab = {
   stop: [
     'pare', 'parar', 'para', 'para de ouvir', 'desliga a voz', 'desligar a voz', 'desative a voz',
-    'sair do modo voz', 'saia do modo voz', 'chega', 'silêncio',
+    'sair do modo voz', 'saia do modo voz',
+  ],
+  hush: [
+    'cala a boca', 'cala boca', 'cale se', 'cale a boca', 'cala', 'silêncio', 'chega', 'já chega',
+    'chega de falar', 'para de falar', 'pare de falar', 'fica quieto', 'fique quieto', 'quieto', 'basta',
+    'shh', 'shhh',
+  ],
+  questionOpeners: [
+    'o que', 'que', 'quê', 'quanto', 'quanta', 'quantos', 'quantas', 'qual', 'quais', 'quando', 'onde',
+    'aonde', 'por que', 'porque', 'como', 'quem', 'tem', 'tenho', 'temos', 'há', 'existe', 'existem',
+    'devo', 'deveria', 'vou ficar', 'me diga', 'me diz', 'diga', 'diz', 'me conta', 'conte', 'me conte',
+    'explique', 'explica', 'me explica', 'me explique', 'quero saber', 'eu quero saber', 'gostaria de saber',
+    'preciso saber', 'você sabe', 'sabe', 'me dá um resumo',
   ],
   yes: [
     'sim', 'sim por favor', 'claro', 'pode', 'pode sim', 'confirma', 'confirmo', 'confirmar', 'faça', 'faz',
@@ -266,6 +314,8 @@ const PT: LangVocab = {
     'vá para', 'vai para', 'vá pra', 'vai pra', 'ir para', 'ir pra', 'abra', 'abre', 'abrir', 'mostre',
     'mostra', 'me mostra', 'me mostre', 'navegue para', 'leve me para', 'me leve para', 'volte para',
     'volta para', 'entre em', 'entrar em', 'ver', 'abra a tela de', 'vá para a tela de',
+    // Navigation asked as a question stays an action: "me leva para Pedidos?"
+    'me leva para', 'me leva pra', 'me levar para', 'me levar pra', 'me leve pra', 'levar para',
   ],
   click: [
     'clique em', 'clique no', 'clique na', 'clica em', 'clica no', 'clica na', 'clicar em', 'clique',

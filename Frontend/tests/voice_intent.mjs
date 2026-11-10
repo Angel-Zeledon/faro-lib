@@ -37,6 +37,10 @@ const lib = pathToFileURL(resolve(here, '../src/lib/voice')).href
 const { resolveLocally } = await import(`${lib}/localIntent.ts`)
 const { rankForLlm } = await import(`${lib}/rank.ts`)
 const { LOCAL_CONFIDENCE } = await import(`${lib}/contract.ts`)
+const { VOCABULARY } = await import(`${lib}/vocabulary.ts`)
+const { phraseKey } = await import(`${lib}/scorer.ts`)
+const speech = pathToFileURL(resolve(here, '../src/components/voice/speech.ts')).href
+const { pickVoice, splitForSpeech } = await import(speech)
 
 // ── Fixture: a /compras-like screen ─────────────────────────────────────────
 const E = [
@@ -120,6 +124,8 @@ const FIX = {
 // expect:
 //   { step }          → confident (>= LOCAL_CONFIDENCE) and exactly this one step
 //   { stop: true }    / { answer: 'yes'|'no' }
+//   { hush: true }    → stop SPEAKING only (never also `stop`)
+//   { question: true } → a request for information: no steps, sent to /voice/ask
 //   { low: true }     → not confident (null or < LOCAL_CONFIDENCE): the LLM decides
 //   notRef: 'eN'      → whatever comes back never targets this (disabled) ref
 const CASES = [
@@ -217,9 +223,63 @@ const CASES = [
   ['en', 'set period to monthly', { step: { op: 'select', ref: 'e4', option: 'Monthly' } }],
   ['en', 'choose weekly', { step: { op: 'select', ref: 'e4', option: 'Weekly' } }],
   ['pt', 'selecione mensal', { step: { op: 'select', ref: 'e4', option: 'Mensal' } }],
-  // nothing to do with the screen
-  ['es', 'qué tiempo hace en Bogotá', { low: true }],
-  ['en', 'tell me a joke', { low: true }],
+  // nothing to do with the screen — asked as questions, so /voice/ask answers
+  // them (it may say it only knows the business), never /voice/resolve
+  ['es', 'qué tiempo hace en Bogotá', { question: true }],
+  ['en', 'tell me a joke', { question: true }],
+  // questions: answered out loud, zero /voice/resolve tokens
+  ['es', '¿Qué tengo que pedir hoy?', { question: true }],
+  ['es', 'cuánto stock queda de aceite vegetal', { question: true }],
+  ['es', 'cuántos pedidos tengo atrasados', { question: true }],
+  ['es', 'dime cuánto vendí la semana pasada', { question: true }],
+  ['es', 'oye, ¿hay algo urgente?', { question: true }],
+  ['es', 'cuál es el proveedor más caro', { question: true }],
+  ['es', 'por qué el arroz está en rojo', { question: true }],
+  ['es', 'me puedes decir cuándo llega la OC 5', { question: true }],
+  ['es', 'quiero saber cuánto aceite me queda', { question: true }],
+  ['es', 'muéstrame cuánto vendí este mes', { question: true }],
+  ['es', 'explícame el pronóstico del arroz', { question: true }],
+  ['es', 'cuándo se me acaba el azúcar', { question: true }],
+  ['en', 'What should I order today?', { question: true }],
+  ['en', 'how many orders are late', { question: true }],
+  ['en', 'tell me how much rice is left', { question: true }],
+  ['en', 'which supplier is the cheapest', { question: true }],
+  ['en', 'is there anything urgent', { question: true }],
+  ['en', 'why is rice red', { question: true }],
+  ['en', 'show me how much we sold this month', { question: true }],
+  ['pt', 'O que eu preciso pedir hoje?', { question: true }],
+  ['pt', 'quanto estoque tem de óleo', { question: true }],
+  ['pt', 'quantos pedidos estão atrasados', { question: true }],
+  ['pt', 'me diga quando chega o pedido', { question: true }],
+  ['pt', 'qual é o fornecedor mais barato', { question: true }],
+  ['pt', 'por que o arroz está vermelho', { question: true }],
+  // navigation (or another action) asked as a question stays an action
+  ['es', '¿me llevas a pedidos?', { step: { op: 'navigate', path: '/pedidos' } }],
+  ['es', '¿puedes abrir proveedores?', { step: { op: 'navigate', path: '/proveedores' } }],
+  ['es', '¿me abres el historial?', { step: { op: 'navigate', path: '/historial' } }],
+  ['es', '¿puedes bajar?', { step: { op: 'scroll', to: 'down' } }],
+  ['es', '¿puedes buscar aceite?', { step: { op: 'fill', ref: 'e5', text: 'aceite' } }],
+  ['en', 'can you open orders?', { step: { op: 'navigate', path: '/pedidos' } }],
+  ['en', 'could you take me to suppliers?', { step: { op: 'navigate', path: '/proveedores' } }],
+  ['pt', 'pode abrir os fornecedores?', { step: { op: 'navigate', path: '/proveedores' } }],
+  ['pt', 'me leva para pedidos?', { step: { op: 'navigate', path: '/pedidos' } }],
+  // hush (stop speaking, voice stays on) vs stop (voice mode off)
+  ['es', 'cállate', { hush: true }],
+  ['es', 'Silencio.', { hush: true }],
+  ['es', 'basta', { hush: true }],
+  ['es', 'ya', { hush: true }],
+  ['es', 'oye, cállate ya', { hush: true }],
+  ['es', 'deja de hablar', { hush: true }],
+  ['en', 'shut up', { hush: true }],
+  ['en', 'be quiet', { hush: true }],
+  ['en', 'stop talking', { hush: true }],
+  ['pt', 'cala a boca', { hush: true }],
+  ['pt', 'chega de falar', { hush: true }],
+  ['pt', 'chega', { hush: true }],
+  ['es', 'shut up', { hush: true }],
+  ['es', 'deja de escuchar', { stop: true }],
+  ['en', 'turn off voice', { stop: true }],
+  ['pt', 'desliga a voz', { stop: true }],
 ]
 
 // ── Per-item context on other screens ───────────────────────────────────────
@@ -341,7 +401,12 @@ for (const [{ els, screens }, lang, utterance, expect] of ALL_CASES) {
   const res = resolveLocally(utterance, lang, els, screens)
   let ok = true
   let why = ''
-  if (expect.stop) { ok = !!res?.stop; why = 'expected stop' }
+  if (expect.stop) { ok = !!res?.stop && !res.hush; why = 'expected stop (and not hush)' }
+  else if (expect.hush) { ok = !!res?.hush && !res.stop && res.steps.length === 0; why = 'expected hush (and not stop)' }
+  else if (expect.question) {
+    ok = res?.question === true && res.steps.length === 0 && !res.stop && !res.hush
+    why = 'expected a question with no steps'
+  }
   else if (expect.answer) { ok = res?.answer === expect.answer; why = `expected answer ${expect.answer}` }
   else if (expect.low) {
     ok = !res || res.confidence < LOCAL_CONFIDENCE
@@ -382,6 +447,46 @@ RANK.push(['the named product outranks its siblings', () => {
 }])
 RANK.push(['nothing lost when everything fits', () => rankForLlm('x', E, 100).length === E.length])
 RANK.push(['an option word ranks its select', () => rankForLlm('mensual', E, 3).some(e => e.r === 'e9')])
+
+// ── Vocabulary sanity ───────────────────────────────────────────────────────
+// Hush and stop must never share a phrase: "silencio" switching the
+// microphone off is exactly the bug this split exists to prevent.
+const keys = list => new Set(list.map(p => phraseKey(p)))
+const allHush = new Set(Object.values(VOCABULARY).flatMap(v => [...keys(v.hush)]))
+const allStop = new Set(Object.values(VOCABULARY).flatMap(v => [...keys(v.stop)]))
+const allYesNo = new Set(Object.values(VOCABULARY).flatMap(v => [...keys(v.yes), ...keys(v.no)]))
+RANK.push(['hush and stop share no phrase', () => [...allHush].every(k => !allStop.has(k))])
+RANK.push(['hush shares no phrase with yes/no', () => [...allHush].every(k => !allYesNo.has(k))])
+
+// ── Speech: voice choice and sentence queue ────────────────────────────────
+const voice = (name, lang, isDefault = false) => ({ name, lang, default: isDefault })
+const VOICES = [
+  voice('Microsoft Sabina - Spanish (Mexico)', 'es-MX', true),
+  voice('Google español', 'es-ES'),
+  voice('Microsoft Elvira Online (Natural) - Spanish (Spain)', 'es-ES'),
+  voice('Microsoft Dalia Online (Natural) - Spanish (Mexico)', 'es-MX'),
+  voice('Google US English', 'en-US'),
+  voice('Microsoft David - English (United States)', 'en-US', true),
+  voice('Google português do Brasil', 'pt-BR'),
+  voice('Joana', 'pt_PT'),
+]
+RANK.push(['voice: natural beats google beats default; Latin America beats Spain', () =>
+  pickVoice('es', VOICES)?.name === 'Microsoft Dalia Online (Natural) - Spanish (Mexico)'])
+RANK.push(['voice: google beats the platform default', () => pickVoice('en', VOICES)?.name === 'Google US English'])
+RANK.push(['voice: pt-BR found', () => pickVoice('pt', VOICES)?.lang === 'pt-BR'])
+RANK.push(['voice: any voice of the language when nothing better', () =>
+  pickVoice('pt', [voice('Joana', 'pt_PT')])?.name === 'Joana'])
+RANK.push(['voice: none for the language is null', () => pickVoice('pt', VOICES.slice(0, 6)) === null])
+RANK.push(['voice: es-CR preferred within a tier', () =>
+  pickVoice('es', [voice('A', 'es-ES'), voice('B', 'es-CR'), voice('C', 'es-MX')])?.name === 'B'])
+const LONG = 'Tienes 12 productos para pedir hoy. El más urgente es el aceite vegetal de un litro, que se acaba en dos días, ' +
+  'y le sigue el arroz Diana, con tres días de cobertura, mientras que el azúcar Manuelita aguanta una semana y media, ' +
+  'así que puede esperar al pedido del viernes sin problema alguno para la operación. ¿Quieres que abra Compras?'
+RANK.push(['split: one chunk per sentence', () => same(splitForSpeech('Hola. ¿Qué tal? Bien!'), ['Hola.', '¿Qué tal?', 'Bien!'])])
+RANK.push(['split: every chunk under 200 chars', () => splitForSpeech(LONG).every(c => c.length <= 180)])
+RANK.push(['split: no word lost', () =>
+  splitForSpeech(LONG).join(' ').replace(/\s+/g, ' ') === LONG.replace(/\s+/g, ' ')])
+RANK.push(['split: empty text says nothing', () => splitForSpeech('   ').length === 0])
 
 for (const [name, fn] of RANK) {
   let ok = false
