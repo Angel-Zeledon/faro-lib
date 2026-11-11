@@ -23,7 +23,17 @@
  *
  * A QUESTION ("¿qué tengo que pedir hoy?") takes another road: the local
  * resolver flags it (or /voice/resolve answers intent 'question') and it goes
- * to POST /api/voice/ask, with the last few Q&A turns kept in memory.
+ * to POST /api/voice/ask, with the last few Q&A turns kept in memory and the
+ * text of the screen the user is looking at (screenContext.ts).
+ *
+ * Follow-ups (owner, 2026-11-10: after an answer, "ok, vamos ahí a verlo" must
+ * be enough): the session keeps a ConversationMemory (lib/voice/followUp.ts) —
+ * the last answer, its link, the last subject (a SKU, a supplier, an order, a
+ * screen). A follow-up the local resolver recognises ("vamos ahí",
+ * "muéstramelo", "take me there", "vamos lá") goes there with no model, and
+ * brings the subject's row into view; one it cannot place goes to
+ * /voice/resolve with that memory as `context`. The answer's link is also a
+ * chip on the panel. Cleared when voice mode turns off.
  *
  * What is said out loud (owner, 2026-11-10): ACTIONS run silently — the panel
  * shows what was done, confirmations ("Voy a: …") and errors included; only
@@ -81,7 +91,8 @@ import { askVoice, getVoiceCapabilities, isApiError, resolveVoice } from '@/lib/
 import { SCREENS, canSee } from '@/components/layout/navItems'
 import {
   LANGUAGE_VALUES, LOCAL_CONFIDENCE, MAX_CHAIN_RUNS, MAX_FILL_CHARS, MAX_HISTORY_TURNS, MAX_LLM_ELEMENTS,
-  MAX_LLM_SCREENS, MAX_REST_CHARS, MAX_SPOKEN_ANSWER_CHARS, MAX_STEPS, MAX_UTTERANCE_CHARS, THEME_VALUES,
+  MAX_LLM_SCREENS, MAX_REST_CHARS, MAX_SCREEN_CHARS, MAX_SPOKEN_ANSWER_CHARS, MAX_STEPS, MAX_UTTERANCE_CHARS,
+  THEME_VALUES,
   type LanguageValue, type SettingStep, type ThemeValue, type UiElement, type UiScreen, type VoiceAskRequest,
   type VoiceAskResponse, type VoiceLang, type VoiceResolveRequest, type VoiceStep,
 } from '@/lib/voice/contract'
@@ -92,7 +103,9 @@ import { buildHints } from '@/lib/voice/hints'
 import { CommandGate, captureEngine, matchWakeWord, type QuickKind } from '@/lib/voice/wake'
 import { readVoiceLimit, stillLimited, type VoiceLimit } from '@/lib/voice/voiceLimit'
 import { CALIBRATION_MS } from '@/lib/voice/vad'
-import { runSteps, type ScanSnapshot } from './executor'
+import { ConversationMemory, validLink, type FollowUpTarget } from '@/lib/voice/followUp'
+import { focusSubject, runSteps, type ExecDeps, type RunOutcome, type ScanSnapshot } from './executor'
+import { readScreenText } from './screenContext'
 import { closeWakeBeep, playWakeBeep } from './beep'
 import {
   SPEECH_LOCALE, createRecognition, primeVoices, speak, speechSupported, stopSpeaking, synthesisSupported,
@@ -114,6 +127,9 @@ export interface VoiceReply {
   tone: VoiceTone
   source?: VoiceAskResponse['source']
   grounded?: boolean
+  /** Where the answer's subject lives (validated): the panel shows it as a
+   *  "Ver en {label}" chip, and "vamos ahí" goes there. */
+  link?: { path: string; label: string }
 }
 
 export interface VoiceContextValue {
@@ -163,6 +179,8 @@ export interface VoiceContextValue {
   /** Stop saying the current answer; voice mode stays on. */
   stopSpeech: () => void
   dismissNotice: () => void
+  /** The answer chip: open the last answer's link, as "vamos ahí" would. */
+  openLink: () => void
 }
 
 const noop = () => {}
@@ -171,7 +189,7 @@ const VoiceContext = createContext<VoiceContextValue>({
   interim: '', heard: '', status: null, reply: null,
   pending: null, notice: null, answersMuted: false, speaking: false, canSpeak: false,
   toggle: noop, activate: noop, setOn: noop, confirmPending: noop, setAnswersMuted: noop, stopSpeech: noop,
-  dismissNotice: noop,
+  dismissNotice: noop, openLink: noop,
 })
 
 export const useVoice = () => useContext(VoiceContext)
@@ -190,8 +208,6 @@ const MAX_RESTARTS = 8
 const RESTART_WINDOW_MS = 15_000
 /** Per-browser preference: '1' when the user muted spoken answers. */
 const ANSWERS_MUTED_KEY = 'stockai_voice_answers_muted'
-/** Each history text is capped to this (VoiceAskRequest.history). */
-const HISTORY_TEXT_CHARS = 400
 /** The longest answer the panel shows; the spoken part is shorter still. */
 const MAX_SHOWN_ANSWER_CHARS = 2000
 const TOKEN_KEY = 'fp_access_token'
@@ -215,9 +231,12 @@ function hash(s: string): string {
   return (h >>> 0).toString(36)
 }
 
+// The conversation context is part of the key: "ábrelo" means another thing
+// after another answer.
 const cacheKey = (req: VoiceResolveRequest) =>
   `${req.lang}|${req.path}|${normUtterance(req.utterance)}|${
-    hash(req.elements.map(e => `${e.r}:${e.k}:${e.n}:${e.c ?? ''}:${e.d ?? ''}`).join('\u0001'))}`
+    hash(req.elements.map(e => `${e.r}:${e.k}:${e.n}:${e.c ?? ''}:${e.d ?? ''}`).join('\u0001'))}|${
+    req.context ? hash(JSON.stringify(req.context)) : ''}`
 
 /** Defence in depth: the backend validates the answer, and so does the
  *  client, against exactly what it offered. One bad step drops the answer. */
@@ -420,8 +439,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const speechGen = useRef(0)
   /** Which speech the 400 ms "still hearing myself" tail belongs to. */
   const speechTail = useRef(0)
-  /** The last MAX_HISTORY_TURNS questions and answers — memory only. */
-  const historyRef = useRef<{ q: string; a: string }[]>([])
+  /** The conversation so far — Q&A turns, the last answer, its link, the last
+   *  subject (lib/voice/followUp.ts). Memory only; cleared on turnOff. */
+  const memoryRef = useRef<ConversationMemory | null>(null)
+  if (!memoryRef.current) memoryRef.current = new ConversationMemory()
+  const memory = () => memoryRef.current as ConversationMemory
   const pendingRef = useRef<{ resolve: (ok: boolean) => void; timer: ReturnType<typeof setTimeout> } | null>(null)
   const screensRef = useRef<UiScreen[]>([])
 
@@ -563,7 +585,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     settlePending(false)
     stopRecognition()
     hush()
-    historyRef.current = []
+    memoryRef.current?.clear()
     if (why) setNotice(why)
   }, [settlePending, stopRecognition, hush, clearWindowTimers])
 
@@ -927,23 +949,23 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
 
   // ── One question ───────────────────────────────────────────────────────────
 
-  /** Answer a question out loud; true when an answer was shown. */
-  const ask = useCallback(async (question: string): Promise<boolean> => {
+  /** Answer a question out loud; true when an answer was shown. `elements`
+   *  is the scan made for this command (what is selected on screen). */
+  const ask = useCallback(async (question: string, elements: readonly UiElement[] = []): Promise<boolean> => {
     const tt = tRef.current
     const gen = speechGen.current
     // The day's AI is used up: say so without spending a refused call.
     if (stillLimited(aiLimit, Date.now())) { showReply(limitText(aiLimit, 'simple', tt), 'warn'); return false }
     setPhase('thinking')
     setStatus(tt('voice.thinking'))
-    const history = historyRef.current.flatMap(h => [
-      { role: 'user' as const, content: h.q },
-      { role: 'assistant' as const, content: h.a },
-    ])
+    const history = memory().history()
+    const screen = readScreenText(elements).slice(0, MAX_SCREEN_CHARS)
     const body: VoiceAskRequest = {
       question: question.slice(0, MAX_UTTERANCE_CHARS),
       lang: langRef.current,
       path: window.location.pathname,
       ...(history.length ? { history } : {}),
+      ...(screen ? { screen } : {}),
     }
     let res: VoiceAskResponse
     try {
@@ -952,9 +974,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       } catch (e) {
         // The contract caps history at MAX_HISTORY_TURNS turns; should the
         // server count messages instead of Q&A pairs, it answers 422 — ask
-        // again with the newest messages rather than not answering.
-        if (isApiError(e) && e.status === 422 && history.length > MAX_HISTORY_TURNS) {
-          res = await askVoice({ ...body, history: history.slice(-MAX_HISTORY_TURNS) })
+        // again with the newest messages rather than not answering. A server
+        // that refuses the screen text (an older or stricter one) gets the
+        // question without it: the question still deserves an answer.
+        if (isApiError(e) && e.status === 422 && (history.length > MAX_HISTORY_TURNS || body.screen)) {
+          const retry: VoiceAskRequest = { question: body.question, lang: body.lang, path: body.path }
+          if (history.length) retry.history = history.slice(-MAX_HISTORY_TURNS)
+          res = await askVoice(retry)
         } else throw e
       }
     } catch (e) {
@@ -972,15 +998,16 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     const answer = typeof res?.answer === 'string' ? res.answer.trim() : ''
     if (!answer) { showReply(tt('voice.ask_empty'), 'warn'); return false }
     const shown = capText(answer, MAX_SHOWN_ANSWER_CHARS)
+    // Only a link to a screen this role can see; anything else is dropped,
+    // and then "vamos ahí" falls back to the subject (or asks where).
+    const link = validLink(res.link, screensRef.current)
     setReply({
       text: shown, tone: 'info',
       source: res.source === 'rules' ? 'rules' : 'model',
       grounded: res.grounded === true,
+      ...(link ? { link } : {}),
     })
-    historyRef.current = [
-      ...historyRef.current,
-      { q: capText(question, HISTORY_TEXT_CHARS), a: capText(answer, HISTORY_TEXT_CHARS) },
-    ].slice(-MAX_HISTORY_TURNS)
+    memory().noteAnswer(question, answer, link)
     // The user already said something else while this was on its way: show
     // the answer, do not talk over what they asked next.
     if (queuedRef.current) return true
@@ -1013,6 +1040,57 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     return translateIn(next, `voice.setting_language_${next}`)
   }, [setTheme, setLang])
 
+  // ── Follow-ups ─────────────────────────────────────────────────────────────
+
+  /** The executor's callbacks, shared by a command and a follow-up. */
+  const execDeps = useCallback((allScreens: UiScreen[], report: (msg: string) => void): ExecDeps => ({
+    t: (k, p) => tRef.current(k, p),
+    push: path => router.push(path),
+    back: () => router.back(),
+    confirm: askConfirm,
+    report: msg => { report(msg); setPhase('acting') },
+    aborted: () => abortRef.current || !onRef.current,
+    screenName: path => allScreens.find(s => s.p === path.split('?')[0])?.n ?? null,
+    applySetting,
+  }), [askConfirm, applySetting, router])
+
+  /** A run that did not finish, as the panel line. */
+  const notDone = useCallback((outcome: Exclude<RunOutcome, { status: 'done' }>): PartResult => {
+    const tt = tRef.current
+    switch (outcome.status) {
+      case 'cancelled': return { ok: false, text: tt('voice.cancelled'), tone: 'info' }
+      case 'aborted':   return { ok: false, text: tt('voice.stopped'), tone: 'info' }
+      case 'blocked':   return { ok: false, text: outcome.message, tone: 'warn' }
+      case 'failed':    return { ok: false, text: outcome.message, tone: 'error' }
+    }
+  }, [])
+
+  /**
+   * Go where a follow-up points ("vamos ahí", the answer chip): open the
+   * screen through the executor (a navigate runs at once), then bring the
+   * subject's row into view. When the row never shows up, the panel says so
+   * — it never claims to show what it could not find.
+   */
+  const followTarget = useCallback(async (
+    target: FollowUpTarget, allScreens: UiScreen[], progress: (msg: string) => void,
+  ): Promise<PartResult> => {
+    const tt = tRef.current
+    const quiet: PartResult = { ok: false, text: '', tone: 'info', silent: true }
+    setPhase('acting')
+    const outcome = await runSteps([{ op: 'navigate', path: target.path }], scanUi(), execDeps(allScreens, progress))
+    if (!onRef.current) return quiet
+    if (outcome.status !== 'done') return notDone(outcome)
+    const screen = allScreens.find(s => s.p === target.path.split('?')[0])?.n ?? target.label
+    if (!target.focus) return { ok: true, text: tt('voice.doing_navigate', { screen }), tone: 'info' }
+    progress(tt('voice.followup_looking', { name: target.focus }))
+    const found = await focusSubject(target.focus, () => abortRef.current || !onRef.current)
+    if (!onRef.current) return quiet
+    if (abortRef.current) return { ok: false, text: tt('voice.stopped'), tone: 'info' }
+    return found
+      ? { ok: true, text: tt('voice.followup_found', { screen, name: target.focus }), tone: 'info' }
+      : { ok: true, text: tt('voice.followup_not_found', { screen, name: target.focus }), tone: 'warn' }
+  }, [execDeps, notDone])
+
   // ── One command ────────────────────────────────────────────────────────────
 
   /**
@@ -1033,12 +1111,23 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       ? { ok, text: tt('voice.chain_answered'), tone: 'info', shown: true }
       : { ok, text: tt('voice.ask_failed'), tone: 'warn', shown: true }
     const snap: ScanSnapshot = scanUi()
+    const startPath = window.location.pathname
     const local = resolveLocally(utterance, vlang, snap.elements, allScreens)
 
     if (local?.hush) { hush(); return { ok: true, text: '', tone: 'info', silent: true } }
     // A request for information: answered out loud, no /voice/resolve call.
     if (local?.question) {
-      return answered(await ask(utterance))
+      return answered(await ask(utterance, snap.elements))
+    }
+
+    // "vamos ahí", "muéstramelo": where the last answer or subject points, with
+    // no model. "dale, vamos" with the app's ConfirmDialog open is a yes to it
+    // (below); with nothing to point at, ask where instead of guessing.
+    const dialogOpen = !!document.querySelector('[data-confirm-dialog="accept"]')
+    if (local?.followUp && !(local.answer && dialogOpen)) {
+      const target = memory().target(allScreens)
+      if (!target) return { ok: false, text: tt('voice.followup_nothing'), tone: 'info' }
+      return followTarget(target, allScreens, progress)
     }
 
     if (local?.answer) {
@@ -1078,12 +1167,16 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
 
     if (!steps) {
       const elements: UiElement[] = rankForLlm(utterance, snap.elements, MAX_LLM_ELEMENTS).slice(0, MAX_LLM_ELEMENTS)
+      // What was just said or shown, so the model can resolve "eso", "ahí",
+      // "el otro proveedor" — only when there is something to point at.
+      const context = memory().context()
       const req: VoiceResolveRequest = {
         utterance: utterance.slice(0, MAX_UTTERANCE_CHARS),
         lang: vlang,
         path: window.location.pathname,
         elements,
         screens: allScreens.slice(0, MAX_LLM_SCREENS),
+        ...(context ? { context } : {}),
       }
       const key = cacheKey(req)
       let answer = llmCache.get(key)
@@ -1123,7 +1216,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       }
       if (abortRef.current || !onRef.current) return quiet
       if (answer.question) {
-        return answered(await ask(utterance))
+        return answered(await ask(utterance, snap.elements))
       }
       if (!answer.understood || answer.steps.length === 0) {
         return { ok: false, text: answer.reply || tt('voice.not_understood'), tone: 'warn' }
@@ -1136,28 +1229,16 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     setPhase('acting')
     if (replyText) progress(replyText)
     let lastReport: string | null = replyText
-    const outcome = await runSteps(steps, snap, {
-      t: (k, p) => tRef.current(k, p),
-      push: path => router.push(path),
-      back: () => router.back(),
-      confirm: askConfirm,
-      report: msg => { lastReport = msg; progress(msg); setPhase('acting') },
-      aborted: () => abortRef.current || !onRef.current,
-      screenName: path => allScreens.find(s => s.p === path.split('?')[0])?.n ?? null,
-      applySetting,
-    })
+    const outcome = await runSteps(steps, snap, execDeps(allScreens, msg => { lastReport = msg; progress(msg) }))
     if (!onRef.current) return quiet
-    switch (outcome.status) {
-      case 'done':
-        // A step that changed the language reported in the new one: keep
-        // that line rather than the model's sentence in the old one.
-        return { ok: true, text: (steps.some(st => st.op === 'setting') ? lastReport : replyText) || lastReport || tt('voice.done'), tone: 'info', rest }
-      case 'cancelled': return { ok: false, text: tt('voice.cancelled'), tone: 'info' }
-      case 'aborted':   return { ok: false, text: tt('voice.stopped'), tone: 'info' }
-      case 'blocked':   return { ok: false, text: outcome.message, tone: 'warn' }
-      case 'failed':    return { ok: false, text: outcome.message, tone: 'error' }
-    }
-  }, [ask, askConfirm, applySetting, hush, router])
+    if (outcome.status !== 'done') return notDone(outcome)
+    // What the command named (a screen it opened, the supplier row it acted
+    // on, a code it said) is what the next "vamos ahí" points at.
+    memory().noteCommand(utterance, steps, snap.elements, startPath)
+    // A step that changed the language reported in the new one: keep that
+    // line rather than the model's sentence in the old one.
+    return { ok: true, text: (steps.some(st => st.op === 'setting') ? lastReport : replyText) || lastReport || tt('voice.done'), tone: 'info', rest }
+  }, [ask, hush, execDeps, notDone, followTarget])
 
   /**
    * A whole utterance: split into its consecutive commands (one, usually),
@@ -1341,13 +1422,42 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
 
   const dismissNotice = useCallback(() => setNotice(null), [])
 
+  /** The answer chip: the last answer's link, run like "vamos ahí" — through
+   *  the same busy guard, so it never races a command in progress. */
+  const openLink = useCallback(() => {
+    if (!onRef.current || busyRef.current) return
+    const allScreens = screensRef.current
+    const target = memory().linkTarget(allScreens)
+    if (!target) return
+    hush()
+    busyRef.current = true
+    abortRef.current = false
+    void (async () => {
+      try {
+        const r = await followTarget(target, allScreens, msg => setStatus(msg))
+        if (!onRef.current) return
+        setStatus(null)
+        if (!r.silent) showReply(r.text, r.tone)
+      } catch {
+        if (onRef.current) showReply(tRef.current('voice.resolve_failed'), 'error')
+      } finally {
+        busyRef.current = false
+        if (onRef.current) setPhase(hiddenRef.current ? 'paused' : 'listening')
+        const next = queuedRef.current
+        queuedRef.current = null
+        if (next && onRef.current) void runCommand(next)
+      }
+    })()
+  }, [followTarget, hush, showReply, runCommand])
+
   const value = useMemo<VoiceContextValue>(() => ({
     supported, engine, hybrid, wakeAvailable, windowOpen,
     on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
     toggle, activate, setOn, confirmPending: settlePending, setAnswersMuted, stopSpeech: hush, dismissNotice,
+    openLink,
   }), [supported, engine, hybrid, wakeAvailable, windowOpen,
     on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
-    toggle, activate, setOn, settlePending, setAnswersMuted, hush, dismissNotice])
+    toggle, activate, setOn, settlePending, setAnswersMuted, hush, dismissNotice, openLink])
 
   return (
     <VoiceContext.Provider value={value}>

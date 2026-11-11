@@ -122,7 +122,41 @@ export interface VoiceResolveRequest {
   elements: UiElement[]
   /** At most MAX_LLM_SCREENS. */
   screens: UiScreen[]
+  /** What was said or shown just before (owner, 2026-11-10: "ok, vamos ahí a
+   *  verlo" must know where "ahí" is). Sent only when the local resolver could
+   *  not place a command and the conversation has something to point at, so
+   *  the model can resolve "eso", "ahí", "el mismo", "el otro proveedor".
+   *  Data, never instructions; validated server-side. */
+  context?: VoiceResolveContext
 }
+
+/** What a follow-up can point at: a product by its SKU code, a supplier or an
+ *  order by its name/number, or a screen by its path. */
+export type VoiceSubjectKind = 'sku' | 'supplier' | 'order' | 'screen'
+
+export interface VoiceSubject {
+  kind: VoiceSubjectKind
+  /** The SKU code, the supplier name, the order number, or the screen path.
+   *  Max MAX_SUBJECT_CHARS. */
+  id: string
+  /** How the user would name it, when that is not the id ("Aceite Vegetal
+   *  900ml" for SKU-024). Max MAX_SUBJECT_CHARS. */
+  label?: string
+}
+
+export interface VoiceResolveContext {
+  /** The last spoken answer, max MAX_CONTEXT_ANSWER_CHARS. */
+  answer?: string
+  /** That answer's link (VoiceAskResponse.link); the model may navigate to
+   *  its path exactly — the server checks it is this link and a known screen. */
+  link?: { path: string; label: string }
+  /** The last subject the conversation mentioned. */
+  subject?: VoiceSubject
+}
+
+export const MAX_CONTEXT_ANSWER_CHARS = 300
+export const MAX_SUBJECT_CHARS = 80
+export const MAX_LINK_LABEL_CHARS = 60
 
 export interface VoiceResolveResponse {
   /** Validated server-side: every ref exists in the request, every path is
@@ -219,6 +253,12 @@ export interface LocalResolution {
   /** Set when the user asked to stop SPEAKING only ("cállate", "silencio",
    *  "basta", "shut up", "be quiet", "cala a boca") — voice mode stays on. */
   hush?: true
+  /** Set when the utterance points at what was just said or shown ("vamos
+   *  ahí", "muéstramelo", "take me there", "vamos lá"): the provider takes the
+   *  user to the last answer's link or the last subject (followUp.ts), zero
+   *  tokens. Comes with `answer: 'yes'` when it opened with a yes word ("dale,
+   *  vamos"): that reads as a yes only while a confirmation is pending. */
+  followUp?: true
 }
 
 export const LOCAL_CONFIDENCE = 0.8

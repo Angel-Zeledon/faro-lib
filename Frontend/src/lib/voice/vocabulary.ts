@@ -113,6 +113,31 @@ export interface LangVocab {
     lightPaired: string[]
     languageNouns: string[]
   }
+  /** Conversational follow-ups that point at what was just said or shown
+   *  (owner, 2026-11-10: "ok, vamos ahí a verlo" must be enough). Matched
+   *  word by word over the WHOLE utterance, like `settings`: every word left
+   *  after the leads must be one of these, so "vamos a pedidos" or "muéstrame
+   *  el stock" (a word that names something) stay ordinary commands. */
+  followUp: {
+    /** Openers dropped from the start ("ok", "dale", "bueno"). */
+    leads: string[]
+    /** Leads that are a yes on their own: "dale, vamos" answers a pending
+     *  "Voy a: …" with yes, and is a follow-up only when nothing is pending. */
+    yesLeads: string[]
+    /** Words that ask to be taken there by themselves ("vamos", "llévame",
+     *  "muéstramelo"). */
+    verbs: string[]
+    /** Verbs that need a pointer next to them: "ve AHÍ", "abre ESO",
+     *  "open IT" — "abre" alone is no follow-up. */
+    weakVerbs: string[]
+    /** What points at the last answer ("ahí", "eso", "there", "it", "lá"). */
+    pointers: string[]
+    /** Words allowed around them ("a", "para", "me", "por favor"). */
+    fillers: string[]
+    /** Whole phrases (after the leads) that are a follow-up as said ("a
+     *  ver", "show me", "me mostra"). */
+    phrases: string[]
+  }
 }
 
 /** Language names in any of the three languages, folded (no accents, lower
@@ -272,6 +297,23 @@ const ES: LangVocab = {
     lightPaired: ['claro', 'clara', 'día', 'day'],
     languageNouns: ['idioma', 'lenguaje', 'lengua', 'language'],
   },
+  followUp: {
+    leads: ['ok', 'okay', 'okey', 'vale', 'dale', 'sí', 'si', 'bueno', 'venga', 'perfecto', 'listo', 'genial',
+      'pues', 'entonces', 'y', 'oye', 'órale', 'ándale', 'bien', 'muy bien', 'claro', 'va', 'sale'],
+    yesLeads: ['ok', 'okay', 'okey', 'vale', 'dale', 'sí', 'si', 'perfecto', 'listo', 'claro', 'va', 'sale'],
+    verbs: ['vamos', 'vámonos', 'llévame', 'llévanos', 'muéstramelo', 'muéstramela', 'muéstramelos',
+      'muéstramelas', 'muéstrame', 'muéstralo', 'muéstrala', 'enséñamelo', 'enséñamela', 'enséñame',
+      'enséñalo', 'ábrelo', 'ábrela', 'ábremelo', 'ábremela', 'verlo', 'verla', 'verlos', 'verlas', 'míralo',
+      'llévalo', 'ábrelos'],
+    weakVerbs: ['ve', 'vete', 'ir', 'abre', 'abrir', 'ver', 'mira', 'muestra', 'enseña', 'muestras', 'enseñas',
+      'llevas', 'lleva', 'llevar', 'abres', 'pasa', 'déjame'],
+    pointers: ['ahí', 'allí', 'allá', 'eso', 'esa', 'ese', 'esto', 'lo', 'la', 'verlo', 'verla', 'mismo',
+      'misma'],
+    fillers: ['a', 'al', 'para', 'pa', 'hacia', 'me', 'nos', 'por', 'favor', 'porfa', 'quiero', 'ya', 'el',
+      'de', 'nuevo', 'entonces'],
+    phrases: ['a ver', 'a verlo', 'vamos a ver', 'quiero ver', 'déjame ver', 'me lo muestras', 'me lo enseñas',
+      'me llevas'],
+  },
 }
 
 const EN: LangVocab = {
@@ -377,6 +419,17 @@ const EN: LangVocab = {
     darkPaired: ['night'],
     lightPaired: ['day'],
     languageNouns: ['language'],
+  },
+  followUp: {
+    leads: ['ok', 'okay', 'alright', 'all right', 'yes', 'yeah', 'yep', 'sure', 'so', 'then', 'great', 'cool',
+      'well', 'and', 'right', 'perfect', 'good', 'fine'],
+    yesLeads: ['ok', 'okay', 'alright', 'all right', 'yes', 'yeah', 'yep', 'sure', 'right', 'perfect', 'fine'],
+    verbs: [],
+    weakVerbs: ['go', 'take', 'show', 'open', 'see', 'bring', 'view', 'head', 'jump', 'get', 'look'],
+    pointers: ['there', 'it', 'that', 'this', 'them', 'those'],
+    fillers: ['me', 'us', 'to', 'over', 'the', 'please', 'now', 'let', 's', 'lets', 'at', 'same', 'on'],
+    phrases: ['show me', 'take me', "let's go", 'lets go', "let's see", 'lets see', 'show me please',
+      'take me please'],
   },
 }
 
@@ -509,6 +562,18 @@ const PT: LangVocab = {
     darkPaired: ['noite', 'night'],
     lightPaired: ['claro', 'clara', 'dia', 'day'],
     languageNouns: ['idioma', 'língua', 'linguagem', 'language'],
+  },
+  followUp: {
+    leads: ['ok', 'okay', 'beleza', 'certo', 'sim', 'então', 'bom', 'legal', 'perfeito', 'tá', 'pois', 'e', 'show',
+      'claro', 'tá bom', 'tudo bem'],
+    yesLeads: ['ok', 'okay', 'beleza', 'certo', 'sim', 'perfeito', 'tá', 'claro', 'tá bom'],
+    verbs: ['vamos', 'bora', 'vamo'],
+    weakVerbs: ['vai', 'vá', 'ir', 'abre', 'abra', 'abrir', 'mostra', 'mostre', 'mostrar', 'leva', 'leve', 'levar',
+      'ver', 'veja', 'olha', 'olhe'],
+    pointers: ['lá', 'aí', 'ali', 'isso', 'isto', 'esse', 'essa', 'este', 'esta', 'ele', 'ela', 'mesmo', 'mesma'],
+    fillers: ['me', 'nos', 'pra', 'para', 'por', 'favor', 'quero', 'até', 'o', 'a', 'de', 'novo', 'então'],
+    phrases: ['me mostra', 'me mostre', 'mostre me', 'mostra me', 'me leva', 'me leve', 'leve me', 'quero ver',
+      'deixa eu ver', 'deixe me ver', 'vamos ver'],
   },
 }
 

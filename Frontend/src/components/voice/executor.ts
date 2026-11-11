@@ -22,6 +22,7 @@
  */
 import { scanUi, isDangerConfirm, isSearchLike } from '@/lib/voice/uiMap'
 import type { SettingStep, UiElement, VoiceStep } from '@/lib/voice/contract'
+import { bestSubjectMatch } from '@/lib/voice/followUp'
 
 type T = (k: string, p?: Record<string, unknown>) => string
 
@@ -297,6 +298,61 @@ function blockedMessage(reason: Extract<StepGate, { gate: 'blocked' }>['reason']
     case 'disabled':    return t('voice.blocked_disabled', { name })
     case 'unsupported': return t('voice.blocked_unsupported', { name })
   }
+}
+
+// ── Bringing a follow-up's subject into view ─────────────────────────────────
+
+/** The row or card a node belongs to: highlighting a whole row says more
+ *  than ringing one word in it. */
+function rowOf(node: HTMLElement): HTMLElement {
+  return node.closest<HTMLElement>('tr,[role="row"],[role="option"],li,[data-voice-scope]') ?? node
+}
+
+const foldText = (s: string) =>
+  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
+
+/** The subject's row on this screen: a scanned control that names it (its
+ *  name, or the row/card it sits in), else the first short piece of text in
+ *  the page content that contains it. Never inside the voice panel or the
+ *  navigation. */
+function findSubjectNode(text: string): HTMLElement | null {
+  const { elements, byRef } = scanUi()
+  const hit = bestSubjectMatch(elements, text)
+  const node = hit ? byRef.get(hit.r) : null
+  if (node && !node.closest('nav,aside,[data-voice-ui]')) return rowOf(node)
+  const root = document.querySelector<HTMLElement>('.page-content') ?? document.body
+  const want = foldText(text)
+  if (!want) return null
+  const all = root.querySelectorAll<HTMLElement>('td,th,li,p,span,div,h2,h3,h4,strong,b,a,[role="option"],[role="cell"]')
+  for (const el of Array.from(all)) {
+    if (el.children.length > 3 || el.closest('nav,[data-voice-ui],[aria-hidden="true"]')) continue
+    const own = foldText(el.textContent ?? '')
+    if (own.length > want.length + 80 || !own.includes(want)) continue
+    if (!el.getClientRects().length) continue
+    return rowOf(el)
+  }
+  return null
+}
+
+/**
+ * After a follow-up opened a screen: wait for the subject to appear (the
+ * screen loads its data after the route renders), then scroll it to the
+ * middle and ring it. True when it was found; false after `timeoutMs`, so
+ * the panel can say it is not on screen rather than pretend.
+ */
+export async function focusSubject(text: string, aborted: () => boolean, timeoutMs = 5000): Promise<boolean> {
+  const start = Date.now()
+  while (Date.now() - start < timeoutMs) {
+    if (aborted()) return false
+    const el = findSubjectNode(text)
+    if (el) {
+      await bringIntoView(el)
+      void highlight(el)
+      return true
+    }
+    await sleep(300)
+  }
+  return false
 }
 
 // ── Running ──────────────────────────────────────────────────────────────────
