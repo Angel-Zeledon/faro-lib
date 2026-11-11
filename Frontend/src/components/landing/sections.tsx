@@ -174,7 +174,6 @@ export function PricingSection({ part = 'all' }: { calcHref?: string; showCorpor
   const no = { text: P.notIncluded, no: true }
   switch (row) {
    case 'mcp': return plan.mcp ? { text: P.included, no: false } : no
-   case 'whatsappBot': return plan.whatsappBot ? { text: P.included, no: false } : no
    case 'apiKeys':
     if (!plan.api) return no
     return l.apiKeys === null ? agreed : { text: P.keys.replace('{n}', n(l.apiKeys)), no: false }

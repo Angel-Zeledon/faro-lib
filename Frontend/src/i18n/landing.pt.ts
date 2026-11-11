@@ -64,12 +64,12 @@ export const pt: LandingCopy = {
       { when: 'No estoque', title: 'O que pedir, e quanto, já calculado', desc: 'Todo o seu catálogo em PEDIR JÁ, PEDIR EM BREVE, OK e EXCESSO DE ESTOQUE. A quantidade sugerida já desconta o que está a caminho e é medida contra o prazo real de cada fornecedor.' },
       { when: 'Nos pedidos', title: 'O pedido sai montado por fornecedor', desc: 'Com o motivo de cada linha. Você revisa, ajusta e envia por e-mail (ou por WhatsApp), ou exporta em PDF para o seu sistema.' },
       { when: 'Quando a mercadoria chega', title: 'Cada recebimento ensina algo', desc: 'Você registra a chegada, completa ou parcial, e o StockAI anota quantos dias realmente levou. A partir da terceira entrega, esse fornecedor passa a ser planejado com o prazo real.' },
-      { when: 'Quando surge uma dúvida', title: 'Você pergunta ao seu analista de IA', desc: 'No aplicativo ou pelo WhatsApp: o que está em vermelho, quais pedidos ainda estão pendentes, como está a previsão. Ele responde com os números da sua própria conta e leva você à tela onde cada coisa é feita: aprovar e receber pedidos continua sendo decisão sua, no aplicativo.' },
+      { when: 'Quando surge uma dúvida', title: 'Você pergunta ao seu analista de IA', desc: 'No aplicativo: o que está em vermelho, quais pedidos ainda estão pendentes, como está a previsão. Ele responde com os números da sua própria conta e leva você à tela onde cada coisa é feita: aprovar e receber pedidos continua sendo decisão sua, no aplicativo.' },
     ],
   },
   features: {
     tag: 'Funcionalidades',
-    title: 'Previsão de vendas completa, e tudo o que você decide com ela. Com API, servidor MCP e bot de WhatsApp.',
+    title: 'Previsão de vendas completa, e tudo o que você decide com ela. Com API e servidor MCP.',
     lead: 'Tudo o que o StockAI faz: primeiro a previsão, depois as compras, o estoque e os fornecedores planejados com ela.',
     groups: [
       { name: 'Previsão de vendas com IA', items: [
@@ -306,7 +306,7 @@ export const pt: LandingCopy = {
   pricing: {
     tag: 'Preço',
     title: 'O mesmo motor completo em todos os planos. Muda o espaço.',
-    lead: 'A previsão com IA, o semáforo, os pedidos de compra, os depósitos, o otimizador, o simulador, os alertas e o analista chegam completos desde o plano Grátis. O que cresce de um plano para outro é o espaço: produtos, usuários, depósitos. A API, o servidor MCP e o bot de WhatsApp começam no Pro.',
+    lead: 'A previsão com IA, o semáforo, os pedidos de compra, os depósitos, o otimizador, o simulador, os alertas e o analista chegam completos desde o plano Grátis. O que cresce de um plano para outro é o espaço: produtos, usuários, depósitos. A API e o servidor MCP começam no Pro.',
     plans: {
       free: { label: 'Grátis', tagline: 'Para começar e para um negócio pequeno. Sem cartão e sem vencimento.', cta: 'Criar minha conta' },
       pro: { label: 'Pro', tagline: 'Para o distribuidor que já cresceu: uma equipe, vários depósitos e o sistema conectado por API.', cta: 'Começar no Pro' },
@@ -317,7 +317,7 @@ export const pt: LandingCopy = {
     from: 'A partir de {price}',
     annual: 'Contrato anual',
     forever: 'Para sempre',
-    channels: 'Com API, servidor MCP e bot de WhatsApp',
+    channels: 'Com API e servidor MCP',
     tableTitle: 'O que inclui cada plano',
     rows: {
       skus: 'Produtos (SKUs)',
@@ -328,7 +328,6 @@ export const pt: LandingCopy = {
       apiKeys: 'API e chaves de API',
       apiCallsPerDay: 'Chamadas à API',
       mcp: 'Servidor MCP',
-      whatsappBot: 'Bot de WhatsApp',
       uploadMb: 'Tamanho do arquivo',
     },
     agreed: 'Conforme cotação',
@@ -339,7 +338,7 @@ export const pt: LandingCopy = {
     mb: '{n} MB',
     noStrings: ['Sem cartão no plano Grátis', 'O plano Grátis não vence', 'Você troca de plano sem migrar dados'],
     noStringsCheckout: ['Sem cartão no plano Grátis', 'Pro e Max podem ser cancelados quando quiser', 'Você troca de plano sem migrar dados'],
-    startNote: 'Crie sua conta e contrate pelo aplicativo, com cartão ou PayPal. O pagamento é processado pelo Stripe, PayPal ou ONVO; os dados do seu cartão nunca passam pelo StockAI.',
+    startNote: 'Crie sua conta e contrate pelo aplicativo, com cartão. O pagamento é processado pela ONVO; os dados do seu cartão nunca passam pelo StockAI.',
     planWaPrefill: 'Olá, quero o plano {plan} do StockAI.',
     planMailSubject: 'StockAI — plano {plan}',
     closing: 'Comece grátis hoje. Quando ficar pequeno — um catálogo que cresceu, um segundo depósito, mais uma pessoa na equipe — você passa para o Pro ou o Max na mesma conta, sem migrar nada.',
@@ -352,9 +351,9 @@ export const pt: LandingCopy = {
       lead: 'Não é outro produto: inclui tudo, com os limites suspensos e acordados na cotação.',
       itemsTitle: 'O que inclui',
       items: [
-        'Tudo do Max (API, servidor MCP e bot de WhatsApp), com os limites acordados na cotação',
+        'Tudo do Max (API e servidor MCP), com os limites acordados na cotação',
         'Muitos depósitos e muitos usuários, com fluxo de aprovação de pedidos e registro de auditoria',
-        'Login único (SSO) da sua empresa, contagem física de estoque, entrada de dados por e-mail e API',
+        'Contagem física de estoque, entrada de dados por e-mail e API',
         'Pedidos comprometidos dos seus clientes, com data, quantidade e probabilidade, somados à previsão',
         'Acompanhamento na implantação e uma pessoa de contato com nome',
       ],
@@ -373,7 +372,7 @@ export const pt: LandingCopy = {
     itemsTitle: 'O que você recebe',
     items: [
       'O código-fonte completo: o motor de previsão, a API, o frontend e o worker',
-      'Todas as funcionalidades do produto: previsão com IA, semáforo, pedidos de compra, depósitos, otimizador, alertas, API, servidor MCP e bot de WhatsApp',
+      'Todas as funcionalidades do produto: previsão com IA, semáforo, pedidos de compra, depósitos, otimizador, alertas, API e servidor MCP',
       'Instalação no seu próprio servidor com Docker Compose, com os seus dados somente na sua infraestrutura',
       'O painel de instalação para configurar e-mail, WhatsApp, IA e os demais serviços',
     ],
@@ -482,7 +481,6 @@ export const pt: LandingCopy = {
       { q: 'Posso somar pedidos que meus clientes já fizeram com antecedência?', a: 'Sim. Um cliente grande que pede com meses ou anos de antecedência não aparece no seu histórico até que a venda aconteça, por isso esses pedidos são registrados à parte: produto, data de entrega, quantidade, cliente e o grau de certeza. Eles são somados à previsão estatística na quantidade comprometida, pela probabilidade, e cada linha indica qual pedido comprometido a alterou. Se esse cliente já está no seu histórico, você o marca para não contar duas vezes.' },
       { q: 'O que é o ponto de pedido e como o StockAI o calcula?', a: 'É o nível de estoque em que convém pedir: o que você vai vender enquanto espera o pedido chegar, mais uma almofada de segurança. O StockAI calcula isso para cada produto com a demanda que a IA prevê, o prazo real do fornecedor e, se você pede com uma certa periodicidade, esse intervalo também. A almofada cresce quando a venda do produto é mais variável e quando o fornecedor é irregular nas entregas, e o tamanho dela é definido pelo nível de serviço que você escolhe: para toda a empresa, por fornecedor, por categoria ou por produto. Quando a cobertura chega ao ponto de pedido, o produto passa para PEDIR EM BREVE.' },
       { q: 'Como o StockAI decide quanto pedir?', a: 'Ele olha a sua posição de estoque — o que você tem mais o que já está a caminho, seja de um fornecedor ou de uma transferência entre depósitos — e sugere o que falta para cobrir o prazo do fornecedor com a almofada de segurança, respeitando a quantidade mínima de compra. Assim ele não pede de novo o que você já encomendou. A quantidade é uma sugestão: no pedido você pode ajustá-la antes de enviar.' },
-      { q: 'Posso usar o StockAI pelo WhatsApp?', a: 'Sim, para o dia a dia. Cada pessoa vincula e verifica o seu número, e a partir daí pode perguntar quais produtos estão em vermelho, quais pedidos continuam pendentes e como está a previsão, com os números da própria conta. O assistente apenas consulta: para aprovar ou receber um pedido, ele indica a tela do aplicativo onde isso é feito. O resumo diário dos produtos em risco e os pedidos aos fornecedores também saem pelo WhatsApp.' },
       { q: 'O StockAI substitui meu ERP?', a: 'Não, ele complementa. Seu ERP registra o que aconteceu: vendas, estoque, compras. O StockAI lê esse histórico, seja exportado em um arquivo ou trazido direto do seu banco de dados, prevê quanto você vai vender e diz o que comprar, quanto e de quem. Você continua faturando e contabilizando onde sempre fez.' },
       { q: 'Como compro o StockAI?', a: 'Você cria sua conta grátis e, quando precisar de mais espaço, passa para o Pro ($59 por mês) ou o Max ($199 por mês) na mesma conta, sem migrar dados. Para empresas que compram com meses de antecedência existe o plano Corporativo, a partir de $890 por mês com contrato anual e cotado. Se preferir instalar em seus servidores, também vendemos o código-fonte por $14.999 USD em pagamento único.' },
       { q: 'Em que formato devo ter meus dados de vendas?', a: 'O StockAI aceita arquivos Excel (.xlsx) e CSV. O arquivo precisa ter pelo menos uma coluna de data, uma coluna de identificador do produto (SKU ou nome) e uma coluna de quantidade vendida. O sistema detecta sozinho qual coluna é qual.' },

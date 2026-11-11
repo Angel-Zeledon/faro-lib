@@ -149,7 +149,7 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
     limits: {
       title: 'Límites',
       perMinute: n => `${n} llamadas por minuto por clave.`,
-      noApi: 'La API, el servidor MCP y el bot de WhatsApp vienen con los planes Pro, Max y Corporativo; el plan Gratis no los incluye.',
+      noApi: 'La API y el servidor MCP vienen con los planes Pro, Max y Corporativo; el plan Gratis no los incluye.',
       over: 'Al pasarte recibes 429 con la cabecera Retry-After (segundos). El mismo 429 sirve para el límite por minuto y para el tope diario, y su cuerpo no trae error_code.',
       noHeaders: 'No hay cabeceras X-RateLimit-*: la única señal es el 429 con Retry-After. Cuenta tus llamadas o espera el 429.',
     },
@@ -359,7 +359,7 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
     limits: {
       title: 'Limits',
       perMinute: n => `${n} calls per minute per key.`,
-      noApi: 'The API, the MCP server and the WhatsApp bot come with the Pro, Max and Corporate plans; the Free plan does not include them.',
+      noApi: 'The API and the MCP server come with the Pro, Max and Corporate plans; the Free plan does not include them.',
       over: 'Over the limit you get 429 with a Retry-After header (seconds). The same 429 serves the per-minute limit and the daily cap, and its body has no error_code.',
       noHeaders: 'There are no X-RateLimit-* headers: the only signal is the 429 with Retry-After. Count your own calls or wait for the 429.',
     },

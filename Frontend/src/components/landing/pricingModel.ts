@@ -45,14 +45,13 @@ export interface PlanDef {
   annualContract?: boolean
   api: boolean
   mcp: boolean
-  whatsappBot: boolean
   limits: PlanLimits
 }
 
 export const FREE_PLAN: PlanDef = {
   key: 'free',
   monthly: 0,
-  api: false, mcp: false, whatsappBot: false,
+  api: false, mcp: false,
   // plans.py FREE
   limits: {
     skus: 100, users: 2, warehouses: 1, savedForecasts: 3, trainingsPerDay: 1,
@@ -63,7 +62,7 @@ export const FREE_PLAN: PlanDef = {
 export const PRO_PLAN: PlanDef = {
   key: 'pro',
   monthly: 59,
-  api: true, mcp: true, whatsappBot: true,
+  api: true, mcp: true,
   // plans.py PRO
   limits: {
     skus: 1_000, users: 5, warehouses: 3, savedForecasts: 20, trainingsPerDay: 10,
@@ -74,7 +73,7 @@ export const PRO_PLAN: PlanDef = {
 export const MAX_PLAN: PlanDef = {
   key: 'max',
   monthly: 199,
-  api: true, mcp: true, whatsappBot: true,
+  api: true, mcp: true,
   // plans.py MAX
   limits: {
     skus: 10_000, users: 20, warehouses: 10, savedForecasts: 100, trainingsPerDay: 40,
@@ -91,7 +90,7 @@ export const CORPORATE_PLAN: PlanDef = {
   monthly: 890,
   from: true,
   annualContract: true,
-  api: true, mcp: true, whatsappBot: true,
+  api: true, mcp: true,
   limits: {
     skus: null, users: null, warehouses: null, savedForecasts: null, trainingsPerDay: null,
     apiKeys: null, apiCallsPerDay: null, uploadMb: 2_000,

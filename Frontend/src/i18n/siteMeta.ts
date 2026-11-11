@@ -44,7 +44,7 @@ const es: SiteMetaCopy = {
       title: 'Precios de StockAI: Gratis, Pro ($59) y Max ($199) al mes',
       description:
         'StockAI tiene un plan Gratis para siempre, Pro a $59 y Max a $199 al mes, y un plan Corporativo cotizado. ' +
-        'El mismo motor de pronóstico en todos; la API, el servidor MCP y el bot de WhatsApp desde Pro.',
+        'El mismo motor de pronóstico en todos; la API y el servidor MCP desde Pro.',
     },
     how: {
       title: 'StockAI: cómo funciona, de tus ventas al pronóstico y a la compra',
@@ -107,7 +107,7 @@ const en: SiteMetaCopy = {
       title: 'StockAI pricing: Free, Pro ($59) and Max ($199) a month',
       description:
         'StockAI has a Free plan forever, Pro at $59 and Max at $199 a month, and a quoted Corporate plan. ' +
-        'The same forecasting engine on all of them; the API, MCP server and WhatsApp bot from Pro up.',
+        'The same forecasting engine on all of them; the API and MCP server from Pro up.',
     },
     how: {
       title: 'How StockAI works: from your sales to the forecast and the order',

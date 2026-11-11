@@ -49,7 +49,7 @@ export const pt: DevelopersCopy = {
   limits: {
     title: 'Limites',
     perMinute: n => `${n} chamadas por minuto por chave.`,
-    noApi: 'A API, o servidor MCP e o bot do WhatsApp vêm com os planos Pro, Max e Corporativo; o plano Grátis não os inclui.',
+    noApi: 'A API e o servidor MCP vêm com os planos Pro, Max e Corporativo; o plano Grátis não os inclui.',
     over: 'Ao ultrapassar o limite, você recebe 429 com o cabeçalho Retry-After (em segundos). O mesmo 429 serve para o limite por minuto e para o teto diário, e o corpo dele não traz error_code.',
     noHeaders: 'Não há cabeçalhos X-RateLimit-*: o único sinal é o 429 com Retry-After. Conte as suas chamadas ou espere o 429.',
   },

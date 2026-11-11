@@ -18,7 +18,7 @@ export const pt: SiteMetaCopy = {
       title: 'Preços da StockAI: Grátis, Pro ($59) e Max ($199) por mês',
       description:
         'A StockAI tem um plano Grátis para sempre, Pro a $59 e Max a $199 por mês, e um plano Corporativo sob cotação. ' +
-        'O mesmo motor de previsão em todos; a API, o servidor MCP e o bot do WhatsApp a partir do Pro.',
+        'O mesmo motor de previsão em todos; a API e o servidor MCP a partir do Pro.',
     },
     how: {
       title: 'StockAI: como funciona, das suas vendas à previsão e à compra',

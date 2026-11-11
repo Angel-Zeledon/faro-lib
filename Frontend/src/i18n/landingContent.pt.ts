@@ -315,7 +315,7 @@ export const pt: ContentCopy = {
       { tag: 'API', title: 'API pública com chaves', desc: 'O seu sistema pode enviar vendas e estoque e receber o semáforo sem que ninguém abra o StockAI. As chaves têm escopo de leitura ou de escrita, cada chamada é medida, e a documentação traz exemplos reais.' },
       { tag: 'Assistentes de IA', title: 'Servidor MCP somente leitura', desc: 'Um cliente de IA compatível com MCP pode consultar o seu estoque com a mesma chave de API e o mesmo limite. São cinco ferramentas e todas só leem: nenhuma escreve nem aprova nada.' },
       { tag: 'Eventos', title: 'Webhooks', desc: 'O StockAI avisa um endereço HTTPS seu quando uma previsão termina ou falha (job.completed e job.failed), para que o seu sistema reaja sem consultar a cada momento.' },
-      { tag: 'Mensagens', title: 'WhatsApp e e-mail', desc: 'O resumo diário de produtos em risco e os pedidos a fornecedores saem por e-mail e por WhatsApp. Com o WhatsApp, cada pessoa vincula o seu número e pode perguntar ao assistente como está o seu estoque; o assistente só consulta.' },
+      { tag: 'Mensagens', title: 'WhatsApp e e-mail', desc: 'O resumo diário de produtos em risco e os pedidos a fornecedores saem por e-mail e por WhatsApp.' },
       { tag: 'Relatórios', title: 'Excel e PDF', desc: 'Os pedidos de compra são exportados em CSV ou PDF, e os relatórios em Excel e PDF, para o seu sistema ou para quem trabalha em planilhas.' },
     ],
     formatsTitle: 'Dados de que o StockAI precisa',
@@ -385,7 +385,7 @@ export const pt: ContentCopy = {
         items: [
           'Contas de teste de 24 horas a partir da página inicial, com dados de exemplo e sem cadastro.',
           'Cada ação do aplicativo pode ser chamada com uma chave de API, com escopo de leitura ou escrita, medida e documentada.',
-          'Um assistente único com os números da sua conta, no aplicativo e por WhatsApp.',
+          'Um assistente único com os números da sua conta, no aplicativo.',
           'Limites do semáforo configuráveis: quantos prazos de cobertura marcam PEDIR JÁ e EXCESSO DE ESTOQUE, por empresa, fornecedor ou categoria.',
           'O StockAI se instala como aplicativo, e as telas do dia a dia se adaptam ao celular.',
         ],

@@ -126,7 +126,7 @@ export interface LandingCopy {
     channels: string
     // The comparison table: one label per row, then how a value is written.
     tableTitle: string
-    rows: Record<'skus' | 'users' | 'warehouses' | 'savedForecasts' | 'trainingsPerDay' | 'apiKeys' | 'apiCallsPerDay' | 'mcp' | 'whatsappBot' | 'uploadMb', string>
+    rows: Record<'skus' | 'users' | 'warehouses' | 'savedForecasts' | 'trainingsPerDay' | 'apiKeys' | 'apiCallsPerDay' | 'mcp' | 'uploadMb', string>
     agreed: string; notIncluded: string; included: string
     perDayPerKey: string; keys: string; mb: string
     // Short, checkable promises shown as ticks. "No checkout" is only true
@@ -304,14 +304,13 @@ const es: LandingCopy = {
       { when: 'En pedidos', title: 'La orden sale armada por proveedor', desc: 'Con el motivo de cada línea. La revisas, la ajustas y la envías por correo (o por WhatsApp), o la exportas en PDF para tu sistema.' },
       // Receptions: MIN_LEAD_TIME_OBSERVATIONS = 3 in backend/inventory/service.py
       { when: 'Cuando llega la mercadería', title: 'Cada recepción enseña algo', desc: 'Registras la llegada, completa o parcial, y StockAI anota cuántos días tardó de verdad. Desde la tercera entrega, ese proveedor se planifica con su plazo real.' },
-      // AI analyst (web) and WhatsApp share backend/assistant/ — read-only tools;
-      // the WhatsApp write tools are suspended (backend/whatsapp/agent.py)
-      { when: 'Cuando surge una duda', title: 'Le preguntas a tu analista de IA', desc: 'En la aplicación o por WhatsApp: qué está en rojo, qué pedidos siguen pendientes, cómo viene el pronóstico. Responde con las cifras de tu propia cuenta y te lleva a la pantalla donde se hace cada cosa: aprobar y recibir órdenes sigue siendo tuyo, en la aplicación.' },
+      // AI analyst (web): backend/assistant/ — read-only tools
+      { when: 'Cuando surge una duda', title: 'Le preguntas a tu analista de IA', desc: 'En la aplicación: qué está en rojo, qué pedidos siguen pendientes, cómo viene el pronóstico. Responde con las cifras de tu propia cuenta y te lleva a la pantalla donde se hace cada cosa: aprobar y recibir órdenes sigue siendo tuyo, en la aplicación.' },
     ],
   },
   features: {
     tag: 'Funciones',
-    title: 'Predicción de ventas completa, y todo lo que decides con ella. Con API, servidor MCP y bot de WhatsApp.',
+    title: 'Predicción de ventas completa, y todo lo que decides con ella. Con API y servidor MCP.',
     lead: 'Todo lo que hace StockAI: primero el pronóstico, después las compras, el inventario y los proveedores que se planifican con él.',
     groups: [
       { name: 'Pronóstico de ventas con IA', items: [
@@ -575,7 +574,7 @@ const es: LandingCopy = {
   pricing: {
     tag: 'Precio',
     title: 'El mismo motor completo en todos los planes. Cambia el espacio.',
-    lead: 'El pronóstico con IA, el semáforo, las órdenes de compra, las bodegas, el optimizador, el simulador, las alertas y el analista vienen completos desde el plan Gratis. Lo que crece de un plan a otro es el espacio: productos, usuarios, bodegas. La API, el servidor MCP y el bot de WhatsApp empiezan en Pro.',
+    lead: 'El pronóstico con IA, el semáforo, las órdenes de compra, las bodegas, el optimizador, el simulador, las alertas y el analista vienen completos desde el plan Gratis. Lo que crece de un plan a otro es el espacio: productos, usuarios, bodegas. La API y el servidor MCP empiezan en Pro.',
     plans: {
       free: { label: 'Gratis', tagline: 'Para empezar y para un negocio chico. Sin tarjeta y sin vencimiento.', cta: 'Crear mi cuenta' },
       pro: { label: 'Pro', tagline: 'Para el distribuidor que ya creció: un equipo, varias bodegas y su sistema conectado por API.', cta: 'Empezar Pro' },
@@ -586,7 +585,7 @@ const es: LandingCopy = {
     from: 'Desde {price}',
     annual: 'Contrato anual',
     forever: 'Para siempre',
-    channels: 'Con API, servidor MCP y bot de WhatsApp',
+    channels: 'Con API y servidor MCP',
     tableTitle: 'Qué incluye cada plan',
     rows: {
       skus: 'Productos (SKUs)',
@@ -597,7 +596,6 @@ const es: LandingCopy = {
       apiKeys: 'API y llaves de API',
       apiCallsPerDay: 'Llamadas a la API',
       mcp: 'Servidor MCP',
-      whatsappBot: 'Bot de WhatsApp',
       uploadMb: 'Tamaño de archivo',
     },
     agreed: 'Según cotización',
@@ -608,7 +606,7 @@ const es: LandingCopy = {
     mb: '{n} MB',
     noStrings: ['Sin tarjeta para el plan Gratis', 'El plan Gratis no vence', 'Cambias de plan sin migrar datos'],
     noStringsCheckout: ['Sin tarjeta para el plan Gratis', 'Pro y Max se cancelan cuando quieras', 'Cambias de plan sin migrar datos'],
-    startNote: 'Crea tu cuenta y contrátalo desde la app, con tarjeta o PayPal. El pago lo procesa Stripe, PayPal u ONVO; tus datos de tarjeta nunca pasan por StockAI.',
+    startNote: 'Crea tu cuenta y contrátalo desde la app, con tarjeta. El pago lo procesa ONVO; tus datos de tarjeta nunca pasan por StockAI.',
     planWaPrefill: 'Hola, quiero el plan {plan} de StockAI.',
     planMailSubject: 'StockAI — plan {plan}',
     closing: 'Empieza gratis hoy. Cuando te quede corto — un catálogo que creció, una segunda bodega, un tercero en el equipo — pasas a Pro o a Max en la misma cuenta, sin migrar nada.',
@@ -621,9 +619,9 @@ const es: LandingCopy = {
       lead: 'No es otro producto: lo incluye todo, con los techos levantados y acordados en la cotización.',
       itemsTitle: 'Qué incluye',
       items: [
-        'Todo lo de Max (API, servidor MCP y bot de WhatsApp), con los techos acordados en la cotización',
+        'Todo lo de Max (API y servidor MCP), con los techos acordados en la cotización',
         'Muchas bodegas y muchos usuarios, con flujo de aprobación de pedidos y registro de auditoría',
-        'Inicio de sesión único (SSO) de tu empresa, conteo físico de inventario, ingreso de datos por correo y API',
+        'Conteo físico de inventario, ingreso de datos por correo y API',
         'Pedidos comprometidos de tus clientes, con fecha, cantidad y probabilidad, sumados al pronóstico',
         'Acompañamiento en el arranque y una persona de contacto con nombre',
       ],
@@ -643,7 +641,7 @@ const es: LandingCopy = {
     itemsTitle: 'Qué recibes',
     items: [
       'El código fuente completo: el motor de pronóstico, la API, el frontend y el worker',
-      'Todas las funciones del producto: pronóstico con IA, semáforo, órdenes de compra, bodegas, optimizador, alertas, API, servidor MCP y bot de WhatsApp',
+      'Todas las funciones del producto: pronóstico con IA, semáforo, órdenes de compra, bodegas, optimizador, alertas, API y servidor MCP',
       'Instalación en tu propio servidor con Docker Compose, con tus datos solo en tu infraestructura',
       'El panel de instalación para configurar correo, WhatsApp, IA y el resto de servicios',
     ],
@@ -761,9 +759,6 @@ const es: LandingCopy = {
       { q: '¿Qué es el punto de reorden y cómo lo calcula StockAI?', a: 'Es el nivel de existencias en el que conviene pedir: lo que vas a vender mientras esperas que llegue el pedido, más un colchón de seguridad. StockAI lo calcula para cada producto con la demanda que pronostica la IA, el plazo real del proveedor y, si le pides cada cierto tiempo, ese intervalo también. El colchón crece cuando la venta del producto es más variable y cuando el proveedor es irregular en sus entregas, y su tamaño lo decide el nivel de servicio que eliges: para toda la empresa, por proveedor, por categoría o por producto. Cuando la cobertura llega al punto de reorden, el producto pasa a PEDIR PRONTO.' },
       // _calc_recommended: order-up-to against the inventory position (stock + incoming), MOQ.
       { q: '¿Cómo decide StockAI cuánto pedir?', a: 'Mira tu posición de inventario — lo que tienes más lo que ya viene en camino, sea de un proveedor o de un traslado entre bodegas — y sugiere lo que falta para cubrir el plazo del proveedor con su colchón de seguridad, respetando el mínimo de compra. Así no te pide otra vez lo que ya ordenaste. La cantidad es una sugerencia: en la orden la puedes ajustar antes de enviarla.' },
-      // backend/whatsapp/tools.py: semaphore_status, list_pending_pos,
-      // forecast_summary; read-only since the shared assistant core (backend/assistant/).
-      { q: '¿Puedo usar StockAI desde WhatsApp?', a: 'Sí, para lo del día a día. Cada persona vincula y verifica su número, y desde ahí puede preguntar qué productos están en rojo, qué pedidos siguen pendientes y cómo viene el pronóstico, con las cifras de su propia cuenta. El asistente solo consulta: para aprobar o recibir una orden te indica la pantalla de la aplicación donde se hace. El resumen diario de productos en riesgo y las órdenes a proveedores también salen por WhatsApp.' },
       { q: '¿StockAI reemplaza a mi ERP?', a: 'No, lo complementa. Tu ERP registra lo que pasó: ventas, existencias, compras. StockAI lee esa historia, la exportes en un archivo o la traiga directo de tu base de datos, pronostica cuánto vas a vender y te dice qué comprar, cuánto y a quién. Sigues facturando y contabilizando donde siempre.' },
       { q: '¿Cómo compro StockAI?', a: 'Creas tu cuenta gratis y, cuando la necesites más grande, pasas a Pro ($59 al mes) o a Max ($199 al mes) desde la misma cuenta, sin migrar datos. Para empresas que compran con meses de anticipación está el plan Corporativo, desde $890 al mes con contrato anual y cotizado. Si prefieres instalarlo en tus servidores, también vendemos el código fuente por $14.999 USD en un pago único.' },
       { q: '¿En qué formato debo tener mis datos de ventas?', a: 'StockAI acepta archivos Excel (.xlsx) y CSV. El archivo debe tener al menos una columna de fecha, una columna de identificador del producto (SKU o nombre) y una columna de cantidad vendida. El sistema detecta automáticamente qué columna es cuál.' },
@@ -898,12 +893,12 @@ const en: LandingCopy = {
       { when: 'In inventory', title: 'What to order, and how much, already worked out', desc: 'Your whole catalogue in ORDER NOW, ORDER SOON, OK and OVERSTOCK. The suggested quantity already accounts for what is on its way and is measured against each supplier’s real lead time.' },
       { when: 'In orders', title: 'The order comes out grouped by supplier', desc: 'With the reason for every line. You review it, adjust it and send it by email (or by WhatsApp), or export it as a PDF for your system.' },
       { when: 'When the goods arrive', title: 'Every reception teaches it something', desc: 'You record the arrival, complete or partial, and StockAI notes how many days it really took. From the third delivery, that supplier is planned with its real lead time.' },
-      { when: 'When a question comes up', title: 'You ask your AI analyst', desc: 'In the app or on WhatsApp: what is in the red, which orders are still pending, how the forecast looks. It answers with your own account’s figures and points you to the screen where each thing is done: approving and receiving orders stays yours, in the app.' },
+      { when: 'When a question comes up', title: 'You ask your AI analyst', desc: 'In the app: what is in the red, which orders are still pending, how the forecast looks. It answers with your own account’s figures and points you to the screen where each thing is done: approving and receiving orders stays yours, in the app.' },
     ],
   },
   features: {
     tag: 'Features',
-    title: 'Complete sales forecasting, and everything you decide with it. With an API, an MCP server and a WhatsApp bot.',
+    title: 'Complete sales forecasting, and everything you decide with it. With an API and an MCP server.',
     lead: 'Everything StockAI does: the forecast first, then the purchasing, inventory and suppliers planned from it.',
     groups: [
       { name: 'AI sales forecasting', items: [
@@ -1140,7 +1135,7 @@ const en: LandingCopy = {
   pricing: {
     tag: 'Pricing',
     title: 'The same complete engine on every plan. What changes is the room.',
-    lead: 'AI forecasting, the signal, purchase orders, warehouses, the optimiser, the simulator, the alerts and the analyst are all complete from the Free plan up. What grows from one plan to the next is the room: products, users, warehouses. The API, the MCP server and the WhatsApp bot start on Pro.',
+    lead: 'AI forecasting, the signal, purchase orders, warehouses, the optimiser, the simulator, the alerts and the analyst are all complete from the Free plan up. What grows from one plan to the next is the room: products, users, warehouses. The API and the MCP server start on Pro.',
     plans: {
       free: { label: 'Free', tagline: 'To get started, and for a small business. No card, no expiry.', cta: 'Create my account' },
       pro: { label: 'Pro', tagline: 'For the distributor that has grown: a team, a few warehouses and its own system plugged in through the API.', cta: 'Start Pro' },
@@ -1151,7 +1146,7 @@ const en: LandingCopy = {
     from: 'From {price}',
     annual: 'Annual contract',
     forever: 'Forever',
-    channels: 'With the API, the MCP server and the WhatsApp bot',
+    channels: 'With the API and the MCP server',
     tableTitle: 'What each plan includes',
     rows: {
       skus: 'Products (SKUs)',
@@ -1162,7 +1157,6 @@ const en: LandingCopy = {
       apiKeys: 'API and API keys',
       apiCallsPerDay: 'API calls',
       mcp: 'MCP server',
-      whatsappBot: 'WhatsApp bot',
       uploadMb: 'File size',
     },
     agreed: 'Agreed in the quote',
@@ -1173,7 +1167,7 @@ const en: LandingCopy = {
     mb: '{n} MB',
     noStrings: ['No card for the Free plan', 'The Free plan does not expire', 'Change plans without migrating data'],
     noStringsCheckout: ['No card for the Free plan', 'Cancel Pro or Max whenever you like', 'Change plans without migrating data'],
-    startNote: 'Create your account and subscribe from inside the app, by card or PayPal. Stripe, PayPal or ONVO handles the payment; your card details never pass through StockAI.',
+    startNote: 'Create your account and subscribe from inside the app, by card. ONVO handles the payment; your card details never pass through StockAI.',
     planWaPrefill: 'Hi, I would like the StockAI {plan} plan.',
     planMailSubject: 'StockAI — {plan} plan',
     closing: 'Start free today. When you outgrow it — a catalogue that grew, a second warehouse, a third person on the team — move to Pro or Max on the same account, with nothing to migrate.',
@@ -1186,9 +1180,9 @@ const en: LandingCopy = {
       lead: 'It is not a different product: it includes everything, with the ceilings lifted and agreed in the quote.',
       itemsTitle: 'What it includes',
       items: [
-        'Everything in Max (API, MCP server and WhatsApp bot), with the ceilings agreed in the quote',
+        'Everything in Max (API and MCP server), with the ceilings agreed in the quote',
         'Many warehouses and many users, with a purchase-order approval workflow and an audit trail',
-        "Your company's single sign-on (SSO), physical stock counts, data intake by e-mail and the API",
+        'Physical stock counts, data intake by e-mail and the API',
         'Your customers’ committed orders, with date, quantity and probability, added to the forecast',
         'Onboarding support and a named contact person',
       ],
@@ -1207,7 +1201,7 @@ const en: LandingCopy = {
     itemsTitle: 'What you get',
     items: [
       'The complete source code: the forecasting engine, the API, the frontend and the worker',
-      'Every feature in the product: AI forecasting, the stock signal, purchase orders, warehouses, the optimiser, alerts, the API, the MCP server and the WhatsApp bot',
+      'Every feature in the product: AI forecasting, the stock signal, purchase orders, warehouses, the optimiser, alerts, the API and the MCP server',
       'Installation on your own server with Docker Compose, with your data only on your infrastructure',
       'The installation panel to configure email, WhatsApp, AI and the rest of the services',
     ],
@@ -1316,7 +1310,6 @@ const en: LandingCopy = {
       { q: 'Can I add orders my customers have already placed in advance?', a: 'Yes. A large customer who orders months or years ahead does not show up in your history until the sale happens, so it is recorded separately: product, delivery date, quantity, customer and how sure it is. It is added to the statistical forecast as the committed quantity times its probability, and every row says which committed order moved it. If that customer is already inside your history, you mark it so it is not counted twice.' },
       { q: 'What is the reorder point, and how does StockAI work it out?', a: 'It is the stock level at which it is time to order: what you will sell while you wait for the order to arrive, plus a safety buffer. StockAI works it out for every product from the demand the AI forecasts, the supplier’s real lead time and, if you order from them on a fixed cycle, that interval too. The buffer grows when the product’s sales are more variable and when the supplier is irregular in its deliveries, and its size is set by the service level you choose: for the whole company, per supplier, per category or per product. When coverage reaches the reorder point, the product moves to ORDER SOON.' },
       { q: 'How does StockAI decide how much to order?', a: 'It looks at your inventory position — what you have plus what is already on its way, whether from a supplier or a transfer between warehouses — and suggests what is missing to cover the supplier’s lead time with its safety buffer, respecting the minimum order quantity. So it never asks you to order again what you already ordered. The quantity is a suggestion: you can adjust it on the order before sending it.' },
-      { q: 'Can I use StockAI from WhatsApp?', a: 'Yes, for the day-to-day. Each person links and verifies their number, and from there they can ask which products are in the red, which orders are still pending and how the forecast looks, with their own account’s figures. The assistant only reads: to approve or receive an order it points you to the screen in the app where that is done. The daily summary of at-risk products and orders to suppliers go out by WhatsApp too.' },
       { q: 'Does StockAI replace my ERP?', a: 'No, it complements it. Your ERP records what happened: sales, stock, purchases. StockAI reads that history, whether you export it as a file or it pulls it straight from your database, forecasts how much you will sell and tells you what to buy, how much and from whom. You keep invoicing and accounting where you always have.' },
       { q: 'How do I buy StockAI?', a: 'You create your account for free and, when you need it bigger, move to Pro ($59 a month) or Max ($199 a month) on the same account, with no data to migrate. For companies that buy months ahead there is the Corporate plan, from $890 a month on an annual contract, quoted. If you would rather install it on your own servers, we also sell the source code for $14,999 USD in a one-time payment.' },
       { q: 'What format does my sales data need to be in?', a: 'StockAI accepts Excel (.xlsx) and CSV. The file needs at least a date column, a product identifier column (SKU or name) and a quantity-sold column. The system works out which column is which.' },
