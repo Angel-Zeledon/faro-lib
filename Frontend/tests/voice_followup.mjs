@@ -327,9 +327,23 @@ for (const secret of ['hunter2-secret', 'texto-escrito-privado', 'borrador-en-ed
 check('screen: text next to a skipped field is still read', () => formText.includes('Nota:') && formText.includes('fin'))
 // Without childNodes, mixed content is read from textContent — which would
 // carry a textarea's text from any depth. Then only the elements are read.
+// A table cell and a heading are read with textOf as a whole — where the
+// fallback would bite.
 const bareText = screenOf(bare('div', {},
   bare('div', {}, bare('p', {}, 'Nota: ', bare('span', {}, bare('textarea', {}, 'texto-escrito-privado')), ' fin')),
+  bare('h2', {}, 'Resumen ', bare('div', {}, bare('input', {}, 'valor-de-input-privado'))),
+  bare('table', {}, bare('tr', {},
+    bare('td', {}, 'Nota ', bare('div', {}, bare('textarea', {}, 'celda-privada'))),
+    bare('td', {}, 'SKU-024'))),
   bare('p', {}, 'Cobertura ', bare('b', {}, '12'), ' días')))
+for (const secret of ['texto-escrito-privado', 'valor-de-input-privado', 'celda-privada']) {
+  check(`screen (no childNodes): "${secret}" never leaks through textContent`, () => !bareText.includes(secret))
+}
+check('screen: a table cell next to a field reads its own words only', () => {
+  const t = screenOf(h('div', {}, h('table', {}, h('tr', {},
+    h('td', {}, 'Nota ', h('div', {}, h('textarea', {}, 'celda-privada'))), h('td', {}, 'SKU-024')))))
+  return t.includes('Nota | SKU-024') && !t.includes('celda-privada')
+})
 check('screen (no childNodes): a nested field\'s text never leaks through textContent', () =>
   !bareText.includes('texto-escrito-privado'))
 check('screen (no childNodes): mixed content with nothing skipped is read whole', () =>
