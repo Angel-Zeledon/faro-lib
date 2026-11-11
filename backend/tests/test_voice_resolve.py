@@ -434,3 +434,130 @@ class TestNoWritesAndRateLimit:
             assert _counts(tenant_id)["rate_events"] == 20
         finally:
             execute("DELETE FROM auth_rate_events WHERE key = %s", (f"voice:{tenant_id}",))
+
+
+# ── Consecutive actions: `rest` and the setting op ───────────────────────────
+
+def _plan_with_rest(steps, rest, reply="Abro Proveedores", **extra):
+    return json.dumps({"steps": steps, "reply": reply, "understood": True, "rest": rest, **extra})
+
+
+class TestRest:
+    def test_rest_passes_through_after_a_navigate(self, client, auth_headers, fake_llm):
+        fake_llm(_plan_with_rest([{"op": "navigate", "path": "/proveedores"}],
+                                 "aprueba el pedido de Acme"))
+        r = _resolve(client, auth_headers)
+        assert r.status_code == 200, r.text
+        assert r.json()["data"] == {
+            "steps": [{"op": "navigate", "path": "/proveedores"}], "reply": "Abro Proveedores",
+            "understood": True, "intent": "action", "rest": "aprueba el pedido de Acme",
+        }
+
+    def test_steps_after_a_navigate_are_dropped_when_rest_is_set(
+            self, client, auth_headers, fake_llm):
+        """The model has not seen the next screen: refs it names there are this
+        screen's refs, and would press something else entirely."""
+        fake_llm(_plan_with_rest([{"op": "fill", "ref": "e3", "text": "aceite"},
+                                  {"op": "navigate", "path": "/proveedores"},
+                                  {"op": "click", "ref": "e1"},
+                                  {"op": "scroll", "to": "down"}],
+                                 "aprueba el pedido de Acme"))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data["steps"] == [{"op": "fill", "ref": "e3", "text": "aceite"},
+                                 {"op": "navigate", "path": "/proveedores"}]
+        assert data["rest"] == "aprueba el pedido de Acme"
+
+    def test_without_rest_a_plan_and_its_shape_are_unchanged(self, client, auth_headers, fake_llm):
+        steps = [{"op": "navigate", "path": "/proveedores"}, {"op": "scroll", "to": "down"}]
+        fake_llm(_answer(steps, "Abro Proveedores"))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data == {"steps": steps, "reply": "Abro Proveedores", "understood": True,
+                        "intent": "action"}
+
+    def test_rest_is_one_line(self, client, auth_headers, fake_llm):
+        fake_llm(_plan_with_rest([{"op": "navigate", "path": "/proveedores"}],
+                                 "  aprueba\n el   pedido\tde Acme "))
+        assert _resolve(client, auth_headers).json()["data"]["rest"] == "aprueba el pedido de Acme"
+
+    @pytest.mark.parametrize("bad_rest", [
+        "x" * 301, "", "   ", 123, ["aprueba"], {"text": "aprueba"},
+        "Aprueba el pedido del ACEITE",   # the command itself: it would loop forever
+    ])
+    def test_a_bad_rest_is_dropped_and_the_steps_still_run(
+            self, client, auth_headers, fake_llm, bad_rest):
+        fake_llm(_plan_with_rest([{"op": "navigate", "path": "/proveedores"},
+                                  {"op": "scroll", "to": "down"}], bad_rest))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert "rest" not in data
+        # Without a valid rest nothing is cut at the navigate.
+        assert data["steps"] == [{"op": "navigate", "path": "/proveedores"},
+                                 {"op": "scroll", "to": "down"}]
+        assert data["understood"] is True
+
+    def test_a_rest_of_exactly_300_chars_survives(self, client, auth_headers, fake_llm):
+        rest = "a" * 300
+        fake_llm(_plan_with_rest([{"op": "navigate", "path": "/proveedores"}], rest))
+        assert _resolve(client, auth_headers).json()["data"]["rest"] == rest
+
+    def test_no_rest_after_a_plan_with_a_hole(self, client, auth_headers, fake_llm):
+        fake_llm(_plan_with_rest([{"op": "fill", "ref": "e3", "text": "aceite"},
+                                  {"op": "click", "ref": "e99"},
+                                  {"op": "navigate", "path": "/proveedores"}],
+                                 "aprueba el pedido de Acme"))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data["steps"] == [{"op": "fill", "ref": "e3", "text": "aceite"}]
+        assert "rest" not in data
+
+    def test_no_rest_when_nothing_survives(self, client, auth_headers, fake_llm):
+        fake_llm(_plan_with_rest([{"op": "navigate", "path": "/admin"}], "borra todo"))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data == {"steps": [], "reply": "Abro Proveedores", "understood": False,
+                        "intent": "action"}
+
+    def test_no_rest_when_the_model_doubts_its_plan(self, client, auth_headers, fake_llm):
+        fake_llm(_plan_with_rest([{"op": "navigate", "path": "/proveedores"}], "aprueba",
+                                 understood=False))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data["steps"] == [] and "rest" not in data
+
+    def test_no_rest_with_a_question(self, client, auth_headers, fake_llm):
+        fake_llm(json.dumps({"intent": "question", "steps": [], "understood": True,
+                             "reply": None, "rest": "abre proveedores"}))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data == {"steps": [], "reply": None, "understood": True, "intent": "question"}
+
+
+class TestSettingStep:
+    @pytest.mark.parametrize("key,value", [
+        ("theme", "dark"), ("theme", "light"), ("theme", "toggle"),
+        ("language", "es"), ("language", "en"), ("language", "pt"), ("language", "next"),
+    ])
+    def test_a_known_setting_passes_unchanged(self, client, auth_headers, fake_llm, key, value):
+        fake_llm(_answer([{"op": "setting", "key": key, "value": value, "extra": 1}], "Listo"))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data["steps"] == [{"op": "setting", "key": key, "value": value}]
+        assert data["understood"] is True
+
+    @pytest.mark.parametrize("bad_step", [
+        {"op": "setting", "key": "theme", "value": "blue"},
+        {"op": "setting", "key": "theme", "value": "es"},
+        {"op": "setting", "key": "language", "value": "fr"},
+        {"op": "setting", "key": "language", "value": "dark"},
+        {"op": "setting", "key": "volume", "value": "next"},
+        {"op": "setting", "key": "theme"},
+        {"op": "setting", "value": "dark"},
+        {"op": "setting", "key": "theme", "value": 1},
+        {"op": "setting", "key": ["theme"], "value": "dark"},
+    ])
+    def test_an_unknown_setting_is_dropped_with_everything_after_it(
+            self, client, auth_headers, fake_llm, bad_step):
+        fake_llm(_answer([{"op": "scroll", "to": "top"}, bad_step, {"op": "click", "ref": "e1"}]))
+        data = _resolve(client, auth_headers).json()["data"]
+        assert data["steps"] == [{"op": "scroll", "to": "top"}]
+
+    def test_the_prompt_offers_the_setting_op_and_rest(self, client, auth_headers, fake_llm):
+        calls = fake_llm(_answer([{"op": "back"}]))
+        assert _resolve(client, auth_headers).status_code == 200
+        system = calls[0]["system"]
+        assert '"op":"setting"' in system and '"key":"language"' in system
+        assert '"rest"' in system and "300" in system

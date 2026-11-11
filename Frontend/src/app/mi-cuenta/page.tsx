@@ -349,8 +349,10 @@ function AppConfigSection({ t }: { t: (k: string) => string }) {
       <div data-tour="config.appearance" style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
 
         {/* Language. No "Español" caption under the label: the pressed button
-            beside it already says which one is on (same for the theme). */}
-        <div style={{
+            beside it already says which one is on (same for the theme).
+            data-voice-setting: voice mode rings this row when it changes the
+            language ("ve a cambiar el idioma", components/voice/executor). */}
+        <div data-voice-setting="language" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '14px 0', borderBottom: '1px solid var(--border)',
         }}>
@@ -389,8 +391,8 @@ function AppConfigSection({ t }: { t: (k: string) => string }) {
           </div>
         </div>
 
-        {/* Theme */}
-        <div style={{
+        {/* Theme (data-voice-setting: see the language row) */}
+        <div data-voice-setting="theme" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '14px 0',
         }}>

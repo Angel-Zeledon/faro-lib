@@ -10,6 +10,17 @@
  *     → POST /api/voice/resolve  — never the DOM, at most MAX_LLM_ELEMENTS
  *   → executor.runSteps()        — scroll, ring, act; the safety gate lives there
  *
+ * Consecutive actions (owner, 2026-11-10: "ve a configuración y ponme el modo
+ * dark"): splitCommand() cuts the sentence at "y"/"luego"/"and then"/"e
+ * depois" when an action verb follows, and each part runs the pipeline above
+ * against the screen the previous part LEFT — scanned again after it — with
+ * the local resolver first and the model only for that part. A model that
+ * navigates hands back `rest`, which runs the same way on the new screen.
+ * The first failure, refusal or "no" stops the rest; the panel shows
+ * "1/2 Abro Configuración · 2/2 Activo el modo oscuro", and what was not done.
+ * The theme and the language are settings voice changes at once (setting
+ * step): a new language restarts the recogniser in it.
+ *
  * A QUESTION ("¿qué tengo que pedir hoy?") takes another road: the local
  * resolver flags it (or /voice/resolve answers intent 'question') and it goes
  * to POST /api/voice/ask, with the last few Q&A turns kept in memory.
@@ -61,18 +72,21 @@ import {
 } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useTheme } from '@/contexts/ThemeContext'
+import { translations } from '@/i18n/translations'
+import { LANG_NAME, nextLang } from '@/i18n/lang'
 import { useTenantFacts } from '@/hooks/useTenantFacts'
 import { getToken, getUser } from '@/lib/auth'
 import { askVoice, getVoiceCapabilities, isApiError, resolveVoice } from '@/lib/api'
 import { SCREENS, canSee } from '@/components/layout/navItems'
 import {
-  LOCAL_CONFIDENCE, MAX_FILL_CHARS, MAX_HISTORY_TURNS, MAX_LLM_ELEMENTS, MAX_LLM_SCREENS, MAX_SPOKEN_ANSWER_CHARS,
-  MAX_STEPS, MAX_UTTERANCE_CHARS,
-  type UiElement, type UiScreen, type VoiceAskRequest, type VoiceAskResponse, type VoiceLang,
-  type VoiceResolveRequest, type VoiceStep,
+  LANGUAGE_VALUES, LOCAL_CONFIDENCE, MAX_CHAIN_RUNS, MAX_FILL_CHARS, MAX_HISTORY_TURNS, MAX_LLM_ELEMENTS,
+  MAX_LLM_SCREENS, MAX_REST_CHARS, MAX_SPOKEN_ANSWER_CHARS, MAX_STEPS, MAX_UTTERANCE_CHARS, THEME_VALUES,
+  type LanguageValue, type SettingStep, type ThemeValue, type UiElement, type UiScreen, type VoiceAskRequest,
+  type VoiceAskResponse, type VoiceLang, type VoiceResolveRequest, type VoiceStep,
 } from '@/lib/voice/contract'
 import { scanUi, isDangerConfirm } from '@/lib/voice/uiMap'
-import { resolveLocally } from '@/lib/voice/localIntent'
+import { resolveLocally, splitCommand } from '@/lib/voice/localIntent'
 import { rankForLlm } from '@/lib/voice/rank'
 import { buildHints } from '@/lib/voice/hints'
 import { CommandGate, captureEngine, matchWakeWord, type QuickKind } from '@/lib/voice/wake'
@@ -186,7 +200,9 @@ const TOKEN_KEY = 'fp_access_token'
 // Keyed by route + normalised utterance + a signature of the element names
 // sent. The same command on the same screen never costs tokens twice.
 
-const llmCache = new Map<string, { steps: VoiceStep[]; reply: string | null; understood: boolean; question?: true }>()
+const llmCache = new Map<string, {
+  steps: VoiceStep[]; reply: string | null; understood: boolean; question?: true; rest?: string
+}>()
 const LLM_CACHE_MAX = 200
 
 const normUtterance = (s: string) =>
@@ -234,6 +250,13 @@ function validSteps(steps: unknown, refs: Set<string>, paths: Set<string>): Voic
       case 'select':
         if (typeof s.ref !== 'string' || !refs.has(s.ref) || typeof s.option !== 'string') return null
         out.push({ op: 'select', ref: s.ref, option: s.option.slice(0, 60) }); break
+      case 'setting':
+        if (s.key === 'theme' && THEME_VALUES.includes(s.value as ThemeValue)) {
+          out.push({ op: 'setting', key: 'theme', value: s.value as ThemeValue })
+        } else if (s.key === 'language' && LANGUAGE_VALUES.includes(s.value as LanguageValue)) {
+          out.push({ op: 'setting', key: 'language', value: s.value as LanguageValue })
+        } else return null
+        break
       default:
         return null
     }
@@ -255,6 +278,39 @@ function spokenPart(text: string): string {
 }
 
 const capText = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
+
+/** `rest` from the model (VoiceResolveResponse): one line, capped, and never
+ *  the very command it came from — that would ask the same thing forever. */
+function validRest(rest: unknown, utterance: string): string | undefined {
+  if (typeof rest !== 'string') return undefined
+  const text = rest.replace(/\s+/g, ' ').trim()
+  if (!text || text.length > MAX_REST_CHARS) return undefined
+  return normUtterance(text) === normUtterance(utterance) ? undefined : text
+}
+
+/** A catalogue string in a language other than the one rendered right now:
+ *  the line that confirms a language change is said in the NEW language,
+ *  before the app has re-rendered in it. */
+function translateIn(lang: VoiceLang, key: string, params?: Record<string, string | number>): string {
+  const dict = translations[lang] as Record<string, string>
+  let str = dict[key] ?? (translations.es as Record<string, string>)[key] ?? key
+  for (const [k, v] of Object.entries(params ?? {})) str = str.split(`{${k}}`).join(String(v))
+  return str
+}
+
+/** What one command — or one part of a chained one — came to. */
+interface PartResult {
+  ok: boolean
+  /** The line for the panel: what was done, or why not. */
+  text: string
+  tone: VoiceTone
+  /** Nothing to show (stopped, voice turned off, a hush). */
+  silent?: true
+  /** The panel already shows this part's outcome (an answer to a question). */
+  shown?: true
+  /** What the model left to do on the screen it navigated to. */
+  rest?: string
+}
 
 /** Reasons the next clip would hit again: server transcription is left for
  *  the session. The backend (backend/voice/transcribe.py `_REASONS`) renames
@@ -299,7 +355,8 @@ function limitText(
 // ── Provider ─────────────────────────────────────────────────────────────────
 
 export function VoiceProvider({ children }: { children: React.ReactNode }) {
-  const { t, lang } = useLanguage()
+  const { t, lang, setLang } = useLanguage()
+  const { theme, setTheme } = useTheme()
   const router = useRouter()
   const pathname = usePathname()
   const facts = useTenantFacts()
@@ -368,8 +425,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const pendingRef = useRef<{ resolve: (ok: boolean) => void; timer: ReturnType<typeof setTimeout> } | null>(null)
   const screensRef = useRef<UiScreen[]>([])
 
+  /** The theme as last set, ahead of the re-render ("cambia el tema" twice
+   *  in one chained command flips it twice). */
+  const themeRef = useRef(theme)
+
   langRef.current = lang
   tRef.current = t
+  themeRef.current = theme
 
   useEffect(() => {
     const browser = speechSupported()
@@ -865,11 +927,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
 
   // ── One question ───────────────────────────────────────────────────────────
 
-  const ask = useCallback(async (question: string) => {
+  /** Answer a question out loud; true when an answer was shown. */
+  const ask = useCallback(async (question: string): Promise<boolean> => {
     const tt = tRef.current
     const gen = speechGen.current
     // The day's AI is used up: say so without spending a refused call.
-    if (stillLimited(aiLimit, Date.now())) { showReply(limitText(aiLimit, 'simple', tt), 'warn'); return }
+    if (stillLimited(aiLimit, Date.now())) { showReply(limitText(aiLimit, 'simple', tt), 'warn'); return false }
     setPhase('thinking')
     setStatus(tt('voice.thinking'))
     const history = historyRef.current.flatMap(h => [
@@ -897,17 +960,17 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       const lim = isApiError(e) ? readVoiceLimit(e, 'ai', Date.now()) : null
       if (lim) aiLimit = lim
-      if (abortRef.current || !onRef.current) return
+      if (abortRef.current || !onRef.current) return false
       setStatus(null)
       if (lim) showReply(limitText(lim, 'simple', tt), 'warn')
       else if (isApiError(e) && (e.status === 429 || e.code === 'rate_limited')) showReply(tt('voice.rate_limited'), 'warn')
       else showReply(tt('voice.ask_failed'), 'error')
-      return
+      return false
     }
-    if (abortRef.current || !onRef.current) return
+    if (abortRef.current || !onRef.current) return false
     setStatus(null)
     const answer = typeof res?.answer === 'string' ? res.answer.trim() : ''
-    if (!answer) { showReply(tt('voice.ask_empty'), 'warn'); return }
+    if (!answer) { showReply(tt('voice.ask_empty'), 'warn'); return false }
     const shown = capText(answer, MAX_SHOWN_ANSWER_CHARS)
     setReply({
       text: shown, tone: 'info',
@@ -920,22 +983,63 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     ].slice(-MAX_HISTORY_TURNS)
     // The user already said something else while this was on its way: show
     // the answer, do not talk over what they asked next.
-    if (queuedRef.current) return
+    if (queuedRef.current) return true
     await speakAnswer(shown, gen)
+    return true
   }, [showReply, speakAnswer])
+
+  // ── App settings ───────────────────────────────────────────────────────────
+
+  /** A `setting` step, through the same contexts the controls on /mi-cuenta
+   *  use (both persist the choice to the account). Returns the line for the
+   *  panel; after a language change it is written in the NEW language, and
+   *  the recogniser restarts in it (the effect on `lang` above). */
+  const applySetting = useCallback((step: SettingStep): string => {
+    if (step.key === 'theme') {
+      const current = themeRef.current
+      const next = step.value === 'toggle' ? (current === 'dark' ? 'light' : 'dark') : step.value
+      if (next === current) return tRef.current(`voice.setting_theme_already_${next}`)
+      themeRef.current = next
+      setTheme(next)
+      return tRef.current(`voice.setting_theme_${next}`)
+    }
+    const current = langRef.current
+    const next: VoiceLang = step.value === 'next' ? nextLang(current) : step.value
+    if (next === current) return translateIn(next, 'voice.setting_language_already', { language: LANG_NAME[next] })
+    // Ahead of the re-render: the recogniser restarts in it, and a second
+    // "cambia el idioma" in the same sentence moves on from it.
+    langRef.current = next
+    setLang(next)
+    return translateIn(next, `voice.setting_language_${next}`)
+  }, [setTheme, setLang])
 
   // ── One command ────────────────────────────────────────────────────────────
 
-  const execute = useCallback(async (utterance: string) => {
+  /**
+   * One command — or one part of a chained one — against the screen as it is
+   * NOW (scanned here, after whatever the previous part did). Shows progress
+   * through `progress`; the outcome is returned, not shown, so a chain can
+   * say what was and was not done. `vlang`/`allScreens` are those of the
+   * sentence as it was SAID: a part that switches the language must not make
+   * the rest of it unreadable.
+   */
+  const execute = useCallback(async (
+    utterance: string, vlang: VoiceLang, allScreens: UiScreen[], progress: (msg: string) => void,
+  ): Promise<PartResult> => {
     const tt = tRef.current
-    const vlang = langRef.current
-    const allScreens = screensRef.current
+    const quiet: PartResult = { ok: false, text: '', tone: 'info', silent: true }
+    // ask() shows the answer (or why there is none) itself.
+    const answered = (ok: boolean): PartResult => ok
+      ? { ok, text: tt('voice.chain_answered'), tone: 'info', shown: true }
+      : { ok, text: tt('voice.ask_failed'), tone: 'warn', shown: true }
     const snap: ScanSnapshot = scanUi()
     const local = resolveLocally(utterance, vlang, snap.elements, allScreens)
 
-    if (local?.hush) { hush(); return }
+    if (local?.hush) { hush(); return { ok: true, text: '', tone: 'info', silent: true } }
     // A request for information: answered out loud, no /voice/resolve call.
-    if (local?.question) { await ask(utterance); return }
+    if (local?.question) {
+      return answered(await ask(utterance))
+    }
 
     if (local?.answer) {
       // A yes/no answers the app's own ConfirmDialog when one is open — the
@@ -946,30 +1050,27 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       const cancel = document.querySelector<HTMLElement>('[data-confirm-dialog="cancel"]')
       if (accept && local.answer === 'no' && cancel) {
         cancel.click()
-        showReply(tt('voice.cancelled'))
-        return
+        return { ok: false, text: tt('voice.cancelled'), tone: 'info' }
       }
       if (accept && local.answer === 'yes') {
         const name = (accept.getAttribute('aria-label') || accept.innerText || '').trim()
         if (isDangerConfirm(accept)) {
           accept.classList.add('voice-highlight')
           setTimeout(() => accept.classList.remove('voice-highlight'), 1200)
-          showReply(tt('voice.blocked_danger', { name }), 'warn')
-          return
+          return { ok: false, text: tt('voice.blocked_danger', { name }), tone: 'warn' }
         }
         accept.click()
-        showReply(tt('voice.doing_click', { name }))
-        return
+        return { ok: true, text: tt('voice.doing_click', { name }), tone: 'info' }
       }
       // A yes/no with nothing open is not a command.
-      showReply(tt('voice.nothing_to_confirm'))
-      return
+      return { ok: false, text: tt('voice.nothing_to_confirm'), tone: 'info' }
     }
 
     const allRefs = new Set(snap.elements.map(e => e.r))
     const allPaths = new Set(allScreens.map(s => s.p))
     let steps: VoiceStep[] | null = null
     let replyText: string | null = null
+    let rest: string | undefined
 
     if (local && local.confidence >= LOCAL_CONFIDENCE && local.steps.length) {
       steps = validSteps(local.steps, allRefs, allPaths)
@@ -989,68 +1090,148 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       // Simple commands were tried locally above; past the day's ceiling the
       // rest is explained, not sent to be refused again.
       if (!answer && stillLimited(aiLimit, Date.now())) {
-        showReply(limitText(aiLimit, 'simple', tt), 'warn')
-        return
+        return { ok: false, text: limitText(aiLimit, 'simple', tt), tone: 'warn' }
       }
       if (!answer) {
         setPhase('thinking')
-        setStatus(tt('voice.thinking'))
+        progress(tt('voice.thinking'))
         try {
           const res = await resolveVoice(req)
           const ok = validSteps(res?.steps, new Set(elements.map(e => e.r)), new Set(req.screens.map(s => s.p)))
           answer = res?.intent === 'question'
             ? { steps: [], reply: null, understood: true, question: true }
             : ok
-              ? { steps: ok, reply: typeof res.reply === 'string' ? res.reply.slice(0, 300) : null, understood: !!res.understood }
+              ? {
+                steps: ok, reply: typeof res.reply === 'string' ? res.reply.slice(0, 300) : null,
+                understood: !!res.understood,
+                // Only with something to run first: a bare `rest` would just
+                // ask the same thing again on the same screen.
+                ...(ok.length ? { rest: validRest(res.rest, utterance) } : {}),
+              }
               : { steps: [], reply: null, understood: false }
           if (llmCache.size >= LLM_CACHE_MAX) llmCache.delete(llmCache.keys().next().value as string)
           llmCache.set(key, answer)
         } catch (e) {
           const lim = isApiError(e) ? readVoiceLimit(e, 'ai', Date.now()) : null
           if (lim) aiLimit = lim
-          if (abortRef.current || !onRef.current) return
-          if (lim) showReply(limitText(lim, 'simple', tt), 'warn')
-          else if (isApiError(e) && e.code === 'voice_llm_unavailable') showReply(tt('voice.llm_unavailable'), 'warn')
-          else if (isApiError(e) && (e.status === 429 || e.code === 'rate_limited')) showReply(tt('voice.rate_limited'), 'warn')
-          else showReply(tt('voice.resolve_failed'), 'error')
-          setStatus(null)
-          return
+          if (abortRef.current || !onRef.current) return quiet
+          if (lim) return { ok: false, text: limitText(lim, 'simple', tt), tone: 'warn' }
+          if (isApiError(e) && e.code === 'voice_llm_unavailable') return { ok: false, text: tt('voice.llm_unavailable'), tone: 'warn' }
+          if (isApiError(e) && (e.status === 429 || e.code === 'rate_limited')) return { ok: false, text: tt('voice.rate_limited'), tone: 'warn' }
+          return { ok: false, text: tt('voice.resolve_failed'), tone: 'error' }
         }
       }
-      if (abortRef.current || !onRef.current) return
-      if (answer.question) { setStatus(null); await ask(utterance); return }
+      if (abortRef.current || !onRef.current) return quiet
+      if (answer.question) {
+        return answered(await ask(utterance))
+      }
       if (!answer.understood || answer.steps.length === 0) {
-        setStatus(null)
-        showReply(answer.reply || tt('voice.not_understood'), 'warn')
-        return
+        return { ok: false, text: answer.reply || tt('voice.not_understood'), tone: 'warn' }
       }
       steps = answer.steps
       replyText = answer.reply
+      rest = answer.rest
     }
 
     setPhase('acting')
-    if (replyText) setStatus(replyText)
+    if (replyText) progress(replyText)
     let lastReport: string | null = replyText
     const outcome = await runSteps(steps, snap, {
-      t: tt,
+      t: (k, p) => tRef.current(k, p),
       push: path => router.push(path),
       back: () => router.back(),
       confirm: askConfirm,
-      report: msg => { lastReport = msg; setStatus(msg); setPhase('acting') },
+      report: msg => { lastReport = msg; progress(msg); setPhase('acting') },
       aborted: () => abortRef.current || !onRef.current,
       screenName: path => allScreens.find(s => s.p === path.split('?')[0])?.n ?? null,
+      applySetting,
     })
-    if (!onRef.current) return
-    setPhase('listening')
-    setStatus(null)
+    if (!onRef.current) return quiet
     switch (outcome.status) {
-      case 'done':      showReply(replyText || lastReport || tt('voice.done')); break
-      case 'cancelled': showReply(tt('voice.cancelled')); break
-      case 'aborted':   showReply(tt('voice.stopped')); break
-      case 'blocked':   showReply(outcome.message, 'warn'); break
-      case 'failed':    showReply(outcome.message, 'error'); break
+      case 'done':
+        // A step that changed the language reported in the new one: keep
+        // that line rather than the model's sentence in the old one.
+        return { ok: true, text: (steps.some(st => st.op === 'setting') ? lastReport : replyText) || lastReport || tt('voice.done'), tone: 'info', rest }
+      case 'cancelled': return { ok: false, text: tt('voice.cancelled'), tone: 'info' }
+      case 'aborted':   return { ok: false, text: tt('voice.stopped'), tone: 'info' }
+      case 'blocked':   return { ok: false, text: outcome.message, tone: 'warn' }
+      case 'failed':    return { ok: false, text: outcome.message, tone: 'error' }
     }
-  }, [ask, askConfirm, hush, router, showReply])
+  }, [ask, askConfirm, applySetting, hush, router])
+
+  /**
+   * A whole utterance: split into its consecutive commands (one, usually),
+   * each run on the screen the previous one left. A model's `rest` joins the
+   * queue right after the part that produced it. The first part that does
+   * not succeed stops the rest, and the panel says what was done and what
+   * was not.
+   */
+  const runSentence = useCallback(async (utterance: string) => {
+    const vlang = langRef.current
+    const allScreens = screensRef.current
+    const queue = splitCommand(utterance, vlang)
+    const done: string[] = []
+    const numbered = (total: number) => done.map((m, i) => `${i + 1}/${total} ${m}`)
+    let runs = 0
+    while (queue.length) {
+      if (!onRef.current) return
+      const part = queue.shift() as string
+      runs += 1
+      const total = () => done.length + 1 + queue.length
+      const chained = () => total() > 1
+      const progress = (msg: string) => {
+        const n = total()
+        setStatus(n > 1 ? [...numbered(n), `${done.length + 1}/${n} ${msg}`].join(' · ') : msg)
+      }
+      const r = await execute(part, vlang, allScreens, progress)
+      if (!onRef.current) return
+      setStatus(null)
+      if (r.ok && r.rest) queue.unshift(r.rest)
+      if (!r.ok) {
+        if (!chained() && !done.length) { if (!r.silent && !r.shown) showReply(r.text, r.tone); return }
+        const n = total()
+        const tt = tRef.current
+        const reason = r.silent ? tt('voice.stopped') : r.text
+        const left = queue.map(q => tt('voice.chain_part', { text: q })).join(', ')
+        showReply([
+          ...(done.length ? [numbered(n).join(' · ')] : []),
+          tt('voice.chain_stopped', { step: done.length + 1, total: n, reason }),
+          ...(left ? [tt('voice.chain_skipped', { left })] : []),
+        ].join(' '), r.silent ? 'info' : r.tone)
+        return
+      }
+      if (!r.silent) done.push(r.text)
+      if (queue.length && runs >= MAX_CHAIN_RUNS) {
+        const tt = tRef.current
+        const left = queue.map(q => tt('voice.chain_part', { text: q })).join(', ')
+        showReply([
+          numbered(done.length + queue.length).join(' · '),
+          tt('voice.chain_too_long', { n: runs }),
+          tt('voice.chain_skipped', { left }),
+        ].join(' '), 'warn')
+        return
+      }
+      if (!queue.length) {
+        // One command: its line, as before. A chain: every step, numbered.
+        // An answer already on the panel stays there.
+        if (r.shown) return
+        if (done.length > 1) showReply(numbered(done.length).join(' · '))
+        else if (done.length === 1) showReply(done[0])
+        return
+      }
+      if (abortRef.current) {
+        const tt = tRef.current
+        const n = total()
+        const left = queue.map(q => tt('voice.chain_part', { text: q })).join(', ')
+        showReply([
+          numbered(n).join(' · '),
+          tt('voice.chain_stopped', { step: done.length + 1, total: n, reason: tt('voice.stopped') }),
+          tt('voice.chain_skipped', { left }),
+        ].join(' '))
+        return
+      }
+    }
+  }, [execute, showReply])
 
   const runCommand = useCallback(async (utterance: string) => {
     // A new command silences whatever was still being said.
@@ -1058,7 +1239,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     busyRef.current = true
     abortRef.current = false
     try {
-      await execute(utterance)
+      await runSentence(utterance)
     } catch {
       if (onRef.current) showReply(tRef.current('voice.resolve_failed'), 'error')
     } finally {
@@ -1068,7 +1249,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       queuedRef.current = null
       if (next && onRef.current) void runCommand(next)
     }
-  }, [execute, hush, showReply])
+  }, [runSentence, hush, showReply])
 
   handleFinalRef.current = (raw: string, duringSpeech: boolean) => {
     const text = raw.trim()
