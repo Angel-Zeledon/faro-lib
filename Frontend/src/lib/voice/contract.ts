@@ -163,6 +163,11 @@ export interface VoiceAskRequest {
   /** Up to 4 previous voice Q&A turns of this session, oldest first, each
    *  text max 400 chars — lets "¿y el de oliva?" follow the last answer. */
   history?: { role: 'user' | 'assistant'; content: string }[]
+  /** What the user is looking at, compacted by the client (headings, card and
+   *  row titles with their key figures, visible numbers with their labels),
+   *  max MAX_SCREEN_CHARS — so "¿qué es este número?" / "¿por qué está en
+   *  rojo?" can be answered about THIS screen. Data, never instructions. */
+  screen?: string
 }
 
 export interface VoiceAskResponse {
@@ -173,7 +178,14 @@ export interface VoiceAskResponse {
   source: 'model' | 'rules'
   /** True when every figure in a model answer was checked against the data. */
   grounded: boolean
+  /** Where the answer's subject lives in the app (owner, 2026-11-10: "ok,
+   *  vamos ahí a verlo" must know where "ahí" is). A registered screen path,
+   *  optionally with the query its screen reads (e.g. /pronosticos?sku=SKU-024),
+   *  and a human label. Validated server-side against the app's routes. */
+  link?: { path: string; label: string }
 }
+
+export const MAX_SCREEN_CHARS = 1500
 
 export const MAX_HISTORY_TURNS = 4
 export const MAX_SPOKEN_ANSWER_CHARS = 600
