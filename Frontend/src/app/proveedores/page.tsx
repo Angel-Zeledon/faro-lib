@@ -1097,7 +1097,7 @@ function SuppliersPageInner() {
           slow={slowByName.get((suppliers.find(s => s.id === detailId)?.name ?? '').toLowerCase())}
         />
       )}
-      {narrow && !loading && !loadError && (suppliers.length > 0 || !!debouncedSearch) && (
+      {narrow && canEditSuppliers() && !loading && !loadError && (suppliers.length > 0 || !!debouncedSearch) && (
         <StickyActionBar hidden={isFormOpen}>
           <button type="button" data-tour="sup.add" className="mobile-btn mobile-btn-primary" data-voice-opens
                   onClick={() => { setEditing(null); setShowForm(true) }}>

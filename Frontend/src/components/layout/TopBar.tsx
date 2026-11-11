@@ -283,8 +283,10 @@ export default function TopBar() {
         {activeSession && (
           <>
             <ChevronRight size={13} color="var(--border-strong)" />
-            {/* Status indicator, not a control: it links to the session history
-                so switching happens there instead of in a second switcher. */}
+            {/* Status indicator, not a control. Planning always uses the newest
+                completed run (planning_service.resolve_active_session) and no
+                screen switches it, so the link only opens the history to see
+                earlier runs — its title must not promise a switch there. */}
             <Link
               href="/historial"
               title={t('topbar.active_session_title')}

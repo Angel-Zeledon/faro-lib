@@ -5099,7 +5099,10 @@ export default function InventoryPage() {
    />
   )
  })()}
- {narrow && (
+ {/* The desktop "by supplier" view has no inline row editor (only the table
+     does), so its pencil opens this same editor as a centred sheet. Without
+     it the pencil set the editing SKU and nothing appeared. */}
+ {(narrow || viewMode === 'provider') && (
   <MobileEditSheet
    sku={editId}
    state={editState}
