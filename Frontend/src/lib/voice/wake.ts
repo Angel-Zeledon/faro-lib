@@ -26,10 +26,14 @@
 import { fold } from './scorer'
 
 /** How long a command window stays open with nothing said. */
-export const WINDOW_MS = 8000
+// Owner (2026-11-10): "stock" or the button STARTS listening, and every
+// command after it runs without the wake word — the session stays open and
+// each command renews it; it closes after this long with nothing said.
+export const WINDOW_MS = 30_000
 /** Once the user starts speaking inside a window it stays open this long, so
  *  a command whose transcription arrives after WINDOW_MS still counts. */
-export const WINDOW_HOLD_MS = 25_000
+// Longer than WINDOW_MS, or a hold could never extend the session.
+export const WINDOW_HOLD_MS = 45_000
 
 /** One-word renderings of "stock" — compared after folding (lower case, no
  *  accents). Exact matches only: "stop" (one letter away from "stok") must
@@ -188,8 +192,10 @@ export class CommandGate {
     const quick = classify(body)
     // The microphone is always easy to close.
     if (quick === 'stop') { this.close(); return { kind: 'stop' } }
-    if (wake.matched) { this.close(); return { kind: 'command', text: body, via: 'wake' } }
-    if (this.isOpen(ctx.now)) { this.close(); return { kind: 'command', text: body, via: 'window' } }
+    // A command does not end the listening session: it renews it, so the
+    // next command needs no wake word either (owner, 2026-11-10).
+    if (wake.matched) { this.open(ctx.now); return { kind: 'command', text: body, via: 'wake' } }
+    if (this.isOpen(ctx.now)) { this.open(ctx.now); return { kind: 'command', text: body, via: 'window' } }
     // The app is the one waiting: these answers need no wake word.
     if (quick === 'hush') return { kind: 'command', text: body, via: 'answer' }
     if ((quick === 'yes' || quick === 'no') && (ctx.pendingConfirm || ctx.dialogOpen)) {

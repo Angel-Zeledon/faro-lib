@@ -1245,11 +1245,17 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     } finally {
       busyRef.current = false
       if (onRef.current) setPhase(hiddenRef.current ? 'paused' : 'listening')
+      // The idle countdown starts after the command finished, not while a
+      // screen was loading: the next command still needs no wake word.
+      if (onRef.current && gateRef.current?.isOpen(Date.now())) {
+        gateRef.current.open(Date.now())
+        armWindowTimer()
+      }
       const next = queuedRef.current
       queuedRef.current = null
       if (next && onRef.current) void runCommand(next)
     }
-  }, [runSentence, hush, showReply])
+  }, [runSentence, hush, showReply, armWindowTimer])
 
   handleFinalRef.current = (raw: string, duringSpeech: boolean) => {
     const text = raw.trim()
@@ -1294,9 +1300,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     }
     if (decision.kind === 'stop') { turnOff(tRef.current('voice.turned_off')); return }
     if (decision.kind === 'open') { setHeard(text); openWindow(); return }
-    // A command consumed the window: back to the free spotter (or release
-    // the microphone) once this utterance is handled.
-    if (wasOpen && !gate.isOpen(now)) windowClosed()
+    // A command keeps the listening session open (the gate renewed it): a
+    // wake word that carried its command ("stock, ve a pedidos") opens it,
+    // a command inside it pushes its deadline out.
+    if (!wasOpen) openWindow()
+    else armWindowTimer()
     const command = decision.text
     setHeard(command)
 

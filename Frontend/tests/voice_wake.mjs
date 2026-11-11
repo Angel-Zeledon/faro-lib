@@ -126,7 +126,8 @@ test('gate: chatter in the room is ignored', () => {
 test('gate: wake word + command runs the command, wake word stripped', () => {
   const g = new CommandGate()
   const d = g.decide('stock, ve a pedidos', idle(0), es)
-  return d.kind === 'command' && d.text === 've a pedidos' && d.via === 'wake' && !g.isOpen(0)
+  // The wake word starts a listening session: the next command needs no wake word.
+  return d.kind === 'command' && d.text === 've a pedidos' && d.via === 'wake' && g.isOpen(0)
 })
 test('gate: wake word alone opens a window of WINDOW_MS', () => {
   const g = new CommandGate()
@@ -140,11 +141,19 @@ test('gate: the next utterance inside the window is the command', () => {
   const d = g.decide('ve a proveedores', idle(3000), es)
   return d.kind === 'command' && d.text === 've a proveedores' && d.via === 'window'
 })
-test('gate: a command consumes the window', () => {
+// Owner (2026-11-10): "stock" starts listening and every command after it
+// runs without the wake word; each command renews the session.
+test('gate: a command renews the session, the next one needs no wake word', () => {
   const g = new CommandGate()
   g.decide('stock', idle(0), es)
   g.decide('ve a proveedores', idle(3000), es)
-  return !g.isOpen(3001) && g.decide('baja', idle(3500), es).kind === 'ignore'
+  const d = g.decide('baja', idle(3500), es)
+  return g.isOpen(3000 + WINDOW_MS - 1) && d.kind === 'command' && d.text === 'baja'
+})
+test('gate: the session closes after WINDOW_MS with nothing said', () => {
+  const g = new CommandGate()
+  g.decide('stock, ve a pedidos', idle(0), es)
+  return !g.isOpen(WINDOW_MS) && g.decide('baja', idle(WINDOW_MS + 1), es).kind === 'ignore'
 })
 test('gate: the window expires', () => {
   const g = new CommandGate()
@@ -161,7 +170,7 @@ test('gate: a wake word inside an open window is still stripped', () => {
   const g = new CommandGate()
   g.open(0)
   const d = g.decide('stock, baja', idle(100), es)
-  return d.kind === 'command' && d.text === 'baja' && !g.isOpen(101)
+  return d.kind === 'command' && d.text === 'baja' && g.isOpen(101)
 })
 test('gate: speech inside the window holds it past WINDOW_MS', () => {
   const g = new CommandGate()
@@ -169,7 +178,7 @@ test('gate: speech inside the window holds it past WINDOW_MS', () => {
   g.hold(7000)
   const held = g.isOpen(WINDOW_MS + 5000) && g.isHeld(WINDOW_MS + 5000)
   const d = g.decide('ve a pedidos', idle(WINDOW_MS + 5000), es)
-  return held && d.kind === 'command' && !g.isOpen(WINDOW_MS + 5001)
+  return held && d.kind === 'command' && g.isOpen(WINDOW_MS + 5001)
 })
 test('gate: a hold is capped at WINDOW_HOLD_MS', () => {
   const g = new CommandGate()
