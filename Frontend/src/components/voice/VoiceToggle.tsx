@@ -1,12 +1,9 @@
 'use client'
 /**
- * The top bar's microphone (and Ctrl+Shift+Space, which does the same):
- *   · off → turns voice mode on AND listens for a command right away, so the
- *     first one needs no wake word;
- *   · on → listens for a command now (a command window), no "stock" needed;
- *   · pressed again while that window is open → turns voice mode off.
- * The tooltip names what the next press does. The panel's power button and
- * "Modo de voz" in the Ctrl+K palette are the plain on/off.
+ * The top bar's microphone (and Ctrl+Shift+Space, which does the same): the
+ * only way to start listening. Off → voice mode on, and from then on
+ * everything said is a command; on → off. "Modo de voz" in the Ctrl+K
+ * palette does the same; the panel's power button turns it off.
  *
  * In a browser without speech recognition (Firefox) voice mode still works
  * when the company's AI provider transcribes on the server; when it does not,
@@ -19,9 +16,9 @@ import { useVoice } from './VoiceProvider'
 
 export default function VoiceToggle({ compact = false }: { compact?: boolean }) {
   const { t } = useLanguage()
-  const { supported, on, windowOpen, activate } = useVoice()
+  const { supported, on, toggle } = useVoice()
 
-  const action = !on ? t('voice.activate_off') : windowOpen ? t('voice.toggle_off') : t('voice.activate_on')
+  const action = on ? t('voice.toggle_off') : t('voice.toggle_on')
   const label = !supported
     ? t('voice.unsupported_short')
     : t('voice.tooltip', { action, shortcut: t('voice.shortcut_hint') })
@@ -30,7 +27,7 @@ export default function VoiceToggle({ compact = false }: { compact?: boolean }) 
   return (
     <button
       type="button"
-      onClick={activate}
+      onClick={toggle}
       title={label}
       aria-label={label}
       aria-pressed={on}

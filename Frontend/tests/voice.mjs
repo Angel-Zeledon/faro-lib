@@ -1,6 +1,7 @@
 /**
- * Voice mode, end to end, in a real browser: the wake word and the listening
- * session, navigation to every sidebar screen in Spanish and English, scroll
+ * Voice mode, end to end, in a real browser: the listening session (the
+ * microphone button starts it — there is no wake word — and it ends with the
+ * button, an off phrase or 30 s of silence), navigation to every sidebar screen in Spanish and English, scroll
  * and back, chained commands with the theme and the language, the "Voy a: …"
  * confirmation (no → nothing written, sí → written), the danger dialog voice
  * must never confirm, what a viewer can reach by voice, spoken answers to
@@ -31,7 +32,7 @@
  *         postgresql://postgres:postgres@localhost:5545/forecasting).
  * Resume: VOICE_RESUME=1 reuses the company in $TMP/voice_last.json (no upload,
  *         no training). VOICE_KEEP=1 keeps the company at the end.
- *         VOICE_ONLY=wake,nav-es,... runs only those sections (setup always).
+ *         VOICE_ONLY=session,nav-es,... runs only those sections (setup always).
  * Audit:  VOICE_MUTATE=<fault> injects a product fault into the suite's OWN
  *         browser (never the shared server) and the run must go red where
  *         named — the proof that those checks can fail:
@@ -436,8 +437,11 @@ if (!admin) {
   process.exit(exitCode)
 }
 
-// ── 1. The wake word and the listening session ──────────────────────────────
-await step('wake', async () => {
+// ── 1. The listening session: the button starts it, no wake word ──────────
+// Owner (2026-11-11): "lo de decir «stock» nunca sirvió; quítalo". The
+// microphone button is the only way to start listening; from then on
+// everything said is a command until voice mode is turned off.
+await step('session', async () => {
   await go(admin, '/compras')
   check(!(await panel(admin).isVisible()), 'voice mode starts OFF (no panel)')
   check(await admin.evaluate(() => window.__voice.recs.length) === 0, 'and no recogniser was created before it was asked for')
@@ -445,97 +449,85 @@ await step('wake', async () => {
 
   check(await voiceOn(admin), 'the microphone button turns voice mode on and a recogniser starts')
   check(await liveLang(admin) === 'es-CR', 'the recogniser listens in Spanish (es-CR)', String(await liveLang(admin)))
-  check((await phaseText(admin)) === 'Te escucho…', 'the button opens a listening session: "Te escucho…"', await phaseText(admin))
+  check((await phaseText(admin)) === 'Escuchando…', 'the panel says "Escuchando…"', await phaseText(admin))
   check(/Reconocimiento del navegador/.test(await panelText(admin)), 'the panel says the browser recogniser listens')
+  check(/todo lo que digas es una orden/.test(await panelText(admin)), 'the panel says everything said is a command', await panelText(admin))
+  check(!/«stock»/i.test(await panelText(admin)), 'and never asks for «stock»', await panelText(admin))
   check(await micButton(admin).getAttribute('aria-pressed') === 'true', 'the microphone shows pressed')
 
-  // The session takes a command without the wake word…
+  // Every utterance is a command — no wake word, before or after the first.
   check(await say(admin, 've a pedidos'), 'a command is delivered to the live recogniser')
-  check(await routeIs(admin, '/pedidos'), '"ve a pedidos" inside the session opens /pedidos', pathOf(admin))
+  check(await routeIs(admin, '/pedidos'), '"ve a pedidos" opens /pedidos', pathOf(admin))
   let r = await panelSays(admin, /Abro Pedidos/)
   check(r.ok, 'the panel says "Abro Pedidos"', r.text)
   await idle(admin)
-  // …and the command RENEWS the session: the next one needs no wake word either.
-  check((await phaseText(admin)) === 'Te escucho…', 'after a command the session is still open ("Te escucho…")', await phaseText(admin))
   await say(admin, 've a inventario')
-  check(await routeIs(admin, '/inventario'), 'a second command without "stock" also runs (/inventario)', pathOf(admin))
+  check(await routeIs(admin, '/inventario'), 'a second command also runs (/inventario)', pathOf(admin))
   await idle(admin)
 
-  // Esc closes the session; a command without the wake word is then not for the app.
+  // Esc dismisses what voice put up; it never switches voice mode off.
   await admin.keyboard.press('Escape')
-  r = await until(async () => (await phaseText(admin)) === 'Escuchando…', { timeout: 5000 })
-  check(r, 'Esc closes the session: the phase reads "Escuchando…"', await phaseText(admin))
-  await say(admin, 've a proveedores')
-  r = await panelSays(admin, /No era para mí/)
-  check(r.ok, 'without the wake word the panel says "No era para mí…"', r.text)
-  check(/«ve a proveedores»/.test(r.text), 'and shows what it heard: «ve a proveedores»', r.text)
-  await admin.waitForTimeout(800)
-  check(pathOf(admin) === '/inventario', 'and nothing ran (still /inventario)', pathOf(admin))
-
-  // "stock" alone opens it again.
-  await say(admin, 'stock')
-  r = await until(async () => (await phaseText(admin)) === 'Te escucho…', { timeout: 5000 })
-  check(r, '"stock" alone opens a session ("Te escucho…")', await phaseText(admin))
+  await admin.waitForTimeout(300)
+  check(await panel(admin).isVisible(), 'Esc does not turn voice mode off')
   await say(admin, 'llévame a proveedores')
-  check(await routeIs(admin, '/proveedores'), 'the command after "stock" needs no wake word (/proveedores)', pathOf(admin))
+  check(await routeIs(admin, '/proveedores'), 'a command after Esc still runs (/proveedores)', pathOf(admin))
   await idle(admin)
+  check(!/No era para mí/.test(await panelText(admin)), 'nothing is ever answered "No era para mí"', await panelText(admin))
 
-  // The wake word carrying its command, with the session closed.
-  await admin.keyboard.press('Escape')
-  await until(async () => (await phaseText(admin)) === 'Escuchando…', { timeout: 5000 })
-  await say(admin, 'Stock, ve a pedidos')
-  check(await routeIs(admin, '/pedidos'), '"Stock, ve a pedidos" with the session closed runs at once', pathOf(admin))
-  await idle(admin)
-
-  // In Spanish a lone "Stop" is how Chrome writes "stock": it OPENS the session.
-  await admin.keyboard.press('Escape')
-  await until(async () => (await phaseText(admin)) === 'Escuchando…', { timeout: 5000 })
+  // In Spanish a lone "Stop" is an off phrase like "para" (the off phrases are
+  // matched in every language): it switches voice mode OFF.
+  let before = await recCount(admin)
   await say(admin, 'Stop')
-  r = await until(async () => (await phaseText(admin)) === 'Te escucho…', { timeout: 5000 })
-  check(r, 'in Spanish a lone "Stop" opens the session instead of turning voice off', await phaseText(admin))
-  check(await panel(admin).isVisible(), 'voice mode is still on after "Stop"')
-
-  // "para" switches it off, with or without the session.
-  const before = await recCount(admin)
-  await say(admin, 'para')
-  check(await gone(panel(admin), 5000), '"para" turns voice mode off: the panel closes')
+  check(await gone(panel(admin), 5000), 'in Spanish a lone "Stop" turns voice mode off: the panel closes')
   await admin.waitForTimeout(600)
   check(await admin.evaluate(() => window.__voice.live) === null, 'no recogniser is listening any more')
   check(await recCount(admin) === before, 'and none is restarted afterwards')
   check(await micButton(admin).getAttribute('aria-pressed') === 'false', 'the microphone is no longer pressed')
 
-  // The button: off → on (session); pressed again while the session is open → off.
+  // "para" switches it off too.
+  check(await voiceOn(admin), 'the button turns it on again')
+  before = await recCount(admin)
+  await say(admin, 'para')
+  check(await gone(panel(admin), 5000), '"para" turns voice mode off: the panel closes')
+  await admin.waitForTimeout(600)
+  check(await admin.evaluate(() => window.__voice.live) === null && await recCount(admin) === before,
+        'no recogniser is listening, and none is restarted')
+
+  // The button: off → on; on → off.
   await voiceOn(admin)
   await micButton(admin).click()
-  check(await gone(panel(admin), 5000), 'pressing the microphone again while the session is open turns voice off')
+  check(await gone(panel(admin), 5000), 'pressing the microphone while voice mode is on turns it off')
+  await admin.waitForTimeout(600)
+  check(await admin.evaluate(() => window.__voice.live) === null, 'and the microphone is released')
 })
 
-// ── 2. The session closes after 30 s of silence (fake clock) ────────────────
+// ── 2. Voice mode turns itself off after 30 s of silence (fake clock) ───────
 await step('silence', async () => {
   const p = await personPage({ clock: true })
   try {
     await login(p, { email: people.admin.email, password: people.admin.password })
     await go(p, '/pedidos')
     check(await voiceOn(p), 'voice on in a page with a controllable clock')
-    check((await phaseText(p)) === 'Te escucho…', 'session open: "Te escucho…"')
+    check((await phaseText(p)) === 'Escuchando…', 'listening: "Escuchando…"', await phaseText(p))
     await p.clock.fastForward(20000)
     await p.waitForTimeout(300)
-    check((await phaseText(p)) === 'Te escucho…', 'after 20 s of silence it is still listening for a command', await phaseText(p))
+    check(await panel(p).isVisible() && (await phaseText(p)) === 'Escuchando…',
+          'after 20 s of silence it is still listening', await phaseText(p))
     await say(p, 've a inventario')
-    check(await routeIs(p, '/inventario'), 'a command at 20 s still runs without the wake word', pathOf(p))
+    check(await routeIs(p, '/inventario'), 'a command at 20 s runs', pathOf(p))
     await idle(p)
-    // The command renewed the 30 s: 25 s later it is still open…
+    // The command renewed the 30 s: 25 s later it is still on…
     await p.clock.fastForward(25000)
     await p.waitForTimeout(300)
-    check((await phaseText(p)) === 'Te escucho…', 'the command renewed the session: still open 25 s after it', await phaseText(p))
-    // …and 30 s of silence after that closes it.
+    check(await panel(p).isVisible(), 'the command renewed the session: still on 25 s after it')
+    // …and 30 s of silence after that turns voice mode off, and says why.
     await p.clock.fastForward(31000)
-    const closed = await until(async () => (await phaseText(p)) === 'Escuchando…', { timeout: 5000 })
-    check(closed, 'after 30 s of silence the session closes ("Escuchando…")', await phaseText(p))
-    check(await panel(p).isVisible(), 'voice mode itself stays on (only the session closed)')
-    await say(p, 've a proveedores')
-    const r = await panelSays(p, /No era para mí/)
-    check(r.ok && pathOf(p) === '/inventario', 'a command after the session closed is ignored: "No era para mí"', `${pathOf(p)} | ${r.text}`)
+    check(await gone(panel(p), 5000), 'after 30 s of silence voice mode turns itself off')
+    const n = norm(await notice(p).innerText({ timeout: 3000 }).catch(() => ''))
+    check(/Apagué el modo de voz tras 30 s sin oírte/.test(n), 'and the notice says why ("Apagué el modo de voz tras 30 s…")', n)
+    await p.waitForTimeout(600)
+    check(await p.evaluate(() => window.__voice.live) === null, 'the microphone is released: no recogniser is listening')
+    check(await micButton(p).getAttribute('aria-pressed') === 'false', 'the microphone is no longer pressed')
   } finally {
     await p.context().close()
   }
