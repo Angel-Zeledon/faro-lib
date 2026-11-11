@@ -1,7 +1,7 @@
 /**
  * Voice mode, end to end, in a real browser: the listening session (the
  * microphone button starts it — there is no wake word — and it ends with the
- * button, an off phrase or 30 s of silence), navigation to every sidebar screen in Spanish and English, scroll
+ * button or an off phrase; silence never ends it), navigation to every sidebar screen in Spanish and English, scroll
  * and back, chained commands with the theme and the language, the "Voy a: …"
  * confirmation (no → nothing written, sí → written), the danger dialog voice
  * must never confirm, what a viewer can reach by voice, spoken answers to
@@ -501,7 +501,7 @@ await step('session', async () => {
   check(await admin.evaluate(() => window.__voice.live) === null, 'and the microphone is released')
 })
 
-// ── 2. Voice mode turns itself off after 30 s of silence (fake clock) ───────
+// ── 2. Silence never turns voice mode off (owner, 2026-11-11) ──────────────
 await step('silence', async () => {
   const p = await personPage({ clock: true })
   try {
@@ -509,25 +509,14 @@ await step('silence', async () => {
     await go(p, '/pedidos')
     check(await voiceOn(p), 'voice on in a page with a controllable clock')
     check((await phaseText(p)) === 'Escuchando…', 'listening: "Escuchando…"', await phaseText(p))
-    await p.clock.fastForward(20000)
-    await p.waitForTimeout(300)
+    // Five minutes of silence: still on, still listening, mic still pressed.
+    await p.clock.fastForward(5 * 60 * 1000)
+    await p.waitForTimeout(500)
     check(await panel(p).isVisible() && (await phaseText(p)) === 'Escuchando…',
-          'after 20 s of silence it is still listening', await phaseText(p))
+          'after 5 minutes of silence voice mode is still listening', await phaseText(p))
+    check(await micButton(p).getAttribute('aria-pressed') === 'true', 'the microphone is still pressed')
     await say(p, 've a inventario')
-    check(await routeIs(p, '/inventario'), 'a command at 20 s runs', pathOf(p))
-    await idle(p)
-    // The command renewed the 30 s: 25 s later it is still on…
-    await p.clock.fastForward(25000)
-    await p.waitForTimeout(300)
-    check(await panel(p).isVisible(), 'the command renewed the session: still on 25 s after it')
-    // …and 30 s of silence after that turns voice mode off, and says why.
-    await p.clock.fastForward(31000)
-    check(await gone(panel(p), 5000), 'after 30 s of silence voice mode turns itself off')
-    const n = norm(await notice(p).innerText({ timeout: 3000 }).catch(() => ''))
-    check(/Apagué el modo de voz tras 30 s sin oírte/.test(n), 'and the notice says why ("Apagué el modo de voz tras 30 s…")', n)
-    await p.waitForTimeout(600)
-    check(await p.evaluate(() => window.__voice.live) === null, 'the microphone is released: no recogniser is listening')
-    check(await micButton(p).getAttribute('aria-pressed') === 'false', 'the microphone is no longer pressed')
+    check(await routeIs(p, '/inventario'), 'and a command after the long silence runs', pathOf(p))
   } finally {
     await p.context().close()
   }

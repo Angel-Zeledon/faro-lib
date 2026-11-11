@@ -20,7 +20,6 @@
 import { useEffect, useState } from 'react'
 import { Mic, MicOff, Volume2, VolumeX, X, AlertTriangle, Square, Power, ArrowUpRight } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { IDLE_MS } from '@/lib/voice/session'
 import { useVoice } from './VoiceProvider'
 
 /** True while a modal dialog other than this panel is open. */
@@ -132,7 +131,7 @@ export default function VoiceOverlay() {
         <p className="voice-transcript"><span className="voice-label">{t('voice.you_said')}</span> «{v.heard}»</p>
       ) : !v.pending && !v.reply && !v.status ? (
         <p className="voice-hint">
-          {t('voice.hint_listening', { seconds: Math.round(IDLE_MS / 1000) })}
+          {t('voice.hint_listening')}
         </p>
       ) : null}
 

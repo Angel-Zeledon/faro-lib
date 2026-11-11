@@ -53,8 +53,8 @@
  * microphone button, Ctrl+Shift+Space or the Ctrl+K palette turn voice mode
  * on, with a soft chirp, and from then on EVERY utterance is a command until
  * it is turned off — the button again, an off phrase ("para", "apaga la
- * voz", "stop"), or IDLE_MS with nothing said and nothing in progress
- * (lib/voice/session.ts, pure and tested).
+ * voz", "stop"). It never switches itself off for silence (owner,
+ * 2026-11-11: the 30 s idle switch-off "no sirve").
  *
  * Who listens, and what costs (session.ts `captureEngine`): while voice mode
  * is on, the server's precise transcription when it is configured and not
@@ -97,7 +97,7 @@ import { scanUi, isDangerConfirm } from '@/lib/voice/uiMap'
 import { resolveLocally, splitCommand } from '@/lib/voice/localIntent'
 import { rankForLlm } from '@/lib/voice/rank'
 import { buildHints } from '@/lib/voice/hints'
-import { IDLE_MS, IdleClock, captureEngine } from '@/lib/voice/session'
+import { captureEngine } from '@/lib/voice/session'
 import { readVoiceLimit, stillLimited, type VoiceLimit } from '@/lib/voice/voiceLimit'
 import { CALIBRATION_MS } from '@/lib/voice/vad'
 import { ConversationMemory, validLink, type FollowUpTarget } from '@/lib/voice/followUp'
@@ -390,10 +390,6 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   /** Server transcription is usable this session: null while deciding,
    *  false after a 409 / dead key (the browser's recogniser then). */
   const serverOkRef = useRef<boolean | null>(null)
-  /** The session's idle deadline (lib/voice/session.ts). */
-  const idleRef = useRef<IdleClock | null>(null)
-  if (!idleRef.current) idleRef.current = new IdleClock()
-  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** Voice mode was just turned on and the chirp waits for the microphone. */
   const beepPending = useRef(false)
   const beepTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -534,7 +530,6 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const clearSessionTimers = useCallback(() => {
-    if (idleTimer.current) { clearTimeout(idleTimer.current); idleTimer.current = null }
     if (beepTimer.current) { clearTimeout(beepTimer.current); beepTimer.current = null }
     beepPending.current = false
   }, [])
@@ -543,7 +538,6 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     onRef.current = false
     sessionRef.current += 1
     serverOkRef.current = null
-    idleRef.current?.stop()
     clearSessionTimers()
     closeListeningBeep()
     setEngine(null)
@@ -573,39 +567,6 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     if (beepTimer.current) { clearTimeout(beepTimer.current); beepTimer.current = null }
     if (!mutedRef.current && onRef.current) playListeningBeep()
   }, [])
-
-  /** Watch the idle deadline. When it passes with a command, a "Voy a: …",
-   *  a ConfirmDialog or a spoken answer still in progress, the session is
-   *  renewed instead — the app is the one keeping the user busy. */
-  const armIdle = useCallback(() => {
-    if (idleTimer.current) clearTimeout(idleTimer.current)
-    const clock = idleRef.current
-    if (!clock || !clock.running()) { idleTimer.current = null; return }
-    idleTimer.current = setTimeout(function tick() {
-      idleTimer.current = null
-      if (!onRef.current) return
-      const now = Date.now()
-      if (!clock.expired(now)) {
-        idleTimer.current = setTimeout(tick, clock.remaining(now) + 20)
-        return
-      }
-      const inProgress = busyRef.current || pendingRef.current !== null || speakingRef.current
-        || !!document.querySelector('[data-confirm-dialog="accept"]')
-      if (inProgress) {
-        clock.renew(now)
-        idleTimer.current = setTimeout(tick, IDLE_MS + 20)
-        return
-      }
-      turnOff(tRef.current('voice.off_idle', { seconds: Math.round(IDLE_MS / 1000) }))
-    }, clock.remaining(Date.now()) + 20)
-  }, [turnOff])
-
-  /** Something was said or a command finished: IDLE_MS from now. */
-  const renewIdle = useCallback(() => {
-    if (!onRef.current) return
-    idleRef.current?.renew(Date.now())
-    armIdle()
-  }, [armIdle])
 
   // Declared before startRecognition uses it; assigned below.
   const handleFinalRef = useRef<(text: string, duringSpeech: boolean) => void>(noop)
@@ -663,9 +624,6 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         }
       }
       if (!duringSpeech) {
-        // The user started speaking: keep the session until the words
-        // arrive (a precise transcription takes a round trip).
-        if (partial.trim()) idleRef.current?.hold(Date.now())
         if (partial.trim()) setInterim(partial.trim())
         // An empty interim clears the "…" of a clip that held no words.
         else if (!sawFinal) setInterim('')
@@ -788,7 +746,6 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     setInterim('')
     setOnState(true)
     setPhase('listening')
-    renewIdle()
     // The chirp says "speak now": the recogniser's onstart plays it once the
     // microphone is live; never later than this, though.
     beepPending.current = true
@@ -808,7 +765,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       serverOkRef.current = server
       syncRecognition()
     })()
-  }, [syncRecognition, turnOff, renewIdle, chirp])
+  }, [syncRecognition, turnOff, chirp])
 
   /** On/off: the microphone button, Ctrl+Shift+Space and the Ctrl+K palette. */
   const toggle = useCallback(() => setOn(!onRef.current), [setOn])
@@ -859,7 +816,6 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     onRef.current = false
     abortRef.current = true
     if (hiddenTimer.current) clearTimeout(hiddenTimer.current)
-    if (idleTimer.current) clearTimeout(idleTimer.current)
     if (beepTimer.current) clearTimeout(beepTimer.current)
     const p = pendingRef.current
     pendingRef.current = null
@@ -1270,14 +1226,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     } finally {
       busyRef.current = false
       if (onRef.current) setPhase(hiddenRef.current ? 'paused' : 'listening')
-      // The idle countdown starts after the command finished, not while a
-      // screen was loading or an answer was being read.
-      renewIdle()
       const next = queuedRef.current
       queuedRef.current = null
       if (next && onRef.current) void runCommand(next)
     }
-  }, [runSentence, hush, showReply, renewIdle])
+  }, [runSentence, hush, showReply])
 
   handleFinalRef.current = (raw: string, duringSpeech: boolean) => {
     const text = raw.trim()
@@ -1295,8 +1248,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     lastFinal.current = { text: n, at: now }
 
     // Voice mode is on: everything said is a command (owner, 2026-11-11 —
-    // no wake word). Something was said, so the idle countdown restarts.
-    renewIdle()
+    // no wake word).
     const command = text
     setHeard(command)
 
@@ -1353,13 +1305,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       } finally {
         busyRef.current = false
         if (onRef.current) setPhase(hiddenRef.current ? 'paused' : 'listening')
-        renewIdle()
         const next = queuedRef.current
         queuedRef.current = null
         if (next && onRef.current) void runCommand(next)
       }
     })()
-  }, [followTarget, hush, showReply, runCommand, renewIdle])
+  }, [followTarget, hush, showReply, runCommand])
 
   const value = useMemo<VoiceContextValue>(() => ({
     supported, engine,

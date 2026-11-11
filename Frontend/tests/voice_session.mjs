@@ -37,7 +37,8 @@ registerHooks({
 })
 
 const lib = pathToFileURL(resolve(here, '../src/lib/voice')).href
-const { IdleClock, captureEngine, IDLE_MS, HOLD_MS } = await import(`${lib}/session.ts`)
+const session = await import(`${lib}/session.ts`)
+const { captureEngine } = session
 const { readVoiceLimit, stillLimited, nextMidnight } = await import(`${lib}/voiceLimit.ts`)
 const { resolveLocally } = await import(`${lib}/localIntent.ts`)
 
@@ -45,55 +46,10 @@ const CASES = []
 const test = (name, fn) => CASES.push([name, fn])
 
 // ── The idle deadline ───────────────────────────────────────────────────────
-test('idle: a new clock is not running and never expires', () => {
-  const c = new IdleClock()
-  return !c.running() && !c.expired(1e12) && c.remaining(0) === 0
-})
-test('idle: renew runs IDLE_MS from now', () => {
-  const c = new IdleClock()
-  c.renew(1000)
-  return c.running() && c.remaining(1000) === IDLE_MS && !c.expired(1000 + IDLE_MS - 1) && c.expired(1000 + IDLE_MS)
-})
-test('idle: IDLE_MS is the 30 s the command window had', () => IDLE_MS === 30_000)
-test('idle: every utterance renews it (a command at 20 s pushes the deadline)', () => {
-  const c = new IdleClock()
-  c.renew(0)
-  c.renew(20_000)
-  return !c.expired(IDLE_MS + 5_000) && c.expired(20_000 + IDLE_MS)
-})
-test('idle: speech holds it past IDLE_MS until the words land', () => {
-  const c = new IdleClock()
-  c.renew(0)
-  c.hold(7_000)
-  return !c.expired(IDLE_MS + 5_000) && c.remaining(IDLE_MS + 5_000) > 0
-})
-test('idle: a hold is capped at HOLD_MS and is longer than IDLE_MS', () => {
-  const c = new IdleClock()
-  c.renew(0); c.hold(1_000)
-  return HOLD_MS > IDLE_MS && !c.expired(1_000 + HOLD_MS - 1) && c.expired(1_000 + HOLD_MS)
-})
-test('idle: one hold per renewal (a second partial does not push it again)', () => {
-  const c = new IdleClock()
-  c.renew(0); c.hold(1_000); c.hold(40_000)
-  return c.expired(1_000 + HOLD_MS)
-})
-test('idle: a renewal allows a new hold', () => {
-  const c = new IdleClock()
-  c.renew(0); c.hold(1_000); c.renew(10_000); c.hold(20_000)
-  return !c.expired(20_000 + HOLD_MS - 1) && c.expired(20_000 + HOLD_MS)
-})
-test('idle: hold does nothing when not running or already expired', () => {
-  const a = new IdleClock()
-  a.hold(0)
-  const b = new IdleClock()
-  b.renew(0); b.hold(IDLE_MS + 1)
-  return !a.running() && b.expired(IDLE_MS + 1)
-})
-test('idle: stop() ends it', () => {
-  const c = new IdleClock()
-  c.renew(0); c.stop()
-  return !c.running() && !c.expired(1e9) && c.remaining(1) === 0
-})
+// Owner, 2026-11-11: the 30 s idle switch-off "no sirve" — voice mode stays
+// on until the button or an off phrase. Nothing in session.ts may time it out.
+test('no idle switch-off: session.ts exports no idle clock or timeout', () =>
+  !('IdleClock' in session) && !('IDLE_MS' in session) && !('HOLD_MS' in session))
 
 // ── What turns voice mode off, in every language ────────────────────────────
 // The provider reads each final utterance with resolveLocally and no screen in
