@@ -1,4 +1,4 @@
-"""One resolve: rate limit, one LLM call, validation, a usage line in the log.
+"""One resolve: rate limit, daily ceiling, one LLM call, validation, a usage line in the log.
 
 The model is the company's chosen provider when it stored one, otherwise the
 instance's DeepSeek — `get_llm_client(tenant_id)`, the same entry point every
@@ -17,6 +17,7 @@ import httpx
 from backend.errors import AppError
 from backend.voice import plan as voice_plan
 from backend.voice import prompt as voice_prompt
+from backend.voice import quota
 from backend.voice.schema import VoiceResolveRequest
 
 log = logging.getLogger(__name__)
@@ -104,8 +105,16 @@ def _call_model(tenant_id: str, req: VoiceResolveRequest):
 def resolve(tenant_id: str, user_id: str, req: VoiceResolveRequest) -> dict:
     """`VoiceResolveResponse` for one validated request."""
     rate_limit(tenant_id)
+    # The daily ceiling (`quota.py`): one model call, reserved before it is
+    # made and given back when it never left the server.
+    held = quota.reserve(tenant_id, quota.AI)
     started = time.monotonic()
-    resp = _call_model(tenant_id, req)
+    try:
+        resp = _call_model(tenant_id, req)
+    except AppError as exc:
+        if exc.params.get("reason") in quota.NOT_SENT_REASONS:
+            quota.release(held)
+        raise
 
     content = getattr(resp, "content", None) or []
     text = (getattr(content[0], "text", "") if content else "") or ""

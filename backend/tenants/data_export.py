@@ -203,6 +203,8 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
      "last_test_at, last_test_ok, last_test_code, last_success_at, last_failure_at, "
      "last_failure_code, consecutive_failures"),
     ("ai_provider_usage_daily", "ai_provider_usage_daily", "*"),
+    # Voice mode's daily usage against its ceilings (calls, seconds of audio).
+    ("voice_usage_daily", "voice_usage_daily", "*"),
     # Paying for the plan. No secret lives in these tables (keys and webhook
     # secrets are instance configuration, never per tenant); the provider ids
     # are the tenant's own records at Stripe / PayPal, so they travel.
@@ -328,6 +330,8 @@ _DELETE_ORDER: list[str] = [
     # A company's own AI provider and its usage (both cascade from tenants).
     "ai_provider_usage_daily",
     "tenant_ai_providers",
+    # Voice mode's daily usage (cascades from tenants; listed for the same reason).
+    "voice_usage_daily",
     "model_artifacts",
     # Data feeds (2026-11-09): sales kept in step with a database, file drops
     # (ledger before its sources) and the ERP's own numbers written back on

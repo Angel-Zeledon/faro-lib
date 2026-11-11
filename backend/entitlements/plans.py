@@ -80,6 +80,14 @@ class PlanDef:
     # ceiling behind the "Full" plan: training is the one expensive thing a
     # tenant can do on our hardware.
     max_trainings_per_day: int | None
+    # Voice mode's AI spend, per UTC day (owner, 2026-11-10; `backend/voice/
+    # quota.py`): model calls made by /voice/resolve and /voice/ask, and
+    # seconds of audio sent to /voice/transcribe. Commands the browser
+    # understands on its own never reach either, so they keep working when
+    # these are spent. No default on purpose: a tier that forgot them would
+    # silently be unlimited, and this way it does not import.
+    max_voice_ai_calls_per_day: int | None
+    max_voice_transcription_seconds_per_day: int | None
     # Paid-only features (booleans, never None). Deliberately the LAST fields:
     # `service._LIMIT_FIELDS` is every field up to here, so these never leak
     # into the `limits` map the frontend already reads.
@@ -128,6 +136,11 @@ PLANS: dict[str, PlanDef] = {
         max_dataset_size_mb=25,
         # One training a day: enough to retrain after loading the day's sales.
         max_trainings_per_day=1,
+        # Voice: fifty model calls is a working morning of spoken commands the
+        # browser could not resolve alone; fifteen minutes of transcribed audio
+        # is ~300 short phrases.
+        max_voice_ai_calls_per_day=50,
+        max_voice_transcription_seconds_per_day=900,
     ),
     # Pro (the "Full" plan until 2026-10-31): first tier with API + MCP + the
     # WhatsApp bot, and still LIMITED. Proposed numbers, easy to edit. A mid-size distributor fits in
@@ -148,6 +161,8 @@ PLANS: dict[str, PlanDef] = {
         max_concurrent_jobs=_MAX_CONCURRENT_JOBS,
         max_dataset_size_mb=100,
         max_trainings_per_day=10,
+        max_voice_ai_calls_per_day=300,
+        max_voice_transcription_seconds_per_day=3600,
         api_access=True,
         mcp_access=True,
         whatsapp_bot=True,
@@ -171,6 +186,8 @@ PLANS: dict[str, PlanDef] = {
         max_concurrent_jobs=_MAX_CONCURRENT_JOBS,
         max_dataset_size_mb=500,
         max_trainings_per_day=40,
+        max_voice_ai_calls_per_day=1000,
+        max_voice_transcription_seconds_per_day=10_800,
         api_access=True,
         mcp_access=True,
         whatsapp_bot=True,
@@ -191,6 +208,10 @@ PLANS: dict[str, PlanDef] = {
         # Unlimited: the corporate customer's demand is committed, and its
         # retrains are the point.
         max_trainings_per_day=None,
+        # Voice is unlimited too: the provider bill is the company's own key
+        # (transcription) or part of the quoted contract.
+        max_voice_ai_calls_per_day=None,
+        max_voice_transcription_seconds_per_day=None,
         api_access=True,
         mcp_access=True,
         whatsapp_bot=True,
@@ -222,6 +243,9 @@ PLANS: dict[str, PlanDef] = {
         max_dataset_size_mb=100,
         # The bundled demo run, once.
         max_trainings_per_day=1,
+        # Enough voice to try it for a while, never to run up a bill.
+        max_voice_ai_calls_per_day=20,
+        max_voice_transcription_seconds_per_day=300,
         api_access=True,
         mcp_access=True,
     ),

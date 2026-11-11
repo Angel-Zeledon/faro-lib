@@ -20,6 +20,7 @@ from starlette.requests import Request as StarletteRequest
 
 from backend.auth.guards import CurrentUser, get_current_user
 from backend.schemas.common import ok
+from backend.voice import quota as voice_quota
 from backend.voice import transcribe as stt
 
 router = APIRouter()
@@ -56,6 +57,9 @@ async def transcribe_voice_clip(request: Request, user: CurrentUser = Depends(ge
     caps = await run_in_threadpool(stt.capabilities, user.tenant_id)
     if not caps["server_transcription"]:
         raise stt.unavailable()
+    # The day's seconds already spent: refused before a 2 MB clip is read. The
+    # authoritative, race-free reservation happens in `stt.transcribe`.
+    await run_in_threadpool(voice_quota.ensure_room, user.tenant_id, voice_quota.TRANSCRIPTION)
 
     ctype = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
     if ctype != "multipart/form-data":

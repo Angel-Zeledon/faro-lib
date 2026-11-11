@@ -125,6 +125,7 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
 PLAN_LIMIT_KEYS = (
     "max_skus", "max_users", "max_locations", "max_sessions",
     "max_concurrent_jobs", "max_dataset_size_mb", "max_trainings_per_day",
+    "max_voice_ai_calls_per_day", "max_voice_transcription_seconds_per_day",
 )
 _STRUCTURED_CODES = ("plan_upgrade_required", "trial_expired")
 

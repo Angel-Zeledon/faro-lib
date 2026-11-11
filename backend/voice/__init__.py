@@ -20,8 +20,9 @@ What this package does NOT do, on purpose:
   screen paths that were in the request, at most `MAX_STEPS` steps, and stops at
   the first step that breaks a rule — a plan with a hole in it is not the plan
   the user asked for.
-* **It writes no business state.** No table is touched by a resolve (the shared
-  rate-limit window aside, which is skipped in testing mode).
+* **It writes no business state.** A resolve touches only the shared
+  rate-limit window (skipped in testing mode) and the day's voice usage
+  counter, which enforces the plan's daily ceiling (`quota.py`).
 * **A plan never comes without the model.** A missing key, a provider without
   credit, a timeout: `voice_llm_unavailable` (503), and the frontend says only
   simple commands work. A made-up plan would be worse than none. (A spoken
@@ -34,6 +35,7 @@ Modules:
     plan.py     defensive parsing + validation of the model's answer
     service.py  the call: rate limit, LLM, error mapping, usage log
     ask.py      a spoken question -> the assistant core (channel "voice")
+    quota.py    the daily ceilings: voice AI calls and transcribed seconds
 """
 from backend.voice.ask import ask
 from backend.voice.service import resolve

@@ -29,6 +29,10 @@ Rules this module keeps:
   (last failure, breaker, usage row, the once-a-day activity event), so the
   settings card shows a dead key whichever feature found it. The usage row is
   labelled with the transcription model, not the chat model.
+* **Metered against the plan's daily ceiling** of transcribed seconds
+  (`quota.py`): reserved before the call, refused with `PLAN_LIMIT_REACHED`
+  (403) when the day's seconds are spent, given back only when nothing was
+  sent (breaker open).
 * **No retries.** Someone is waiting with the microphone open; on any failure
   the client falls back to the browser's recogniser at once, which beats a
   second attempt that may also be billed.
@@ -234,10 +238,17 @@ def transcribe(tenant_id: str, user_id: str, *, audio: bytes, content_type: str,
     from backend.ai.providers import client as pclient
     from backend.ai.providers.errors import ProviderError, classify_http, scrub
 
+    from backend.voice import quota
+
     cfg = _openai_config(tenant_id)
     if cfg is None:
         raise unavailable()
     _rate_limit(tenant_id)
+    # The daily ceiling (`quota.py`): the clip's estimated length is reserved
+    # before anything is sent, and replaced by the provider's own figure when
+    # the response reports one.
+    held = quota.reserve(tenant_id, quota.TRANSCRIPTION,
+                         quota.estimate_seconds(audio, content_type))
 
     s = pclient._settings()
     # The usage row names what actually ran; the breaker and the failure
@@ -251,7 +262,9 @@ def transcribe(tenant_id: str, user_id: str, *, audio: bytes, content_type: str,
         state = store.breaker_state(row, s["cooldown"])
         if state == "open" or (state == "half_open"
                                and not store.claim_probe(tenant_id, s["cooldown"])):
-            # Paused after repeated failures: no network call, no new failure.
+            # Paused after repeated failures: no network call, no new failure,
+            # and nothing spent, so the reserved seconds are given back.
+            quota.release(held)
             raise failed(_REASONS["circuit_open"])
 
         spec = catalog.get(cfg.provider)
@@ -291,6 +304,8 @@ def transcribe(tenant_id: str, user_id: str, *, audio: bytes, content_type: str,
             raise failed(_REASONS.get(exc.code, "provider_error")) from None
 
         tin, tout, seconds = _usage_tokens(data)
+        if seconds is not None:
+            quota.settle(held, quota.reported_seconds(seconds))
         try:
             store.record_success(stt_cfg, tin, tout)
         except Exception:  # noqa: BLE001 - the transcript is worth more than the meter
