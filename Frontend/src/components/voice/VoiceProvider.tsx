@@ -1288,6 +1288,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       pendingConfirm: pendingRef.current !== null,
       dialogOpen: !!document.querySelector('[data-confirm-dialog="accept"]'),
       speaking: speakingRef.current,
+      lang: langRef.current,
     }, classify)
     if (decision.kind === 'ignore') {
       // Said without the wake word: nothing runs, but the user sees what was

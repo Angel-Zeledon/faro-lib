@@ -41,6 +41,9 @@ export const WINDOW_HOLD_MS = 45_000
 const WAKE_WORDS: ReadonlySet<string> = new Set([
   'stock', 'stok', 'stoc', 'estok', 'estoc', 'estock',
   'stockai', 'stokai', 'stocai', 'estocai', 'estokai', 'estockai',
+  // More of what recognisers make of "stock" (none is a word a user would
+  // open a command with): "stuck", "stoke", "estop", "stuk", "estuk".
+  'stuck', 'stoke', 'estop', 'stuk', 'estuk',
 ])
 // Deliberately NOT here: "estoque" (Portuguese for stock — "estoque do arroz"
 // is a question, not a call) and "stocks".
@@ -112,6 +115,11 @@ export interface GateContext {
   dialogOpen: boolean
   /** An answer is being read aloud (a hush or a stop may interrupt it). */
   speaking: boolean
+  /** The app language. In Spanish and Portuguese a lone "stop" is how
+   *  Chrome's recogniser writes "stock" (owner, 2026-11-10: saying "stock"
+   *  switched voice mode OFF); there it opens the session, and "para" /
+   *  "pare" or the button switch it off. In English "stop" stays stop. */
+  lang?: string
 }
 
 export type GateDecision =
@@ -176,6 +184,10 @@ export class CommandGate {
   decide(text: string, ctx: GateContext, classify: (s: string) => QuickKind): GateDecision {
     const raw = String(text ?? '').trim()
     if (!raw) return { kind: 'ignore' }
+    if (ctx.lang && ctx.lang !== 'en' && /^[\s¿¡"'«(]*stop[\s.,!?…"'»)]*$/i.test(raw)) {
+      this.open(ctx.now)
+      return { kind: 'open' }
+    }
     let wake = matchWakeWord(raw)
     if (wake.viaStop) {
       // "stop talking" / "stop listening" are what they say, not "stock, …".

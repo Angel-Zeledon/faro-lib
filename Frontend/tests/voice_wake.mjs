@@ -225,6 +225,27 @@ test('gate: "stop talking" still only hushes', () => {
   const d = g.decide('stop talking', idle(0), en)
   return d.kind === 'command' && d.via === 'answer'
 })
+// Owner (2026-11-10): saying "stock" switched voice mode OFF — Chrome's
+// Spanish recogniser wrote it "Stop". In es/pt a lone "stop" opens the session.
+test('gate: a lone "Stop" in a Spanish app opens the session', () => {
+  const g = new CommandGate()
+  const d = g.decide('Stop.', idle(0, { lang: 'es' }), es)
+  return d.kind === 'open' && g.isOpen(1)
+})
+test('gate: a lone "stop" in a Portuguese app opens the session', () => {
+  const g = new CommandGate()
+  return g.decide('stop', idle(0, { lang: 'pt' }), es).kind === 'open'
+})
+test('gate: a lone "stop" in an English app still turns off', () => {
+  const g = new CommandGate()
+  return g.decide('stop', idle(0, { lang: 'en' }), en).kind === 'stop'
+})
+test('gate: "para" still turns off a Spanish app', () => {
+  const g = new CommandGate()
+  return g.decide('para', idle(0, { lang: 'es' }), es).kind === 'stop'
+})
+test('gate: "stuck" and "estop" are the wake word too', () =>
+  matchWakeWord('Stuck ve a pedidos').matched && matchWakeWord('estop, baja').rest === 'baja')
 test('gate: "stop" in a Spanish session turns off too', () => {
   const g = new CommandGate()
   return g.decide('stop', idle(0), es).kind === 'stop' && !g.isOpen(0)
