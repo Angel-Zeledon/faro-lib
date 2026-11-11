@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import unicodedata
 from dataclasses import dataclass, field
 
 from backend.ai.style_rules import MONEY_WORDING_RULE
@@ -104,8 +105,13 @@ def _resolve_language(data: AccountData, language: str | None) -> str:
 
 def _clean_screen(screen: str | None) -> str:
     """The client's screen text, safe to quote: no control characters, no
-    block markers, at most MAX_SCREEN_CHARS."""
-    text = "".join(c if c in "\n\t" or ord(c) >= 32 else " " for c in (screen or ""))
+    block markers, at most MAX_SCREEN_CHARS.
+
+    NFKC first, so a look-alike marker ("＞＞＞", fullwidth) is folded into the
+    ASCII one and removed with it. Every removal leaves a space, so two halves
+    can never join into a new marker."""
+    text = unicodedata.normalize("NFKC", screen or "")
+    text = "".join(c if c in "\n\t" or (ord(c) >= 32 and ord(c) != 127) else " " for c in text)
     for marker in (SCREEN_OPEN, SCREEN_CLOSE, "<<<", ">>>"):
         text = text.replace(marker, " ")
     return text.strip()[:MAX_SCREEN_CHARS]
@@ -339,8 +345,8 @@ def answer(
     max_tokens = chan.max_output_tokens
     evidence: list[str] = [ctx.text, message, screen_text]
     tools_used: list[str] = []
-    # (name, args, result text, ok) of every call, for the link.
-    trace: list[tuple[str, dict, str, bool]] = []
+    # (name, args, result, ok) of every call, for the link (`links.derive`).
+    trace: list[tuple[str, dict, dict, bool]] = []
     specs = assistant_tools.openai_specs()
     usage: dict[str, int | None] = {"in": None, "out": None}
 
@@ -373,9 +379,10 @@ def answer(
                      "function": {"name": c.name, "arguments": c.arguments}} for c in calls]
             messages.append(assistant_turn)
             for c in calls[:MAX_CALLS_PER_ROUND]:
-                result, ok = assistant_tools.run_tool(data, c.name, c.arguments)
+                run = assistant_tools.call_tool(data, c.name, c.arguments)
+                result, ok = run.text, run.ok
                 tools_used.append(c.name if ok else f"{c.name}!")
-                trace.append((c.name, _args_of(c.arguments), result, ok))
+                trace.append((c.name, _args_of(c.arguments), run.result, ok))
                 if not ok:
                     log.warning("[assistant] tool %s failed or was refused: %s", c.name, result[:200])
                 evidence.append(result)

@@ -108,9 +108,11 @@ def _resolve_sku(data: AccountData, ref: str, extra_codes: tuple[str, ...] = ())
     for r in rows:
         if _norm(r.get("sku")) == ref_n:
             return str(r["sku"])
-    for r in rows:
-        if _norm(r.get("display_name")) == ref_n:
-            return str(r["sku"])
+    # Two products may share a name: an exact name is an answer only when it
+    # names one SKU (a SKU repeats once per warehouse, so count codes).
+    exact = {str(r["sku"]) for r in rows if _norm(r.get("display_name")) == ref_n}
+    if len(exact) == 1:
+        return exact.pop()
     hits = [r for r in rows if ref_n in _norm(r.get("display_name")) or ref_n in _norm(r.get("sku"))]
     if len({str(h["sku"]) for h in hits}) == 1:
         return str(hits[0]["sku"])
@@ -902,8 +904,19 @@ def openai_specs() -> list[dict]:
     return [t.openai_spec() for t in TOOLS]
 
 
-def run_tool(data: AccountData, name: str, raw_args: str | dict | None) -> tuple[str, bool]:
-    """Run one tool call. Returns (JSON result text, ok).
+@dataclass(frozen=True)
+class ToolRun:
+    """One tool call's outcome: the text the model reads (capped at
+    MAX_RESULT_CHARS), whether it ran, and the result as the handler returned it
+    — whole, so what the call was about (`links.derive`) survives a cap that
+    cut the text mid-row."""
+    text: str
+    ok: bool
+    result: dict
+
+
+def call_tool(data: AccountData, name: str, raw_args: str | dict | None) -> ToolRun:
+    """Run one tool call.
 
     Never raises: an unknown name, unparseable arguments or a failing read all
     come back to the model as an error object it can react to, and the caller
@@ -911,8 +924,9 @@ def run_tool(data: AccountData, name: str, raw_args: str | dict | None) -> tuple
     """
     tool = BY_NAME.get(name)
     if tool is None:
-        return json.dumps({"error": f"Unknown tool {name!r}. You cannot change anything in "
-                                    "the account; point the user to the screen that does it."}), False
+        result = {"error": f"Unknown tool {name!r}. You cannot change anything in "
+                           "the account; point the user to the screen that does it."}
+        return ToolRun(json.dumps(result), False, result)
     try:
         args = raw_args if isinstance(raw_args, dict) else json.loads(raw_args or "{}")
         if not isinstance(args, dict):
@@ -927,4 +941,10 @@ def run_tool(data: AccountData, name: str, raw_args: str | dict | None) -> tuple
     text = json.dumps(result, default=str, ensure_ascii=False)
     if len(text) > MAX_RESULT_CHARS:
         text = text[:MAX_RESULT_CHARS] + ' …"(truncated: narrow the request)"'
-    return text, ok
+    return ToolRun(text, ok, result if isinstance(result, dict) else {})
+
+
+def run_tool(data: AccountData, name: str, raw_args: str | dict | None) -> tuple[str, bool]:
+    """`call_tool` as (JSON result text, ok)."""
+    run = call_tool(data, name, raw_args)
+    return run.text, run.ok
