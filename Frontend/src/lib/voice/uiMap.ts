@@ -37,6 +37,18 @@ const SEARCH_WORDS = /search|busc|pesquis|procur|filtr|filter/i
 const clean = (s: string | null | undefined, max: number) =>
   (s ?? '').replace(/\s+/g, ' ').trim().slice(0, max).trim()
 
+/** An element's text with a space at every text-node boundary. `textContent`
+ *  glues siblings together, so a heading with a count badge
+ *  (<h2>Urgente — actúa hoy<span>2</span></h2>) read "…actúa hoy2" in the
+ *  "Voy a:" proposal and in what the model was sent. */
+const spacedText = (el: Element | null | undefined): string => {
+  if (!el) return ''
+  const parts: string[] = []
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) parts.push((n as Text).data)
+  return parts.join(' ')
+}
+
 const foldKey = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
 
 /** A text field that filters or searches: typing into it is harmless, so the
@@ -185,7 +197,7 @@ function contextFinder(stopAt: Element) {
       const cells = Array.from(node.children).slice(0, 3)
       for (const cell of cells) {
         if (cell.contains(el)) continue
-        const t = clean(cell.textContent, CONTEXT_MAX)
+        const t = clean(spacedText(cell), CONTEXT_MAX)
         if (t) { label = t; break }
       }
       return label
@@ -215,7 +227,7 @@ function contextFinder(stopAt: Element) {
         const all = sib.querySelectorAll(HEADING_SELECTOR)
         return all.length ? all[all.length - 1] : null
       })()
-      if (h) label = clean(h.getAttribute('data-voice-title') || h.textContent, CONTEXT_MAX)
+      if (h) label = clean(h.getAttribute('data-voice-title') || spacedText(h), CONTEXT_MAX)
     }
     headCache.set(branch, label)
     return label
