@@ -243,6 +243,25 @@ class TestTranscribe:
         r = _post(client, auth_headers)
         assert r.status_code == 200 and r.json()["data"] == {"text": ""}
 
+    def test_the_vocabulary_prompt_read_back_is_discarded(
+            self, client, auth_headers, test_tenant, openai_fake):
+        # Owner's report (2026-11-10): a clip with no clear speech came back as
+        # the screen's names — a "command" the user never said.
+        _store(test_tenant["id"])
+        echo = ("Navegación principal, USD, Panel de compras, Asistente IA, Pronósticos, "
+                "Pedidos 2, Inventario, Proveedores, Cerrar sesión.")
+        openai_fake.on("/audio/transcriptions", Reply(200, {"text": echo}))
+        hints = ["Panel de compras", "Asistente IA", "Pronósticos", "Inventario", "Proveedores"]
+        r = _post(client, auth_headers, hints=json.dumps(hints))
+        assert r.status_code == 200 and r.json()["data"]["text"] == ""
+
+    def test_a_real_command_naming_a_hint_passes(self, client, auth_headers, test_tenant, openai_fake):
+        _store(test_tenant["id"])
+        openai_fake.on("/audio/transcriptions", Reply(200, {"text": "Ve a proveedores."}))
+        hints = ["Panel de compras", "Inventario", "Proveedores"]
+        r = _post(client, auth_headers, hints=json.dumps(hints))
+        assert r.json()["data"]["text"] == "Ve a proveedores."
+
     def test_seconds_are_returned_when_the_provider_reports_them(
             self, client, auth_headers, test_tenant, openai_fake):
         _store(test_tenant["id"])

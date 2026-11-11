@@ -183,6 +183,38 @@ def parse_hints(raw: Any) -> list[str]:
     return out
 
 
+def _fold(s: str) -> str:
+    import unicodedata
+    s = unicodedata.normalize("NFD", s or "")
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    return " ".join(s.replace("·", " ").split())
+
+
+def echoes_prompt(text: str, hints: list[str]) -> bool:
+    """True when the "transcript" is our own vocabulary prompt read back.
+
+    A known failure of OpenAI's transcription models: given a clip with no
+    clear speech (silence, a knock, a breath) they return the PROMPT as the
+    text. With the screen's names as the prompt that came back as "Navegación
+    principal, USD, Panel de compras, …, Política de cookies" — a command the
+    user never said, which voice mode then tried to act on. Three or more of
+    the comma/period-separated segments being exact hints (or half of them,
+    with at least two) is the prompt, not a person.
+    """
+    folded = _fold(text)
+    if not folded:
+        return False
+    if folded.startswith(_fold(PROMPT_LEAD).rstrip(": ")):
+        return True
+    known = {_fold(h) for h in hints if h}
+    if not known:
+        return False
+    import re as _re
+    segments = [seg.strip(" .") for seg in _re.split(r"[,.;\n]+", folded) if seg.strip(" .")]
+    hits = sum(1 for seg in segments if seg in known)
+    return hits >= 3 or (hits >= 2 and hits * 2 >= len(segments))
+
+
 def build_prompt(hints: list[str]) -> str:
     """The bias prompt, cut at a whole hint so no name arrives half-spelled."""
     if not hints:
@@ -310,7 +342,14 @@ def transcribe(tenant_id: str, user_id: str, *, audio: bytes, content_type: str,
             store.record_success(stt_cfg, tin, tout)
         except Exception:  # noqa: BLE001 - the transcript is worth more than the meter
             log.error("[voice-stt] could not record the provider success", exc_info=True)
-        result: dict = {"text": text.strip()}
+        text = text.strip()
+        if echoes_prompt(text, hints):
+            # Counted and billed like any clip, but nothing was said.
+            log.warning("[voice-stt] discarded a transcript that echoed the vocabulary prompt "
+                        "(tenant=%s, %d chars)", tenant_id, len(text))
+            outcome = "prompt_echo"
+            text = ""
+        result: dict = {"text": text}
         if seconds is not None:
             result["seconds"] = round(seconds, 2)
         return result

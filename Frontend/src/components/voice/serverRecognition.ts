@@ -35,6 +35,7 @@
  * it even if its text comes back after the answer ended.
  */
 import { isApiError, transcribeVoice } from '@/lib/api'
+import { looksLikeHintEcho } from '@/lib/voice/hints'
 import { MAX_CLIP_BYTES, MAX_CLIP_SECONDS, MAX_HINTS, type VoiceLang } from '@/lib/voice/contract'
 import {
   PRE_ROLL_MS, START_MS, VAD_TICK_MS, clipFileName, createVad, pickMimeType, rmsOf,
@@ -347,7 +348,9 @@ export class ServerRecognition extends EventTarget implements Recognition {
     try {
       const res = await transcribeVoice(form)
       if (this.stopped) return
-      const text = typeof res?.text === 'string' ? res.text.trim() : ''
+      let text = typeof res?.text === 'string' ? res.text.trim() : ''
+      // The hint list read back as a "transcript": nothing was said.
+      if (text && looksLikeHintEcho(text, u.hints)) text = ''
       // An empty text is a clip with no words in it: nothing to do.
       this.emitResult(text, !!text, u.duringSpeech)
     } catch (e) {

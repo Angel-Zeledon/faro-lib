@@ -7,10 +7,13 @@
  * and builds its prompt from them. Pure: the provider passes what scanUi()
  * found and the screens this role can see.
  *
- * Order is priority, because the list is capped: row/card contexts first
- * (product and supplier names — the hard words), then control names and
- * headings, then screen names. Duplicates are dropped ignoring case and
- * accents; a hint longer than the cap is cut at a word.
+ * Only the hard words: row/card contexts (product, supplier, order names) and
+ * headings, then screen names. Control labels ("Cerrar sesión", "Editar",
+ * "Política de cookies") are NOT sent: they are words a generic recogniser
+ * already gets right, and a long list of them is what the model read back as a
+ * "transcript" when a clip held no speech (owner, 2026-11-10). Duplicates are
+ * dropped ignoring case and accents; a hint longer than the cap is cut at a
+ * word.
  */
 import { MAX_HINTS, type UiElement, type UiScreen } from './contract'
 
@@ -50,7 +53,21 @@ export function buildHints(
     out.push(hint)
   }
   for (const e of elements) add(e.c)
-  for (const e of elements) add(e.n)
+  for (const e of elements) if (e.k === 'heading') add(e.n)
   for (const s of screens) add(s.n)
   return out
+}
+
+/**
+ * True when a "transcript" is our hint list read back — the model's known
+ * failure on a clip with no clear speech. Three or more comma/period segments
+ * that are exact hints (or half of them, with at least two) is the prompt, not
+ * a person. The server checks the same; this is the second line.
+ */
+export function looksLikeHintEcho(text: string, hints: readonly string[]): boolean {
+  const known = new Set(hints.map(fold))
+  if (!known.size || !text) return false
+  const segments = fold(text).split(/[,.;\n]+/).map(s => s.trim()).filter(Boolean)
+  const hits = segments.filter(s => known.has(s)).length
+  return hits >= 3 || (hits >= 2 && hits * 2 >= segments.length)
 }

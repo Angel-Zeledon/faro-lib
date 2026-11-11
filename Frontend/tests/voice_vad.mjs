@@ -36,7 +36,7 @@ registerHooks({
 
 const lib = pathToFileURL(resolve(here, '../src/lib/voice')).href
 const vad = await import(`${lib}/vad.ts`)
-const { buildHints, HINT_MAX_CHARS } = await import(`${lib}/hints.ts`)
+const { buildHints, HINT_MAX_CHARS, looksLikeHintEcho } = await import(`${lib}/hints.ts`)
 const { MAX_HINTS, MAX_CLIP_SECONDS } = await import(`${lib}/contract.ts`)
 const {
   createVad, rmsOf, pickMimeType, clipFileName,
@@ -215,16 +215,25 @@ const E = [
 ]
 const S = [{ p: '/pedidos', n: 'pedidos' }, { p: '/pronosticos', n: 'Pronósticos' }]
 
-test('hints: contexts first, then names, then screens', () => {
+test('hints: contexts first, then headings, then screens — never control labels', () => {
   const h = buildHints(E, S)
-  return h[0] === 'Aceite Vegetal 1L' && h[1] === 'Azúcar Manuelita 1kg' && h[2] === 'Pedidos' && h[h.length - 1] === 'Pronósticos'
+  return h[0] === 'Aceite Vegetal 1L' && h[1] === 'Azúcar Manuelita 1kg' && h[h.length - 1] === 'Pronósticos'
+    && !h.includes('Aprobar') && !h.includes('Rechazar')
 })
 test('hints: duplicates dropped ignoring case and accents', () => {
   const h = buildHints(E, S)
   const fold = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-  return new Set(h.map(fold)).size === h.length && h.filter(x => fold(x) === 'pedidos').length === 1 &&
-    h.filter(x => fold(x) === 'aprobar').length === 1
+  return new Set(h.map(fold)).size === h.length && h.filter(x => fold(x) === 'pedidos').length === 1
 })
+// Owner's report (2026-11-10): a clip with no speech came back as the whole
+// menu — "Navegación principal, USD, Panel de compras, …, Política de cookies".
+const MENU = ['Panel de compras', 'Asistente IA', 'Pronósticos', 'Pedidos', 'Inventario', 'Proveedores']
+test('hints: the hint list read back is recognised as an echo', () =>
+  looksLikeHintEcho('Navegación principal, USD, Panel de compras, Asistente IA, Pronósticos, Pedidos 2, Inventario.', MENU))
+test('hints: a real command naming one hint is not an echo', () =>
+  !looksLikeHintEcho('ve a pedidos', MENU) && !looksLikeHintEcho('abre inventario y luego proveedores', MENU))
+test('hints: two hints said as the whole command are an echo, two inside a sentence are not', () =>
+  looksLikeHintEcho('Pedidos, Inventario.', MENU) && !looksLikeHintEcho('compara pedidos con inventario, por favor, y dime qué falta', MENU))
 test('hints: numbers and symbols are not hints', () => {
   const h = buildHints(E, S)
   return !h.includes('12') && !h.includes('—') && !h.includes('$ 1.200,00')
