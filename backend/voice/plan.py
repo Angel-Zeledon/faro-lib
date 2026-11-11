@@ -9,15 +9,22 @@ Nothing the model says is trusted. A step survives only when:
   — answered with the screen's own spelling), never `click` a heading;
 * a `navigate` path is exactly one of the request's screens, or exactly the
   conversation's link (`context.link.path`) when that link's screen is one of
-  them (`navigable_paths`);
+  them (`navigable_paths`), or one of the request's screens followed by a
+  query the APP MAP declares opens a form or section on that screen
+  (`app_map.form_queries`, e.g. `/pedidos?new=1`) — and only when the user is
+  not already on that screen, where the page would not read it again;
+* a `fill` into a search box is a search term, not a sentence: at most
+  `MAX_SEARCH_WORDS` words (the model once typed the whole request into the
+  settings search);
 * a `fill` text is a non-empty string of at most `MAX_FILL_CHARS`;
 * a `setting` names a known key with one of its values (theme: dark / light /
   toggle; language: es / en / pt / next) — nothing else crosses;
 * it is among the first `MAX_STEPS`.
 
 `rest` (consecutive actions): the model sees only the current screen, so when a
-`navigate` is followed by more work it stops there and returns the remaining
-instruction as text, which the client resolves again on the new screen. A rest
+`navigate` — or a click that opens a form — is followed by more work it stops
+there and returns the remaining instruction as text, which the client resolves
+again on the screen as it then is. A rest
 survives only as one line of at most `MAX_REST_CHARS`, only when every step
 before it survived, and never equal to the command itself (that would ask the
 same thing forever). With a rest, the plan ends at its first `navigate`: steps
@@ -43,11 +50,15 @@ import logging
 import re
 from typing import Any
 
+from backend.assistant import app_map
 from backend.voice.schema import MAX_FILL_CHARS, MAX_REST_CHARS, MAX_STEPS, VoiceResolveRequest
 
 log = logging.getLogger(__name__)
 
 MAX_REPLY_CHARS = 240
+# A search term is a name or a code ("Aceite Vegetal Girasol 900 ml caja x 12"
+# is nine words); a longer text in a search box is a request typed into it.
+MAX_SEARCH_WORDS = 10
 _SCROLL_TO = {"up", "down", "top", "bottom"}
 _FILLABLE = {"input", "search", "textarea"}
 _SETTING_VALUES = {
@@ -96,7 +107,20 @@ def _rest(raw: Any, utterance: str) -> str | None:
     return text
 
 
-def _step(raw: Any, elements: dict, screens: set[str]) -> dict | None:
+def _navigable(path: Any, screens: set[str], current: str) -> bool:
+    """`path` is a request screen as sent, or a request screen plus a query the
+    APP MAP declares for it — never on the screen the user is already on (the
+    page reads its query once, on load: a navigate there would do nothing)."""
+    if not isinstance(path, str):
+        return False
+    if path in screens:
+        return True
+    base, sep, query = path.partition("?")
+    return (bool(sep) and base in screens and base != current
+            and query in app_map.form_queries(base))
+
+
+def _step(raw: Any, elements: dict, screens: set[str], current: str = "") -> dict | None:
     """The step in the contract's exact shape, or None when it breaks a rule."""
     if not isinstance(raw, dict):
         return None
@@ -114,7 +138,7 @@ def _step(raw: Any, elements: dict, screens: set[str]) -> dict | None:
 
     if op == "navigate":
         path = raw.get("path")
-        return {"op": "navigate", "path": path} if isinstance(path, str) and path in screens else None
+        return {"op": "navigate", "path": path} if _navigable(path, screens, current) else None
 
     if op == "scroll":
         if "ref" in raw:
@@ -139,6 +163,8 @@ def _step(raw: Any, elements: dict, screens: set[str]) -> dict | None:
         if el.k not in _FILLABLE or not isinstance(text, str):
             return None
         if not text.strip() or len(text) > MAX_FILL_CHARS:
+            return None
+        if el.k == "search" and len(text.split()) > MAX_SEARCH_WORDS:
             return None
         return {"op": "fill", "ref": ref, "text": text}
 
@@ -203,10 +229,11 @@ def validate_plan(answer: dict | None, req: VoiceResolveRequest) -> dict:
 
     elements = {e.r: e for e in req.elements}
     screens = navigable_paths(req)
+    current = _base_path(req.path)
     steps: list[dict] = []
     complete = True
     for raw in raw_steps[:MAX_STEPS]:
-        step = _step(raw, elements, screens)
+        step = _step(raw, elements, screens, current)
         if step is None:
             log.info("[voice] dropped model step %r and everything after it",
                      str(raw)[:120])
