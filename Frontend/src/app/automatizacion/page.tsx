@@ -165,7 +165,7 @@ function ApiKeysTab() {
         <div style={{ fontSize: 12, color: 'var(--dim)' }}>
           {t('settings.api_keys_desc')}
         </div>
-        <Button variant="primary" size="sm" icon={<Plus size={12} />} onClick={() => setShowCreate(v => !v)}>
+        <Button variant="primary" size="sm" icon={<Plus size={12} />} data-voice-opens onClick={() => setShowCreate(v => !v)}>
           {t('settings.generate_key')}
         </Button>
       </div>
@@ -421,7 +421,7 @@ function WebhooksTab() {
         <div style={{ fontSize: 12, color: 'var(--dim)' }}>
           {t('settings.webhooks_desc')}
         </div>
-        <Button variant="primary" size="sm" icon={<Plus size={12} />} onClick={() => setShowForm(v => !v)}>
+        <Button variant="primary" size="sm" icon={<Plus size={12} />} data-voice-opens onClick={() => setShowForm(v => !v)}>
           {t('settings.add_webhook')}
         </Button>
       </div>

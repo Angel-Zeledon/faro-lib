@@ -499,7 +499,7 @@ function SupplierSheet({ supplier, onClose, onEdit, onDelete, missingContact, sl
                   style={{ flex: '0 0 auto', color: 'var(--signal-order-now-fg)' }}>
             <Trash2 size={16} aria-hidden="true" />
           </button>
-          <button type="button" className="mobile-btn mobile-btn-primary" onClick={() => onEdit(s)}>
+          <button type="button" className="mobile-btn mobile-btn-primary" data-voice-opens onClick={() => onEdit(s)}>
             <Edit2 size={16} aria-hidden="true" /> {t('suppliers.row_edit')}
           </button>
         </div>
@@ -623,6 +623,7 @@ function SupplierRow({
             </button>
             {canEditSuppliers() && (<>
             <button
+              data-voice-opens
               onClick={() => onEdit(supplier)}
               title={t('suppliers.row_edit')}
               aria-label={`${t('suppliers.row_edit')}: ${supplier.name}`}
@@ -902,6 +903,7 @@ function SuppliersPageInner() {
           {canEditSuppliers() && !isFormOpen && !narrow && !(total === 0 && !debouncedSearch && !loading && !loadError) && (
             <button
               data-tour="sup.add"
+              data-voice-opens
               onClick={() => { setEditing(null); setShowForm(true) }}
               style={{
                 all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
@@ -1097,7 +1099,7 @@ function SuppliersPageInner() {
       )}
       {narrow && !loading && !loadError && (suppliers.length > 0 || !!debouncedSearch) && (
         <StickyActionBar hidden={isFormOpen}>
-          <button type="button" data-tour="sup.add" className="mobile-btn mobile-btn-primary"
+          <button type="button" data-tour="sup.add" className="mobile-btn mobile-btn-primary" data-voice-opens
                   onClick={() => { setEditing(null); setShowForm(true) }}>
             <Plus size={18} aria-hidden="true" /> {t('suppliers.add_supplier')}
           </button>

@@ -11,6 +11,13 @@
  *     link and typing into a search or filter box run at once, and so does a
  *     `setting` step (theme, language — harmless, undone by saying the
  *     opposite): its control, when on screen, is shown and ringed first;
+ *   · so does a click on a control that DECLARES it only opens something:
+ *     `aria-haspopup` (it opens a dialog, a menu, a list) or
+ *     `data-voice-opens` (it opens an inline form, panel or section, or picks
+ *     a type inside a form that has not been submitted). The page says it,
+ *     never the model: `backend/assistant/app_map.py` (`Task.opens`) names
+ *     those buttons, and test_voice_appmap.py fails when a page drops the
+ *     attribute or puts it on a button that writes;
  *   · every other click, fill and select is shown first ("Voy a: …") and runs
  *     only after an explicit yes;
  *   · the confirm button of a danger ConfirmDialog is NEVER pressed by voice;
@@ -132,6 +139,16 @@ const isTab = (el: HTMLElement) => el.getAttribute('role') === 'tab'
 /** A real link: it navigates, it does not submit or change anything. */
 const isLink = (el: HTMLElement) => el.tagName === 'A' && !!el.getAttribute('href')
   && !el.hasAttribute('download')
+/** The control declares that pressing it only opens something — a dialog, a
+ *  menu or a list (`aria-haspopup`), or an inline form, panel or section, or a
+ *  choice inside a form not yet submitted (`data-voice-opens`). Read on the
+ *  element itself, never an ancestor: a marked wrapper must not wave through
+ *  the save button inside it. */
+const isOpener = (el: HTMLElement) => {
+  if (el.hasAttribute('data-voice-opens')) return true
+  const popup = el.getAttribute('aria-haspopup')
+  return popup !== null && popup !== 'false'
+}
 
 /** The text control a fill/select targets (the element itself, or the one
  *  input inside a wrapper the scan named). */
@@ -160,7 +177,7 @@ export function gateFor(step: VoiceStep, el: HTMLElement | null): StepGate {
     if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') {
       return { gate: 'blocked', reason: 'disabled' }
     }
-    if (isTab(el) || isDisclosure(el) || isLink(el)) return { gate: 'now' }
+    if (isTab(el) || isDisclosure(el) || isLink(el) || isOpener(el)) return { gate: 'now' }
     return { gate: 'confirm' }
   }
 

@@ -207,7 +207,7 @@ export default function CommittedDemandPanel({ onChanged, reloadToken }: { onCha
         </div>
         {canWrite && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" style={btn(false, false, !formOpen)} onClick={() => { setFormOpen(o => !o); setError(null) }}>
+            <button type="button" data-voice-opens style={btn(false, false, !formOpen)} onClick={() => { setFormOpen(o => !o); setError(null) }}>
               <Plus size={12} aria-hidden="true" /> {t('committed.add')}
             </button>
             <button type="button" style={btn()} onClick={() => fileRef.current?.click()}>

@@ -187,6 +187,7 @@ export default function OrdersPage() {
           <BulkImportButton kind="orders" onImported={() => load()} />
           <button
             data-tour="pedidos.erp"
+            data-voice-opens
             onClick={() => setErpOpen(true)}
             style={{
               all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
@@ -200,6 +201,7 @@ export default function OrdersPage() {
           {canCreate && (
             <button
               data-tour="pedidos.manual"
+              data-voice-opens
               onClick={() => setCreatingPO(true)}
               style={{
                 all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center',

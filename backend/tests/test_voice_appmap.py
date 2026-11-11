@@ -176,6 +176,280 @@ class TestNoDriftFromTheFrontend:
             assert asked >= {"es", "en"}, f"{s.path} has no user phrasings in {set('es en') - asked}"
 
 
+# ── Openers: the buttons voice presses without asking ───────────────────────
+#
+# Owner, 2026-11-11: "Conéctate a una base de datos" planned /archivos →
+# «Nueva fuente de datos» → «Base de datos», and voice asked "Voy a: …" before
+# each click, though neither changes anything. The executor now presses at
+# once a button that DECLARES it only opens something (`data-voice-opens`,
+# `aria-haspopup`, or a disclosure: `aria-expanded`, <summary>); every other
+# click still asks. The map says which buttons those are (`Task.opens`,
+# `Task.then_opens`), and this holds the pages to it in both directions:
+# every rendering of an opener's label is marked, and no rendering of any
+# other label is — a marked save button would run without a yes.
+
+_IMPORT = re.compile(r"""\bfrom\s+['"]((?:@/|\.{1,2}/)[^'"]+)['"]""")
+_TAG = re.compile(r"(?<![\w$.])<(/?)([A-Za-z][\w.]*)")
+_CLICKABLE_TAGS = {"button", "a", "summary", "Link"}
+# Components that render the attribute themselves (checked below).
+_SELF_DECLARED = {"MenuButton": ("components/ui/MenuButton.tsx", 'aria-haspopup="menu"')}
+# An opener whose label is also on the submit button of the form it opens.
+# That submit writes: it must stay unmarked, and it must be there (otherwise
+# the exception has outlived its reason).
+_SUBMIT_SHARES_LABEL = {
+    ("app/usuarios/page.tsx", "users.create_user"),
+    ("app/usuarios/UsersMobile.tsx", "users.create_user"),
+}
+
+
+def _strip_comments(src: str) -> str:
+    """Comments blanked out, offsets kept. A comment starts after whitespace or
+    `{` (JSX), never inside "https://" or "*/*"."""
+    blank = lambda m: m.group(1) + re.sub(r"[^\n]", " ", m.group(0)[len(m.group(1)):])  # noqa: E731
+    src = re.sub(r"(^|[\s{(])/\*.*?\*/", blank, src, flags=re.S | re.M)
+    return re.sub(r"(^|\s)//[^\n]*", blank, src, flags=re.M)
+
+
+def _tag_end(src: str, i: int) -> int:
+    """Index of the '>' that ends the opening tag starting at `i`."""
+    depth, quote = 0, None
+    while i < len(src):
+        c = src[i]
+        if quote:
+            if c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in "'\"`":
+            quote = c
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        elif c == ">" and depth == 0:
+            return i
+        i += 1
+    raise AssertionError("unterminated JSX tag")
+
+
+class _Jsx:
+    """Elements of one source file: (name, start, open_end, end)."""
+
+    def __init__(self, rel: str, src: str):
+        self.rel, self.src = rel, _strip_comments(src)
+        self.elements: list[tuple[str, int, int, int]] = []
+        stack: list[tuple[str, int, int]] = []
+        for m in _TAG.finditer(self.src):
+            name = m.group(2)
+            if m.group(1):  # closing tag
+                names = [s[0] for s in stack]
+                if name in names:
+                    while stack:
+                        n, start, open_end = stack.pop()
+                        self.elements.append((n, start, open_end, m.end()))
+                        if n == name:
+                            break
+                continue
+            end = _tag_end(self.src, m.end())
+            if self.src[end - 1] == "/":
+                self.elements.append((name, m.start(), end, end))
+            else:
+                stack.append((name, m.start(), end))
+
+    def occurrences(self, key: str) -> list[int]:
+        out = [m.start() for m in re.finditer(r"['\"]" + re.escape(key) + r"['\"]", self.src)]
+        for m in re.finditer(r"\bt\(\s*`([^`]*\$\{[^`]*)`", self.src):
+            pattern = "".join(r"[\w-]+" if part.startswith("${") else re.escape(part)
+                              for part in re.split(r"(\$\{[^}]*\})", m.group(1)))
+            if re.fullmatch(pattern, key):
+                out.append(m.start(1))
+        return out
+
+    def _object_around(self, p: int) -> str:
+        depth, a = 0, p
+        while a > 0:
+            a -= 1
+            if self.src[a] == "}":
+                depth += 1
+            elif self.src[a] == "{":
+                if depth == 0:
+                    break
+                depth -= 1
+        depth, b = 0, p
+        while b < len(self.src):
+            if self.src[b] == "{":
+                depth += 1
+            elif self.src[b] == "}":
+                if depth == 0:
+                    break
+                depth -= 1
+            b += 1
+        return self.src[a:b + 1]
+
+    def rendering(self, p: int) -> tuple[str, str] | None:
+        """What renders the label at `p` as something to press: ("item", the
+        object literal) for a menu item / action with a handler, ("tag", the
+        clickable element's opening tag), or None when it is not pressed
+        (a heading, a tab definition, a sheet title, a plain variable)."""
+        before = self.src[max(0, p - 80):p]
+        if re.search(r"\blabel(?:Key)?:\s*(?:t\(\s*)?$", before):
+            obj = self._object_around(p)
+            return ("item", obj) if re.search(r"\bon(?:Select|Click)\s*:", obj) else None
+        around = sorted((e for e in self.elements if e[1] <= p < e[3]), key=lambda e: -e[1])
+        if not around:
+            return None
+        name, start, open_end, _ = around[0]
+        if p <= open_end:  # a prop of this very element (aria-label, title, label)
+            candidates = [around[0]]
+        else:
+            candidates = around
+        for name, start, open_end, _ in candidates:
+            tag = self.src[start:open_end + 1]
+            if name in _CLICKABLE_TAGS or name.endswith("Button") \
+                    or re.search(r"""\brole=["'](?:button|menuitem|tab)["']""", tag):
+                return ("tag", tag)
+        return None
+
+
+_JSX_CACHE: dict[Path, _Jsx] = {}
+
+
+def _jsx(path: Path) -> _Jsx:
+    if path not in _JSX_CACHE:
+        _JSX_CACHE[path] = _Jsx(path.relative_to(FRONTEND).as_posix(), path.read_text(encoding="utf-8"))
+    return _JSX_CACHE[path]
+
+
+def _resolve(spec: str, importer: Path) -> Path | None:
+    base = FRONTEND / spec[2:] if spec.startswith("@/") else (importer.parent / spec)
+    for cand in (Path(f"{base}.tsx"), base / "index.tsx"):
+        cand = cand.resolve()
+        if cand.is_file() and cand.parts[-2:-1] != ("i18n",):
+            return cand
+    return None
+
+
+def _screen_files(path: str) -> list[Path]:
+    """The route's .tsx files and every .tsx component they import, transitively."""
+    todo = sorted((FRONTEND / "app" / path.strip("/")).rglob("*.tsx"))
+    seen: set[Path] = set()
+    while todo:
+        f = todo.pop().resolve()
+        if f in seen:
+            continue
+        seen.add(f)
+        for m in _IMPORT.finditer(f.read_text(encoding="utf-8")):
+            dep = _resolve(m.group(1), f)
+            if dep and dep not in seen:
+                todo.append(dep)
+    return sorted(seen)
+
+
+def _renderings(path: str, key: str) -> list[tuple[str, str, str]]:
+    """(file, kind, text) for every pressable rendering of `key` on a screen."""
+    out = []
+    for f in _screen_files(path):
+        doc = _jsx(f)
+        for p in doc.occurrences(key):
+            r = doc.rendering(p)
+            if r:
+                out.append((doc.rel, *r))
+    return out
+
+
+def _marked(kind: str, text: str) -> bool:
+    """Would the executor press it without asking?"""
+    if kind == "item":
+        return bool(re.search(r"\bopens:\s*true\b", text))
+    name = re.match(r"<([\w.]+)", text).group(1)
+    return (name == "summary" or name in _SELF_DECLARED
+            or bool(re.search(r"\b(data-voice-opens|aria-haspopup=|aria-expanded=)", text)))
+
+
+def _classified() -> list[tuple[str, str, bool]]:
+    """(screen path, label key, opens) for every keyed button and then-control."""
+    out = []
+    for s in app_map.SCREENS:
+        for t in s.tasks:
+            out.append((s.path, t.button.key, t.opens))
+            out += [(s.path, x.key, i in t.then_opens) for i, x in enumerate(t.then)]
+    return [x for x in out if x[1]]
+
+
+_OPENERS = [(p, k) for p, k, opens in _classified() if opens]
+_OTHERS = [(p, k) for p, k, opens in _classified() if not opens]
+
+
+class TestOpeners:
+
+    def test_the_map_names_the_openers_the_owner_hit(self):
+        new_source = next(t for t in app_map.BY_PATH["/archivos"].tasks
+                          if t.button.key == "data.new_data_source")
+        assert new_source.opens
+        assert {new_source.then[i].key for i in new_source.then_opens} == \
+            {"data.file_upload", "data.sql_database"}
+        # The button that creates the connection writes: never an opener.
+        assert "data.btn_create_connection" not in {new_source.then[i].key
+                                                   for i in new_source.then_opens}
+        assert len(_OPENERS) >= 25
+
+    def test_then_opens_points_inside_then(self):
+        for s in app_map.SCREENS:
+            for t in s.tasks:
+                assert all(0 <= i < len(t.then) for i in t.then_opens), (s.path, t.button.es)
+                assert len(set(t.then_opens)) == len(t.then_opens), (s.path, t.button.es)
+
+    def test_no_label_is_both_an_opener_and_not(self):
+        both = {(p, k) for p, k in _OPENERS} & {(p, k) for p, k in _OTHERS}
+        assert not both, both
+
+    def test_components_that_declare_it_themselves_do(self):
+        for _name, (rel, attr) in _SELF_DECLARED.items():
+            assert attr in (FRONTEND / rel).read_text(encoding="utf-8")
+        menu = (FRONTEND / "components" / "ui" / "MenuButton.tsx").read_text(encoding="utf-8")
+        assert menu.count("data-voice-opens={item.opens || undefined}") == 2
+        states = (FRONTEND / "components" / "ui" / "States.tsx").read_text(encoding="utf-8")
+        assert "data-voice-opens={a.opens || undefined}" in states
+
+    def test_the_parser_finds_what_the_owner_pressed(self):
+        """«Nueva fuente de datos»: the sidebar button and the phone's sticky
+        bar; «Base de datos»: the type chooser in both forms."""
+        got = _renderings("/archivos", "data.new_data_source")
+        assert [kind for _, kind, _ in got] == ["tag", "tag"], got
+        assert len(_renderings("/archivos", "data.sql_database")) == 2
+        # A heading with the same label is not something to press.
+        assert all(text.startswith("<button") for _, _, text in got)
+
+    @pytest.mark.parametrize("path,key", _OPENERS, ids=lambda x: str(x))
+    def test_every_rendering_of_an_opener_is_marked(self, path, key):
+        found = _renderings(path, key)
+        assert found, f"{path}: nothing pressable renders {key!r} — the map names a button the page does not have"
+        unmarked = [(f, text) for f, kind, text in found if not _marked(kind, text)]
+        # The one submit button that shares the label (see _SUBMIT_SHARES_LABEL).
+        for f in {f for f, _ in unmarked if (f, key) in _SUBMIT_SHARES_LABEL}:
+            unmarked.remove(next(u for u in unmarked if u[0] == f))
+        assert not unmarked, \
+            f"{path}: {key!r} is not marked as an opener (data-voice-opens / aria-haspopup / " \
+            f"opens: true) — voice will ask before pressing it:\n" + \
+            "\n".join(f"{f}: {text[:200]}" for f, text in unmarked)
+
+    @pytest.mark.parametrize("path,key", _OTHERS, ids=lambda x: str(x))
+    def test_no_rendering_of_anything_else_is_marked(self, path, key):
+        for f, kind, text in _renderings(path, key):
+            assert not _marked(kind, text), \
+                f"{path}: {key!r} in {f} is marked as an opener, but the map says it does more than " \
+                f"open — voice would press it without asking:\n{text[:300]}"
+
+    def test_a_submit_that_shares_an_openers_label_stays_unmarked(self):
+        for rel, key in _SUBMIT_SHARES_LABEL:
+            doc = _jsx(FRONTEND / rel)
+            pressable = [doc.rendering(p) for p in doc.occurrences(key)]
+            unmarked = [r for r in pressable if r and not _marked(*r)]
+            assert len(unmarked) == 1, f"{rel}: expected exactly one unmarked submit for {key}"
+            assert "onClick" in unmarked[0][1] or "type=\"submit\"" in unmarked[0][1]
+
+
 # ── The resolver ─────────────────────────────────────────────────────────────
 
 class _FakeMessages:

@@ -233,7 +233,7 @@ export default function CostCentersAndChains() {
         </ul>
 
         {draft === null ? (
-          <button type="button" style={btn} disabled={busy} onClick={() => setDraft(EMPTY_DRAFT())}>
+          <button type="button" style={btn} data-voice-opens disabled={busy} onClick={() => setDraft(EMPTY_DRAFT())}>
             {t('cc.chain_add')}
           </button>
         ) : (

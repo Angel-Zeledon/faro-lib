@@ -11,6 +11,10 @@ export interface MenuItem {
   disabled?: boolean
   /** Renders in the signal red. For the one destructive item in a menu. */
   danger?: boolean
+  /** The item only opens something (a form, a dialog, another screen) and
+   *  writes nothing: rendered as `data-voice-opens`, so voice mode presses it
+   *  without asking first (components/voice/executor.ts). */
+  opens?: boolean
 }
 
 /**
@@ -92,6 +96,7 @@ export default function MenuButton({
               <button
                 key={item.label}
                 role="menuitem"
+                data-voice-opens={item.opens || undefined}
                 disabled={item.disabled}
                 onClick={() => { setOpen(false); item.onSelect() }}
                 className="tap-feedback"
@@ -130,6 +135,7 @@ export default function MenuButton({
               <button
                 key={item.label}
                 role="menuitem"
+                data-voice-opens={item.opens || undefined}
                 disabled={item.disabled}
                 onClick={() => { setOpen(false); item.onSelect() }}
                 style={{

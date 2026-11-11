@@ -439,6 +439,7 @@ function StatusDropdown({
   return (
     <div style={{ position: 'relative' }}>
       <button
+        data-voice-opens
         onClick={() => setOpen(v => !v)}
         disabled={loading}
         style={{
@@ -598,6 +599,7 @@ export default function UsersPage() {
           <button
             onClick={() => setShowCreate(true)}
             data-tour="users.invite"
+            data-voice-opens
             style={{
               display: 'flex', alignItems: 'center', gap: 6,
               padding: '8px 16px', borderRadius: 7, border: 'none',
@@ -621,7 +623,7 @@ export default function UsersPage() {
             icon={<Users size={22} />}
             title={t('users.alone_title')}
             body={t('users.alone_body')}
-            actions={[{ label: t('users.create_user'), icon: <Plus size={14} />, onClick: () => setShowCreate(true) }]}
+            actions={[{ label: t('users.create_user'), icon: <Plus size={14} />, onClick: () => setShowCreate(true), opens: true }]}
           />
         </div>
       )}
@@ -744,6 +746,7 @@ export default function UsersPage() {
                 <ResendButton userId={u.id} email={u.email} />
               )}
               <button
+                data-voice-opens
                 onClick={() => setEditUser(u)}
                 title={t('users.edit_title')}
                 aria-label={t('users.edit_title')}

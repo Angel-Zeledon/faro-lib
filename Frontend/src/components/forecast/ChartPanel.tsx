@@ -1220,6 +1220,7 @@ export function ChartPanel({ sessionId, sku, isDark, tourAnchor, quality, showTe
           {/* Export dropdown */}
           <div data-tour={tourAnchor ? 'skus.export' : undefined} style={{ position: 'relative' }}>
             <button
+              data-voice-opens
               onClick={() => setShowExportMenu(v => !v)}
               style={{
                 all: 'unset', cursor: 'pointer',

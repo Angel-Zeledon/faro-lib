@@ -160,7 +160,7 @@ function AddWarehouse({ onCreated, subtle, open, onOpenChange }: {
     // Controlled: the menu owns the trigger, so render nothing here.
     if (controlled) return null
     return (
-      <button onClick={() => setAdding(true)}
+      <button data-voice-opens onClick={() => setAdding(true)}
               style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex',
                        alignItems: 'center', gap: 4, padding: '5px 12px', borderRadius: 7,
                        fontSize: 11.5, fontWeight: 600,
@@ -473,7 +473,7 @@ export function WarehouseSelector({ value, onChange, warehouses, onSharesChanged
               { label: t('transfers.lanes_btn'), icon: <ArrowLeftRight size={12} />,
                 onSelect: () => setEditingLanes(v => !v) },
               { label: t('inventory.wh_add_btn'), icon: <Plus size={12} />,
-                onSelect: () => setAddingWarehouse(true) },
+                onSelect: () => setAddingWarehouse(true), opens: true },
               ...(isAdmin ? [{ label: t('inventory.wh_entities_btn'), icon: <Building2 size={12} />,
                 onSelect: () => { setEditingEntities(v => !v); setEntityDraft({}) } }] : []),
             ]}

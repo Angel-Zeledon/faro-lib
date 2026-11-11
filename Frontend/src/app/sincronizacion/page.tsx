@@ -477,7 +477,7 @@ export default function InventorySyncPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             <h2 style={h2}>{t('isync.list_title')}</h2>
             {canEdit && (
-              <button type="button" data-tour="sync.new" style={{ ...primary, opacity: sources.length && !busy ? 1 : 0.5 }}
+              <button type="button" data-tour="sync.new" data-voice-opens style={{ ...primary, opacity: sources.length && !busy ? 1 : 0.5 }}
                       disabled={!sources.length || busy || profiles.length >= catalog.limits.max_profiles}
                       onClick={startNew}>{t('isync.new')}</button>
             )}

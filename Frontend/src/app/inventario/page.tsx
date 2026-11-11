@@ -1738,7 +1738,7 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
  </div>
  </div>
  ) : (
- <button onClick={() => setAdding(true)} style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 8, border: `1px dashed ${C.border}`, color: C.dim, fontSize: 12, justifyContent: 'center', ...(narrow ? { ...tapS, fontSize: 14, borderRadius: 12 } : {}) }}>
+ <button data-voice-opens onClick={() => setAdding(true)} style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 8, border: `1px dashed ${C.border}`, color: C.dim, fontSize: 12, justifyContent: 'center', ...(narrow ? { ...tapS, fontSize: 14, borderRadius: 12 } : {}) }}>
  <Plus size={12} /> {t('inventory.events_btn_add')}
  </button>
  )}
@@ -1840,7 +1840,7 @@ function ProviderGroup({ name, items, onEdit, editedQty, editingQtySku, setEdite
  </span>
  <span style={{ color: C.dim }}>{item.current_stock?.toFixed(0) ?? '—'}</span>
  <AbcXyzBadge value={item.abc_xyz} />
- {roleCanEdit() && <button onClick={() => onEdit(item)} aria-label={t('inventory.title_edit')} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', color: C.dim, display: 'flex', padding: 4 }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={12} aria-hidden="true" /></button>}
+ {roleCanEdit() && <button data-voice-opens onClick={() => onEdit(item)} aria-label={t('inventory.title_edit')} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', color: C.dim, display: 'flex', padding: 4 }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={12} aria-hidden="true" /></button>}
  </div>
  ))}
  </div>
@@ -3044,6 +3044,7 @@ export default function InventoryPage() {
  <button
   type="button"
   data-tour="inv.update"
+  data-voice-opens
   onClick={() => setViewMode('update')}
   style={{
    all: 'unset', cursor: 'pointer', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', gap: 6,
@@ -3085,16 +3086,16 @@ export default function InventoryPage() {
    { label: t('inventory.btn_refresh'), icon: <RefreshCw size={12} />, onSelect: () => load(), disabled: loading },
    ...(canEdit ? [
     { label: t('inventory.menu_import_csv'),        icon: <Upload size={12} />,       onSelect: () => importRef.current?.click(), disabled: importing },
-    { label: t('inventory.shrinkage_btn_register'), icon: <PackageMinus size={12} />, onSelect: () => setShowShrinkageModal(true), danger: true },
+    { label: t('inventory.shrinkage_btn_register'), icon: <PackageMinus size={12} />, onSelect: () => setShowShrinkageModal(true), danger: true, opens: true },
    ] : []),
    // Configurar inventario is not a sidebar entry; it lives under this screen
    // (the sidebar keeps Inventario lit while it is open).
    { label: t('nav.inventory_setup'), icon: <Sliders size={12} />, onSelect: () => router.push('/configurar-inventario') },
    // Counting is writing (it ends in an adjustment), so a viewer is not offered it.
-   ...(canEdit ? [{ label: t('count.page_title'), icon: <ScanLine size={12} />, onSelect: () => router.push('/conteo-fisico') }] : []),
+   ...(canEdit ? [{ label: t('count.page_title'), icon: <ScanLine size={12} />, onSelect: () => router.push('/conteo-fisico'), opens: true }] : []),
    // Keeping stock in step with the customer's own database is configuration
    // that writes inventory, so a viewer is not offered it.
-   ...(canEdit ? [{ label: t('nav.inventory_sync'), icon: <RefreshCw size={12} />, onSelect: () => router.push('/sincronizacion') }] : []),
+   ...(canEdit ? [{ label: t('nav.inventory_sync'), icon: <RefreshCw size={12} />, onSelect: () => router.push('/sincronizacion'), opens: true }] : []),
   ]}
  /></div>
  </div>
@@ -5005,7 +5006,7 @@ export default function InventoryPage() {
    <Sliders size={13} />
   </button>
  )}
- {canEdit && <button data-tour={idx === 0 ? 'inv.edit' : undefined} onClick={() => startEdit(item)} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={13} /></button>}
+ {canEdit && <button data-tour={idx === 0 ? 'inv.edit' : undefined} data-voice-opens onClick={() => startEdit(item)} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={13} /></button>}
  {canEdit && item.has_stock && <button onClick={() => handleDelete(item.sku)} title={t('inventory.title_delete')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.red)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Trash2 size={13} /></button>}
  </div>
  </td>

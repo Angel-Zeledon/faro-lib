@@ -26,7 +26,9 @@ screen". Both now read this one description:
 file drifts from it: every `navItems.ts` SCREENS route has an entry and no
 entry is anything else; every label with an i18n key is that key's es / en /
 pt value in `Frontend/src/i18n/translations.ts` (a literal label must appear
-in the page source); every query in `form_queries` is one its page reads.
+in the page source); every query in `form_queries` is one its page reads;
+every button `Task.opens` names is marked as an opener where the page renders
+it, and no button the map leaves unmarked is.
 Labels were taken from each page's source, 2026-11-11.
 
 ## Language
@@ -74,7 +76,11 @@ class Task:
     rendered in the request's language. `query` opens it on load, when the page
     reads one (`form_queries`). `who`: "" anyone who can open the screen,
     "editor" analysts and admins (hidden from viewers), "admin" admins only.
-    `says`: how users ask for it, per language. `minor`: see the field."""
+    `says`: how users ask for it, per language. `minor`: see the field.
+
+    `opens` / `then_opens`: see below. Voice mode presses a button the page
+    marks as only opening something at once, and asks "Voy a: …" before any
+    other (`Frontend/src/components/voice/executor.ts`, `gateFor`)."""
     button: Label
     does: str
     then: tuple[Label, ...] = ()
@@ -85,6 +91,18 @@ class Task:
     # still names the capability, and on that screen the button is in
     # ELEMENTS); always in `guide()`.
     minor: bool = False
+    # True when `button` only OPENS something — a form, a panel, a dialog, a
+    # menu, a section — and writes nothing until a later button inside it is
+    # pressed. Every element that renders it carries `data-voice-opens` (or
+    # `aria-haspopup`, or is a disclosure), and voice presses it without
+    # asking. False for anything that saves, creates, sends, approves, applies
+    # or uploads — and for tabs and links, which the executor knows by their
+    # role and need no flag. test_voice_appmap.py holds the page to it.
+    opens: bool = False
+    # The same, for the controls in `then` (by index) that only open or choose
+    # inside what `button` opened: «Base de datos» / «Subir archivo» pick the
+    # kind of source in the new-source panel without submitting it.
+    then_opens: tuple[int, ...] = ()
 
     def describe(self, lang: str) -> str:
         return self.does.format(*(f"«{t.get(lang)}»" for t in self.then))
@@ -129,7 +147,8 @@ SCREENS: tuple[Screen, ...] = (
                             "gerar pedido de compra")),
             Task(L("budget.new", "Nuevo presupuesto", "New budget", "Novo orçamento"),
                  "purchase budget form: period, amount, scope", who=_NOT_VIEWERS,
-                 says=_says("crear un presupuesto de compras", "set a purchase budget"), minor=True)),
+                 says=_says("crear un presupuesto de compras", "set a purchase budget"),
+                 minor=True, opens=True)),
            says=_says("qué tengo que pedir hoy; panel de compras", "what to order today",
                       "o que comprar hoje")),
     Screen("/pedidos", L("nav.orders", "Pedidos", "Orders", "Pedidos"),
@@ -139,7 +158,7 @@ SCREENS: tuple[Screen, ...] = (
                  "form: supplier, products, quantities, unit cost; saved with «Crear orden»",
                  query="new=1", who=_NOT_VIEWERS,
                  says=_says("crear una orden de compra; hacer un pedido manual",
-                            "create a purchase order", "criar um pedido de compra")),
+                            "create a purchase order", "criar um pedido de compra"), opens=True),
             Task(L("po.reception_btn_register", "Registrar llegada", "Log arrival",
                    "Registrar chegada"),
                  "on an order row ({0} when late): quantity arrived per product, or {1}",
@@ -149,18 +168,19 @@ SCREENS: tuple[Screen, ...] = (
                          "Everything arrived", "Chegou tudo completo")),
                  who=_NOT_VIEWERS,
                  says=_says("registrar una recepción; llegó el pedido", "receive an order",
-                            "receber pedido")),
+                            "receber pedido"), opens=True, then_opens=(0,)),
             Task(L("roi.send_po", "Enviar pedido", "Send order", "Enviar pedido"),
                  "on an order row: sends it to its supplier (email/WhatsApp)", who=_NOT_VIEWERS,
                  says=_says("enviar la orden al proveedor", "send the order to the supplier")),
             Task(L("mobile.more_actions", "Más acciones", "More actions", "Mais ações"),
                  "on an order row: mark paid, cancel, undo send or reception", who=_NOT_VIEWERS,
-                 says=_says("marcar la orden como pagada; cancelar una orden", "mark as paid")),
+                 says=_says("marcar la orden como pagada; cancelar una orden", "mark as paid"),
+                 opens=True),
             Task(L("bulk.orders.open_button", "Importar órdenes", "Import orders",
                    "Importar pedidos"),
-                 "import orders from a CSV/Excel file", who=_NOT_VIEWERS, minor=True),
+                 "import orders from a CSV/Excel file", who=_NOT_VIEWERS, minor=True, opens=True),
             Task(L("po.erp_open", "Exportar al ERP", "Export to ERP", "Exportar para o ERP"),
-                 "download approved orders in the ERP's file format", minor=True)),
+                 "download approved orders in the ERP's file format", minor=True, opens=True)),
            says=_says("ver mis órdenes de compra", "purchase orders")),
     Screen("/inventario", L("nav.inventory", "Inventario", "Inventory", "Estoque"),
            "stock per product with its signal and order quantity; product data (cost, lead time, "
@@ -172,11 +192,12 @@ SCREENS: tuple[Screen, ...] = (
                          "Importar CSV →"),),
                  who=_NOT_VIEWERS,
                  says=_says("cargar el stock; actualizar existencias", "update my stock",
-                            "atualizar estoque")),
+                            "atualizar estoque"), opens=True),
             Task(L("inventory.title_edit", "Editar", "Edit", "Editar"),
                  "on a product row (tab «Todos los productos»): its cost, price, lead time, "
                  "supplier, minimum order", who=_NOT_VIEWERS,
-                 says=_says("cambiar el costo de un producto", "change a product's lead time")),
+                 says=_says("cambiar el costo de un producto", "change a product's lead time"),
+                 opens=True),
             Task(L("inventory.menu_more", "Más acciones", "More actions", "Mais ações"),
                  "menu: {0} (breakage, expiry), {1}, {2}",
                  then=(L("inventory.shrinkage_btn_register", "Registrar salida", "Log stock-out",
@@ -184,21 +205,24 @@ SCREENS: tuple[Screen, ...] = (
                        L("count.page_title", "Conteo físico", "Stock count", "Contagem física"),
                        L("nav.inventory_sync", "Sincronización de inventario", "Inventory sync",
                          "Sincronização de estoque")),
-                 who=_NOT_VIEWERS, says=_says("registrar una merma", "log a stock-out")),
+                 who=_NOT_VIEWERS, says=_says("registrar una merma", "log a stock-out"),
+                 opens=True, then_opens=(0, 1, 2)),
             Task(L("inventory.wh_add_btn", "Agregar bodega", "Add warehouse", "Adicionar depósito"),
                  "name a new warehouse", who=_NOT_VIEWERS,
-                 says=_says("agregar una bodega", "add a warehouse"), minor=True),
+                 says=_says("agregar una bodega", "add a warehouse"), minor=True, opens=True),
             Task(L("inventory.menu_analysis", "Análisis", "Analysis", "Análise"),
                  "views: money not moving, rising costs, committed demand ({0})",
                  then=(L("committed.add", "Agregar compromiso", "Add commitment",
                          "Adicionar compromisso"),),
-                 says=_says("demanda comprometida de un cliente", "committed demand")),
+                 says=_says("demanda comprometida de un cliente", "committed demand"),
+                 opens=True, then_opens=(0,)),
             Task(L("inventory.events_section_title", "Eventos y temporadas", "Events and seasons",
                    "Eventos e temporadas"),
                  "events that lift demand: {0}",
                  then=(L("inventory.events_btn_add", "Agregar evento o temporada",
                          "Add event or season", "Adicionar evento ou temporada"),),
-                 says=_says("agregar Black Friday", "add a season"), minor=True)),
+                 says=_says("agregar Black Friday", "add a season"),
+                 minor=True, opens=True, then_opens=(0,))),
            says=_says("ver mi inventario", "inventory", "estoque")),
     Screen("/proveedores", L("nav.suppliers", "Proveedores", "Suppliers", "Fornecedores"),
            "suppliers: contact, lead time, payment terms, minimum order, price breaks; "
@@ -208,13 +232,14 @@ SCREENS: tuple[Screen, ...] = (
                  "form «Nuevo proveedor»: name, email, phone, WhatsApp, terms, lead time, minimums",
                  who=_NOT_VIEWERS,
                  says=_says("crear un proveedor; agregar proveedor nuevo", "add a supplier",
-                            "cadastrar fornecedor")),
+                            "cadastrar fornecedor"), opens=True),
             Task(L("suppliers.row_edit", "Editar", "Edit", "Editar"),
                  "on a supplier row: same form, to change lead time, contact or minimums",
-                 who=_NOT_VIEWERS, says=_says("cambiar el tiempo de entrega del proveedor")),
+                 who=_NOT_VIEWERS, says=_says("cambiar el tiempo de entrega del proveedor"),
+                 opens=True),
             Task(L("bulk.suppliers.open_button", "Importar proveedores", "Import suppliers",
                    "Importar fornecedores"),
-                 "import suppliers from CSV/Excel", who=_NOT_VIEWERS, minor=True),
+                 "import suppliers from CSV/Excel", who=_NOT_VIEWERS, minor=True, opens=True),
             Task(L("suppliers.scorecard_link", "Scorecard", "Scorecard", "Scorecard"),
                  "real lead time, on-time and fill rate per supplier",
                  says=_says("qué proveedor cumple a tiempo", "supplier scorecard"), minor=True)),
@@ -228,9 +253,10 @@ SCREENS: tuple[Screen, ...] = (
                  who=_NOT_VIEWERS, says=_says("actualizar el pronóstico", "refresh the forecast")),
             Task(L("spike.add", "Excluir un periodo", "Exclude a period", "Excluir um período"),
                  "exclude an outlier period: from, to, reason", who=_NOT_VIEWERS,
-                 says=_says("excluir un pico de ventas", "exclude a spike"), minor=True),
+                 says=_says("excluir un pico de ventas", "exclude a spike"),
+                 minor=True, opens=True),
             Task(L("skus.btn_export", "Exportar", "Export", "Exportar"),
-                 "chart as CSV, PNG, PDF or Excel", minor=True)),
+                 "chart as CSV, PNG, PDF or Excel", minor=True, opens=True)),
            says=_says("ver el pronóstico de un producto", "a product's forecast",
                       "previsão de um produto")),
     Screen("/asistente", L("nav.analyst", "Asistente IA", "AI Assistant", "Assistente IA"),
@@ -281,10 +307,11 @@ SCREENS: tuple[Screen, ...] = (
            (Task(L("isync.new", "Nueva sincronización", "New sync", "Nova sincronização"),
                  "wizard: database, table or query, columns, frequency", who=_NOT_VIEWERS,
                  says=_says("sincronizar el inventario con mi ERP", "sync stock from my database",
-                            "sincronizar estoque")),
+                            "sincronizar estoque"), opens=True),
             Task(L("filedrop.add", "Agregar carpeta", "Add a file drop", "Adicionar pasta"),
                  "SFTP, S3 or link folder: server, user, folder, sales or stock", who="admin",
-                 says=_says("cargar ventas desde SFTP; conectar carpeta SFTP", "SFTP folder")),
+                 says=_says("cargar ventas desde SFTP; conectar carpeta SFTP", "SFTP folder"),
+                 opens=True),
             Task(L("isync.run_now", "Sincronizar ahora", "Sync now", "Sincronizar agora"),
                  "pull the stock now", who=_NOT_VIEWERS, minor=True)),),
     Screen("/escenarios", L("nav.scenarios", "Escenarios", "Scenarios", "Cenários"),
@@ -298,7 +325,7 @@ SCREENS: tuple[Screen, ...] = (
            "every forecast run: open, rename, archive, restore. Planning uses the newest "
            "completed run; there is no switch.",
            (Task(L("sessions.rename_action", "Renombrar", "Rename", "Renomear"), "on a run row",
-                 who=_NOT_VIEWERS, minor=True),
+                 who=_NOT_VIEWERS, minor=True, opens=True),
             Task(L("sessions.archive_action", "Archivar", "Archive", "Arquivar"),
                  "on a run row: hides it, never erased", who=_NOT_VIEWERS)),
            says=_says("historial de entrenamientos; pronósticos anteriores", "past forecast runs")),
@@ -341,7 +368,8 @@ SCREENS: tuple[Screen, ...] = (
            "company: usage and limits, currency, time zone, planning period.",
            (Task(L("change_pw_btn", "Cambiar contraseña", "Change password", "Alterar senha"),
                  "new password, then a code sent by email",
-                 says=_says("cambiar mi contraseña", "change my password", "alterar senha")),
+                 says=_says("cambiar mi contraseña", "change my password", "alterar senha"),
+                 opens=True),
             Task(L("mfa.enable", "Activar", "Turn on", "Ativar"),
                  "two-step verification (section Seguridad)",
                  says=_says("activar verificación en dos pasos", "turn on 2FA"), minor=True),
@@ -350,7 +378,7 @@ SCREENS: tuple[Screen, ...] = (
             Task(L("limits.section.cta", "Necesito más espacio", "I need more room",
                    "Preciso de mais espaço"),
                  "write-to-us dialog for more SKUs, users or limits",
-                 says=_says("necesito más SKUs", "I need more room"))),
+                 says=_says("necesito más SKUs", "I need more room"), opens=True)),
            says=_says("mi cuenta; mi perfil", "my account", "minha conta")),
     Screen("/facturacion", L("nav.billing", "Facturación", "Billing", "Faturamento"),
            "the plan, its payment and renewal; buy Pro or Max; manage the subscription.",
@@ -370,12 +398,12 @@ SCREENS: tuple[Screen, ...] = (
            (Task(L("users.create_user", "Crear usuario", "Create user", "Criar usuário"),
                  "invite: name, email, role (Administrador, Analista, Visor)",
                  says=_says("invitar a un usuario; agregar a alguien del equipo",
-                            "invite a teammate", "convidar um usuário")),
+                            "invite a teammate", "convidar um usuário"), opens=True),
             Task(L("users.edit_title", "Editar", "Edit", "Editar"),
                  "on a person's row: change role or email",
-                 says=_says("cambiar el rol de un usuario", "change a user's role")),
+                 says=_says("cambiar el rol de un usuario", "change a user's role"), opens=True),
             Task(L("users.change_status", "Cambiar estado", "Change status", "Alterar status"),
-                 "on a person's row: active, inactive, suspended", minor=True)),
+                 "on a person's row: active, inactive, suspended", minor=True, opens=True)),
            admin=True),
     Screen("/ventas", L("nav.data", "Mis ventas", "My sales", "Minhas vendas"),
            "load sales history (CSV/Excel) and train the forecast: the user drops or picks the "
@@ -388,7 +416,7 @@ SCREENS: tuple[Screen, ...] = (
                  "retrain with the same file and columns", who=_NOT_VIEWERS,
                  says=_says("entrenar otra vez; repetir el pronóstico", "retrain")),
             Task(L("qs.options_title", "Opciones", "Options", "Opções"),
-                 "horizon, granularity, country", minor=True)),
+                 "horizon, granularity, country", minor=True, opens=True)),
            says=_says("subir mis ventas; cargar el excel de ventas; entrenar el pronóstico",
                       "upload my sales; train the forecast", "enviar minhas vendas")),
     Screen("/archivos", L("data.page_title", "Fuentes de datos", "Data sources",
@@ -405,7 +433,8 @@ SCREENS: tuple[Screen, ...] = (
                          "Criar conexão")),
                  who=_NOT_VIEWERS,
                  says=_says("conectar mi base de datos; conectarme a Postgres; conectar SQL Server",
-                            "connect my database", "conectar banco de dados")),
+                            "connect my database", "conectar banco de dados"),
+                 opens=True, then_opens=(0, 1)),
             Task(L("data.tab_query_editor", "Editor de consultas", "Query Editor",
                    "Editor de consultas"),
                  "on a connected database: SQL; {0} keeps sales in sync from the saved query",
@@ -428,7 +457,7 @@ SCREENS: tuple[Screen, ...] = (
                  "value from which approval is needed; warehouse, supplier",
                  says=_says("configurar quién aprueba las órdenes", "set up order approvals")),
             Task(L("cc.chain_add", "Agregar una cadena", "Add a chain", "Adicionar uma cadeia"),
-                 "approval levels by amount", minor=True)),
+                 "approval levels by amount", minor=True, opens=True)),
            admin=True),
     Screen("/organizacion", L("nav.organization", "Organización", "Organization", "Organização"),
            "a holding and its subsidiaries: consolidated views, link codes, access.",
@@ -444,7 +473,7 @@ SCREENS: tuple[Screen, ...] = (
            (Task(L("sr.new", "Nuevo reporte", "New report", "Novo relatório"),
                  "name, weekly/monthly, day, hour, sections, recipients", who=_NOT_VIEWERS,
                  says=_says("programar un reporte semanal por correo", "schedule a report",
-                            "agendar relatório")),),),
+                            "agendar relatório"), opens=True),),),
     Screen("/automatizacion", L("nav.automation", "Automatización", "Automation", "Automação"),
            "scheduled forecast retraining, API keys, webhooks.",
            (Task(L("settings.save_schedule", "Guardar programación", "Save schedule",
@@ -454,13 +483,14 @@ SCREENS: tuple[Screen, ...] = (
             Task(L("settings.tab_api_keys", "API Keys", "API Keys", "Chaves de API"),
                  "tab: {0} (name, read or read-write)",
                  then=(L("settings.generate_key", "Generar key", "Generate key", "Gerar chave"),),
-                 says=_says("crear una llave de API", "create an API key", "criar chave de API")),
+                 says=_says("crear una llave de API", "create an API key", "criar chave de API"),
+                 then_opens=(0,)),
             Task(L("settings.tab_webhooks", "Avisos automáticos", "Automatic notices",
                    "Avisos automáticos"),
                  "tab: {0}",
                  then=(L("settings.add_webhook", "Agregar webhook", "Add webhook",
                          "Adicionar webhook"),),
-                 says=_says("agregar un webhook", "add a webhook"), minor=True)),
+                 says=_says("agregar un webhook", "add a webhook"), minor=True, then_opens=(0,))),
            admin=True),
     Screen("/api", L("nav.api", "API", "API", "API"),
            "API reference and console with a pasted key, MCP setup; keys are created in "
