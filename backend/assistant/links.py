@@ -29,6 +29,9 @@ page source, not guessed:
     row — and, for a name with NO supplier record, opens a pre-filled NEW
     supplier form, so it is only ever derived from a supplier card that exists.
 
+A how-to answer (`get_app_guide`, the app map) links the screen where the task
+is done — the bare path, never the query that would open its form.
+
 Params a screen reads that START something (`/pedidos?new=1`,
 `/facturacion?checkout=`) are deliberately not allowed: a link is a place,
 never an action. Anything that does not validate is dropped (`None`), not
@@ -92,12 +95,15 @@ def validate_path(path: Any, role: str = "viewer") -> str | None:
 
 
 def _screen_name(path: str, language: str) -> str:
+    from backend.assistant import app_map
     from backend.notifications.locale import render
     slug = path.strip("/")
     try:
         return render(language, f"screen_name_{slug}")
     except KeyError:
-        return slug
+        # Every screen's own name is in the app map (checked against
+        # translations.ts); the catalogue only names the ones answers used first.
+        return app_map.screen_name(path, language) or slug
 
 
 def make_link(path: str, language: str, subject: str | None = None,
@@ -172,6 +178,14 @@ def _target(name: str, args: dict, result: dict) -> tuple[str, str | None] | Non
         return "/facturacion", None
     if name == "list_demand_plans":
         return "/plan-de-demanda", None
+    if name == "get_app_guide":
+        # "¿Cómo conecto mi base de datos?" -> the screen where it is done, so
+        # "ok, vamos ahí" goes there. The screen, never a query that opens its
+        # form: the person presses the button the answer named.
+        matches = result.get("matches") or []
+        first = matches[0] if matches and isinstance(matches[0], dict) else {}
+        path = first.get("path")
+        return (path, None) if isinstance(path, str) else None
     return None
 
 

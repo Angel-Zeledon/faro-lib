@@ -13,7 +13,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from backend.ai.style_rules import MONEY_WORDING_RULE
-from backend.assistant import grounding, links
+from backend.assistant import app_map, grounding, links
 from backend.assistant import tools as assistant_tools
 from backend.assistant.account import AccountData
 from backend.assistant.channels import Channel, get_channel
@@ -41,21 +41,10 @@ MAX_HISTORY_MESSAGES = 8
 LANGUAGE_NAMES = {"es": "Spanish", "en": "English", "pt": "Brazilian Portuguese"}
 
 # Screens the model may point at — the only "actions" it has. Paths are the
-# app's routes (deliberately Spanish, CLAUDE.md); descriptions are prompt text.
-DEEP_LINKS: dict[str, str] = {
-    "/compras": "today's purchasing: what to order now and building a purchase order",
-    "/pedidos": "purchase orders: send to the supplier, register receptions, track arrivals",
-    "/inventario": "stock levels, unit costs, lead times and order minimums per product; load stock",
-    "/proveedores": "suppliers, their declared and real lead times, scorecard",
-    "/pronosticos": "each product's forecast chart",
-    "/ventas": "upload sales history and retrain the forecast",
-    "/impacto": "money saved and the impact of following the recommendations",
-    "/historial": "every forecast run, its accuracy and which one planning uses",
-    "/precision": "forecast vs reality and back-tests: how past forecasts turned out",
-    "/archivos": "the sales files and database connections",
-    "/plan-de-demanda": "frozen demand plan versions and their sign-off",
-    "/facturacion": "the plan, its usage ceilings and how much of each is used",
-}
+# app's routes (deliberately Spanish, CLAUDE.md); the descriptions are the app
+# map's (`app_map.py`, one per navItems screen, checked against the frontend by
+# test_voice_appmap.py). Which button starts a task: the get_app_guide tool.
+DEEP_LINKS: dict[str, str] = app_map.overview()
 
 # What the client says is on the user's screen (voice mode, contract.ts
 # VoiceAskRequest.screen). Untrusted: it is quoted to the model between these
@@ -178,6 +167,13 @@ Actions: you can read, never change anything — you cannot create, send, approv
 orders, nor edit stock, costs or suppliers. When the user wants an action, say what you \
 would do and point to the screen where they do it. Never claim you did something. \
 Screens: {screens}.
+
+Using the app: for every how / where / can-I question about USING StockAI (connect a \
+database, upload sales, add a supplier, receive an order, invite a user, change the plan...) \
+call get_app_guide with the task in the user's words, and answer concretely from it: the \
+screen by name, the exact label of the button to press (as the tool writes it), what it \
+opens or asks for, and who may do it. Never a vague "check screen X". If the tool finds no \
+screen for it, say the app does not do that; never invent a screen or a button.
 
 Format: {channel.style}
 
@@ -331,6 +327,8 @@ def answer(
     user = CurrentUser(user_id=user_id, tenant_id=tenant_id, role=role)
     data = AccountData(user)
     lang = _resolve_language(data, language)
+    # The app guide answers with the labels the user's screen shows.
+    data.language = lang
     chan = get_channel(channel, language=lang)
     ctx = build_account_context(data, message, language=lang, channel=chan.name)
 

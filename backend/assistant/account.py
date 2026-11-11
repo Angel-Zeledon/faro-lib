@@ -52,6 +52,9 @@ class AccountData:
 
     def __init__(self, user: CurrentUser):
         self.user = user
+        # The conversation's language, set by the core once resolved: the app
+        # guide (`tools.get_app_guide`) answers with the screen's own labels in it.
+        self.language: str | None = None
         # section key -> machine reason ("no_completed_session", "error", ...)
         self.missing: dict[str, str] = {}
         # Reads that take arguments, cached per turn by their key.

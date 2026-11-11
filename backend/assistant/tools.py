@@ -3,7 +3,8 @@
 `docs/assistant-actions.md`: a model cannot hold a confirmation or an undo
 token, so it is never handed a write. When the user asks for something that
 changes the account, the model answers with the screen that does it (see
-`DEEP_LINKS` in `core.py`), and the person does it there.
+`DEEP_LINKS` in `core.py`, and `get_app_guide` for which button starts it),
+and the person does it there.
 
 Two walls keep that true, both in `backend/tests/test_assistant.py`:
 
@@ -772,6 +773,25 @@ def list_demand_plans(data: AccountData, args: dict) -> dict:
             "note": None if items else "No demand plan version has been frozen."}
 
 
+def get_app_guide(data: AccountData, args: dict) -> dict:
+    """Where and how a task is done in the app (`app_map.guide`): the screen,
+    the button that starts it, what it opens and who may do it. Reads no
+    account data — it is the app's own map."""
+    from backend.assistant import app_map
+    topic = str(args.get("topic") or "").strip()
+    if not topic:
+        raise ToolInputError("topic is required: the task in the user's words")
+    lang = getattr(data, "language", None)
+    role = getattr(getattr(data, "user", None), "role", None) or "viewer"
+    matches = app_map.guide(topic[:200], lang, role)
+    if not matches:
+        return {"matches": [], "note": "No screen of the app matches that task. Say so; do not "
+                                       "guess a screen."}
+    return {"matches": matches, "role": role,
+            "note": "Name the screen and the exact button label (in quotes) the user presses, "
+                    "then what it asks for. Labels are exactly what the screen shows."}
+
+
 # ── The catalogue ────────────────────────────────────────────────────────────
 
 _PRODUCT_ARG = {"type": "string", "description": "SKU code or product name as the user wrote it."}
@@ -895,6 +915,16 @@ TOOLS: tuple[Tool, ...] = (
          {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 20}},
           "additionalProperties": False},
          list_demand_plans),
+    Tool("get_app_guide",
+         "Where and how something is done in the StockAI app: which screen, the exact label of "
+         "the button that starts it, what that opens and asks for, and who may do it. Call it "
+         "for every how / where / can-I question about USING the app (connect a database, "
+         "upload sales, add a supplier, receive an order, invite a user, change the plan, "
+         "create an API key...). Pass the task in the user's own words.",
+         {"type": "object", "properties": {
+             "topic": {"type": "string", "description": "The task, in the user's words."}},
+          "required": ["topic"], "additionalProperties": False},
+         get_app_guide),
 )
 
 BY_NAME: dict[str, Tool] = {t.name: t for t in TOOLS}
