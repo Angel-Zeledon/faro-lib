@@ -62,7 +62,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           ['«Elige tu país y escribe tu número completo, por ejemplo +506 8888 7777.»', 'El teléfono no tiene el formato internacional completo (código de país y número).'],
           ['«Para crear la cuenta tienes que aceptar los Términos del servicio y la Política de privacidad.»', 'No marcaste la casilla. El aviso aparece junto a ella, no arriba, para que lo veas aunque estés en el celular.'],
           ['«Ese correo ya tiene una cuenta. Inicia sesión o usa otro correo.»', 'El correo ya está registrado. Si es tuyo y no recuerdas la contraseña, ve a [Recuperar tu contraseña](/docs/tutorial-acceso-y-portales/recuperar-contrasena).'],
-          ['«Este número de WhatsApp ya está vinculado a otra cuenta»', 'Cada número puede pertenecer a una sola persona: es el que identifica al usuario ante el asistente por WhatsApp.'],
+          ['«Este número de WhatsApp ya está vinculado a otra cuenta»', 'Cada número puede pertenecer a una sola persona.'],
           ['«La contraseña debe tener al menos 8 caracteres, con al menos una letra y un número.»', 'La contraseña no cumple la regla del servidor.'],
         ] },
         img('es', 'crear-cuenta-03-terminos', 'Formulario con la casilla de términos sin marcar y el aviso rojo junto a ella', 'Sin aceptar los términos no se crea la cuenta: el aviso aparece debajo de la casilla.'),
@@ -271,7 +271,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           'Envía. Cada proveedor de la orden recibe su propio enlace, que solo muestra sus líneas. El aviso de resultado dice a quién se envió («Enlace de confirmación enviado a: …») y a quién no.',
         ] },
         { t: 'ul', items: [
-          'El enlace va **siempre por correo**. Por WhatsApp solo va en planes que incluyen el bot de WhatsApp; si el proveedor solo tiene WhatsApp y tu plan no lo incluye, no recibe enlace («Sin enlace de confirmación: …»).',
+          'El enlace va **siempre por correo**. Por WhatsApp solo va en los planes Pro, Max y Corporativo; si el proveedor solo tiene WhatsApp y tu plan no lo incluye, no recibe enlace («Sin enlace de confirmación: …»).',
           'El enlace funciona **21 días**, o hasta **7 días después de la llegada esperada** de la orden si eso es más tarde.',
           'Volver a enviar la orden genera un enlace nuevo y el anterior deja de funcionar; las respuestas ya recibidas se conservan.',
           'Para enviar órdenes a proveedores tu correo tiene que estar verificado y tu rol debe ser analista o administrador.',
@@ -370,7 +370,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
         { t: 'h2', id: 'who', text: 'Quién recibe el enlace' },
         { t: 'ul', items: [
           'Cada aprobador de tu empresa (administrador o analista con permiso para aprobar órdenes y activo), salvo quien pidió la aprobación.',
-          'Por **correo** siempre; por **WhatsApp** solo si la persona tiene su número verificado, el canal de WhatsApp está configurado y el plan incluye el bot de WhatsApp.',
+          'Por **correo** siempre; por **WhatsApp** solo si la persona tiene su número verificado, el canal de WhatsApp está configurado y el plan es Pro, Max o Corporativo.',
           'Cada enlace es **personal** (de una persona y una orden), **sirve una sola vez** y **vence a las 72 horas**. Si alguien decide la orden (por enlace o en la app), los demás enlaces de esa orden dejan de funcionar. Volver a enviarlos genera enlaces nuevos y anula los anteriores.',
         ] },
         { t: 'h2', id: 'page', text: 'Lo que muestra la página' },
@@ -450,7 +450,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           ['«Pick your country and enter your full number, e.g. +506 8888 7777.»', 'The phone is not in full international format (country code and number).'],
           ['«To create the account you have to accept the Terms of Service and the Privacy Policy.»', 'You did not tick the box. The warning appears next to it, not at the top, so you see it on a phone too.'],
           ['«That email already has an account. Sign in or use another one.»', 'The email is already registered. If it is yours and you forgot the password, go to [Recover your password](/docs/tutorial-acceso-y-portales/recuperar-contrasena).'],
-          ['«This WhatsApp number is already linked to another account»', 'Each number can belong to one person only: it identifies the user to the WhatsApp assistant.'],
+          ['«This WhatsApp number is already linked to another account»', 'Each number can belong to one person only.'],
           ['«The password must be at least 8 characters long, with at least one letter and one digit.»', 'The password does not meet the server rule.'],
         ] },
         img('en', 'crear-cuenta-03-terminos', 'The form with the terms box unticked and the red warning next to it', 'Without accepting the terms no account is created: the warning shows under the box.'),
@@ -659,7 +659,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
           'Send. Each supplier on the order gets their own link, which shows only their lines. The result notice says who got it («Confirmation link sent to: …») and who did not.',
         ] },
         { t: 'ul', items: [
-          'The link **always goes by email**. By WhatsApp it goes only on plans that include the WhatsApp bot; a supplier reachable only by WhatsApp on a plan without it gets no link («No confirmation link for: …»).',
+          'The link **always goes by email**. By WhatsApp it goes only on the Pro, Max and Corporate plans; a supplier reachable only by WhatsApp on a plan without it gets no link («No confirmation link for: …»).',
           'The link works for **21 days**, or until **7 days after the order\'s expected arrival** if that is later.',
           'Sending the order again creates a new link and the earlier one stops working; answers already received are kept.',
           'To send orders to suppliers your email must be verified and your role must be analyst or admin.',
@@ -758,7 +758,7 @@ export const TUTORIAL_ACCESO: DocSectionContent<DocPageIdOf<'tutorial-acceso-y-p
         { t: 'h2', id: 'who', text: 'Who receives the link' },
         { t: 'ul', items: [
           'Every approver in your company (an active admin or analyst allowed to approve orders), except whoever asked for the approval.',
-          'By **email** always; by **WhatsApp** only if the person has a verified number, the WhatsApp channel is configured and the plan includes the WhatsApp bot.',
+          'By **email** always; by **WhatsApp** only if the person has a verified number, the WhatsApp channel is configured and the plan is Pro, Max or Corporate.',
           'Each link is **personal** (one person, one order), **works once** and **expires after 72 hours**. When somebody decides the order (by link or in the app), the other links for that order stop working. Sending them again creates new links and voids the earlier ones.',
         ] },
         { t: 'h2', id: 'page', text: 'What the page shows' },

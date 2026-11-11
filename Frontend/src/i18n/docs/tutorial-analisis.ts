@@ -822,7 +822,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'h2', id: 'related', text: 'Relacionado' },
         { t: 'ul', items: [
           '[El asistente](/docs/tutorial-datos-y-analisis/asistente): qué puede responder y cómo verifica las cifras.',
-          '[Asistente por WhatsApp](/docs/asistente/asistente-por-whatsapp): las mismas preguntas desde el teléfono.',
+          '[Privacidad del asistente](/docs/asistente/privacidad-del-asistente): qué datos salen hacia el proveedor de IA y cuáles no.',
           '[Modelo de IA](/docs/tutorial-administracion/modelo-ia): la pantalla completa del proveedor.',
         ] },
       ],
@@ -1646,7 +1646,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'h2', id: 'related', text: 'Related' },
         { t: 'ul', items: [
           '[The assistant](/docs/tutorial-datos-y-analisis/asistente): what it can answer and how it checks figures.',
-          '[Assistant on WhatsApp](/docs/asistente/asistente-por-whatsapp): the same questions from your phone.',
+          '[Assistant privacy](/docs/asistente/privacidad-del-asistente): which data goes to the AI provider and which never does.',
           '[AI model](/docs/tutorial-administracion/modelo-ia): the provider screen in full.',
         ] },
       ],

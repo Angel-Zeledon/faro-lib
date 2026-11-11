@@ -25,7 +25,7 @@
  *   AI consumers and what they send         backend/assistant/, backend/ai/narrative_service.py,
  *                                           backend/api/v1/ai_insights.py, configuration.py _llm_health_narrative
  *   number check on assistant replies       backend/assistant/grounding.py (assistant only, not the summaries)
- *   assistant is read-only                  backend/assistant/__init__.py, whatsapp/tools.py WRITE_TOOLS = {}
+ *   assistant is read-only                  backend/assistant/__init__.py
  *   Panel summary requested on open         Frontend/src/app/compras/page.tsx getMorningNarrative
  *   accessibility measures                  globals.css (reduced motion, :focus-visible), ConfirmDialog.tsx
  *                                           (focus trap), components/mobile/README.md (44px), layout.tsx
@@ -63,7 +63,7 @@ export const LEGAL_EXTRA_ES: Record<ExtraKey, LegalDoc> = {
         id: 'scope',
         title: 'A qué se aplica',
         blocks: [
-          'Esta política desarrolla la sección de uso aceptable de los [términos del servicio](/terminos#acceptable-use) y forma parte de ellos. Se aplica a todo el que use StockAI: la aplicación web, la API, el servidor MCP, el asistente (en la aplicación o por WhatsApp) y las cuentas de prueba.',
+          'Esta política desarrolla la sección de uso aceptable de los [términos del servicio](/terminos#acceptable-use) y forma parte de ellos. Se aplica a todo el que use StockAI: la aplicación web, la API, el servidor MCP, el asistente de la aplicación y las cuentas de prueba.',
           'Si administras una cuenta, también respondes por lo que hagan las personas que invitas y las integraciones a las que das una clave de API.',
         ],
       },
@@ -252,7 +252,7 @@ export const LEGAL_EXTRA_ES: Record<ExtraKey, LegalDoc> = {
                 ['DeepSeek', 'Modelo de lenguaje del asistente, los resúmenes, las explicaciones y el diagnóstico de archivos, como proveedor predeterminado (ver [cómo usamos la IA](/ia))', 'Solo cuando se usan esas funciones y el cliente no eligió otro proveedor', 'China'],
                 ['Proveedor de IA elegido por el cliente (opcional)', 'Las mismas funciones, cuando el cliente configura su propio proveedor y su propia llave. Es encargado del propio cliente, no subencargado de StockAI', 'Solo cuando se usan esas funciones', 'Según el proveedor elegido por el cliente'],
                 ['Proveedor de correo: Hostinger (SMTP) o Resend, según la configuración', 'Enviar correos del servicio, avisos y órdenes de compra', 'Cuando se envía un correo', '[UBICACIÓN — confirmar con el propietario]'],
-                ['Twilio', 'Enviar y recibir mensajes de WhatsApp y SMS', 'Solo si WhatsApp o SMS están activados', 'Estados Unidos'],
+                ['Twilio', 'Enviar mensajes de WhatsApp y SMS', 'Solo si WhatsApp o SMS están activados', 'Estados Unidos'],
               ],
             },
           },
@@ -353,7 +353,7 @@ export const LEGAL_EXTRA_ES: Record<ExtraKey, LegalDoc> = {
             table: {
               head: ['Función', 'Cuándo se usa', 'Qué se envía'],
               rows: [
-                ['Asistente (en la aplicación y por WhatsApp)', 'Cuando le escribes una pregunta', 'Tu pregunta, las últimas frases de la conversación, tu nombre de pila, tu rol y el de tu empresa, y los datos de tu cuenta que hacen falta para responder: productos, cantidades, semáforo, cobertura, proveedores, plazos, costos y órdenes de compra'],
+                ['Asistente de la aplicación', 'Cuando le escribes una pregunta', 'Tu pregunta, las últimas frases de la conversación, tu nombre de pila, tu rol y el de tu empresa, y los datos de tu cuenta que hacen falta para responder: productos, cantidades, semáforo, cobertura, proveedores, plazos, costos y órdenes de compra'],
                 ['Preguntas sobre documentos', 'Cuando preguntas sobre documentos que subiste al asistente', 'Tu pregunta y los fragmentos de esos documentos que tienen relación con ella'],
                 ['Resumen del Panel de compras', '**Automáticamente al abrir esa pantalla**', 'El resumen del día: productos en riesgo y sus cantidades, sobrestock, montos y proveedores'],
                 ['Explicaciones de pronósticos e inventario', 'Cuando pides la explicación', 'Las cifras del producto o del inventario que se explican'],
@@ -370,7 +370,7 @@ export const LEGAL_EXTRA_ES: Record<ExtraKey, LegalDoc> = {
         id: 'read-only',
         title: 'El asistente solo lee',
         blocks: [
-          'El asistente puede consultar tu cuenta, pero **no puede actuar**: no aprueba órdenes de compra, no registra recepciones, no cambia datos ni borra nada, ni en la aplicación ni por WhatsApp. Cuando una respuesta implica hacer algo, te dice en qué pantalla hacerlo, y lo haces tú.',
+          'El asistente puede consultar tu cuenta, pero **no puede actuar**: no aprueba órdenes de compra, no registra recepciones, no cambia datos ni borra nada. Cuando una respuesta implica hacer algo, te dice en qué pantalla hacerlo, y lo haces tú.',
           'Lo mismo vale para el servidor MCP que puedes conectar a tu propio asistente de IA con una clave de API: solo tiene herramientas de lectura.',
         ],
       },
@@ -596,7 +596,7 @@ export const LEGAL_EXTRA_ES: Record<ExtraKey, LegalDoc> = {
         id: 'plans',
         title: 'Qué se vende y a qué precio',
         blocks: [
-          'Se vende el código fuente completo de StockAI, con todas las funciones del producto, incluidas la API, el servidor MCP y el bot de WhatsApp. El precio es de **USD 14.999**, en un pago único.',
+          'Se vende el código fuente completo de StockAI, con todas las funciones del producto, incluidos la API y el servidor MCP. El precio es de **USD 14.999**, en un pago único.',
           'Lo instalas en tu propia infraestructura y lo operas tú.',
         ],
       },
@@ -776,7 +776,7 @@ export const LEGAL_EXTRA_EN: Record<ExtraKey, LegalDoc> = {
         id: 'scope',
         title: 'What it applies to',
         blocks: [
-          'This policy expands on the acceptable-use section of the [terms of service](/terminos#acceptable-use) and is part of them. It applies to everyone who uses StockAI: the web app, the API, the MCP server, the assistant (in the app or over WhatsApp) and trial accounts.',
+          'This policy expands on the acceptable-use section of the [terms of service](/terminos#acceptable-use) and is part of them. It applies to everyone who uses StockAI: the web app, the API, the MCP server, the in-app assistant and trial accounts.',
           'If you administer an account, you are also responsible for what the people you invite and the integrations you give an API key to do.',
         ],
       },
@@ -965,7 +965,7 @@ export const LEGAL_EXTRA_EN: Record<ExtraKey, LegalDoc> = {
                 ['DeepSeek', 'Language model behind the assistant, summaries, explanations and file diagnosis, as the default provider (see [how we use AI](/ia))', 'Only when those features are used and the customer has not chosen another provider', 'China'],
                 ['AI provider chosen by the customer (optional)', 'The same features, when the customer sets up its own provider and its own key. It is a processor of the customer itself, not a sub-processor of StockAI', 'Only when those features are used', 'Depends on the provider the customer chose'],
                 ['Email provider: Hostinger (SMTP) or Resend, depending on the configuration', 'Sending service emails, alerts and purchase orders', 'When an email is sent', '[LOCATION — confirm with the owner]'],
-                ['Twilio', 'Sending and receiving WhatsApp and SMS messages', 'Only if WhatsApp or SMS is turned on', 'United States'],
+                ['Twilio', 'Sending WhatsApp and SMS messages', 'Only if WhatsApp or SMS is turned on', 'United States'],
               ],
             },
           },
@@ -1066,7 +1066,7 @@ export const LEGAL_EXTRA_EN: Record<ExtraKey, LegalDoc> = {
             table: {
               head: ['Feature', 'When it is used', 'What is sent'],
               rows: [
-                ['Assistant (in the app and over WhatsApp)', 'When you write it a question', 'Your question, the last lines of the conversation, your first name, your role and your company\'s name, and the account data needed to answer: products, quantities, semáforo, cover, suppliers, lead times, costs and purchase orders'],
+                ['In-app assistant', 'When you write it a question', 'Your question, the last lines of the conversation, your first name, your role and your company\'s name, and the account data needed to answer: products, quantities, semáforo, cover, suppliers, lead times, costs and purchase orders'],
                 ['Questions about documents', 'When you ask about documents you uploaded to the assistant', 'Your question and the passages of those documents related to it'],
                 ['Purchasing Panel summary', '**Automatically when that screen opens**', 'The day\'s summary: products at risk and their quantities, overstock, amounts and suppliers'],
                 ['Forecast and inventory explanations', 'When you ask for the explanation', 'The figures of the product or inventory being explained'],
@@ -1083,7 +1083,7 @@ export const LEGAL_EXTRA_EN: Record<ExtraKey, LegalDoc> = {
         id: 'read-only',
         title: 'The assistant only reads',
         blocks: [
-          'The assistant can look things up in your account, but **it cannot act**: it does not approve purchase orders, register receptions, change data or delete anything, neither in the app nor over WhatsApp. When an answer involves doing something, it tells you which screen to do it on, and you do it.',
+          'The assistant can look things up in your account, but **it cannot act**: it does not approve purchase orders, register receptions, change data or delete anything. When an answer involves doing something, it tells you which screen to do it on, and you do it.',
           'The same holds for the MCP server you can connect to your own AI assistant with an API key: it only has read tools.',
         ],
       },
@@ -1309,7 +1309,7 @@ export const LEGAL_EXTRA_EN: Record<ExtraKey, LegalDoc> = {
         id: 'plans',
         title: 'What is sold and at what price',
         blocks: [
-          'What is sold is the complete StockAI source code, with every feature of the product, including the API, the MCP server and the WhatsApp bot. The price is **USD 14,999**, as a one-time payment.',
+          'What is sold is the complete StockAI source code, with every feature of the product, including the API and the MCP server. The price is **USD 14,999**, as a one-time payment.',
           'You install it on your own infrastructure and you operate it.',
         ],
       },

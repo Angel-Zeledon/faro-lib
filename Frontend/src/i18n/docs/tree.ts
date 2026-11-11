@@ -32,7 +32,7 @@ export const DOC_TREE = [
   },
   {
     slug: 'asistente',
-    pages: ['asistente-por-whatsapp', 'privacidad-del-asistente'],
+    pages: ['privacidad-del-asistente'],
   },
   {
     slug: 'tutorial-administracion',

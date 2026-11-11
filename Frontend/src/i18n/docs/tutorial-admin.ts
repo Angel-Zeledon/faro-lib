@@ -176,7 +176,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         { t: 'p', text: 'Si la instalación ofrece entrar con Google, Microsoft o Apple, en esta tarjeta también aparecen las cuentas vinculadas, con la opción de desvincular cada una.' },
         { t: 'h2', id: 'whatsapp', text: 'Vincular WhatsApp' },
         es('mi-cuenta-04-whatsapp', 'Tarjeta Vincular WhatsApp con el selector de país, el campo del número y el botón Enviar código'),
-        { t: 'p', text: 'Con tu número vinculado recibes las alertas de inventario por WhatsApp y puedes consultar tus compras conversando con el bot (el bot viene con los planes Pro y Max).' },
+        { t: 'p', text: 'Con tu número vinculado recibes las alertas de inventario por WhatsApp (vienen con los planes Pro, Max y Corporativo).' },
         { t: 'steps', items: [
           'Elige tu país en el selector (la bandera y el prefijo, por ejemplo +506).',
           'Escribe tu número sin el código de país.',
@@ -365,8 +365,8 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         es('facturacion-01-plan', 'Pantalla Facturación con la tarjeta Plan y pago y la frase de un plan activado a mano', 'La cuenta de demostración tiene su plan activado por nosotros, así que la tarjeta muestra una sola frase y ningún botón.'),
         { t: 'h2', id: 'plans', text: 'Los planes' },
         { t: 'dl', items: [
-          ['Gratis', 'Gratis para siempre, con topes cortos y sin API, MCP ni bot de WhatsApp. Esas tres funciones aparecen bloqueadas, con el diálogo para escribirnos.'],
-          ['Completo', 'Topes más amplios y el primer plan con API, MCP y bot de WhatsApp. Es el único que se puede contratar en línea.'],
+          ['Gratis', 'Gratis para siempre, con topes cortos y sin API, MCP ni alertas por WhatsApp. Esas tres funciones aparecen bloqueadas, con el diálogo para escribirnos.'],
+          ['Completo', 'Topes más amplios y el primer plan con API, MCP y alertas por WhatsApp. Es el único que se puede contratar en línea.'],
           ['Corporativo', 'Todo incluido, con los topes que se acuerdan en una cotización. Se contrata escribiéndonos, nunca en línea.'],
         ] },
         { t: 'p', text: 'Todas las demás pantallas están en todos los planes. Los números exactos de cada tope de tu cuenta los ves en [Uso y límites](/docs/tutorial-administracion/mi-cuenta#limits).' },
@@ -564,7 +564,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
       nav: 'Pantalla API',
       description: 'La referencia de las llamadas más comunes de la API con una consola para probarlas con tu llave, el consumo del mes y cómo conectar un asistente de IA por MCP.',
       blocks: [
-        { t: 'p', text: 'Abre [API](app:/api) desde **Configuración → Automatización y API → API**. La fila aparece cuando la cuenta ya tiene alguna llave; la dirección funciona siempre. La pueden usar **administradores y analistas** (un analista es justamente quien conecta el sistema de la empresa): la consola solo actúa con la llave que pegas, nunca con tu sesión. La API, el MCP y el bot de WhatsApp vienen con los planes Pro, Max y Corporativo.' },
+        { t: 'p', text: 'Abre [API](app:/api) desde **Configuración → Automatización y API → API**. La fila aparece cuando la cuenta ya tiene alguna llave; la dirección funciona siempre. La pueden usar **administradores y analistas** (un analista es justamente quien conecta el sistema de la empresa): la consola solo actúa con la llave que pegas, nunca con tu sesión. La API, el MCP y las alertas por WhatsApp vienen con los planes Pro, Max y Corporativo.' },
         { t: 'p', text: 'Para una guía de integración completa, paso a paso, lee [La API paso a paso](/docs/api-paso-a-paso/empezar).' },
         es('pantalla-api-01-cabecera', 'Cabecera de la pantalla API con la URL base, la autenticación Bearer sk_live y el límite, y la barra Tu API key'),
         { t: 'h2', id: 'header', text: 'La cabecera' },
@@ -803,7 +803,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         { t: 'p', text: 'If the installation offers sign-in with Google, Microsoft or Apple, this card also lists your linked accounts, each with an option to unlink it.' },
         { t: 'h2', id: 'whatsapp', text: 'Link WhatsApp' },
         en('mi-cuenta-04-whatsapp', 'Link WhatsApp card with the country picker, the number field and the Send code button'),
-        { t: 'p', text: 'With your number linked you get inventory alerts over WhatsApp and can check your purchasing by chatting with the bot (the bot comes with the Pro and Max plans).' },
+        { t: 'p', text: 'With your number linked you get inventory alerts over WhatsApp (they come with the Pro, Max and Corporate plans).' },
         { t: 'steps', items: [
           'Pick your country in the selector (the flag and prefix, for example +506).',
           'Type your number without the country code.',
@@ -992,8 +992,8 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         en('facturacion-01-plan', 'Billing screen with the Plan and payment card and the sentence for a plan set by hand', 'The demo account has its plan turned on by us, so the card shows one sentence and no buttons.'),
         { t: 'h2', id: 'plans', text: 'The plans' },
         { t: 'dl', items: [
-          ['Free', 'Free for good, with short ceilings and no API, MCP or WhatsApp bot. Those three show as locked, with the dialog to write to us.'],
-          ['Full', 'Wider ceilings and the first plan with the API, MCP and WhatsApp bot. The only plan that can be bought online.'],
+          ['Free', 'Free for good, with short ceilings and no API, MCP or WhatsApp alerts. Those three show as locked, with the dialog to write to us.'],
+          ['Full', 'Wider ceilings and the first plan with the API, MCP and WhatsApp alerts. The only plan that can be bought online.'],
           ['Corporate', 'Everything included, with the ceilings agreed in a quote. Arranged by writing to us, never online.'],
         ] },
         { t: 'p', text: 'Every other screen is on every plan. Your account\'s exact ceilings are in [Usage and limits](/docs/tutorial-administracion/mi-cuenta#limits).' },
@@ -1191,7 +1191,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
       nav: 'API screen',
       description: 'A reference of the most common API calls with a console to try them with your key, the month\'s usage and how to connect an AI assistant over MCP.',
       blocks: [
-        { t: 'p', text: 'Open [API](app:/api) from **Settings → Automation and API → API**. The row shows once the account has a key; the address always works. **Administrators and analysts** can use it (an analyst is exactly who wires the company\'s system up): the console only acts with the key you paste, never with your session. The API, MCP and the WhatsApp bot belong to the Full or corporate plan.' },
+        { t: 'p', text: 'Open [API](app:/api) from **Settings → Automation and API → API**. The row shows once the account has a key; the address always works. **Administrators and analysts** can use it (an analyst is exactly who wires the company\'s system up): the console only acts with the key you paste, never with your session. The API, MCP and WhatsApp alerts come with the Pro, Max and Corporate plans.' },
         { t: 'p', text: 'For a complete step-by-step integration guide, read [The API step by step](/docs/api-paso-a-paso/empezar).' },
         en('pantalla-api-01-cabecera', 'API screen header with the base URL, Bearer sk_live authentication and the rate limit, and the Your API key bar'),
         { t: 'h2', id: 'header', text: 'The header' },

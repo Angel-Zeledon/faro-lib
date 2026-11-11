@@ -38,5 +38,7 @@
   ["/en/docs/administration/automation", "/en/docs/tutorial-administration/automation"],
   ["/en/docs/administration/installation", "/en/docs/tutorial-administration/installation"],
   ["/en/docs/integrations/mcp", "/en/docs/api-step-by-step/mcp"],
-  ["/en/docs/assistant/ai-assistant", "/en/docs/tutorial-data-and-analysis/assistant"]
+  ["/en/docs/assistant/ai-assistant", "/en/docs/tutorial-data-and-analysis/assistant"],
+  ["/docs/asistente/asistente-por-whatsapp", "/docs/tutorial-datos-y-analisis/asistente"],
+  ["/en/docs/assistant/whatsapp-assistant", "/en/docs/tutorial-data-and-analysis/assistant"]
 ]

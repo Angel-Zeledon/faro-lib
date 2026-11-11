@@ -103,7 +103,6 @@ export const DOC_IDS_EN: Record<DocPageId, string> = {
   'conceptos/como-compiten-los-modelos': 'concepts/how-the-models-compete',
   'conceptos/granularidad': 'concepts/granularity',
   'conceptos/en-camino': 'concepts/in-transit',
-  'asistente/asistente-por-whatsapp': 'assistant/whatsapp-assistant',
   'asistente/privacidad-del-asistente': 'assistant/assistant-privacy',
   'administracion/limites-del-plan': 'administration/plan-limits',
   'integraciones/api': 'integrations/api',

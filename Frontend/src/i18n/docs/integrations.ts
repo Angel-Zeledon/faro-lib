@@ -1,7 +1,7 @@
 // Help center — Integraciones: API, MCP, SQL sources, WhatsApp and email.
 // Every figure was read from the code on 2026-10-02:
 //   backend/auth/api_key_auth.py        120 calls/min per key, daily window per key
-//   backend/entitlements/plans.py       API/MCP/bot paid-only; Full: 3 keys, 2000 calls/day/key; corporate unlimited
+//   backend/entitlements/plans.py       API/MCP/WhatsApp alerts paid-only; Full: 3 keys, 2000 calls/day/key; corporate unlimited
 //   backend/api/public_surface.py       which routes a key can and cannot reach
 //   backend/api/openapi_public.py       envelope (`data`) and error shape (`error_code`)
 //   backend/mcp/catalog.py              the five read-only MCP tools
@@ -118,14 +118,13 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
       description:
         'Qué te manda StockAI por WhatsApp, qué les manda a tus proveedores y qué hace falta configurar para que funcione.',
       blocks: [
-        { t: 'p', text: 'StockAI usa WhatsApp para cinco cosas. Todas salen por una cuenta de Twilio: la de tu instalación o, si la configuraste, la de tu propia empresa.' },
+        { t: 'p', text: 'StockAI usa WhatsApp para cuatro cosas. Todas salen por una cuenta de Twilio: la de tu instalación o, si la configuraste, la de tu propia empresa.' },
         { t: 'h2', id: 'what-is-sent', text: 'Qué se manda por WhatsApp' },
         { t: 'dl', items: [
           ['Órdenes a proveedores', '«Enviar pedido» en [Pedidos](/docs/tutorial-compras/pedidos) manda la orden a cada proveedor que tenga WhatsApp (o email) en su ficha. Los que no tienen ninguno de los dos se omiten, y la confirmación te los nombra antes de enviar.'],
           ['La orden a tu propio WhatsApp', '«Enviarme por WhatsApp» te manda el texto de la orden a ti, para que se lo reenvíes al proveedor. «Abrir en WhatsApp» y «Copiar mensaje» hacen lo mismo sin pasar por StockAI.'],
           ['La alerta diaria', 'Cada mañana, si hay productos en Pedir YA o Pedir pronto, un resumen llega a quien tenga su número vinculado. Ver [Alertas diarias](/docs/tutorial-administracion/alertas-diarias).'],
           ['Avisos de mensajes del equipo', 'Si alguien te escribe en [Mensajes](/docs/tutorial-compras/mensajes) mientras no estás en StockAI, te llega un aviso por WhatsApp, o por SMS si WhatsApp no está disponible. Viene apagado.'],
-          ['El asistente', 'Puedes preguntarle por tus compras por WhatsApp. Ver [El asistente por WhatsApp](/docs/asistente/asistente-por-whatsapp).'],
         ] },
         { t: 'h2', id: 'link-number', text: 'Vincular tu número' },
         { t: 'steps', items: [
@@ -134,7 +133,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           'Escribe el código de 6 dígitos que te llega por WhatsApp. Vence en 15 minutos.',
           'Si quieres el aviso de mensajes del equipo, enciende «Recibir aviso cuando te escriban» en «Mensajes del equipo».',
         ] },
-        { t: 'p', text: 'Sin número vinculado no recibes alertas por WhatsApp ni puedes usar el asistente por WhatsApp. Esas dos cosas vienen con el bot de WhatsApp: si tu cuenta no lo tiene habilitado, la tarjeta «Vincular WhatsApp» lo indica (las órdenes a proveedores salen igual). Dejar el campo vacío es la forma de no recibir alertas por ese canal.' },
+        { t: 'p', text: 'Sin número vinculado no recibes alertas por WhatsApp. Las alertas por WhatsApp vienen con los planes Pro, Max y Corporativo: si tu cuenta no las tiene habilitadas, la tarjeta «Vincular WhatsApp» lo indica (las órdenes a proveedores salen igual). Dejar el campo vacío es la forma de no recibir alertas por ese canal.' },
         { t: 'h2', id: 'setup', text: 'Qué tiene que estar configurado' },
         { t: 'p', text: 'WhatsApp funciona solo si la instalación tiene una cuenta de Twilio configurada. Quien administra el servidor lo ve y lo configura en [Instalación](/docs/tutorial-administracion/instalacion), pestaña «Esta instalación». Sin Twilio, StockAI no manda nada por WhatsApp y te lo dice en lugar de fingir que lo envió.' },
         { t: 'p', text: 'Si tu empresa quiere que sus proveedores y su equipo reciban los mensajes desde un número propio, un administrador lo configura en Instalación → «Mis canales». Lo que dejes vacío ahí usa el de la instalación.' },
@@ -276,14 +275,13 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
       description:
         'What StockAI sends you over WhatsApp, what it sends your suppliers, and what has to be set up for it to work.',
       blocks: [
-        { t: 'p', text: 'StockAI uses WhatsApp for five things. All of them go out through a Twilio account: your installation\'s or, if you set one up, your own company\'s.' },
+        { t: 'p', text: 'StockAI uses WhatsApp for four things. All of them go out through a Twilio account: your installation\'s or, if you set one up, your own company\'s.' },
         { t: 'h2', id: 'what-is-sent', text: 'What goes out over WhatsApp' },
         { t: 'dl', items: [
           ['Orders to suppliers', '"Send order" under [Orders](/docs/tutorial-compras/pedidos) sends the order to every supplier with WhatsApp (or email) on their card. Those with neither are skipped, and the confirmation names them before sending.'],
           ['The order to your own WhatsApp', '"Send to my WhatsApp" sends you the order text so you can forward it to the supplier. "Open in WhatsApp" and "Copy message" do the same without going through StockAI.'],
           ['The daily alert', 'Every morning, if any products are in Order NOW or Order soon, a summary reaches whoever has a linked number. See [Daily alerts](/docs/tutorial-administracion/alertas-diarias).'],
           ['Team message heads-ups', 'If someone writes to you under [Messages](/docs/tutorial-compras/mensajes) while you are not in StockAI, you get a WhatsApp heads-up, or an SMS if WhatsApp is not available. Off by default.'],
-          ['The assistant', 'You can ask about your purchasing over WhatsApp. See [The assistant on WhatsApp](/docs/asistente/asistente-por-whatsapp).'],
         ] },
         { t: 'h2', id: 'link-number', text: 'Linking your number' },
         { t: 'steps', items: [
@@ -292,7 +290,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           'Enter the 6-digit code that arrives on WhatsApp. It expires in 15 minutes.',
           'If you want team-message heads-ups, switch on "Get a heads-up when someone writes to you" under "Team messages".',
         ] },
-        { t: 'p', text: 'Without a linked number you get no WhatsApp alerts and cannot use the assistant over WhatsApp. Those two come with the WhatsApp bot: if your account does not have it enabled, the "Link WhatsApp" card says so (orders to suppliers go out regardless). Leaving the field empty is how you opt out of alerts on that channel.' },
+        { t: 'p', text: 'Without a linked number you get no WhatsApp alerts. WhatsApp alerts come with the Pro, Max and Corporate plans: if your account does not have them enabled, the "Link WhatsApp" card says so (orders to suppliers go out regardless). Leaving the field empty is how you opt out of alerts on that channel.' },
         { t: 'h2', id: 'setup', text: 'What has to be configured' },
         { t: 'p', text: 'WhatsApp only works if the installation has a Twilio account configured. Whoever administers the server sees and sets it under [Installation](/docs/tutorial-administracion/instalacion), on the "This installation" tab. Without Twilio, StockAI sends nothing over WhatsApp and says so instead of pretending it sent.' },
         { t: 'p', text: 'If your company wants its suppliers and team to receive messages from its own number, an administrator sets it under Installation → "My channels". Anything left empty there uses the installation\'s.' },
