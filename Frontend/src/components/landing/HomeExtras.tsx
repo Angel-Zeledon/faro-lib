@@ -17,12 +17,12 @@ import { CONTENT_PATHS, GUIDE_ORDER, GUIDE_PATHS, INDUSTRIES_HUB_PATH } from '@/
 // inventory and the purchase orders — what the morning section describes.
 const TOUR_SCREENS = 3
 
-export function HomeTour() {
+export function HomeTour({ alt = true }: { alt?: boolean } = {}) {
   const { lang } = useLanguage()
   const C = LANDING_CONTENT[lang].home
   const screens = LANDING[lang].tour.chapters[0].screens.slice(0, TOUR_SCREENS)
   return (
-    <Section id="aplicacion" alt>
+    <Section id="aplicacion" alt={alt}>
       <style dangerouslySetInnerHTML={{ __html: CP_CSS }} />
       <Tag>{C.tourTag}</Tag>
       <H2>{C.tourTitle}</H2>

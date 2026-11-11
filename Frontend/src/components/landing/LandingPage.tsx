@@ -167,22 +167,53 @@ export default function LandingPage() {
  </div>
  </div>
 
- {/* ── THE PROBLEM ──────────────────────────────────────────────────── */}
- <Section id="problema">
- <Tag>{L.problem.tag}</Tag>
- <H2>{L.problem.title}</H2>
+ {/* Section order (owner, 2026-11-11: "que destaquen primero las virtudes de
+     la app"): what StockAI does for you first — the model competition, the
+     buying day it drives, the real screens, every feature, and the
+     comparison — then how it works and the rule behind it, the industries,
+     and only then the problem, what you need, price and trust. Backgrounds
+     alternate in this order; keep the `alt` props alternating if you move one. */}
+
+ {/* ── THE MODELS ───────────────────────────────────────────────────── */}
+ <ModelsSection alt={false} />
+
+ {/* ── YOUR MORNING WITH STOCKAI (what you do with the forecast) ────── */}
+ {/* Right after the models since 2026-11-11: the forecast leads (2026-10-11
+     rule), and the buying day it drives is the first thing it buys you. */}
+ <MorningSection alt />
+
+ {/* ── THE APP, INSIDE: three real screens ───────────────────────────── */}
+ <HomeTour alt={false} />
+
+ {/* ── EVERY FEATURE, GROUPED ───────────────────────────────────────── */}
+ <FeaturesSection alt />
+
+ {/* ── VS EXCEL ─────────────────────────────────────────────────────── */}
+ <Section id="comparacion">
+ <Tag>{L.compare.tag}</Tag>
+ <H2>{L.compare.title}</H2>
  <Lead>
- {L.problem.lead}
+ {L.compare.lead}
  </Lead>
- <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(310px, 100%), 1fr))', gap: 16 }}>
- {PROBLEMS.map(({ title, desc }) => (
- <div key={title} data-reveal className="lp-card">
- <div className="lp-bar" />
- <div className="lp-card-title">{title}</div>
- <div className="lp-card-body">{desc}</div>
+ <Scroller minWidth={720}>
+ <div className="lp-table">
+ <div className="lp-table-head cmp-row">
+ <div className="lp-label">{L.compare.head[0]}</div>
+ <div className="lp-label" style={{ textAlign: 'center' }}>{L.compare.head[1]}</div>
+ <div className="lp-label" style={{ textAlign: 'center' }}>{L.compare.head[2]}</div>
+ <div className="lp-label" style={{ textAlign: 'center', color: T.accent }}>{L.compare.head[3]}</div>
+ </div>
+ {COMPARE.map(({ feature, excel, gut, stockai }) => (
+ <div key={feature} className="lp-table-row cmp-row">
+ <span style={{ fontSize: 14, color: T.body }}>{feature}</span>
+ <span style={{ fontSize: 13.5, color: T.red, textAlign: 'center', fontWeight: 500 }}>{excel}</span>
+ <span style={{ fontSize: 13.5, color: T.red, textAlign: 'center', fontWeight: 500 }}>{gut}</span>
+ <span style={{ fontSize: 13.5, color: T.green, textAlign: 'center', fontWeight: 700 }}>{stockai}</span>
  </div>
  ))}
  </div>
+ </Scroller>
+ <Link href={CONTENT_PATHS.excel} className="lp-more">{HOME_LINKS.compareMore}</Link>
  </Section>
 
  {/* ── HOW IT WORKS ─────────────────────────────────────────────────── */}
@@ -205,23 +236,11 @@ export default function LandingPage() {
  <Link href={CONTENT_PATHS.method} className="lp-more">{HOME_LINKS.methodMore}</Link>
  </Section>
 
- {/* ── THE MODELS ───────────────────────────────────────────────────── */}
- <ModelsSection alt={false} />
-
- {/* ── YOUR MORNING WITH STOCKAI (what you do with the forecast) ────── */}
- {/* It used to open the page, right under the hero. Since 2026-10-11 the
-     landing sells sales forecasting (owner), so the forecast — how it works
-     and the models — comes first and the buying day it drives follows. */}
- <MorningSection alt />
-
- {/* ── EVERY FEATURE, GROUPED ───────────────────────────────────────── */}
- <FeaturesSection />
-
- {/* ── THE APP, INSIDE: three real screens ───────────────────────────── */}
- <HomeTour />
+ {/* ── HOW IT DECIDES ───────────────────────────────────────────────── */}
+ <DecideSection alt={false} />
 
  {/* ── INDUSTRIES ───────────────────────────────────────────────────── */}
- <Section id="casos">
+ <Section id="casos" alt>
  <Tag>{L.cases.tag}</Tag>
  <H2>{L.cases.title}</H2>
  <Lead>
@@ -262,36 +281,23 @@ export default function LandingPage() {
      ("lo mismo del mes pasado, más un poco"), and their "with StockAI"
      column restated the morning section. */}
 
- {/* ── VS EXCEL ─────────────────────────────────────────────────────── */}
- <Section id="comparacion" alt>
- <Tag>{L.compare.tag}</Tag>
- <H2>{L.compare.title}</H2>
+ {/* ── THE PROBLEM ──────────────────────────────────────────────────── */}
+ <Section id="problema">
+ <Tag>{L.problem.tag}</Tag>
+ <H2>{L.problem.title}</H2>
  <Lead>
- {L.compare.lead}
+ {L.problem.lead}
  </Lead>
- <Scroller minWidth={720}>
- <div className="lp-table">
- <div className="lp-table-head cmp-row">
- <div className="lp-label">{L.compare.head[0]}</div>
- <div className="lp-label" style={{ textAlign: 'center' }}>{L.compare.head[1]}</div>
- <div className="lp-label" style={{ textAlign: 'center' }}>{L.compare.head[2]}</div>
- <div className="lp-label" style={{ textAlign: 'center', color: T.accent }}>{L.compare.head[3]}</div>
- </div>
- {COMPARE.map(({ feature, excel, gut, stockai }) => (
- <div key={feature} className="lp-table-row cmp-row">
- <span style={{ fontSize: 14, color: T.body }}>{feature}</span>
- <span style={{ fontSize: 13.5, color: T.red, textAlign: 'center', fontWeight: 500 }}>{excel}</span>
- <span style={{ fontSize: 13.5, color: T.red, textAlign: 'center', fontWeight: 500 }}>{gut}</span>
- <span style={{ fontSize: 13.5, color: T.green, textAlign: 'center', fontWeight: 700 }}>{stockai}</span>
+ <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(310px, 100%), 1fr))', gap: 16 }}>
+ {PROBLEMS.map(({ title, desc }) => (
+ <div key={title} data-reveal className="lp-card">
+ <div className="lp-bar" />
+ <div className="lp-card-title">{title}</div>
+ <div className="lp-card-body">{desc}</div>
  </div>
  ))}
  </div>
- </Scroller>
- <Link href={CONTENT_PATHS.excel} className="lp-more">{HOME_LINKS.compareMore}</Link>
  </Section>
-
- {/* ── HOW IT DECIDES ───────────────────────────────────────────────── */}
- <DecideSection alt={false} />
 
  {/* ── WHAT YOU NEED ────────────────────────────────────────────────── */}
  <Section id="empezar" alt>
