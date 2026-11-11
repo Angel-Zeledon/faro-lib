@@ -356,7 +356,7 @@ class TestVoiceFormat:
         ("mira www.stockai.es ya", "mira ya."),
         ("ve a /compras", "ve a Panel de compras."),
         ("ve a /pronosticos/ABC-1", "ve a Pronósticos."),
-        ("ve a /configurar-inventario", "ve a."),                  # unknown path: removed
+        ("ve a /configurar-inventario", "ve a Configurar inventario."),                  # every screen has a spoken name now
         ("10/11/2026, km/h y y/o", "10/11/2026, km/h y y/o."),      # not paths
         ("| SKU | Qty |\n|---|:--:|\n| A | 1 |", "SKU, Qty. A, 1."),
         ("```\ncode\n```", "code."),
