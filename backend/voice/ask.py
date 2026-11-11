@@ -17,7 +17,14 @@ What it keeps from the core, on purpose:
   the client keeps the last few turns and sends them as `history`. The rows
   touched are the shared rate-limit window (skipped in testing mode) and the
   day's voice usage counter (`quota.py`, the daily ceiling).
-* **It never logs the question.** The log line carries counts, tokens and time.
+* **It never logs the question** (nor the screen text). The log line carries
+  counts, tokens and time.
+
+Two additions for "know any figure without going there" (owner, 2026-11-10):
+`screen` — what the client read off the visible screen — goes to the core as
+delimited, untrusted data, so "¿por qué está en rojo?" is answered about THIS
+screen; and the answer may carry `link` {path, label}, the screen that shows
+its subject, derived from the tools the core ran (`assistant/links.py`).
 """
 from __future__ import annotations
 
@@ -68,6 +75,7 @@ def ask(tenant_id: str, user_id: str, role: str, req: VoiceAskRequest) -> dict:
         reply = assistant.answer(
             tenant_id, user_id, "voice", _message(req), history,
             role=role, language=req.lang, budget_s=ASK_BUDGET_S,
+            screen=req.screen,
         )
     except Exception:  # noqa: BLE001 - the core answers by rules on every model failure; this is a bug
         log.exception("[voice-ask] the assistant core failed (tenant=%s)", tenant_id)
@@ -92,10 +100,29 @@ def ask(tenant_id: str, user_id: str, role: str, req: VoiceAskRequest) -> dict:
     text = get_channel("voice", language=reply.language or req.lang).format(reply.text)
     source = "rules" if reply.source == "rules" else "model"
 
-    log.info("[voice-ask] tenant=%s user=%s lang=%s history=%d source=%s reason=%s "
-             "grounded=%s tools=%d tokens_in=%s tokens_out=%s chars=%d ms=%d",
-             tenant_id, user_id, req.lang, len(history), source, reply.reason,
-             reply.grounded, len(reply.tools_used or []),
+    # Where the answer's subject lives (contract.ts VoiceAskResponse.link):
+    # derived by the core from the tools it ran, validated here again against
+    # the app's routes so nothing else can reach the client as a link.
+    link = _valid_link(getattr(reply, "link", None), role)
+
+    log.info("[voice-ask] tenant=%s user=%s lang=%s history=%d screen=%d source=%s reason=%s "
+             "grounded=%s tools=%d link=%s tokens_in=%s tokens_out=%s chars=%d ms=%d",
+             tenant_id, user_id, req.lang, len(history), len(req.screen or ""), source,
+             reply.reason, reply.grounded, len(reply.tools_used or []), bool(link),
              getattr(reply, "tokens_in", None), getattr(reply, "tokens_out", None),
              len(text), int((time.monotonic() - started) * 1000))
-    return {"answer": text, "source": source, "grounded": bool(reply.grounded)}
+    out = {"answer": text, "source": source, "grounded": bool(reply.grounded)}
+    if link:
+        out["link"] = link
+    return out
+
+
+def _valid_link(link: object, role: str) -> dict | None:
+    from backend.assistant.links import MAX_LABEL_CHARS, validate_path
+    if not isinstance(link, dict):
+        return None
+    path = validate_path(link.get("path"), role)
+    label = link.get("label")
+    if not path or not isinstance(label, str) or not label.strip():
+        return None
+    return {"path": path, "label": label.strip()[:MAX_LABEL_CHARS]}

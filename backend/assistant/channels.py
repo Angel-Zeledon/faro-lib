@@ -22,7 +22,8 @@ from dataclasses import dataclass
 
 # The app screens the assistant may point at (core.DEEP_LINKS); app routes are
 # deliberately Spanish (CLAUDE.md).
-APP_PATHS = ("compras", "pedidos", "inventario", "proveedores", "pronosticos", "ventas", "impacto")
+APP_PATHS = ("compras", "pedidos", "inventario", "proveedores", "pronosticos", "ventas", "impacto",
+             "historial", "precision", "archivos", "plan-de-demanda", "facturacion")
 
 
 @dataclass(frozen=True)
@@ -121,7 +122,8 @@ VOICE_STYLE = (
     "currency in words where natural (for example 'unos 1 200 colones', 'about 40 units'). "
     "Name at most 3 products. If the data does not answer the question, say so in one "
     "sentence and suggest the screen by its NAME in the user's language (Purchasing Panel, "
-    "Orders, Inventory, Suppliers, Forecasts, My sales, Impact), never its path."
+    "Orders, Inventory, Suppliers, Forecasts, My sales, Impact, History, Forecast vs. reality, "
+    "Data sources, Demand plan, Billing), never its path."
 )
 
 # Stops at a closing bracket or quote, so "(see https://x)" loses the URL, not the ")".
