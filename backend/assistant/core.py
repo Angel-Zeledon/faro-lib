@@ -233,12 +233,21 @@ def rules_answer(data: AccountData, language: str, reason: str,
     if not risks:
         lines.append(r("assistant_nothing_urgent"))
     for i in risks[:5]:
-        line = r("assistant_risk_line", name=i.get("display_name") or i.get("sku"),
-                 stock=f"{float(i.get('current_stock') or 0):,.0f}",
-                 cover=f"{float(i.get('coverage_days') or 0):,.1f}", unit=unit,
-                 qty=f"{float(i.get('recommended_qty') or 0):,.0f}")
+        qty = float(i.get("recommended_qty") or 0)
+        incoming = float(i.get("incoming_qty") or 0)
+        common = dict(name=i.get("display_name") or i.get("sku"),
+                      stock=f"{float(i.get('current_stock') or 0):,.0f}",
+                      cover=f"{float(i.get('coverage_days') or 0):,.1f}", unit=unit)
+        # A red product whose order is already covered by what is on its way
+        # recommends 0: say what is coming instead of "pedir 0".
+        if qty <= 0 and incoming > 0:
+            lines.append(r("assistant_risk_line_incoming", incoming=f"{incoming:,.0f}", **common))
+            continue
+        line = r("assistant_risk_line", qty=f"{qty:,.0f}", **common)
         if i.get("supplier"):
             line += r("assistant_risk_supplier", supplier=i["supplier"])
+        if incoming > 0:
+            line += r("assistant_risk_incoming", incoming=f"{incoming:,.0f}")
         lines.append(line)
     by_id = {p.get("id"): p for p in data.po_history}
     for o in data.overdue_pos[:3]:

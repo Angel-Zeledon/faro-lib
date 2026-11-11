@@ -510,3 +510,43 @@ class TestWhatsAppWiring:
         assert pending is None and history[-1]["content"] == reply
         assert "always answer in Spanish" in fake.calls[0]["system"]
         assert "WhatsApp message" in fake.calls[0]["system"]
+
+
+class TestRulesAnswerOnOrder:
+    """A red product whose order is already covered by units on their way
+    recommends 0. The rule-based answer used to read "pedir 0 a <proveedor>"
+    under "para pedir ya" — found by the voice E2E suite (2026-11-11)."""
+
+    @staticmethod
+    def _data(**item):
+        from types import SimpleNamespace
+        risk = {"sku": "SKU-1", "display_name": "Tornillo A", "current_stock": 30,
+                "coverage_days": 1.3, "supplier": "Ferretera Norte", **item}
+        return SimpleNamespace(
+            first_name="Ana", planning={"active_session_id": "sess_x"},
+            briefing={"kpis": {"order_now": 1}, "risks": [risk]},
+            coverage_unit="day", po_history=[], overdue_pos=[], freshness={})
+
+    @pytest.mark.parametrize("lang", ["es", "en"])
+    def test_covered_by_incoming_says_what_is_coming_not_order_zero(self, lang):
+        from backend.assistant.core import rules_answer
+        from backend.notifications.locale import render
+        text = rules_answer(self._data(recommended_qty=0, incoming_qty=288), lang, "not_configured")
+        line = next(ln for ln in text.splitlines() if "Tornillo A" in ln)
+        assert "288" in line, line
+        assert line.startswith("• Tornillo A")
+        zero = render(lang, "assistant_risk_line", name="Tornillo A", stock="30", cover="1.3",
+                      unit=render(lang, "assistant_unit_day"), qty="0")
+        assert zero not in text
+
+    def test_a_real_order_keeps_quantity_supplier_and_mentions_incoming(self):
+        from backend.assistant.core import rules_answer
+        text = rules_answer(self._data(recommended_qty=50, incoming_qty=20), "es", "not_configured")
+        line = next(ln for ln in text.splitlines() if "Tornillo A" in ln)
+        assert "pedir 50 a Ferretera Norte" in line and "20" in line, line
+
+    def test_without_incoming_the_line_is_unchanged(self):
+        from backend.assistant.core import rules_answer
+        text = rules_answer(self._data(recommended_qty=50), "es", "not_configured")
+        line = next(ln for ln in text.splitlines() if "Tornillo A" in ln)
+        assert line == "• Tornillo A: quedan 30 (1.3 días) — pedir 50 a Ferretera Norte", line

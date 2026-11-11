@@ -112,6 +112,9 @@ _ALLOWED = {
     # suppliers, orders or overstock, matched against the user's message to
     # rank the account context. Never shown to anyone.
     "assistant/vocabulary.py",
+    # The voice resolver prompt quotes the deictic words a user SAYS ("ahí",
+    # "eso", "lá") so the model can resolve follow-ups: user vocabulary, not copy.
+    "voice/prompt.py",
     "dataframes/canonical.py",
     # Canonical COLUMN names, not copy: this module writes a CSV that StockAI's own
     # detector reads back, and the quick-start config names the columns in it.

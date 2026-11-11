@@ -411,6 +411,10 @@ _ES: dict[str, str] = {
     "assistant_nothing_urgent":       "No tienes productos en rojo hoy.",
     "assistant_risk_line":            "• {name}: quedan {stock} ({cover} {unit}) — pedir {qty}",
     "assistant_risk_supplier":        " a {supplier}",
+    # The order is already covered by what is on its way: "pedir 0" would read
+    # as a contradiction next to "pedir ya".
+    "assistant_risk_line_incoming":   "• {name}: quedan {stock} ({cover} {unit}) — ya vienen {incoming} en camino, no hace falta pedir más",
+    "assistant_risk_incoming":        " (ya vienen {incoming} en camino)",
     "assistant_overdue_line":         "• La orden {reference} de {supplier} va {days} días atrasada.",
     "assistant_sin_datos":            "{n} producto(s) no tienen stock registrado: cárgalo en /inventario para que el semáforo pueda evaluarlos.",
     "assistant_stale":                "Ojo: tus datos están desactualizados; súbelos de nuevo en /ventas para que esto sea confiable.",
@@ -552,6 +556,8 @@ _EN: dict[str, str] = {
     "assistant_nothing_urgent":       "Nothing is in the red today.",
     "assistant_risk_line":            "• {name}: {stock} left ({cover} {unit}) — order {qty}",
     "assistant_risk_supplier":        " from {supplier}",
+    "assistant_risk_line_incoming":   "• {name}: {stock} left ({cover} {unit}) — {incoming} already on the way, nothing more to order",
+    "assistant_risk_incoming":        " ({incoming} already on the way)",
     "assistant_overdue_line":         "• Order {reference} from {supplier} is {days} days late.",
     "assistant_sin_datos":            "{n} product(s) have no stock on record: load it at /inventario so the stock signal can judge them.",
     "assistant_stale":                "Heads-up: your data is out of date; upload it again at /ventas so this is reliable.",
