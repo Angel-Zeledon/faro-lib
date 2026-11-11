@@ -181,7 +181,7 @@ export default function PedidosMobile(props: PedidosMobileProps) {
         <StickyActionBar>
           {/* Secondary on purpose: on this screen the cards' "registrar llegada"
               is the job; a new manual order is the occasional one. */}
-          <button className="mobile-btn mobile-btn-secondary" onClick={onCreate}>
+          <button className="mobile-btn mobile-btn-secondary" data-voice-opens onClick={onCreate}>
             <Plus size={18} aria-hidden="true" /> {t('po.manual_new_order')}
           </button>
         </StickyActionBar>
@@ -286,6 +286,7 @@ function OrderCard({ entry, overdue, onOpen, onReceive }: {
         <div style={{ padding: '0 14px 12px' }}>
           <button
             className="mobile-btn mobile-btn-primary"
+            data-voice-opens
             onClick={onReceive}
             style={{ width: '100%' }}
           >
@@ -346,7 +347,7 @@ function OrderDetailSheet({ entry, onClose, canEdit, suppliersWithoutContact, on
         <StatusBadge label={t(STATUS_KEY[status] ?? STATUS_KEY.pending)} tone={STATUS_TONE[status] ?? 'warning'} />
       </span>}
       footer={canEdit && awaiting ? (
-        <button className="mobile-btn mobile-btn-primary" onClick={() => onReceive(e.id)}>
+        <button className="mobile-btn mobile-btn-primary" data-voice-opens onClick={() => onReceive(e.id)}>
           <Truck size={17} aria-hidden="true" /> {t('po.reception_btn_register')}
         </button>
       ) : undefined}

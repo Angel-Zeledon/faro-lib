@@ -638,6 +638,7 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
                       )}
                       {receivable && canAct && (
                         <button
+                          data-voice-opens
                           onClick={() => onReceive(entry.id)}
                           style={{
                             all: 'unset', cursor: 'pointer',

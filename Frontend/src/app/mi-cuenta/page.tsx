@@ -881,6 +881,7 @@ function SecuritySection({ t }: { t: (k: string, params?: Record<string, unknown
             </div>
           </div>
           <button
+            data-voice-opens
             onClick={() => setStep('form')}
             style={{
               all: 'unset', cursor: 'pointer',

@@ -32,7 +32,9 @@
  * has freedom until confirmed, nothing irreversible):
  *   - navigate / scroll / back / opening a tab or a disclosure / typing into a
  *     search or filter box run at once, and so does a `setting` step (theme,
- *     language: harmless, undone by saying the opposite);
+ *     language: harmless, undone by saying the opposite), and a click on a
+ *     button the page marks as only opening something (`aria-haspopup`,
+ *     `data-voice-opens`: a form, panel, dialog, menu or type picker);
  *   - any other `click` (a button that may change data) and any `fill`/`select`
  *     outside a search box is SHOWN first ("Voy a: …") and runs only after the
  *     user says yes (or presses the on-screen confirm);

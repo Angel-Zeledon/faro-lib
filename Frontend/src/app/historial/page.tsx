@@ -485,7 +485,7 @@ export default function SessionsHistoryPage() {
                         )}
                         {canEdit && !isEditing && (
                           <>
-                            <button onClick={() => startRename(s)}
+                            <button data-voice-opens onClick={() => startRename(s)}
                                     data-tour={idx === 0 ? 'ses.rename' : undefined}
                                     title={t('sessions.rename_action')} style={iconBtnStyle}>
                               <Pencil size={14} />
@@ -616,7 +616,7 @@ function HistoryCards({
             )}
             {canEdit && (
               <div style={{ display: 'flex', gap: 8 }}>
-                <button className="mobile-btn mobile-btn-secondary" onClick={() => onStartRename(detail)}>
+                <button className="mobile-btn mobile-btn-secondary" data-voice-opens onClick={() => onStartRename(detail)}>
                   <Pencil size={16} aria-hidden="true" /> {t('sessions.rename_action')}
                 </button>
                 {detail.archived_at ? (

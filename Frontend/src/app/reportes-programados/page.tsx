@@ -308,7 +308,7 @@ export default function ScheduledReportsPage() {
         </Card>
       ) : (
         <div>
-          <button type="button" style={{ ...btn, opacity: items.length >= catalog.limits.schedules ? 0.5 : 1 }}
+          <button type="button" data-voice-opens style={{ ...btn, opacity: items.length >= catalog.limits.schedules ? 0.5 : 1 }}
                   disabled={busy || items.length >= catalog.limits.schedules}
                   onClick={() => setDraft({ ...EMPTY, user_ids: meId ? [meId] : [] })}>
             {t('sr.new')}

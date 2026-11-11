@@ -108,7 +108,7 @@ export default function SpikeEditsPanel({ sessionId, sku, edits, reasons, outlie
       {error && !open && <p role="alert" style={{ margin: '0 0 8px', fontSize: 12, color: C.red }}>{error}</p>}
       {canEdit && !open && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button type="button" onClick={() => { setOpen(true); setError(null) }} style={{
+          <button type="button" data-voice-opens onClick={() => { setOpen(true); setError(null) }} style={{
             all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5,
             padding: '4px 10px', borderRadius: 7, fontSize: 11.5, fontWeight: 600, border: `1px solid ${C.border}`, color: C.text,
           }}>

@@ -169,7 +169,7 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <h2 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>{t('filedrop.title')}</h2>
         {isAdmin && !adding && (
-          <button type="button" style={primary} onClick={() => setAdding(true)}>{t('filedrop.add')}</button>
+          <button type="button" style={primary} data-voice-opens onClick={() => setAdding(true)}>{t('filedrop.add')}</button>
         )}
       </div>
       <p style={{ ...small, marginTop: 6 }}>{t('filedrop.intro')}</p>

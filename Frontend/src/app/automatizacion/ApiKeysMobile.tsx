@@ -151,7 +151,7 @@ export default function ApiKeysMobile(p: ApiKeysMobileProps) {
       </div>
 
       <StickyActionBar>
-        <button type="button" className="mobile-btn mobile-btn-primary" onClick={() => setSheet('create')}>
+        <button type="button" className="mobile-btn mobile-btn-primary" data-voice-opens onClick={() => setSheet('create')}>
           <Plus size={18} aria-hidden="true" />{t('settings.generate_key')}
         </button>
       </StickyActionBar>

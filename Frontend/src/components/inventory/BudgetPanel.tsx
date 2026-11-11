@@ -232,7 +232,7 @@ export default function BudgetPanel({ sessionId, onNotes, reloadToken, onChanged
                 <Pencil size={12} aria-hidden="true" /> {t('budget.edit')}
               </button>
             )}
-            <button type="button" style={btn(false, !budget)} onClick={() => openForm(null)}>
+            <button type="button" data-voice-opens style={btn(false, !budget)} onClick={() => openForm(null)}>
               <Plus size={12} aria-hidden="true" /> {t('budget.new')}
             </button>
           </>

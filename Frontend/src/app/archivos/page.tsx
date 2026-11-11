@@ -2112,10 +2112,10 @@ function NewSourcePanel({ onCreated, onCancel }:
  </button>
  </div>
  <div style={{ display: 'flex', gap: 8 }}>
- <button style={typeTabStyle(true, C.green)} onClick={() => setMode('file')}>
+ <button data-voice-opens style={typeTabStyle(true, C.green)} onClick={() => setMode('file')}>
  <FileSpreadsheet size={13} /> {t('data.file_upload')}
  </button>
- <button style={typeTabStyle(false, C.blue)} onClick={() => { setMode('sql'); setErr(null) }}>
+ <button data-voice-opens style={typeTabStyle(false, C.blue)} onClick={() => { setMode('sql'); setErr(null) }}>
  <Database size={13} /> {t('data.sql_database')}
  </button>
  </div>
@@ -2181,10 +2181,10 @@ function NewSourcePanel({ onCreated, onCancel }:
  </button>
  </div>
  <div style={{ display: 'flex', gap: 8 }}>
- <button style={typeTabStyle(false, C.green)} onClick={() => { setMode('file'); setErr(null) }}>
+ <button data-voice-opens style={typeTabStyle(false, C.green)} onClick={() => { setMode('file'); setErr(null) }}>
  <FileSpreadsheet size={13} /> {t('data.file_upload')}
  </button>
- <button style={typeTabStyle(true, C.blue)} onClick={() => setMode('sql')}>
+ <button data-voice-opens style={typeTabStyle(true, C.blue)} onClick={() => setMode('sql')}>
  <Database size={13} /> {t('data.sql_database')}
  </button>
  </div>
@@ -2354,7 +2354,7 @@ export default function DataPage() {
    </MobileList>
   )}
   {canCreate && <StickyActionBar>
-   <button type="button" data-tour="data.new" className="mobile-btn mobile-btn-primary"
+   <button type="button" data-tour="data.new" className="mobile-btn mobile-btn-primary" data-voice-opens
    onClick={() => { setCreating('new'); setSelected(null) }}>
    <Plus size={18} aria-hidden="true" /> {t('data.new_data_source')}
    </button>
@@ -2434,6 +2434,7 @@ export default function DataPage() {
  {canCreate && <div style={{ padding: '10px 12px', borderBottom: `1px solid ${C.border}` }}>
  <button
  data-tour="data.new"
+ data-voice-opens
  className="btn"
  onClick={() => { setCreating(creating ? null : 'new'); setSelected(null) }}
  style={{

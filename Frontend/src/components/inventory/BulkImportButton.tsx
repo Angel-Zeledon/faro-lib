@@ -26,7 +26,7 @@ export default function BulkImportButton({ kind, onImported, tourId }: {
   return (
     <>
       <button
-        type="button" data-tour={tourId} data-testid={`bulk-import-${kind}`}
+        type="button" data-tour={tourId} data-testid={`bulk-import-${kind}`} data-voice-opens
         onClick={() => setOpen(true)}
         style={{
           all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center',

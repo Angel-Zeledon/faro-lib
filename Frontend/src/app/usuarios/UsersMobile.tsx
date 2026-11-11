@@ -245,7 +245,7 @@ export default function UsersMobile(p: UsersMobileProps) {
       </div>
 
       <StickyActionBar>
-        <button type="button" className="mobile-btn mobile-btn-primary" data-tour="users.invite"
+        <button type="button" className="mobile-btn mobile-btn-primary" data-tour="users.invite" data-voice-opens
                 onClick={() => setSheet({ kind: 'form', user: null })}>
           <Plus size={18} aria-hidden="true" />{t('users.create_user')}
         </button>
@@ -332,7 +332,7 @@ function DetailSheet({ user, currentUser, onClose, onEdit, onDelete, onChanged, 
               {t('users.delete_title')}
             </button>
           )}
-          <button type="button" className="mobile-btn mobile-btn-primary" onClick={() => onEdit(u)}>
+          <button type="button" className="mobile-btn mobile-btn-primary" data-voice-opens onClick={() => onEdit(u)}>
             {t('users.edit_title')}
           </button>
         </div>

@@ -66,7 +66,7 @@ export default function LimitsSection() {
           well, and the dialog it opens shows those same two first — three
           ways in to one conversation, two of them twice on screen. */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 20 }}>
-        <Button variant="primary" onClick={() => openUpgrade(null)}>
+        <Button variant="primary" aria-haspopup="dialog" onClick={() => openUpgrade(null)}>
           {t('limits.section.cta')}
         </Button>
       </div>

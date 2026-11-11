@@ -161,6 +161,10 @@ export interface EmptyStateAction {
   onClick?: () => void
   icon?: ReactNode
   variant?: 'primary' | 'secondary'
+  /** `onClick` only opens something (a form, a dialog) and writes nothing:
+   *  rendered as `data-voice-opens`, so voice mode presses it without asking
+   *  first (components/voice/executor.ts). */
+  opens?: boolean
 }
 
 /**
@@ -233,7 +237,7 @@ export function EmptyState({ icon, title, body, bullets, actions, compact }: {
             return a.href
               ? <Link key={a.label} href={a.href} style={style}>{a.icon}{a.label}</Link>
               : (
-                <button key={a.label} onClick={a.onClick} style={{ all: 'unset', ...style }}>
+                <button key={a.label} data-voice-opens={a.opens || undefined} onClick={a.onClick} style={{ all: 'unset', ...style }}>
                   {a.icon}{a.label}
                 </button>
               )
