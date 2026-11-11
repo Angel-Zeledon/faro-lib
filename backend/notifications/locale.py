@@ -429,6 +429,12 @@ _ES: dict[str, str] = {
     "screen_name_pronosticos":        "Pronósticos",
     "screen_name_ventas":             "Mis ventas",
     "screen_name_impacto":            "Impacto",
+    "screen_name_historial":          "Historial",
+    "screen_name_precision":          "Pronóstico vs. realidad",
+    "screen_name_archivos":           "Fuentes de datos",
+    "screen_name_facturacion":        "Facturación",
+    "screen_name_plan-de-demanda":    "Plan de demanda",
+    "screen_name_actividad":          "Qué ha pasado",
     # Scheduled management reports (backend/scheduled_reports/render.py).
     "report_subject":                 "Reporte programado: {name}",
     "report_title":                   "Reporte programado",
@@ -561,6 +567,12 @@ _EN: dict[str, str] = {
     "screen_name_pronosticos":        "Forecasts",
     "screen_name_ventas":             "My sales",
     "screen_name_impacto":            "Impact",
+    "screen_name_historial":          "History",
+    "screen_name_precision":          "Forecast vs. reality",
+    "screen_name_archivos":           "Data sources",
+    "screen_name_facturacion":        "Billing",
+    "screen_name_plan-de-demanda":    "Demand plan",
+    "screen_name_actividad":          "What happened",
     "digest_scope_subject":           "{subject} (warehouses: {warehouses})",
     "digest_scope_line":              "This summary covers only your warehouses: <strong>{warehouses}</strong>.",
     "digest_scope_whatsapp":          "🏬 Your warehouses only: {warehouses}",
@@ -596,6 +608,28 @@ _EN: dict[str, str] = {
 }
 
 
+# Brazilian Portuguese. Only the screen names so far — what voice mode says
+# and labels a link with (`assistant/links.py`, the voice channel) — written
+# exactly as the app's own Portuguese navigation names them
+# (Frontend/src/i18n/translations.ts `pt`; `test_voice_links.py` compares).
+# Every other key still renders the Spanish (see `render`).
+_PT: dict[str, str] = {
+    "screen_name_compras":            "Painel de compras",
+    "screen_name_pedidos":            "Pedidos",
+    "screen_name_inventario":         "Estoque",
+    "screen_name_proveedores":        "Fornecedores",
+    "screen_name_pronosticos":        "Previsões",
+    "screen_name_ventas":             "Minhas vendas",
+    "screen_name_impacto":            "Impacto",
+    "screen_name_historial":          "Histórico",
+    "screen_name_precision":          "Previsão vs. realidade",
+    "screen_name_archivos":           "Fontes de dados",
+    "screen_name_facturacion":        "Faturamento",
+    "screen_name_plan-de-demanda":    "Plano de demanda",
+    "screen_name_actividad":          "O que aconteceu",
+}
+
+
 _MONTH_KEYS = (
     "january", "february", "march", "april", "may", "june",
     "july", "august", "september", "october", "november", "december",
@@ -627,11 +661,14 @@ def render_es(key: str, **params: object) -> str:
 def render(language: str, key: str, **params: object) -> str:
     """`render_es`, in `language` when the catalog has that key in it.
 
-    English exists only for the keys listed in `_EN`; any other language, or a
-    key with no English value, renders the Spanish — never a blank.
+    English exists only for the keys listed in `_EN`, Portuguese only for those
+    in `_PT`; any other language, or a key with no value in it, renders the
+    Spanish — never a blank.
     """
     if language == "en" and key in _EN:
         return _EN[key].format(**params)
+    if language == "pt" and key in _PT:
+        return _PT[key].format(**params)
     return render_es(key, **params)
 
 

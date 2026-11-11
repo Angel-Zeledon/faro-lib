@@ -54,6 +54,8 @@ class AccountData:
         self.user = user
         # section key -> machine reason ("no_completed_session", "error", ...)
         self.missing: dict[str, str] = {}
+        # Reads that take arguments, cached per turn by their key.
+        self._cache: dict[str, object] = {}
 
     def _safe(self, key: str, fn, default):
         try:
@@ -264,6 +266,108 @@ class AccountData:
             lambda: _data(forecasts_router.get_accuracy_tracking(
                 session_id=session_id, user=self.user)),
             {},
+        ) or {}
+
+    # ── The analysis screens: runs, back-tests, impact, data, limits ─────────
+    #
+    # Added 2026-11-10 (voice: "know any figure the app shows without going
+    # there"). Same rule as above: each reads through the screen's own GET, so
+    # a warehouse-scoped user is refused company totals here exactly where the
+    # screen refuses them (`wscope.require_company_wide` inside the endpoint),
+    # and `missing[key]` then carries the refusal's code for the tool to say.
+
+    @cached_property
+    def training_results(self) -> dict:
+        """The active run's results, as /pronosticos loads them (its product
+        list is the SKUs in these metric rows)."""
+        from backend.api.v1 import forecasts as forecasts_router
+        session_id = self.planning.get("active_session_id")
+        if not session_id:
+            self.missing["training_results"] = "no_completed_session"
+            return {}
+        return self._safe(
+            "training_results",
+            lambda: _data(forecasts_router.get_training_results(
+                session_id=session_id, level=None, user=self.user)),
+            {},
+        ) or {}
+
+    def session_library(self, *, archived: str = "active", completed_only: bool = False,
+                        limit: int = 20) -> list[dict]:
+        """The sessions library (/historial; /precision with every completed
+        run, archived ones included), newest first."""
+        from backend.api.v1 import sessions as sessions_router
+        key = f"session_library:{archived}:{completed_only}:{limit}"
+        if key not in self._cache:
+            data = self._safe(
+                key,
+                lambda: _data(sessions_router.list_session_summaries(
+                    user=self.user, skip=0, limit=limit, q=None,
+                    status=["COMPLETED"] if completed_only else None,
+                    dataset_id=None, archived=archived, created_from=None,
+                    created_to=None, sort="created_at", order="desc")),
+                {},
+            ) or {}
+            self._cache[key] = list(data.get("items") or [])
+        return self._cache[key]
+
+    def forecast_vs_actual(self, session_id: str) -> dict:
+        """What /precision shows for one run: its forecast against the sales
+        that arrived later (a back-test against its held-out periods)."""
+        from backend.api.v1 import forecasts as forecasts_router
+        return self._safe(
+            f"forecast_vs_actual:{session_id}",
+            lambda: _data(forecasts_router.get_forecast_vs_actual(
+                session_id=session_id, dataset_id=None, user=self.user)),
+            {},
+        ) or {}
+
+    @cached_property
+    def roi(self) -> dict:
+        """/impacto's headline: what the orders added up to."""
+        from backend.api.v1 import inventory as inventory_router
+        return self._safe("roi", lambda: _data(inventory_router.get_roi(user=self.user)), {}) or {}
+
+    @cached_property
+    def roi_monthly(self) -> list[dict]:
+        from backend.api.v1 import inventory as inventory_router
+        return self._safe(
+            "roi_monthly",
+            lambda: _data(inventory_router.get_roi_monthly(months=6, user=self.user)), [],
+        ) or []
+
+    def what_if(self, months: int) -> dict:
+        """/impacto's what-if: recent months replayed with StockAI's policy."""
+        from backend.api.v1 import inventory as inventory_router
+        return self._safe(
+            "what_if",
+            lambda: _data(inventory_router.get_roi_what_if(months=months, user=self.user)), {},
+        ) or {}
+
+    @cached_property
+    def data_sources(self) -> dict:
+        """/archivos: every uploaded file and connection."""
+        from backend.api.v1 import datasources as datasources_router
+        return self._safe(
+            "data_sources",
+            lambda: _data(datasources_router.list_sources(skip=0, limit=50, user=self.user)), {},
+        ) or {}
+
+    @cached_property
+    def entitlements(self) -> dict:
+        """/facturacion: the tier, its ceilings and how much of each is used."""
+        from backend.api.v1 import entitlements as entitlements_router
+        return self._safe(
+            "entitlements",
+            lambda: _data(entitlements_router.get_entitlements(user=self.user)), {},
+        ) or {}
+
+    @cached_property
+    def demand_plans(self) -> dict:
+        """/plan-de-demanda: frozen plan versions and their sign-off."""
+        from backend.api.v1 import demand_plans as demand_plans_router
+        return self._safe(
+            "demand_plans", lambda: _data(demand_plans_router.list_plans(user=self.user)), {},
         ) or {}
 
     # ── What this user did lately ────────────────────────────────────────────

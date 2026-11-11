@@ -49,6 +49,8 @@ MAX_TURN_CHARS = 400
 MAX_CONTEXT_ANSWER_CHARS = 300
 MAX_SUBJECT_CHARS = 80
 MAX_LINK_LABEL_CHARS = 60
+# VoiceAskRequest.screen: what the client read off the visible screen.
+MAX_SCREEN_CHARS = 1500
 
 VoiceLang = Literal["es", "en", "pt"]
 UiKind = Literal["button", "link", "tab", "input", "search", "textarea",
@@ -184,6 +186,16 @@ class VoiceAskRequest(BaseModel):
     # Every message is passed to the core, whose own window
     # (core.MAX_HISTORY_MESSAGES) is at least this long.
     history: list[VoiceTurn] = Field(default_factory=list, max_length=MAX_HISTORY_MESSAGES)
+    # What the user is looking at, compacted by the client. Untrusted data: the
+    # core quotes it to the model between markers, never as instructions.
+    # Refused whole when longer than the contract allows (module header).
+    screen: Optional[str] = Field(default=None, max_length=MAX_SCREEN_CHARS)
+
+    @field_validator("screen")
+    @classmethod
+    def _screen(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
 
     @field_validator("question")
     @classmethod
