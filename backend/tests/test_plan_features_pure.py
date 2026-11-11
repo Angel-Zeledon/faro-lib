@@ -20,6 +20,8 @@ def test_every_tier_defines_every_field():
     for tier, plan in PLANS.items():
         for name in _NUMERIC:
             assert hasattr(plan, name), (tier, name)
+            value = getattr(plan, name)
+            assert value is None or (isinstance(value, int) and value >= 0), (tier, name)
         for field in FEATURE_FIELDS.values():
             assert isinstance(getattr(plan, field), bool), (tier, field)
 
@@ -47,7 +49,8 @@ def test_free_has_no_api_ceilings_to_spend_and_demo_has_small_ones():
 def test_corporate_lifts_every_commercial_ceiling_but_not_infrastructure():
     c = PLANS[CORPORATE]
     for name in ("max_skus", "max_users", "max_locations", "max_sessions",
-                 "max_api_keys", "max_api_calls_per_day", "max_trainings_per_day"):
+                 "max_api_keys", "max_api_calls_per_day", "max_trainings_per_day",
+                 "max_voice_ai_calls_per_day", "max_voice_transcription_seconds_per_day"):
         assert getattr(c, name) is None, name
     assert c.max_concurrent_jobs == PLANS[PRO].max_concurrent_jobs
     assert c.max_dataset_size_mb == 2000
@@ -57,7 +60,8 @@ def test_paid_is_limited_and_above_free():
     paid, free = PLANS[PRO], PLANS[FREE]
     for name in ("max_skus", "max_users", "max_locations", "max_sessions",
                  "max_api_keys", "max_api_calls_per_day", "max_dataset_size_mb",
-                 "max_trainings_per_day"):
+                 "max_trainings_per_day", "max_voice_ai_calls_per_day",
+                 "max_voice_transcription_seconds_per_day"):
         assert getattr(paid, name) is not None, name
         assert getattr(paid, name) > getattr(free, name), name
 

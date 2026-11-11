@@ -64,4 +64,5 @@ export function useFeature(feature: PlanFeature): { locked: boolean } {
 /** The limits a user can see themselves approaching, in the order they hit them. */
 export const LIMIT_KEYS = [
   "max_skus", "max_users", "max_locations", "max_sessions", "max_trainings_per_day", "max_api_keys",
+  "max_voice_ai_calls_per_day", "max_voice_transcription_seconds_per_day",
 ] as const;

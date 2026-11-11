@@ -13,9 +13,10 @@ What it keeps from the core, on purpose:
 * **It never 503s for a missing key or a failing model.** The core answers from
   the data by rules and says why (`source: "rules"`); the browser speaks that.
   Only an unexpected failure of the core itself is `voice_llm_unavailable`.
-* **It writes nothing.** A voice question is not saved as a chat: the client
-  keeps the last few turns and sends them as `history`. The shared rate-limit
-  window is the only row touched (skipped in testing mode).
+* **It writes nothing but meters.** A voice question is not saved as a chat:
+  the client keeps the last few turns and sends them as `history`. The rows
+  touched are the shared rate-limit window (skipped in testing mode) and the
+  day's voice usage counter (`quota.py`, the daily ceiling).
 * **It never logs the question.** The log line carries counts, tokens and time.
 """
 from __future__ import annotations
@@ -24,6 +25,7 @@ import logging
 import time
 
 from backend.errors import AppError
+from backend.voice import quota
 from backend.voice.schema import VoiceAskRequest
 from backend.voice.service import rate_limit
 
@@ -52,6 +54,9 @@ def _message(req: VoiceAskRequest) -> str:
 def ask(tenant_id: str, user_id: str, role: str, req: VoiceAskRequest) -> dict:
     """`VoiceAskResponse` for one validated request."""
     rate_limit(tenant_id, RATE_LIMIT_BUCKET)
+    # The daily ceiling (`quota.py`): one voice AI call per question, however
+    # many model rounds the core takes.
+    held = quota.reserve(tenant_id, quota.AI)
     started = time.monotonic()
 
     # Looked up at call time so a test's patch of the core is what runs.
@@ -71,6 +76,15 @@ def ask(tenant_id: str, user_id: str, role: str, req: VoiceAskRequest) -> dict:
             "The assistant could not answer the spoken question.",
             status_code=503, params={"reason": "assistant_failed"},
         ) from None
+
+    # Answered by rules without a request ever leaving the server (no key, or
+    # the company's provider paused): nothing was spent, the call is given back.
+    # Any other rules answer (a timeout, a provider error) may have been billed
+    # and stays counted.
+    if reply.source == "rules" and (
+            reply.reason in quota.NOT_SENT_REASONS
+            or (reply.provider_error or {}).get("code") in quota.NOT_SENT_REASONS):
+        quota.release(held)
 
     # The core already shaped it for the voice channel; running the same
     # deterministic, idempotent pass again guarantees the contract (no markup,

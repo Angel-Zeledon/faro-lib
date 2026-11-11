@@ -45,7 +45,13 @@ def _usage(tenant_id: str) -> dict:
     )
     from backend.training import daily_cap
     trainings_today = daily_cap.count_trainings_today(tenant_id)
+    # Voice mode's two daily ceilings, per UTC day (backend/voice/quota.py).
+    from backend.voice import quota as voice_quota
+    voice = voice_quota.usage_today(tenant_id)
     return {
+        **voice,
+        "voice_ai_calls_today": voice["max_voice_ai_calls_per_day"],
+        "voice_transcription_seconds_today": voice["max_voice_transcription_seconds_per_day"],
         # Paired with `limits.max_trainings_per_day` like every other key; the
         # readable alias is for API consumers.
         "max_trainings_per_day": trainings_today,

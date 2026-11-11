@@ -2766,6 +2766,27 @@ _AI_PROVIDER = [
 _MIGRATIONS += _AI_PROVIDER
 
 
+# ── Voice mode's daily ceilings (backend/voice/quota.py) ─────────────────────
+# One row per tenant, UTC day and kind: `ai` counts model calls of
+# /voice/resolve and /voice/ask, `transcription` counts seconds of audio sent
+# to /voice/transcribe. Reserved by one conditional upsert before the provider
+# is called, which is what keeps concurrent requests under the ceiling.
+# `refused_at` marks the first refusal of the day, so the activity log gets one
+# "limit reached" event per day and kind, not one per spoken phrase.
+_VOICE_USAGE = [
+    ("create_voice_usage_daily",
+     """CREATE TABLE IF NOT EXISTS voice_usage_daily (
+         tenant_id   TEXT   NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+         day         DATE   NOT NULL,
+         kind        TEXT   NOT NULL CHECK (kind IN ('ai', 'transcription')),
+         amount      BIGINT NOT NULL DEFAULT 0 CHECK (amount >= 0),
+         refused_at  TIMESTAMPTZ,
+         PRIMARY KEY (tenant_id, day, kind)
+     )"""),
+]
+_MIGRATIONS += _VOICE_USAGE
+
+
 # Postgres SQLSTATE codes that mean "this object is already there", which is the
 # expected outcome of re-running an idempotent migration on a live database.
 # Everything else is a real failure and must not be swallowed.
