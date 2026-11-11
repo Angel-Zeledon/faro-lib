@@ -12,7 +12,10 @@
  *      sections — each heading or card title with its short text lines (a
  *      label next to its figure joins into "Cobertura: 12 días") and its
  *      tables (headers + the first rows). Left out: navigation, footers,
- *      buttons, form controls, anything hidden or aria-hidden, the voice panel.
+ *      buttons, form controls and what is typed in them (inputs, passwords,
+ *      textareas, rich-text editors — at any depth), anything hidden or
+ *      aria-hidden, the voice panel; an API key or token shown as text is
+ *      redacted (`redactSecrets`).
  *      It reads through a tiny node interface (`ScreenNode`) that a real
  *      Element satisfies and a test fixture can fake.
  *   2. `buildScreenText(snapshot, max)` (pure) packs it into the budget. Breadth
@@ -57,7 +60,15 @@ export interface ScreenNode {
   getAttribute(name: string): string | null
   readonly children: ArrayLike<ScreenNode>
   readonly textContent: string | null
+  /** Text nodes (nodeType 3) and elements (nodeType 1) in order, as a real
+   *  Element has them: mixed content ("Cobertura <b>12</b> días") is read
+   *  exactly, without the skipped parts. Without it, mixed content falls back
+   *  to textContent, and only when nothing below was skipped. */
+  readonly childNodes?: ArrayLike<{ readonly nodeType: number; readonly nodeValue: string | null }>
 }
+
+const TEXT_NODE = 3
+const ELEMENT_NODE = 1
 
 export interface ExtractOptions {
   /** False for a node that is not rendered (display:none, zero size). The
@@ -77,7 +88,18 @@ const CELL_MAX = 40
 const MAX_NODES = 6000
 const MAX_LINES = 400
 
-const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
+/**
+ * A credential shown on screen (an API key in the "copy it now" dialog, a
+ * bearer token in an example) never leaves the browser with the question:
+ * `sk_live_…` keeps its prefix, a JWT becomes "[token]".
+ */
+export function redactSecrets(s: string): string {
+  return s
+    .replace(/\b(sk_(?:live|test)_)[A-Za-z0-9_-]{4,}/g, '$1…')
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g, '[token]')
+}
+
+const clean = (s: string | null | undefined) => redactSecrets((s ?? '').replace(/\s+/g, ' ').trim())
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
 const foldKey = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
 
@@ -103,9 +125,18 @@ const roleOf = (n: ScreenNode) => (n.getAttribute('role') ?? '').toLowerCase()
 function skipped(n: ScreenNode, opts: ExtractOptions): boolean {
   if (SKIP_TAGS.has(n.tagName.toUpperCase())) return true
   if (SKIP_ROLES.has(roleOf(n))) return true
+  return concealed(n, opts)
+}
+
+/** Not shown, not for reading, or the user's own typing — whatever its role. */
+function concealed(n: ScreenNode, opts: ExtractOptions): boolean {
   if (n.getAttribute('aria-hidden') === 'true' || n.getAttribute('hidden') !== null) return true
   if (n.getAttribute('inert') !== null || n.getAttribute('data-voice-ui') !== null) return true
   if (n.getAttribute('data-voice-skip') !== null) return true
+  // What the user types is theirs, not the screen's: a rich-text editor's
+  // content is a field value like an <input>'s.
+  const editable = n.getAttribute('contenteditable')
+  if (editable !== null && editable.toLowerCase() !== 'false') return true
   // Screen-reader-only text repeats what is drawn next to it.
   if (/(^|\s)(sr-only|visually-hidden)(\s|$)/.test(n.getAttribute('class') ?? '')) return true
   return opts.isVisible ? !opts.isVisible(n) : false
@@ -126,24 +157,63 @@ const isHeaderCell = (n: ScreenNode) => n.tagName.toUpperCase() === 'TH' || role
 const isCell = (n: ScreenNode) => isHeaderCell(n) || n.tagName.toUpperCase() === 'TD'
   || roleOf(n) === 'cell' || roleOf(n) === 'gridcell' || roleOf(n) === 'rowheader'
 
-/** Text of a node, skipping what `skipped` skips (a row's buttons, an icon's
- *  hidden label) — textContent alone would read them too. */
-function textOf(n: ScreenNode, opts: ExtractOptions, budget = { left: 400 }): string {
-  if (skipped(n, opts) || budget.left <= 0) return ''
+/** Text of a node and whether anything under it was left out (skipped, or
+ *  not reached because the budget ran out). */
+function textParts(
+  n: ScreenNode, opts: ExtractOptions, budget: { left: number }, self = true,
+): { text: string; dropped: boolean } {
+  if (budget.left <= 0) return { text: '', dropped: true }
+  if (self ? skipped(n, opts) : concealed(n, opts)) return { text: '', dropped: true }
   const children = kids(n)
   if (!children.length) {
     const t = clean(n.textContent)
     budget.left -= t.length
-    return t
+    return { text: t, dropped: false }
   }
+  let dropped = false
+  const parts: string[] = []
+  const nodes = n.childNodes
+  if (nodes && nodes.length) {
+    // The real DOM: text nodes and elements in order, each element through
+    // the same rules. Parts join with a space — two spans side by side
+    // ("Stock" "120 u") are drawn apart, and textContent would glue them.
+    for (const c of Array.from(nodes)) {
+      if (budget.left <= 0) { dropped = true; break }
+      if (c.nodeType === TEXT_NODE) {
+        const t = clean(c.nodeValue)
+        if (t) { parts.push(t); budget.left -= t.length }
+      } else if (c.nodeType === ELEMENT_NODE) {
+        const r = textParts(c as unknown as ScreenNode, opts, budget)
+        if (r.dropped) dropped = true
+        if (r.text) parts.push(r.text)
+      }
+    }
+    return { text: clean(parts.join(' ')), dropped }
+  }
+  for (const c of children) {
+    const r = textParts(c, opts, budget)
+    if (r.dropped) dropped = true
+    if (r.text) parts.push(r.text)
+  }
+  const joined = clean(parts.join(' '))
   // Mixed content (text nodes next to elements) is not visible through
   // `children`: when the elements explain only part of the text, keep the
-  // whole text — losing "12 días" next to a <b>Cobertura</b> is worse.
-  const parts = children.map(c => textOf(c, opts, budget)).filter(Boolean)
-  const joined = clean(parts.join(' '))
+  // whole text — losing "12 días" next to a <b>Cobertura</b> is worse. Only
+  // when NOTHING below was left out: textContent would read a skipped
+  // textarea's value or a hidden label at any depth.
+  if (dropped) return { text: joined, dropped }
   const whole = clean(n.textContent)
-  const anySkipped = children.some(c => skipped(c, opts))
-  return !anySkipped && whole.length > joined.length ? whole : joined
+  return { text: whole.length > joined.length ? whole : joined, dropped }
+}
+
+/** A node with text nodes of its own next to its elements (needs childNodes). */
+const ownText = (n: ScreenNode) =>
+  !!n.childNodes && Array.from(n.childNodes).some(c => c.nodeType === TEXT_NODE && !!clean(c.nodeValue))
+
+/** Text of a node, skipping what `skipped` skips (a row's buttons, an icon's
+ *  hidden label, a field's value) — textContent alone would read them too. */
+function textOf(n: ScreenNode, opts: ExtractOptions, budget = { left: 400 }): string {
+  return textParts(n, opts, budget).text
 }
 
 /** Every node of `n` with no element children, or only inline ones, is one
@@ -192,6 +262,16 @@ export function extractScreen(root: ScreenNode, opts: ExtractOptions = {}): Scre
     const t = cut(clean(text), 80)
     if (t && !snap.selected.some(s => foldKey(s) === foldKey(t)) && snap.selected.length < 4) snap.selected.push(t)
   }
+  // Selection is read before the skip: the picked SKU in /pronosticos' list,
+  // the active tab — a tab's role is skipped as text, its label is still
+  // what is selected. Hidden ones are not.
+  const noteSelection = (n: ScreenNode) => {
+    const role = roleOf(n)
+    const current = n.getAttribute('aria-current')
+    const picked = (n.getAttribute('aria-selected') === 'true' && (role === 'option' || role === 'tab' || role === 'row'))
+      || current === 'true' || current === 'step'
+    if (picked) addSelected(textParts(n, opts, { left: 400 }, false).text)
+  }
 
   const readTable = (table: ScreenNode) => {
     const rows: ScreenNode[] = []
@@ -224,13 +304,14 @@ export function extractScreen(root: ScreenNode, opts: ExtractOptions = {}): Scre
     if (++nodes > MAX_NODES || lines >= MAX_LINES) return
     // Selection is read before the skip: the picked SKU in /pronosticos'
     // list, the active tab — even when the control itself is not "text".
-    const role = roleOf(n)
-    if (n.getAttribute('aria-selected') === 'true' && (role === 'option' || role === 'tab' || role === 'row')) {
-      addSelected(textOf(n, opts))
-    } else if (n.getAttribute('aria-current') === 'true' || n.getAttribute('aria-current') === 'step') {
-      addSelected(textOf(n, opts))
+    noteSelection(n)
+    if (skipped(n, opts)) {
+      // A tab strip is not text, but its picked tab is what is selected.
+      if (roleOf(n) === 'tablist' && !concealed(n, opts)) {
+        for (const c of kids(n)) if (++nodes <= MAX_NODES) noteSelection(c)
+      }
+      return
     }
-    if (skipped(n, opts)) return
     const level = headingLevel(n)
     if (level === 1) {
       const t = textOf(n, opts)
@@ -258,9 +339,21 @@ export function extractScreen(root: ScreenNode, opts: ExtractOptions = {}): Scre
       addLine(parts.length >= 2 && parts.length <= 4 && clean(parts.join(' ')) === whole ? joinPair(parts) : whole)
       return
     }
+    // Text of its own around elements ("Nota: <span><textarea/></span> fin")
+    // is one line, read without what is skipped; walking only the elements
+    // would lose the words between them. Only when every element in it is
+    // inline (or skipped): a card with a stray word next to its blocks is
+    // still walked block by block.
+    if (ownText(n) && children.every(c => INLINE.has(c.tagName.toUpperCase()) || skipped(c, opts))) {
+      addLine(textOf(n, opts))
+      return
+    }
     // A small group of atoms is one line: "Stock" "120 u" → "Stock: 120 u".
     const visible = children.filter(c => !skipped(c, opts))
     if (visible.length >= 2 && visible.length <= 4 && visible.every(c => isAtom(c) && headingLevel(c) === 0)) {
+      // Joined without walking them: the picked option of a short list is
+      // still what is selected.
+      children.forEach(noteSelection)
       const parts = visible.map(c => textOf(c, opts)).filter(Boolean)
       const joined = joinPair(parts)
       if (parts.length && joined.length <= 90) { addLine(joined); return }

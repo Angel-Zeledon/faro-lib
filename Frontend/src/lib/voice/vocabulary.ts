@@ -571,7 +571,8 @@ const PT: LangVocab = {
     weakVerbs: ['vai', 'vá', 'ir', 'abre', 'abra', 'abrir', 'mostra', 'mostre', 'mostrar', 'leva', 'leve', 'levar',
       'ver', 'veja', 'olha', 'olhe'],
     pointers: ['lá', 'aí', 'ali', 'isso', 'isto', 'esse', 'essa', 'este', 'esta', 'ele', 'ela', 'mesmo', 'mesma'],
-    fillers: ['me', 'nos', 'pra', 'para', 'por', 'favor', 'quero', 'até', 'o', 'a', 'de', 'novo', 'então'],
+    // "eu": spoken Brazilian says "leva eu lá" as often as "me leva lá".
+    fillers: ['me', 'nos', 'eu', 'pra', 'para', 'por', 'favor', 'quero', 'até', 'o', 'a', 'de', 'novo', 'então'],
     phrases: ['me mostra', 'me mostre', 'mostre me', 'mostra me', 'me leva', 'me leve', 'leve me', 'quero ver',
       'deixa eu ver', 'deixe me ver', 'vamos ver'],
   },
