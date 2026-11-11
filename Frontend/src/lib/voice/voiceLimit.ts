@@ -11,7 +11,7 @@
  * Either way it is not a failure to retry: the client remembers it until it
  * resets (memory only) and stops calling that endpoint.
  *
- * Pure: no DOM, no React. Tested by Frontend/tests/voice_wake.mjs.
+ * Pure: no DOM, no React. Tested by Frontend/tests/voice_session.mjs.
  */
 
 export type VoiceLimitKind = 'ai' | 'transcription'

@@ -1,6 +1,6 @@
 /**
- * Voice mode — the short, soft "I'm listening" chirp played when a command
- * window opens ("stock", a click on the microphone, Ctrl+Shift+Space).
+ * Voice mode — the short, soft "I'm listening" chirp played when voice mode
+ * is turned on (the microphone button, Ctrl+Shift+Space, the palette).
  * Synthesised with Web Audio: no audio file to ship or cache.
  *
  * Kept under 150 ms on purpose: the server recogniser's voice-activity
@@ -23,7 +23,7 @@ function context(): AudioContext | null {
 
 /** Two quick rising notes, quiet. Never throws; silent where audio is not
  *  available or the browser has not allowed it yet. */
-export function playWakeBeep(): void {
+export function playListeningBeep(): void {
   const ac = context()
   if (!ac) return
   try {
@@ -44,11 +44,11 @@ export function playWakeBeep(): void {
       osc.start(t0)
       osc.stop(t0 + 0.055)
     }
-  } catch { /* a chirp is a nicety; the panel already says "Te escucho…" */ }
+  } catch { /* a chirp is a nicety; the panel already says it is listening */ }
 }
 
 /** Release the audio context (voice mode turned off). */
-export function closeWakeBeep(): void {
+export function closeListeningBeep(): void {
   const ac = ctx
   ctx = null
   if (ac && ac.state !== 'closed') void ac.close().catch(() => { /* already closed */ })

@@ -7,13 +7,10 @@
  * chip, and the line under it says "vamos ahí" does the same by voice.
  * The speaker button mutes spoken answers (actions are never spoken).
  * A small line under the header says who is listening: the server's accurate
- * transcription, the browser's own recogniser, or both (the browser waits for
- * the wake word, the server transcribes the command).
- *
- * The wake word: idle, it says how to call it ("Di «stock» y tu orden…");
- * with a command window open, "Te escucho…". Without a browser recogniser
- * (Firefox) there is no wake word: it says to press the microphone first.
- * The power button turns voice mode off.
+ * transcription or the browser's own recogniser. Until something is said it
+ * says that every utterance is a command and how voice mode turns off (an
+ * off phrase, the microphone, or the idle seconds). The power button turns
+ * voice mode off.
  *
  * `data-voice-ui` on the root: the scanner skips it, so voice can never press
  * its own Confirmar. Bottom-centre on desktop, under the header on a phone
@@ -23,6 +20,7 @@
 import { useEffect, useState } from 'react'
 import { Mic, MicOff, Volume2, VolumeX, X, AlertTriangle, Square, Power, ArrowUpRight } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { IDLE_MS } from '@/lib/voice/session'
 import { useVoice } from './VoiceProvider'
 
 /** True while a modal dialog other than this panel is open. */
@@ -58,12 +56,9 @@ export default function VoiceOverlay() {
     : v.phase === 'confirming' ? t('voice.confirming')
     : v.phase === 'speaking' ? t('voice.speaking')
     : v.phase === 'paused' ? t('voice.paused')
-    : v.windowOpen ? t('voice.wake_listening')
-    : !v.wakeAvailable && !v.engine ? t('voice.standby')
     : t('voice.listening')
-  const live = v.phase === 'listening' && (v.windowOpen || !!v.engine)
-  const source = v.hybrid ? t('voice.engine_hybrid')
-    : v.engine === 'server' || (!v.engine && !v.wakeAvailable) ? t('voice.engine_server')
+  const live = v.phase === 'listening' && !!v.engine
+  const source = v.engine === 'server' ? t('voice.engine_server')
     : v.engine === 'browser' ? t('voice.engine_browser')
     : null
 
@@ -137,7 +132,7 @@ export default function VoiceOverlay() {
         <p className="voice-transcript"><span className="voice-label">{t('voice.you_said')}</span> «{v.heard}»</p>
       ) : !v.pending && !v.reply && !v.status ? (
         <p className="voice-hint">
-          {v.windowOpen ? t('voice.hint_window') : v.wakeAvailable ? t('voice.hint_idle') : t('voice.hint_button')}
+          {t('voice.hint_listening', { seconds: Math.round(IDLE_MS / 1000) })}
         </p>
       ) : null}
 

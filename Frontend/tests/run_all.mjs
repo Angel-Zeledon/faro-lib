@@ -46,6 +46,12 @@ const STATIC = [
     args: [path.join(REPO, 'Frontend', 'node_modules', 'typescript', 'bin', 'tsc'),
            '--noEmit'],
     cwd: path.join(REPO, 'Frontend') },
+  // Voice mode's pure modules, in plain node (seconds, no app): the listening
+  // session and the off phrases, the local resolver, follow-ups, the voice
+  // detector and chained commands.
+  ...['voice_session', 'voice_intent', 'voice_followup', 'voice_vad', 'voice_chain'].map(name => ({
+    name: `voice: ${name}.mjs`, cmd: process.execPath, args: [path.join(__dirname, `${name}.mjs`)],
+    cwd: path.join(REPO, 'Frontend') })),
 ]
 
 /** Then the browser. `all_screens` is first: if a screen cannot even render,
@@ -78,7 +84,7 @@ const BROWSER = [
       args: [path.join(__dirname, 'planning.mjs')] },
     { name: 'from zero to a purchase plan (real training, DB assertions)', cmd: process.execPath,
       args: [path.join(__dirname, 'from_zero.mjs')] },
-    // Voice mode with a faked microphone and speaker: wake word, navigation in
+    // Voice mode with a faked microphone and speaker: the listening session, navigation in
     // es/en, chained settings, confirmations against the DB, danger dialogs,
     // viewer, spoken answers, the daily AI ceiling (small training).
     { name: 'voice mode, end to end (fake microphone, DB assertions)', cmd: process.execPath,
