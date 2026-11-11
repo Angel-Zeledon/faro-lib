@@ -908,7 +908,7 @@ await step('language', async () => {
   check(restarted, 'the recogniser was restarted in en-US', `${await liveLang(admin)} recs ${recs0}→${await recCount(admin)}`)
   check(await until(async () => (await prefsOf(people.admin.id))?.language === 'en', { timeout: 10000 }),
         'DB: the account preference is language = en')
-  check((await phaseText(admin)) === 'I\'m listening…', 'the session is still open, now in English', await phaseText(admin))
+  check((await phaseText(admin)) === 'Listening…', 'the session is still open, now in English', await phaseText(admin))
   await idle(admin)
 
   for (const [utterance, route, name] of SCREENS_EN) {
