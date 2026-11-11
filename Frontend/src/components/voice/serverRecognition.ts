@@ -40,6 +40,7 @@ import {
   PRE_ROLL_MS, START_MS, VAD_TICK_MS, clipFileName, createVad, pickMimeType, rmsOf,
   type Vad, type VadEvent,
 } from '@/lib/voice/vad'
+import { readVoiceLimit, type VoiceLimit } from '@/lib/voice/voiceLimit'
 import type { Recognition, RecognitionErrorEvent, RecognitionEvent } from './speech'
 
 /** `onerror` codes beyond the browser's own ('not-allowed', 'audio-capture',
@@ -53,6 +54,10 @@ export const SERVER_ERRORS = {
   failed: 'server-failed',
   /** Any other refusal (422 voice_request_invalid, …); `message` is the code. */
   rejected: 'server-rejected',
+  /** The company used its day of voice AI (429 voice_daily_limit_reached, or
+   *  the generic ceiling refusal); the event's `limit` says which and until
+   *  when. No further clip is uploaded by this recogniser. */
+  limited: 'server-limited',
 } as const
 
 /** The browser can record the microphone and measure it. */
@@ -349,6 +354,14 @@ export class ServerRecognition extends EventTarget implements Recognition {
       if (this.stopped) return
       this.emitResult('', false, u.duringSpeech)
       if (!isApiError(e)) { this.emitError(SERVER_ERRORS.failed, ''); return }
+      // Read before the generic 429: a ceiling is not "too many at once" —
+      // retrying would only be refused again, so nothing more is uploaded.
+      const limit = readVoiceLimit(e, 'transcription', Date.now())
+      if (limit) {
+        this.unavailable = true
+        this.emitError(SERVER_ERRORS.limited, '', limit)
+        return
+      }
       if (e.status === 409 || e.code === 'voice_transcription_unavailable') {
         this.unavailable = true
         this.emitError(SERVER_ERRORS.unavailable)
@@ -384,9 +397,9 @@ export class ServerRecognition extends EventTarget implements Recognition {
     handler(ev)
   }
 
-  private emitError(error: string, message = '') {
+  private emitError(error: string, message = '', limit?: VoiceLimit) {
     const handler = this.onerror
     if (!handler) return
-    handler(Object.assign(new Event('error'), { error, message }) as unknown as RecognitionErrorEvent)
+    handler(Object.assign(new Event('error'), { error, message, ...(limit ? { limit } : {}) }) as unknown as RecognitionErrorEvent)
   }
 }

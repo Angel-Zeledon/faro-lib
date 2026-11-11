@@ -28,6 +28,26 @@
  * or a key that no longer works, switches to the browser's recogniser for the
  * rest of the session. The panel says which one is listening.
  *
+ * The wake word (owner, 2026-11-10: "besides the button, the activation word
+ * is «stock»"): while on it listens, but acts only on an utterance that
+ * starts with "stock" ("stock, ve a pedidos") or on the one said inside a
+ * COMMAND WINDOW — opened by "stock" alone, by the microphone button or by
+ * Ctrl+Shift+Space, for WINDOW_MS, with a soft chirp and "Te escucho…".
+ * Yes/no to a pending confirmation or a ConfirmDialog, and a hush while an
+ * answer is read, need no wake word; "para"/"stop" always turns it off.
+ * The rule and the window live in lib/voice/wake.ts (pure, tested).
+ *
+ * Who listens, and what costs (wake.ts `captureEngine`): with a browser
+ * recogniser it listens all the time for free and spots the wake word; the
+ * server's precise (paid) transcription is switched on only for the length of
+ * a command window. Without one (Firefox) nothing can spot the wake word for
+ * free: the microphone is opened for the server only during a command window
+ * or a pending yes/no, and released otherwise — no clip is ever uploaded
+ * outside those. A daily AI ceiling (429 voice_daily_limit_reached, or the
+ * generic ceiling refusal) is remembered in memory until it resets: no more
+ * /voice/resolve or /voice/ask calls (simple commands still work locally),
+ * and for transcription the browser's recogniser takes over for the day.
+ *
  * The rules this file keeps (lib/voice/contract.ts, docs/assistant-actions.md):
  *   · nothing that changes data runs until the user says yes (or clicks
  *     Confirmar); anything else they say discards it; it expires on its own;
@@ -55,7 +75,11 @@ import { scanUi, isDangerConfirm } from '@/lib/voice/uiMap'
 import { resolveLocally } from '@/lib/voice/localIntent'
 import { rankForLlm } from '@/lib/voice/rank'
 import { buildHints } from '@/lib/voice/hints'
+import { CommandGate, captureEngine, matchWakeWord, type QuickKind } from '@/lib/voice/wake'
+import { readVoiceLimit, stillLimited, type VoiceLimit } from '@/lib/voice/voiceLimit'
+import { CALIBRATION_MS } from '@/lib/voice/vad'
 import { runSteps, type ScanSnapshot } from './executor'
+import { closeWakeBeep, playWakeBeep } from './beep'
 import {
   SPEECH_LOCALE, createRecognition, primeVoices, speak, speechSupported, stopSpeaking, synthesisSupported,
   type Recognition,
@@ -82,8 +106,17 @@ export interface VoiceContextValue {
   /** Voice mode can run here: the browser recognises speech (Chrome / Edge /
    *  Safari), or the server transcribes and the browser can record. */
   supported: boolean
-  /** Who is listening; null while off or still deciding. */
+  /** Who is listening right now; null while off, still deciding, or with
+   *  the microphone released (no browser recogniser, no command window). */
   engine: VoiceEngine | null
+  /** The browser recogniser spots the wake word and the server transcribes
+   *  the commands. */
+  hybrid: boolean
+  /** "stock" can wake it: a browser recogniser listens for free. Without one
+   *  (Firefox) only the button or the shortcut opens a command window. */
+  wakeAvailable: boolean
+  /** A command window is open: the next utterance is the command. */
+  windowOpen: boolean
   on: boolean
   phase: VoicePhase
   /** What is being heard right now (interim result). */
@@ -104,7 +137,12 @@ export interface VoiceContextValue {
   speaking: boolean
   /** The browser can speak at all. */
   canSpeak: boolean
+  /** On/off (the Ctrl+K palette): turning it on also opens a command window. */
   toggle: () => void
+  /** The microphone button and Ctrl+Shift+Space: off → on and listen for a
+   *  command; on → listen for a command now; pressed again while a command
+   *  window is open → off. */
+  activate: () => void
   setOn: (on: boolean) => void
   confirmPending: (ok: boolean) => void
   setAnswersMuted: (muted: boolean) => void
@@ -115,9 +153,11 @@ export interface VoiceContextValue {
 
 const noop = () => {}
 const VoiceContext = createContext<VoiceContextValue>({
-  supported: false, engine: null, on: false, phase: 'off', interim: '', heard: '', status: null, reply: null,
+  supported: false, engine: null, hybrid: false, wakeAvailable: false, windowOpen: false, on: false, phase: 'off',
+  interim: '', heard: '', status: null, reply: null,
   pending: null, notice: null, answersMuted: false, speaking: false, canSpeak: false,
-  toggle: noop, setOn: noop, confirmPending: noop, setAnswersMuted: noop, stopSpeech: noop, dismissNotice: noop,
+  toggle: noop, activate: noop, setOn: noop, confirmPending: noop, setAnswersMuted: noop, stopSpeech: noop,
+  dismissNotice: noop,
 })
 
 export const useVoice = () => useContext(VoiceContext)
@@ -238,6 +278,24 @@ function transcriptionFailureText(reason: string, t: (key: string) => string): s
   }
 }
 
+// ── Daily AI ceiling, remembered for the page's life ─────────────────────────
+// Module-level on purpose: turning voice mode off and on again must not buy
+// one more refused call. Memory only; a reload asks the server again (once).
+
+let aiLimit: VoiceLimit | null = null
+let transcriptionLimit: VoiceLimit | null = null
+
+/** "Llegaste al límite diario … (50)." + what still works meanwhile. */
+function limitText(
+  l: VoiceLimit,
+  tail: 'simple' | 'browser' | 'off',
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const base = l.kind === 'transcription' ? 'voice.limit_transcription' : 'voice.limit_ai'
+  const head = l.limit != null ? t(`${base}_n`, { limit: l.limit }) : t(base)
+  return `${head} ${t(`voice.limit_tail_${tail}`)}`
+}
+
 // ── Provider ─────────────────────────────────────────────────────────────────
 
 export function VoiceProvider({ children }: { children: React.ReactNode }) {
@@ -259,6 +317,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const [answersMuted, setAnswersMutedState] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [engine, setEngine] = useState<VoiceEngine | null>(null)
+  const [hybrid, setHybrid] = useState(false)
+  const [wakeAvailable, setWakeAvailable] = useState(false)
+  const [windowOpen, setWindowOpen] = useState(false)
 
   // Mirrors for the recognition callbacks, which outlive any one render.
   const onRef = useRef(false)
@@ -266,7 +327,24 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const tRef = useRef(t)
   const mutedRef = useRef(false)
   const recRef = useRef<Recognition | null>(null)
-  const engineRef = useRef<VoiceEngine | null>(null)
+  /** Which kind the recogniser in recRef is. */
+  const recKindRef = useRef<VoiceEngine | null>(null)
+  /** recRef has started (its onstart fired). */
+  const recLiveRef = useRef(false)
+  /** Server transcription is usable this session: null while deciding,
+   *  false after a 409 / dead key (the browser's recogniser then). */
+  const serverOkRef = useRef<boolean | null>(null)
+  /** The wake-word rule and the command window (lib/voice/wake.ts). */
+  const gateRef = useRef<CommandGate | null>(null)
+  if (!gateRef.current) gateRef.current = new CommandGate()
+  const windowTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** A command window opened and the chirp waits for the microphone. */
+  const beepPending = useRef(false)
+  const beepTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Start, stop or switch the recogniser to whoever should listen now
+   *  (wake.ts captureEngine). Assigned below; a ref so the confirmation
+   *  callbacks declared earlier can call it. */
+  const syncRef = useRef<() => void>(noop)
   /** Bumped on every switch on/off: a capabilities answer for an earlier
    *  session is ignored. */
   const sessionRef = useRef(0)
@@ -296,6 +374,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const browser = speechSupported()
     setSupported(browser)
+    setWakeAvailable(browser)
     // No recogniser in this browser (Firefox): voice mode still works when the
     // server transcribes. Asked once here so the toggle does not say otherwise.
     if (!browser && serverCaptureSupported()) {
@@ -359,6 +438,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     clearTimeout(p.timer)
     setPending(null)
     p.resolve(ok)
+    // No longer waiting for a yes/no: release the microphone if nothing
+    // else needs it (no browser recogniser).
+    syncRef.current()
   }, [])
 
   const askConfirm = useCallback((description: string) => new Promise<boolean>(resolve => {
@@ -369,10 +451,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       setPending(null)
       showReply(tRef.current('voice.expired'), 'warn')
       resolve(false)
+      syncRef.current()
     }, PENDING_TTL_MS)
     pendingRef.current = { resolve, timer }
     setPending(description)
     setPhase('confirming')
+    // Without a browser recogniser the microphone opens for this yes/no.
+    syncRef.current()
   }), [settlePending, showReply])
 
   // The user moved to another screen: whatever was proposed was about the one
@@ -386,13 +471,27 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     recRef.current = null
     if (!rec) return
     rec.onresult = null; rec.onerror = null; rec.onend = null; rec.onstart = null
+    recKindRef.current = null
+    recLiveRef.current = false
+    setEngine(null)
     try { rec.abort() } catch { /* already stopped */ }
+  }, [])
+
+  const clearWindowTimers = useCallback(() => {
+    if (windowTimer.current) { clearTimeout(windowTimer.current); windowTimer.current = null }
+    if (beepTimer.current) { clearTimeout(beepTimer.current); beepTimer.current = null }
+    beepPending.current = false
   }, [])
 
   const turnOff = useCallback((why?: string) => {
     onRef.current = false
     sessionRef.current += 1
-    engineRef.current = null
+    serverOkRef.current = null
+    gateRef.current?.close()
+    clearWindowTimers()
+    setWindowOpen(false)
+    setHybrid(false)
+    closeWakeBeep()
     setEngine(null)
     setOnState(false)
     setPhase('off')
@@ -404,15 +503,39 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     hush()
     historyRef.current = []
     if (why) setNotice(why)
-  }, [settlePending, stopRecognition, hush])
+  }, [settlePending, stopRecognition, hush, clearWindowTimers])
+
+  /** Who should listen right now (wake.ts captureEngine); null = nobody. */
+  const wantedEngine = useCallback((): VoiceEngine | null => {
+    if (serverOkRef.current === null) return null
+    const now = Date.now()
+    return captureEngine({
+      browserRecogniser: speechSupported(),
+      serverTranscription: serverOkRef.current === true && !stillLimited(transcriptionLimit, now),
+      windowOpen: gateRef.current?.isOpen(now) ?? false,
+      awaitingAnswer: pendingRef.current !== null,
+    })
+  }, [])
+
+  const chirp = useCallback(() => {
+    beepPending.current = false
+    if (beepTimer.current) { clearTimeout(beepTimer.current); beepTimer.current = null }
+    if (!mutedRef.current && onRef.current) playWakeBeep()
+  }, [])
 
   // Declared before startRecognition uses it; assigned below.
   const handleFinalRef = useRef<(text: string, duringSpeech: boolean) => void>(noop)
 
   const startRecognition = useCallback(() => {
-    if (!onRef.current || hiddenRef.current || recRef.current || !engineRef.current) return
-    const rec: Recognition | null = engineRef.current === 'server' ? new ServerRecognition() : createRecognition()
+    if (!onRef.current || hiddenRef.current || recRef.current) return
+    // Nobody to listen (no browser recogniser and no command window): the
+    // microphone stays released, so nothing can be recorded or uploaded.
+    const kind = wantedEngine()
+    if (!kind) return
+    const rec: Recognition | null = kind === 'server' ? new ServerRecognition() : createRecognition()
     if (!rec) { turnOff(tRef.current('voice.unsupported')); return }
+    recKindRef.current = kind
+    recLiveRef.current = false
     if (rec instanceof ServerRecognition) {
       // What is on screen right now: product, supplier and screen names.
       rec.getHints = () => buildHints(scanUi().elements, screensRef.current)
@@ -422,6 +545,19 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     rec.continuous = true
     rec.interimResults = true
     rec.maxAlternatives = 1
+
+    rec.onstart = () => {
+      if (recRef.current !== rec) return
+      recLiveRef.current = true
+      setEngine(kind)
+      // The chirp waits for the microphone, so "speak after the beep" holds.
+      // The server's detector calibrates the room for CALIBRATION_MS first:
+      // a chirp inside that would raise its threshold.
+      if (beepPending.current) {
+        if (beepTimer.current) clearTimeout(beepTimer.current)
+        beepTimer.current = setTimeout(chirp, kind === 'server' ? CALIBRATION_MS + 50 : 0)
+      }
+    }
 
     rec.onresult = (e) => {
       // While an answer is read aloud the recogniser mostly hears the app
@@ -445,6 +581,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         }
       }
       if (!duringSpeech) {
+        // The user started speaking inside a command window: keep it open
+        // until the words arrive (a precise transcription takes a round trip).
+        if (partial.trim()) gateRef.current?.hold(Date.now())
         if (partial.trim()) setInterim(partial.trim())
         // An empty interim clears the "…" of a clip that held no words.
         else if (!sawFinal) setInterim('')
@@ -455,14 +594,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
      *  of this session; with no recogniser in this browser, turn off. */
     const toBrowser = (why?: string) => {
       if (!speechSupported()) { turnOff(why ?? tRef.current('voice.unsupported')); return }
-      engineRef.current = 'browser'
-      setEngine('browser')
+      serverOkRef.current = false
+      setHybrid(false)
       if (why) showReply(why, 'warn')
-      setTimeout(() => {
-        if (!onRef.current) return
-        if (recRef.current === rec) stopRecognition()
-        startRecognition()
-      }, 0)
+      setTimeout(() => { if (onRef.current) syncRef.current() }, 0)
     }
 
     rec.onerror = (e) => {
@@ -488,6 +623,19 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         }
         case SERVER_ERRORS.rejected:
           showReply(tt('voice.stt_failed'), 'warn'); break
+        case SERVER_ERRORS.limited: {
+          // The day's transcriptions are used up: never retried, the browser's
+          // recogniser listens until it resets (memory only).
+          const lim = e.limit ?? readVoiceLimit({ code: 'voice_daily_limit_reached' }, 'transcription', Date.now())
+          if (!lim) break
+          transcriptionLimit = lim
+          if (lim.kind === 'ai') aiLimit = lim
+          if (!speechSupported()) { turnOff(limitText(lim, 'off', tt)); break }
+          setHybrid(false)
+          showReply(limitText(lim, 'browser', tt), 'warn')
+          setTimeout(() => { if (onRef.current) syncRef.current() }, 0)
+          break
+        }
         case 'network':
           networkErrors.current += 1
           if (networkErrors.current >= 2) turnOff(tt('voice.error_network'))
@@ -500,7 +648,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     }
 
     rec.onend = () => {
-      if (recRef.current === rec) recRef.current = null
+      if (recRef.current === rec) {
+        recRef.current = null
+        recKindRef.current = null
+        recLiveRef.current = false
+        setEngine(null)
+      }
       if (!onRef.current || hiddenRef.current) return
       if (!getToken()) { turnOff(); return }
       const now = Date.now()
@@ -518,9 +671,65 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       // start() throws when a previous session has not fully ended yet; onend
       // of that session will not come for this object, so retry shortly.
       recRef.current = null
+      recKindRef.current = null
       setTimeout(() => startRecognition(), 300)
     }
-  }, [showReply, stopRecognition, turnOff])
+  }, [showReply, turnOff, wantedEngine, chirp])
+
+  /** Make the recogniser match wantedEngine(): start one, stop it, or swap
+   *  browser <-> server. Called whenever a command window or a pending yes/no
+   *  opens or closes, and when server transcription is given up. */
+  const syncRecognition = useCallback(() => {
+    if (!onRef.current || hiddenRef.current) return
+    const want = wantedEngine()
+    if (recRef.current && recKindRef.current === want) return
+    stopRecognition()
+    if (want) startRecognition()
+  }, [wantedEngine, stopRecognition, startRecognition])
+  syncRef.current = syncRecognition
+
+  /** The window closed (expired or consumed): back to the free spotter, or
+   *  the microphone released. */
+  const windowClosed = useCallback(() => {
+    clearWindowTimers()
+    setWindowOpen(false)
+    syncRecognition()
+  }, [clearWindowTimers, syncRecognition])
+
+  /** Watch the window until it closes; a hold pushes the deadline out. */
+  const armWindowTimer = useCallback(() => {
+    if (windowTimer.current) clearTimeout(windowTimer.current)
+    const left = gateRef.current?.remaining(Date.now()) ?? 0
+    if (left <= 0) { windowTimer.current = null; windowClosed(); return }
+    windowTimer.current = setTimeout(() => {
+      windowTimer.current = null
+      if (!onRef.current) return
+      if (gateRef.current?.isOpen(Date.now())) armWindowTimer()
+      else windowClosed()
+    }, left + 20)
+  }, [windowClosed])
+
+  /** Open a command window (the gate may already have opened it, when the
+   *  user said "stock" alone): "Te escucho...", the chirp, and the server's
+   *  precise transcription for the command when there is one. */
+  const openWindow = useCallback(() => {
+    if (!onRef.current) return
+    const gate = gateRef.current
+    if (!gate) return
+    if (!gate.isOpen(Date.now())) gate.open(Date.now())
+    setWindowOpen(true)
+    setInterim('')
+    armWindowTimer()
+    beepPending.current = true
+    syncRecognition()
+    // Already listening with the right recogniser: chirp now. Otherwise the
+    // new recogniser's onstart chirps; never later than this, though.
+    if (recRef.current && recLiveRef.current && recKindRef.current === wantedEngine()) chirp()
+    else {
+      if (beepTimer.current) clearTimeout(beepTimer.current)
+      beepTimer.current = setTimeout(chirp, 1500)
+    }
+  }, [armWindowTimer, syncRecognition, wantedEngine, chirp])
 
   const setOn = useCallback((next: boolean) => {
     // Switched off by hand: nothing to explain, the button says it.
@@ -531,8 +740,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     if (onRef.current) return
     onRef.current = true
     const session = ++sessionRef.current
-    engineRef.current = null
+    serverOkRef.current = null
     setEngine(null)
+    setWakeAvailable(browser)
     abortRef.current = false
     restarts.current = []
     networkErrors.current = 0
@@ -552,15 +762,33 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       }
       if (!onRef.current || sessionRef.current !== session) return
       setSupported(server || browser)
-      const chosen: VoiceEngine | null = server ? 'server' : browser ? 'browser' : null
-      if (!chosen) { turnOff(tRef.current('voice.unsupported')); return }
-      engineRef.current = chosen
-      setEngine(chosen)
-      startRecognition()
+      if (!server && !browser) { turnOff(tRef.current('voice.unsupported')); return }
+      serverOkRef.current = server
+      setHybrid(server && browser)
+      // A window opened while this was being decided (the button) is still
+      // open: the recogniser chosen now is the one for it.
+      syncRecognition()
     })()
-  }, [startRecognition, turnOff])
+  }, [syncRecognition, turnOff])
 
-  const toggle = useCallback(() => setOn(!onRef.current), [setOn])
+  /** The microphone button and Ctrl+Shift+Space. */
+  const activate = useCallback(() => {
+    if (!onRef.current) {
+      setOn(true)
+      // Turned on by hand: the first command needs no wake word.
+      if (onRef.current) openWindow()
+      return
+    }
+    // Pressed again while it is already waiting for a command: off.
+    if (gateRef.current?.isOpen(Date.now())) { turnOff(); return }
+    openWindow()
+  }, [setOn, openWindow, turnOff])
+
+  /** On/off for the Ctrl+K palette; on also opens a command window. */
+  const toggle = useCallback(() => {
+    if (onRef.current) turnOff()
+    else activate()
+  }, [turnOff, activate])
 
   // A new language: restart recognition in it (onend picks up langRef).
   useEffect(() => {
@@ -586,13 +814,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         if (hiddenTimer.current) { clearTimeout(hiddenTimer.current); hiddenTimer.current = null }
         if (onRef.current) {
           setPhase(pendingRef.current ? 'confirming' : busyRef.current ? 'acting' : 'listening')
-          startRecognition()
+          syncRecognition()
         }
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [startRecognition, stopRecognition, turnOff])
+  }, [syncRecognition, stopRecognition, turnOff])
 
   // Signed out in another tab (the shared token is removed): stop listening.
   // Signing out in this tab unmounts the shell, and the cleanup below stops it.
@@ -623,21 +851,25 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Space' && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey) {
         e.preventDefault()
-        toggle()
+        activate()
       } else if (e.key === 'Escape') {
         if (pendingRef.current) settlePending(false)
         if (speakingRef.current) hush()
+        // A command window opened by mistake: stop waiting for the command.
+        if (gateRef.current?.isOpen(Date.now())) { gateRef.current.close(); windowClosed() }
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggle, settlePending, hush])
+  }, [activate, settlePending, hush, windowClosed])
 
   // ── One question ───────────────────────────────────────────────────────────
 
   const ask = useCallback(async (question: string) => {
     const tt = tRef.current
     const gen = speechGen.current
+    // The day's AI is used up: say so without spending a refused call.
+    if (stillLimited(aiLimit, Date.now())) { showReply(limitText(aiLimit, 'simple', tt), 'warn'); return }
     setPhase('thinking')
     setStatus(tt('voice.thinking'))
     const history = historyRef.current.flatMap(h => [
@@ -663,9 +895,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         } else throw e
       }
     } catch (e) {
+      const lim = isApiError(e) ? readVoiceLimit(e, 'ai', Date.now()) : null
+      if (lim) aiLimit = lim
       if (abortRef.current || !onRef.current) return
       setStatus(null)
-      if (isApiError(e) && (e.status === 429 || e.code === 'rate_limited')) showReply(tt('voice.rate_limited'), 'warn')
+      if (lim) showReply(limitText(lim, 'simple', tt), 'warn')
+      else if (isApiError(e) && (e.status === 429 || e.code === 'rate_limited')) showReply(tt('voice.rate_limited'), 'warn')
       else showReply(tt('voice.ask_failed'), 'error')
       return
     }
@@ -751,6 +986,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       }
       const key = cacheKey(req)
       let answer = llmCache.get(key)
+      // Simple commands were tried locally above; past the day's ceiling the
+      // rest is explained, not sent to be refused again.
+      if (!answer && stillLimited(aiLimit, Date.now())) {
+        showReply(limitText(aiLimit, 'simple', tt), 'warn')
+        return
+      }
       if (!answer) {
         setPhase('thinking')
         setStatus(tt('voice.thinking'))
@@ -765,8 +1006,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           if (llmCache.size >= LLM_CACHE_MAX) llmCache.delete(llmCache.keys().next().value as string)
           llmCache.set(key, answer)
         } catch (e) {
+          const lim = isApiError(e) ? readVoiceLimit(e, 'ai', Date.now()) : null
+          if (lim) aiLimit = lim
           if (abortRef.current || !onRef.current) return
-          if (isApiError(e) && e.code === 'voice_llm_unavailable') showReply(tt('voice.llm_unavailable'), 'warn')
+          if (lim) showReply(limitText(lim, 'simple', tt), 'warn')
+          else if (isApiError(e) && e.code === 'voice_llm_unavailable') showReply(tt('voice.llm_unavailable'), 'warn')
           else if (isApiError(e) && (e.status === 429 || e.code === 'rate_limited')) showReply(tt('voice.rate_limited'), 'warn')
           else showReply(tt('voice.resolve_failed'), 'error')
           setStatus(null)
@@ -830,7 +1074,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     const text = raw.trim()
     if (!text || !onRef.current) return
     if (duringSpeech) {
-      const heardWhileSpeaking = resolveLocally(text, langRef.current, [], [])
+      // Only a hush or a stop, with or without the wake word ("stock,
+      // cállate"). Never a wake: the app's own answer may say "stock".
+      const body = matchWakeWord(text).rest || text
+      const heardWhileSpeaking = resolveLocally(body, langRef.current, [], [])
       if (heardWhileSpeaking?.hush) hush()
       else if (heardWhileSpeaking?.stop) turnOff(tRef.current('voice.turned_off'))
       return
@@ -839,11 +1086,34 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     const now = Date.now()
     if (n === lastFinal.current.text && now - lastFinal.current.at < DUPLICATE_WINDOW_MS) return
     lastFinal.current = { text: n, at: now }
-    setHeard(text)
+
+    // The wake word and the command window (lib/voice/wake.ts): what is not
+    // addressed to the app is dropped here, before any scan, model or clip.
+    const gate = gateRef.current
+    if (!gate) return
+    const wasOpen = gate.isOpen(now)
+    const classify = (s: string): QuickKind => {
+      const r = resolveLocally(s, langRef.current, [], [])
+      return r?.stop ? 'stop' : r?.hush ? 'hush' : r?.answer ?? null
+    }
+    const decision = gate.decide(text, {
+      now,
+      pendingConfirm: pendingRef.current !== null,
+      dialogOpen: !!document.querySelector('[data-confirm-dialog="accept"]'),
+      speaking: speakingRef.current,
+    }, classify)
+    if (decision.kind === 'ignore') return
+    if (decision.kind === 'stop') { turnOff(tRef.current('voice.turned_off')); return }
+    if (decision.kind === 'open') { setHeard(text); openWindow(); return }
+    // A command consumed the window: back to the free spotter (or release
+    // the microphone) once this utterance is handled.
+    if (wasOpen && !gate.isOpen(now)) windowClosed()
+    const command = decision.text
+    setHeard(command)
 
     // Only yes/no/stop are read here; scanning for a real command waits until
     // it is that command's turn (the screen may change before then).
-    const quick = resolveLocally(text, langRef.current, [], screensRef.current)
+    const quick = resolveLocally(command, langRef.current, [], screensRef.current)
     if (quick?.stop) { turnOff(tRef.current('voice.turned_off')); return }
     // "Cállate": stop talking, nothing else — a pending "Voy a: …" stays.
     if (quick?.hush) { hush(); return }
@@ -852,16 +1122,16 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       if (quick?.answer === 'yes') { settlePending(true); return }
       // Anything other than yes discards the proposal (assistant-actions.md).
       settlePending(false)
-      if (quick?.answer !== 'no') queuedRef.current = text
+      if (quick?.answer !== 'no') queuedRef.current = command
       return
     }
     if (busyRef.current) {
       if (quick?.answer === 'no') { abortRef.current = true; return }
-      queuedRef.current = text
+      queuedRef.current = command
       setStatus(tRef.current('voice.busy'))
       return
     }
-    void runCommand(text)
+    void runCommand(command)
   }
 
   const setAnswersMuted = useCallback((muted: boolean) => {
@@ -874,10 +1144,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const dismissNotice = useCallback(() => setNotice(null), [])
 
   const value = useMemo<VoiceContextValue>(() => ({
-    supported, engine, on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
-    toggle, setOn, confirmPending: settlePending, setAnswersMuted, stopSpeech: hush, dismissNotice,
-  }), [supported, engine, on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
-    toggle, setOn, settlePending, setAnswersMuted, hush, dismissNotice])
+    supported, engine, hybrid, wakeAvailable, windowOpen,
+    on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
+    toggle, activate, setOn, confirmPending: settlePending, setAnswersMuted, stopSpeech: hush, dismissNotice,
+  }), [supported, engine, hybrid, wakeAvailable, windowOpen,
+    on, phase, interim, heard, status, reply, pending, notice, answersMuted, speaking, canSpeak,
+    toggle, activate, setOn, settlePending, setAnswersMuted, hush, dismissNotice])
 
   return (
     <VoiceContext.Provider value={value}>
