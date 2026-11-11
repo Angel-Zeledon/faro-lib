@@ -7,7 +7,9 @@ Nothing the model says is trusted. A step survives only when:
 * the op fits the element: `fill` only into input/search/textarea, `select`
   only on a select (and, when the screen listed its options, only one of them
   — answered with the screen's own spelling), never `click` a heading;
-* a `navigate` path is exactly one of the request's screens;
+* a `navigate` path is exactly one of the request's screens, or exactly the
+  conversation's link (`context.link.path`) when that link's screen is one of
+  them (`navigable_paths`);
 * a `fill` text is a non-empty string of at most `MAX_FILL_CHARS`;
 * a `setting` names a known key with one of its values (theme: dark / light /
   toggle; language: es / en / pt / next) — nothing else crosses;
@@ -155,6 +157,23 @@ def _step(raw: Any, elements: dict, screens: set[str]) -> dict | None:
     return {"op": "select", "ref": ref, "option": option}
 
 
+def _base_path(path: str) -> str:
+    return path.split("?", 1)[0].split("#", 1)[0]
+
+
+def navigable_paths(req: VoiceResolveRequest) -> set[str]:
+    """Every path a `navigate` step may take: the request's screens, plus the
+    conversation's link (`context.link.path`, "vamos ahí") exactly as sent —
+    and only when that link's own screen is one of the request's screens. A
+    path that merely looks like the link, or a link to a screen the request did
+    not offer, is not in the set."""
+    paths = {s.p for s in req.screens}
+    link = req.context.link if req.context else None
+    if link is not None and _base_path(link.path) in paths:
+        paths.add(link.path)
+    return paths
+
+
 def _plan(steps: list, reply: str | None, understood: bool) -> dict:
     return {"steps": steps, "reply": reply, "understood": understood, "intent": "action"}
 
@@ -183,7 +202,7 @@ def validate_plan(answer: dict | None, req: VoiceResolveRequest) -> dict:
                  "command itself)", MAX_REST_CHARS)
 
     elements = {e.r: e for e in req.elements}
-    screens = {s.p for s in req.screens}
+    screens = navigable_paths(req)
     steps: list[dict] = []
     complete = True
     for raw in raw_steps[:MAX_STEPS]:

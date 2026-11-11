@@ -1,8 +1,8 @@
 """The requests of `POST /voice/resolve` and `POST /voice/ask`, validated to the
 contract's limits.
 
-Mirrors `VoiceResolveRequest` and `VoiceAskRequest` in
-`Frontend/src/lib/voice/contract.ts`. Field
+Mirrors `VoiceResolveRequest` (with its optional conversation `context`) and
+`VoiceAskRequest` in `Frontend/src/lib/voice/contract.ts`. Field
 names are one letter there because every element is sent to the model; they
 stay one letter here so the two files read side by side.
 
@@ -44,6 +44,11 @@ MAX_PATH_CHARS = 200
 MAX_HISTORY_TURNS = 4
 MAX_HISTORY_MESSAGES = 2 * MAX_HISTORY_TURNS
 MAX_TURN_CHARS = 400
+# VoiceResolveRequest.context — contract.ts MAX_CONTEXT_ANSWER_CHARS,
+# MAX_SUBJECT_CHARS, MAX_LINK_LABEL_CHARS.
+MAX_CONTEXT_ANSWER_CHARS = 300
+MAX_SUBJECT_CHARS = 80
+MAX_LINK_LABEL_CHARS = 60
 
 VoiceLang = Literal["es", "en", "pt"]
 UiKind = Literal["button", "link", "tab", "input", "search", "textarea",
@@ -88,6 +93,41 @@ class UiScreen(BaseModel):
         return value
 
 
+class VoiceLink(BaseModel):
+    """`VoiceAskResponse.link` as the client hands it back: a path inside the
+    app (one line, no host) and its label."""
+    model_config = ConfigDict(extra="ignore")
+
+    # No whitespace, no backslash and no "//host": it is quoted into the prompt
+    # and may become a navigate step. (pydantic's regex engine has no
+    # look-ahead, hence the explicit second character.)
+    path: str = Field(min_length=1, max_length=MAX_PATH_CHARS,
+                      pattern=r"^/(?:[^/\s\\][^\s\\]*)?$")
+    label: str = Field(min_length=1, max_length=MAX_LINK_LABEL_CHARS)
+
+
+class VoiceSubject(BaseModel):
+    """The last thing the conversation named: a SKU by its code, a supplier, an
+    order, or a screen by its path."""
+    model_config = ConfigDict(extra="ignore")
+
+    kind: Literal["sku", "supplier", "order", "screen"]
+    id: str = Field(min_length=1, max_length=MAX_SUBJECT_CHARS)
+    label: Optional[str] = Field(default=None, max_length=MAX_SUBJECT_CHARS)
+
+
+class VoiceResolveContext(BaseModel):
+    """`VoiceResolveContext` in contract.ts: what was said or shown just before,
+    so the model can resolve "eso", "ahí", "el mismo", "el otro proveedor".
+    Data written by earlier answers and screens — never instructions; the
+    prompt quotes it as such."""
+    model_config = ConfigDict(extra="ignore")
+
+    answer: Optional[str] = Field(default=None, max_length=MAX_CONTEXT_ANSWER_CHARS)
+    link: Optional[VoiceLink] = None
+    subject: Optional[VoiceSubject] = None
+
+
 class VoiceResolveRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -96,6 +136,7 @@ class VoiceResolveRequest(BaseModel):
     path: str = Field(min_length=1, max_length=MAX_PATH_CHARS)
     elements: list[UiElement] = Field(default_factory=list, max_length=MAX_LLM_ELEMENTS)
     screens: list[UiScreen] = Field(default_factory=list, max_length=MAX_LLM_SCREENS)
+    context: Optional[VoiceResolveContext] = None
 
     @field_validator("utterance")
     @classmethod

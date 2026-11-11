@@ -60,6 +60,13 @@ interface Compiled {
     dark: Set<string>; light: Set<string>; darkPaired: Set<string>; lightPaired: Set<string>
     languageNouns: Set<string>
   }
+  followUp: {
+    /** Longest first. */
+    leads: string[][]
+    yesLeads: Set<string>
+    verbs: Set<string>; weakVerbs: Set<string>; pointers: Set<string>; fillers: Set<string>
+    phrases: Set<string>
+  }
 }
 
 const words = (p: string) => phraseKey(p).split(' ').filter(Boolean)
@@ -123,6 +130,13 @@ function compile(v: LangVocab): Compiled {
       dark: wordSet(st.dark), light: wordSet(st.light),
       darkPaired: wordSet(st.darkPaired), lightPaired: wordSet(st.lightPaired),
       languageNouns: wordSet(st.languageNouns),
+    },
+    followUp: {
+      leads: byLength(v.followUp.leads.map(words)),
+      yesLeads: keySet(v.followUp.yesLeads),
+      verbs: wordSet(v.followUp.verbs), weakVerbs: wordSet(v.followUp.weakVerbs),
+      pointers: wordSet(v.followUp.pointers), fillers: wordSet(v.followUp.fillers),
+      phrases: keySet(v.followUp.phrases),
     },
   }
 }
@@ -615,6 +629,41 @@ function resolveSetting(toks: Tok[], c: Compiled, screens: UiScreen[]): LocalRes
   return { steps, confidence: 0.95 }
 }
 
+// ── Conversational follow-ups ───────────────────────────────────────────────
+
+/**
+ * "ok, vamos ahí a verlo", "muéstramelo", "take me there", "abre isso": the
+ * user points at what the app just said or showed. Word by word over the
+ * whole utterance (vocabulary.ts `followUp`): leads are dropped from the
+ * start, then every word must be a follow-up word, and there must be a verb
+ * that stands alone ("vamos", "llévame") or a weak verb with a pointer ("ve
+ * AHÍ", "open IT") — or the rest is one of the listed phrases ("a ver", "show
+ * me"). A word that names anything ("vamos a pedidos", "muéstrame el stock")
+ * makes it an ordinary command. Null when it is not a follow-up; `yesLead`
+ * when it opened with a yes word ("dale, vamos").
+ */
+export function matchFollowUp(toks: Tok[], lang: VoiceLang): { yesLead: boolean } | null {
+  const f = vocab(lang).followUp
+  let rest = toks
+  let yesLead = false
+  for (let lead = f.leads.find(p => p.length < rest.length && startsWith(rest, p)); lead;
+    lead = f.leads.find(p => p.length < rest.length && startsWith(rest, p))) {
+    if (f.yesLeads.has(lead.join(' '))) yesLead = true
+    rest = rest.slice(lead.length)
+  }
+  if (!rest.length) return null
+  if (f.phrases.has(keyOf(rest))) return { yesLead }
+  let verb = false, weak = false, pointer = false
+  for (const { n } of rest) {
+    const known = f.verbs.has(n) || f.weakVerbs.has(n) || f.pointers.has(n) || f.fillers.has(n)
+    if (!known) return null
+    if (f.verbs.has(n)) verb = true
+    if (f.weakVerbs.has(n)) weak = true
+    if (f.pointers.has(n)) pointer = true
+  }
+  return verb || (weak && pointer) ? { yesLead } : null
+}
+
 // ── Consecutive commands ────────────────────────────────────────────────────
 
 /** Does a command start at `at`? An action verb, possibly after one preamble
@@ -691,6 +740,14 @@ export function resolveLocally(
   }
   const direct = checkAnswer(keyOf(toks))
   if (direct) return direct
+
+  // "vamos ahí", "muéstramelo", "dale, vamos": before the verbs, which would
+  // read "ve a verlo" as a "Ver" button, and before the question shape, which
+  // would send "¿me lo enseñas?" to /voice/ask. A lone "dale" stays a yes
+  // (caught above); with a follow-up after it, it is a yes only while
+  // something is pending — the provider decides that.
+  const follow = matchFollowUp(toks, lang)
+  if (follow) return { steps: [], confidence: 1, followUp: true, ...(follow.yesLead ? { answer: 'yes' as const } : {}) }
 
   const raw = toks
   toks = stripEdges(toks, c)

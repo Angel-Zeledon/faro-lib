@@ -1555,6 +1555,16 @@ input[type="password"]::-ms-clear { display: none; }
   background: var(--surface-2); max-height: 40vh; overflow-y: auto;
 }
 .voice-source { font-size: 11px; line-height: 1.4; color: var(--dim); }
+/* Where the answer lives: "Ver en Pronósticos", and how to get there by voice. */
+.voice-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 2px; }
+.voice-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 28px; box-sizing: border-box;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; text-decoration: none;
+  color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: var(--surface); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.voice-chip:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.voice-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .voice-pending {
   display: flex; flex-direction: column; gap: 6px;
   padding: 10px; border-radius: 10px;

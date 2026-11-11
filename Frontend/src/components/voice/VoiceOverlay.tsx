@@ -3,7 +3,9 @@
  * Voice mode's floating panel: listening indicator, live transcript, what it
  * understood / is doing, the pending "Voy a: …" with Confirmar / Cancelar,
  * and the last reply — or the last ANSWER to a question, with where it came
- * from. The speaker button mutes spoken answers (actions are never spoken).
+ * from. An answer that points somewhere in the app carries a "Ver en {label}"
+ * chip, and the line under it says "vamos ahí" does the same by voice.
+ * The speaker button mutes spoken answers (actions are never spoken).
  * A small line under the header says who is listening: the server's accurate
  * transcription, the browser's own recogniser, or both (the browser waits for
  * the wake word, the server transcribes the command).
@@ -19,7 +21,7 @@
  * a modal dialog is open, so it never sits over a ConfirmDialog's buttons.
  */
 import { useEffect, useState } from 'react'
-import { Mic, MicOff, Volume2, VolumeX, X, AlertTriangle, Square, Power } from 'lucide-react'
+import { Mic, MicOff, Volume2, VolumeX, X, AlertTriangle, Square, Power, ArrowUpRight } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useVoice } from './VoiceProvider'
 
@@ -162,6 +164,25 @@ export default function VoiceOverlay() {
               : v.reply.grounded ? t('voice.source_verified')
               : t('voice.source_unverified')}
           </p>
+          {v.reply.link && (
+            <div className="voice-link-row">
+              <a
+                className="voice-chip"
+                href={v.reply.link.path}
+                onClick={e => {
+                  // A plain click goes through voice (opens it and brings the
+                  // subject's row into view); a modified one is the browser's.
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+                  e.preventDefault()
+                  v.openLink()
+                }}
+              >
+                <ArrowUpRight size={13} aria-hidden="true" />
+                {t('voice.link_chip', { label: v.reply.link.label })}
+              </a>
+              <span className="voice-hint">{t('voice.link_hint')}</span>
+            </div>
+          )}
         </div>
       ) : v.reply ? (
         <p className={`voice-text voice-reply-${v.reply.tone}`} role={v.reply.tone === 'info' ? undefined : 'alert'}>
