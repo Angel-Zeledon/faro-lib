@@ -164,7 +164,7 @@ class TestNoDriftFromTheFrontend:
     def test_the_rendered_map_is_compact(self, lang):
         text = app_map.render_for_resolver(lang)
         # ~4 characters a token for this mix of English and labels: <= ~2.5k tokens.
-        assert len(text) <= 10_000, len(text)
+        assert len(text) <= 11_000, len(text)
         for s in app_map.SCREENS:
             assert f"\n{s.path} «{s.name.get(lang)}»" in text
 

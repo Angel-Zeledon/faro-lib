@@ -200,6 +200,58 @@ def navigable_paths(req: VoiceResolveRequest) -> set[str]:
     return paths
 
 
+# ── Deterministic repairs (prod eval vs gpt-4.1-mini, 2026-11-11) ───────────
+# Two misses the model made often enough to stop leaving them to it:
+#   * it navigated to the right screen and left no `rest`, so the form the
+#     user asked for never opened ("¿cómo conecto mi base de datos?");
+#   * it answered a data question with no steps and understood=false
+#     ("¿qué tengo que pedir hoy?" said "you are already on that screen").
+
+_QUESTION_OPENERS = (
+    "que ", "qué ", "cuanto", "cuánto", "cuanta", "cuánta", "cual", "cuál", "por que", "por qué",
+    "porque", "quien", "quién", "donde", "dónde", "cuando", "cuándo", "dime", "explica",
+    "what", "how much", "how many", "which", "why", "who", "when", "tell me", "explain",
+    "quanto", "quanta", "qual", "quais", "por que", "quem", "onde", "me diz", "me diga", "explique",
+)
+
+
+def looks_like_question(utterance: str) -> bool:
+    """A spoken QUESTION by its shape: «¿…?», or an interrogative / "tell me"
+    opener. Used only when the model returned no runnable plan."""
+    text = " ".join(str(utterance or "").split()).casefold()
+    if not text:
+        return False
+    if text.startswith("¿") or text.endswith("?"):
+        return True
+    text = text.lstrip("¡¿ ")
+    return any(text.startswith(o) for o in _QUESTION_OPENERS)
+
+
+_PRESS = {"es": ("pulsa «{0}»", " y luego pulsa «{0}»"),
+          "en": ("press «{0}»", " and then press «{0}»"),
+          "pt": ("toque em «{0}»", " e depois toque em «{0}»")}
+
+
+def task_rest(utterance: str, path: str, lang: str) -> str | None:
+    """The `rest` the app map gives for `utterance` on screen `path`: press the
+    button that starts the best-matching task there, and then the one choice
+    inside it the user named («Base de datos» for "conectar mi base de datos").
+    The last control a task lists is its submit, never chosen here."""
+    from backend.assistant import app_map
+    lang = lang if lang in _PRESS else "es"
+    task = app_map.best_task(utterance, path)
+    if task is None:
+        return None
+    first, then = _PRESS[lang]
+    text = first.format(task.button.get(lang))
+    words = app_map.words(utterance)
+    for choice in task.then[:-1]:
+        if app_map.overlaps(words, choice.get(lang)):
+            text += then.format(choice.get(lang))
+            break
+    return text if len(text) <= MAX_REST_CHARS else None
+
+
 def _plan(steps: list, reply: str | None, understood: bool) -> dict:
     return {"steps": steps, "reply": reply, "understood": understood, "intent": "action"}
 
@@ -220,7 +272,7 @@ def validate_plan(answer: dict | None, req: VoiceResolveRequest) -> dict:
     reply = _reply(answer.get("reply"))
     raw_steps = answer.get("steps")
     if answer.get("understood") is False or not isinstance(raw_steps, list):
-        return _plan([], reply, False)
+        return _no_plan(reply, req)
 
     rest = _rest(answer.get("rest"), req.utterance)
     if answer.get("rest") is not None and rest is None:
@@ -249,9 +301,23 @@ def validate_plan(answer: dict | None, req: VoiceResolveRequest) -> dict:
         log.info("[voice] model proposed %d steps; kept the first %d", len(raw_steps), MAX_STEPS)
 
     if not steps:
-        return _plan([], reply, False)
+        return _no_plan(reply, req)
     plan = _plan(steps, reply, True)
     # A plan with a hole is not the plan asked for: nothing runs after it.
     if rest and complete:
         plan["rest"] = rest
+    elif complete and steps[-1]["op"] == "navigate":
+        filled = task_rest(req.utterance, _base_path(steps[-1]["path"]), req.lang)
+        if filled:
+            log.info("[voice] the model left no rest after a navigate; the app map gave one")
+            plan["rest"] = filled
     return plan
+
+
+def _no_plan(reply: str | None, req: VoiceResolveRequest) -> dict:
+    """Nothing runnable. A data question goes to /voice/ask instead of a
+    "didn't understand"."""
+    if looks_like_question(req.utterance):
+        log.info("[voice] no plan for a spoken question; answered as a question")
+        return {"steps": [], "reply": None, "understood": True, "intent": "question"}
+    return _plan([], reply, False)

@@ -254,7 +254,10 @@ class TestQuestionIntent:
         assert _resolve(client, auth_headers).status_code == 200
         system = calls[0]["system"]
         assert '"intent":"question"' in system
-        assert "INFORMATION" in system
+        # A question about the user's DATA is answered out loud; "how do I <task>"
+        # is an action (owner, 2026-11-11).
+        assert "A question about the user's DATA" in system
+        assert '"How do I...", "where do I..."' in system and "is an ACTION too" in system
 
 
 # ── The model is unavailable: say so, never fake a plan ───────────────────────

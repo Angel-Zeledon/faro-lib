@@ -534,6 +534,11 @@ def render_for_resolver(lang: str) -> str:
         tasks = [t for t in s.tasks if not t.minor]
         if tasks:
             head += " Tasks: " + "; ".join(_task_line(t, s.path, lang) for t in tasks) + "."
+        # Minor tasks as labels only: without them the model answered "agregar
+        # una bodega" with "that feature does not exist" (prod eval 2026-11-11).
+        minor = [t for t in s.tasks if t.minor]
+        if minor:
+            head += " Also: " + ", ".join(f"«{t.button.get(lang)}»" for t in minor) + "."
         words = list(s.says.get(lang, ()))
         for t in tasks:
             words.extend(t.says.get(lang, ()))
@@ -633,6 +638,52 @@ def _score(query: list[str], doc: _Doc, idf: dict[str, float]) -> float:
         if len(phrase) >= 2 and all(any(_same(w, q) for q in query) for w in phrase):
             total += 1.5 * len(phrase)
     return total
+
+
+def words(text: str) -> list[str]:
+    """The content words of `text`, as the map matches them."""
+    return list(dict.fromkeys(_tokens(text)))
+
+
+def overlaps(query: list[str], label: str) -> bool:
+    """True when a word of `label` is one of `query`'s, give or take its ending."""
+    return any(_same(q, w) for w in _tokens(label) for q in query)
+
+
+def best_task(topic: str, path: str) -> Task | None:
+    """The task on screen `path` that `topic` asks for, or None when no task
+    there matches it. Used by the voice resolver to finish a plan the model
+    left half done (`voice/plan.task_rest`)."""
+    global _DOCS
+    if _DOCS is None:
+        _DOCS = _docs()
+    query = words(topic)
+    if not query:
+        return None
+    docs = [d for d in _DOCS if d.task is not None and d.screen.path == path]
+    if not docs:
+        return None
+    n = len(_DOCS)
+    idf = {q: 1.0 + math.log(n / (1 + sum(1 for d in _DOCS if any(_same(q, w) for w in d.strong + d.weak))))
+           for q in query}
+    scored = sorted(((_score(query, d, idf), i, d) for i, d in enumerate(docs)),
+                    key=lambda x: (-x[0], x[1]))
+    # Only a task the request names by its OWN words (its button, what users
+    # say for it) — not by the screen's name: "abre inventario" is a
+    # navigation, and must never grow a click on Inventario's first button.
+    screen = docs[0].screen
+    screen_words = set(_tokens(" ".join([screen.name.get(lg) for lg in LANGS]
+                                        + [p for lg in LANGS for p in screen.says.get(lg, ())])))
+    asked = [q for q in query if not any(_same(q, w) for w in screen_words)]
+    for score, _i, d in scored:
+        if score <= 0:
+            break
+        t = d.task
+        own = _tokens(" ".join([t.button.get(lg) for lg in LANGS]
+                               + [p for lg in LANGS for p in t.says.get(lg, ())]))
+        if any(_same(q, w) for q in asked for w in own):
+            return t
+    return None
 
 
 def guide(topic: str, lang: str | None = None, role: str = "viewer", limit: int = 3) -> list[dict]:

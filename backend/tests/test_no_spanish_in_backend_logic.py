@@ -115,6 +115,9 @@ _ALLOWED = {
     # The voice resolver prompt quotes the deictic words a user SAYS ("ahí",
     # "eso", "lá") so the model can resolve follow-ups: user vocabulary, not copy.
     "voice/prompt.py",
+    # Spoken interrogatives it recognises and the press verbs ("pulsa", "toque
+    # em") the client's step splitter reads back: vocabulary, not copy.
+    "voice/plan.py",
     # The app map: the labels each screen SHOWS in es / en / pt (what the model
     # matches against the names of the elements on screen, checked against
     # translations.ts by test_voice_appmap.py) and the words users SAY for each

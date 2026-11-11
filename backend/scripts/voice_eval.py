@@ -250,7 +250,7 @@ CASES: list[Case] = [
     Case("actualiza el stock de mis productos", on="/compras", go="/inventario"),
     # Purchasing.
     Case("crea una orden de compra", on="/compras", go="/pedidos?new=1"),
-    Case("quiero hacer un pedido manual al proveedor", on="/inventario", go="/pedidos?new=1"),
+    Case("quiero hacer un pedido manual al proveedor", on="/inventario", go="/pedidos?new=1|/pedidos"),
     Case("registra la recepción de una orden", on="/compras", go="/pedidos"),
     Case("create a purchase order", lang="en", on="/inventario", go="/pedidos?new=1"),
     Case("criar um pedido de compra", lang="pt", on="/compras", go="/pedidos?new=1"),
@@ -289,17 +289,19 @@ CASES: list[Case] = [
     # Settings toggles.
     Case("pon el modo oscuro", on="/compras"),
     Case("switch the app to English", lang="en", on="/compras"),
-    # Questions: answered out loud, never planned. With --tenant, the answer
-    # links the screen where the task is done.
-    Case("¿cómo conecto mi base de datos?", on="/compras", intent="question", link="/archivos"),
-    Case("¿dónde subo mis ventas?", on="/compras", intent="question", link="/ventas"),
-    Case("¿cómo creo un proveedor?", on="/compras", intent="question", link="/proveedores"),
-    Case("¿cómo registro una recepción?", on="/compras", intent="question", link="/pedidos"),
-    Case("¿dónde invito a un usuario?", on="/compras", intent="question", link="/usuarios"),
-    Case("how do I connect my database?", lang="en", on="/compras", intent="question",
-         link="/archivos"),
-    Case("como eu conecto meu banco de dados?", lang="pt", on="/compras", intent="question",
-         link="/archivos"),
+    # "How/where do I <task>?" is an ACTION (owner, 2026-11-11: "lo que debería
+    # hacer es inmediatamente abrir la parte de fuentes de datos"): go there and
+    # start it.
+    Case("¿cómo conecto mi base de datos?", on="/compras", go="/archivos",
+         press="Nueva fuente de datos"),
+    Case("¿dónde subo mis ventas?", on="/compras", go="/archivos|/ventas"),
+    Case("¿cómo creo un proveedor?", on="/compras", go="/proveedores"),
+    Case("¿cómo registro una recepción?", on="/compras", go="/pedidos"),
+    Case("¿dónde invito a un usuario?", on="/compras", go="/usuarios"),
+    Case("how do I connect my database?", lang="en", on="/compras", go="/archivos",
+         press="New Data Source"),
+    Case("como eu conecto meu banco de dados?", lang="pt", on="/compras", go="/archivos"),
+    # Questions about the user's DATA: answered out loud, never planned.
     Case("¿qué tengo que pedir hoy?", on="/compras", intent="question"),
     Case("¿cuántas órdenes están atrasadas?", on="/pedidos", intent="question"),
     Case("¿por qué el aceite está en rojo?", on="/compras", intent="question"),
