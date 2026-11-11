@@ -78,6 +78,11 @@ const BROWSER = [
       args: [path.join(__dirname, 'planning.mjs')] },
     { name: 'from zero to a purchase plan (real training, DB assertions)', cmd: process.execPath,
       args: [path.join(__dirname, 'from_zero.mjs')] },
+    // Voice mode with a faked microphone and speaker: wake word, navigation in
+    // es/en, chained settings, confirmations against the DB, danger dialogs,
+    // viewer, spoken answers, the daily AI ceiling (small training).
+    { name: 'voice mode, end to end (fake microphone, DB assertions)', cmd: process.execPath,
+      args: [path.join(__dirname, 'voice.mjs')] },
   ]),
 ]
 
