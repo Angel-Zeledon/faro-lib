@@ -32,6 +32,16 @@
  * Resume: VOICE_RESUME=1 reuses the company in $TMP/voice_last.json (no upload,
  *         no training). VOICE_KEEP=1 keeps the company at the end.
  *         VOICE_ONLY=wake,nav-es,... runs only those sections (setup always).
+ * Audit:  VOICE_MUTATE=<fault> injects a product fault into the suite's OWN
+ *         browser (never the shared server) and the run must go red where
+ *         named — the proof that those checks can fail:
+ *           danger-unmarked     the ConfirmDialog's accept loses data-danger
+ *                               (a delete dialog that forgot `danger`)
+ *                               → red in "danger"
+ *           answer-mislabelled  /voice/ask answers claim source "model"
+ *                               → red in "questions"
+ *           deaf-to-language    the recogniser keeps es-CR whatever the app sets
+ *                               → red in "language"
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -55,6 +65,10 @@ const RESUME = process.env.VOICE_RESUME === '1'
 const KEEP = process.env.VOICE_KEEP === '1'
 const ONLY = (process.env.VOICE_ONLY || '').split(',').map(s => s.trim()).filter(Boolean)
 const TRAIN_TIMEOUT_MS = Number(process.env.VOICE_TRAIN_MS || 25 * 60 * 1000)
+const MUTATE = process.env.VOICE_MUTATE || ''
+const MUTATIONS = ['danger-unmarked', 'answer-mislabelled', 'deaf-to-language']
+if (MUTATE && !MUTATIONS.includes(MUTATE)) throw new Error(`unknown VOICE_MUTATE=${MUTATE}; one of ${MUTATIONS.join(', ')}`)
+if (MUTATE) console.log(`MUTATION ${MUTATE}: this run MUST report failures`)
 
 // A git worktree (.claude/worktrees/<name>) has no venv of its own: the main
 // checkout's is three levels up.
@@ -145,7 +159,7 @@ async function importFile(who, route, file) {
  * kept in `__voice.recs` with the language it was started in, and the one
  * currently started is `__voice.live`.
  */
-function installFakeSpeech() {
+function installFakeSpeech({ mutate } = {}) {
   const V = { recs: [], live: null, spoken: [], cancels: 0, holdSpeech: false, current: null }
   window.__voice = V
   class FakeRecognition {
@@ -158,7 +172,7 @@ function installFakeSpeech() {
     start() {
       if (this.state !== 'new') throw new DOMException('recognition has already started', 'InvalidStateError')
       this.state = 'starting'
-      this.startedLang = this.lang
+      this.startedLang = mutate === 'deaf-to-language' ? 'es-CR' : this.lang
       V.live = this
       setTimeout(() => {
         if (this.state !== 'starting') return
@@ -230,6 +244,12 @@ const TOURS = ['analyst-v3', 'config-v2', 'data-v2', 'hoy-v4', 'inventory-setup-
 const browser = await chromium.launch()
 const pageErrors = []
 const serverErrors = []
+/** Every /voice/resolve answer: {status, code, reason}. Locally the model has
+ *  no credit, so a 503 `voice_llm_unavailable` is the HONEST degraded answer
+ *  (backend/voice/service.py) — checked on purpose in "questions", and kept
+ *  out of the 5xx sweep only when it is exactly that. */
+const resolveAnswers = []
+const pendingBodies = []
 async function personPage({ width = 1440, height = 900, clock = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, acceptDownloads: true })
   await ctx.addInitScript((tours) => {
@@ -237,12 +257,38 @@ async function personPage({ width = 1440, height = 900, clock = false } = {}) {
     localStorage.setItem('stockai_storage_notice',
       JSON.stringify({ version: 99, seenAt: new Date().toISOString(), granted: [] }))
   }, TOURS)
-  await ctx.addInitScript(installFakeSpeech)
+  await ctx.addInitScript(installFakeSpeech, { mutate: MUTATE })
+  if (MUTATE === 'danger-unmarked') {
+    await ctx.addInitScript(() => {
+      const strip = () => {
+        for (const b of document.querySelectorAll('[data-confirm-dialog="accept"][data-danger]')) b.removeAttribute('data-danger')
+      }
+      new MutationObserver(strip).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-danger'] })
+    })
+  }
+  if (MUTATE === 'answer-mislabelled') {
+    await ctx.route('**/api/voice/ask', async (route) => {
+      const res = await route.fetch()
+      let body = null
+      try { body = await res.json() } catch { /* not JSON: pass it through */ }
+      if (body?.data) body.data.source = 'model'
+      await route.fulfill(body ? { response: res, json: body } : { response: res })
+    })
+  }
   const page = await ctx.newPage()
   if (clock) await page.clock.install()
   page.on('pageerror', e => pageErrors.push(String(e).slice(0, 160)))
   page.on('response', r => {
-    if (r.status() >= 500) serverErrors.push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, '')}`)
+    const what = `${r.status()} ${r.request().method()} ${r.url().replace(BASE, '')}`
+    if (/\/api\/voice\/resolve$/.test(new URL(r.url()).pathname)) {
+      pendingBodies.push(r.json().catch(() => null).then(j => {
+        const a = { status: r.status(), code: j?.error_code ?? null, reason: j?.error_params?.reason ?? null }
+        resolveAnswers.push(a)
+        if (r.status() >= 500 && !(r.status() === 503 && a.code === 'voice_llm_unavailable')) serverErrors.push(`${what} ${a.code}`)
+      }))
+      return
+    }
+    if (r.status() >= 500) serverErrors.push(what)
   })
   return page
 }
@@ -277,9 +323,14 @@ async function panelSays(page, re, ms = 20000) {
   const ok = await until(async () => { text = await panelText(page); return re.test(text) }, { timeout: ms, every: 200 })
   return { ok: !!ok, text }
 }
-/** Wait until the panel is no longer working on a command. */
+/** Wait until the panel is no longer working on a command, nor reading an
+ *  answer aloud. While it speaks — and for a 400 ms tail after, its own voice
+ *  arriving late — the app ignores everything but a hush or a stop
+ *  (VoiceProvider handleFinal), so a command said then is dropped by design. */
 async function idle(page, ms = 30000) {
-  await until(async () => !/Pensando|Haciéndolo|Thinking|On it/.test(await phaseText(page)), { timeout: ms, every: 200 })
+  const wasSpeaking = /Respondiendo|Answering/.test(await phaseText(page))
+  await until(async () => !/Pensando|Haciéndolo|Respondiendo|Thinking|On it|Answering/.test(await phaseText(page)), { timeout: ms, every: 200 })
+  if (wasSpeaking || await page.evaluate(() => window.__voice.spoken.length > 0)) await page.waitForTimeout(600)
 }
 /** Wait for the route to become `want` (query ignored). */
 async function routeIs(page, want, ms = 30000) {
@@ -647,10 +698,15 @@ await step('confirm', async () => {
   await say(admin, 'pulsa descargar orden de compra')
   r = await panelSays(admin, /Voy a: pulsar «Descargar orden de compra»/)
   check(r.ok, '"pulsa descargar orden de compra" proposes it first', r.text)
+  // The proposal names where the button is; the user reads that line before
+  // saying yes, so it must read as words (a count badge glued to a heading's
+  // text, "actúa hoy2", is the scanner reading textContent across elements).
+  const proposal = norm(await panel(admin).locator('.voice-pending .voice-text').innerText().catch(() => ''))
+  check(proposal && !/[a-záéíóúñ]\d/.test(proposal), 'the context in the proposal reads cleanly (no count glued to a word)', proposal)
   check(await poCount() === pos0, 'DB: still no order while the question is open')
   const download = admin.waitForEvent('download', { timeout: 30000 }).catch(() => null)
   await say(admin, 'sí, hazlo')
-  // "sí, hazlo" is not in the yes list as a whole phrase; "sí hazlo" is.
+  // The comma is dropped by the tokenizer: "sí, hazlo" is the yes "sí hazlo".
   const dl = await download
   const written = await until(async () => (await poCount()) === pos0 + 1, { timeout: 20000 })
   check(written, 'DB: "sí, hazlo" wrote exactly one purchase order', `${pos0} → ${await poCount()}`)
@@ -753,6 +809,10 @@ await step('questions', async () => {
   check(shown.length > 20, 'the answer has content', shown)
   check(source === 'Respondido con tus datos, sin IA', 'labelled "Respondido con tus datos, sin IA" (no model credit)', source)
   check(/Tornillo A|Clavo D|PO-A|PO-D/.test(shown), 'it names a product that must be ordered (Tornillo A / Clavo D)', shown)
+  // By now "confirm" has put Tornillo A on order: the answer may list it, but
+  // telling the user to order ZERO of a product it calls urgent is not an
+  // answer (the units already on their way are what it should say).
+  check(!/\bpedir 0(?![\d.,])/.test(shown), 'it never tells the user to "pedir 0" of a product', shown)
   const said = await until(async () => {
     const s = await spokenTexts(admin)
     return s.length > spoken0 ? s.slice(spoken0) : null
@@ -778,6 +838,27 @@ await step('questions', async () => {
   await idle(admin)
   await say(admin, '¿cuántos proveedores tengo?')
   check(await appears(admin.locator('[data-voice-ui] .voice-answer'), 60000), 'a second question is answered too')
+  await idle(admin)
+
+  // A command only the model could place: with no model it must SAY so, never
+  // pretend it understood (VoiceProvider "the rules this file keeps").
+  const before = resolveAnswers.length
+  const url0 = pathOf(admin)
+  await say(admin, 'pulsa el botón morado de la esquina')
+  await idle(admin)
+  await Promise.all(pendingBodies)
+  const res = resolveAnswers.slice(before)
+  if (res.length === 1 && res[0].status === 200) {
+    skip('questions: with no model, a command it cannot place says the AI is unavailable',
+         'POST /voice/resolve answered 200: a funded model is configured here')
+  } else {
+    check(res.length === 1 && res[0].status === 503 && res[0].code === 'voice_llm_unavailable',
+          'API: the model-only command went to /voice/resolve once and got 503 voice_llm_unavailable', JSON.stringify(res))
+    const r = await panelSays(admin, /El asistente de IA no está disponible ahora: solo entiendo órdenes simples/, 10000)
+    check(r.ok, 'the panel says the AI is unavailable and only simple commands work', r.text)
+    check(pathOf(admin) === url0 && !/Voy a:/.test(r.text), 'and nothing was done or proposed', `${pathOf(admin)} | ${r.text}`)
+    console.log(`  /voice/resolve reason: ${res[0]?.reason}`)
+  }
   await idle(admin)
 })
 
@@ -883,24 +964,37 @@ await step('language', async () => {
 
 // ── 12. Follow-ups: "ok, vamos ahí a verlo" (feature probe) ─────────────────
 await step('follow-up', async () => {
-  check(await freshSession(admin, '/pedidos'), 'voice on, on /pedidos')
-  await say(admin, '¿qué tengo que pedir hoy?')
-  await appears(admin.locator('[data-voice-ui] .voice-answer'), 60000)
+  // Whatever the build: with NO answer before it, "vamos ahí" has nowhere to
+  // go and must not guess one.
+  check(await freshSession(admin, '/pedidos'), 'voice on, on /pedidos (fresh page: no previous answer)')
+  await say(admin, 'ok, vamos ahí a verlo')
   await idle(admin)
-  // The link chip the follow-up work adds: a link (or a button naming a screen)
-  // inside the answer.
-  const chip = admin.locator('[data-voice-ui] .voice-answer a[href], [data-voice-ui] [data-voice-link]')
-  if (!(await chip.count())) {
-    skip('follow-up: the answer offers a link to where it lives', 'this build shows no link chip under a voice answer')
-    skip('follow-up: "ok, vamos ahí a verlo" opens that screen', 'no link chip yet')
-    skip('follow-up: a follow-up with no previous answer is not guessed', 'no link chip yet')
+  await admin.waitForTimeout(1500)
+  const blind = await panelText(admin)
+  check(pathOf(admin) === '/pedidos' && !/Abro /.test(blind),
+        'a follow-up with no previous answer opens nothing (still /pedidos, no "Abro …")', `${pathOf(admin)} | ${blind}`)
+
+  // The feature is detected on the CONTRACT, not on a CSS class: the answer
+  // carries `link` (lib/voice/contract.ts VoiceAskResponse) once it lands.
+  // Asked from /pedidos so the link can point elsewhere.
+  const probe = await api('admin', 'POST', '/voice/ask', { question: '¿qué tengo que pedir hoy?', lang: 'es', path: '/pedidos' })
+  const link = probe.json?.data?.link
+  if (probe.status !== 200 || !link?.path) {
+    skip('follow-up: the answer offers a link to where it lives',
+         `POST /voice/ask → ${probe.status} with no \`link\` on this build`)
+    skip('follow-up: "ok, vamos ahí a verlo" opens that screen', 'no `link` in the answer yet')
     return
   }
-  const href = await chip.first().getAttribute('href') || await chip.first().getAttribute('data-voice-link')
-  const target = new URL(href, BASE).pathname
-  check(target !== '/pedidos', 'the answer links to another screen', href)
+  const target = new URL(link.path, BASE).pathname
+  await say(admin, '¿qué tengo que pedir hoy?')
+  check(await appears(admin.locator('[data-voice-ui] .voice-answer'), 60000), 'the question is answered in the panel')
+  await idle(admin)
+  // The chip: the link's own label, inside the answer (a link or a button).
+  const chip = admin.locator('[data-voice-ui] .voice-answer').getByText(link.label, { exact: false })
+  check(await appears(chip, 5000), `the answer shows where it lives: "${link.label}"`, await panelText(admin))
   await say(admin, 'ok, vamos ahí a verlo')
   check(await routeIs(admin, target, 20000), `"ok, vamos ahí a verlo" opens ${target}`, pathOf(admin))
+  await idle(admin)
 })
 
 // ── 13. The daily AI ceiling ────────────────────────────────────────────────
@@ -915,12 +1009,19 @@ await step('limit', async () => {
   // TESTING_MODE (backend/.env) disables every ceiling. Probe it with the
   // endpoint itself: a ceiling of 0 must refuse BEFORE any provider call.
   const probe = await api('admin', 'POST', '/voice/ask', { question: '¿qué tengo que pedir hoy?', lang: 'es', path: '/compras' })
-  if (probe.status !== 403) {
-    skip('limit: a command that needs the model shows the daily-limit message',
-         `the backend did not enforce the ceiling (POST /voice/ask → ${probe.status}); TESTING_MODE is probably on`)
+  if (probe.status === 200) {
+    // A 200 with the ceiling at 0 is only acceptable when the backend runs with
+    // every ceiling off: say so from the answer, never assume it.
+    skip('limit: the API refuses at a ceiling of 0',
+         'POST /voice/ask answered 200 with max_voice_ai_calls_per_day = 0: the backend enforces no ceiling (TESTING_MODE=true in backend/.env turns them all off)')
+    skip('limit: a question and a model-only command show the daily-limit message', 'the ceiling is not enforced here')
     return
   }
-  check(probe.json?.error_code === 'PLAN_LIMIT_REACHED' || /PLAN_LIMIT_REACHED/.test(JSON.stringify(probe.json)),
+  if (probe.status !== 403) {
+    check(false, 'API: with the ceiling at 0, /voice/ask refuses with 403', `${probe.status} ${JSON.stringify(probe.json).slice(0, 200)}`)
+    return
+  }
+  check(/"PLAN_LIMIT_REACHED"/.test(JSON.stringify(probe.json)),
         'API: the ceiling refuses with PLAN_LIMIT_REACHED', JSON.stringify(probe.json).slice(0, 200))
   check(await voiceOn(admin), 'voice on, on /compras')
   await say(admin, '¿qué tengo que pedir hoy?')
@@ -948,6 +1049,7 @@ await step('limit', async () => {
 })
 
 await step('browser health', async () => {
+  await Promise.all(pendingBodies)
   check(pageErrors.length === 0, 'no uncaught page errors', pageErrors.slice(0, 5).join(' | '))
   check(serverErrors.length === 0, 'no 5xx responses', [...new Set(serverErrors)].slice(0, 5).join(' | '))
 })
