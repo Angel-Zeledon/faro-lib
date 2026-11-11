@@ -98,9 +98,11 @@ class VoiceLink(BaseModel):
     app (one line, no host) and its label."""
     model_config = ConfigDict(extra="ignore")
 
-    # No whitespace and no "//host": it is quoted into the prompt and may
-    # become a navigate step.
-    path: str = Field(min_length=1, max_length=MAX_PATH_CHARS, pattern=r"^/(?!/)[^\s\\]*$")
+    # No whitespace, no backslash and no "//host": it is quoted into the prompt
+    # and may become a navigate step. (pydantic's regex engine has no
+    # look-ahead, hence the explicit second character.)
+    path: str = Field(min_length=1, max_length=MAX_PATH_CHARS,
+                      pattern=r"^/(?:[^/\s\\][^\s\\]*)?$")
     label: str = Field(min_length=1, max_length=MAX_LINK_LABEL_CHARS)
 
 
