@@ -9,6 +9,7 @@
  * the microphone — Firefox included.
  */
 import type { VoiceLang } from '@/lib/voice/contract'
+import type { VoiceLimit } from '@/lib/voice/voiceLimit'
 
 export interface RecognitionAlternative { transcript: string; confidence: number }
 export interface RecognitionResult { readonly isFinal: boolean; readonly length: number; [i: number]: RecognitionAlternative }
@@ -21,7 +22,12 @@ export interface RecognitionEvent extends Event {
    *  so "is the app speaking now" is not enough to tell. */
   readonly heardWhileSpeaking?: boolean
 }
-export interface RecognitionErrorEvent extends Event { readonly error: string; readonly message?: string }
+export interface RecognitionErrorEvent extends Event {
+  readonly error: string
+  readonly message?: string
+  /** Server transcription only: the daily ceiling it ran into. */
+  readonly limit?: VoiceLimit
+}
 
 export interface Recognition extends EventTarget {
   lang: string
