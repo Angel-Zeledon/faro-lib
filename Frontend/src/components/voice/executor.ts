@@ -8,7 +8,9 @@
  * local resolver go through the same gate:
  *
  *   · navigate / scroll / back, opening a tab or a disclosure, following a
- *     link and typing into a search or filter box run at once;
+ *     link and typing into a search or filter box run at once, and so does a
+ *     `setting` step (theme, language — harmless, undone by saying the
+ *     opposite): its control, when on screen, is shown and ringed first;
  *   · every other click, fill and select is shown first ("Voy a: …") and runs
  *     only after an explicit yes;
  *   · the confirm button of a danger ConfirmDialog is NEVER pressed by voice;
@@ -19,7 +21,7 @@
  * Pure DOM + callbacks: no React, so the provider owns all the state.
  */
 import { scanUi, isDangerConfirm, isSearchLike } from '@/lib/voice/uiMap'
-import type { UiElement, VoiceStep } from '@/lib/voice/contract'
+import type { SettingStep, UiElement, VoiceStep } from '@/lib/voice/contract'
 
 type T = (k: string, p?: Record<string, unknown>) => string
 
@@ -49,6 +51,9 @@ export interface ExecDeps {
   aborted: () => boolean
   /** Screen names by path, to say "Abro Proveedores" rather than a URL. */
   screenName: (path: string) => string | null
+  /** Apply a theme / language step through the app's contexts; returns the
+   *  line to show ("Activo el modo oscuro"), in the language now in effect. */
+  applySetting: (step: SettingStep) => string
 }
 
 export type RunOutcome =
@@ -137,7 +142,8 @@ function controlOf(el: HTMLElement): HTMLElement {
 /** Which gate a step goes through. Re-evaluated right before acting, after a
  *  confirmation too — the screen can change while the question is open. */
 export function gateFor(step: VoiceStep, el: HTMLElement | null): StepGate {
-  if (step.op === 'navigate' || step.op === 'back' || (step.op === 'scroll' && !('ref' in step))) {
+  if (step.op === 'navigate' || step.op === 'back' || step.op === 'setting'
+    || (step.op === 'scroll' && !('ref' in step))) {
     return { gate: 'now' }
   }
   if (!el) return { gate: 'blocked', reason: 'unsupported' }
@@ -269,7 +275,18 @@ export function describeStep(
       const p = { name: nameFor(step.ref, snap, el).name, option: step.option }
       return mode === 'doing' ? t('voice.doing_select', p) : t('voice.will_select', p)
     }
+    case 'setting':
+      if (step.key === 'theme') return t(`voice.setting_theme_${step.value}`)
+      return step.value === 'next' ? t('voice.setting_language_next') : t(`voice.setting_language_${step.value}`)
   }
+}
+
+/** The control that hosts a setting on this screen (`data-voice-setting`),
+ *  when it is drawn and visible; never one inside the voice panel. */
+function settingControl(key: SettingStep['key']): HTMLElement | null {
+  const el = document.querySelector<HTMLElement>(`[data-voice-setting="${key}"]`)
+  if (!el || el.closest('[data-voice-ui]')) return null
+  return el.getClientRects().length ? el : null
 }
 
 function blockedMessage(reason: Extract<StepGate, { gate: 'blocked' }>['reason'], name: string, t: T): string {
@@ -314,6 +331,24 @@ export async function runSteps(steps: VoiceStep[], snap: ScanSnapshot, deps: Exe
       deps.report(describeStep(step, snap, null, deps))
       scrollPage(step.to)
       await sleep(prefersReducedMotion() ? 0 : 350)
+      continue
+    }
+    if (step.op === 'setting') {
+      // Where it is set, when this screen draws it ("ve a cambiar el tema"
+      // opened it): shown and ringed, then applied — the user sees which
+      // control changed. Elsewhere it is applied in place.
+      const control = settingControl(step.key)
+      if (control) {
+        deps.report(describeStep(step, snap, control, deps))
+        await bringIntoView(control)
+        await highlight(control)
+        if (deps.aborted()) return { status: 'aborted' }
+      }
+      deps.report(deps.applySetting(step))
+      // A new language re-renders the whole app; let it settle before the
+      // next step (or the next part of a chained command) scans it.
+      await sleep(80)
+      await waitForDomQuiet(200, 2500)
       continue
     }
 

@@ -25,6 +25,9 @@ MAX_LLM_ELEMENTS = 60
 MAX_LLM_SCREENS = 60
 MAX_STEPS = 6
 MAX_FILL_CHARS = 200
+# VoiceResolveResponse.rest: what is left to do after a navigate, resolved again
+# by the client on the new screen.
+MAX_REST_CHARS = 300
 
 MAX_NAME_CHARS = 60
 MAX_CONTEXT_CHARS = 40

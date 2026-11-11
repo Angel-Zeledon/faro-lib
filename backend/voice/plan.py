@@ -9,7 +9,17 @@ Nothing the model says is trusted. A step survives only when:
   — answered with the screen's own spelling), never `click` a heading;
 * a `navigate` path is exactly one of the request's screens;
 * a `fill` text is a non-empty string of at most `MAX_FILL_CHARS`;
+* a `setting` names a known key with one of its values (theme: dark / light /
+  toggle; language: es / en / pt / next) — nothing else crosses;
 * it is among the first `MAX_STEPS`.
+
+`rest` (consecutive actions): the model sees only the current screen, so when a
+`navigate` is followed by more work it stops there and returns the remaining
+instruction as text, which the client resolves again on the new screen. A rest
+survives only as one line of at most `MAX_REST_CHARS`, only when every step
+before it survived, and never equal to the command itself (that would ask the
+same thing forever). With a rest, the plan ends at its first `navigate`: steps
+the model put after it would point at refs of a screen it has not seen.
 
 Validation STOPS at the first step that breaks a rule and keeps what came
 before it. Skipping the bad step and running the rest could do something the
@@ -31,13 +41,17 @@ import logging
 import re
 from typing import Any
 
-from backend.voice.schema import MAX_FILL_CHARS, MAX_STEPS, VoiceResolveRequest
+from backend.voice.schema import MAX_FILL_CHARS, MAX_REST_CHARS, MAX_STEPS, VoiceResolveRequest
 
 log = logging.getLogger(__name__)
 
 MAX_REPLY_CHARS = 240
 _SCROLL_TO = {"up", "down", "top", "bottom"}
 _FILLABLE = {"input", "search", "textarea"}
+_SETTING_VALUES = {
+    "theme": {"dark", "light", "toggle"},
+    "language": {"es", "en", "pt", "next"},
+}
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
 
@@ -68,6 +82,18 @@ def _reply(raw: Any) -> str | None:
     return text[:MAX_REPLY_CHARS]
 
 
+def _rest(raw: Any, utterance: str) -> str | None:
+    """The instruction left for the next screen, or None."""
+    if not isinstance(raw, str):
+        return None
+    text = " ".join(raw.split())
+    if not text or len(text) > MAX_REST_CHARS:
+        return None
+    if text.casefold() == " ".join(utterance.split()).casefold():
+        return None
+    return text
+
+
 def _step(raw: Any, elements: dict, screens: set[str]) -> dict | None:
     """The step in the contract's exact shape, or None when it breaks a rule."""
     if not isinstance(raw, dict):
@@ -76,6 +102,13 @@ def _step(raw: Any, elements: dict, screens: set[str]) -> dict | None:
 
     if op == "back":
         return {"op": "back"}
+
+    if op == "setting":
+        key, value = raw.get("key"), raw.get("value")
+        allowed = _SETTING_VALUES.get(key) if isinstance(key, str) else None
+        if allowed is None or not isinstance(value, str) or value not in allowed:
+            return None
+        return {"op": "setting", "key": key, "value": value}
 
     if op == "navigate":
         path = raw.get("path")
@@ -144,19 +177,35 @@ def validate_plan(answer: dict | None, req: VoiceResolveRequest) -> dict:
     if answer.get("understood") is False or not isinstance(raw_steps, list):
         return _plan([], reply, False)
 
+    rest = _rest(answer.get("rest"), req.utterance)
+    if answer.get("rest") is not None and rest is None:
+        log.info("[voice] dropped the model's rest (not a line of at most %d chars, or the "
+                 "command itself)", MAX_REST_CHARS)
+
     elements = {e.r: e for e in req.elements}
     screens = {s.p for s in req.screens}
     steps: list[dict] = []
+    complete = True
     for raw in raw_steps[:MAX_STEPS]:
         step = _step(raw, elements, screens)
         if step is None:
             log.info("[voice] dropped model step %r and everything after it",
                      str(raw)[:120])
+            complete = False
             break
         steps.append(step)
+        if rest and step["op"] == "navigate":
+            if len(raw_steps) > len(steps):
+                log.info("[voice] dropped %d model steps after a navigate; rest carries them",
+                         len(raw_steps) - len(steps))
+            break
     if len(raw_steps) > MAX_STEPS and len(steps) == MAX_STEPS:
         log.info("[voice] model proposed %d steps; kept the first %d", len(raw_steps), MAX_STEPS)
 
     if not steps:
         return _plan([], reply, False)
-    return _plan(steps, reply, True)
+    plan = _plan(steps, reply, True)
+    # A plan with a hole is not the plan asked for: nothing runs after it.
+    if rest and complete:
+        plan["rest"] = rest
+    return plan

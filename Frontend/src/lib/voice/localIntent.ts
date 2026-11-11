@@ -13,11 +13,12 @@
  * is either null or a low-confidence alternative, so the LLM can explain why.
  */
 import {
-  LOCAL_CONFIDENCE, MAX_FILL_CHARS, MAX_UTTERANCE_CHARS,
-  type LocalResolution, type UiElement, type UiKind, type UiScreen, type VoiceLang, type VoiceStep,
+  LOCAL_CONFIDENCE, MAX_CHAIN_PARTS, MAX_FILL_CHARS, MAX_UTTERANCE_CHARS, SETTINGS_PATH, SETTINGS_SCREEN,
+  type LocalResolution, type SettingStep, type UiElement, type UiKind, type UiScreen, type VoiceLang,
+  type VoiceStep,
 } from './contract'
 import { confidenceFrom, fold, phraseKey, scoreWords, tokenize, type Tok } from './scorer'
-import { VOCABULARY, type LangVocab } from './vocabulary'
+import { LANGUAGE_NAMES, VOCABULARY, type LangVocab } from './vocabulary'
 
 // ── Compiled vocabulary ─────────────────────────────────────────────────────
 
@@ -48,6 +49,17 @@ interface Compiled {
   ordinals: Map<string, number>
   stopwords: Set<string>
   numbers: Record<string, number>
+  /** Longest first. */
+  connectors: string[][]
+  /** Every phrase that can start a chained command, longest first. */
+  starters: string[][]
+  settings: {
+    go: string[][]
+    verbs: Set<string>; change: Set<string>; fillers: Set<string>
+    themeNouns: Set<string>; modeWords: Set<string>
+    dark: Set<string>; light: Set<string>; darkPaired: Set<string>; lightPaired: Set<string>
+    languageNouns: Set<string>
+  }
 }
 
 const words = (p: string) => phraseKey(p).split(' ').filter(Boolean)
@@ -77,6 +89,13 @@ function compile(v: LangVocab): Compiled {
   }
   const ordinals = new Map<string, number>()
   for (const [k, n] of Object.entries(v.ordinals)) ordinals.set(fold(k), n)
+  const byLength = (list: string[][]) => list.filter(w => w.length).sort((a, b) => b.length - a.length)
+  const st = v.settings
+  const starters = byLength([
+    ...verbs.map(x => x.words),
+    ...v.back.map(words),
+    ...[...v.chainStarters, ...st.verbs, ...st.change, ...st.go].map(words),
+  ])
   return {
     stop: keySet(v.stop), hush: keySet(v.hush), yes: keySet(v.yes), no: keySet(v.no),
     questionOpeners: v.questionOpeners.map(words).filter(w => w.length).sort((a, b) => b.length - a.length),
@@ -95,6 +114,16 @@ function compile(v: LangVocab): Compiled {
     kindHints, ordinals,
     stopwords: wordSet(v.stopwords),
     numbers,
+    connectors: byLength(v.chainConnectors.map(words)),
+    starters,
+    settings: {
+      go: byLength(st.go.map(words)),
+      verbs: wordSet(st.verbs), change: wordSet(st.change), fillers: wordSet(st.fillers),
+      themeNouns: wordSet(st.themeNouns), modeWords: wordSet(st.modeWords),
+      dark: wordSet(st.dark), light: wordSet(st.light),
+      darkPaired: wordSet(st.darkPaired), lightPaired: wordSet(st.lightPaired),
+      languageNouns: wordSet(st.languageNouns),
+    },
   }
 }
 
@@ -526,6 +555,116 @@ function resolveSelect(rest: Tok[], x: Ctx): LocalResolution | null {
   return r && { steps: [r.step], confidence: r.confidence }
 }
 
+// ── App settings ────────────────────────────────────────────────────────────
+
+/**
+ * "ponme el modo oscuro", "cambia el idioma a portugués", "switch to Spanish",
+ * "mude para inglês", "ve a cambiar el tema". Every word must belong to the
+ * setting vocabulary (or be a stopword): a command that also names anything
+ * else ("busca dark chocolate", "escribe inglés en notas") is not a setting.
+ *
+ * A value needs company to count: a theme value a theme/mode word or a verb
+ * ("modo claro", "activa el oscuro"; "claro" alone is a yes), a language name
+ * a language word or a verb ("pon la app en inglés"; "inglés" alone is not a
+ * command). With no value, a CHANGE verb plus the setting's name flips the
+ * theme or moves to the next language. A `go` opener ("ve a", "llévame a")
+ * first opens the screen that hosts the control.
+ */
+function resolveSetting(toks: Tok[], c: Compiled, screens: UiScreen[]): LocalResolution | null {
+  const st = c.settings
+  const go = st.go.find(p => p.length < toks.length && startsWith(toks, p))
+  const rest = go ? toks.slice(go.length) : toks
+  let themeNoun = false, mode = false, langNoun = false, verb = false, change = false
+  let dark = false, light = false, darkPaired = false, lightPaired = false
+  let target: VoiceLang | null = null
+  for (const { n } of rest) {
+    const named = Object.prototype.hasOwnProperty.call(LANGUAGE_NAMES, n) ? LANGUAGE_NAMES[n] : undefined
+    if (named) {
+      if (target && target !== named) return null
+      target = named
+    } else if (st.themeNouns.has(n)) themeNoun = true
+    else if (st.modeWords.has(n)) mode = true
+    else if (st.languageNouns.has(n)) langNoun = true
+    else if (st.dark.has(n)) dark = true
+    else if (st.light.has(n)) light = true
+    else if (st.darkPaired.has(n)) darkPaired = true
+    else if (st.lightPaired.has(n)) lightPaired = true
+    else if (st.change.has(n)) { change = true; verb = true }
+    else if (st.verbs.has(n)) verb = true
+    else if (!st.fillers.has(n) && !c.stopwords.has(n)) return null
+  }
+  const themeCtx = themeNoun || mode
+  const wantsDark = dark || (darkPaired && themeCtx)
+  const wantsLight = light || (lightPaired && themeCtx)
+  if (wantsDark && wantsLight) return null
+  const themeValue = wantsDark ? 'dark' : wantsLight ? 'light' : null
+  // "modo oscuro en inglés": two settings in one breath, not one of them.
+  if (target && themeValue) return null
+
+  let step: SettingStep | null = null
+  if (target && (langNoun || verb || go)) step = { op: 'setting', key: 'language', value: target }
+  else if (themeValue && (themeCtx || verb || go)) step = { op: 'setting', key: 'theme', value: themeValue }
+  else if (!target && !themeValue && change) {
+    if (themeNoun && !langNoun) step = { op: 'setting', key: 'theme', value: 'toggle' }
+    else if (langNoun && !themeNoun) step = { op: 'setting', key: 'language', value: 'next' }
+  }
+  if (!step) return null
+  const steps: VoiceStep[] = go && screens.some(s => s.p === SETTINGS_SCREEN)
+    ? [{ op: 'navigate', path: SETTINGS_PATH }, step]
+    : [step]
+  return { steps, confidence: 0.95 }
+}
+
+// ── Consecutive commands ────────────────────────────────────────────────────
+
+/** Does a command start at `at`? An action verb, possibly after one preamble
+ *  ("y luego por favor abre…"). */
+function startsCommand(toks: Tok[], at: number, c: Compiled): boolean {
+  const verbAt = (i: number) => c.starters.some(p => i + p.length <= toks.length && startsWith(toks, p, i))
+  if (verbAt(at)) return true
+  const pre = c.preambles.find(p => p.length && at + p.length < toks.length && startsWith(toks, p, at))
+  return !!pre && verbAt(at + pre.length)
+}
+
+/**
+ * Cut one spoken sentence into the commands it chains: "ve a configuración y
+ * ponme el modo dark" → ["ve a configuración", "ponme el modo dark"]. A cut
+ * happens at a connector ("y", "luego", "and then", "e depois") ONLY when what
+ * follows starts with an action verb, so names with "y"/"and"/"e" in them
+ * ("Granos y Cereales", "busca aceite y arroz", "arroz e feijão") stay whole.
+ * At most MAX_CHAIN_PARTS parts: the last one keeps whatever is left. Parts
+ * are slices of the ORIGINAL text, so a value to type keeps its accents.
+ * Zero tokens, pure.
+ */
+export function splitCommand(utterance: string, lang: VoiceLang): string[] {
+  const c = vocab(lang)
+  const text = (utterance ?? '').slice(0, MAX_UTTERANCE_CHARS)
+  // No number folding: "veinte y cinco" keeps its "y" as a word — and stays
+  // whole anyway, "cinco" is no verb.
+  const toks = tokenize(text)
+  const parts: string[] = []
+  let from = 0
+  // A sentence that OPENS with a connector ("y luego abre pedidos") has
+  // nothing before it to run first: skip them, the resolver drops them later.
+  let lead = 0
+  for (let conn = c.connectors.find(p => startsWith(toks, p)); conn && lead < toks.length;
+    conn = c.connectors.find(p => startsWith(toks, p, lead))) lead += conn.length
+  let i = lead + 1
+  while (i < toks.length - 1 && parts.length < MAX_CHAIN_PARTS - 1) {
+    const conn = c.connectors.find(p => i + p.length < toks.length && startsWith(toks, p, i))
+    if (conn && startsCommand(toks, i + conn.length, c)) {
+      parts.push(text.slice(from, toks[i].start))
+      from = toks[i + conn.length].start
+      i += conn.length + 1
+      continue
+    }
+    i++
+  }
+  parts.push(text.slice(from))
+  const clean = parts.map(p => p.replace(/^[\s,;:.]+|[\s,;:.]+$/g, '')).filter(Boolean)
+  return clean.length ? clean : [text.trim()]
+}
+
 // ── Entry point ─────────────────────────────────────────────────────────────
 
 /**
@@ -559,6 +698,11 @@ export function resolveLocally(
   const key = keyOf(toks)
   const answered = checkAnswer(key)
   if (answered) return answered
+
+  // Theme and language, before anything that could read "pon"/"cambia" as a
+  // field to fill or "switch to" as a screen to open.
+  const setting = resolveSetting(toks, c, screens)
+  if (setting) return setting
 
   if (c.back.has(key)) return { steps: [{ op: 'back' }], confidence: 0.95 }
 

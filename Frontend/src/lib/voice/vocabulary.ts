@@ -76,6 +76,53 @@ export interface LangVocab {
   stopwords: string[]
   /** Small number words → digits. */
   numbers: Record<string, number>
+  /** Words that join two commands ("y luego"). The sentence is cut there only
+   *  when what follows STARTS with an action verb (any verb list above, a
+   *  `back` phrase, a setting verb or `chainStarters`), so "Granos y
+   *  Cereales" and "aceite y arroz" are never split. */
+  chainConnectors: string[]
+  /** Verbs that may start a chained command beyond the lists above: scroll
+   *  verbs, the app's own actions ("aprueba", "exporta") and the imperative
+   *  question openers ("dime"). */
+  chainStarters: string[]
+  /** App settings by voice ("ponme el modo oscuro", "switch to Spanish").
+   *  Matched word by word: every word of the command must be one of these, a
+   *  stopword or a language name (LANGUAGE_NAMES) — "busca dark chocolate"
+   *  has words that are not, so it stays a search. */
+  settings: {
+    /** Openers that mean "take me to where it is set" ("ve a cambiar el
+     *  tema"). Phrases, matched at the start only. */
+    go: string[]
+    /** Verbs that may come with a value ("pon", "activa", "set", "coloca"). */
+    verbs: string[]
+    /** Verbs that alone mean "change it": with no value they flip the theme
+     *  or move to the next language ("cambia el tema", "switch language"). */
+    change: string[]
+    /** "la app", "la pantalla": words about the app itself. */
+    fillers: string[]
+    /** "tema", "theme": names the setting by itself. */
+    themeNouns: string[]
+    /** "modo", "mode": names the theme only next to a value ("modo claro"). */
+    modeWords: string[]
+    /** Values that are a theme on their own ("oscuro", "dark"). */
+    dark: string[]
+    light: string[]
+    /** Values that are a theme only with a theme noun or mode word: "claro"
+     *  alone is a yes, "noche"/"día" alone mean nothing. */
+    darkPaired: string[]
+    lightPaired: string[]
+    languageNouns: string[]
+  }
+}
+
+/** Language names in any of the three languages, folded (no accents, lower
+ *  case), to the language they name: "pon la app en inglés", "switch to
+ *  Spanish", "mude para inglês". Shared by every language on purpose — the
+ *  name of a language is often said in that language. */
+export const LANGUAGE_NAMES: Readonly<Record<string, VoiceLang>> = {
+  espanol: 'es', castellano: 'es', spanish: 'es', espanhol: 'es',
+  ingles: 'en', english: 'en',
+  portugues: 'pt', portuguese: 'pt', brasileno: 'pt', brasileiro: 'pt',
 }
 
 const ES: LangVocab = {
@@ -189,6 +236,38 @@ const ES: LangVocab = {
     diecinueve: 19, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70,
     ochenta: 80, noventa: 90, cien: 100, mil: 1000,
   },
+  chainConnectors: ['y', 'y luego', 'luego', 'después', 'y después', 'y también', 'entonces', 'y entonces'],
+  chainStarters: [
+    'baja', 'bajar', 'sube', 'subir', 'desplázate', 'desplaza', 'scroll', 'haz scroll',
+    'aprueba', 'aprobar', 'rechaza', 'rechazar', 'guarda', 'guardar', 'exporta', 'exportar', 'descarga',
+    'descargar', 'genera', 'generar', 'crea', 'crear', 'edita', 'editar', 'borra', 'borrar', 'elimina',
+    'eliminar', 'envía', 'enviar', 'calcula', 'calcular', 'actualiza', 'actualizar', 'sincroniza', 'recibe',
+    'recibir', 'cierra', 'cerrar', 'imprime', 'simula', 'entrena', 'pide', 'confirma', 'cancela',
+    'dime', 'cuéntame', 'explícame',
+  ],
+  settings: {
+    go: [
+      've a', 've al', 'vete a', 'ir a', 'ir al', 'vamos a', 'llévame a', 'llévame al', 'llévame',
+      'me llevas a', 'llevarme a', 'navega a', 'abre', 'ábreme', 'muéstrame', 'enséñame', 'entra a',
+      'quiero ir a', 've donde', 've adonde', 'llévame donde', 'llévame adonde', 've a donde',
+    ],
+    verbs: [
+      'pon', 'ponme', 'poner', 'ponla', 'ponlo', 'pones', 'activa', 'activar', 'actívame', 'activas', 'usa',
+      'usar', 'pasa',
+      'pasar', 'pásame', 'pásala', 'deja', 'déjame', 'déjala', 'dame', 'configura', 'configurar', 'establece',
+      'elige', 'selecciona', 'habla', 'hablar', 'háblame', 'mete', 'quiero', 'prefiero',
+    ],
+    change: ['cambia', 'cambiar', 'cámbiame', 'cámbialo', 'cámbiala', 'cambias', 'alterna', 'alternar', 'invierte'],
+    fillers: ['app', 'aplicación', 'sistema', 'pantalla', 'interfaz', 'programa', 'plataforma', 'todo',
+      'stockai', 'donde', 'adonde'],
+    themeNouns: ['tema', 'theme', 'apariencia', 'aspecto'],
+    modeWords: ['modo', 'mode'],
+    dark: ['oscuro', 'oscura', 'dark', 'nocturno', 'nocturna'],
+    light: ['light', 'diurno', 'diurna'],
+    darkPaired: ['noche', 'night'],
+    lightPaired: ['claro', 'clara', 'día', 'day'],
+    languageNouns: ['idioma', 'lenguaje', 'lengua', 'language'],
+  },
 }
 
 const EN: LangVocab = {
@@ -272,6 +351,28 @@ const EN: LangVocab = {
     eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
     eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70,
     eighty: 80, ninety: 90, hundred: 100, thousand: 1000,
+  },
+  chainConnectors: ['and', 'and then', 'then', 'after that', 'and after that'],
+  chainStarters: [
+    'scroll', 'approve', 'reject', 'save', 'export', 'download', 'generate', 'create', 'add', 'edit',
+    'delete', 'remove', 'send', 'calculate', 'update', 'sync', 'receive', 'close', 'print', 'simulate',
+    'refresh', 'tell me', 'explain',
+  ],
+  settings: {
+    go: ['go to', 'go to the', 'take me to', 'take me', 'navigate to', 'bring me to', 'open', 'show me'],
+    verbs: [
+      'put', 'set', 'turn', 'on', 'use', 'make', 'enable', 'activate', 'select', 'choose', 'speak', 'talk',
+      'want', 'i', 'give', 'me',
+    ],
+    change: ['change', 'switch', 'toggle', 'flip'],
+    fillers: ['app', 'application', 'system', 'screen', 'interface', 'everything', 'stockai', 'where'],
+    themeNouns: ['theme', 'appearance'],
+    modeWords: ['mode'],
+    dark: ['dark'],
+    light: ['light'],
+    darkPaired: ['night'],
+    lightPaired: ['day'],
+    languageNouns: ['language'],
   },
 }
 
@@ -373,6 +474,37 @@ const PT: LangVocab = {
     onze: 11, doze: 12, treze: 13, catorze: 14, quatorze: 14, quinze: 15, dezesseis: 16, dezessete: 17,
     dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60,
     setenta: 70, oitenta: 80, noventa: 90, cem: 100, mil: 1000,
+  },
+  chainConnectors: ['e', 'e depois', 'depois', 'então', 'e então', 'e também'],
+  chainStarters: [
+    'rola', 'role', 'rolar', 'desce', 'descer', 'desça', 'sobe', 'suba', 'subir',
+    'aprove', 'aprova', 'aprovar', 'rejeite', 'rejeita', 'rejeitar', 'salve', 'salva', 'salvar', 'exporte',
+    'exporta', 'exportar', 'baixe', 'baixa', 'baixar', 'gere', 'gera', 'gerar', 'crie', 'cria', 'criar',
+    'adicione', 'adiciona', 'edite', 'edita', 'editar', 'exclua', 'exclui', 'excluir', 'apague', 'apaga',
+    'envie', 'envia', 'enviar', 'calcule', 'calcula', 'atualize', 'atualiza', 'sincronize', 'receba',
+    'recebe', 'feche', 'fecha', 'imprima', 'simule', 'treine',
+    'me diga', 'me diz', 'diga', 'me conta', 'me conte', 'explique', 'me explica',
+  ],
+  settings: {
+    go: [
+      'vá para', 'vai para', 'vá pra', 'vai pra', 'ir para', 'ir pra', 'me leve para', 'me leva para',
+      'me leva pra', 'leve me para', 'navegue para', 'abra', 'abre', 'mostre', 'me mostra', 'me mostre',
+    ],
+    verbs: [
+      'coloca', 'coloque', 'põe', 'ponha', 'bota', 'ativa', 'ative', 'ativar', 'usa', 'use', 'usar', 'deixa',
+      'deixe', 'passa', 'passe', 'configura', 'configure', 'escolha', 'selecione', 'fala', 'fale', 'quero',
+      'prefiro', 'me',
+    ],
+    change: ['muda', 'mude', 'mudar', 'troca', 'troque', 'trocar', 'alterna', 'alterne', 'alternar', 'altera',
+      'altere'],
+    fillers: ['app', 'aplicativo', 'aplicação', 'sistema', 'tela', 'interface', 'tudo', 'stockai', 'onde'],
+    themeNouns: ['tema', 'theme', 'aparência'],
+    modeWords: ['modo', 'mode'],
+    dark: ['escuro', 'escura', 'dark', 'noturno', 'noturna'],
+    light: ['light', 'diurno'],
+    darkPaired: ['noite', 'night'],
+    lightPaired: ['claro', 'clara', 'dia', 'day'],
+    languageNouns: ['idioma', 'língua', 'linguagem', 'language'],
   },
 }
 

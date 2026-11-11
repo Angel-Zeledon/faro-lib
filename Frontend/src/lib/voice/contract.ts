@@ -21,10 +21,18 @@
  *   5. The executor (components/voice) runs the steps one by one: scrolls the
  *      element into view, highlights it, then acts as the user would.
  *
+ * Consecutive actions ("ve a configuración y ponme el modo dark"):
+ * `splitCommand()` (localIntent.ts) cuts the sentence at a connector ("y",
+ * "luego", "and then", "e depois") only when what follows starts with an
+ * action verb — "Granos y Cereales" stays whole. Each part goes through steps
+ * 2–5 on the screen the previous part left behind; the first failure, refusal
+ * or "no" stops the rest, and the panel says what was and was not done.
+ *
  * Safety rules (docs/assistant-actions.md — confirmation first, the LLM never
  * has freedom until confirmed, nothing irreversible):
  *   - navigate / scroll / back / opening a tab or a disclosure / typing into a
- *     search or filter box run at once;
+ *     search or filter box run at once, and so does a `setting` step (theme,
+ *     language: harmless, undone by saying the opposite);
  *   - any other `click` (a button that may change data) and any `fill`/`select`
  *     outside a search box is SHOWN first ("Voy a: …") and runs only after the
  *     user says yes (or presses the on-screen confirm);
@@ -78,6 +86,31 @@ export type VoiceStep =
   | { op: 'scroll'; to: 'up' | 'down' | 'top' | 'bottom' }
   | { op: 'scroll'; ref: string }
   | { op: 'back' }
+  | SettingStep
+
+/**
+ * App settings by voice (owner, 2026-11-10: "ponme el modo dark", "cambia el
+ * idioma a portugués"). Applied through the theme / language contexts, at
+ * once and without a "Voy a: …": both are harmless and undone by saying the
+ * opposite. `toggle` flips the theme; `next` moves the language one place in
+ * LANGS order (ES → EN → PT → ES) and the panel says which one it chose.
+ */
+export type SettingKey = 'theme' | 'language'
+export type ThemeValue = 'dark' | 'light' | 'toggle'
+export type LanguageValue = VoiceLang | 'next'
+export type SettingStep =
+  | { op: 'setting'; key: 'theme'; value: ThemeValue }
+  | { op: 'setting'; key: 'language'; value: LanguageValue }
+
+export const THEME_VALUES: readonly ThemeValue[] = ['dark', 'light', 'toggle']
+export const LANGUAGE_VALUES: readonly LanguageValue[] = ['es', 'en', 'pt', 'next']
+
+/** The screen that hosts the theme and language controls (each marked with
+ *  `data-voice-setting="theme" | "language"`). "ve a cambiar el tema" goes
+ *  here first; `?s=appearance` opens that section on a phone, where the
+ *  screen is a list of drill-ins (desktop ignores it). */
+export const SETTINGS_SCREEN = '/mi-cuenta'
+export const SETTINGS_PATH = '/mi-cuenta?s=appearance'
 
 export interface VoiceResolveRequest {
   /** What the user said, trimmed; max 300 chars. */
@@ -104,6 +137,13 @@ export interface VoiceResolveResponse {
    *  (steps is then empty and the client sends it to /voice/ask). Optional so
    *  an older backend that never sets it reads as 'action'. */
   intent?: 'action' | 'question'
+  /** Consecutive actions (owner, 2026-11-10: "ve a configuración y ponme el
+   *  modo dark"): the model only sees the CURRENT screen, so when a
+   *  `navigate` is followed by more work it stops there and returns what is
+   *  left to do as text. The client resolves it again on the new screen
+   *  (another call, counted against the daily ceiling). Max MAX_REST_CHARS;
+   *  absent when there is nothing left. */
+  rest?: string
 }
 
 /**
@@ -143,6 +183,12 @@ export const MAX_LLM_ELEMENTS = 60
 export const MAX_LLM_SCREENS = 60
 export const MAX_STEPS = 6
 export const MAX_FILL_CHARS = 200
+export const MAX_REST_CHARS = 300
+/** A spoken command is split into at most this many sub-commands. */
+export const MAX_CHAIN_PARTS = 4
+/** Parts run for one command, counting the ones a model's `rest` adds: a
+ *  bound on how many screens (and model calls) one sentence can walk. */
+export const MAX_CHAIN_RUNS = 6
 
 /** Result of the zero-token local resolver. */
 export interface LocalResolution {
