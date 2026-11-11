@@ -263,6 +263,14 @@ const CASES = [
   ['en', 'could you take me to suppliers?', { step: { op: 'navigate', path: '/proveedores' } }],
   ['pt', 'pode abrir os fornecedores?', { step: { op: 'navigate', path: '/proveedores' } }],
   ['pt', 'me leva para pedidos?', { step: { op: 'navigate', path: '/pedidos' } }],
+  // "quiero que …" asks for something to be DONE: the bare "que" after the
+  // preamble is a conjunction, not "qué" (owner, 2026-11-11: this one was
+  // answered as a question and nothing ran). The model plans it.
+  ['es', 'Quiero que te conectes a una base de datos Postgres.', { low: true }],
+  ['es', 'necesito que me ayudes a crear un proveedor', { low: true }],
+  ['pt', 'quero que você conecte o banco de dados', { low: true }],
+  // ...while an accented "qué" after the same preamble is still a question.
+  ['es', 'quiero qué me digas cuánto aceite queda', { question: true }],
   // hush (stop speaking, voice stays on) vs stop (voice mode off)
   ['es', 'cállate', { hush: true }],
   ['es', 'Silencio.', { hush: true }],

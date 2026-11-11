@@ -87,6 +87,13 @@ const SPLIT = [
   ['es', 've a proveedores entonces busca Acme', ['ve a proveedores', 'busca Acme']],
   ['es', 've a pedidos y dime cuánto vendí', ['ve a pedidos', 'dime cuánto vendí']],
   ['es', 've a inventario y luego por favor abre pedidos', ['ve a inventario', 'por favor abre pedidos']],
+  // A model's `rest` is cut the same way (VoiceProvider.runSentence): one
+  // press per button, each run on the screen the previous one left.
+  ['es', 'pulsa «Nueva fuente de datos» y luego pulsa «Base de datos»',
+    ['pulsa «Nueva fuente de datos»', 'pulsa «Base de datos»']],
+  ['en', 'press «New Data Source» and then press «Database»', ['press «New Data Source»', 'press «Database»']],
+  ['pt', 'clique em «Nova fonte de dados» e depois clique em «Banco de dados»',
+    ['clique em «Nova fonte de dados»', 'clique em «Banco de dados»']],
   ['en', 'go to settings and switch to dark mode', ['go to settings', 'switch to dark mode']],
   ['en', 'open orders and then go to suppliers', ['open orders', 'go to suppliers']],
   ['en', 'go to inventory then scroll down', ['go to inventory', 'scroll down']],

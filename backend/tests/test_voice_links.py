@@ -252,6 +252,9 @@ TARGETS = [
     ("get_data_status", {}, {"sources": []}, "/archivos", "Fuentes de datos"),
     ("get_usage_limits", {}, {"tier": "free"}, "/facturacion", "Facturación"),
     ("list_demand_plans", {}, {"plans": []}, "/plan-de-demanda", "Plan de demanda"),
+    # A how-to answer: the screen where the task is done, never its form's query.
+    ("get_app_guide", {"topic": "conectar base de datos"},
+     {"matches": [{"path": "/archivos", "tasks": []}]}, "/archivos", "Fuentes de datos"),
 ]
 
 

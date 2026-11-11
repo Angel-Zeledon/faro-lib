@@ -374,7 +374,15 @@ function scrollDirection(toks: Tok[], c: Compiled): 'up' | 'down' | 'top' | 'bot
 function looksLikeQuestion(text: string, raw: Tok[], stripped: Tok[], c: Compiled): boolean {
   if (/[¿?]/.test(text)) return true
   const opensWith = (toks: Tok[], at = 0) => c.questionOpeners.some(o => startsWith(toks, o, at))
-  if (opensWith(raw) || opensWith(stripped)) return true
+  // "Quiero que te conectes a Postgres", "quero que você conecte": once the
+  // preamble is dropped, what is left starts with a bare "que" — the
+  // conjunction that introduces what the user wants DONE, not the "qué" of a
+  // question (folding strips the accent, so look at the text as said). It was
+  // answered as a question and nothing ran (owner, 2026-11-11).
+  const first = stripped[0]
+  const conjunctionQue = stripped.length < raw.length && !!first && first.n === 'que'
+    && text.slice(first.start, first.end).toLowerCase() === 'que'
+  if (opensWith(raw) || (opensWith(stripped) && !conjunctionQue)) return true
   const verb = c.verbs.find(v => v.kind === 'navigate' && startsWith(stripped, v.words))
   return !!verb && opensWith(stripped, verb.words.length)
 }

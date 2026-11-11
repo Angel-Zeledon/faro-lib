@@ -71,7 +71,7 @@ def _call_model(tenant_id: str, req: VoiceResolveRequest):
         client = _client(tenant_id)
         return client.messages.create(
             max_tokens=MAX_OUTPUT_TOKENS,
-            system=voice_prompt.SYSTEM_PROMPT,
+            system=voice_prompt.system_prompt(req.lang),
             messages=[{"role": "user", "content": voice_prompt.user_message(req)}],
             temperature=0,
             response_format={"type": "json_object"},

@@ -20,10 +20,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-# The app screens the assistant may point at (core.DEEP_LINKS); app routes are
-# deliberately Spanish (CLAUDE.md).
-APP_PATHS = ("compras", "pedidos", "inventario", "proveedores", "pronosticos", "ventas", "impacto",
-             "historial", "precision", "archivos", "plan-de-demanda", "facturacion")
+from backend.assistant.links import APP_SCREENS
+
+# The app screens the assistant may point at (core.DEEP_LINKS: every navItems
+# screen, links.APP_SCREENS); app routes are deliberately Spanish (CLAUDE.md).
+APP_PATHS = tuple(p.strip("/") for p in APP_SCREENS)
 
 
 @dataclass(frozen=True)
@@ -166,9 +167,15 @@ class VoiceChannel(Channel):
     over whatever the core returned and gets the same text."""
 
     def _screen_name(self, m: re.Match) -> str:
+        from backend.assistant import app_map
         from backend.notifications.locale import render
         slug = m.group(1).lower()
-        return render(self.language, f"screen_name_{slug}") if slug in APP_PATHS else ""
+        if slug not in APP_PATHS:
+            return ""
+        try:
+            return render(self.language, f"screen_name_{slug}")
+        except KeyError:
+            return app_map.screen_name(f"/{slug}", self.language) or ""
 
     def _clean(self, text: str) -> str:
         text = _MD_IMAGE_OR_LINK.sub(r"\1", text or "")

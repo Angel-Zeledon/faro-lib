@@ -1208,7 +1208,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       const r = await execute(part, vlang, allScreens, progress)
       if (!onRef.current) return
       setStatus(null)
-      if (r.ok && r.rest) queue.unshift(r.rest)
+      // A rest that presses several buttons ("pulsa «Nueva fuente de datos» y
+      // luego pulsa «Base de datos»") is cut like a spoken chain: each press
+      // runs on the screen the previous one left, most with no model at all.
+      if (r.ok && r.rest) queue.unshift(...splitCommand(r.rest, vlang))
       if (!r.ok) {
         if (!chained() && !done.length) { if (!r.silent && !r.shown) showReply(r.text, r.tone); return }
         const n = total()

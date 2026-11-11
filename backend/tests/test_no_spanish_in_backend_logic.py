@@ -115,6 +115,13 @@ _ALLOWED = {
     # The voice resolver prompt quotes the deictic words a user SAYS ("ahí",
     # "eso", "lá") so the model can resolve follow-ups: user vocabulary, not copy.
     "voice/prompt.py",
+    # The app map: the labels each screen SHOWS in es / en / pt (what the model
+    # matches against the names of the elements on screen, checked against
+    # translations.ts by test_voice_appmap.py) and the words users SAY for each
+    # task. Values read from the UI and from user input, not copy.
+    "assistant/app_map.py",
+    # The voice evaluation's utterances: what users say, in their languages.
+    "scripts/voice_eval.py",
     "dataframes/canonical.py",
     # Canonical COLUMN names, not copy: this module writes a CSV that StockAI's own
     # detector reads back, and the quick-start config names the columns in it.
