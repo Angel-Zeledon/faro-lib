@@ -1283,7 +1283,15 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       dialogOpen: !!document.querySelector('[data-confirm-dialog="accept"]'),
       speaking: speakingRef.current,
     }, classify)
-    if (decision.kind === 'ignore') return
+    if (decision.kind === 'ignore') {
+      // Said without the wake word: nothing runs, but the user sees what was
+      // heard and how to address the app (owner, 2026-11-10: "no refleja
+      // cuando le digo stock" — a recogniser that wrote "Estok" or "Stop"
+      // looked like an app that was not listening at all).
+      setHeard(text)
+      showReply(tRef.current('voice.ignored_no_wake'), 'info')
+      return
+    }
     if (decision.kind === 'stop') { turnOff(tRef.current('voice.turned_off')); return }
     if (decision.kind === 'open') { setHeard(text); openWindow(); return }
     // A command consumed the window: back to the free spotter (or release

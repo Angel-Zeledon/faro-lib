@@ -56,6 +56,10 @@ export interface WakeMatch {
    *  dropped; the whole utterance when it did not match. '' when the user
    *  said only the wake word. */
   rest: string
+  /** Matched through "stop" + command (Chrome's Spanish rendering of
+   *  "stock"): the caller must first check the WHOLE utterance is not itself
+   *  a stop/hush phrase ("stop talking", "stop listening"). */
+  viaStop?: boolean
 }
 
 /**
@@ -72,7 +76,12 @@ export function matchWakeWord(text: string): WakeMatch {
   }
   let i = 0
   if (toks[0] && WAKE_OPENERS.has(toks[0].n) && toks[1] && WAKE_WORDS.has(toks[1].n)) i = 1
-  if (!toks[i] || !WAKE_WORDS.has(toks[i].n)) return { matched: false, rest: src.trim() }
+  // Chrome's Spanish recogniser very often writes "stock" as "Stop" (owner,
+  // 2026-11-10: "stock, ve a fuentes de datos" did nothing). "stop" ALONE
+  // still switches voice mode off — that is decided elsewhere and never gets
+  // here as a wake word — but "stop" FOLLOWED BY a command is the wake word.
+  const stopThenCommand = i === 0 && toks[0]?.n === 'stop' && toks.length > 1
+  if (!toks[i] || (!WAKE_WORDS.has(toks[i].n) && !stopThenCommand)) return { matched: false, rest: src.trim() }
   // Nothing but punctuation may come before the wake word.
   const first = src.search(/[A-Za-z0-9À-ɏ]/)
   const lead = first > 0 ? src.slice(0, first) : ''
@@ -83,7 +92,7 @@ export function matchWakeWord(text: string): WakeMatch {
   let rest = src.slice(end).replace(/^[\s,.:;!?\-–—"'»)]+/, '').trim()
   // A question that started before the wake word keeps its opening mark.
   if (rest && lead.includes('¿') && !rest.startsWith('¿')) rest = `¿${rest}`
-  return { matched: true, rest }
+  return stopThenCommand && !WAKE_WORDS.has(toks[0].n) ? { matched: true, rest, viaStop: true } : { matched: true, rest }
 }
 
 /** How the provider classifies an utterance with no screen in view
@@ -163,7 +172,14 @@ export class CommandGate {
   decide(text: string, ctx: GateContext, classify: (s: string) => QuickKind): GateDecision {
     const raw = String(text ?? '').trim()
     if (!raw) return { kind: 'ignore' }
-    const wake = matchWakeWord(raw)
+    let wake = matchWakeWord(raw)
+    if (wake.viaStop) {
+      // "stop talking" / "stop listening" are what they say, not "stock, …".
+      const whole = classify(raw)
+      if (whole === 'stop') { this.close(); return { kind: 'stop' } }
+      if (whole === 'hush') return { kind: 'command', text: raw, via: 'answer' }
+      wake = { matched: true, rest: wake.rest }
+    }
     const body = wake.matched ? wake.rest : raw
     if (wake.matched && !body) {
       this.open(ctx.now)

@@ -166,6 +166,10 @@ const ES: LangVocab = {
     'vuelve a la página anterior', 'regresa a la página anterior', 'anterior', 'pantalla anterior',
   ],
   navigate: [
+    // How Chrome's Spanish recogniser writes "ve a": "vea", "vea a", "valla a"
+    // (owner, 2026-11-10: "stock, vea fuentes de datos" scored 0.73 and went to
+    // the model instead of navigating).
+    'vea', 'vea a', 'vea al', 'vaya a', 'vaya al', 'valla a', 'valla al', 'bea a',
     've a', 've al', 'vete a', 'ir a', 'ir al', 'vamos a', 'vamos al', 'llévame a', 'llévame al', 'abre',
     'abrir', 'ábreme', 'muéstrame', 'muestra', 'mostrar', 'enséñame', 'navega a', 'navegar a', 'pasa a',
     'cambia a', 'entra a', 'entra en', 'entrar a', 'regresa a', 'vuelve a', 'quiero ver', 'ver', 've',

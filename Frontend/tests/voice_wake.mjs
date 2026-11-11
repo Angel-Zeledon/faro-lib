@@ -83,7 +83,6 @@ const notWakes = [
   'stop',
   'Stop.',
   'para',
-  'stop listening',
   'store',
   'esto ve a pedidos',
   'estoque do arroz',
@@ -200,6 +199,22 @@ test('gate: "para" turns off without the wake word', () => {
 test('gate: "stop" turns off without the wake word (en)', () => {
   const g = new CommandGate()
   return g.decide('stop', idle(0), en).kind === 'stop'
+})
+// Chrome's Spanish recogniser writes "stock" as "Stop" (owner, 2026-11-10):
+// "stop" + a command is the wake word, "stop" + a stop/hush phrase is not.
+test('gate: "Stop ve a pedidos" is the wake word plus a command', () => {
+  const g = new CommandGate()
+  const d = g.decide('Stop ve a pedidos', idle(0), es)
+  return d.kind === 'command' && d.text === 've a pedidos'
+})
+test('gate: "stop listening" still turns voice mode off', () => {
+  const g = new CommandGate()
+  return g.decide('stop listening', idle(0), en).kind === 'stop'
+})
+test('gate: "stop talking" still only hushes', () => {
+  const g = new CommandGate()
+  const d = g.decide('stop talking', idle(0), en)
+  return d.kind === 'command' && d.via === 'answer'
 })
 test('gate: "stop" in a Spanish session turns off too', () => {
   const g = new CommandGate()
