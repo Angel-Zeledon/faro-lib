@@ -18,6 +18,7 @@ import { INTRO_SEEN_KEY } from '@/components/layout/AppIntro'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useAuthErrorText } from '@/hooks/useAuthErrorText'
+import { takeNext } from '@/lib/postLogin'
 
 export default function SocialCallbackPage() {
   const { t } = useLanguage()
@@ -48,7 +49,7 @@ export default function SocialCallbackPage() {
           tenant_id: res.user.tenant_id,
         })
         try { sessionStorage.removeItem(INTRO_SEEN_KEY) } catch { /* storage blocked */ }
-        router.replace('/hoy')
+        router.replace(takeNext() ?? '/hoy')
       })
       .catch(e => setError(authErrorText(e, 'errors.oauth_exchange_invalid')))
     // One-shot by design; `t`/`authErrorText` change identity every render.

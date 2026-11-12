@@ -108,6 +108,10 @@ class TestEveryMutatingRouteIsDeclared:
             "/inbound/email",
             "/whatsapp", "/supplier-portal", "/trial", "/feedback", "/me", "/users/me",
             "/alerts", "/messages", "/entitlements", "/mcp",
+            # OAuth for MCP connectors: register/token/revoke authenticate the
+            # client, not a person; approving or revoking a connection is the
+            # person's own act, and the token is held to their custom role.
+            "/oauth",
             # No person behind these: a signed token in the URL, or the HMAC
             # of the installation key (the Rust API calling Python).
             "/approval-links", "/customer-portal/public", "/public/report-unsubscribe",

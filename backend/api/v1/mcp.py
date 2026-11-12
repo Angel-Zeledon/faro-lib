@@ -27,7 +27,10 @@ from backend.mcp import protocol
 router = APIRouter(tags=["mcp"])
 log = logging.getLogger(__name__)
 
-_UNAUTHENTICATED_HEADERS = {"WWW-Authenticate": 'Bearer realm="stockai"'}
+
+def _unauthenticated_headers() -> dict:
+    from backend.oauth.service import www_authenticate
+    return {"WWW-Authenticate": www_authenticate()}
 
 
 def _bearer_header_present(request: Request) -> None:
@@ -61,7 +64,9 @@ def _bearer_header_present(request: Request) -> None:
                 "at /automatizacion, under the API Keys tab, and send it as "
                 "'Authorization: Bearer sk_live_...'."
             ),
-            headers=_UNAUTHENTICATED_HEADERS,
+            # Names the OAuth metadata (RFC 9728), which is how claude.ai and
+            # ChatGPT find the authorization server for a custom connector.
+            headers=_unauthenticated_headers(),
         )
 
 

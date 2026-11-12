@@ -1592,6 +1592,44 @@ export const listApiKeys = (opts?: RequestOpts) =>
 export const revokeApiKey = (id: string) =>
   request<{ revoked: string }>('DELETE', `/api-keys/${id}`)
 
+// ── Connected AI apps (OAuth for MCP connectors, backend/api/v1/oauth.py) ────
+// What /autorizar shows before the person decides.
+export interface OAuthRequestView {
+  client_name:       string
+  client_uri:        string | null
+  redirect_host:     string
+  tenant_name:       string | null
+  user_role:         'admin' | 'analyst' | 'viewer'
+  requested_level:   OAuthLevel
+  can_write:         boolean
+  feature_available: boolean
+}
+export type OAuthLevel = 'read' | 'write'
+export interface OAuthGrant {
+  id:            string
+  user_id:       string
+  user_email:    string | null
+  user_name:     string | null
+  client_name:   string
+  redirect_host: string | null
+  level:         OAuthLevel
+  scope:         string
+  created_at:    string
+  last_used_at:  string | null
+  is_own:        boolean
+}
+export const getOAuthRequest = (requestId: string) =>
+  request<OAuthRequestView>('GET', `/oauth/authorize/requests/${encodeURIComponent(requestId)}`)
+// The answer is where to send the browser: the app's redirect URI with the
+// one-time code, or with error=access_denied.
+export const decideOAuthRequest = (requestId: string, approve: boolean, level?: OAuthLevel) =>
+  request<{ redirect_url: string }>('POST', '/oauth/authorize/decision',
+    { request_id: requestId, approve, level })
+export const listOAuthGrants = (opts?: RequestOpts) =>
+  request<OAuthGrant[]>('GET', '/oauth/grants', undefined, opts)
+export const revokeOAuthGrant = (id: string) =>
+  request<{ revoked: string }>('DELETE', `/oauth/grants/${encodeURIComponent(id)}`)
+
 // API-key calls this month (UTC), by day and by key. Admin only.
 export const getApiKeyUsage = (month?: string) =>
   request<import('./types').ApiKeyUsage>(

@@ -43,6 +43,7 @@
     {"class": "write", "prefix": "/messages", "permission": "open"},
     {"class": "write", "prefix": "/entitlements", "permission": "open"},
     {"class": "write", "prefix": "/mcp", "permission": "open"},
+    {"class": "write", "prefix": "/oauth", "permission": "open"},
 
     {"class": "write", "prefix": "/sessions", "permission": "manage_sessions"},
     {"class": "write", "prefix": "/sessions/{}/train", "permission": "run_training"},
