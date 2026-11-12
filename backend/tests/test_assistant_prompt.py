@@ -145,7 +145,9 @@ def test_a_sales_total_is_admitted_missing_and_what_is_known_is_given():
     ("get_usage_limits", "what plan do I have"),
     # Production 2026-11-12: "¿qué tan preciso es…?" went to the back-test and
     # answered "no data" while the forecast held a WAPE of 4.6%.
-    ("get_backtest", "call get_forecast first"),
+    ("get_backtest", "ONE named product's accuracy"),
+    # ...and "which product is forecast worst" is not answered from one product.
+    ("get_backtest", "forecast worst or best is only known here"),
 ])
 def test_tool_descriptions_say_which_questions_they_answer(tool, phrase):
     from backend.assistant.tools import BY_NAME
