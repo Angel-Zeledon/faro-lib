@@ -124,6 +124,14 @@ class TestEvasion:
         assert ev.evasion("No puedo hacerlo yo, pero en Fuentes de datos pulsa «Nueva fuente "
                           "de datos».", "howto", "es") is None
 
+    def test_a_label_echoed_from_the_question_is_not_a_step(self):
+        # "base de datos" is also a tab's label; repeating the question's words
+        # in a refusal names no step.
+        q = "Quiero que te conectes a una base de datos Postgres"
+        assert ev.evasion(PROD_FAILURE, "howto", "es", q)
+        # The same label IS a step when the question did not say it.
+        assert ev.evasion(PROD_FAILURE, "howto", "es", "¿Cómo conecto mis ventas?") is None
+
     def test_a_go_look_answer_to_a_data_question_is_evasive(self):
         assert ev.evasion("Puedes revisar eso en la pantalla de Pedidos.", "data", "es")
         assert ev.evasion("I can't see your orders, please check the Orders screen.",
@@ -220,6 +228,12 @@ def _counts(tenant_id):
 
 
 class TestRun:
+    @pytest.fixture(autouse=True)
+    def _warm(self):
+        # What `main` does before the first case: a cold import is not the
+        # answer's time (scripts/voice_ask_eval.py `warm_up`).
+        ev.warm_up()
+
     def test_the_production_failure_is_caught_end_to_end(
             self, registered_user, monkeypatch, caplog):
         fake = _FakeLLM(PROD_FAILURE)

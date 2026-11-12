@@ -370,22 +370,25 @@ def _labels(lang: str) -> list[str]:
     return [fold(x) for x in out if len(x) >= 4]
 
 
-def has_label(text: str, lang: str) -> bool:
-    """A button's exact label (as the app map writes it) or a «quoted» one."""
+def has_label(text: str, lang: str, question: str = "") -> bool:
+    """A button's exact label (as the app map writes it) or a «quoted» one.
+    A label the question already says is not one: "No puedo conectarme a una
+    base de datos" echoes "base de datos" (also a tab's label) from the
+    question and names no step (the production failure of 2026-11-11)."""
     if re.search(r"[«\"“].{3,60}?[»\"”]", text or ""):
         return True
-    t = fold(text)
-    return any(label in t for label in _labels(lang))
+    t, asked = fold(text), fold(question)
+    return any(label in t and label not in asked for label in _labels(lang))
 
 
-def evasion(text: str, kind: str, lang: str) -> str | None:
+def evasion(text: str, kind: str, lang: str, question: str = "") -> str | None:
     """Why the answer is a refusal or a "go look" with no substance, or None.
     A gap case may say it does not have the figure."""
     t = fold(text)
     hit = next((p for p in REFUSALS + POINTERS if p in t), None)
     if not hit or kind == "gap":
         return None
-    substance = has_label(text, lang) if kind == "howto" else has_figure(text)
+    substance = has_label(text, lang, question) if kind == "howto" else has_figure(text)
     if substance:
         return None
     return f"'{hit}' with no {'button label' if kind == 'howto' else 'figure'}"
@@ -413,7 +416,7 @@ def grade(case: Case, *, answer: str, source: str, reason: str | None, tools: li
         return ["empty: no answer"]
     if source != "model":
         misses.append(f"rules: answered by rules, not the model ({reason})")
-    why = evasion(answer, case.kind, case.lang)
+    why = evasion(answer, case.kind, case.lang, case.say)
     if why:
         misses.append(f"evasive: {why}")
     ran = {t for t in tools if not t.endswith("!")}
@@ -682,6 +685,17 @@ def summary(outcomes: list[Outcome]) -> list[str]:
     return lines
 
 
+def warm_up() -> None:
+    """Import what the core imports lazily, before the first case's clock runs.
+
+    The assistant reads stock through `backend.api.v1.inventory`, imported on
+    first use; cold, that import (the optimizer behind it) took 8.5 s of the
+    12 s ASK_BUDGET_S, so the first case of a fresh process failed as a
+    timeout — a cost the API pays once at startup, not per question.
+    """
+    import backend.api.v1.inventory  # noqa: F401
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--tenant", required=True, help="The tenant whose data and AI provider answer.")
@@ -711,6 +725,7 @@ def main(argv: list[str] | None = None) -> int:
              and (not args.category or c.category == args.category)]
     if args.limit:
         cases = cases[: args.limit]
+    warm_up()
     facts = gather_facts(args.tenant, user, role)
     print(f"voice ask eval: {len(cases)} cases, role {role}, judge "
           f"{'off' if args.no_judge else 'on'}; facts: {sorted(facts)}")
