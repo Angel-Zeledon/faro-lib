@@ -171,6 +171,14 @@ Do NOT run `npm run build` while `next dev` is running — it corrupts the dev s
   happen. Walls: `test_mcp_full_surface.py`. A new non-DELETE write with no
   inverse goes into `DESTRUCTIVE_WRITES`. `Frontend/src/data/mcp-tools.json`
   is exported by `backend/scripts/export_mcp_tools.py` (staleness-tested).
+  **OAuth 2.1** (`backend/oauth/`, same day): claude.ai / ChatGPT add StockAI
+  as a custom connector from the URL; dynamic client registration, PKCE S256,
+  consent on `/autorizar`, opaque `sat_`/`srt_` tokens stored hashed. A token
+  is accepted wherever a key is, with the same surface/scope/plan/meter checks,
+  but acts as the person who approved it (their warehouses; `mcp:write` is an
+  analyst only while that person is one). Revocable on the API keys tab
+  ("Aplicaciones conectadas"). Discovery paths are Next.js rewrites to the
+  backend root. Walls: `test_mcp_oauth.py`.
 - **Removed 2026-09-20**: the Alegra and Siigo accounting integrations, the
   `/integraciones` screen and `integration_connections`. Written, never run
   against a live account. Do not reintroduce an ERP connector without an account

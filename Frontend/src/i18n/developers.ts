@@ -292,7 +292,7 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
       toolsNav: 'Herramientas MCP',
       title: 'StockAI en tu asistente de IA (MCP)',
       lead:
-        'StockAI se conecta a Claude, ChatGPT y cualquier asistente de IA que hable MCP (Model Context Protocol). Por esa conexión el asistente puede hacer lo mismo que la API, conversando contigo: decirte qué pedir, preparar y aprobar órdenes de compra, revisar la precisión del pronóstico o lanzar un reentrenamiento. Los cambios los apruebas tú.',
+        'StockAI se conecta a Claude, ChatGPT y cualquier asistente de IA que hable MCP (Model Context Protocol). Por esa conexión el asistente puede hacer lo mismo que la API, conversando contigo: decirte qué pedir, preparar y enviar órdenes de compra, revisar la precisión del pronóstico o lanzar un reentrenamiento. Los cambios los apruebas tú.',
       facts: {
         url: 'Servidor MCP',
         auth: 'Acceso',
@@ -303,7 +303,7 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
       can: [
         '«¿Qué tengo que pedir hoy, y por qué?»',
         '«Arma la orden para Distribuidora Andina con las cantidades sugeridas.»',
-        '«Aprueba la orden de Distribuidora Andina.»',
+        '«Envía la orden de Distribuidora Andina al proveedor.»',
         '«¿Qué tan preciso fue el pronóstico del mes pasado?»',
         '«¿Qué productos están en sobrestock y cuánto dinero tienen parado?»',
         '«Reentrena el pronóstico con las ventas de esta semana.»',
@@ -325,8 +325,8 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
           label: 'claude.ai y Claude Desktop',
           steps: [
             'En claude.ai abre Customize → Connectors, pulsa «+ Add» y elige «Add custom connector».',
-            'Ponle de nombre StockAI, pega la URL de abajo y pulsa «Continue».',
-            'En Authentication elige iniciar sesión. Claude te lleva a StockAI: entras con tu cuenta y apruebas el acceso.',
+            'Ponle de nombre StockAI, pega la URL de abajo y pulsa «Add». No hace falta nada en «Advanced settings».',
+            'Pulsa «Connect» junto a StockAI. Claude te lleva a StockAI: entras con tu cuenta y apruebas el acceso.',
             'Actívalo en un chat desde «+» → Connectors. En Claude Desktop aparece solo, porque los conectores van con tu cuenta de Claude.',
           ],
           note: 'En los planes Team y Enterprise de Claude, el conector lo agrega un Owner en Organization settings → Connectors; cada persona luego pulsa «Connect».',
@@ -613,7 +613,7 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
       toolsNav: 'MCP tools',
       title: 'StockAI in your AI assistant (MCP)',
       lead:
-        'StockAI connects to Claude, ChatGPT and any AI assistant that speaks MCP (Model Context Protocol). Over that connection the assistant can do what the API does, in conversation with you: tell you what to order, draft and approve purchase orders, check forecast accuracy or start a retrain. You approve the changes.',
+        'StockAI connects to Claude, ChatGPT and any AI assistant that speaks MCP (Model Context Protocol). Over that connection the assistant can do what the API does, in conversation with you: tell you what to order, draft and send purchase orders, check forecast accuracy or start a retrain. You approve the changes.',
       facts: {
         url: 'MCP server',
         auth: 'Access',
@@ -624,7 +624,7 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
       can: [
         '"What do I need to order today, and why?"',
         '"Draft the order for Distribuidora Andina with the suggested quantities."',
-        '"Approve the Distribuidora Andina order."',
+        '"Send the Distribuidora Andina order to the supplier."',
         '"How accurate was last month\'s forecast?"',
         '"Which products are overstocked, and how much money is sitting in them?"',
         '"Retrain the forecast with this week\'s sales."',
@@ -646,8 +646,8 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
           label: 'claude.ai and Claude Desktop',
           steps: [
             'In claude.ai open Customize → Connectors, click "+ Add" and choose "Add custom connector".',
-            'Name it StockAI, paste the URL below and click "Continue".',
-            'Under Authentication choose to sign in. Claude takes you to StockAI: sign in with your account and approve the access.',
+            'Name it StockAI, paste the URL below and click "Add". Nothing is needed under "Advanced settings".',
+            'Click "Connect" next to StockAI. Claude takes you to StockAI: sign in with your account and approve the access.',
             'Turn it on in a chat from "+" → Connectors. Claude Desktop shows it too, because connectors belong to your Claude account.',
           ],
           note: 'On Claude Team and Enterprise plans, an Owner adds the connector in Organization settings → Connectors; each person then clicks "Connect".',

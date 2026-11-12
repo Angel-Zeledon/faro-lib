@@ -742,15 +742,30 @@ class TestApiKeys:
 
 class TestOtherChannels:
     def test_mcp_inventory_tool_inherits_the_scope(self, world):
-        from backend.auth.guards import CurrentUser
-        from backend.mcp import catalog
+        # Since 2026-11-11 every MCP tool runs the REST endpoint with the
+        # caller's own credential, so the scope must survive that hop: a key
+        # minted by the Norte-only analyst inherits Norte, and the MCP answer
+        # through it is Norte-only too.
+        r = world.client.post("/api/v1/api-keys", headers=world.norte_h,
+                              json={"name": f"k-{uuid4().hex[:6]}", "scope": "write"})
+        key = _data(r)["key"]
+        kh = {"Authorization": f"Bearer {key}", "Accept": "application/json, text/event-stream"}
 
-        user = CurrentUser(world.norte["id"], world.tid, "analyst")
-        data = catalog._inventory_status(user, {"session_id": world.sid})
-        assert {i["warehouse"] for i in data["items"]} == {"Norte"}
-        with pytest.raises(Exception) as exc:
-            catalog._morning_briefing(user, {"session_id": world.sid})
-        assert getattr(exc.value, "code", "") == COMPANY
+        def call(name):
+            resp = world.client.post("/api/v1/mcp", headers=kh, json={
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": {"session_id": world.sid}}})
+            assert resp.status_code == 200, resp.text
+            return resp.json()["result"]
+
+        inv = call("get_inventory_status")
+        assert not inv.get("isError"), inv
+        data = json.loads(inv["content"][0]["text"])
+        assert data["items"] and {i["warehouse"] for i in data["items"]} == {"Norte"}
+
+        briefing = call("get_morning_briefing")
+        assert briefing.get("isError") is True
+        assert COMPANY in briefing["content"][0]["text"]
 
     def test_the_whatsapp_bot_declines_a_scoped_user(self, world):
         from backend.notifications.locale import render_es

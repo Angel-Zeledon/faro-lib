@@ -14,9 +14,12 @@ What this deliberately does NOT do:
 * **No session id.** The key is the session (`backend/mcp/protocol.py` says why).
 * **No SSE.** `GET /mcp` answers 405, which the transport spec allows for a
   server with nothing to push. Every answer fits in the POST's response.
-* **No OAuth.** StockAI's machine credential is a static key the customer generates
-  in the app. A client that expects an OAuth dance gets a plain
-  `WWW-Authenticate: Bearer` and a message naming the screen the key comes from.
+
+Authentication: an `sk_live_*` key, or (since 2026-11-11) an OAuth 2.1 access
+token (`backend/oauth/`), which is how claude.ai and ChatGPT add StockAI as a
+custom connector. A 401 carries `WWW-Authenticate: Bearer resource_metadata=…`
+pointing at the RFC 9728 metadata, so those clients start the sign-in on their
+own. Both credentials pass the same guards in `backend/auth/guards.py`.
 """
 from __future__ import annotations
 
