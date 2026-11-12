@@ -563,6 +563,9 @@ class TestTokenSemantics:
         execute("UPDATE tenants SET tier = 'free' WHERE id = %s", (paid["id"],))
         r = client.post(MCP, json=rpc("ping"), headers=tok["headers"])
         assert r.status_code == 403 and r.json()["error_code"] == "plan_feature_locked"
+        # The MCP gate itself refused, not the generic API one: today every plan
+        # with the API also has MCP, so only the feature name tells them apart.
+        assert r.json()["error_params"]["feature"] == "mcp"
 
     def test_deactivated_person_is_a_401(self, client, connect, analyst_headers, analyst_user, paid):
         tok = connect(analyst_headers)
