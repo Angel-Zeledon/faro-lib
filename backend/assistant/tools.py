@@ -880,7 +880,9 @@ TOOLS: tuple[Tool, ...] = (
     Tool("get_backtest",
          "Forecast vs reality (the Precision screen): a run's forecast graded against sales that "
          "really happened — a back-test's held-out periods by default — with pooled WAPE, bias "
-         "and verdict, the worst and best products, or one product's figures.",
+         "and verdict, the worst and best products, or one product's figures. For 'how "
+         "accurate is X's forecast' call get_forecast first: its WAPE is there even when no "
+         "real sales overlap a forecast yet.",
          {"type": "object", "properties": {
              "session": {"type": "string", "description": "Run name or id; default: the latest back-test."},
              "sku": _PRODUCT_ARG},
