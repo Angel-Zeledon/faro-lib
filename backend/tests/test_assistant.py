@@ -395,6 +395,26 @@ class TestGrounding:
         from backend.assistant.grounding import unverified_numbers
         assert unverified_numbers(reply, "order 78 units; capital 25430; margin 0.3") == [bad]
 
+    @pytest.mark.parametrize("reply", [
+        "Pide Aceite Vegetal 900 mililitros", "Papas Fritas 200 gramos", "Jugo de 1.5 litros",
+    ])
+    def test_a_size_from_a_product_name_said_apart_is_not_a_claim(self, reply):
+        # Production 2026-11-12: "Aceite Vegetal 900 mililitros" spoken, then
+        # "No pude verificar estas cifras: 900" about the product's own name.
+        from backend.assistant.grounding import unverified_numbers
+        evidence = "Aceite Vegetal 900ml [SKU-024]; Papas Fritas 200g; Jugo 1.5L"
+        assert unverified_numbers(reply, evidence) == []
+
+    def test_thousands_said_in_words_are_one_figure(self):
+        # Production 2026-11-12: "unas 9 mil 693 unidades" flagged 693.
+        from backend.assistant.grounding import unverified_numbers
+        assert unverified_numbers("unas 9 mil 693 unidades", "total 9693.2") == []
+        assert unverified_numbers("unas 9 mil 900 unidades", "total 9693.2") == ["9900"]
+
+    def test_a_size_in_a_name_does_not_verify_an_unrelated_figure(self):
+        from backend.assistant.grounding import unverified_numbers
+        assert unverified_numbers("Pide 780 unidades", "Aceite Vegetal 900ml") == ["780"]
+
     def test_codes_dates_and_small_counts_are_not_claims(self):
         from backend.assistant.grounding import unverified_numbers
         reply = "1. La orden OC-000123 del 2026-08-11 para SKU-881 (Aceite 1L) y 3 productos más."
