@@ -1,0 +1,121 @@
+{
+ "generated_by": "backend/scripts/export_mcp_tools.py",
+ "endpoint_path": "/api/v1/mcp",
+ "protocol_versions": ["2025-11-25"],
+ "counts": {
+  "tools": 5,
+  "read": 3,
+  "write": 2,
+  "destructive": 1,
+  "operations_reachable": 308
+ },
+ "tools": [
+  {
+   "name": "get_morning_briefing",
+   "title": "Morning briefing",
+   "description": "What to buy today, with the reason behind each line. Reads the active forecast run unless session_id names another one.",
+   "group": "planning",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {"type": "string", "description": "The forecast run to read. Omit it to use the active one."}
+    },
+    "required": []
+   },
+   "example_arguments": {}
+  },
+  {
+   "name": "get_inventory_status",
+   "title": "Inventory status",
+   "description": "The stock signal per SKU, most urgent first. Filter by signal or supplier rather than raising limit; the summary always counts every matching SKU.",
+   "group": "inventory",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "signal": {"type": "string", "enum": ["PEDIR_YA", "PEDIR_PRONTO", "OK", "SOBRESTOCK", "SIN_DATOS"], "description": "Return only SKUs carrying this signal."},
+     "supplier": {"type": "string", "description": "Return only SKUs whose supplier matches this name."},
+     "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50, "description": "How many SKUs to return, most urgent first."}
+    },
+    "required": []
+   },
+   "example_arguments": {"signal": "PEDIR_YA", "limit": 20}
+  },
+  {
+   "name": "create_purchase_order",
+   "title": "Draft a purchase order",
+   "description": "Creates a draft purchase order for one supplier from the suggested quantities. Nothing is sent to the supplier until a person approves it.",
+   "group": "purchase-orders",
+   "scope": "write",
+   "read_only": false,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "supplier": {"type": "string", "description": "The supplier to order from, as StockAI stores it."},
+     "lines": {
+      "type": "array",
+      "description": "The SKUs and quantities. Omit it to take every suggested line for that supplier.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "sku": {"type": "string", "description": "The product code."},
+        "quantity": {"type": "number", "minimum": 0, "description": "Units to order."}
+       },
+       "required": ["sku", "quantity"]
+      }
+     }
+    },
+    "required": ["supplier"]
+   },
+   "example_arguments": {"supplier": "Distribuidora Andina", "lines": [{"sku": "SKU-1042", "quantity": 120}]}
+  },
+  {
+   "name": "cancel_purchase_order",
+   "title": "Cancel a purchase order",
+   "description": "Cancels a purchase order that has not been received. Destructive: the call is refused unless confirm is true, and the client should ask the person first.",
+   "group": "purchase-orders",
+   "scope": "write",
+   "read_only": false,
+   "destructive": true,
+   "needs_confirm": true,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "po_id": {"type": "string", "description": "The purchase order to cancel."},
+     "reason": {"type": "string", "description": "Why it is cancelled; kept in the audit trail."},
+     "confirm": {"type": "boolean", "description": "Must be true. Set it only after the person has approved the cancellation."}
+    },
+    "required": ["po_id", "confirm"]
+   },
+   "example_arguments": {"po_id": "po_8f3a21", "reason": "Supplier out of stock", "confirm": true}
+  },
+  {
+   "name": "search_operations",
+   "title": "Search the API",
+   "description": "Finds API operations by what they do, among every operation an API key can call. Use describe_operation to read one and call_operation to run it.",
+   "group": "discovery",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "query": {"type": "string", "description": "What you want to do, in a few words."},
+     "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10, "description": "How many operations to return."}
+    },
+    "required": ["query"]
+   },
+   "example_arguments": {"query": "supplier lead time"}
+  }
+ ]
+}

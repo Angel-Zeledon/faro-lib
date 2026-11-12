@@ -371,7 +371,7 @@ export const LEGAL_EXTRA_ES: Record<ExtraKey, LegalDoc> = {
         title: 'El asistente solo lee',
         blocks: [
           'El asistente puede consultar tu cuenta, pero **no puede actuar**: no aprueba órdenes de compra, no registra recepciones, no cambia datos ni borra nada. Cuando una respuesta implica hacer algo, te dice en qué pantalla hacerlo, y lo haces tú.',
-          'Lo mismo vale para el servidor MCP que puedes conectar a tu propio asistente de IA con una clave de API: solo tiene herramientas de lectura.',
+          'El servidor MCP que puedes conectar a tu propio asistente de IA (Claude, ChatGPT u otro) es distinto: hace lo que la API, con el acceso que le des. Con acceso de lectura solo consulta; con acceso de escritura puede crear y cambiar, y una acción que no se deshace exige que confirmes antes. Lo que haga cuenta como hecho por tu cuenta.',
         ],
       },
       {
@@ -1084,7 +1084,7 @@ export const LEGAL_EXTRA_EN: Record<ExtraKey, LegalDoc> = {
         title: 'The assistant only reads',
         blocks: [
           'The assistant can look things up in your account, but **it cannot act**: it does not approve purchase orders, register receptions, change data or delete anything. When an answer involves doing something, it tells you which screen to do it on, and you do it.',
-          'The same holds for the MCP server you can connect to your own AI assistant with an API key: it only has read tools.',
+          'The MCP server you can connect to your own AI assistant (Claude, ChatGPT or another) is different: it does what the API does, with the access you give it. With read access it only looks things up; with write access it can create and change things, and an action that cannot be undone needs you to confirm first. What it does counts as done by your account.',
         ],
       },
       {

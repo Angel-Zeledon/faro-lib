@@ -72,10 +72,10 @@ const es: SiteMetaCopy = {
     },
   },
   developers: {
-    title: 'StockAI API para desarrolladores: documentación y ejemplos',
+    title: 'StockAI API y servidor MCP para desarrolladores: documentación y ejemplos',
     description:
-      'Conecta tu ERP, POS o sistema propio a StockAI: API key de lectura o escritura, límites de uso ' +
-      'y la referencia completa de endpoints con ejemplos curl.',
+      'Conecta tu ERP, POS o sistema propio a StockAI con la API, o agrega StockAI como conector MCP en Claude, ' +
+      'ChatGPT, Cursor o VS Code. Claves de lectura o escritura, límites y la referencia completa de endpoints y herramientas.',
   },
   ogCard: {
     headline: ['Predicción de ventas', 'con IA, producto', 'por producto.'],
@@ -135,10 +135,10 @@ const en: SiteMetaCopy = {
     },
   },
   developers: {
-    title: 'StockAI API for developers: documentation and examples',
+    title: 'StockAI API and MCP server for developers: documentation and examples',
     description:
-      'Connect your ERP, POS or in-house system to StockAI: read or write API keys, usage limits ' +
-      'and the full endpoint reference with curl examples.',
+      'Connect your ERP, POS or in-house system to StockAI with the API, or add StockAI as an MCP connector in Claude, ' +
+      'ChatGPT, Cursor or VS Code. Read or write keys, limits and the full endpoint and tool reference.',
   },
   ogCard: {
     headline: ['AI sales', 'forecasting, product', 'by product.'],

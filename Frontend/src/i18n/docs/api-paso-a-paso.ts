@@ -14,7 +14,9 @@
 //   backend/api/v1/inventory_sync.py, backend/inventory_sync/ingest.py   push profiles, batch_id
 //   backend/file_drop/service.py           file drop (screen-only: tag `file-drop` is internal)
 //   backend/webhooks/{catalog,signing,policy}.py   events, X-StockAI-Signature, 1/5/15/40 min retries
-//   backend/mcp/catalog.py, mcp_server/    five read-only tools, stdio pipe
+//   backend/mcp/, mcp_server/              the API's actions as tools (writes need write access,
+//                                          destructive ones confirm: true), stdio pipe; full list on
+//                                          /desarrolladores#mcp-herramientas (src/data/mcp-tools.json)
 //   sdk/python/stockai_client.py, sdk/typescript/stockai-client.ts
 //   integrations/n8n/*.json, integrations/README.md
 import type { DocSectionContent } from '@/i18n/docs/types'
@@ -504,7 +506,8 @@ curl -X POST   https://app.stockai.es/api/v1/webhooks/$HOOK/enable        -H "Au
 curl -X DELETE https://app.stockai.es/api/v1/webhooks/$HOOK               -H "Authorization: Bearer $STOCKAI_KEY"`
 
 const MCP_REMOTE = `URL      https://app.stockai.es/api/v1/mcp
-Header   Authorization: Bearer sk_live_...`
+Auth     sign in with your StockAI account (OAuth)
+         or  Authorization: Bearer sk_live_...`
 
 const MCP_DESKTOP = `{
   "mcpServers": {
@@ -531,8 +534,8 @@ curl -X POST https://app.stockai.es/api/v1/mcp \\
 # 2. The catalogue
 curl -X POST https://app.stockai.es/api/v1/mcp -H "Authorization: Bearer $STOCKAI_KEY" \\
   -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
-# -> get_planning_context, get_inventory_status, get_morning_briefing,
-#    list_data_sources, get_training_status
+# -> the tool catalogue: name, description, inputSchema and annotations
+#    (readOnlyHint / destructiveHint) for each tool
 
 # 3. A call
 curl -X POST https://app.stockai.es/api/v1/mcp -H "Authorization: Bearer $STOCKAI_KEY" \\
@@ -620,7 +623,7 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
           ['Pedidos y proveedores', 'Registrar órdenes, recibirlas y sacar las aprobadas hacia tu ERP con un cursor. Ver [Pedidos y proveedores](/docs/api-paso-a-paso/pedidos-y-proveedores).'],
           ['Sincronización', 'Empujar el stock desde tu sistema en lotes idempotentes y vigilar que esté al día. Ver [Sincronización y archivos](/docs/api-paso-a-paso/sincronizacion-y-archivos).'],
           ['Webhooks', 'Que StockAI avise a tu sistema cuando se aprueba una orden o un producto está por agotarse. Ver [Webhooks](/docs/api-paso-a-paso/webhooks).'],
-          ['MCP', 'Conectar un asistente de IA que lee tu semáforo. Ver [MCP](/docs/api-paso-a-paso/mcp).'],
+          ['MCP', 'Conectar Claude, ChatGPT u otro asistente de IA, que hace lo mismo que la API conversando contigo. Ver [MCP](/docs/api-paso-a-paso/mcp).'],
         ] },
         { t: 'h2', id: 'who', text: 'Quién puede usarla' },
         { t: 'p', text: 'La API y el servidor MCP son funciones de pago. Lo que decide si tu cuenta los tiene es su plan:' },
@@ -689,8 +692,8 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         { t: 'p', text: 'Si todavía no hay ninguna, la pestaña dice «Aún no tienes API keys.». Debajo de la lista está la tarjeta «Sandbox para desarrolladores»: ver [Sandbox y versiones](/docs/api-paso-a-paso/sandbox-y-versiones).' },
         { t: 'h2', id: 'scopes', text: 'Lectura o escritura' },
         { t: 'table', head: ['Permiso en la app', '`scope`', 'Actúa como', 'Puede'], rows: [
-          ['Solo leer', '`read`', 'Usuario de solo lectura (`viewer`)', 'Todo lo que solo consulta: semáforo, stock, pronósticos, órdenes, el feed para tu ERP, la salud de la sincronización, MCP.'],
-          ['Leer y escribir', '`write`', 'Analista (`analyst`)', 'Además: subir archivos, entrenar, editar stock y proveedores, registrar y recibir órdenes, empujar stock, crear webhooks.'],
+          ['Solo leer', '`read`', 'Usuario de solo lectura (`viewer`)', 'Todo lo que solo consulta: semáforo, stock, pronósticos, órdenes, el feed para tu ERP, la salud de la sincronización, y las herramientas MCP de lectura.'],
+          ['Leer y escribir', '`write`', 'Analista (`analyst`)', 'Además: subir archivos, entrenar, editar stock y proveedores, registrar y recibir órdenes, empujar stock, crear webhooks, y las herramientas MCP que escriben.'],
         ] },
         { t: 'p', text: 'Ninguna llave puede ser administrador. Una llave de lectura que intenta escribir recibe `403` con `error_code: "api_key_scope_insufficient"` y `error_params: {"required_scope": "write", "key_scope": "read"}`. Usa la llave más débil que alcance: una de lectura para un tablero de BI o un asistente, una de escritura solo para el proceso que de verdad escribe.' },
         { t: 'note', tone: 'info', title: 'Llaves limitadas a bodegas', text: 'Si quien crea la llave tiene acceso solo a algunas bodegas, la llave nace limitada a esas mismas bodegas: nunca alcanza más que su creador.' },
@@ -1234,38 +1237,38 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
       title: 'El servidor MCP',
       nav: 'MCP',
       description:
-        'Conecta un asistente de IA a StockAI con el Model Context Protocol: cinco herramientas de solo lectura, por URL o con un cliente de escritorio como Claude Desktop.',
+        'Conecta Claude, ChatGPT u otro asistente de IA a StockAI con el Model Context Protocol: desde claude.ai o ChatGPT iniciando sesión, desde Claude Code, Cursor o VS Code con una llave, o por stdio.',
       blocks: [
-        { t: 'p', text: 'MCP es el protocolo con el que un asistente de IA usa herramientas externas. StockAI tiene un servidor MCP en `/api/v1/mcp`: el asistente puede preguntar qué comprar hoy y responder con tus datos. Usa la misma llave `sk_live_` que la API, el mismo tope de 120 llamadas por minuto y el mismo tope diario. Necesita un plan con MCP (Completo, Corporativo o prueba); si no, `403 plan_feature_locked`.' },
-        { t: 'note', tone: 'info', text: 'El MCP usa una llave de API: está en los mismos planes que la API, cuentas de prueba incluidas, y nunca en el gratuito.' },
-        { t: 'h2', id: 'tools', text: 'Las cinco herramientas' },
-        { t: 'table', head: ['Herramienta', 'Qué devuelve', 'Argumentos'], rows: [
-          ['`get_planning_context`', 'La sesión activa, el detalle (día, semana, mes) y el horizonte. Es el punto de partida.', 'ninguno'],
-          ['`get_morning_briefing`', 'El trabajo del día: riesgos, motivo de cada recomendación, proveedor sugerido y valor.', 'ninguno obligatorio'],
-          ['`get_inventory_status`', 'El semáforo por SKU, lo más urgente primero.', '`signal` (`PEDIR_YA`, `PEDIR_PRONTO`, `OK`, `SOBRESTOCK`, `SIN_DATOS`), `supplier`, `limit` (1–500, por defecto 50)'],
-          ['`list_data_sources`', 'Tus fuentes de ventas y cuándo se actualizaron.', '`limit` (1–200, por defecto 50)'],
-          ['`get_training_status`', 'Si una sesión terminó de entrenar.', '`session_id` (obligatorio)'],
-        ] },
+        { t: 'p', text: 'MCP es el protocolo con el que un asistente de IA usa herramientas externas. StockAI tiene un servidor MCP en `/api/v1/mcp`: por ahí el asistente hace lo mismo que la API, conversando contigo. Te dice qué comprar hoy, arma y aprueba órdenes, revisa la precisión o lanza un reentrenamiento. Tiene los mismos topes que la API: 120 llamadas por minuto y el tope diario de tu plan. Necesita un plan con MCP (Completo, Corporativo o prueba); si no, `403 plan_feature_locked`.' },
+        { t: 'note', tone: 'info', text: 'El MCP está en los mismos planes que la API, cuentas de prueba incluidas, y nunca en el gratuito.' },
+        { t: 'h2', id: 'tools', text: 'Las herramientas' },
+        { t: 'p', text: 'El servidor ofrece herramientas para el trabajo de cada día (planificación, inventario, órdenes de compra, proveedores, pronósticos, entrenamiento) y tres genéricas, `search_operations`, `describe_operation` y `call_operation`, que alcanzan cualquier operación de la API. La lista completa, con los argumentos de cada herramienta y un ejemplo de llamada, está en [la documentación para desarrolladores](/desarrolladores#mcp-herramientas), generada desde el propio servidor.' },
         { t: 'ul', items: [
           '`get_inventory_status` tiene tope: trae lo más urgente primero, marca `truncated` y dice cuántos coinciden en total; el resumen cuenta **todos**. Filtra por señal o proveedor en vez de subir `limit`.',
           'Un filtro que no encuentra nada dice qué clase de vacío es (`empty_reason`); una señal desconocida se rechaza nombrando las válidas.',
           'Una negativa llega como un error de la herramienta que el asistente puede leer, con su `error_code`, no como un fallo de transporte.',
         ] },
         { t: 'p', text: 'Las herramientas le advierten al asistente que `SIN_DATOS` significa «no sabemos», no «está bien», y que un valor marcado como supuesto de StockAI no es un dato tuyo. Así el asistente no te presenta como tranquilo algo que nadie midió.' },
-        { t: 'note', tone: 'warn', title: 'Solo lee, siempre', text: 'Por MCP no se sube nada, no se entrena, no se registra ninguna orden y no se edita el stock, aunque uses una llave de escritura. Un asistente no puede mostrar la tarjeta de confirmación ni ofrecer deshacer. Esas acciones quedan en la app y en la API REST. Una llave «Solo leer» alcanza para todo.' },
+        { t: 'note', tone: 'warn', title: 'Los cambios los apruebas tú', text: 'Con acceso de lectura el asistente solo consulta. Para crear o cambiar algo (armar una orden, recibir mercadería, lanzar un reentrenamiento) necesita acceso de escritura: una llave «Leer y escribir», o un inicio de sesión que lo haya concedido. Una acción que no se deshace se rechaza si la llamada no trae `confirm: true`, y el asistente te pregunta antes de enviarla. Cada cambio queda en el registro de actividad.' },
         { t: 'h2', id: 'endpoint', text: 'Dónde está y cómo se entra' },
         { t: 'ul', items: [
           'La dirección es `/api/v1/mcp` en el dominio de tu instalación; la pantalla [API](app:/api) la muestra completa en «Conecta tu asistente (MCP)».',
-          'Se entra con una llave de API normal, en la cabecera `Authorization: Bearer sk_live_...`. Una llave «Solo leer» alcanza para todo.',
+          'Se entra iniciando sesión con tu cuenta de StockAI (OAuth), en los clientes que lo permiten, o con una llave de API normal en la cabecera `Authorization: Bearer sk_live_...`.',
           'Comparte el mismo límite que la API: 120 llamadas por minuto por llave.',
           'Las preguntas se mandan con `POST`. Un `GET` a la misma dirección responde `405`: el servidor no abre un canal de eventos, porque todo cabe en la respuesta de cada pregunta.',
         ] },
         { t: 'h2', id: 'connect-url', text: 'Conectar un cliente que acepta una URL' },
         { t: 'code', text: MCP_REMOTE },
+        { t: 'ul', items: [
+          'En claude.ai: Customize → Connectors → «Add custom connector», pega la URL e inicia sesión en StockAI. En Claude Desktop aparece solo, porque los conectores van con tu cuenta de Claude.',
+          'En ChatGPT: agrega un servidor MCP propio con la URL y OAuth como autenticación (según el plan, primero se activa el modo desarrollador).',
+          'En Claude Code: `claude mcp add --transport http stockai https://app.stockai.es/api/v1/mcp` y luego `/mcp` para iniciar sesión.',
+          'La guía de cada cliente, Cursor y VS Code incluidos, está en [la documentación para desarrolladores](/desarrolladores#mcp-conectar).',
+        ] },
         { t: 'p', text: 'El servidor no guarda estado: no hay sesión que abrir ni conexión que mantener. Habla el transporte Streamable HTTP; las peticiones van por `POST` y un `GET` responde `405` (no hay nada que transmitir). Acepta las revisiones del protocolo `2024-11-05`, `2025-03-26`, `2025-06-18` y `2025-11-25`.' },
         { t: 'h2', id: 'connect-desktop', text: 'Conectar Claude Desktop (u otro cliente por stdio)' },
         { t: 'steps', items: [
-          'Crea una llave «Solo leer» en [Automatización](app:/automatizacion) → «API Keys» con un nombre como «claude-desktop».',
+          'Crea una llave en [Automatización](app:/automatizacion) → «API Keys» con un nombre como «claude-desktop»: «Solo leer» para que el asistente solo consulte, «Leer y escribir» para que pueda hacer cambios.',
           'Copia el archivo `mcp_server/stockai_mcp.py` del código fuente de StockAI a tu computadora. Es un solo archivo de Python sin dependencias: no hace falta `pip install`.',
           'Abre la configuración de tu cliente (en Claude Desktop, el archivo `claude_desktop_config.json`) y agrega el bloque de abajo con la ruta absoluta del archivo.',
           'En `STOCKAI_URL` pon la raíz de tu instalación, **sin** barra final y **sin** `/api/v1`: el script agrega la ruta.',
@@ -1275,7 +1278,7 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         { t: 'p', text: 'El script es solo un conducto: reenvía cada mensaje a `/api/v1/mcp` y devuelve la respuesta. Si la llave está mal o la instalación no responde, el cliente recibe un mensaje legible en lugar de quedarse colgado.' },
         { t: 'h2', id: 'by-hand', text: 'Probarlo a mano' },
         { t: 'code', text: MCP_CURL },
-        { t: 'note', tone: 'warn', text: 'Una llave conectada a un asistente lee tu stock, tus costos y tus proveedores, y el proveedor de ese asistente los recibe. Trátala como cualquier credencial y revócala cuando deje de usarse.' },
+        { t: 'note', tone: 'warn', text: 'Un asistente conectado a StockAI lee tu stock, tus costos y tus proveedores, y el proveedor de ese asistente los recibe. Trata la llave o la conexión como cualquier credencial y revócala cuando deje de usarse.' },
       ],
     },
 
@@ -1373,7 +1376,7 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
           ['Orders and suppliers', 'Log orders, receive them, and take approved ones out to your ERP with a cursor. See [Orders and suppliers](/docs/api-paso-a-paso/pedidos-y-proveedores).'],
           ['Sync', 'Push stock from your system in idempotent batches and watch that it stays current. See [Sync and files](/docs/api-paso-a-paso/sincronizacion-y-archivos).'],
           ['Webhooks', 'Have StockAI notify your system when an order is approved or a product is about to run out. See [Webhooks](/docs/api-paso-a-paso/webhooks).'],
-          ['MCP', 'Connect an AI assistant that reads your stock signal. See [MCP](/docs/api-paso-a-paso/mcp).'],
+          ['MCP', 'Connect Claude, ChatGPT or another AI assistant, which does what the API does in conversation with you. See [MCP](/docs/api-paso-a-paso/mcp).'],
         ] },
         { t: 'h2', id: 'who', text: 'Who can use it' },
         { t: 'p', text: 'The API and the MCP server are paid features. Your account\'s plan decides whether it has them:' },
@@ -1442,8 +1445,8 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         { t: 'p', text: 'With none yet, the tab says "No API keys yet.". Below the list is the "Developer sandbox" card: see [Sandbox and versions](/docs/api-paso-a-paso/sandbox-y-versiones).' },
         { t: 'h2', id: 'scopes', text: 'Read or write' },
         { t: 'table', head: ['Access in the app', '`scope`', 'Acts as', 'Can'], rows: [
-          ['Read only', '`read`', 'Read-only user (`viewer`)', 'Everything that only reads: stock signal, stock, forecasts, orders, the feed for your ERP, sync health, MCP.'],
-          ['Read and write', '`write`', 'Analyst (`analyst`)', 'Also: upload files, train, edit stock and suppliers, log and receive orders, push stock, create webhooks.'],
+          ['Read only', '`read`', 'Read-only user (`viewer`)', 'Everything that only reads: stock signal, stock, forecasts, orders, the feed for your ERP, sync health, and the MCP tools that read.'],
+          ['Read and write', '`write`', 'Analyst (`analyst`)', 'Also: upload files, train, edit stock and suppliers, log and receive orders, push stock, create webhooks, and the MCP tools that write.'],
         ] },
         { t: 'p', text: 'No key can be an administrator. A read key that tries to write gets `403` with `error_code: "api_key_scope_insufficient"` and `error_params: {"required_scope": "write", "key_scope": "read"}`. Use the weakest key that does the job: a read key for a BI dashboard or an assistant, a write key only for the process that really writes.' },
         { t: 'note', tone: 'info', title: 'Keys limited to warehouses', text: 'If whoever creates the key has access to only some warehouses, the key is born limited to those same warehouses: it never reaches further than its creator.' },
@@ -1987,38 +1990,38 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
       title: 'The MCP server',
       nav: 'MCP',
       description:
-        'Connect an AI assistant to StockAI with the Model Context Protocol: five read-only tools, by URL or with a desktop client such as Claude Desktop.',
+        'Connect Claude, ChatGPT or another AI assistant to StockAI with the Model Context Protocol: from claude.ai or ChatGPT by signing in, from Claude Code, Cursor or VS Code with a key, or over stdio.',
       blocks: [
-        { t: 'p', text: 'MCP is the protocol an AI assistant uses to call outside tools. StockAI has an MCP server at `/api/v1/mcp`: the assistant can ask what to buy today and answer from your data. It uses the same `sk_live_` key as the API, the same 120-calls-per-minute ceiling and the same daily ceiling. It needs a plan with MCP (Full, Corporate or trial); otherwise `403 plan_feature_locked`.' },
-        { t: 'note', tone: 'info', text: 'MCP uses an API key: it is on the same plans as the API, trial accounts included, and never on the free plan.' },
-        { t: 'h2', id: 'tools', text: 'The five tools' },
-        { t: 'table', head: ['Tool', 'What it returns', 'Arguments'], rows: [
-          ['`get_planning_context`', 'The active session, the detail (day, week, month) and the horizon. The starting point.', 'none'],
-          ['`get_morning_briefing`', 'The day\'s work: risks, the reason behind each recommendation, suggested supplier and value.', 'none required'],
-          ['`get_inventory_status`', 'The stock signal per SKU, most urgent first.', '`signal` (`PEDIR_YA`, `PEDIR_PRONTO`, `OK`, `SOBRESTOCK`, `SIN_DATOS`), `supplier`, `limit` (1–500, default 50)'],
-          ['`list_data_sources`', 'Your sales sources and when they were updated.', '`limit` (1–200, default 50)'],
-          ['`get_training_status`', 'Whether a session has finished training.', '`session_id` (required)'],
-        ] },
+        { t: 'p', text: 'MCP is the protocol an AI assistant uses to call outside tools. StockAI has an MCP server at `/api/v1/mcp`: through it the assistant does what the API does, in conversation with you. It tells you what to buy today, drafts and approves orders, checks accuracy or starts a retrain. It has the API\'s ceilings: 120 calls per minute and your plan\'s daily ceiling. It needs a plan with MCP (Full, Corporate or trial); otherwise `403 plan_feature_locked`.' },
+        { t: 'note', tone: 'info', text: 'MCP is on the same plans as the API, trial accounts included, and never on the free plan.' },
+        { t: 'h2', id: 'tools', text: 'The tools' },
+        { t: 'p', text: 'The server offers tools for the daily work (planning, inventory, purchase orders, suppliers, forecasts, training) and three generic ones, `search_operations`, `describe_operation` and `call_operation`, that reach any operation of the API. The full list, with each tool\'s arguments and an example call, is in [the developer documentation](/desarrolladores#mcp-herramientas), generated from the server itself.' },
         { t: 'ul', items: [
           '`get_inventory_status` is capped: it returns the most urgent first, sets `truncated` and reports how many match in total; the summary counts **all** of them. Filter by signal or supplier rather than raising `limit`.',
           'A filter that matches nothing says which kind of empty it is (`empty_reason`); an unknown signal is refused with the valid ones named.',
           'A refusal comes back as a tool error the assistant can read, with its `error_code`, not as a transport failure.',
         ] },
         { t: 'p', text: 'The tools warn the assistant that `SIN_DATOS` means "unknown", not "fine", and that a value marked as a StockAI assumption is not your own figure. That way the assistant never reports as safe something nobody measured.' },
-        { t: 'note', tone: 'warn', title: 'It only reads, always', text: 'Over MCP nothing is uploaded, nothing is trained, no order is logged and no stock is edited, even with a write key. An assistant cannot show the confirmation card or offer an undo. Those actions stay in the app and the REST API. A "Read only" key is enough for everything.' },
+        { t: 'note', tone: 'warn', title: 'You approve the changes', text: 'With read access the assistant only looks things up. To create or change anything (draft an order, receive goods, start a retrain) it needs write access: a "Read and write" key, or a sign-in that granted it. An action that cannot be undone is refused unless the call carries `confirm: true`, and the assistant asks you before sending it. Every change lands in the activity log.' },
         { t: 'h2', id: 'endpoint', text: 'Where it is and how to get in' },
         { t: 'ul', items: [
           'The address is `/api/v1/mcp` on your installation\'s domain; the [API](app:/api) screen shows it in full under "Connect your assistant (MCP)".',
-          'You get in with an ordinary API key in the `Authorization: Bearer sk_live_...` header. A "Read only" key is enough for everything.',
+          'You get in by signing in with your StockAI account (OAuth), in clients that support it, or with an ordinary API key in the `Authorization: Bearer sk_live_...` header.',
           'It shares the API\'s limits: 120 calls per minute per key, and your plan\'s daily ceiling.',
           'Questions are sent with `POST`. A `GET` to the same address answers `405`: the server opens no event stream, because every answer fits in the response to its question.',
         ] },
         { t: 'h2', id: 'connect-url', text: 'Connecting a client that takes a URL' },
         { t: 'code', text: MCP_REMOTE },
+        { t: 'ul', items: [
+          'In claude.ai: Customize → Connectors → "Add custom connector", paste the URL and sign in to StockAI. Claude Desktop shows it too, because connectors belong to your Claude account.',
+          'In ChatGPT: add a custom MCP server with the URL and OAuth as the authentication (on some plans you turn on developer mode first).',
+          'In Claude Code: `claude mcp add --transport http stockai https://app.stockai.es/api/v1/mcp`, then `/mcp` to sign in.',
+          'The guide for each client, Cursor and VS Code included, is in [the developer documentation](/desarrolladores#mcp-conectar).',
+        ] },
         { t: 'p', text: 'The server is stateless: no session to open, no connection to keep alive. It speaks the Streamable HTTP transport; requests go by `POST` and a `GET` answers `405` (there is nothing to stream). It accepts protocol revisions `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`.' },
         { t: 'h2', id: 'connect-desktop', text: 'Connecting Claude Desktop (or another stdio client)' },
         { t: 'steps', items: [
-          'Create a "Read only" key under [Automation](app:/automatizacion) → "API Keys" with a name such as "claude-desktop".',
+          'Create a key under [Automation](app:/automatizacion) → "API Keys" with a name such as "claude-desktop": "Read only" for an assistant that only looks things up, "Read and write" to let it make changes.',
           'Copy the file `mcp_server/stockai_mcp.py` from StockAI\'s source code to your computer. It is a single Python file with no dependencies: no `pip install` needed.',
           'Open your client\'s configuration (in Claude Desktop, the `claude_desktop_config.json` file) and add the block below with the file\'s absolute path.',
           'In `STOCKAI_URL` put your installation\'s root, **without** a trailing slash and **without** `/api/v1`: the script appends the path.',
@@ -2028,7 +2031,7 @@ export const API_PASO_A_PASO: DocSectionContent<DocPageIdOf<'api-paso-a-paso'>> 
         { t: 'p', text: 'The script is only a pipe: it forwards each message to `/api/v1/mcp` and returns the answer. If the key is wrong or the installation does not answer, the client receives a readable message instead of hanging.' },
         { t: 'h2', id: 'by-hand', text: 'Trying it by hand' },
         { t: 'code', text: MCP_CURL },
-        { t: 'note', tone: 'warn', text: 'A key connected to an assistant reads your stock, your costs and your suppliers, and that assistant\'s provider receives them. Treat it like any credential and revoke it once it is no longer used.' },
+        { t: 'note', tone: 'warn', text: 'An assistant connected to StockAI reads your stock, your costs and your suppliers, and that assistant\'s provider receives them. Treat the key or the connection like any credential and revoke it once it is no longer used.' },
       ],
     },
 

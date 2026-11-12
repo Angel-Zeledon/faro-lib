@@ -439,6 +439,7 @@ export function IntegrationsPage() {
         </ul>
         <div className="cp-cta">
           <Link href="/desarrolladores" className="btn-ghost">{G.devLink}</Link>
+          <Link href="/desarrolladores#mcp" className="btn-ghost">{G.mcpLink}</Link>
           <Link href="/docs" className="btn-ghost">{G.docsLink}</Link>
         </div>
       </Section>

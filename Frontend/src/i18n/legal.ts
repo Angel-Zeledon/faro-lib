@@ -183,7 +183,7 @@ const es: LegalCopy = {
               list: [
                 'Cada clave puede hacer hasta 120 llamadas por minuto.',
                 'Contamos las llamadas que llegan a un endpoint, por día y por clave; las rechazadas no cuentan.',
-                'El servidor MCP para asistentes de IA solo lee: no puede crear, cambiar ni borrar nada.',
+                'El servidor MCP para asistentes de IA hace lo mismo que la API, con los mismos límites: con acceso de lectura solo consulta, para crear o cambiar necesita acceso de escritura, y una acción que no se deshace exige una confirmación explícita.',
                 'Podemos revocar una clave que se use contra estos términos o que ponga en riesgo el servicio.',
               ],
             },
@@ -701,7 +701,7 @@ const en: LegalCopy = {
               list: [
                 'Each key can make up to 120 calls per minute.',
                 'We count calls that reach an endpoint, by day and by key; refused calls do not count.',
-                'The MCP server for AI assistants only reads: it cannot create, change or delete anything.',
+                'The MCP server for AI assistants does what the API does, under the same limits: with read access it only looks things up, it needs write access to create or change anything, and an action that cannot be undone requires explicit confirmation.',
                 'We may revoke a key used against these terms or that puts the service at risk.',
               ],
             },

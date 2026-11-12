@@ -38,7 +38,7 @@ Detalle y brechas en `security-overview.md`, `data-processing-and-subprocessors.
 | 19 | ¿Acceso privilegiado separado de usuarios normales? | Sí | `INSTANCE_ADMIN_EMAILS`, no el rol `admin` (`backend/service_config/access.py:137 · def require_instance_operator`) |
 | 20 | ¿Revisión periódica de accesos? | NO VERIFICADO | Proceso organizativo; no hay evidencia en el repositorio |
 | 21 | ¿Autenticación de API y alcance de credenciales? | Sí | Llaves `sk_live_*` con hash, alcance `read/write`, vencimiento opcional (`backend/auth/api_key_auth.py:32 · def hash_key`); solo tags expuestos (`backend/tests/test_public_api_surface.py:13 · EXPOSED_TAGS`) |
-| 22 | ¿Pueden las integraciones modificar datos vía IA/MCP? | No | El MCP es de solo lectura y un test lo exige (`backend/tests/test_mcp_server.py:156 · def test_every_tool_actually_only_calls_GET_endpoints`) |
+| 22 | ¿Pueden las integraciones modificar datos vía IA/MCP? | Sí | Solo con controles: el MCP alcanza lo mismo que la API; escribir exige una credencial de escritura y una acción destructiva se rechaza sin `confirm: true` (`backend/mcp/catalog.py`, `backend/auth/guards.py`) |
 
 ## C. Protección de datos
 

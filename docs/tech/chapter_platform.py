@@ -152,14 +152,14 @@ CHAPTER = {
                 ],
                 "table": [
                     ("PUBLIC_API_ONLY", "Monta toda la app y después PODA las rutas a las que una llave puede llamar más /health. Podar después de montar es deliberado: elegir routers dejaría colarse a un vecino interno."),
-                    ("POST /api/v1/mcp", "Servidor MCP sin estado (JSON-RPC sobre Streamable HTTP), misma llave sk_live_ y mismo limitador. Cinco herramientas, TODAS de lectura: backend/mcp/catalog.py. El GET contesta 405 a propósito — no hay stream que ofrecer."),
+                    ("POST /api/v1/mcp", "Servidor MCP sin estado (JSON-RPC sobre Streamable HTTP), misma llave sk_live_ y mismo limitador. Herramientas curadas más tres genéricas que alcanzan toda la API pública: backend/mcp/catalog.py. Escribir exige una credencial de escritura y lo destructivo, confirm: true. El GET contesta 405 a propósito — no hay stream que ofrecer."),
                     ("400 malformed_path", "Un NUL en la ruta se rechaza de entrada; antes llegaba a psycopg2 y salía como 500."),
                     ("503 server_busy", "Pool de conexiones agotado, con Retry-After. Ocupado no es roto."),
                     ("422 validation_error", "Con el input saneado: un NaN en el eco hacía que Starlette convirtiera el 422 en un 500 sin cuerpo."),
                 ],
                 "caveats": [
                     "PUBLIC_API_ONLY no cambia nada de autenticación ni permisos: es menos alcance, no un segundo modelo de seguridad. Y NO aísla la base — las dos instancias comparten un Postgres.",
-                    "El catálogo MCP es el techo, no el rol: una llave `analyst` alcanza las mismas cinco lecturas que una `viewer`. Un cliente de IA no puede dibujar la tarjeta de confirmación de StockAI ni sostener un token de deshacer, así que no recibe nada que escriba.",
+                    "El MCP no amplía el alcance de una credencial: llega a lo mismo que la API con esa credencial. Como un cliente de IA no puede dibujar la tarjeta de confirmación de StockAI, una acción destructiva exige confirm: true y la herramienta le pide al cliente preguntarle antes a la persona.",
                     "REVISAR: los conteos de rutas en los comentarios están desactualizados; hoy hay 277 rutas montadas.",
                 ],
             },
@@ -329,14 +329,14 @@ CHAPTER = {
                 ],
                 "table": [
                     ("PUBLIC_API_ONLY", "Mounts the whole app and then PRUNES the routes to the ones a key may call plus /health. Pruning after mounting is deliberate: picking routers would let an internal neighbour ride along."),
-                    ("POST /api/v1/mcp", "Stateless MCP server (JSON-RPC over Streamable HTTP), same sk_live_ key and same limiter. Five tools, ALL reads: backend/mcp/catalog.py. The GET answers 405 on purpose — there is no stream to offer."),
+                    ("POST /api/v1/mcp", "Stateless MCP server (JSON-RPC over Streamable HTTP), same sk_live_ key and same limiter. Curated tools plus three generic ones that reach the whole public API: backend/mcp/catalog.py. Writing needs a write credential, and a destructive action confirm: true. The GET answers 405 on purpose — there is no stream to offer."),
                     ("400 malformed_path", "A NUL in the path is refused up front; it used to reach psycopg2 and surface as a 500."),
                     ("503 server_busy", "Connection pool exhausted, with Retry-After. Busy is not broken."),
                     ("422 validation_error", "With the echoed input sanitised: a NaN in it made Starlette turn the 422 into an empty-bodied 500."),
                 ],
                 "caveats": [
                     "PUBLIC_API_ONLY changes nothing about authentication or permissions: narrower reach, not a second security model. And it does NOT isolate the database — both instances share one Postgres.",
-                    "The MCP catalogue is the ceiling, not the role: an `analyst` key reaches the same five reads a `viewer` key does. An AI client cannot render StockAI’s confirmation card or hold an undo token, so it is given nothing that writes.",
+                    "MCP does not widen what a credential reaches: it gets to what the API gets to with that credential. Since an AI client cannot render StockAI’s confirmation card, a destructive action needs confirm: true and the tool tells the client to ask the person first.",
                     "CHECK THIS: the route counts in the comments are stale; there are 277 mounted routes today.",
                 ],
             },
