@@ -151,16 +151,26 @@ Do NOT run `npm run build` while `next dev` is running — it corrupts the dev s
   default — the source-code distribution shows only email+password. Enabled
   per installation by `SOCIAL_LOGIN_ENABLED` + each provider's credentials in
   /instalacion. Never make it on by default.
-- **MCP**: `backend/mcp/` — a stateless Streamable-HTTP JSON-RPC server over
-  **five read-only tools** (`catalog.py`), authenticated with the same
-  `sk_live_*` key and the same rate limit. Hand-rolled rather than the `mcp`
-  SDK, for the reason in `protocol.py`'s header. `mcp_server/stockai_mcp.py` is a
-  stdlib-only stdio pipe to that endpoint for desktop clients — it holds no
-  catalogue. **Never add a tool that writes**: an AI client cannot render a
-  confirmation or hold an undo token (`docs/assistant-actions.md`), and
-  `test_mcp_server.py::test_every_tool_actually_only_calls_GET_endpoints` is
-  the wall: it resolves what each handler calls to its FastAPI route and
-  demands `{GET}`.
+- **MCP**: `backend/mcp/` — a stateless Streamable-HTTP JSON-RPC server,
+  authenticated with the same credential and rate limit as the REST API.
+  Hand-rolled rather than the `mcp` SDK, for the reason in `protocol.py`'s
+  header. `mcp_server/stockai_mcp.py` is a stdlib-only stdio pipe to that
+  endpoint for desktop clients — it holds no catalogue. **Since 2026-11-11
+  (owner's decision, overturning "never add a tool that writes") it offers
+  everything the public REST API offers, with locks**: curated tools for daily
+  work plus `search_operations` / `describe_operation` / `call_operation` /
+  `call_write_operation` over the same catalogue (`operations.py`, built from
+  `public_surface.py`). Every operation runs as an in-process HTTP request
+  carrying the caller's own credential header (`dispatch.py`), so every REST
+  guard, scope, quota and audit applies — never call endpoint functions
+  directly from a tool. The locks: a read credential is shown and runs no
+  write; annotations (`readOnlyHint`/`destructiveHint`/…) are true; and a
+  destructive operation (every DELETE plus `operations.DESTRUCTIVE_WRITES`:
+  recording/sending a PO, overwriting stock, …) runs only with
+  `confirm: true` — without it, nothing is sent and the answer says what would
+  happen. Walls: `test_mcp_full_surface.py`. A new non-DELETE write with no
+  inverse goes into `DESTRUCTIVE_WRITES`. `Frontend/src/data/mcp-tools.json`
+  is exported by `backend/scripts/export_mcp_tools.py` (staleness-tested).
 - **Removed 2026-09-20**: the Alegra and Siigo accounting integrations, the
   `/integraciones` screen and `integration_connections`. Written, never run
   against a live account. Do not reintroduce an ERP connector without an account

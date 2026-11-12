@@ -4,27 +4,54 @@ Point an AI client at your StockAI and ask it what to buy.
 
 MCP (Model Context Protocol) is the standard way an AI assistant reaches a
 system it does not own. StockAI speaks it, over the same `sk_live_*` key the REST
-API uses, with five tools that **only read**.
+API uses, and since 2026-11-11 it offers **everything the public REST API
+offers** — with locks on every write.
+
+Curated tools for the daily work (the authoritative list, with schemas, is
+`Frontend/src/data/mcp-tools.json`, or ask the server with `tools/list`):
 
 ```
-get_planning_context   which forecast run is active, and at what granularity
-get_morning_briefing   what to buy today, with the reason behind each line
-get_inventory_status   the stock signal per SKU, filterable by signal or supplier
-list_data_sources      what the forecasts are trained on, and how fresh it is
-get_training_status    whether a run has finished
+planning         get_planning_context, get_morning_briefing, get_purchase_plan
+inventory        get_inventory_status, search_products, get_sku_detail
+forecasts        get_sku_forecast, get_forecast_accuracy
+purchase orders  list_purchase_orders, get_purchase_order, list_overdue_purchase_orders,
+                 create_purchase_order*, record_recommended_purchase_order*,
+                 send_purchase_order*, receive_purchase_order
+suppliers        list_suppliers, get_supplier_scorecard, create_supplier
+alerts, reports  list_alerts, get_dashboard_summary
+data             list_data_sources, upload_sales_csv
+training         list_sessions, get_training_status, start_training
+everything else  search_operations, describe_operation, call_operation,
+                 call_write_operation*
+                 (* destructive: runs only with confirm: true)
 ```
 
-There is deliberately nothing here that writes. StockAI will not upload your data,
-start a training run or record a purchase order through this connection — those
-stay on the REST API, where a person triggers them and can see what happened.
-The reason is in `docs/assistant-actions.md`: an AI client cannot show you a
-before/after card and cannot hold an undo token, so it is given nothing that
-would need one.
+The last four reach every one of the ~300 operations of the public API by id:
+search, read its description, call it.
+
+## The locks
+
+* **A read-only key cannot change anything.** It is not shown the tools that
+  write, and a write it attempts anyway is refused — twice: by the MCP server,
+  and by the REST endpoint the call goes through, exactly as over REST.
+* **Every tool says what it does** (`readOnlyHint`, `destructiveHint`,
+  `idempotentHint`, `openWorldHint: false`), so a client such as Claude or
+  ChatGPT asks you before it runs a write.
+* **Irreversible operations need `confirm: true`.** Every delete, recording or
+  sending a purchase order, overwriting stock and the rest of the operations
+  with no undo in StockAI do not run without it. Called without it they change
+  nothing and answer with exactly what would happen — the request, and why it
+  cannot be undone — so the assistant can show you before doing it.
+
+Every call is the REST call underneath, carrying your key: the same
+validation, plan limits, `Idempotency-Key` handling, rate limit and activity
+log. Writes made through MCP appear in the activity log as the key's writes.
 
 ## Getting a key
 
 In StockAI: **Automatización → API Keys → Generar key**. **Read only** is enough
-for everything on this page. Name it after the thing that will use it
+to ask questions; choose **write** only if you want the assistant to act (create
+orders, receive them, change data). Name it after the thing that will use it
 ("claude-desktop"), not after a person — the key keeps working when they leave
 and does not gain permissions if they are promoted.
 
@@ -101,12 +128,19 @@ of handing back a clean empty list. A supplier name spelled the way your ERP
 spells it rather than the way StockAI stores it is the common case, and without
 that field it looks identical to a catalogue with nothing to order.
 
+## Answers that are too long, and files
+
+An answer bigger than fits in a model's context is cut, and the answer says so
+(`response_truncated`, with a note naming how many items were kept and which
+parameters page the rest). A file download (PDF, Excel, CSV) is described — type
+and size — with the REST path to download it, not passed through.
+
 ## Limits and what is recorded
 
 The same **120 calls per minute per key** as the REST API; over it, `429` with
-`Retry-After`. Reads are not written to the activity log — at that rate they
-would bury what matters — so the trail of an AI client's questions is on your
-side, not in StockAI.
+`Retry-After`. Each operation a tool runs is one REST call against that ceiling
+and the plan's daily meter, on top of the MCP request that carried it. Reads are
+not written to the activity log; writes are, as the key's own.
 
 ## When it does not work
 

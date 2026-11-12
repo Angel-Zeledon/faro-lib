@@ -58,7 +58,8 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
     # Approved purchase orders out to the company's ERP: a cursor feed, import
     # files, and the ERP's own document number written back (a write key).
     "purchase-orders-erp",
-    # One endpoint speaking MCP over five READ tools (backend/mcp/catalog.py).
+    # One endpoint speaking MCP (backend/mcp/): its tools reach this same surface,
+    # each operation as a real request carrying the caller's key (2026-11-11).
     "mcp",
 })
 

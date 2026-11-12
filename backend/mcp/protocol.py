@@ -5,9 +5,13 @@
 The official `mcp` package brings an ASGI app with its own lifespan, its own
 session store and its own task groups, to be mounted inside a FastAPI app that
 already has all three. What StockAI needs from the protocol is small and fixed:
-five read-only tools, no sampling, no roots, no server-initiated messages, no
+tools only — no sampling, no roots, no server-initiated messages, no
 resumability. That is a handler for six methods, and it is testable with the
 same `TestClient` as every other endpoint instead of needing a live socket.
+
+The tools themselves now reach the whole public API, writes included (owner's
+decision, 2026-11-11 — `catalog.py` records it and the locks that came with
+it); that changed what a tool does, not what the protocol needs.
 
 The same reasoning is already on the record for DeepSeek, which is spoken over
 plain httpx because the API is OpenAI-shaped and needs no SDK (CLAUDE.md).
@@ -37,8 +41,11 @@ import json
 import logging
 from typing import Any
 
-from backend.auth.guards import CurrentUser
 from backend.mcp import catalog
+from backend.mcp.dispatch import (
+    CallContext, ConfirmationRequired, OperationFailed, ToolRefusal,
+    confirmation_result, error_result, fit, refusal_result,
+)
 
 log = logging.getLogger(__name__)
 
@@ -127,35 +134,58 @@ def _handle_initialize(params: dict) -> dict:
             "where its lead time, unit cost and MOQ came from: a `default` is "
             "an assumption StockAI made, not a number the customer gave, and "
             "should be reported as such.\n\n"
-            "Every tool here reads. StockAI will not upload data, start a training "
-            "run or record a purchase order through this connection — those "
-            "stay on the REST API, where a person triggers them."
+            "Tools that change data are marked (readOnlyHint false) and need a write-scope "
+            "credential. Destructive ones — deleting, recording or sending a purchase "
+            "order, overwriting stock — do not run without `confirm: true`: called "
+            "without it they change nothing and answer with exactly what would happen. "
+            "Show that to the person and repeat the call with confirm: true only after "
+            "they agree.\n\n"
+            "Beyond the curated tools, search_operations, describe_operation, "
+            "call_operation and call_write_operation reach every operation of StockAI's "
+            "public API."
         ),
     }
 
 
-def _handle_tools_call(params: dict, user: CurrentUser) -> dict:
+async def _handle_tools_call(params: dict, ctx: CallContext) -> dict:
     name = params.get("name")
     tool = catalog.BY_NAME.get(name)
     if tool is None:
         # Protocol-level: the client asked for something that does not exist.
         raise _MethodError(
             INVALID_PARAMS, f"Unknown tool: {name!r}",
-            {"available": sorted(catalog.BY_NAME)},
+            {"available": sorted(t.name for t in catalog.visible_tools(ctx.scope))},
         )
 
     arguments = params.get("arguments") or {}
     if not isinstance(arguments, dict):
         raise _MethodError(INVALID_PARAMS, "`arguments` must be an object")
 
+    if tool.writes and ctx.scope != "write":
+        # Not listed for this credential, and refused before anything runs. The
+        # inner REST call would refuse it too; this says why in one sentence.
+        return refusal_result(ToolRefusal(
+            "mcp_write_scope_required",
+            f"{tool.name} changes data, and this connection uses a read-only credential. "
+            f"Nothing was changed. Connect StockAI with a write-scope API key to allow it.",
+            {"tool": tool.name, "required_scope": "write", "credential_scope": ctx.scope},
+        ))
+
     from backend.errors import AppError
     from fastapi import HTTPException
 
+    ctx.confirmed = arguments.get("confirm") is True
+    ctx.last_op = None
+    ctx.allowed_ops = None if tool.generic else frozenset(tool.operations)
     try:
-        data = tool.handler(user, arguments)
+        data = await tool.handler(ctx, arguments)
+    except ConfirmationRequired as exc:
+        return confirmation_result(exc)
+    except ToolRefusal as exc:
+        return refusal_result(exc)
+    except OperationFailed as exc:
+        return error_result(exc.reply)
     except AppError as exc:
-        # The product's own refusals, with their stable code attached so the
-        # model can distinguish "train something first" from "wrong id".
         return _tool_failure(exc.message, exc.code)
     except HTTPException as exc:
         return _tool_failure(str(exc.detail))
@@ -171,19 +201,16 @@ def _handle_tools_call(params: dict, user: CurrentUser) -> dict:
             "the server."
         )
 
-    # Through FastAPI's encoder, not straight out. The REST endpoints get this
-    # for free because FastAPI serialises their return value; this endpoint
-    # builds its own JSONResponse, and Starlette's plain `json.dumps` raises on
-    # the first `datetime` it meets — which every `created_at` in the product
-    # is. Measured: `list_data_sources` took the whole connection down with a
-    # 500 that named nothing.
-    #
-    # Encoding ONCE and deriving both halves from the result is also what keeps
-    # the text block and `structuredContent` identical. Serialising them
-    # separately is how a client that reads one gets different numbers from a
-    # client that reads the other.
+    # Through FastAPI's encoder: a `datetime` is not JSON to `json.dumps`.
+    # Encoding ONCE and deriving both halves from the result keeps the text
+    # block and `structuredContent` identical.
     from fastapi.encoders import jsonable_encoder
     payload = jsonable_encoder(data)
+    payload, note = fit(payload, ctx.last_op)
+    if not isinstance(payload, dict):
+        payload = {"result": payload}
+    if note:
+        payload = {**payload, "response_truncated": True, "response_truncation_note": note}
     return {
         "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],
         "structuredContent": payload,
@@ -199,7 +226,7 @@ class _MethodError(Exception):
         self.data = data
 
 
-def dispatch(message: Any, user: CurrentUser) -> dict | None:
+async def dispatch(message: Any, ctx: CallContext) -> dict | None:
     """One JSON-RPC frame in, one response out — or None for a notification.
 
     A notification (no `id`) gets no response by the standard, and the caller
@@ -227,9 +254,9 @@ def dispatch(message: Any, user: CurrentUser) -> dict | None:
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": catalog.descriptors()}
+            result = {"tools": catalog.descriptors(ctx.scope)}
         elif method == "tools/call":
-            result = _handle_tools_call(params, user)
+            result = await _handle_tools_call(params, ctx)
         elif method.startswith("notifications/"):
             # initialized, cancelled, progress — nothing here reacts to any of
             # them, and a stateless server has no state to update.

@@ -70,7 +70,8 @@ def api_key() -> str:
     key = (os.environ.get("STOCKAI_API_KEY") or "").strip()
     if not key:
         log("STOCKAI_API_KEY is not set. Generate a key in StockAI at "
-            "/automatizacion, under the API Keys tab (read-only is enough).")
+            "/automatizacion, under the API Keys tab (read-only to ask questions; "
+            "write to let the assistant act).")
         sys.exit(2)
     return key
 
