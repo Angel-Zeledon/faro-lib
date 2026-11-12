@@ -14,6 +14,11 @@
 //    test_public_api_examples.py), so this page cannot list a route a key cannot
 //    call, show an example the route refuses, or document a list as an object.
 //
+// The MCP chapter sits between the guide and the reference, and follows the
+// same split: its prose and per-client steps are copy, its tool catalogue is
+// data (src/data/mcp-tools.json, from backend/scripts/export_mcp_tools.py),
+// shown in English like the endpoint summaries. See ./mcp.ts.
+//
 // Layout: a sticky guide index and prose on top; below it the reference, in
 // three panes — endpoint groups with search, the endpoint's request/response
 // documentation, and a sticky dark code panel (cURL, JavaScript, Python and six
@@ -42,6 +47,10 @@ import {
   CODE_LANGS, ENVELOPE_SAMPLE, STATUS_TEXT, highlight, hlLangOf, sampleFor,
   type CodeLang, type Endpoint, type HlLang,
 } from './code'
+import {
+  MCP, MCP_CLIENTS, accessOf, argumentsNode, exampleCall, hasArguments, mcpGroups, mcpUrl, snippetsFor,
+  type McpClientId, type McpTool,
+} from './mcp'
 
 type Snapshot = {
   base_path: string
@@ -308,7 +317,12 @@ function EndpointView({ ep, D, base, active, groupLabel }: {
             <h4 id={`${ep.id}-res`} className="dv-h4">{W.sections.responses}</h4>
             <div className="dv-sub">
               <h5 className="dv-h5"><StatusChip status={example?.status ?? ep.success_status} /> {W.successTitle}</h5>
-              {ep.id === 'post-mcp' && <p className="dv-empty">{W.rpcResponse}</p>}
+              {ep.id === 'post-mcp' && (
+                <>
+                  <p className="dv-empty">{W.rpcResponse}</p>
+                  <a href="#mcp" className="dv-link">{D.mcp.seeChapter}</a>
+                </>
+              )}
               {ep.success_status === 204 ? (
                 <p className="dv-empty">{W.noContent}</p>
               ) : isFile ? (
@@ -563,6 +577,175 @@ function Table({ rows, head }: { rows: React.ReactNode[][]; head?: string[] }) {
   )
 }
 
+// ── The MCP chapter ───────────────────────────────────────────────────────────
+// What an assistant can do, how the account stays safe, how to connect each
+// client, and the tool catalogue — rendered from src/data/mcp-tools.json the
+// way the REST reference renders public-api.json (English names and
+// descriptions, translated group labels, counts read from the file).
+
+function AccessBadge({ tool, M }: { tool: McpTool; M: DevelopersCopy['mcp'] }) {
+  const a = accessOf(tool)
+  return <span className={`dv-scope${a === 'write' ? ' is-write' : a === 'destructive' ? ' is-danger' : ''}`}>{M.access[a]}</span>
+}
+
+function ToolView({ tool, D }: { tool: McpTool; D: DevelopersCopy }) {
+  const M = D.mcp
+  const call = useMemo(() => exampleCall(tool), [tool])
+  return (
+    <details id={`tool-${tool.name}`} className="dv-tool">
+      <summary className="dv-tool-sum">
+        <ChevronRight size={14} aria-hidden className="dv-chev" />
+        <span className="dv-tool-head">
+          <span className="dv-tool-line">
+            <code className="dv-tool-name">{tool.name}</code>
+            <AccessBadge tool={tool} M={M} />
+          </span>
+          <span className="dv-tool-desc">{tool.description}</span>
+        </span>
+      </summary>
+      <div className="dv-tool-body">
+        <h5 className="dv-h5">{M.arguments}</h5>
+        {hasArguments(tool)
+          ? <SchemaTree node={argumentsNode(tool)} L={D.schema} bare toolbar={false} defaultOpen={1} />
+          : <p className="dv-empty">{M.noArguments}</p>}
+        <h5 className="dv-h5 dv-tool-ex">{M.exampleCall}</h5>
+        <CodeWindow title={<>POST <span className="dv-win-dim">{MCP.endpoint_path}</span></>} code={call} lang="json" W={D.workspace} />
+      </div>
+    </details>
+  )
+}
+
+function McpChapter({ D, url }: { D: DevelopersCopy; url: string }) {
+  const M = D.mcp
+  const W = D.workspace
+  const [client, setClient] = useState<McpClientId>('claude')
+  const groups = useMemo(mcpGroups, [])
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+
+  // #tool-<name> opens that tool and brings it into view.
+  useEffect(() => {
+    const apply = () => {
+      const h = decodeURIComponent(location.hash.slice(1))
+      if (!h.startsWith('tool-')) return
+      const el = document.getElementById(h)
+      if (el instanceof HTMLDetailsElement) {
+        el.open = true
+        el.scrollIntoView({ block: 'start' })
+      }
+    }
+    apply()
+    window.addEventListener('hashchange', apply)
+    return () => window.removeEventListener('hashchange', apply)
+  }, [])
+
+  const onTabKey = (e: React.KeyboardEvent, i: number) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = (i + step + MCP_CLIENTS.length) % MCP_CLIENTS.length
+    setClient(MCP_CLIENTS[next])
+    tabs.current[next]?.focus()
+  }
+
+  return (
+    <section id="mcp" className="dv-mcp" aria-labelledby="mcp-h">
+      <div className="dv-inner">
+        <h2 id="mcp-h" className="dv-h2">{M.title}</h2>
+        <p className="dv-lead">{M.lead}</p>
+
+        <dl className="dv-facts">
+          <div className="dv-fact is-wide">
+            <dt>{M.facts.url}</dt>
+            <dd className="dv-basebar">
+              <code>{url}</code>
+              <CopyButton text={url} label={W.copy} done={W.copied} className="is-bar" />
+            </dd>
+          </div>
+          <div className="dv-fact is-wide">
+            <dt>{M.facts.auth}</dt>
+            <dd>{M.facts.authValue}</dd>
+          </div>
+          <div className="dv-fact is-wide">
+            <dt>{M.facts.tools}</dt>
+            <dd className="dv-counts">
+              <span className="dv-count-total">{M.reach(MCP.counts.operations_reachable)}</span>
+              <span className="dv-count">{W.stats.read(MCP.counts.read)}</span>
+              <span className="dv-count">{W.stats.write(MCP.counts.write)}</span>
+            </dd>
+          </div>
+        </dl>
+
+        <div className="dv-mcp-grid">
+          <div>
+            <h3 className="dv-h3">{M.canTitle}</h3>
+            <ul className="dv-asks">{M.can.map(q => <li key={q}>{q}</li>)}</ul>
+          </div>
+          <div>
+            <h3 className="dv-h3">{M.safetyTitle}</h3>
+            <Table rows={M.safety.map(([k, v]) => [k, v])} />
+          </div>
+        </div>
+
+        <h3 id="mcp-conectar" className="dv-h3">{M.connectTitle}</h3>
+        <p className="dv-mcp-p">{M.connectLead}</p>
+        <div className="dv-clients" role="tablist" aria-label={M.clientsLabel}>
+          {MCP_CLIENTS.map((c, i) => (
+            <button
+              key={c}
+              ref={el => { tabs.current[i] = el }}
+              type="button"
+              role="tab"
+              id={`mcp-tab-${c}`}
+              aria-selected={client === c}
+              aria-controls={`mcp-panel-${c}`}
+              tabIndex={client === c ? 0 : -1}
+              className={client === c ? 'is-on' : ''}
+              onClick={() => setClient(c)}
+              onKeyDown={e => onTabKey(e, i)}
+            >
+              {M.clients[c].label}
+            </button>
+          ))}
+        </div>
+        {MCP_CLIENTS.map(c => {
+          const G = M.clients[c]
+          return (
+            <div key={c} id={`mcp-panel-${c}`} role="tabpanel" aria-labelledby={`mcp-tab-${c}`} hidden={client !== c} className="dv-client">
+              <ol className="dv-steps">{G.steps.map(s => <li key={s}>{s}</li>)}</ol>
+              {snippetsFor(c, url).map(s => (
+                <CodeWindow key={s.id} title={s.title} code={s.code} lang={s.lang} W={W} />
+              ))}
+              {G.note && <p className="dv-note">{G.note}</p>}
+            </div>
+          )
+        })}
+
+        <h3 className="dv-h3">{M.transportTitle}</h3>
+        <ul className="dv-list">
+          {M.transport.map(t => <li key={t}>{t}</li>)}
+          <li>{M.protocol(MCP.protocol_versions.join(', '))}</li>
+        </ul>
+
+        <h3 id="mcp-herramientas" className="dv-h3">{M.toolsTitle}</h3>
+        <p className="dv-mcp-p">{M.toolsLead}</p>
+        <p className="dv-mcp-p dv-mcp-count">
+          {M.toolsCount(MCP.counts.tools, MCP.counts.read, MCP.counts.write, MCP.counts.destructive)}
+        </p>
+        <div className="dv-tgroups">
+          {groups.map(g => (
+            <section key={g.group} className="dv-tgroup" aria-labelledby={`tg-${g.group}`}>
+              <h4 id={`tg-${g.group}`} className="dv-h4">
+                {M.groups[g.group] ?? g.group} <span className="dv-group-n">{g.tools.length}</span>
+              </h4>
+              {g.tools.map(t => <ToolView key={t.name} tool={t} D={D} />)}
+            </section>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 const SAMPLE_403 = `{
   "detail": "This endpoint writes and the API key is read-only. Use a write key.",
   "error_code": "api_key_scope_insufficient",
@@ -576,6 +759,7 @@ export default function DevelopersPage() {
   const D = DEVELOPERS[lang]
   const W = D.workspace
   const base = useMemo(apiBase, [])
+  const mcp = useMemo(mcpUrl, [])
   const [codeLang, setCodeLangState] = useState<CodeLang>('curl')
   useEffect(() => { setCodeLangState(loadSampleLang()) }, [])
   const setCodeLang = (l: CodeLang) => {
@@ -589,6 +773,8 @@ export default function DevelopersPage() {
     ['#formato', D.envelope.title],
     ['#paginacion', D.pagination.title],
     ['#idempotencia', D.idempotency.title],
+    ['#mcp', D.mcp.nav],
+    ['#mcp-herramientas', D.mcp.toolsNav],
     ['#referencia', D.reference.title],
   ]
 
@@ -616,6 +802,13 @@ export default function DevelopersPage() {
                   <dd className="dv-basebar">
                     <code>{base}</code>
                     <CopyButton text={base} label={W.copy} done={W.copied} className="is-bar" />
+                  </dd>
+                </div>
+                <div className="dv-fact is-wide">
+                  <dt><a href="#mcp" className="dv-fact-link">{D.mcp.facts.url}</a></dt>
+                  <dd className="dv-basebar">
+                    <code>{mcp}</code>
+                    <CopyButton text={mcp} label={W.copy} done={W.copied} className="is-bar" />
                   </dd>
                 </div>
                 <div className="dv-fact is-wide">
@@ -733,13 +926,11 @@ export default function DevelopersPage() {
                 <p>{D.idempotency.body}</p>
                 <CodeWindow title="HTTP" code={D.idempotency.header} lang="bash" W={W} />
               </Section>
-
-              <Section id="mcp" title={D.mcp.title}>
-                <p>{D.mcp.body}</p>
-              </Section>
             </div>
           </div>
         </div>
+
+        <McpChapter D={D} url={mcp} />
 
         <section id="referencia" className="dv-ref" aria-labelledby="referencia-h">
           <div className="dv-inner">
@@ -958,6 +1149,49 @@ const DEV_CSS = `
 .dv-errs .dv-st { flex-shrink: 0; }
 .dv-link { display: inline-flex; align-items: center; min-height: 32px; font-size: 13.5px; font-weight: 600; color: var(--lp-accent); }
 
+/* ── MCP chapter ── */
+.dv-fact-link { color: inherit; text-decoration: none; }
+.dv-fact-link:hover { color: var(--lp-accent); }
+.dv-mcp { padding: 56px 0 72px; background: var(--lp-bg); border-top: 1px solid var(--lp-border); scroll-margin-top: 64px; }
+.dv-mcp .dv-inner { max-width: 1100px; }
+.dv-mcp .dv-facts { max-width: 760px; }
+.dv-mcp .dv-fact dd:not(.dv-basebar):not(.dv-counts) { font-size: 15px; color: var(--lp-body); line-height: 1.6; }
+.dv-mcp .dv-h3 { font-size: 19px; margin-top: 40px; }
+.dv-mcp-p { font-size: 15px; color: var(--lp-body); line-height: 1.75; margin: 0 0 14px; max-width: 72ch; }
+.dv-mcp-count { font-weight: 600; color: var(--lp-text); }
+.dv-mcp-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: start; }
+.dv-asks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.dv-asks li { font-size: 15px; color: var(--lp-text); line-height: 1.5; padding: 11px 14px; border-radius: 10px; background: var(--lp-surface); border: 1px solid var(--lp-border); }
+.dv-mcp .dv-table tbody th { white-space: normal; width: 30%; }
+.dv-clients { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 18px; }
+.dv-clients button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 38px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px;
+ font-size: 13.5px; font-weight: 600; color: var(--lp-body); border: 1px solid var(--lp-border); background: var(--lp-bg); transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
+.dv-clients button:hover { color: var(--lp-text); background: var(--lp-surface); }
+.dv-clients button.is-on { color: var(--lp-text); border-color: var(--lp-accent); background: color-mix(in srgb, var(--lp-accent) 11%, var(--lp-bg)); }
+.dv-clients button:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
+.dv-client { max-width: 820px; }
+.dv-client .dv-win { margin: 14px 0; }
+.dv-steps { margin: 0 0 8px; padding-left: 22px; }
+.dv-steps li { font-size: 15px; color: var(--lp-body); line-height: 1.7; margin-bottom: 6px; padding-left: 4px; }
+.dv-scope.is-danger { color: var(--dv-err); background: color-mix(in srgb, var(--dv-err) 11%, transparent); border-color: color-mix(in srgb, var(--dv-err) 28%, transparent); }
+.dv-tgroups { display: grid; gap: 28px; margin-top: 20px; }
+.dv-tgroup .dv-h4 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dv-tool { border: 1px solid var(--lp-border); border-radius: 12px; background: var(--lp-bg); scroll-margin-top: 88px; }
+.dv-tool + .dv-tool { margin-top: 8px; }
+.dv-tool[open] { background: var(--lp-bg2); }
+.dv-tool-sum { list-style: none; cursor: pointer; display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 12px; }
+.dv-tool-sum::-webkit-details-marker { display: none; }
+.dv-tool-sum:hover { background: var(--lp-surface); }
+.dv-tool-sum:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: -2px; }
+.dv-tool-sum .dv-chev { margin-top: 4px; }
+.dv-tool[open] > .dv-tool-sum .dv-chev { transform: rotate(90deg); }
+.dv-tool-head { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dv-tool-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.dv-tool-name { font-size: 14px; font-weight: 700; color: var(--lp-text); overflow-wrap: anywhere; }
+.dv-tool-desc { font-size: 14px; color: var(--lp-body); line-height: 1.6; }
+.dv-tool-body { padding: 4px 16px 18px 40px; min-width: 0; }
+.dv-tool-ex { margin-top: 18px; }
+
 @media (prefers-reduced-motion: reduce) { .dv-chev { transition: none !important; } .dv-sheet { animation: none !important; } }
 
 @media (max-width: 1280px) {
@@ -972,6 +1206,7 @@ const DEV_CSS = `
  .dv-toc ul { display: flex; flex-wrap: wrap; gap: 6px; border-left: none; }
  .dv-toc a { padding: 7px 14px; margin: 0; border: 1px solid var(--lp-border); border-radius: 999px; font-size: 13px; }
  .dv-main { grid-template-columns: minmax(0, 1fr); }
+ .dv-mcp-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
  .dv-code { padding: 20px 24px 28px; border-left: none; border-top: 1px solid var(--dv-code-bd); }
  .dv-code .dv-panel { position: static; }
 }
@@ -1003,6 +1238,9 @@ const DEV_CSS = `
  .dv-gs { padding-bottom: 32px; }
  .dv-gs + .dv-gs { padding-top: 28px; }
  .dv-ref { padding: 40px 0 56px; }
+ .dv-mcp { padding: 40px 0 48px; }
+ .dv-tool-body { padding: 4px 12px 16px; }
+ .dv-clients button { min-height: 44px; }
  .dv-ws-wrap { padding: 0; margin-top: 20px; }
  .dv-ws { border-radius: 0; border-left: none; border-right: none; scroll-margin-top: 60px; }
  .dv-detail { padding: 20px 16px 28px; }

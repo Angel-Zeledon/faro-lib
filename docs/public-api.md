@@ -89,8 +89,9 @@ doing nothing else is the simplest integration that works.
 **Included:** on the Full and Corporate plans (since 2026-10-05). The free plan
 and trial accounts have no API keys, and a key of a tenant without the plan is
 refused with `plan_feature_locked`.
-**For an AI client:** the same key also works at `POST /api/v1/mcp` — see
-"Connecting an AI client" below.
+**For an AI client:** the same key also works at `POST /api/v1/mcp`, and
+claude.ai / ChatGPT can connect there by signing in — see "Connecting an AI
+client" below.
 
 ## Where to get your key
 
@@ -400,13 +401,23 @@ not the text: the text is written for people and gets rewritten.
 
 ## Connecting an AI client (MCP)
 
-Everything above is for a system that runs on a schedule. If what you want is to
-**ask** — "what should I buy today?" — the same key opens an MCP endpoint:
+Everything above is for a system that runs on a schedule. If what you want is a
+**conversation** — "what should I buy today?", "draft the order for this
+supplier" — StockAI is also an MCP server, and through it an assistant can do
+what the API does:
 
 ```
 URL      https://<your-instance>/api/v1/mcp
-Header   Authorization: Bearer sk_live_…
+Auth     sign in with a StockAI account (OAuth), or
+         Authorization: Bearer sk_live_…
 ```
+
+claude.ai, Claude Desktop and ChatGPT add it as a custom connector from the URL
+and a sign-in; Claude Code, Cursor and VS Code take the URL plus a key. The
+step-by-step guide for each client and the full tool reference (curated tools
+plus `search_operations` / `describe_operation` / `call_operation`, which reach
+every operation a key can call) are on `/desarrolladores#mcp`, rendered from
+`Frontend/src/data/mcp-tools.json`.
 
 **Since 2026-11-11 (owner's decision) the MCP server offers everything this API
 offers, with locks.** Curated tools cover the daily work (what to buy, a SKU's
@@ -455,7 +466,7 @@ The server is stateless: no session to establish, nothing to keep alive. It
 speaks the Streamable HTTP transport, answers `GET` with `405` (there is nothing
 to stream), and accepts protocol revisions `2024-11-05` through `2025-11-25`.
 
-For Claude Desktop and other clients that speak stdio instead of HTTP, copy
+For clients that speak stdio instead of HTTP, copy
 [`mcp_server/stockai_mcp.py`](../mcp_server/stockai_mcp.py) — standard library only,
 no install — and set `STOCKAI_URL` and `STOCKAI_API_KEY`.
 [`mcp_server/README.md`](../mcp_server/README.md) has the configuration block

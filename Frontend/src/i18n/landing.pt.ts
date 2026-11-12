@@ -124,7 +124,7 @@ export const pt: LandingCopy = {
         'Webhooks assinados com novas tentativas, e clientes para Python e TypeScript',
         'Templates prontos para importar no n8n',
         'API REST com as ações do aplicativo, para o seu próprio sistema',
-        'Servidor MCP somente leitura para assistentes de IA',
+        'Servidor MCP: a StockAI dentro do Claude, do ChatGPT ou de qualquer assistente de IA, com o mesmo que a API faz e as mudanças aprovadas por você',
         'Papéis de administrador, analista e somente leitura',
         'Mensagens internas, com aviso pelo WhatsApp',
       ] },

@@ -108,7 +108,7 @@ export interface ContentCopy {
     formatsTitle: string; formats: string[]
     soonTitle: string; soonLead: string; soon: Titled[]; soonNote: string
     customTitle: string; customBody: string
-    devLink: string; docsLink: string
+    devLink: string; mcpLink: string; docsLink: string
   }
   changelog: PageHead & {
     note: string
@@ -429,15 +429,15 @@ const es: ContentCopy = {
   integrations: {
     label: 'Integraciones y datos',
     title: 'Cómo entran tus datos a StockAI y cómo salen tus decisiones.',
-    intro: 'Esta es la lista de lo que existe hoy, sin promesas: carga por archivo, conexión a tu base de datos, API pública, servidor MCP de solo lectura, webhooks y WhatsApp. Al final, lo que aún no existe, marcado como tal.',
+    intro: 'Esta es la lista de lo que existe hoy, sin promesas: carga por archivo, conexión a tu base de datos, API pública, servidor MCP para asistentes de IA, webhooks y WhatsApp. Al final, lo que aún no existe, marcado como tal.',
     metaTitle: 'StockAI integraciones: CSV, Excel, SQL, API, MCP y WhatsApp',
-    metaDesc: 'Lo que StockAI conecta hoy: CSV o Excel, Postgres y MySQL, API pública con llaves, servidor MCP de solo lectura, webhooks y WhatsApp. Y lo que aún no existe.',
+    metaDesc: 'Lo que StockAI conecta hoy: CSV o Excel, Postgres y MySQL, API pública con llaves, servidor MCP para Claude, ChatGPT y otros asistentes de IA, webhooks y WhatsApp. Y lo que aún no existe.',
     nowTitle: 'Lo que existe hoy',
     now: [
       { tag: 'Archivos', title: 'CSV y Excel', desc: 'Exportas de tu sistema y subes el archivo tal como sale. StockAI reconoce cuál columna es la fecha, cuál el producto y cuál la cantidad. También hay importación masiva de proveedores y de órdenes de compra desde CSV o Excel.' },
       { tag: 'Base de datos', title: 'Conexión directa a tu base de datos', desc: 'Conectas StockAI a tu base de datos Postgres o MySQL y traes las ventas con una consulta, sin archivos de por medio. Las credenciales se guardan cifradas.' },
       { tag: 'API', title: 'API pública con llaves', desc: 'Tu sistema puede subir ventas y existencias y llevarse el semáforo sin que nadie abra StockAI. Las llaves tienen alcance de lectura o de escritura, cada llamada se mide, y la documentación trae ejemplos reales.' },
-      { tag: 'Asistentes de IA', title: 'Servidor MCP de solo lectura', desc: 'Un cliente de IA compatible con MCP puede consultar tu inventario con la misma llave de API y el mismo límite. Son cinco herramientas y todas solo leen: ninguna escribe ni aprueba nada.' },
+      { tag: 'Asistentes de IA', title: 'Servidor MCP para Claude, ChatGPT y otros', desc: 'Agregas StockAI como conector en Claude o ChatGPT pegando una URL e iniciando sesión, o lo conectas a Claude Code, Cursor o VS Code con una llave de API. El asistente hace lo mismo que la API: consulta, arma órdenes, lanza un reentrenamiento. Para escribir necesita acceso de escritura, y lo que no se deshace te lo pregunta antes.' },
       { tag: 'Eventos', title: 'Webhooks', desc: 'StockAI avisa a una dirección HTTPS tuya cuando un pronóstico termina o falla (job.completed y job.failed), para que tu sistema reaccione sin consultar cada rato.' },
       { tag: 'Mensajería', title: 'WhatsApp y correo', desc: 'El resumen diario de productos en riesgo y las órdenes a proveedores salen por correo, y por WhatsApp.' },
       { tag: 'Reportes', title: 'Excel y PDF', desc: 'Las órdenes de compra se exportan en CSV o PDF, y los reportes en Excel y PDF, para tu sistema o para quien trabaja en hojas.' },
@@ -459,6 +459,7 @@ const es: ContentCopy = {
     customTitle: '¿Necesitas una integración a medida?',
     customBody: 'Cuéntanos qué sistema usas y qué datos quieres mover. Respondemos en menos de 24 horas.',
     devLink: 'Documentación de la API',
+    mcpLink: 'Conectar un asistente de IA (MCP)',
     docsLink: 'Centro de ayuda',
   },
   changelog: {
@@ -862,15 +863,15 @@ const en: ContentCopy = {
   integrations: {
     label: 'Integrations and data',
     title: 'How your data gets into StockAI and how your decisions get out.',
-    intro: 'This is the list of what exists today, with no promises: file upload, a connection to your database, a public API, a read-only MCP server, webhooks and WhatsApp. At the end, what does not exist yet, marked as such.',
+    intro: 'This is the list of what exists today, with no promises: file upload, a connection to your database, a public API, an MCP server for AI assistants, webhooks and WhatsApp. At the end, what does not exist yet, marked as such.',
     metaTitle: 'StockAI integrations: CSV, Excel, SQL, API, MCP and WhatsApp',
-    metaDesc: 'What StockAI connects today: CSV or Excel upload, Postgres and MySQL databases, a public API with keys, a read-only MCP server, webhooks and WhatsApp. And what does not exist yet.',
+    metaDesc: 'What StockAI connects today: CSV or Excel upload, Postgres and MySQL databases, a public API with keys, an MCP server for Claude, ChatGPT and other AI assistants, webhooks and WhatsApp. And what does not exist yet.',
     nowTitle: 'What exists today',
     now: [
       { tag: 'Files', title: 'CSV and Excel', desc: 'You export from your system and upload the file as it comes. StockAI recognises which column is the date, which the product and which the quantity sold. There is also bulk import of suppliers and purchase orders from CSV or Excel.' },
       { tag: 'Database', title: 'Direct connection to your database', desc: 'You connect StockAI to your Postgres or MySQL database and pull sales with a query, with no files in between. Credentials are stored encrypted.' },
       { tag: 'API', title: 'Public API with keys', desc: 'Your system can upload sales and stock and take the signal away without anyone opening StockAI. Keys carry a read or write scope, every call is metered, and the documentation includes real examples.' },
-      { tag: 'AI assistants', title: 'Read-only MCP server', desc: 'An MCP-compatible AI client can query your inventory with the same API key and the same limit. There are five tools and all of them only read: none writes or approves anything.' },
+      { tag: 'AI assistants', title: 'MCP server for Claude, ChatGPT and others', desc: 'Add StockAI as a connector in Claude or ChatGPT by pasting a URL and signing in, or connect it to Claude Code, Cursor or VS Code with an API key. The assistant does what the API does: looks things up, drafts orders, starts a retrain. It needs write access to change anything, and asks you first before anything that cannot be undone.' },
       { tag: 'Events', title: 'Webhooks', desc: 'StockAI notifies an HTTPS address of yours when a forecast finishes or fails (job.completed and job.failed), so your system can react without polling.' },
       { tag: 'Messaging', title: 'WhatsApp and email', desc: 'The daily summary of products at risk and the orders to suppliers go out by email, and by WhatsApp.' },
       { tag: 'Reports', title: 'Excel and PDF', desc: 'Purchase orders export as CSV or PDF, and reports as Excel and PDF, for your system or for whoever works in spreadsheets.' },
@@ -892,6 +893,7 @@ const en: ContentCopy = {
     customTitle: 'Need a custom integration?',
     customBody: 'Tell us which system you use and what data you want to move. We answer within 24 hours.',
     devLink: 'API documentation',
+    mcpLink: 'Connect an AI assistant (MCP)',
     docsLink: 'Help center',
   },
   changelog: {
