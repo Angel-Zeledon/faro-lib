@@ -268,6 +268,29 @@ class TestRealCore:
             assert client.post(URL, json=_body(), headers=auth_headers).status_code == 200
         assert _chat_counts(tenant_id) == before
 
+    def test_answer_spoken_is_the_endpoint_without_its_meters(
+            self, client, auth_headers, registered_user, fake_llm):
+        """The eval (`scripts/voice_ask_eval.py`) runs `answer_spoken`: the same
+        answer the endpoint gives, but no voice usage row and no chat."""
+        from backend.voice.ask import answer_spoken
+        from backend.voice.schema import VoiceAskRequest
+        tenant_id = registered_user["tenant"]["id"]
+        user_id = str(registered_user["user"]["id"])
+        fake_llm("**Hoy** no tienes nada urgente. Ver /compras")
+        endpoint = client.post(URL, json=_body(), headers=auth_headers)
+        assert endpoint.status_code == 200, endpoint.text
+        usage = lambda: query_one(  # noqa: E731
+            "SELECT COALESCE(SUM(amount), 0) AS n FROM voice_usage_daily WHERE tenant_id = %s",
+            (tenant_id,))["n"]
+        before, chats = usage(), _chat_counts(tenant_id)
+        assert before >= 1  # the endpoint did meter its call
+        reply, out = answer_spoken(tenant_id, user_id, "admin",
+                                   VoiceAskRequest.model_validate(_body()))
+        assert out == endpoint.json()["data"]
+        assert reply.source == "assistant"
+        assert usage() == before
+        assert _chat_counts(tenant_id) == chats
+
 
 # ── Malformed requests ────────────────────────────────────────────────────────
 
@@ -364,6 +387,10 @@ class TestVoiceFormat:
         ("quedan 12 — pedir 40", "quedan 12, pedir 40."),
         ("listo (https://x.y/z)", "listo."),
         ("Línea uno\n\n\nLínea dos!", "Línea uno. Línea dos!"),
+        # A product's code in brackets is the written convention; spoken, it is noise.
+        ("Pide 120 de Aceite 900 ml [SKU-024].", "Pide 120 de Aceite 900 ml."),
+        ("[A1] Arroz y [OC-000012] listo", "Arroz y listo."),
+        ("ver [nota] y [OK]", "ver [nota] y [OK]."),                # not codes: kept
         ("", ""),
     ])
     def test_markdown_becomes_spoken_sentences(self, es, raw, spoken):
@@ -397,6 +424,22 @@ class TestVoiceFormat:
         assert len(out) <= MAX_SPOKEN_ANSWER_CHARS
         assert out.endswith("No pude verificar estas cifras contra tus datos: 12, 40.")
         assert "⚠" not in out and "\n" not in out
+
+    def test_the_style_asks_for_speakable_figures_and_a_short_answer(self):
+        from types import SimpleNamespace
+
+        from backend.assistant.channels import VOICE_STYLE
+        from backend.assistant.core import _system_prompt
+        assert "Never a bare number" in VOICE_STYLE
+        assert "without its SKU code" in VOICE_STYLE
+        assert "never 2026-11-14" in VOICE_STYLE
+        assert "under about 60 words" in VOICE_STYLE
+        assert "A screen's name is never the answer on its own" in VOICE_STYLE
+        assert "by its exact label" in VOICE_STYLE
+        # The voice prompt carries it.
+        ctx = SimpleNamespace(first_name="Ana", company="Acme", language="es", text="-")
+        p = _system_prompt(ctx, SimpleNamespace(coverage_unit="day"), get_channel("voice"))
+        assert VOICE_STYLE in p
 
     def test_voice_is_a_registered_channel(self):
         from backend.assistant.channels import CHANNELS

@@ -58,14 +58,12 @@ def _message(req: VoiceAskRequest) -> str:
     return f"{req.question}\n\n(The user is on the {path} screen.)"
 
 
-def ask(tenant_id: str, user_id: str, role: str, req: VoiceAskRequest) -> dict:
-    """`VoiceAskResponse` for one validated request."""
-    rate_limit(tenant_id, RATE_LIMIT_BUCKET)
-    # The daily ceiling (`quota.py`): one voice AI call per question, however
-    # many model rounds the core takes.
-    held = quota.reserve(tenant_id, quota.AI)
-    started = time.monotonic()
-
+def answer_spoken(tenant_id: str, user_id: str, role: str,
+                  req: VoiceAskRequest) -> tuple[object, dict]:
+    """The core's answer to one validated question, shaped to be heard:
+    `(AssistantReply, VoiceAskResponse)`. No meter and no log line — `ask` adds
+    both around it, and `backend/scripts/voice_ask_eval.py` runs exactly this
+    against a tenant's real provider without spending its daily voice calls."""
     # Looked up at call time so a test's patch of the core is what runs.
     from backend import assistant
     from backend.assistant.channels import get_channel
@@ -85,15 +83,6 @@ def ask(tenant_id: str, user_id: str, role: str, req: VoiceAskRequest) -> dict:
             status_code=503, params={"reason": "assistant_failed"},
         ) from None
 
-    # Answered by rules without a request ever leaving the server (no key, or
-    # the company's provider paused): nothing was spent, the call is given back.
-    # Any other rules answer (a timeout, a provider error) may have been billed
-    # and stays counted.
-    if reply.source == "rules" and (
-            reply.reason in quota.NOT_SENT_REASONS
-            or (reply.provider_error or {}).get("code") in quota.NOT_SENT_REASONS):
-        quota.release(held)
-
     # The core already shaped it for the voice channel; running the same
     # deterministic, idempotent pass again guarantees the contract (no markup,
     # no URLs, capped) whatever produced the text.
@@ -105,15 +94,38 @@ def ask(tenant_id: str, user_id: str, role: str, req: VoiceAskRequest) -> dict:
     # the app's routes so nothing else can reach the client as a link.
     link = _valid_link(getattr(reply, "link", None), role)
 
-    log.info("[voice-ask] tenant=%s user=%s lang=%s history=%d screen=%d source=%s reason=%s "
-             "grounded=%s tools=%d link=%s tokens_in=%s tokens_out=%s chars=%d ms=%d",
-             tenant_id, user_id, req.lang, len(history), len(req.screen or ""), source,
-             reply.reason, reply.grounded, len(reply.tools_used or []), bool(link),
-             getattr(reply, "tokens_in", None), getattr(reply, "tokens_out", None),
-             len(text), int((time.monotonic() - started) * 1000))
     out = {"answer": text, "source": source, "grounded": bool(reply.grounded)}
     if link:
         out["link"] = link
+    return reply, out
+
+
+def ask(tenant_id: str, user_id: str, role: str, req: VoiceAskRequest) -> dict:
+    """`VoiceAskResponse` for one validated request."""
+    rate_limit(tenant_id, RATE_LIMIT_BUCKET)
+    # The daily ceiling (`quota.py`): one voice AI call per question, however
+    # many model rounds the core takes.
+    held = quota.reserve(tenant_id, quota.AI)
+    started = time.monotonic()
+
+    reply, out = answer_spoken(tenant_id, user_id, role, req)
+
+    # Answered by rules without a request ever leaving the server (no key, or
+    # the company's provider paused): nothing was spent, the call is given back.
+    # Any other rules answer (a timeout, a provider error) may have been billed
+    # and stays counted.
+    if reply.source == "rules" and (
+            reply.reason in quota.NOT_SENT_REASONS
+            or (reply.provider_error or {}).get("code") in quota.NOT_SENT_REASONS):
+        quota.release(held)
+
+    log.info("[voice-ask] tenant=%s user=%s lang=%s history=%d screen=%d source=%s reason=%s "
+             "grounded=%s tools=%d link=%s tokens_in=%s tokens_out=%s chars=%d ms=%d",
+             tenant_id, user_id, req.lang, len(req.history), len(req.screen or ""),
+             out["source"], reply.reason, reply.grounded, len(reply.tools_used or []),
+             bool(out.get("link")), getattr(reply, "tokens_in", None),
+             getattr(reply, "tokens_out", None), len(out["answer"]),
+             int((time.monotonic() - started) * 1000))
     return out
 
 

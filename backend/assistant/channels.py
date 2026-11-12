@@ -124,7 +124,14 @@ VOICE_STYLE = (
     "Name at most 3 products. If the data does not answer the question, say so in one "
     "sentence and suggest the screen by its NAME in the user's language (Purchasing Panel, "
     "Orders, Inventory, Suppliers, Forecasts, My sales, Impact, History, Forecast vs. reality, "
-    "Data sources, Demand plan, Billing), never its path."
+    "Data sources, Demand plan, Billing), never its path. "
+    "Keep it under about 60 words: the voice stops at 600 characters. "
+    "Never a bare number: say what each figure is and its unit ('40 units left, about 2 "
+    "weeks of cover', 'it gets 82% right'). Say a product by its name only, without its SKU "
+    "code or brackets (add the code only when two products share the name), and say dates "
+    "the way people say them ('on 14 November'), never 2026-11-14. "
+    "A screen's name is never the answer on its own: say the answer first, then where to see "
+    "more. For a how-to, say the button to press by its exact label."
 )
 
 # Stops at a closing bracket or quote, so "(see https://x)" loses the URL, not the ")".
@@ -133,6 +140,10 @@ _URL = re.compile(r"""(?:https?://|www\.)[^\s)\]>"']+""", re.I)
 # character before the slash).
 _APP_PATH = re.compile(r"(?<![\w/.:])/([a-z][a-z0-9-]*)(?:/[\w%.-]+)*/?", re.I)
 _MD_IMAGE_OR_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+# "Aceite 900 ml [SKU-024]": the written answers' code-in-brackets convention.
+# Read aloud it is "bracket, S K U, zero two four"; the name is what a person
+# says. Only a bracketed token with a digit and no spaces (a code) goes.
+_BRACKET_CODE = re.compile(r"\s*\[(?=[^\]]*\d)[A-Za-z0-9._/#-]{1,40}\]")
 _FENCE = re.compile(r"^\s*```.*$", re.M)
 _TABLE_SEPARATOR = re.compile(r"\s*\|?[\s:|-]*-[\s:|-]*\|?\s*")
 _LINE_MARKER = re.compile(r"^\s*(?:#{1,6}\s*|>\s*|[-*+•·]\s+|\d{1,2}[.)]\s+)+")
@@ -179,6 +190,7 @@ class VoiceChannel(Channel):
 
     def _clean(self, text: str) -> str:
         text = _MD_IMAGE_OR_LINK.sub(r"\1", text or "")
+        text = _BRACKET_CODE.sub("", text)
         text = _URL.sub("", text)
         text = _APP_PATH.sub(self._screen_name, text)
         text = _FENCE.sub("", text)

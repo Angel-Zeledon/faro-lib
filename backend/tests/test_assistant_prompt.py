@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from backend.assistant.channels import get_channel
 from backend.assistant.core import DEEP_LINKS, _system_prompt
 
@@ -50,3 +52,98 @@ def test_prompt_answers_in_the_users_language():
     assert "always answer in Spanish" in _prompt("es")
     assert "always answer in English" in _prompt("en")
     assert "Acme" in _prompt() and "Ana" in _prompt()
+
+
+# ── Answer quality (2026-11-11: "the assistant is dumb") ──────────────────────
+#
+# Production answered "Quiero que te conectes a una base de datos Postgres"
+# with "No puedo conectarme directamente… revisa la pantalla de archivos". Each
+# rule below names one failure mode `backend/scripts/voice_ask_eval.py` grades.
+
+def _paragraph(p: str, start: str) -> str:
+    """The prompt paragraph that starts with `start`, up to the blank line."""
+    i = p.index(start)
+    j = p.find("\n\n", i)
+    return p[i:] if j < 0 else p[i:j]
+
+
+def test_an_action_request_gets_the_steps_not_a_refusal():
+    actions = _paragraph(_prompt(), "Actions:")
+    assert "do not open with what you cannot do" in " ".join(actions.split())
+    assert 'never make "I can\'t" the answer' in " ".join(actions.split())
+    assert "call get_app_guide and give the steps" in " ".join(actions.split())
+    # The read-only rule it sits in is unchanged.
+    assert "you can read, never change anything" in actions
+    assert "Never claim you did something" in actions
+
+
+def test_a_data_question_is_answered_not_sent_to_a_screen():
+    p = " ".join(_prompt().split())
+    assert "Never answer a data question by sending the user to a screen" in p
+    assert "name the screen only AFTER the answer" in p
+
+
+def test_it_checks_the_tools_before_saying_it_does_not_know():
+    p = " ".join(_prompt().split())
+    assert "Before saying you do not have something, check the tools" in p
+    assert "give the closest figure you DO have" in p
+    # ...and the honest "I don't have it" survives for what no tool has.
+    assert "say plainly that you do not have that data" in p
+
+
+def test_the_subject_of_a_question_is_read_with_its_tool_not_from_the_summary():
+    p = " ".join(_prompt().split())
+    assert "call the tool for it even if the summary mentions it" in p
+
+
+def test_follow_ups_resolve_their_subject_from_the_conversation():
+    p = " ".join(_prompt().split())
+    assert "refer to the product, supplier or order of the previous turns" in p
+    assert "never ask which one when a previous turn named it" in p
+
+
+def test_every_tool_has_a_route_and_the_prompt_names_each_one():
+    from backend.assistant.core import TOOL_ROUTES, WHICH_TOOL
+    from backend.assistant.tools import BY_NAME
+    assert set(TOOL_ROUTES) == set(BY_NAME)
+    p = _prompt()
+    assert WHICH_TOOL in p
+    for name in BY_NAME:
+        assert f"-> {name}" in WHICH_TOOL, name
+    # Routing is guidance, not data: it sits before the account data.
+    assert p.index("WHICH TOOL") < p.index("ACCOUNT DATA (live")
+
+
+def test_the_routes_send_the_common_questions_to_the_right_tool():
+    from backend.assistant.core import TOOL_ROUTES
+    assert "what to order today" in TOOL_ROUTES["list_products"]
+    assert "recent_actuals" in TOOL_ROUTES["get_forecast"]
+    assert "punctuality" in TOOL_ROUTES["get_supplier"]
+    assert "late" in TOOL_ROUTES["list_purchase_orders"]
+    assert "last sync" in TOOL_ROUTES["get_data_status"]
+    assert "the plan" in TOOL_ROUTES["get_usage_limits"]
+    assert "request to DO something" in TOOL_ROUTES["get_app_guide"]
+
+
+def test_a_sales_total_is_admitted_missing_and_what_is_known_is_given():
+    from backend.assistant.core import WHICH_TOOL
+    assert "There is no tool for total sales over a period" in WHICH_TOOL
+    assert "get_forecast's recent_actuals" in WHICH_TOOL
+    assert "My sales" in WHICH_TOOL
+
+
+
+@pytest.mark.parametrize("tool,phrase", [
+    ("get_forecast", "recent_actuals"),
+    ("list_products", "what do I order today"),
+    ("get_supplier", "how long does X take to deliver"),
+    ("list_supplier_scorecard", "most punctual"),
+    ("list_purchase_orders", "status=overdue"),
+    ("get_impact", "get_what_if"),
+    ("get_what_if", "how much would I have saved"),
+    ("get_data_status", "is my data up to date"),
+    ("get_usage_limits", "what plan do I have"),
+])
+def test_tool_descriptions_say_which_questions_they_answer(tool, phrase):
+    from backend.assistant.tools import BY_NAME
+    assert phrase in BY_NAME[tool].description
