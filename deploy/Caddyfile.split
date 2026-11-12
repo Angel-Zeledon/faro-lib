@@ -28,6 +28,14 @@ import /etc/caddy/extra/*.caddy
 	# (unauthenticated, read-only): /precios asks it whether Pro / Max can be
 	# bought online on this installation.
 	@landing path / /precios /como-funciona /preguntas-frecuentes /seguridad /contacto /desarrolladores /industrias /industrias/consumo-masivo /industrias/ferreteria /industrias/farmacia /industrias/autopartes /industrias/retail /stockai-vs-excel /como-se-calcula /que-es-stockai /software-de-inventario-para-distribuidores /como-calcular-el-punto-de-reorden /stock-de-seguridad /pronostico-de-demanda-para-compras /integraciones /novedades /privacidad /terminos /cookies /aviso-legal /legal /uso-aceptable /procesamiento-de-datos /ia /divulgacion-responsable /accesibilidad /condiciones-comerciales /licencia /.well-known/* /docs /docs/* /en /en/ /en/pricing /en/how-it-works /en/faq /en/security /en/contact /en/developers /en/industries /en/industries/consumer-goods /en/industries/hardware /en/industries/pharmacy /en/industries/auto-parts /en/industries/retail /en/stockai-vs-excel /en/how-it-is-calculated /en/integrations /en/whats-new /en/what-is-stockai /en/inventory-software-for-distributors /en/how-to-calculate-the-reorder-point /en/safety-stock /en/demand-forecasting-for-purchasing /en/privacy /en/terms /en/cookies /en/legal-notice /en/acceptable-use /en/data-processing /en/ai /en/responsible-disclosure /en/accessibility /en/commercial-terms /en/license /en/legal /en/docs /en/docs/* /api-response-examples.json /api/v1/billing/offer /docs-img/* /icon.svg /brand/* /icons/* /_next/* /*.png /*.jpg /*.svg /*.ico /*.webp /*.pdf /*.csv /*.txt /*.xml /*.webmanifest /google*.html /pt /pt/precos /pt/como-funciona /pt/perguntas-frequentes /pt/seguranca /pt/contato /pt/desenvolvedores /pt/setores /pt/setores/bens-de-consumo /pt/setores/ferragens /pt/setores/farmacia /pt/setores/autopecas /pt/setores/varejo /pt/stockai-vs-excel /pt/como-e-calculado /pt/integracoes /pt/novidades /pt/o-que-e-stockai /pt/software-de-estoque-para-distribuidores /pt/como-calcular-o-ponto-de-pedido /pt/estoque-de-seguranca /pt/previsao-de-demanda-para-compras /pt/
+	# OAuth discovery for MCP connectors belongs to the APP's origin: its
+	# issuer is the app's URL, so served here it would name an issuer this host
+	# is not. Sent to the app domain, ahead of the landing's /.well-known/*
+	# (whose own files, e.g. security.txt, are untouched).
+	@oauth_meta path /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /.well-known/openid-configuration
+	handle @oauth_meta {
+		redir https://{$DOMAIN}{uri} 308
+	}
 	handle @landing {
 		reverse_proxy frontend:5000
 	}
@@ -39,6 +47,8 @@ import /etc/caddy/extra/*.caddy
 {$DOMAIN} {
 	encode gzip
 	header Strict-Transport-Security "max-age=31536000"
+	# Everything but "/" goes to Next.js, including /.well-known/oauth-* and
+	# /api/v1/oauth/*: Next rewrites them to FastAPI (Frontend/next.config.mjs).
 	redir / /login 302
 	reverse_proxy frontend:5000
 }

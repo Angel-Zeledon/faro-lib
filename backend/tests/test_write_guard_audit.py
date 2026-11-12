@@ -66,6 +66,9 @@ PUBLIC = {
     "POST /api/v1/auth/oauth/{provider}/callback": "Apple's form_post; the single-use state is the credential",
     "POST /api/v1/auth/oauth/exchange": "the one-time handoff code is the credential",
     "POST /api/v1/auth/sso/discover": "a lookup typed as POST so the address is not in a URL; writes nothing",
+    "POST /api/v1/oauth/register": "an MCP client registering itself before anyone signs in; rate limited, reads no tenant data",
+    "POST /api/v1/oauth/token": "the one-time code + PKCE verifier, or the refresh token, is the credential",
+    "POST /api/v1/oauth/revoke": "the token being revoked is the credential (RFC 7009)",
     "POST /api/v1/auth/saml/acs": "the identity provider's form_post; the single-use RelayState, the browser cookie and the XML signature are the credential",
 }
 
@@ -93,6 +96,11 @@ SELF = {
     # a viewer collects a badge. Requiring analyst-or-above to clear it would
     # leave the one role that cannot clear it staring at it forever.
     "POST /api/v1/alerts/read": "marking your own unread count",
+    # Connecting an AI app acts as YOU, never above your role: a viewer may
+    # approve read access (write is refused in the handler), and the token is
+    # re-capped by your current role on every call.
+    "POST /api/v1/oauth/authorize/decision": "approving an AI app to act as yourself",
+    "DELETE /api/v1/oauth/grants/{grant_id}": "disconnecting your own AI app (an admin: anyone's, checked in the handler)",
 }
 
 INFRA = {

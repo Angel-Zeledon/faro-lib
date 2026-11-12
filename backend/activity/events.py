@@ -715,6 +715,14 @@ EVENTS: dict[str, EventSpec] = {
     "account.api_key_revoked": EventSpec(
         kind="account", severity=WARNING, detail_keys=("key_name",),
     ),
+    # An AI app (claude.ai, ChatGPT...) connected through OAuth: a credential
+    # that acts as the person who approved it, so it reaches the bell like a key.
+    "account.oauth_grant_created": EventSpec(
+        kind="account", severity=WARNING, detail_keys=("client_name", "level"),
+    ),
+    "account.oauth_grant_revoked": EventSpec(
+        kind="account", severity=WARNING, detail_keys=("client_name",),
+    ),
     # Organization hierarchy (backend/organizations/): a holding reading its
     # subsidiaries through an explicit, two-sided link. `label` is the holding's
     # own name for the subsidiary, `member` the holding's person who got or lost
@@ -978,6 +986,12 @@ REASONS: tuple[str, ...] = (
     # is that a person with admin rights did it. Said out loud, because the
     # only useful reaction to "I did not do that" is to look at who has access.
     "changed_by_an_account_admin",
+    # an AI app was connected (OAuth) by the person it acts for, on /autorizar;
+    # disconnected by a person; or cut off because one of its one-time
+    # credentials was presented twice (a sign it was copied)
+    "connected_by_a_person",
+    "revoked_by_a_person",
+    "oauth_token_replayed",
     # the tenant's lockout policy locked the account after repeated wrong passwords
     "too_many_failed_logins",
     # social sign-in: the provider vouched for the address, so the account

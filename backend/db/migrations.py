@@ -2787,6 +2787,90 @@ _VOICE_USAGE = [
 _MIGRATIONS += _VOICE_USAGE
 
 
+# ── OAuth 2.1 for MCP connectors (backend/oauth/) ────────────────────────────
+# What claude.ai, Claude Desktop and ChatGPT need to add StockAI as a custom
+# connector: a client registers itself (RFC 7591), a signed-in person approves
+# it on /autorizar, and the client trades the one-time code for tokens.
+#
+# * `oauth_clients` belongs to nobody: a client registers before anyone has
+#   signed in, and the same client (claude.ai) is approved by many companies.
+# * `oauth_authorization_requests` holds an /authorize call while the person
+#   signs in and decides. No tenant yet; ten minutes; consumed by the decision.
+# * `oauth_codes` and `oauth_grants` belong to the tenant AND the approving
+#   person: both cascade from `tenants` and from `users`, so erasing either takes
+#   the connection with it. A grant is created when its code is exchanged.
+# * `oauth_tokens` hangs off a grant; only SHA-256 hashes are stored, like keys.
+_OAUTH = [
+    ("create_oauth_clients",
+     """CREATE TABLE IF NOT EXISTS oauth_clients (
+         id                          TEXT PRIMARY KEY,
+         secret_hash                 TEXT,
+         name                        TEXT NOT NULL,
+         redirect_uris               JSONB NOT NULL,
+         token_endpoint_auth_method  TEXT NOT NULL
+             CHECK (token_endpoint_auth_method IN ('none', 'client_secret_post', 'client_secret_basic')),
+         client_uri                  TEXT,
+         registered_from             TEXT,
+         created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+     )"""),
+    ("create_oauth_authorization_requests",
+     """CREATE TABLE IF NOT EXISTS oauth_authorization_requests (
+         id              TEXT PRIMARY KEY,
+         client_id       TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+         redirect_uri    TEXT NOT NULL,
+         scope           TEXT NOT NULL CHECK (scope IN ('read', 'write')),
+         state           TEXT,
+         code_challenge  TEXT NOT NULL,
+         resource        TEXT,
+         created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         expires_at      TIMESTAMPTZ NOT NULL
+     )"""),
+    ("create_oauth_grants",
+     """CREATE TABLE IF NOT EXISTS oauth_grants (
+         id              TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+         tenant_id       TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+         user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         client_id       TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+         scope           TEXT NOT NULL CHECK (scope IN ('read', 'write')),
+         resource        TEXT,
+         created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         last_used_at    TIMESTAMPTZ,
+         revoked_at      TIMESTAMPTZ,
+         revoked_by      TEXT,
+         revoked_reason  TEXT
+     )"""),
+    ("create_oauth_grants_tenant_idx",
+     "CREATE INDEX IF NOT EXISTS oauth_grants_tenant_idx ON oauth_grants (tenant_id, created_at DESC)"),
+    ("create_oauth_codes",
+     """CREATE TABLE IF NOT EXISTS oauth_codes (
+         code_hash       TEXT PRIMARY KEY,
+         tenant_id       TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+         user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         client_id       TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+         redirect_uri    TEXT NOT NULL,
+         scope           TEXT NOT NULL CHECK (scope IN ('read', 'write')),
+         code_challenge  TEXT NOT NULL,
+         resource        TEXT,
+         created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         expires_at      TIMESTAMPTZ NOT NULL,
+         used_at         TIMESTAMPTZ,
+         grant_id        TEXT
+     )"""),
+    ("create_oauth_tokens",
+     """CREATE TABLE IF NOT EXISTS oauth_tokens (
+         token_hash      TEXT PRIMARY KEY,
+         grant_id        TEXT NOT NULL REFERENCES oauth_grants(id) ON DELETE CASCADE,
+         kind            TEXT NOT NULL CHECK (kind IN ('access', 'refresh')),
+         created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         expires_at      TIMESTAMPTZ NOT NULL,
+         used_at         TIMESTAMPTZ
+     )"""),
+    ("create_oauth_tokens_grant_idx",
+     "CREATE INDEX IF NOT EXISTS oauth_tokens_grant_idx ON oauth_tokens (grant_id)"),
+]
+_MIGRATIONS += _OAUTH
+
+
 # Postgres SQLSTATE codes that mean "this object is already there", which is the
 # expected outcome of re-running an idempotent migration on a live database.
 # Everything else is a real failure and must not be swallowed.
