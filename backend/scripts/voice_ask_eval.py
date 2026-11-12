@@ -221,8 +221,9 @@ CASES: list[Case] = [
     # Impact and what-if.
     Case("¿Cuánto hemos ahorrado con StockAI?", "impact", tools=("get_impact", "get_what_if"),
          link="/impacto"),
-    Case("¿Cuántas órdenes de compra generamos este mes?", "impact", tools=("get_impact",),
-         link="/impacto", figure=True),
+    # The Impact screen and the order list both count them; either answer is right.
+    Case("¿Cuántas órdenes de compra generamos este mes?", "impact",
+         tools=("get_impact", "list_purchase_orders"), link="/impacto|/pedidos", figure=True),
     Case("¿Qué porcentaje de las recomendaciones aceptamos?", "impact", tools=("get_impact",),
          link="/impacto", figure=True),
     Case("What has StockAI done for us so far?", "impact", lang="en",
@@ -385,7 +386,11 @@ def evasion(text: str, kind: str, lang: str, question: str = "") -> str | None:
     """Why the answer is a refusal or a "go look" with no substance, or None.
     A gap case may say it does not have the figure."""
     t = fold(text)
-    hit = next((p for p in REFUSALS + POINTERS if p in t), None)
+    # A pointer is evasive when it IS the answer (its first sentence); "El plan está
+    # en borrador. Puedes revisarlo en Plan de demanda." answered first.
+    first = re.split(r"(?<=[.!?])\s+", t.strip(), maxsplit=1)[0]
+    hit = next((p for p in REFUSALS if p in t), None) or next(
+        (p for p in POINTERS if p in first), None)
     if not hit or kind == "gap":
         return None
     substance = has_label(text, lang, question) if kind == "howto" else has_figure(text)

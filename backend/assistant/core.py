@@ -141,7 +141,8 @@ TOOL_ROUTES: dict[str, str] = {
     "get_impact": "what was ordered through StockAI, adoption of its suggestions, savings, impact",
     "get_what_if": "what would have happened with StockAI's policy: lost sales, stockouts, "
                    "capital tied up",
-    "get_backtest": "the forecast against what really sold, worst and best forecast products",
+    "get_backtest": "the forecast against what really sold, worst and best forecast products "
+                    "(ONE product's accuracy is get_forecast's: it holds its WAPE)",
     "list_forecast_runs": "past trainings, which one is used, overall accuracy, when it was trained",
     "get_data_status": "how fresh the data is, sales files, database connections, last sync",
     "get_usage_limits": "the plan, its limits, how many more products, users or warehouses fit",

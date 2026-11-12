@@ -132,6 +132,13 @@ class TestEvasion:
         # The same label IS a step when the question did not say it.
         assert ev.evasion(PROD_FAILURE, "howto", "es", "¿Cómo conecto mis ventas?") is None
 
+    def test_a_pointer_after_the_answer_is_not_evasive(self):
+        # Production 2026-11-12: a right yes/no answer graded evasive for its
+        # closing "puedes revisar".
+        assert ev.evasion("El plan de demanda aún no está aprobado; está en borrador. Puedes "
+                          "revisarlo en la pantalla Plan de demanda.", "data", "es") is None
+        assert ev.evasion("Puedes revisar eso en Pedidos. No hay nada atrasado.", "data", "es")
+
     def test_a_go_look_answer_to_a_data_question_is_evasive(self):
         assert ev.evasion("Puedes revisar eso en la pantalla de Pedidos.", "data", "es")
         assert ev.evasion("I can't see your orders, please check the Orders screen.",
