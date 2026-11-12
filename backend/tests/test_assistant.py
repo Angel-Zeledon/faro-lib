@@ -168,6 +168,19 @@ class TestAccountContext:
         assert about_orders.sections.index("orders") < about_orders.sections.index("activity")
         assert about_activity.sections.index("activity") < about_activity.sections.index("orders")
 
+    def test_overdue_orders_are_counted_for_the_model_not_left_to_it(self, monkeypatch):
+        # Production 2026-11-12: "3 overdue lines" (two on one order) was
+        # answered "tienes tres órdenes atrasadas". The header gives the count.
+        from types import SimpleNamespace
+
+        from backend.assistant import context
+        monkeypatch.setattr(context, "_po_value_text", lambda data, p: "-")
+        pos = [{"id": i, "po_number": i, "reception_status": "pending"} for i in (1, 2, 3)]
+        late = [{"po_log_id": 1, "days_overdue": 1}, {"po_log_id": 3, "days_overdue": 7},
+                {"po_log_id": 3, "days_overdue": 2}]
+        section = context._orders(SimpleNamespace(po_history=pos, overdue_pos=late))
+        assert "3 open; 2 overdue orders, with 3 overdue supplier lines" in section.title
+
     def test_the_budget_cuts_whole_lines_and_says_so(self, accounts):
         from backend.assistant.context import build_account_context
         ctx = build_account_context(_data(accounts["a"]), "hola", language="es",

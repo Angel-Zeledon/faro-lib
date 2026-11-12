@@ -121,6 +121,8 @@ VOICE_STYLE = (
     "No markdown, no lists, no bullets, no tables, no headings, no links, no URLs, no screen "
     "paths, no emoji, no symbols a voice would read out. Round figures and say units and "
     "currency in words where natural (for example 'unos 1 200 colones', 'about 40 units'). "
+    "Write every figure, count included, in digits ('2 orders', '39 500 colones'), never "
+    "spelled out in words: the voice reads digits, and each figure is checked against the data. "
     "Name at most 3 products. If the data does not answer the question, say so in one "
     "sentence and suggest the screen by its NAME in the user's language (Purchasing Panel, "
     "Orders, Inventory, Suppliers, Forecasts, My sales, Impact, History, Forecast vs. reality, "

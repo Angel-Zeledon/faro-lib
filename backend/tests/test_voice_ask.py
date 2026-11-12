@@ -436,6 +436,9 @@ class TestVoiceFormat:
         assert "under about 60 words" in VOICE_STYLE
         assert "A screen's name is never the answer on its own" in VOICE_STYLE
         assert "by its exact label" in VOICE_STYLE
+        # A figure in words escapes the grounding check ("treinta y nueve mil
+        # quinientos colones", production 2026-11-12).
+        assert "in digits" in VOICE_STYLE and "never spelled out in words" in VOICE_STYLE
         # The voice prompt carries it.
         ctx = SimpleNamespace(first_name="Ana", company="Acme", language="es", text="-")
         p = _system_prompt(ctx, SimpleNamespace(coverage_unit="day"), get_channel("voice"))
