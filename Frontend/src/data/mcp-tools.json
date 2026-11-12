@@ -1,0 +1,1096 @@
+{
+ "generated_by": "backend/scripts/export_mcp_tools.py",
+ "endpoint_path": "/api/v1/mcp",
+ "protocol_versions": [
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05"
+ ],
+ "counts": {
+  "tools": 29,
+  "read": 21,
+  "write": 8,
+  "destructive": 4,
+  "operations_reachable": 307
+ },
+ "tools": [
+  {
+   "name": "get_planning_context",
+   "title": "Planning context",
+   "description": "Start here. Returns which forecast session is active, at what granularity (daily/weekly/monthly) and over how many periods the numbers in the other tools were computed. `active_session_id` is what the other tools accept as `session_id`; read it each time rather than storing it, because it changes when a new run trains.",
+   "group": "planning",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-planning"
+   ]
+  },
+  {
+   "name": "get_morning_briefing",
+   "title": "What to buy today",
+   "description": "The day's purchasing work: the risks worth acting on, the reason behind each recommendation, the suggested supplier and the estimated value. This is the tool for \"what should I buy today?\"; get_inventory_status is for \"what is the state of X?\".",
+   "group": "planning",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "description": "Forecast session to read. Omit it to use the tenant's active session — the same one the StockAI app is showing on screen."
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-inventory-morning-briefing"
+   ]
+  },
+  {
+   "name": "get_purchase_plan",
+   "title": "Purchase plan",
+   "description": "The purchase plan grouped by supplier, after the constraints are applied (MOQ, order multiples, joint replenishment, budget). Use it for \"what should I order from each supplier?\" — it returns what to buy per supplier with quantities and values, not the per-SKU traffic light.",
+   "group": "planning",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "description": "Forecast session to read. Omit it to use the tenant's active session — the same one the StockAI app is showing on screen."
+     },
+     "window_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90,
+      "description": "How far ahead a product counts as 'needs ordering soon' when grouping a supplier's order."
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-inventory-purchase-plan"
+   ]
+  },
+  {
+   "name": "get_inventory_status",
+   "title": "Stock signal per SKU",
+   "description": "The stock traffic light for every product: what state it is in and how much to order.\n\nSignals: PEDIR_YA (order now), PEDIR_PRONTO (order soon), OK, SOBRESTOCK (too much), SIN_DATOS (no stock on record — which means unknown, NOT safe).\n\nPer row, `recommended_qty` is how much to order, `coverage_days` how long the stock lasts at the forecast rate, and `lead_time_source` / `unit_cost_source` / `moq_source` say where each assumption came from: `user` (typed into StockAI), `file` (their own export), `supplier_rule`, `learned` (from their receptions) or `default` (StockAI had nothing and assumed). Treat a `default` as an assumption when you report it, not as the customer's own figure.\n\nAnswers are capped and ordered by urgency; `summary` always counts the whole matching set, and `truncated` says when rows were left out. Filter with `signal` or `supplier` rather than raising `limit` when you can.\n\nIf a filter matches nothing the answer carries `empty_reason`. That is the filter finding nothing, NOT a catalogue with nothing to order — never report stock as fine on the strength of it.",
+   "group": "inventory",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "description": "Forecast session to read. Omit it to use the tenant's active session — the same one the StockAI app is showing on screen."
+     },
+     "signal": {
+      "type": "string",
+      "enum": [
+       "PEDIR_YA",
+       "PEDIR_PRONTO",
+       "OK",
+       "SOBRESTOCK",
+       "SIN_DATOS"
+      ],
+      "description": "Return only SKUs carrying this signal."
+     },
+     "supplier": {
+      "type": "string",
+      "description": "Return only SKUs whose supplier matches this name."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "default": 50,
+      "description": "How many SKUs to return, most urgent first."
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {
+    "signal": "PEDIR_YA",
+    "limit": 20
+   },
+   "operations": [
+    "get-inventory-status"
+   ]
+  },
+  {
+   "name": "search_products",
+   "title": "Search products",
+   "description": "Find products in the stock catalogue by SKU, category or supplier text, with stock on hand, minimum, lead time, cost and supplier per row. Paged: `total` says how many matched. Use it to find the exact SKU code before calling a per-SKU tool.",
+   "group": "inventory",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Text matched against SKU, category or supplier."
+     },
+     "warehouse": {
+      "type": "string",
+      "description": "Only this warehouse's rows."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "default": 50
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {
+    "query": "oil",
+    "limit": 10
+   },
+   "operations": [
+    "get-inventory-stock-page"
+   ]
+  },
+  {
+   "name": "get_sku_detail",
+   "title": "One product in full",
+   "description": "Everything about one SKU in one call: its traffic-light signal, coverage and recommended order quantity from the active forecast (`signal_and_recommendation`), and its stock record — on hand, minimum, lead time, cost, MOQ and supplier (`stock_record`). Use the exact SKU code (search_products finds it).",
+   "group": "inventory",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "sku": {
+      "type": "string",
+      "description": "The exact SKU code."
+     },
+     "session_id": {
+      "type": "string",
+      "description": "Forecast session to read. Omit it to use the tenant's active session — the same one the StockAI app is showing on screen."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "sku"
+    ]
+   },
+   "example_arguments": {
+    "sku": "SKU-001"
+   },
+   "operations": [
+    "get-inventory-status",
+    "get-inventory-stock-sku"
+   ]
+  },
+  {
+   "name": "get_sku_forecast",
+   "title": "Forecast for a SKU",
+   "description": "The demand forecast for one SKU: past actuals and forecast values per period, with the prediction interval and the model that produced it. Periods are in the session's granularity (get_planning_context says which).",
+   "group": "forecasts",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "sku": {
+      "type": "string",
+      "description": "The exact SKU code."
+     },
+     "session_id": {
+      "type": "string",
+      "description": "Forecast session to read. Omit it to use the tenant's active session — the same one the StockAI app is showing on screen."
+     },
+     "model": {
+      "type": "string",
+      "description": "Only this model's forecast (default: the selected one)."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "sku"
+    ]
+   },
+   "example_arguments": {
+    "sku": "SKU-001"
+   },
+   "operations": [
+    "get-planning",
+    "get-sessions-session_id-forecast-series-sku"
+   ]
+  },
+  {
+   "name": "get_forecast_accuracy",
+   "title": "Forecast accuracy",
+   "description": "How accurate the forecast session is: error metrics overall and per SKU, compared against simple baselines, and which SKUs are least reliable. Use it before trusting a recommendation for a product with a large error.",
+   "group": "forecasts",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "description": "Forecast session to read. Omit it to use the tenant's active session — the same one the StockAI app is showing on screen."
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-planning",
+    "get-sessions-session_id-accuracy"
+   ]
+  },
+  {
+   "name": "list_purchase_orders",
+   "title": "Purchase orders",
+   "description": "The tenant's purchase orders, newest first, with number, supplier, status, value, sent and reception state. Paged (`limit`/`offset`); filter by `status` or search the order number with `query`. get_purchase_order returns one order's lines.",
+   "group": "purchase-orders",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "description": "Status filter, e.g. all, pending, received (default all)."
+     },
+     "query": {
+      "type": "string",
+      "description": "Matches the PO number."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 50
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-inventory-po-history-page"
+   ]
+  },
+  {
+   "name": "get_purchase_order",
+   "title": "Purchase order lines",
+   "description": "One purchase order's lines: SKU, ordered and received quantities, unit cost and supplier. `po_log_id` comes from list_purchase_orders.",
+   "group": "purchase-orders",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "po_log_id": {
+      "type": "string",
+      "description": "The order's id."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "po_log_id"
+    ]
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-inventory-po-po_log_id-items"
+   ]
+  },
+  {
+   "name": "list_overdue_purchase_orders",
+   "title": "Overdue purchase orders",
+   "description": "Orders whose expected arrival date has passed without a full reception, with how many days late each is. The list to chase suppliers with.",
+   "group": "purchase-orders",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-inventory-po-overdue"
+   ]
+  },
+  {
+   "name": "create_purchase_order",
+   "title": "Create a purchase order",
+   "description": "Records a purchase order written by hand: one supplier, the lines typed in, no forecast behind it. DESTRUCTIVE: a recorded order cannot be voided through the API and its units start counting as stock on the way. Without `confirm: true` it only describes what it would record. It does NOT send anything to the supplier (send_purchase_order does). Get `supplier_id` from list_suppliers.",
+   "group": "purchase-orders",
+   "scope": "write",
+   "read_only": false,
+   "destructive": true,
+   "needs_confirm": true,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "supplier_id": {
+      "type": "string",
+      "description": "The supplier's id."
+     },
+     "lines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "properties": {
+        "sku": {
+         "type": "string"
+        },
+        "qty": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        "unit_cost": {
+         "type": "number",
+         "minimum": 0
+        }
+       },
+       "required": [
+        "sku",
+        "qty"
+       ]
+      }
+     },
+     "destination_warehouse": {
+      "type": "string",
+      "description": "Warehouse it goes to (default: the default warehouse)."
+     },
+     "idempotency_key": {
+      "type": "string",
+      "description": "Optional. A unique value (a UUID) for this one order. Retrying with the same value returns the order already created instead of creating a second one."
+     },
+     "confirm": {
+      "type": "boolean",
+      "description": "Must be true for this to run. Without it nothing changes and the answer describes exactly what would happen — show that to the person and only repeat the call with confirm: true after they agree."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "supplier_id",
+     "lines"
+    ]
+   },
+   "example_arguments": {
+    "supplier_id": "<supplier_id>",
+    "lines": [
+     {
+      "sku": "SKU-001",
+      "qty": 24,
+      "unit_cost": 3.5
+     }
+    ]
+   },
+   "operations": [
+    "post-inventory-po"
+   ]
+  },
+  {
+   "name": "record_recommended_purchase_order",
+   "title": "Record the recommended order",
+   "description": "Records the order StockAI recommended for the forecast session as placed. With no `items`, every SKU StockAI says to order is recorded at its recommended quantity; with `items`, exactly those lines (`final_qty` is what was ordered). DESTRUCTIVE: a recorded order cannot be voided through the API. Without `confirm: true` it only describes what it would record. It does NOT send anything to the supplier.",
+   "group": "purchase-orders",
+   "scope": "write",
+   "read_only": false,
+   "destructive": true,
+   "needs_confirm": true,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "description": "Forecast session to read. Omit it to use the tenant's active session — the same one the StockAI app is showing on screen."
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "sku": {
+         "type": "string"
+        },
+        "final_qty": {
+         "type": "number",
+         "minimum": 0
+        },
+        "recommended_qty": {
+         "type": "number",
+         "minimum": 0
+        },
+        "unit_cost": {
+         "type": "number",
+         "minimum": 0
+        },
+        "supplier": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "sku"
+       ]
+      },
+      "description": "Only these lines. Omit to record every recommended SKU."
+     },
+     "destination_warehouse": {
+      "type": "string"
+     },
+     "idempotency_key": {
+      "type": "string",
+      "description": "Optional. A unique value (a UUID) for this one order. Retrying with the same value returns the order already created instead of creating a second one."
+     },
+     "confirm": {
+      "type": "boolean",
+      "description": "Must be true for this to run. Without it nothing changes and the answer describes exactly what would happen — show that to the person and only repeat the call with confirm: true after they agree."
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {
+    "items": [
+     {
+      "sku": "SKU-001",
+      "final_qty": 100
+     }
+    ]
+   },
+   "operations": [
+    "get-planning",
+    "post-inventory-log-po"
+   ]
+  },
+  {
+   "name": "send_purchase_order",
+   "title": "Send a purchase order to its suppliers",
+   "description": "Emails and WhatsApps the order's PDF to each of its suppliers and marks it sent. DESTRUCTIVE: a message that left cannot be recalled. Without `confirm: true` it only describes what it would send. Lines whose supplier has no contact details are reported as not sent.",
+   "group": "purchase-orders",
+   "scope": "write",
+   "read_only": false,
+   "destructive": true,
+   "needs_confirm": true,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "po_log_id": {
+      "type": "string",
+      "description": "The order's id."
+     },
+     "request_confirmation": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the supplier to confirm the date."
+     },
+     "confirm": {
+      "type": "boolean",
+      "description": "Must be true for this to run. Without it nothing changes and the answer describes exactly what would happen — show that to the person and only repeat the call with confirm: true after they agree."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "po_log_id"
+    ]
+   },
+   "example_arguments": {},
+   "operations": [
+    "post-inventory-po-po_log_id-send"
+   ]
+  },
+  {
+   "name": "receive_purchase_order",
+   "title": "Receive a purchase order",
+   "description": "Records that an order arrived — fully (no `lines`) or partially (the received quantity per SKU). Stock on hand rises by the received units and the supplier's real lead time is learned. Reversible: the REST operation post-inventory-po-po_log_id-unreceive undoes it.",
+   "group": "purchase-orders",
+   "scope": "write",
+   "read_only": false,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "po_log_id": {
+      "type": "string",
+      "description": "The order's id."
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "sku": {
+         "type": "string"
+        },
+        "received_qty": {
+         "type": "number",
+         "minimum": 0
+        }
+       },
+       "required": [
+        "sku",
+        "received_qty"
+       ]
+      },
+      "description": "Received quantity per SKU. Omit for a full reception."
+     },
+     "received_at": {
+      "type": "string",
+      "description": "ISO date it arrived (default: today)."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "po_log_id"
+    ]
+   },
+   "example_arguments": {},
+   "operations": [
+    "post-inventory-po-po_log_id-receive"
+   ]
+  },
+  {
+   "name": "list_suppliers",
+   "title": "Suppliers",
+   "description": "The tenant's suppliers with id, contact details, lead time and payment terms. Paged; `query` matches name, phone or email. The `id` is what create_purchase_order takes as `supplier_id`.",
+   "group": "suppliers",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 50
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-inventory-suppliers-page"
+   ]
+  },
+  {
+   "name": "get_supplier_scorecard",
+   "title": "Supplier scorecard",
+   "description": "How each supplier actually performs: promised vs learned lead time, on-time and fill rate from the receptions recorded. Use it to answer \"which supplier is reliable?\".",
+   "group": "suppliers",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-inventory-suppliers-scorecard"
+   ]
+  },
+  {
+   "name": "create_supplier",
+   "title": "Create a supplier",
+   "description": "Adds a supplier with contact details, lead time and payment terms. Returns the new supplier with its id. Not destructive: a supplier can be edited or deactivated later.",
+   "group": "suppliers",
+   "scope": "write",
+   "read_only": false,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "phone": {
+      "type": "string"
+     },
+     "whatsapp": {
+      "type": "string"
+     },
+     "lead_time_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+     },
+     "payment_terms": {
+      "type": "string"
+     },
+     "notes": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "name"
+    ]
+   },
+   "example_arguments": {
+    "name": "Distribuidora Andina",
+    "lead_time_days": 7
+   },
+   "operations": [
+    "post-inventory-suppliers"
+   ]
+  },
+  {
+   "name": "list_alerts",
+   "title": "Alerts",
+   "description": "The tenant's recent alerts (stockouts coming, overdue orders, failed runs, data problems), newest first.",
+   "group": "alerts",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 20
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-alerts"
+   ]
+  },
+  {
+   "name": "get_dashboard_summary",
+   "title": "Dashboard summary",
+   "description": "The headline numbers of the inventory dashboard for a forecast session: how many SKUs are in each signal, the value to order, stock value and coverage. One call for \"how are we doing?\".",
+   "group": "reports",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "description": "Forecast session to read. Omit it to use the tenant's active session — the same one the StockAI app is showing on screen."
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-planning",
+    "get-inventory-dashboard-summary"
+   ]
+  },
+  {
+   "name": "list_data_sources",
+   "title": "Sales data sources",
+   "description": "The sales-history sources this tenant's forecasts are trained on, with the id, the file name and when each was last updated. Use it to answer whether the numbers are based on fresh data.",
+   "group": "data",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 50,
+      "description": "How many sources to return."
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-data-sources"
+   ]
+  },
+  {
+   "name": "upload_sales_csv",
+   "title": "Upload sales history (CSV)",
+   "description": "Creates a NEW data source from sales history given as CSV text (header row first; columns such as date, sku, quantity). StockAI detects the columns. It replaces nothing: existing sources and forecasts are untouched. Train on it by creating a session that uses it.",
+   "group": "data",
+   "scope": "write",
+   "read_only": false,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "csv_text": {
+      "type": "string",
+      "description": "The CSV file's full content."
+     },
+     "filename": {
+      "type": "string",
+      "description": "File name to store (default sales.csv)."
+     },
+     "name": {
+      "type": "string",
+      "description": "Name for the data source."
+     },
+     "description": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "csv_text"
+    ]
+   },
+   "example_arguments": {
+    "csv_text": "date,sku,quantity\n2026-10-01,SKU-001,12\n",
+    "name": "October sales"
+   },
+   "operations": [
+    "post-data-sources-file"
+   ]
+  },
+  {
+   "name": "list_sessions",
+   "title": "Forecast sessions",
+   "description": "The tenant's forecast sessions (training runs) with id, name, status, dataset and dates, newest first. `status` filters, e.g. COMPLETED, RUNNING, FAILED.",
+   "group": "training",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Search name, description or dataset."
+     },
+     "status": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "default": 20
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-sessions-summary"
+   ]
+  },
+  {
+   "name": "get_training_status",
+   "title": "Forecast run status",
+   "description": "Whether a forecast session has finished training. `status` goes QUEUED -> RUNNING -> COMPLETED or FAILED. Useful to say whether the numbers being read are the latest run or the previous one.",
+   "group": "training",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "description": "The session to report on. Required."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "session_id"
+    ]
+   },
+   "example_arguments": {},
+   "operations": [
+    "get-sessions-session_id-train-status"
+   ]
+  },
+  {
+   "name": "start_training",
+   "title": "Train or retrain a forecast",
+   "description": "Queues a training run for a configured session, or a retrain of a completed one (same configuration, current data). Returns at once; poll get_training_status. Training takes minutes and counts against the plan's job limits.",
+   "group": "training",
+   "scope": "write",
+   "read_only": false,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string"
+     },
+     "horizon_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365,
+      "description": "How many days ahead to forecast."
+     },
+     "granularity": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "daily",
+       "weekly",
+       "monthly"
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "session_id"
+    ]
+   },
+   "example_arguments": {},
+   "operations": [
+    "post-sessions-session_id-train"
+   ]
+  },
+  {
+   "name": "search_operations",
+   "title": "Search all API operations",
+   "description": "Finds any of StockAI's ~300 public API operations by text, beyond the curated tools: warehouses, transfers, stock counts, demand events, scenarios, webhooks, reports, data-source SQL, inventory sync and more. Returns operation ids with a one-line summary and their kind (read / write / destructive), paginated. Then describe_operation, then call_operation or call_write_operation.",
+   "group": "discovery",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Words to match, e.g. \"transfer warehouse\"."
+     },
+     "tag": {
+      "type": "string",
+      "description": "Only this API area (e.g. inventory, sessions, webhooks)."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "read",
+       "write",
+       "destructive"
+      ]
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 20
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+     }
+    },
+    "additionalProperties": false
+   },
+   "example_arguments": {
+    "query": "transfer",
+    "kind": "read"
+   },
+   "operations": []
+  },
+  {
+   "name": "describe_operation",
+   "title": "Describe an API operation",
+   "description": "Everything needed to call one operation: method and path, each parameter with its type, the request body's shape, the scope it needs, whether it is destructive (and why), and ready-to-use example arguments for call_operation / call_write_operation.",
+   "group": "discovery",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "operation_id": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "operation_id"
+    ]
+   },
+   "example_arguments": {
+    "operation_id": "get-inventory-transfers"
+   },
+   "operations": []
+  },
+  {
+   "name": "call_operation",
+   "title": "Run a read operation",
+   "description": "Runs any READ operation of the public API by id (kind=read in search_operations), exactly as the REST API would with this connection's credential. Large answers are cut with a note saying how to page; file downloads are described, not returned. Operations that change data are refused here — they run through call_write_operation.",
+   "group": "discovery",
+   "scope": "read",
+   "read_only": true,
+   "destructive": false,
+   "needs_confirm": false,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "operation_id": {
+      "type": "string",
+      "description": "The operation id from search_operations, e.g. \"get-inventory-stock-sku\"."
+     },
+     "path_params": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Values for the {placeholders} in the operation's path."
+     },
+     "query": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Query parameters, by name. Only the operation's declared ones."
+     },
+     "body": {
+      "description": "JSON body, for the few read operations that take one (previews, simulations)."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "operation_id"
+    ]
+   },
+   "example_arguments": {
+    "operation_id": "get-inventory-stock-sku",
+    "path_params": {
+     "sku": "SKU-001"
+    }
+   },
+   "operations": []
+  },
+  {
+   "name": "call_write_operation",
+   "title": "Run a write operation",
+   "description": "Runs any operation that CHANGES data (kind=write or destructive in search_operations), exactly as the REST API would with this connection's credential; needs a write-scope credential. A destructive operation (every delete, recording or sending a purchase order, overwriting stock, and the others describe_operation marks) does not run without `confirm: true`: without it the answer states exactly what would happen and nothing changes. Form uploads take the file in `body` as its text, or as {filename, content | content_base64}.",
+   "group": "discovery",
+   "scope": "write",
+   "read_only": false,
+   "destructive": true,
+   "needs_confirm": true,
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "operation_id": {
+      "type": "string",
+      "description": "The operation id from search_operations, e.g. \"get-inventory-stock-sku\"."
+     },
+     "path_params": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Values for the {placeholders} in the operation's path."
+     },
+     "query": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Query parameters, by name. Only the operation's declared ones."
+     },
+     "body": {
+      "description": "The JSON body (object or list), or for a form upload an object of form fields."
+     },
+     "idempotency_key": {
+      "type": "string",
+      "description": "Sent as Idempotency-Key, for operations that accept one: a retry with the same value does not act twice."
+     },
+     "confirm": {
+      "type": "boolean",
+      "description": "Must be true for this to run. Without it nothing changes and the answer describes exactly what would happen — show that to the person and only repeat the call with confirm: true after they agree."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "operation_id"
+    ]
+   },
+   "example_arguments": {
+    "operation_id": "post-inventory-warehouses",
+    "body": {
+     "name": "North warehouse"
+    }
+   },
+   "operations": []
+  }
+ ]
+}
