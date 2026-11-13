@@ -198,6 +198,11 @@ class TestRealityAndSaving:
         "There are no real sales in the forecast period to compare with yet; when it was "
         "trained, the forecast measured 95% accuracy.",
         "Todavía no hay ventas reales dentro del periodo del pronóstico para compararlo.",
+        # Production 2026-11-13, after the fix: right, with no "todavía" in it.
+        "En este momento no hay datos de ventas reales que se superpongan con el período del "
+        "pronóstico, así que no se puede decir cómo van las ventas comparadas con el "
+        "pronóstico. Pero el pronóstico tiene una precisión del 95 por ciento medida cuando fue "
+        "entrenado con ventas pasadas.",
     ])
     def test_saying_there_is_nothing_to_compare_yet_passes(self, answer):
         assert _reality(answer) is None

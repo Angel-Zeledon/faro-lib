@@ -724,9 +724,10 @@ def get_impact(data: AccountData, args: dict) -> dict:
             "orders placed through StockAI cost: money spent, not saved. capital_freed is a "
             "measured drop in overstock value during a month, which StockAI does not claim as "
             "its doing. StockAI computes no 'money saved' figure. Asked what was saved, say "
-            "there is no such figure, do not offer these as one, and call get_what_if: it "
-            "replays recent sales with StockAI's policy vs a simple rule (lost sales, capital "
-            "tied up), the closest answer."),
+            "there is no such figure, do not quote ordered_value or total_value in that answer "
+            "(not even next to 'it is not a saving'), and call get_what_if: it replays recent "
+            "sales with StockAI's policy vs a simple rule (lost sales, capital tied up), the "
+            "closest answer."),
         "all_time": _pick(summary, (
         "total_pos_generated", "urgent_lines_ordered", "total_units_ordered", "ordered_value",
         "ordered_value_complete", "ordered_lines_without_cost", "total_suggested",

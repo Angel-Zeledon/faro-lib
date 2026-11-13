@@ -462,8 +462,9 @@ def _floats(raw: str | None) -> list[float]:
 # Folded, in the three answer languages: "there is nothing to compare yet".
 NOT_YET: tuple[str, ...] = (
     r"\btodavia\b", r"\baun no\b", r"\baun sin\b", r"\bno hay ventas\b",
-    r"\bsin ventas\b", r"\bno coinciden\b",
-    r"\bno se (puede|pueden|ha|han) (comparar|comparado)",
+    r"\bsin ventas\b", r"\bno coinciden\b", r"\bno hay datos de ventas\b",
+    r"\bno se (puede|pueden|ha|han) (comparar|comparado|decir|saber)",
+    r"\bno (se )?(ha|han) (sido )?comparad", r"\bno se superpon", r"\bque se superpongan\b",
     r"\bnot yet\b", r"\bno (real |actual )?sales\b", r"\bnothing to compare\b",
     r"\bcan(no|')t be compared\b", r"\bhas(n't| not) been compared\b",
     r"\bainda\b", r"\bnao ha vendas\b", r"\bsem vendas\b",
