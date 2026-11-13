@@ -446,6 +446,18 @@ class TestGrounding:
         from backend.assistant.grounding import unverified_numbers
         assert unverified_numbers(reply, "eta 2026-11-16") == []
 
+    def test_a_figure_with_mil_is_checked_at_the_value_it_says(self):
+        """'17 108 mil colones' is 17 million; it matched the 17 108 in the
+        data because the number was compared as written (eval, 2026-11-13)."""
+        from backend.assistant.grounding import unverified_numbers
+        evidence = "capital_tied_up 17108.4 161842.3 total 25430"
+        assert unverified_numbers("cerca de 17 108 mil colones", evidence) == ["17 108 mil"]
+        assert unverified_numbers("unos 17 mil colones y 162 mil con la regla", evidence) == []
+        assert unverified_numbers("unos 25 mil", evidence) == []
+        assert unverified_numbers("unos 26 mil", evidence) == ["26 mil"]
+        assert unverified_numbers("1.2 M", "value 1180000") == []
+        assert unverified_numbers("2 M", "value 1180000") == ["2 M"]
+
     def test_a_quantity_next_to_a_date_is_still_checked(self):
         from backend.assistant.grounding import unverified_numbers
         assert unverified_numbers("Pide 780 unidades antes del 16 de noviembre.", "qty 78") == ["780"]

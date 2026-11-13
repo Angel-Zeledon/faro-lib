@@ -176,14 +176,30 @@ def unverified_numbers(reply: str, *evidence_texts: str) -> list[str]:
     for written, values, decimals, suffix in extract_numbers(reply):
         # Small counts and years are not claims worth a false alarm. A
         # percentage is always a claim ("5%" must come from somewhere).
-        if suffix != "%" and all(
+        # "2 M" / "5 mil" are not small counts: the scale makes them claims.
+        if suffix != "%" and suffix not in _SCALE and all(
             v.is_integer() and (0 <= v <= _TRIVIAL_MAX or 1990 <= v <= 2100) for v in values
         ):
             continue
-        # "25 mil" / "1.2 M" are compared against the /1000 and /1e6 variants
-        # evidence_values() already added, so the value is used as written.
         if any(math.isnan(v) for v in values):
             continue
-        if not _matches(values, decimals, evidence) and written not in bad:
+        scale = _SCALE.get(suffix, 1)
+        if scale == 1:
+            ok = _matches(values, decimals, evidence)
+        else:
+            # "25 mil" / "1.2 M": the value it SAYS (25 000, 1 200 000), with
+            # the slack of the precision it was rounded to. Compared as
+            # written, "17 108 mil colones" (17 million) matched a 17 108 in
+            # the data and a figure a thousand times too big went out
+            # unflagged (eval, 2026-11-13).
+            tol = 0.5 * (10 ** -decimals) * scale
+            ok = any(abs(v * scale - e) <= max(tol, 0.006 * e)
+                     for v in values for e in evidence)
+        if not ok and written not in bad:
             bad.append(written)
     return bad
+
+
+_SCALE = {"mil": 1_000, "k": 1_000, "thousand": 1_000,
+          "m": 1_000_000, "millones": 1_000_000, "millón": 1_000_000,
+          "millon": 1_000_000, "million": 1_000_000}
