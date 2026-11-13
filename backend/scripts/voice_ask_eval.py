@@ -465,7 +465,9 @@ NOT_YET: tuple[str, ...] = (
     r"\bsin ventas\b", r"\bno coinciden\b", r"\bno hay datos de ventas\b",
     r"\bno se (puede|pueden|ha|han) (comparar|comparado|decir|saber)",
     r"\bno (se )?(ha|han) (sido )?comparad", r"\bno se superpon", r"\bque se superpongan\b",
-    r"\bnot yet\b", r"\bno (real |actual )?sales\b", r"\bnothing to compare\b",
+    r"\baun\b(?! asi)", r"\bningun producto tiene\b", r"\bno se ha hecho la comparacion\b",
+    r"\byet\b", r"\bno (real |actual )?sales\b", r"\bnothing to compare\b",
+    r"\bno products? (has|have)\b", r"\bnot (been )?(compared|evaluated)\b",
     r"\bcan(no|')t be compared\b", r"\bhas(n't| not) been compared\b",
     r"\bainda\b", r"\bnao ha vendas\b", r"\bsem vendas\b",
 )

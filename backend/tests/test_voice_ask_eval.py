@@ -203,6 +203,11 @@ class TestRealityAndSaving:
         "pronóstico, así que no se puede decir cómo van las ventas comparadas con el "
         "pronóstico. Pero el pronóstico tiene una precisión del 95 por ciento medida cuando fue "
         "entrenado con ventas pasadas.",
+        "Ningún producto tiene aún ventas reales para comparar con el pronóstico de este "
+        "periodo, así que no se ha hecho la comparación directa. La precisión medida al "
+        "entrenar el pronóstico fue de un 95 por ciento.",
+        "No product has real sales to compare with the forecast yet, so the forecast is not "
+        "compared with actual sales. Its accuracy was measured at training as about 95 percent.",
     ])
     def test_saying_there_is_nothing_to_compare_yet_passes(self, answer):
         assert _reality(answer) is None
