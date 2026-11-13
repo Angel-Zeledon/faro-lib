@@ -30,6 +30,9 @@ interface Compiled {
   hush: Set<string>
   /** Question openers, longest first. */
   questionOpeners: string[][]
+  /** "How/where do I…" openers (LangVocab.howTo / howToSelf), longest first. */
+  howTo: string[][]
+  howToSelf: string[][]
   yes: Set<string>
   no: Set<string>
   preambles: string[][]
@@ -106,6 +109,8 @@ function compile(v: LangVocab): Compiled {
   return {
     stop: keySet(v.stop), hush: keySet(v.hush), yes: keySet(v.yes), no: keySet(v.no),
     questionOpeners: v.questionOpeners.map(words).filter(w => w.length).sort((a, b) => b.length - a.length),
+    howTo: byLength(v.howTo.map(words)),
+    howToSelf: byLength(v.howToSelf.map(words)),
     preambles: v.preambles.map(words).sort((a, b) => b.length - a.length),
     trailers: v.trailers.map(words).sort((a, b) => b.length - a.length),
     back: keySet(v.back),
@@ -385,6 +390,28 @@ function looksLikeQuestion(text: string, raw: Tok[], stripped: Tok[], c: Compile
   if (opensWith(raw) || (opensWith(stripped) && !conjunctionQue)) return true
   const verb = c.verbs.find(v => v.kind === 'navigate' && startsWith(stripped, v.words))
   return !!verb && opensWith(stripped, verb.words.length)
+}
+
+/**
+ * "¿Cómo conecto mi base de datos?", "¿dónde invito a un usuario?", "how do I
+ * create a supplier?": asked as a question, meant as an action (owner,
+ * 2026-11-11 — go there and start it). A `howTo` opener counts on its own; a
+ * `howToSelf` one ("cómo", "dónde") only before a first-person verb — a word
+ * ending in "o" as SAID, so "¿dónde quedó mi pedido?" (an accented "ó") and
+ * "¿cómo va el arroz?" stay questions.
+ */
+function asksHowTo(text: string, raw: Tok[], stripped: Tok[], c: Compiled): boolean {
+  const at = (toks: Tok[]): boolean => {
+    if (c.howTo.some(o => startsWith(toks, o) && toks.length > o.length)) return true
+    for (const o of c.howToSelf) {
+      if (!startsWith(toks, o) || toks.length <= o.length) continue
+      const next = toks[o.length]
+      const said = text.slice(next.start, next.end).toLowerCase()
+      if (said.length >= 3 && said.endsWith('o')) return true
+    }
+    return false
+  }
+  return at(raw) || at(stripped)
 }
 
 // ── Intent handlers ─────────────────────────────────────────────────────────
@@ -800,6 +827,9 @@ export function resolveLocally(
   // it asks a number, not to go there.
   if (looksLikeQuestion(text, raw, toks, c)) {
     if (verb && action && action.steps.length && action.confidence >= LOCAL_CONFIDENCE) return action
+    // A how-to is planned by the model, which knows the app map and starts
+    // the task (`rest`); a local navigate here would stop at the screen.
+    if (asksHowTo(text, raw, toks, c)) return null
     return { steps: [], confidence: 1, question: true }
   }
   return action

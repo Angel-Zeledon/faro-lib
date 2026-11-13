@@ -24,6 +24,14 @@ export interface LangVocab {
    *  after the preambles are dropped, or right after a `navigate` verb
    *  ("muéstrame cuánto…"). A leading "¿" or a "?" counts too. */
   questionOpeners: string[]
+  /** "How/where do I <task>?" is an ACTION, not a question (owner,
+   *  2026-11-11: "¿cómo conecto mi base de datos?" opens Fuentes de datos and
+   *  starts the connection). Such an utterance is never answered here as a
+   *  question: the model plans it with the app map. `howTo` openers count
+   *  on their own ("cómo puedo", "how do i"); `howToSelf` openers only when
+   *  the next word is a first-person verb ("cómo conecto", "dónde subo"). */
+  howTo: string[]
+  howToSelf: string[]
   /** Whole utterance: answers to "Voy a: … ¿lo hago?". */
   yes: string[]
   no: string[]
@@ -170,6 +178,11 @@ const ES: LangVocab = {
     'quisiera saber', 'necesito saber', 'me gustaría saber', 'sabes', 'infórmame', 'resúmeme',
     'dame un resumen',
   ],
+  howTo: [
+    'cómo puedo', 'cómo podría', 'cómo hago para', 'cómo le hago para', 'cómo se hace para', 'cómo se puede',
+    'dónde puedo', 'dónde podría', 'dónde se puede', 'en dónde puedo',
+  ],
+  howToSelf: ['cómo', 'dónde', 'adónde', 'en dónde'],
   yes: [
     'sí', 'si', 'sí por favor', 'sí claro', 'claro', 'claro que sí', 'dale', 'sí dale', 'confirma', 'confirmo',
     'confirmar', 'hazlo', 'sí hazlo', 'adelante', 'de acuerdo', 'ok', 'okay', 'okey', 'vale', 'correcto',
@@ -330,6 +343,11 @@ const EN: LangVocab = {
     'have i', 'have we', 'has', 'should', 'will', 'can i', 'can we', 'tell me', 'explain', 'i want to know',
     'i would like to know', "i'd like to know", 'do you know', 'give me a summary',
   ],
+  howTo: [
+    'how do i', 'how can i', 'how could i', 'how should i', 'how do we', 'how can we', 'how to',
+    'where do i', 'where can i', 'where should i', 'where do we', 'where can we',
+  ],
+  howToSelf: [],
   yes: [
     'yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'confirm', 'confirmed', 'do it', 'go ahead', 'yes please',
     'yes do it', 'correct', 'right', 'affirmative', 'sounds good', 'please do', 'go for it',
@@ -450,6 +468,11 @@ const PT: LangVocab = {
     'explique', 'explica', 'me explica', 'me explique', 'quero saber', 'eu quero saber', 'gostaria de saber',
     'preciso saber', 'você sabe', 'sabe', 'me dá um resumo',
   ],
+  howTo: [
+    'como eu', 'onde eu', 'como posso', 'como poderia', 'como faço para', 'como faço pra', 'como se faz para',
+    'onde posso', 'onde poderia', 'onde se pode',
+  ],
+  howToSelf: ['como', 'onde', 'aonde'],
   yes: [
     'sim', 'sim por favor', 'claro', 'pode', 'pode sim', 'confirma', 'confirmo', 'confirmar', 'faça', 'faz',
     'faz isso', 'faça isso', 'ok', 'okay', 'beleza', 'isso', 'certo', 'manda', 'vai', 'pode fazer', 'com certeza',
