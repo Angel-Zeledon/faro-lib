@@ -123,6 +123,11 @@ def test_the_routes_send_the_common_questions_to_the_right_tool():
     assert "last sync" in TOOL_ROUTES["get_data_status"]
     assert "the plan" in TOOL_ROUTES["get_usage_limits"]
     assert "request to DO something" in TOOL_ROUTES["get_app_guide"]
+    # "How much have we saved" is the what-if's figure, as get_impact's own
+    # description says; the route sent it to get_impact (production 2026-11-12).
+    assert "saved" in TOOL_ROUTES["get_what_if"]
+    assert "sav" not in TOOL_ROUTES["get_impact"]
+    assert "money tied up in overstock" in TOOL_ROUTES["list_products"]
 
 
 def test_a_sales_total_is_admitted_missing_and_what_is_known_is_given():

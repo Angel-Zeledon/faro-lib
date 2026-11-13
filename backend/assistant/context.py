@@ -200,7 +200,8 @@ def _kpis(data: AccountData) -> Section | None:
         f"overstock (SOBRESTOCK) {_num(k.get('overstock'))}, no stock data (SIN_DATOS) {_num(k.get('sin_datos'))}",
         f"- Inventory value {data.money(k.get('total_inventory_value') or 0)} "
         f"(from {_num(k.get('valued_skus'))} SKUs with a unit cost); "
-        f"stock value of overstocked products {data.money(k.get('capital_in_overstock') or 0)}",
+        f"stock value of overstocked products {data.money(k.get('capital_in_overstock') or 0)} "
+        "(list_products with signal SOBRESTOCK returns it with the products)",
     ]
     if k.get("sin_datos"):
         lines.append("- SIN_DATOS means no stock on record: UNKNOWN, not safe. "

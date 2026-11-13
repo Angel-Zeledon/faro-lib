@@ -128,7 +128,8 @@ _SCREEN_RULE = (
 # tool of `tools.TOOLS` has a line (test_assistant_prompt.py holds it to that).
 TOOL_ROUTES: dict[str, str] = {
     "list_products": "what to order today (signal PEDIR_YA) or this week (PEDIR_PRONTO), "
-                     "what is red, overstocked or has no stock data",
+                     "what is red, overstocked (and the money tied up in overstock) or has "
+                     "no stock data",
     "get_product": "why a product is red, its stock, cover, order quantity, cost, supplier",
     "get_forecast": "how much a product will sell, its winning model and accuracy, and what "
                     "it sold in recent periods (recent_actuals are its latest real sales)",
@@ -138,9 +139,11 @@ TOOL_ROUTES: dict[str, str] = {
     "list_purchase_orders": "late, open or pending purchase orders, what is on its way",
     "get_purchase_order": "one purchase order: its lines, what was received, when",
     "list_committed_demand": "customer orders placed ahead and which ones stock will not cover",
-    "get_impact": "what was ordered through StockAI, adoption of its suggestions, savings, impact",
-    "get_what_if": "what would have happened with StockAI's policy: lost sales, stockouts, "
-                   "capital tied up",
+    # Savings are the what-if's (get_impact's own description says so): routed to
+    # get_impact, "how much have we saved" was answered with the orders' value.
+    "get_impact": "what was ordered through StockAI, adoption of its suggestions, its impact",
+    "get_what_if": "how much was or would have been saved, what would have happened with "
+                   "StockAI's policy: lost sales, stockouts, capital tied up",
     "get_backtest": "the forecast against what really sold, worst and best forecast products "
                     "(ONE product's accuracy is get_forecast's: it holds its WAPE)",
     "list_forecast_runs": "past trainings, which one is used, overall accuracy, when it was trained",

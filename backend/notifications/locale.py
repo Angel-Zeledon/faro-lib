@@ -614,11 +614,12 @@ _EN: dict[str, str] = {
 }
 
 
-# Brazilian Portuguese. Only the screen names so far — what voice mode says
-# and labels a link with (`assistant/links.py`, the voice channel) — written
-# exactly as the app's own Portuguese navigation names them
-# (Frontend/src/i18n/translations.ts `pt`; `test_voice_links.py` compares).
-# Every other key still renders the Spanish (see `render`).
+# Brazilian Portuguese. The screen names — what voice mode says and labels a
+# link with (`assistant/links.py`, the voice channel) — written exactly as the
+# app's own Portuguese navigation names them (Frontend/src/i18n/translations.ts
+# `pt`; `test_voice_links.py` compares), plus the assistant's own sentences
+# (`test_locale_portuguese.py`). Every other key still renders the Spanish
+# (see `render`).
 _PT: dict[str, str] = {
     "screen_name_compras":            "Painel de compras",
     "screen_name_pedidos":            "Pedidos",
@@ -633,6 +634,40 @@ _PT: dict[str, str] = {
     "screen_name_facturacion":        "Faturamento",
     "screen_name_plan-de-demanda":    "Plano de demanda",
     "screen_name_actividad":          "O que aconteceu",
+    # The assistant's own sentences — the same set `_EN` carries, so an answer
+    # given in Portuguese never ends in a Spanish warning or intro.
+    "assistant_greeting":             "Olá {name}. ",
+    "assistant_intro_not_configured": "O assistente com IA não está ativado nesta instalação, então te respondo direto com os seus dados:",
+    "assistant_intro_failed":         "Não consegui gerar uma resposta com IA agora, então aqui está o que os seus dados dizem neste momento:",
+    "assistant_intro_provider_failed": "O seu provedor de IA ({provider}) não respondeu: {problem} Enquanto isso, aqui está o que os seus dados dizem:",
+    "llm_custom_provider":            "o servidor que você informou",
+    "llm_problem_invalid_key":        "recusou a chave de API. Um administrador precisa verificá-la em Configurações > Modelo de IA.",
+    "llm_problem_quota_exceeded":     "a sua conta lá está sem crédito ou atingiu o limite de gastos.",
+    "llm_problem_rate_limited":       "está recebendo solicitações demais; tente de novo em um minuto.",
+    "llm_problem_model_not_found":    "não reconhece o modelo configurado.",
+    "llm_problem_bad_request":        "recusou a solicitação (pode ser longa demais para esse modelo).",
+    "llm_problem_content_blocked":    "o filtro de conteúdo dele bloqueou a solicitação.",
+    "llm_problem_provider_down":      "está falhando do lado dele agora.",
+    "llm_problem_timeout":            "demorou demais para responder.",
+    "llm_problem_unreachable":        "não foi possível alcançar o servidor dele.",
+    "llm_problem_malformed_response": "devolveu uma resposta incompleta ou ilegível.",
+    "llm_problem_base_url_refused":   "o endereço dele não é permitido nesta instalação.",
+    "llm_problem_circuit_open":       "falhou várias vezes seguidas, então está pausado por alguns minutos.",
+    "assistant_no_forecast":          "Ainda não há uma previsão treinada, então não posso dizer o que pedir. Envie as suas vendas em /ventas para começar.",
+    "assistant_counts":               "Hoje você tem {order_now} produto(s) para pedir já, {order_soon} para pedir em breve e {overstock} com excesso de estoque.",
+    "assistant_nothing_urgent":       "Nenhum produto está no vermelho hoje.",
+    "assistant_risk_line":            "• {name}: restam {stock} ({cover} {unit}) — pedir {qty}",
+    "assistant_risk_supplier":        " a {supplier}",
+    "assistant_risk_line_incoming":   "• {name}: restam {stock} ({cover} {unit}) — já vêm {incoming} a caminho, não precisa pedir mais",
+    "assistant_risk_incoming":        " (já vêm {incoming} a caminho)",
+    "assistant_overdue_line":         "• O pedido {reference} de {supplier} está {days} dias atrasado.",
+    "assistant_sin_datos":            "{n} produto(s) não têm estoque registrado: carregue-o em /inventario para que o semáforo possa avaliá-los.",
+    "assistant_stale":                "Atenção: os seus dados estão desatualizados; envie-os de novo em /ventas para que isto seja confiável.",
+    "assistant_footer":               "O detalhe completo está em /compras.",
+    "assistant_unverified":           "⚠️ Não consegui verificar estes números com os seus dados: {numbers}. Confirme-os no app antes de decidir.",
+    "assistant_unit_day":             "dias",
+    "assistant_unit_week":            "semanas",
+    "assistant_unit_month":           "meses",
 }
 
 
