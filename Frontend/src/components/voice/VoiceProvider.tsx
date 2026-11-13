@@ -85,7 +85,7 @@ import { LANG_NAME, nextLang } from '@/i18n/lang'
 import { useTenantFacts } from '@/hooks/useTenantFacts'
 import { getToken, getUser } from '@/lib/auth'
 import { askVoice, getVoiceCapabilities, isApiError, resolveVoice } from '@/lib/api'
-import { SCREENS, canSee } from '@/components/layout/navItems'
+import { reachableScreens } from '@/components/layout/navItems'
 import {
   LANGUAGE_VALUES, LOCAL_CONFIDENCE, MAX_CHAIN_RUNS, MAX_FILL_CHARS, MAX_HISTORY_TURNS, MAX_LLM_ELEMENTS,
   MAX_LLM_SCREENS, MAX_REST_CHARS, MAX_SCREEN_CHARS, MAX_SPOKEN_ANSWER_CHARS, MAX_STEPS, MAX_UTTERANCE_CHARS,
@@ -450,11 +450,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     primeVoices()
   }, [])
 
-  // The screens this user can see, by name in their language (sent to the LLM
-  // and used by the local resolver). Role + tenant facts, as the nav draws them.
+  // The screens voice may open, by name in their language (sent to the LLM and
+  // used by the local resolver). Role + the owner's decisions; NOT the nav's
+  // "drawn once used" rule — an empty screen works and says how to start
+  // (navItems.canReach).
   const screens = useMemo<UiScreen[]>(() => {
     const role = getUser()?.role
-    return SCREENS.filter(s => canSee(s, role, facts)).map(s => ({ p: s.href, n: t(s.labelKey) }))
+    return reachableScreens(role, facts).map(s => ({ p: s.href, n: t(s.labelKey) }))
   }, [facts, t])
   screensRef.current = screens
 

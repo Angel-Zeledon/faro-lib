@@ -28,31 +28,11 @@ import {
   listApiKeys, listWebhooks, listSchedules, getTenantServices, listDemandPlans,
 } from '@/lib/api'
 import { getUser } from '@/lib/auth'
+import { UNKNOWN_FACTS, type TenantFacts } from '@/lib/tenantFacts'
 
-export interface TenantFacts {
-  /** Suppliers on file. */
-  suppliers: number | null
-  /** Sessions that finished training (a forecast exists). */
-  completedSessions: number | null
-  /** Other people in the tenant you can write to (users minus yourself). */
-  teammates: number | null
-  /** Frozen demand plan versions on file (/plan-de-demanda is drawn for these). */
-  demandPlans: number | null
-  /** connect group: */
-  apiKeys: number | null
-  webhooks: number | null
-  schedules: number | null
-  /** connect group, admins only: this installation's operator. */
-  isInstanceOperator: boolean | null
-}
-
-export const UNKNOWN_FACTS: TenantFacts = {
-  suppliers: null, completedSessions: null, teammates: null, demandPlans: null,
-  apiKeys: null, webhooks: null, schedules: null, isInstanceOperator: null,
-}
-
-/** A rule's test: true when the count is unknown (fails open) or at least `min`. */
-export const has = (count: number | null, min = 1): boolean => count === null || count >= min
+// The counts and the `has` rule live in lib/tenantFacts.ts (no React, no API
+// client), so the navigation rules can be tested with plain node.
+export { UNKNOWN_FACTS, has, type TenantFacts } from '@/lib/tenantFacts'
 
 const STALE_MS = 20_000
 
