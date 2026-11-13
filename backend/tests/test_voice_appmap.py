@@ -544,6 +544,11 @@ class TestResolverPrompt:
         # the screen (owner, 2026-11-13); the device now hands it to the model.
         assert "Wanting to SEE something, even followed by a question word" in p
         assert '"quiero ver cuánto ahorramos con las órdenes"' in p
+        # A one-user company asking for Mensajes was told "an administrator
+        # must do it" — there is nobody else. Only an [admin] screen says so.
+        assert "If the APP MAP marks that screen [admin], reply that an administrator must do it" in p
+        assert "never send a user who may be the only person in the company to an administrator" in p
+        assert "reply saying an administrator must do it" not in p
 
     def test_the_system_prompt_is_fixed_per_language_and_carries_no_request_data(
             self, client, auth_headers, resolver_llm):
@@ -569,13 +574,27 @@ class TestPlanValidation:
                           utterance="crea una orden de compra")
         assert plan["steps"] == [{"op": "navigate", "path": "/pedidos?new=1"}]
 
-    @pytest.mark.parametrize("path", [
-        "/pedidos?new=2", "/pedidos?new=1&x=1", "/pedidos?xnew=1",
-        "/facturacion?checkout=success", "/archivos?new=1", "/nope?new=1", "/pedidos?",
+    @pytest.mark.parametrize("path, base", [
+        ("/pedidos?new=2", "/pedidos"), ("/pedidos?new=1&x=1", "/pedidos"),
+        ("/pedidos?xnew=1", "/pedidos"), ("/facturacion?checkout=success", "/facturacion"),
+        ("/archivos?new=1", "/archivos"), ("/pedidos?", "/pedidos"), ("/archivos#nueva", "/archivos"),
     ])
-    def test_any_other_query_is_refused(self, path):
+    def test_a_made_up_query_opens_the_screen_without_it(self, path, base):
+        """The model invented "/archivos?new=1": the whole step used to be
+        dropped and the user heard "Voy a abrir…" followed by nothing. The
+        query never reaches the browser; the screen it named does."""
         plan = self._plan([{"op": "navigate", "path": path}], path="/compras")
+        assert plan["steps"] == [{"op": "navigate", "path": base}]
+
+    @pytest.mark.parametrize("path", ["/nope?new=1", "/usuarios?x=1"])
+    def test_a_made_up_query_on_a_screen_not_offered_is_still_refused(self, path):
+        screens = [{"p": "/compras", "n": "Panel de compras"}, {"p": "/pedidos", "n": "Pedidos"}]
+        plan = self._plan([{"op": "navigate", "path": path}], path="/compras", screens=screens)
         assert plan["steps"] == [] and plan["understood"] is False
+
+    def test_a_made_up_query_on_the_current_screen_does_nothing(self):
+        plan = self._plan([{"op": "navigate", "path": "/archivos?new=1"}], path="/archivos")
+        assert plan["steps"] == []
 
     def test_never_on_the_screen_the_user_is_already_on(self):
         """The page reads its query once, on load: there the model must press

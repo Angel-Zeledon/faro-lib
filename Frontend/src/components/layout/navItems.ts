@@ -189,6 +189,17 @@ export function canReach(
   return screen.visibleWhen ? screen.visibleWhen(facts) : true
 }
 
+/** `canReach` by path, for a shortcut that lives outside the nav (the top
+ *  bar's Mensajes icon and overflow entry): it obeys the same owner decision
+ *  as the nav entry, so a one-user company sees no Mensajes anywhere. An
+ *  unregistered path is not this registry's to refuse. */
+export function canReachHref(
+  href: string, role: string | undefined | null, facts: TenantFacts = UNKNOWN_FACTS,
+): boolean {
+  const screen = SCREENS.find(s => s.href === href)
+  return screen ? canReach(screen, role, facts) : true
+}
+
 /** The screens voice mode may open, in registry order. */
 export function reachableScreens(
   role: string | undefined | null, facts: TenantFacts = UNKNOWN_FACTS,

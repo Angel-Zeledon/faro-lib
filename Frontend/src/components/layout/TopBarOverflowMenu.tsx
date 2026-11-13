@@ -6,6 +6,9 @@ import { siteHref } from '@/lib/siteUrls'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTour } from '@/contexts/TourContext'
 import { useDmUnread } from '@/lib/dmUnread'
+import { getUser } from '@/lib/auth'
+import { useTenantFacts } from '@/hooks/useTenantFacts'
+import { canReachHref } from './navItems'
 import { useFeedback } from '@/components/feedback/context'
 
 /**
@@ -24,7 +27,12 @@ import { useFeedback } from '@/components/feedback/context'
 export default function TopBarOverflowMenu() {
   const { t, lang } = useLanguage()
   const { available, active, start, stop } = useTour()
-  const unread = useDmUnread()
+  // Same owner decision as the nav entry: no Mensajes for a one-user company,
+  // and then no unread count on the trigger either.
+  const facts = useTenantFacts()
+  const showMessages = canReachHref('/mensajes', getUser()?.role, facts)
+  const dmUnread = useDmUnread()
+  const unread = showMessages ? dmUnread : 0
   const sendFeedback = useFeedback()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -106,6 +114,7 @@ export default function TopBarOverflowMenu() {
               boxShadow: '0 12px 32px rgba(0,0,0,0.22)',
             }}
           >
+            {showMessages && (
             <Link href="/mensajes" role="menuitem" onClick={() => setOpen(false)} style={itemStyle}>
               <MessageSquare size={18} color="var(--muted)" aria-hidden="true" />
               <span style={{ flex: 1 }}>{t('messages.page_title')}</span>
@@ -119,6 +128,7 @@ export default function TopBarOverflowMenu() {
                 </span>
               )}
             </Link>
+            )}
             <a href={siteHref('/docs')} target="_blank" rel="noopener" role="menuitem" onClick={() => setOpen(false)} style={itemStyle}>
               <LifeBuoy size={18} color="var(--muted)" aria-hidden="true" />
               <span style={{ flex: 1 }}>{t('help.center')}</span>

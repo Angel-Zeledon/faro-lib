@@ -138,7 +138,18 @@ def _step(raw: Any, elements: dict, screens: set[str], current: str = "") -> dic
 
     if op == "navigate":
         path = raw.get("path")
-        return {"op": "navigate", "path": path} if _navigable(path, screens, current) else None
+        if _navigable(path, screens, current):
+            return {"op": "navigate", "path": path}
+        # A query the APP MAP does not declare is one the model made up
+        # ("/archivos?new=1"). Dropping the whole step left the user hearing
+        # "Voy a abrir…" and then nothing; the screen itself is still the right
+        # place, so open it without the query. Never a screen the request did
+        # not offer, and never the one the user is already on.
+        if isinstance(path, str):
+            base = _base_path(path)
+            if base != path and base in screens and base != current:
+                return {"op": "navigate", "path": base}
+        return None
 
     if op == "scroll":
         if "ref" in raw:

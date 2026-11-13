@@ -56,7 +56,7 @@ registerHooks({
 })
 
 const nav = await import(pathToFileURL(resolve(src, 'components/layout/navItems.ts')).href)
-const { SCREENS, canSee, canReach, reachableScreens } = nav
+const { SCREENS, canSee, canReach, reachableScreens, canReachHref } = nav
 const { UNKNOWN_FACTS } = await import(pathToFileURL(resolve(src, 'lib/tenantFacts.ts')).href)
 const { resolveLocally } = await import(pathToFileURL(resolve(src, 'lib/voice/localIntent.ts')).href)
 const { LOCAL_CONFIDENCE } = await import(pathToFileURL(resolve(src, 'lib/voice/contract.ts')).href)
@@ -170,6 +170,15 @@ check('...which the nav-drawn list could not (the defect)', go('abre el plan de 
 check('"ve a escenarios" opens it before the first forecast', go('ve a escenarios', voiceEs) === '/escenarios')
 check('"abre proveedores" opens it with no supplier yet', go('abre proveedores', voiceEs) === '/proveedores')
 check('"abre mensajes" does not open Mensajes for a company of one', go('abre mensajes', voiceEs) !== '/mensajes')
+
+// ── Shortcuts outside the nav obey the same decision ───────────────────────
+// The top bar's Mensajes icon and overflow entry (MessagesBadge,
+// TopBarOverflowMenu) were drawn for a company of one, against the owner's
+// rule; the model even clicked that icon in the eval.
+check('top bar: no Mensajes for a company of one', canReachHref('/mensajes', 'admin', NEW_COMPANY) === false)
+check('top bar: Mensajes with teammates', canReachHref('/mensajes', 'viewer', BUSY_COMPANY) === true)
+check('top bar: Mensajes while the facts are unknown (fails open)', canReachHref('/mensajes', 'admin', UNKNOWN_FACTS) === true)
+check('top bar: an unregistered path is not refused', canReachHref('/no-such-screen', 'viewer', NEW_COMPANY) === true)
 
 if (failures) {
   console.error(`\n${failures} failed, ${passed} passed`)

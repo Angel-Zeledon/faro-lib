@@ -454,6 +454,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   // used by the local resolver). Role + the owner's decisions; NOT the nav's
   // "drawn once used" rule — an empty screen works and says how to start
   // (navItems.canReach).
+  // /instalacion is offered only to this installation's operator. That fact
+  // lives in the 'connect' group, which loads on demand; while voice is on and
+  // the user is an admin (the only role the screen is ever offered to), ask
+  // for it so voice stops offering the screen to every tenant admin.
+  useTenantFacts(on && getUser()?.role === 'admin' ? 'connect' : undefined)
   const screens = useMemo<UiScreen[]>(() => {
     const role = getUser()?.role
     return reachableScreens(role, facts).map(s => ({ p: s.href, n: t(s.labelKey) }))
