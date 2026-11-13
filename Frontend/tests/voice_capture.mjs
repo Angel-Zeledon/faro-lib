@@ -167,6 +167,22 @@ async function loadVoiceLib(page) {
   })
 }
 
+/** `probe` once the screen has stopped changing: a panel that is still
+ *  loading (the purchasing cards, a list) would otherwise be probed half
+ *  drawn, and the body sent a moment later would not match it. */
+async function settledProbe(page, utterance, lang, screens) {
+  let last = null
+  let p = null
+  const end = Date.now() + 12000
+  for (;;) {
+    p = await probe(page, utterance, lang, screens)
+    const key = JSON.stringify(p.scan.map(e => [e.k, e.n, e.v ?? null]))
+    if (key === last || Date.now() > end) return p
+    last = key
+    await page.waitForTimeout(900)
+  }
+}
+
 /** How the browser routes `utterance` on the screen as it is now, and what the
  *  model would be sent. Pure: scanUi only (re)writes its data-voice-ref tags. */
 async function probe(page, utterance, lang, screens, max = MAX_LLM_ELEMENTS) {
@@ -189,10 +205,15 @@ async function probe(page, utterance, lang, screens, max = MAX_LLM_ELEMENTS) {
       }
       return out
     }
+    // The provider's order (VoiceProvider execute): hush/stop, a question, a
+    // follow-up — which wins over its "ok/dale" lead unless a confirmation
+    // dialog is open — then a bare yes/no, then a confident local plan.
+    const dialogOpen = !!document.querySelector('[data-confirm-dialog="accept"]')
     let route = 'model'
-    if (res?.hush || res?.stop || res?.answer) route = 'answer'
+    if (res?.hush || res?.stop) route = 'answer'
     else if (res?.question) route = 'ask'
-    else if (res?.followUp) route = 'followup'
+    else if (res?.followUp && !(res.answer && dialogOpen)) route = 'followup'
+    else if (res?.answer) route = 'answer'
     else if (res && res.confidence >= conf && res.steps.length) route = 'local'
     return {
       path: location.pathname + location.search,
@@ -402,8 +423,11 @@ for (const lang of ['es', 'en', 'pt']) {
         context = { answer: c.context.answer, link: c.context.link }
       }
 
-      // 2. What the browser's own code decides, before anything runs.
-      const p1 = await probe(page, c.say, lang, screens)
+      // 2. What the browser's own code decides, before anything runs — with
+      //    voice mode ON, as it is when anything is said (its own toggle is
+      //    one of the elements), and once the screen has finished drawing.
+      if (!(await voiceOn(page))) throw new Error('voice mode did not start')
+      const p1 = await settledProbe(page, c.say, lang, screens)
       rec.parts = p1.parts
       rec.probes.push(record(p1, p1.parts[0], lang, screens, context))
 
@@ -429,8 +453,10 @@ for (const lang of ['es', 'en', 'pt']) {
         await say(page, c.say)
         await until(() => state.seen.length > 0 || pathOf(page) !== p1.path.split('?')[0], { timeout: 8000 })
         await idle(page)
+        // /voice/ask carries the screen's text (supplier e-mails, phones): scrubbed too.
         rec.seen = state.seen.map(s => ({ endpoint: s.endpoint, body: s.endpoint === 'resolve'
-          ? { ...s.body, elements: (s.body?.elements || []).map(scrubEl) } : s.body }))
+          ? { ...s.body, elements: (s.body?.elements || []).map(scrubEl) }
+          : s.body && { ...s.body, screen: scrubText(s.body.screen), question: scrubText(s.body.question) } }))
         rec.after = pathOf(page)
         // The exact body must be what step 2 computed: the probe IS the app.
         const sent = state.seen.find(s => s.endpoint === 'resolve' && s.body?.utterance === p1.parts[0])
@@ -439,8 +465,9 @@ for (const lang of ['es', 'en', 'pt']) {
           else {
             const a = JSON.stringify(sent.body.elements.map(scrubEl))
             const b = JSON.stringify(rec.probes[0].body.elements)
-            if (a !== b) problems.push(`${c.id}: the sent elements differ from the probe's (${sent.body.elements.length} vs ${rec.probes[0].body.elements.length})`)
-            else rec.probes[0].body = { ...sent.body, elements: sent.body.elements.map(scrubEl) }
+            if (a !== b) problems.push(`${c.id}: the sent elements differ from the probe's (${sent.body.elements.length} vs ${rec.probes[0].body.elements.length}); the sent body is kept`)
+            // What was sent is the truth; the probe is how we knew it would be.
+            rec.probes[0].body = { ...sent.body, elements: sent.body.elements.map(scrubEl) }
             rec.probes[0].exact = a === b
           }
         }
@@ -454,7 +481,8 @@ for (const lang of ['es', 'en', 'pt']) {
       let partIdx = 1
       while (partIdx < p1.parts.length && at) {
         await go(page, at)
-        const pn = await probe(page, p1.parts[partIdx], lang, screens)
+        await voiceOn(page)
+        const pn = await settledProbe(page, p1.parts[partIdx], lang, screens)
         rec.probes.push(record(pn, p1.parts[partIdx], lang, screens, context))
         if (!isSafeLocal(pn)) break
         at = landing(pn, null)
@@ -463,8 +491,9 @@ for (const lang of ['es', 'en', 'pt']) {
       const target = first(c.go)
       if (target && c.press_label && !target.includes('?')) {
         await go(page, target)
+        await voiceOn(page)
         const rest = PRESS[lang].replace('{0}', c.press_label)
-        const ph = await probe(page, rest, lang, screens)
+        const ph = await settledProbe(page, rest, lang, screens)
         rec.hops.push(record(ph, rest, lang, screens, context))
       }
       results.push(rec)

@@ -199,6 +199,30 @@ class TestDeviceRoutes:
         rec["probes"][1]["local"]["steps"] = [{"op": "scroll", "to": "down"}]
         assert not ev.grade_real(rec, c, {"s1": SIDEBAR + [NEW_SOURCE]}).ok
 
+    def test_a_chain_whose_second_part_needs_the_model(self):
+        c = _case("vamos ahí y crea la conexión")
+        ctx = {"answer": "…", "link": {"path": "/archivos", "label": "Fuentes de datos"}}
+        rec = _record(c, [
+            _probe("followup", "vamos ahí", "/compras", SIDEBAR, context=ctx),
+            _probe("model", "crea la conexión", "/archivos", SIDEBAR + [NEW_SOURCE]),
+        ])
+        scans = {"s1": SIDEBAR + [NEW_SOURCE]}
+        # No model: nothing to conclude about the press, and nothing wrong sent.
+        o = ev.grade_real(rec, c, scans)
+        assert o.ok and not o.graded, o.misses
+        # With one: it must press the button.
+        presses = _fake_model({"crea la conexión": {"steps": [{"op": "click", "ref": "e9"}],
+                                                    "understood": True, "intent": "action"}})
+        assert ev.grade_real(rec, c, scans, presses).ok
+        wrong = _fake_model({"crea la conexión": {"steps": [{"op": "click", "ref": "e1"}],
+                                                  "understood": True, "intent": "action"}})
+        o = ev.grade_real(rec, c, scans, wrong)
+        assert any("nothing goes on to press" in m for m in o.misses)
+        # The button cut from what the second part sends is a miss even with no model.
+        rec["probes"][1]["body"]["elements"] = SIDEBAR
+        o = ev.grade_real(rec, c, scans)
+        assert any("cut by the ranker" in m for m in o.misses)
+
 
 # ── What is sent to the model ─────────────────────────────────────────────────
 

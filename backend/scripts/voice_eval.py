@@ -578,6 +578,7 @@ def grade_real(rec: dict, c: Case, scans: dict, resolve=None,
         # The press: by this part, by a later part of the command, or by the rest.
         later = probes[1:]
         clicks = clicked_names(plan, first["body"]["elements"])
+        unresolved = False      # a later part needs the model and there is none
         for p in later:
             try:
                 lp, t = _plan_of(p, resolve)
@@ -587,12 +588,15 @@ def grade_real(rec: dict, c: Case, scans: dict, resolve=None,
             out.tokens += t
             if lp is None:
                 out.graded = False
+                unresolved = True
                 if want and not _has(want, p["body"]["elements"]):
                     out.misses.append(f"part {p['utterance']!r}: «{want}» is not among the "
                                       f"elements sent: {_where_is(want, p, scans)}")
                 continue
             clicks += clicked_names(lp, p["body"]["elements"])
-        if press_now and not any(_fold(want) == _fold(n) for n in clicks):
+        if unresolved:
+            pass  # whether a later part presses it is the model's to say
+        elif press_now and not any(_fold(want) == _fold(n) for n in clicks):
             out.misses.append(f"clicked {clicks} (wanted «{want}»)")
         elif press_after and not out.misses:
             pressed_by_part = any(_fold(want) == _fold(n) for n in clicks)
