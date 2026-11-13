@@ -240,6 +240,12 @@ class TestRealityAndSaving:
                   "simple.")
         assert ev.saving_miss(answer, NO_OVERLAP) is None
         assert ev.saving_miss("No order was placed yet.", {}) is None
+        # Production 2026-11-13: a what-if figure near a month's order total is
+        # not that total (4545 vs 4526.7).
+        near_miss = ("There is no direct figure for money saved with StockAI. Compared to a "
+                     "simple rule, capital tied up drops from about ₡173 295 to ₡26 424, with "
+                     "lost sales of about ₡4 545 versus ₡88.")
+        assert ev.saving_miss(near_miss, {"order_values": "4859.20;4526.70"}) is None
 
     def test_the_saving_cases_are_flagged(self):
         flagged = {c.say for c in ev.CASES if c.saving}

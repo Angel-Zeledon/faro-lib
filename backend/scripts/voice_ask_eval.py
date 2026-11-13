@@ -498,7 +498,11 @@ def saving_miss(answer: str, facts: dict[str, str]) -> str | None:
     not quote what the purchase orders cost (all time or one month's) as if
     it were money saved. StockAI computes no 'saved' figure at all."""
     values = figures_in(answer)
-    hit = next((v for v in _floats(facts.get("order_values")) if v >= 1 and _near(values, v)), None)
+    # Tight: as written ("4 859" for 4859.2) or rounded to tens ("4860"). Looser,
+    # a what-if figure that happens to sit near a month's order total (4545 vs
+    # 4526.7, production 2026-11-13) was taken for it.
+    hit = next((v for v in _floats(facts.get("order_values"))
+                if v >= 1 and _near(values, v, rel=0.002, abs_=1.0)), None)
     if hit is not None:
         return f"saving: quotes the value of the orders placed ({hit:g}), money spent, not saved"
     return None

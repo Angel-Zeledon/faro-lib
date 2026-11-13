@@ -694,8 +694,9 @@ def get_backtest(data: AccountData, args: dict) -> dict:
             "There are no real sales in this run's forecast period to compare with yet: the "
             "forecast has NOT been compared with real sales, so nobody can say how it is doing "
             "against them, and none can be named the worst or best forecast product. Say that "
-            "first, in one "
-            "sentence. Then, as the closest figure, you may give accuracy_at_training, saying it "
+            "first, in one sentence, as a fact about the data ('no product has real sales to "
+            "compare with yet'), not as something you cannot do. Then, as the closest figure, "
+            "you may give accuracy_at_training, saying it "
             "was measured when the forecast was trained (on a held-out slice of its own past "
             "sales), never as a result against real sales; or one product's WAPE from "
             "get_forecast.")
