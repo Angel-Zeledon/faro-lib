@@ -271,6 +271,27 @@ const CASES = [
   ['pt', 'quero que você conecte o banco de dados', { low: true }],
   // ...while an accented "qué" after the same preamble is still a question.
   ['es', 'quiero qué me digas cuánto aceite queda', { question: true }],
+  // "How/where do I <task>?" is an action (owner, 2026-11-11): never sent to
+  // /voice/ask — the model plans it and starts the task. Found by replaying
+  // what the browser really sends (voice_eval.py --real): all seven went to
+  // /voice/ask and were answered in words instead.
+  ['es', '¿cómo conecto mi base de datos?', { low: true, notQuestion: true }],
+  ['es', '¿dónde subo mis ventas?', { low: true, notQuestion: true }],
+  ['es', '¿cómo creo un proveedor?', { low: true, notQuestion: true }],
+  ['es', '¿cómo registro una recepción?', { low: true, notQuestion: true }],
+  ['es', '¿dónde invito a un usuario?', { low: true, notQuestion: true }],
+  ['es', 'oye, ¿cómo puedo cambiar mi contraseña?', { low: true, notQuestion: true }],
+  ['en', 'how do I connect my database?', { low: true, notQuestion: true }],
+  ['en', 'where can I invite a teammate?', { low: true, notQuestion: true }],
+  ['pt', 'como eu conecto meu banco de dados?', { low: true, notQuestion: true }],
+  ['pt', 'onde cadastro um fornecedor?', { low: true, notQuestion: true }],
+  // ...while "how/where" about the DATA stays a question.
+  ['es', '¿dónde quedó mi pedido?', { question: true }],
+  ['es', '¿cómo va el arroz?', { question: true }],
+  ['es', '¿dónde está la orden 5?', { question: true }],
+  ['en', 'how much rice is left?', { question: true }],
+  ['en', 'where is order 5?', { question: true }],
+  ['pt', 'como está o estoque de arroz?', { question: true }],
   // hush (stop speaking, voice stays on) vs stop (voice mode off)
   ['es', 'cállate', { hush: true }],
   ['es', 'Silencio.', { hush: true }],
@@ -417,8 +438,9 @@ for (const [{ els, screens }, lang, utterance, expect] of ALL_CASES) {
   }
   else if (expect.answer) { ok = res?.answer === expect.answer; why = `expected answer ${expect.answer}` }
   else if (expect.low) {
-    ok = !res || res.confidence < LOCAL_CONFIDENCE
-    why = 'expected low confidence or null'
+    ok = (!res || res.confidence < LOCAL_CONFIDENCE) && !(expect.notQuestion && res?.question)
+    why = expect.notQuestion ? 'expected the model to plan it (not a question, not local)'
+      : 'expected low confidence or null'
   } else {
     ok = !!res && res.confidence >= LOCAL_CONFIDENCE && res.steps.length === 1 && same(res.steps[0], expect.step)
     why = `expected ${JSON.stringify(expect.step)} with confidence >= ${LOCAL_CONFIDENCE}`
