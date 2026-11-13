@@ -429,7 +429,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         'Registra a quién le compras: contacto para enviarle órdenes, tiempo de entrega, términos de pago y escalas de precio. StockAI aprende su tiempo de entrega real de tus recepciones.',
       blocks: [
         { t: 'p', text: '[Proveedores](app:/proveedores), en el menú lateral, es la lista de quienes te venden. Registrar a un proveedor convierte una alerta de stock en una orden que se puede enviar, y es lo que permite medirlo en el [Scorecard](/docs/tutorial-compras/scorecard).' },
-        { t: 'note', tone: 'info', title: 'Quién puede usarla', text: '**Administrador** y **analista** crean, editan y eliminan proveedores y escalas de precio. Un usuario **de solo lectura** consulta la lista y el Scorecard. No ve **«Importar proveedores»**, pero sí **«Agregar proveedor»**, el lápiz y la papelera: al guardar o eliminar, el servidor lo rechaza y no cambia nada.' },
+        { t: 'note', tone: 'info', title: 'Quién puede usarla', text: '**Administrador** y **analista** crean, editan y eliminan proveedores y escalas de precio. Un usuario **de solo lectura** consulta la lista y el Scorecard: no ve **«Importar proveedores»**, **«Agregar proveedor»**, el lápiz ni la papelera.' },
         img('es', 'proveedores-01-lista', 'Pantalla Proveedores con Importar proveedores, Scorecard, Agregar proveedor, el buscador y la tabla', 'La lista de proveedores.'),
 
         { t: 'h2', id: 'top', text: 'La parte de arriba' },
@@ -952,7 +952,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         'Register who you buy from: contact details to send them orders, lead time, payment terms and price breaks. StockAI learns their real lead time from your receptions.',
       blocks: [
         { t: 'p', text: '[Suppliers](app:/proveedores), in the sidebar, is the list of who sells to you. Registering a supplier turns a stock alert into an order that can be sent, and is what lets you measure them in the [Scorecard](/docs/tutorial-compras/scorecard).' },
-        { t: 'note', tone: 'info', title: 'Who can use it', text: '**Admin** and **analyst** create, edit and delete suppliers and price breaks. A **viewer** browses the list and the Scorecard. They do not see **"Import suppliers"**, but they do see **"Add supplier"**, the pencil and the bin: saving or deleting is refused by the server and nothing changes.' },
+        { t: 'note', tone: 'info', title: 'Who can use it', text: '**Admin** and **analyst** create, edit and delete suppliers and price breaks. A **viewer** browses the list and the Scorecard: they see neither **"Import suppliers"**, **"Add supplier"**, the pencil nor the bin.' },
         img('en', 'proveedores-01-lista', 'Suppliers screen with Import suppliers, Scorecard, Add supplier, the search box and the table', 'The supplier list.'),
 
         { t: 'h2', id: 'top', text: 'The top of the screen' },
