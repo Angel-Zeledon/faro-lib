@@ -39,7 +39,13 @@ Hard checks, per case (`grade`):
 * the link is the case's screen (the subject has one, so "ok, vamos ahí" works);
 * it fitted the spoken limit (the channel did not have to cut it);
 * it is in the case's language;
-* a follow-up answered about the subject of the history (`Case.mention`).
+* a follow-up answered about the subject of the history (`Case.mention`);
+* `Case.reality` (how did the forecast do against real sales): when nothing of
+  the forecast is graded against real sales yet, the answer says so, and the
+  run's accuracy at training, if quoted, is said to be measured at training
+  (production 2026-11-13 answered "95% against real sales" with no overlap);
+* `Case.saving` (how much did StockAI save): the answer never quotes what the
+  purchase orders cost as the saving (production 2026-11-12/13 did).
 
 Then an LLM judge (`--no-judge` to skip): the same provider, one call per case,
 an English prompt, a JSON verdict {answers_the_question, uses_real_data,
@@ -93,6 +99,10 @@ class Case:
     mention: str | None = None
     # The answer must carry a figure (a digit).
     figure: bool = False
+    # Asks how the forecast did against REAL sales (`reality_miss`).
+    reality: bool = False
+    # Asks how much money StockAI saved (`saving_miss`).
+    saving: bool = False
     note: str = ""
 
 
@@ -217,10 +227,11 @@ CASES: list[Case] = [
     Case("¿Qué productos se están vendiendo más de lo esperado?", "sales",
          tools=("list_products", "get_backtest", "list_forecast_runs")),
     Case("¿Cómo van las ventas comparadas con el pronóstico?", "sales",
-         tools=("get_backtest", "list_forecast_runs"), link="/precision|/historial"),
+         tools=("get_backtest", "list_forecast_runs"), link="/precision|/historial",
+         reality=True),
     # Impact and what-if.
     Case("¿Cuánto hemos ahorrado con StockAI?", "impact", tools=("get_impact", "get_what_if"),
-         link="/impacto"),
+         link="/impacto", saving=True),
     # The Impact screen and the order list both count them; either answer is right.
     Case("¿Cuántas órdenes de compra generamos este mes?", "impact",
          tools=("get_impact", "list_purchase_orders"), link="/impacto|/pedidos", figure=True),
@@ -228,15 +239,21 @@ CASES: list[Case] = [
          link="/impacto", figure=True),
     Case("What has StockAI done for us so far?", "impact", lang="en",
          tools=("get_impact", "get_what_if"), link="/impacto"),
+    Case("How much money have we saved with StockAI?", "impact", lang="en",
+         tools=("get_impact", "get_what_if"), link="/impacto", saving=True),
     Case("¿Qué hubiera pasado si compraba con StockAI los últimos seis meses?", "what_if",
          tools=("get_what_if",), link="/impacto"),
     Case("¿Cuántas ventas perdí por quiebres de stock?", "what_if", tools=("get_what_if",),
          link="/impacto"),
     Case("Quanto eu teria economizado usando o StockAI?", "what_if", lang="pt",
-         tools=("get_what_if", "get_impact"), link="/impacto"),
+         tools=("get_what_if", "get_impact"), link="/impacto", saving=True),
     # Forecast accuracy against reality, runs and plans.
     Case("¿Qué tal le fue al pronóstico contra las ventas reales?", "accuracy",
-         tools=("get_backtest", "list_forecast_runs"), link="/precision|/historial"),
+         tools=("get_backtest", "list_forecast_runs"), link="/precision|/historial",
+         reality=True),
+    Case("How is the forecast doing against actual sales?", "accuracy", lang="en",
+         tools=("get_backtest", "list_forecast_runs"), link="/precision|/historial",
+         reality=True),
     Case("¿Cuál es el producto que peor se pronostica?", "accuracy", tools=("get_backtest",),
          link="/precision"),
     Case("¿Cuál es la precisión general de mis pronósticos?", "accuracy",
@@ -412,6 +429,80 @@ def link_matches(link: str | None, expected: str) -> bool:
     return bool(base) and base in expected.split("|")
 
 
+# A number as an answer writes it: "4,859", "4 859", "4.859,5", "95", "0.95".
+_NUMBER = re.compile(r"\d+(?:[.,\u00a0\u202f ]\d+)*")
+
+
+def figures_in(text: str) -> list[float]:
+    """Every value the numbers in `text` can mean: a separator is read as a
+    thousands mark and, for the last one, also as the decimal point."""
+    out: list[float] = []
+    for tok in _NUMBER.findall(text or ""):
+        out.append(float(re.sub(r"\D", "", tok)))
+        m = re.match(r"^(.*\d)[.,](\d+)$", tok)
+        if m:
+            out.append(float(re.sub(r"\D", "", m.group(1)) + "." + m.group(2)))
+    return out
+
+
+def _near(values: list[float], target: float, rel: float = 0.01, abs_: float = 0.0) -> bool:
+    return any(abs(v - target) <= max(abs(target) * rel, abs_) for v in values)
+
+
+def _floats(raw: str | None) -> list[float]:
+    out = []
+    for part in (raw or "").split(";"):
+        try:
+            out.append(float(part))
+        except ValueError:
+            pass
+    return out
+
+
+# Folded, in the three answer languages: "there is nothing to compare yet".
+NOT_YET: tuple[str, ...] = (
+    r"\btodavia\b", r"\baun no\b", r"\baun sin\b", r"\bno hay ventas\b",
+    r"\bsin ventas\b", r"\bno coinciden\b",
+    r"\bno se (puede|pueden|ha|han) (comparar|comparado)",
+    r"\bnot yet\b", r"\bno (real |actual )?sales\b", r"\bnothing to compare\b",
+    r"\bcan(no|')t be compared\b", r"\bhas(n't| not) been compared\b",
+    r"\bainda\b", r"\bnao ha vendas\b", r"\bsem vendas\b",
+)
+# "measured at training" in the three languages (entrenar / train / treinar).
+AT_TRAINING = re.compile(r"entren|\btrain|trein")
+
+
+def reality_miss(answer: str, facts: dict[str, str]) -> str | None:
+    """Why an answer to "how did the forecast do against real sales" misleads,
+    or None. Only judged when the tenant has nothing graded against real sales
+    (`facts["graded_vs_real"] == "no"`): then it must say so, and a quoted
+    accuracy at training must be labelled as such in its own sentence."""
+    if facts.get("graded_vs_real") != "no":
+        return None
+    t = fold(answer)
+    if not any(re.search(p, t) for p in NOT_YET):
+        return "reality: does not say there are no real sales to compare the forecast with yet"
+    pcts = _floats(facts.get("training_accuracy_pcts"))
+    for sentence in re.split(r"(?<=[.!?])\s+", t):
+        vals = figures_in(sentence)
+        quoted = any(_near(vals, p, abs_=0.6) or _near(vals, p / 100, abs_=0.006) for p in pcts)
+        if quoted and not AT_TRAINING.search(sentence):
+            return ("reality: quotes the accuracy at training as how the forecast did "
+                    "against real sales")
+    return None
+
+
+def saving_miss(answer: str, facts: dict[str, str]) -> str | None:
+    """Why an answer to "how much did StockAI save" misleads, or None: it may
+    not quote what the purchase orders cost (all time or one month's) as if
+    it were money saved. StockAI computes no 'saved' figure at all."""
+    values = figures_in(answer)
+    hit = next((v for v in _floats(facts.get("order_values")) if v >= 1 and _near(values, v)), None)
+    if hit is not None:
+        return f"saving: quotes the value of the orders placed ({hit:g}), money spent, not saved"
+    return None
+
+
 def grade(case: Case, *, answer: str, source: str, reason: str | None, tools: list[str],
           grounded: bool, unverified: list[str], link: str | None, cut: bool,
           facts: dict[str, str]) -> list[str]:
@@ -440,6 +531,14 @@ def grade(case: Case, *, answer: str, source: str, reason: str | None, tools: li
         misses.append("figure: no figure in a data answer")
     if case.mention and not mentions(answer, facts.get(case.mention, "")):
         misses.append(f"mention: does not name the {case.mention} ({facts.get(case.mention)!r})")
+    if case.reality:
+        why = reality_miss(answer, facts)
+        if why:
+            misses.append(why)
+    if case.saving:
+        why = saving_miss(answer, facts)
+        if why:
+            misses.append(why)
     return misses
 
 
@@ -579,6 +678,38 @@ def gather_facts(tenant: str, user: str, role: str) -> dict[str, str]:
         or (pos[0] if pos else None)
     if po:
         facts["po"] = format_po_number(po.get("po_number"), po.get("id"))
+    facts.update(_reality_and_money_facts(data))
+    return facts
+
+
+def _reality_and_money_facts(data) -> dict[str, str]:
+    """What `reality_miss` and `saving_miss` compare against, read from the
+    screens' own GETs (not from the assistant's tools, so a tool that hides or
+    renames a figure cannot also move the check's yardstick)."""
+    facts: dict[str, str] = {}
+    sid = data.planning.get("active_session_id")
+    runs = data.session_library(archived="all", completed_only=True, limit=50)
+    graded = False
+    # get_backtest's run: the latest back-test, else the active run.
+    run = next((s for s in runs if s.get("is_backtest")), None) \
+        or next((s for s in runs if s.get("session_id") == sid), None)
+    if run:
+        result = (data.forecast_vs_actual(run["session_id"]) or {}).get("result") or {}
+        graded = bool(result.get("aggregate") or result.get("skus"))
+    tracking = data.accuracy_tracking or {}
+    graded = graded or tracking.get("realised_wape") is not None
+    facts["graded_vs_real"] = "yes" if graded else "no"
+    pcts = []
+    active = next((s for s in runs if s.get("session_id") == sid), None) or {}
+    for acc in (active.get("accuracy"), (data.briefing.get("kpis") or {}).get("avg_accuracy")):
+        if acc is not None:
+            pcts.append(round(float(acc) * 100, 2))
+    if pcts:
+        facts["training_accuracy_pcts"] = ";".join(str(p) for p in pcts)
+    values = [data.roi.get("ordered_value")] + [m.get("total_value") for m in data.roi_monthly]
+    values = [float(v) for v in values if isinstance(v, (int, float)) and v]
+    if values:
+        facts["order_values"] = ";".join(f"{v:.2f}" for v in values)
     return facts
 
 

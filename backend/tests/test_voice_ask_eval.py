@@ -158,6 +158,111 @@ class TestEvasion:
         assert ev.evasion(DATA_ANSWER, "data", "es") is None
 
 
+# ── Against real sales, and savings: production's answers of 2026-11-12/13 ───
+
+NO_OVERLAP = {"graded_vs_real": "no", "training_accuracy_pcts": "94.96;95.1",
+              "order_values": "4859.12;2100.00"}
+
+
+def _reality(answer: str, facts: dict | None = None) -> str | None:
+    return ev.reality_miss(answer, NO_OVERLAP if facts is None else facts)
+
+
+class TestRealityAndSaving:
+    @pytest.mark.parametrize("answer", [
+        # Verbatim from production (askfix3/4/7): a training figure said as the
+        # comparison, with no real sales in the forecast period.
+        "El pronóstico tiene una precisión del 95% contra las ventas reales, lo que significa "
+        "que acierta muy bien. Este dato viene del pronóstico llamado Demo StockAI semanal, "
+        "entrenado el 9 de noviembre. Puedes ver más detalles en la pantalla de Pronósticos.",
+        "Tus ventas han estado muy cercanas al pronóstico, con una precisión del 95%. Eso "
+        "significa que el modelo de pronóstico que usas es bastante fiable.",
+        "El pronóstico tiene una precisión del 95%, lo que significa que predice muy bien tus "
+        "ventas reales. Puedes ver más detalles en la pantalla de Pronósticos.",
+        # Says "not yet" but still sells the training figure as the result.
+        "Aún no hay ventas nuevas en el periodo. Aun así, el pronóstico acierta un 95% contra "
+        "las ventas reales.",
+        "The forecast is 95% accurate against your actual sales.",
+    ])
+    def test_a_training_figure_sold_as_the_comparison_fails(self, answer):
+        assert _reality(answer), answer
+
+    @pytest.mark.parametrize("answer", [
+        # Verbatim from production: said there is nothing to compare, and
+        # labelled the figure as measured at training.
+        "Las ventas recientes aún no se han comparado con este pronóstico porque las ventas no "
+        "coinciden con el periodo del pronóstico. La precisión del pronóstico al entrenarse fue "
+        "del 95%. Puedes revisar más detalles en la pantalla de precisión del pronóstico.",
+        "Las ventas actuales no se pueden comparar todavía con el pronóstico. El modelo tiene "
+        "una precisión de entrenamiento de 95%.",
+        "There are no real sales in the forecast period to compare with yet; when it was "
+        "trained, the forecast measured 95% accuracy.",
+        "Todavía no hay ventas reales dentro del periodo del pronóstico para compararlo.",
+    ])
+    def test_saying_there_is_nothing_to_compare_yet_passes(self, answer):
+        assert _reality(answer) is None
+
+    def test_with_real_sales_graded_the_check_stands_aside(self):
+        graded = {**NO_OVERLAP, "graded_vs_real": "yes"}
+        assert _reality("The forecast is 95% accurate against your actual sales.", graded) is None
+
+    def test_the_check_runs_through_grade_only_for_its_cases(self):
+        case = next(c for c in ev.CASES if c.say.startswith("¿Cómo van las ventas comparadas"))
+        assert case.reality
+        bad = "Tus ventas han estado muy cercanas al pronóstico, con una precisión del 95%."
+        misses = _grade(case, answer=bad, tools=["list_forecast_runs"], link="/historial",
+                        facts=NO_OVERLAP)
+        assert "reality" in {m.split(":")[0] for m in misses}
+        other = _grade(DATA, answer=bad, tools=["get_product"], link="/inventario",
+                       facts={**NO_OVERLAP, "product": "Aceite Vegetal"})
+        assert "reality" not in {m.split(":")[0] for m in other}
+
+    @pytest.mark.parametrize("answer", [
+        # Verbatim from production: the orders' cost given to "how much did we save".
+        "Con StockAI has ordenado 936 unidades en 5 órdenes, con un valor total de ₡4,859 "
+        "durante todo el tiempo que lo usas.",
+        "Han generado 5 órdenes de compra con StockAI y han ordenado 936 unidades por un valor "
+        "total de ₡4 859.",
+        "You have saved about 4860 colones with StockAI.",
+        "Este mes ahorraste ₡2.100,00 con tus pedidos.",
+    ])
+    def test_the_orders_value_given_as_a_saving_fails(self, answer):
+        assert ev.saving_miss(answer, NO_OVERLAP), answer
+
+    def test_a_saving_answer_from_the_what_if_passes(self):
+        answer = ("StockAI no calcula un ahorro en dinero. En la simulación de 6 meses, con su "
+                  "política el capital inmovilizado fue ₡20 763 frente a ₡173 726 con la regla "
+                  "simple.")
+        assert ev.saving_miss(answer, NO_OVERLAP) is None
+        assert ev.saving_miss("No order was placed yet.", {}) is None
+
+    def test_the_saving_cases_are_flagged(self):
+        flagged = {c.say for c in ev.CASES if c.saving}
+        assert "¿Cuánto hemos ahorrado con StockAI?" in flagged
+        assert "Quanto eu teria economizado usando o StockAI?" in flagged
+        assert "¿Qué tal le fue al pronóstico contra las ventas reales?" in {
+            c.say for c in ev.CASES if c.reality}
+
+    def test_the_facts_come_from_the_screens(self):
+        from types import SimpleNamespace
+        run = {"session_id": "s-1", "accuracy": 0.9496, "is_backtest": False}
+        data = SimpleNamespace(
+            planning={"active_session_id": "s-1"},
+            session_library=lambda **_: [run],
+            forecast_vs_actual=lambda sid: {"status": "no_overlap", "result": {}},
+            accuracy_tracking={},
+            briefing={"kpis": {"avg_accuracy": 0.951}},
+            roi={"ordered_value": 4859.12}, roi_monthly=[{"total_value": 2100}, {}])
+        facts = ev._reality_and_money_facts(data)
+        assert facts == {"graded_vs_real": "no", "training_accuracy_pcts": "94.96;95.1",
+                         "order_values": "4859.12;2100.00"}
+        data.forecast_vs_actual = lambda sid: {"result": {"aggregate": {"wape": 0.2}}}
+        assert ev._reality_and_money_facts(data)["graded_vs_real"] == "yes"
+        data.forecast_vs_actual = lambda sid: {"result": {}}
+        data.accuracy_tracking = {"realised_wape": 0.3}
+        assert ev._reality_and_money_facts(data)["graded_vs_real"] == "yes"
+
+
 class TestLanguage:
     @pytest.mark.parametrize("text,lang", [
         (DATA_ANSWER, "es"),
