@@ -12,10 +12,17 @@ import Link from 'next/link'
 import { MessageSquare } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useDmUnread } from '@/lib/dmUnread'
+import { getUser } from '@/lib/auth'
+import { useTenantFacts } from '@/hooks/useTenantFacts'
+import { canReachHref } from '@/components/layout/navItems'
 
 export default function MessagesBadge() {
   const { t } = useLanguage()
   const unread = useDmUnread()
+  const facts = useTenantFacts()
+
+  // Same owner decision as the nav entry: no Mensajes for a one-user company.
+  if (!canReachHref('/mensajes', getUser()?.role, facts)) return null
 
   return (
     <Link

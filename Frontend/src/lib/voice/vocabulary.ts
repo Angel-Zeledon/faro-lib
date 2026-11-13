@@ -32,6 +32,15 @@ export interface LangVocab {
    *  the next word is a first-person verb ("cómo conecto", "dónde subo"). */
   howTo: string[]
   howToSelf: string[]
+  /** "Quiero ver cuánto ahorramos", "ver qué ha pasado en la cuenta", "let me
+   *  see what…": wanting to SEE something, followed by a question word, is a
+   *  request to OPEN the screen that shows it (owner, 2026-11-13), never
+   *  answered here as a question — the model picks the screen. Matched at the
+   *  start, as said or without the preambles ("quiero" is one, so "ver" covers
+   *  "quiero ver"). Deliberately NOT here: "muéstrame", "enséñame", "show
+   *  me", "me mostra" — "muéstrame cuánto vendí" asks for the figure, out loud,
+   *  like "dime cuánto vendí". */
+  seeVerbs: string[]
   /** Whole utterance: answers to "Voy a: … ¿lo hago?". */
   yes: string[]
   no: string[]
@@ -183,6 +192,10 @@ const ES: LangVocab = {
     'dónde puedo', 'dónde podría', 'dónde se puede', 'en dónde puedo',
   ],
   howToSelf: ['cómo', 'dónde', 'adónde', 'en dónde'],
+  seeVerbs: [
+    'ver', 'quiero ver', 'quisiera ver', 'necesito ver', 'me gustaría ver', 'déjame ver', 'vamos a ver',
+    'veamos', 've a ver', 'llévame a ver', 'abre', 'abrir', 'ábreme',
+  ],
   yes: [
     'sí', 'si', 'sí por favor', 'sí claro', 'claro', 'claro que sí', 'dale', 'sí dale', 'confirma', 'confirmo',
     'confirmar', 'hazlo', 'sí hazlo', 'adelante', 'de acuerdo', 'ok', 'okay', 'okey', 'vale', 'correcto',
@@ -348,6 +361,10 @@ const EN: LangVocab = {
     'where do i', 'where can i', 'where should i', 'where do we', 'where can we',
   ],
   howToSelf: [],
+  seeVerbs: [
+    'see', 'view', 'i want to see', "i'd like to see", 'i would like to see', 'let me see', "let's see",
+    'go see', 'take me to see', 'open',
+  ],
   yes: [
     'yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'confirm', 'confirmed', 'do it', 'go ahead', 'yes please',
     'yes do it', 'correct', 'right', 'affirmative', 'sounds good', 'please do', 'go for it',
@@ -473,6 +490,10 @@ const PT: LangVocab = {
     'onde posso', 'onde poderia', 'onde se pode',
   ],
   howToSelf: ['como', 'onde', 'aonde'],
+  seeVerbs: [
+    'ver', 'quero ver', 'eu quero ver', 'gostaria de ver', 'preciso ver', 'deixa eu ver', 'me deixa ver',
+    'vamos ver', 'abra', 'abre', 'abrir',
+  ],
   yes: [
     'sim', 'sim por favor', 'claro', 'pode', 'pode sim', 'confirma', 'confirmo', 'confirmar', 'faça', 'faz',
     'faz isso', 'faça isso', 'ok', 'okay', 'beleza', 'isso', 'certo', 'manda', 'vai', 'pode fazer', 'com certeza',

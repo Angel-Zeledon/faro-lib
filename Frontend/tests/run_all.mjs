@@ -48,8 +48,10 @@ const STATIC = [
     cwd: path.join(REPO, 'Frontend') },
   // Voice mode's pure modules, in plain node (seconds, no app): the listening
   // session and the off phrases, the local resolver, follow-ups, the voice
-  // detector, chained commands and which clicks run without asking.
-  ...['voice_session', 'voice_intent', 'voice_followup', 'voice_vad', 'voice_chain', 'voice_gate'].map(name => ({
+  // detector, chained commands, which clicks run without asking and which
+  // screens voice may open.
+  ...['voice_session', 'voice_intent', 'voice_followup', 'voice_vad', 'voice_chain', 'voice_gate',
+    'voice_screens'].map(name => ({
     name: `voice: ${name}.mjs`, cmd: process.execPath, args: [path.join(__dirname, `${name}.mjs`)],
     cwd: path.join(REPO, 'Frontend') })),
 ]
