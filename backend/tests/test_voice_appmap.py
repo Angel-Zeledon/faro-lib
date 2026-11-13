@@ -540,6 +540,10 @@ class TestResolverPrompt:
         assert "names the button to press as the APP MAP writes it" in p
         # A click that opens a form ends the plan; the form's fields come next.
         assert "If that click opens a form, panel or dialog, STOP after it" in p
+        # "Quiero ver cuánto ahorramos" was answered aloud instead of opening
+        # the screen (owner, 2026-11-13); the device now hands it to the model.
+        assert "Wanting to SEE something, even followed by a question word" in p
+        assert '"quiero ver cuánto ahorramos con las órdenes"' in p
 
     def test_the_system_prompt_is_fixed_per_language_and_carries_no_request_data(
             self, client, auth_headers, resolver_llm):

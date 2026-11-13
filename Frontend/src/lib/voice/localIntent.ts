@@ -33,6 +33,8 @@ interface Compiled {
   /** "How/where do I…" openers (LangVocab.howTo / howToSelf), longest first. */
   howTo: string[][]
   howToSelf: string[][]
+  /** LangVocab.seeVerbs, longest first. */
+  seeVerbs: string[][]
   yes: Set<string>
   no: Set<string>
   preambles: string[][]
@@ -111,6 +113,7 @@ function compile(v: LangVocab): Compiled {
     questionOpeners: v.questionOpeners.map(words).filter(w => w.length).sort((a, b) => b.length - a.length),
     howTo: byLength(v.howTo.map(words)),
     howToSelf: byLength(v.howToSelf.map(words)),
+    seeVerbs: byLength(v.seeVerbs.map(words)),
     preambles: v.preambles.map(words).sort((a, b) => b.length - a.length),
     trailers: v.trailers.map(words).sort((a, b) => b.length - a.length),
     back: keySet(v.back),
@@ -411,6 +414,19 @@ function asksHowTo(text: string, raw: Tok[], stripped: Tok[], c: Compiled): bool
     }
     return false
   }
+  return at(raw) || at(stripped)
+}
+
+/**
+ * "Quiero ver cuánto ahorramos con las órdenes", "ver qué ha pasado en la
+ * cuenta", "let me see what is late": a `seeVerbs` phrase followed by a
+ * question opener wants the SCREEN that shows it opened (owner, 2026-11-13),
+ * not the figure said aloud. "Muéstrame / dime cuánto vendí" are not see
+ * verbs and stay questions.
+ */
+function asksToSee(raw: Tok[], stripped: Tok[], c: Compiled): boolean {
+  const at = (toks: Tok[]): boolean => c.seeVerbs.some(v =>
+    startsWith(toks, v) && c.questionOpeners.some(o => startsWith(toks, o, v.length)))
   return at(raw) || at(stripped)
 }
 
@@ -830,6 +846,10 @@ export function resolveLocally(
     // A how-to is planned by the model, which knows the app map and starts
     // the task (`rest`); a local navigate here would stop at the screen.
     if (asksHowTo(text, raw, toks, c)) return null
+    // "Quiero ver cuánto…": open the screen that shows it. Which one is
+    // the model's to pick from the app map: the words after the verb name a
+    // figure, rarely a screen.
+    if (asksToSee(raw, toks, c)) return null
     return { steps: [], confidence: 1, question: true }
   }
   return action

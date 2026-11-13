@@ -292,6 +292,32 @@ const CASES = [
   ['en', 'how much rice is left?', { question: true }],
   ['en', 'where is order 5?', { question: true }],
   ['pt', 'como está o estoque de arroz?', { question: true }],
+  // Wanting to SEE it, before a question word, opens the screen that shows it
+  // (owner, 2026-11-13): "quiero ver / ver / déjame ver / llévame a ver /
+  // abre … + cuánto/qué". The device cannot tell which screen from a figure,
+  // so the model plans it. Found by voice_eval.py --real: both were answered
+  // aloud and nothing opened.
+  ['es', 'quiero ver cuánto ahorramos con las órdenes', { low: true, notQuestion: true }],
+  ['es', 'ver qué ha pasado en la cuenta', { low: true, notQuestion: true }],
+  ['es', '¿quiero ver cuánto ahorramos?', { low: true, notQuestion: true }],
+  ['es', 'oye, quiero ver qué pedidos están atrasados', { low: true, notQuestion: true }],
+  ['es', 'déjame ver cuántas órdenes están atrasadas', { low: true, notQuestion: true }],
+  ['es', 'llévame a ver cuánto ahorramos', { low: true, notQuestion: true }],
+  ['es', 'abre qué tengo que pedir hoy', { low: true, notQuestion: true }],
+  ['en', 'I want to see how much we saved', { low: true, notQuestion: true }],
+  ['en', 'let me see what is late', { low: true, notQuestion: true }],
+  ['en', 'see what I should order today?', { low: true, notQuestion: true }],
+  ['pt', 'quero ver quanto economizamos', { low: true, notQuestion: true }],
+  ['pt', 'ver o que aconteceu na conta', { low: true, notQuestion: true }],
+  ['pt', 'deixa eu ver quantos pedidos estão atrasados', { low: true, notQuestion: true }],
+  // ...while SHOW ME / TELL ME + a question word asks for the figure, out
+  // loud ("muéstrame cuánto vendí este mes" above stays a question too), and
+  // so does "quiero saber".
+  ['es', 'enséñame cuánto ahorramos', { question: true }],
+  ['es', 'quiero saber cuánto ahorramos', { question: true }],
+  ['en', 'tell me how much we saved', { question: true }],
+  ['pt', 'me mostra quanto vendi', { question: true }],
+  ['pt', 'me diga quanto economizamos', { question: true }],
   // hush (stop speaking, voice stays on) vs stop (voice mode off)
   ['es', 'cállate', { hush: true }],
   ['es', 'Silencio.', { hush: true }],
