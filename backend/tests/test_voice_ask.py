@@ -439,6 +439,13 @@ class TestVoiceFormat:
         # A figure in words escapes the grounding check ("treinta y nueve mil
         # quinientos colones", production 2026-11-12).
         assert "in digits" in VOICE_STYLE and "never spelled out in words" in VOICE_STYLE
+        # The link ("take me there") is derived from the tools that ran, so an
+        # answer read off the summary has none (production 2026-11-12).
+        assert "comes from a tool you call in this turn" in VOICE_STYLE
+        assert "even when the ACCOUNT DATA already shows the figure" in VOICE_STYLE
+        # Only the spoken channel asks for it: the chat has no link to lose.
+        web = get_channel("web").style + get_channel("whatsapp").style
+        assert "comes from a tool you call in this turn" not in web
         # The voice prompt carries it.
         ctx = SimpleNamespace(first_name="Ana", company="Acme", language="es", text="-")
         p = _system_prompt(ctx, SimpleNamespace(coverage_unit="day"), get_channel("voice"))

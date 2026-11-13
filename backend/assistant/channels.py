@@ -134,7 +134,15 @@ VOICE_STYLE = (
     "code or brackets (add the code only when two products share the name), and say dates "
     "the way people say them ('on 14 November'), never 2026-11-14. "
     "A screen's name is never the answer on its own: say the answer first, then where to see "
-    "more. For a how-to, say the button to press by its exact label."
+    "more. For a how-to, say the button to press by its exact label. "
+    # Measured on production's model (2026-11-12): "how many orders are late",
+    # "how much money is in overstock", "who sells it" were answered right from
+    # the summary with no tool, so the answer had no "take me there" link.
+    "Every answer about the account's data comes from a tool you call in this turn (see "
+    "WHICH TOOL), even when the ACCOUNT DATA already shows the figure, a count or a total "
+    "included: after you speak, the "
+    "app offers to open the screen of the tool you called, and an answer taken from the "
+    "summary alone has no screen to open."
 )
 
 # Stops at a closing bracket or quote, so "(see https://x)" loses the URL, not the ")".

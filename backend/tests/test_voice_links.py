@@ -604,6 +604,86 @@ class TestAnalysisTools:
         assert counts() == before
 
 
+# ── What a tool says when it has nothing, measured on production's model ─────
+
+class TestEmptyResultsSayWhatIsKnown:
+    """2026-11-12, production's model: with no product graded against real
+    sales, "which product is forecast worst" got "no tengo datos" and no figure;
+    and an empty signal filter told the model to check a supplier's spelling
+    nobody had written."""
+
+    @staticmethod
+    def _runs(status: str, result: dict | None = None):
+        from types import SimpleNamespace
+        run = {"session_id": "s-1", "name": "Semanal", "accuracy": 0.9496, "is_backtest": False}
+        return SimpleNamespace(
+            missing={}, planning={"active_session_id": "s-1"},
+            session_library=lambda **_: [run],
+            forecast_vs_actual=lambda sid: {"status": status, "result": result or {}},
+            stock_rows=[], status_items=[])
+
+    def test_nothing_graded_gives_the_runs_accuracy_at_training(self):
+        out = tools.get_backtest(self._runs("no_overlap"), {})
+        assert out["status"] == "no_overlap"
+        assert out["accuracy_at_training"] == 0.9496
+        assert "none can be named the worst or best" in out["nothing_graded"]
+        assert "worst_products" not in out
+
+    def test_a_graded_run_ranks_products_and_says_nothing_of_the_sort(self):
+        graded = {"aggregate": {"n_skus": 2, "wape": 0.2},
+                  "skus": [{"sku": "A", "wape": 0.1}, {"sku": "B", "wape": 0.4}]}
+        out = tools.get_backtest(self._runs("ok", graded), {})
+        assert [r["sku"] for r in out["worst_products"]] == ["B", "A"]
+        assert "nothing_graded" not in out and "accuracy_at_training" not in out
+
+    @staticmethod
+    def _stock(*signals: str):
+        from types import SimpleNamespace
+        return SimpleNamespace(coverage_unit="week", status_items=[
+            {"sku": f"S{n}", "signal": s, "coverage_days": n, "supplier": "Andina"}
+            for n, s in enumerate(signals)])
+
+    def test_an_empty_signal_filter_says_none_has_that_signal(self):
+        out = tools.list_products(self._stock("OK", "PEDIR_YA"), {"signal": "sin_datos"})
+        assert out["total_matching"] == 0
+        assert out["note"] == "No product has the signal SIN_DATOS right now."
+
+    def test_an_empty_supplier_filter_still_asks_to_check_the_spelling(self):
+        out = tools.list_products(self._stock("OK"), {"supplier": "Zeta", "signal": "OK"})
+        assert out["total_matching"] == 0 and "supplier spelling" in out["note"]
+
+    def test_a_filter_that_matches_has_no_note(self):
+        out = tools.list_products(self._stock("OK", "SIN_DATOS"), {"signal": "SIN_DATOS"})
+        assert out["total_matching"] == 1 and "note" not in out
+
+    def test_the_overstock_list_carries_the_money_tied_up_in_it(self):
+        data = self._stock("SOBRESTOCK", "OK")
+        data.briefing = {"kpis": {"capital_in_overstock": 32023.4}}
+        out = tools.list_products(data, {"signal": "SOBRESTOCK"})
+        assert out["capital_in_overstock"] == 32023.4
+        # Only the account-wide overstock list: a supplier's slice is not that total.
+        sliced = tools.list_products(data, {"signal": "SOBRESTOCK", "supplier": "Andina"})
+        assert "capital_in_overstock" not in sliced
+        assert "capital_in_overstock" not in tools.list_products(data, {"signal": "OK"})
+
+    def test_the_what_if_forbids_a_subtracted_saving(self):
+        from types import SimpleNamespace
+        side = {"capital_tied_up": 20763.01}
+        data = SimpleNamespace(missing={}, what_if=lambda months: {
+            "status": "ok", "stockai": side, "simple_rule": {"capital_tied_up": 173726.89}})
+        out = tools.get_what_if(data, {})
+        assert out["stockai_policy"] == side
+        assert "no 'saved' figure" in out["note"] and "never subtract" in out["note"]
+
+    def test_an_unlimited_ceiling_is_said_with_what_is_used(self):
+        from types import SimpleNamespace
+        data = SimpleNamespace(missing={}, entitlements={
+            "tier": "corporate", "limits": {"max_skus": None}, "usage": {"max_skus": 198}})
+        out = tools.get_usage_limits(data, {})
+        assert out["ceilings"] == [{"limit": "max_skus", "max": None, "used": 198}]
+        assert "no ceiling" in out["note"] and "how many are used" in out["note"]
+
+
 # ── Products named the way people say them ───────────────────────────────────
 
 class _Catalogue:

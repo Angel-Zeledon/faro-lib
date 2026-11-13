@@ -337,9 +337,20 @@ def list_products(data: AccountData, args: dict) -> dict:
                               float("inf") if i.get("coverage_days") is None else i["coverage_days"]))
     out = {"total_matching": len(items), "coverage_unit": data.coverage_unit,
            "items": [_product_row(i) for i in items[:limit]]}
-    if not items and (signal or supplier):
+    if signal == "SOBRESTOCK" and not supplier:
+        # The figure "how much money is in overstock" asks for, as the Purchasing
+        # Panel totals it: read off the summary instead, the answer had no tool
+        # and so no screen to open (production 2026-11-12).
+        capital = ((data.briefing or {}).get("kpis") or {}).get("capital_in_overstock")
+        if capital is not None:
+            out["capital_in_overstock"] = _round(capital, 2)
+    if not items and supplier:
         out["note"] = ("The filter matched nothing. That is NOT the same as 'nothing to "
                        "order' — check the supplier spelling or call without the filter.")
+    elif not items and signal:
+        # A signal-only filter has no spelling to check: "no product is SIN_DATOS"
+        # is the answer, and the old supplier hint made the model hedge on it.
+        out["note"] = f"No product has the signal {signal} right now."
     if not data.status_items:
         out["note"] = "No stock signals available (no completed forecast or no stock loaded)."
     return out
@@ -640,6 +651,17 @@ def get_backtest(data: AccountData, args: dict) -> dict:
         rated = sorted((s for s in skus if s.get("wape") is not None), key=lambda s: float(s["wape"]))
         out["worst_products"] = [_pick(s, keys) for s in rated[::-1][:5]]
         out["best_products"] = [_pick(s, keys) for s in rated[:3]]
+    if not agg and not skus:
+        # Measured on production's model (2026-11-12): with nothing graded, "which
+        # product is forecast worst" was answered "no tengo datos" and no figure
+        # at all, though the run's accuracy at training was one call away.
+        if run.get("accuracy") is not None:
+            out["accuracy_at_training"] = _round(run["accuracy"])
+        out["nothing_graded"] = (
+            "No product of this run is graded against real sales yet, so none can be named "
+            "the worst or best forecast from reality. Say so in one sentence, then give the "
+            "closest figure: accuracy_at_training (1 - mean WAPE of the products' champion "
+            "models when it was trained, a fraction) or one product's WAPE from get_forecast.")
     others = [s.get("name") for s in data.session_library(archived="all", completed_only=True, limit=50)
               if s.get("is_backtest") and s.get("session_id") != sid][:5]
     if others:
@@ -692,8 +714,14 @@ def get_what_if(data: AccountData, args: dict) -> dict:
                       "observed": _pick(actual.get("observed"), side),
                       "stockai_on_same_skus": _pick(actual.get("stockai"), side)}
                      if actual else None),
+        # "How much would I have saved" has no single figure: the screen sets the
+        # sides next to each other. The model subtracted them ("151 mil", which
+        # appears nowhere) on production's model, 2026-11-12.
         "note": ("A simulation over recorded sales with stated assumptions, not a promise. "
-                 "fill_rate is a fraction. Money totals cover only products with a price."),
+                 "fill_rate is a fraction. Money totals cover only products with a price. "
+                 "There is no 'saved' figure: compare the sides with each figure as written "
+                 "(e.g. capital tied up with StockAI's policy vs with the simple rule); never "
+                 "subtract them."),
     }
 
 
@@ -754,7 +782,9 @@ def get_usage_limits(data: AccountData, args: dict) -> dict:
         "trial": e.get("trial"),
         "ceilings": [{"limit": k, "max": v, "used": usage.get(k)} for k, v in limits.items()],
         "paid_features": e.get("features"),
-        "note": "max null means no ceiling on this plan.",
+        # An unlimited ceiling answered alone ("sin límite") left out what the
+        # user has today (production 2026-11-12).
+        "note": "max null means no ceiling on this plan: say so, and how many are used.",
     }
 
 
