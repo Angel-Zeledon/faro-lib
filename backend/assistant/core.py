@@ -144,9 +144,14 @@ TOOL_ROUTES: dict[str, str] = {
     "get_impact": "what was ordered through StockAI, adoption of its suggestions, its impact",
     "get_what_if": "how much was or would have been saved, what would have happened with "
                    "StockAI's policy: lost sales, stockouts, capital tied up",
-    "get_backtest": "the forecast against what really sold, worst and best forecast products "
+    # A run's accuracy is measured at training; how the forecast is doing against
+    # the sales that came after is get_backtest's (production 2026-11-13 said
+    # "95% against real sales" off list_forecast_runs with no overlap at all).
+    "get_backtest": "how sales are going against the forecast, the forecast against what "
+                    "really sold, worst and best forecast products "
                     "(ONE product's accuracy is get_forecast's: it holds its WAPE)",
-    "list_forecast_runs": "past trainings, which one is used, overall accuracy, when it was trained",
+    "list_forecast_runs": "past trainings, which one is used, overall accuracy measured at "
+                          "training (not against real sales), when it was trained",
     "get_data_status": "how fresh the data is, sales files, database connections, last sync",
     "get_usage_limits": "the plan, its limits, how many more products, users or warehouses fit",
     "list_demand_plans": "demand plan versions and their sign-off",

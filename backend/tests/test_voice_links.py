@@ -635,6 +635,67 @@ class TestEmptyResultsSayWhatIsKnown:
         out = tools.get_backtest(self._runs("ok", graded), {})
         assert [r["sku"] for r in out["worst_products"]] == ["B", "A"]
         assert "nothing_graded" not in out and "accuracy_at_training" not in out
+        assert out["compared_with_real_sales"] is True
+        assert out["overall"]["wape"] == 0.2
+
+    # 2026-11-13, production's model: "how are sales against the forecast" was
+    # answered "95% against real sales" off the run's training accuracy, on a
+    # tenant with no real sales in the forecast period.
+
+    def test_nothing_graded_says_the_training_figure_is_not_the_comparison(self):
+        out = tools.get_backtest(self._runs("no_overlap"), {})
+        assert out["compared_with_real_sales"] is False
+        assert "NOT been compared with real sales" in out["nothing_graded"]
+        assert "measured when the forecast was trained" in out["nothing_graded"]
+        assert "never as a result against real sales" in out["nothing_graded"]
+
+    @staticmethod
+    def _library(tracking: dict):
+        from types import SimpleNamespace
+        run = {"session_id": "s-1", "name": "Semanal", "accuracy": 0.9496, "status": "COMPLETED"}
+        return SimpleNamespace(missing={}, planning={"active_session_id": "s-1"},
+                               session_library=lambda **_: [run], accuracy_tracking=tracking)
+
+    def test_a_runs_accuracy_is_named_for_when_it_was_measured(self):
+        out = tools.list_forecast_runs(self._library({}), {})
+        row = out["runs"][0]
+        assert row["accuracy_at_training"] == 0.9496 and "accuracy" not in row
+        assert "NOT how the forecast did against the real sales" in out["note"]
+        # No stored reading against later sales: said, and where the comparison is.
+        assert "accuracy_at_training is not that comparison" in out["active_run_vs_real_sales"]
+        assert "get_backtest" in out["active_run_vs_real_sales"]
+        assert "active_run_tracking" not in out
+
+    def test_a_reading_against_later_sales_carries_its_own_accuracy(self):
+        out = tools.list_forecast_runs(self._library(
+            {"status": "stable", "baseline_wape": 0.05, "realised_wape": 0.18, "n_points": 40}), {})
+        reading = out["active_run_tracking"]
+        assert reading["accuracy_vs_real_sales"] == 0.82
+        assert reading["realised_wape"] == 0.18 and reading["baseline_wape"] == 0.05
+        assert "graded against the real sales that came after it" in reading["meaning"]
+        assert "active_run_vs_real_sales" not in out
+        # A reading still too small to grade has no accuracy to give.
+        thin = tools.list_forecast_runs(self._library(
+            {"status": "too_little", "realised_wape": None}), {})
+        assert "accuracy_vs_real_sales" not in thin["active_run_tracking"]
+
+    def test_no_active_run_says_nothing_about_real_sales(self):
+        data = self._library({})
+        data.planning = {}
+        out = tools.list_forecast_runs(data, {})
+        assert "active_run_vs_real_sales" not in out and "active_run_tracking" not in out
+
+    def test_the_impact_figures_say_first_that_none_is_a_saving(self):
+        from types import SimpleNamespace
+        data = SimpleNamespace(missing={}, roi={"ordered_value": 4859.12, "total_pos_generated": 5},
+                               roi_monthly=[{"month": "2026-11", "total_value": 2100.0}])
+        out = tools.get_impact(data, {})
+        assert next(iter(out)) == "not_savings"
+        assert "No figure here is money saved" in out["not_savings"]
+        assert "money spent, not saved" in out["not_savings"]
+        assert "get_what_if" in out["not_savings"]
+        assert out["all_time"]["ordered_value"] == 4859.12
+        assert "never a saving" in tools.BY_NAME["get_impact"].description
 
     @staticmethod
     def _stock(*signals: str):

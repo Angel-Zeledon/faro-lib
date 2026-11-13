@@ -128,6 +128,11 @@ def test_the_routes_send_the_common_questions_to_the_right_tool():
     assert "saved" in TOOL_ROUTES["get_what_if"]
     assert "sav" not in TOOL_ROUTES["get_impact"]
     assert "money tied up in overstock" in TOOL_ROUTES["list_products"]
+    # A run's accuracy is measured at training; "how are sales going against the
+    # forecast" is the back-test's (production 2026-11-13 said "95% against real
+    # sales" off list_forecast_runs with no real sales in the forecast period).
+    assert "how sales are going against the forecast" in TOOL_ROUTES["get_backtest"]
+    assert "measured at training (not against real sales)" in TOOL_ROUTES["list_forecast_runs"]
 
 
 def test_a_sales_total_is_admitted_missing_and_what_is_known_is_given():
@@ -157,3 +162,15 @@ def test_a_sales_total_is_admitted_missing_and_what_is_known_is_given():
 def test_tool_descriptions_say_which_questions_they_answer(tool, phrase):
     from backend.assistant.tools import BY_NAME
     assert phrase in BY_NAME[tool].description
+
+
+def test_the_summarys_accuracy_says_it_was_measured_at_training():
+    # Production 2026-11-13: an unlabelled "Forecast accuracy: 95%" was read as
+    # how the forecast did against real sales, with none in the forecast period.
+    from backend.assistant.context import _freshness
+    data = SimpleNamespace(planning={"active_session_id": "s-1", "period": "week",
+                                     "horizon": 8},
+                           coverage_unit="week", freshness={},
+                           briefing={"kpis": {"avg_accuracy": 0.9496}})
+    text = " ".join(_freshness(data).lines)
+    assert "Forecast accuracy measured at training: 95% (not a comparison with real sales" in text

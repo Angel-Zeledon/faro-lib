@@ -530,12 +530,24 @@ def _pick(d: dict | None, keys: tuple[str, ...]) -> dict:
 
 
 _RUN_KEYS = ("session_id", "name", "status", "dataset_name", "horizon", "granularity",
-             "sku_count", "accuracy", "models", "is_backtest", "backtest_holdout_periods",
+             "sku_count", "models", "is_backtest", "backtest_holdout_periods",
              "failure_reason")
+
+# What a run's `accuracy` is, said wherever a tool hands it out. Production's
+# model (2026-11-13) read a bare "accuracy": 0.95 as "the forecast is 95%
+# accurate against real sales" on a tenant with no real sales in the forecast
+# period at all: the field's NAME has to carry when it was measured.
+TRAINING_ACCURACY_MEANING = (
+    "accuracy_at_training is 1 - mean WAPE of each product's champion model, a fraction, "
+    "measured WHEN THE RUN WAS TRAINED on a held-out slice of its own past sales. It is NOT "
+    "how the forecast did against the real sales that came after it: never call it a "
+    "comparison with real sales, and when you say it, say it was measured at training.")
 
 
 def _run_row(s: dict, active_id: str | None) -> dict:
     row = _pick(s, _RUN_KEYS)
+    if s.get("accuracy") is not None:
+        row["accuracy_at_training"] = _round(s["accuracy"])
     row["created"] = str(s.get("created_at") or "")[:10]
     if s.get("session_id") == active_id:
         row["active"] = True
@@ -560,13 +572,31 @@ def list_forecast_runs(data: AccountData, args: dict) -> dict:
         "active_session_id": active_id,
         "runs": [_run_row(s, active_id) for s in runs[:limit]],
         "total": len(runs),
-        "note": "accuracy is 1 - mean WAPE of each product's champion model (a fraction).",
+        "note": TRAINING_ACCURACY_MEANING,
     }
-    tracking = data.accuracy_tracking
+    tracking = data.accuracy_tracking if active_id else {}
     if tracking:
-        out["active_run_tracking"] = _pick(tracking, (
+        reading = _pick(tracking, (
             "status", "baseline_wape", "realised_wape", "degradation_pct", "bias",
             "n_points", "n_skus", "compared_from", "compared_to"))
+        try:
+            realised = float(tracking["realised_wape"])
+        except (KeyError, TypeError, ValueError):
+            realised = math.nan
+        if math.isfinite(realised):
+            # Said as a fraction, like accuracy_at_training, so the two read alike
+            # and the model never has to subtract one from 1 itself.
+            reading["accuracy_vs_real_sales"] = _round(max(0.0, 1 - realised))
+        reading["meaning"] = (
+            "The active run's forecast graded against the real sales that came after it "
+            "(compared_from..compared_to): realised_wape and accuracy_vs_real_sales are that "
+            "comparison; baseline_wape is its error at training.")
+        out["active_run_tracking"] = reading
+    elif active_id:
+        out["active_run_vs_real_sales"] = (
+            "Not in this result: no reading of the active run against sales that came after "
+            "it is stored. accuracy_at_training is not that comparison. For how the forecast "
+            "is doing against real sales, call get_backtest.")
     if not runs:
         out["note"] = "No forecast run matches." if name else "No forecast has been trained yet."
     return out
@@ -651,17 +681,24 @@ def get_backtest(data: AccountData, args: dict) -> dict:
         rated = sorted((s for s in skus if s.get("wape") is not None), key=lambda s: float(s["wape"]))
         out["worst_products"] = [_pick(s, keys) for s in rated[::-1][:5]]
         out["best_products"] = [_pick(s, keys) for s in rated[:3]]
+    out["compared_with_real_sales"] = bool(agg or skus)
     if not agg and not skus:
         # Measured on production's model (2026-11-12): with nothing graded, "which
         # product is forecast worst" was answered "no tengo datos" and no figure
         # at all, though the run's accuracy at training was one call away.
+        # 2026-11-13: and "how are sales against the forecast" was then answered
+        # with that training figure as if it were the comparison.
         if run.get("accuracy") is not None:
             out["accuracy_at_training"] = _round(run["accuracy"])
         out["nothing_graded"] = (
-            "No product of this run is graded against real sales yet, so none can be named "
-            "the worst or best forecast from reality. Say so in one sentence, then give the "
-            "closest figure: accuracy_at_training (1 - mean WAPE of the products' champion "
-            "models when it was trained, a fraction) or one product's WAPE from get_forecast.")
+            "There are no real sales in this run's forecast period to compare with yet: the "
+            "forecast has NOT been compared with real sales, so nobody can say how it is doing "
+            "against them, and none can be named the worst or best forecast product. Say that "
+            "first, in one "
+            "sentence. Then, as the closest figure, you may give accuracy_at_training, saying it "
+            "was measured when the forecast was trained (on a held-out slice of its own past "
+            "sales), never as a result against real sales; or one product's WAPE from "
+            "get_forecast.")
     others = [s.get("name") for s in data.session_library(archived="all", completed_only=True, limit=50)
               if s.get("is_backtest") and s.get("session_id") != sid][:5]
     if others:
@@ -677,7 +714,20 @@ def get_impact(data: AccountData, args: dict) -> dict:
     if failed:
         return failed
     monthly = data.roi_monthly
-    out = {"all_time": _pick(summary, (
+    out = {
+        # First, before any figure: production's model (2026-11-12/13) answered
+        # "how much have we saved with StockAI" with ordered_value, the orders'
+        # COST, whichever routing line it was given. roi_service computes no
+        # "saved" headline on purpose (its module notes say why).
+        "not_savings": (
+            "No figure here is money saved. ordered_value and total_value are what the purchase "
+            "orders placed through StockAI cost: money spent, not saved. capital_freed is a "
+            "measured drop in overstock value during a month, which StockAI does not claim as "
+            "its doing. StockAI computes no 'money saved' figure. Asked what was saved, say "
+            "there is no such figure, do not offer these as one, and call get_what_if: it "
+            "replays recent sales with StockAI's policy vs a simple rule (lost sales, capital "
+            "tied up), the closest answer."),
+        "all_time": _pick(summary, (
         "total_pos_generated", "urgent_lines_ordered", "total_units_ordered", "ordered_value",
         "ordered_value_complete", "ordered_lines_without_cost", "total_suggested",
         "total_approved", "total_rejected", "adoption_rate", "first_po_at", "last_po_at",
@@ -900,8 +950,9 @@ TOOLS: tuple[Tool, ...] = (
          get_recent_activity),
     Tool("list_forecast_runs",
          "The forecast runs (training sessions), newest first: which one planning uses, its "
-         "dataset, horizon, granularity, products, models and accuracy, and how the active one "
-         "is tracking against later sales.",
+         "dataset, horizon, granularity, products, models and accuracy at training (measured "
+         "when trained, not against real sales), and how the active one is tracking against "
+         "later sales when a reading exists.",
          {"type": "object", "properties": {
              "name": {"type": "string", "description": "Part of a run or dataset name."},
              "limit": {"type": "integer", "minimum": 1, "maximum": 20}},
@@ -922,7 +973,8 @@ TOOLS: tuple[Tool, ...] = (
     Tool("get_impact",
          "The Impact screen's figures: purchase orders generated, units and value ordered, "
          "urgent lines ordered, recommendation adoption, all time and per month. Use it for "
-         "'what has StockAI done for us'; money saved or lost sales avoided are in get_what_if.",
+         "'what has StockAI done for us'. Its money figures are what the orders COST, never a "
+         "saving: for 'how much have we saved' call get_what_if instead.",
          {"type": "object", "properties": {}, "additionalProperties": False},
          get_impact),
     Tool("get_what_if",

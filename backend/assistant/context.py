@@ -186,7 +186,11 @@ def _freshness(data: AccountData) -> Section:
                      + "); colours may be out of date — say so when it matters.")
     acc = (data.briefing.get("kpis") or {}).get("avg_accuracy")
     if acc is not None:
-        lines.append(f"- Forecast accuracy: {acc * 100:.0f}%")
+        # Training-time accuracy (compute_session_accuracy over the run's own
+        # validation slice). Unlabelled, production's model quoted it as "95%
+        # against real sales" with no real sales in the forecast period.
+        lines.append(f"- Forecast accuracy measured at training: {acc * 100:.0f}% (not a "
+                     "comparison with real sales; that is get_backtest's)")
     return Section("freshness", "Forecast and data freshness", lines, 90)
 
 
