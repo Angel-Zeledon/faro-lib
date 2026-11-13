@@ -259,3 +259,17 @@ class TestInventoryRecommendationContract:
         body = re.search(r"export interface InventoryRecommendation \{(.*?)\n\}",
                          ts.read_text(encoding="utf-8"), re.S).group(1)
         assert "'UNKNOWN'" in body
+
+
+def test_the_morning_narrative_labels_its_accuracy_as_measured_at_training(monkeypatch):
+    """A bare "average_forecast_accuracy" was retold as "95% against real
+    sales" when no sale had been compared yet (eval, 2026-11-13)."""
+    from backend.ai import narrative_service
+    seen = {}
+    monkeypatch.setattr(narrative_service, "_get_client", lambda *a, **k: object())
+    monkeypatch.setattr(narrative_service, "_call_llm",
+                        lambda client, prompt, **k: seen.setdefault("prompt", prompt) and "ok")
+    narrative_service.generate_morning_narrative({"kpis": {"avg_accuracy": 0.9496}})
+    prompt = seen["prompt"]
+    assert '"forecast_accuracy_measured_at_training_not_against_real_sales": "95.0%"' in prompt
+    assert "average_forecast_accuracy" not in prompt

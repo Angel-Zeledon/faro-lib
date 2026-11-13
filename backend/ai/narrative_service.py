@@ -200,7 +200,11 @@ def generate_morning_narrative(briefing: dict, profile: str = 'distributor',
         "products_to_order_this_week": kpis.get('order_soon', 0),
         "products_ok": kpis.get('ok', 0),
         "products_overstock": kpis.get('overstock', 0),
-        "average_forecast_accuracy": f"{(kpis.get('avg_accuracy') or 0) * 100:.1f}%" if kpis.get('avg_accuracy') else "not available",
+        # Measured when the run trained, NOT against the sales that came after
+        # it — named so, because a bare "forecast accuracy" was retold by the
+        # assistant as "95% against real sales" with no sales to compare yet.
+        "forecast_accuracy_measured_at_training_not_against_real_sales":
+            f"{(kpis.get('avg_accuracy') or 0) * 100:.1f}%" if kpis.get('avg_accuracy') else "not available",
         # Pre-formatted, in the tenant's currency, for the same reason
         # `key_points` are: only the backend knows what money looks like here.
         # Sent as bare numbers, these two reached the model with no currency

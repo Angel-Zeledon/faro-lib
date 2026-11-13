@@ -26,8 +26,21 @@ from __future__ import annotations
 import math
 import re
 
+# Month names in the three languages an answer is spoken in. Voice style writes
+# dates out ("16 de noviembre", "16 de novembro", "November 16"): the day is a
+# date, not a quantity, and flagging it put "No pude verificar: 16" on a
+# correct answer.
+_MONTHS = (
+    "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|"
+    "octubre|noviembre|diciembre|"
+    "janeiro|fevereiro|março|marco|maio|junho|julho|setembro|outubro|novembro|dezembro|"
+    "january|february|march|april|may|june|july|august|september|october|november|december"
+)
+
 # Skipped before numbers are read: dates, times, codes.
 _SKIP_PATTERNS = (
+    re.compile(rf"\b\d{{1,2}}\s+(?:de\s+)?(?:{_MONTHS})\b", re.I),            # 16 de noviembre, 16 November
+    re.compile(rf"\b(?:{_MONTHS})\s+\d{{1,2}}(?:st|nd|rd|th)?\b", re.I),      # November 16th
     re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[+-]\d{2}:?\d{2}|Z)?)?"),
     re.compile(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"),
     re.compile(r"\b\d{1,2}:\d{2}\b"),

@@ -433,6 +433,23 @@ class TestGrounding:
         reply = "1. La orden OC-000123 del 2026-08-11 para SKU-881 (Aceite 1L) y 3 productos más."
         assert unverified_numbers(reply, "") == []
 
+    @pytest.mark.parametrize("reply", [
+        "La orden llega el 16 de noviembre.",
+        "Chega em 16 de novembro.",
+        "It arrives on November 16th.",
+        "It arrives on 16 November.",
+        "Vence el 23 de Setiembre de 2026.",
+    ])
+    def test_a_date_written_out_is_not_a_claim(self, reply):
+        """Voice style writes dates in words; a correct answer got
+        "No pude verificar: 16" appended (eval, 2026-11-13)."""
+        from backend.assistant.grounding import unverified_numbers
+        assert unverified_numbers(reply, "eta 2026-11-16") == []
+
+    def test_a_quantity_next_to_a_date_is_still_checked(self):
+        from backend.assistant.grounding import unverified_numbers
+        assert unverified_numbers("Pide 780 unidades antes del 16 de noviembre.", "qty 78") == ["780"]
+
 
 # ── Channels ─────────────────────────────────────────────────────────────────
 

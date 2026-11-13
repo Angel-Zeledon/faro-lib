@@ -769,8 +769,33 @@ def get_what_if(data: AccountData, args: dict) -> dict:
         # "How much would I have saved" has no single figure: the screen sets the
         # sides next to each other. The model subtracted them ("151 mil", which
         # appears nowhere) on production's model, 2026-11-12.
+        # The fields arrive as bare numbers. On production's model avg_inventory
+        # (units) was read out as colones, and "how many sales did I lose" was
+        # answered with the SIMULATED StockAI side's lost sales as if they were
+        # the user's own (eval, 2026-11-13). Each figure's unit and each side's
+        # nature are therefore stated with the data.
+        "field_units": {
+            "total_demand": "units demanded in the window",
+            "units_short": "units of demand that could not be served",
+            "fill_rate": "fraction of demand served (0.996 = 99.6%)",
+            "lost_sales_value": "money, in the account's currency: sale price of the units short",
+            "stockout_buckets": "number of periods with a stockout",
+            "avg_inventory": "UNITS on hand on an average period, summed over products. Never money",
+            "capital_tied_up": "money, in the account's currency: average stock value at unit cost",
+            "orders_placed": "number of purchase orders",
+            "units_ordered": "units",
+        },
+        "sides": (
+            f"stockai_policy and simple_rule are SIMULATED: the last {months} months of real sales "
+            "replayed with each policy. They are not what happened. What the records show really "
+            "happened is observed.observed, only for observed.skus products (null when no record "
+            "covers the window). Asked what the user actually lost, had or spent, answer from "
+            "observed.observed; if it has no such figure, say the records do not show it, and give "
+            "a simulated figure only labelled as what StockAI's policy would have had. Always say "
+            f"the window ({months} months)."
+        ),
         "note": ("A simulation over recorded sales with stated assumptions, not a promise. "
-                 "fill_rate is a fraction. Money totals cover only products with a price. "
+                 "Money totals cover only products with a price. "
                  "There is no 'saved' figure: compare the sides with each figure as written "
                  "(e.g. capital tied up with StockAI's policy vs with the simple rule); never "
                  "subtract them."),

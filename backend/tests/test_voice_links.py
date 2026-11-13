@@ -697,6 +697,25 @@ class TestEmptyResultsSayWhatIsKnown:
         assert out["all_time"]["ordered_value"] == 4859.12
         assert "never a saving" in tools.BY_NAME["get_impact"].description
 
+    def test_the_what_if_states_each_figures_unit_and_which_side_is_simulated(self):
+        """avg_inventory (units) was read out as colones, and "how many sales
+        did I lose" was answered with the simulated StockAI side as if it were
+        the user's own (eval, 2026-11-13)."""
+        from types import SimpleNamespace
+        side = {"avg_inventory": 5732.4, "capital_tied_up": 20763.0, "lost_sales_value": 9038.0}
+        w = {"status": "ok", "stockai": side, "simple_rule": side,
+             "actual": {"observed": {"avg_inventory": 6100.0}, "stockai": side},
+             "actual_skus": 3}
+        data = SimpleNamespace(missing={}, what_if=lambda months: w)
+        out = tools.get_what_if(data, {"months": 6})
+        assert "UNITS" in out["field_units"]["avg_inventory"]
+        assert "Never money" in out["field_units"]["avg_inventory"]
+        assert out["field_units"]["capital_tied_up"].startswith("money")
+        assert out["field_units"]["lost_sales_value"].startswith("money")
+        assert "SIMULATED" in out["sides"] and "observed.observed" in out["sides"]
+        assert "6 months" in out["sides"]
+        assert out["observed"]["observed"] == {"avg_inventory": 6100.0}
+
     @staticmethod
     def _stock(*signals: str):
         from types import SimpleNamespace
