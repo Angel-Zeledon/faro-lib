@@ -114,6 +114,12 @@ def evidence_values(*texts: str) -> list[float]:
         # false alarm while admitting one costs nothing here.
         for m in _NUMBER.finditer(_strip_skipped(text)):
             base |= _interpretations(m.group(1))
+        # A size glued to its unit in a product name ("Aceite 900ml") is
+        # skipped above, but a spoken answer says it apart ("900 mililitros"):
+        # without this its 900 was read aloud as a figure that could not be
+        # verified, about the product's own name.
+        for m in re.finditer(r"(?<![\w.,])(\d+(?:[.,]\d+)?)[^\W\d_]", text):
+            base |= _interpretations(m.group(1))
         # JSON numbers with exponents or negatives, as tools emit them.
         for m in re.finditer(r"-?\d+\.\d+(?:[eE][-+]?\d+)?", text):
             try:
@@ -143,9 +149,16 @@ def _matches(values: set[float], decimals: int, evidence: list[float]) -> bool:
     return False
 
 
+# "9 mil 693": how a spoken answer says 9693 (es/pt). Read as two numbers, the
+# 693 was a figure nobody wrote; joined, it is the 9693 the tool returned.
+_SPOKEN_THOUSANDS = re.compile(r"(?<![\w.,])(\d{1,3})\s+mil\s+(\d{1,3})(?![\w.,])", re.I)
+
+
 def unverified_numbers(reply: str, *evidence_texts: str) -> list[str]:
     """The figures in `reply` that appear nowhere in the evidence."""
     evidence = evidence_values(*evidence_texts)
+    reply = _SPOKEN_THOUSANDS.sub(
+        lambda m: str(int(m.group(1)) * 1000 + int(m.group(2))), reply or "")
     bad: list[str] = []
     for written, values, decimals, suffix in extract_numbers(reply):
         # Small counts and years are not claims worth a false alarm. A

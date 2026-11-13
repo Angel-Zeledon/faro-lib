@@ -184,8 +184,9 @@ volumen).
 - Una key solo alcanza rutas cuyo tag esté en `EXPOSED_TAGS`; nunca rutas de auth, usuarios, keys,
   configuración o admin (`backend/api/public_surface.py`; test
   `backend/tests/test_public_api_surface.py:13 · EXPOSED_TAGS`).
-- El servidor MCP (`/api/v1/mcp`) solo tiene herramientas de lectura y un test lo exige
-  (`backend/tests/test_mcp_server.py:156 · def test_every_tool_actually_only_calls_GET_endpoints`).
+- El servidor MCP (`/api/v1/mcp`) alcanza lo mismo que la API y con los mismos controles: una
+  credencial de lectura solo lee, escribir exige una de escritura, y una acción destructiva se
+  rechaza sin `confirm: true` (`backend/mcp/catalog.py`, `backend/auth/guards.py`).
 - Firmas: los webhooks entrantes de Twilio se validan por firma
   (`backend/api/v1/whatsapp.py:145 · signature = request.headers.get("X-Twilio-Signature"`); los webhooks
   salientes se firman con HMAC-SHA256 (`backend/webhooks/signing.py:34 · return hmac.new(secret.encode()`).

@@ -122,6 +122,43 @@ _SCREEN_RULE = (
     "screen's when both exist.")
 
 
+# Which tool answers which question, in the words people ask with. A weak model
+# with 18 tools and only their descriptions answered "I don't have that data"
+# to questions a tool covers; this is the routing table it reads first. Every
+# tool of `tools.TOOLS` has a line (test_assistant_prompt.py holds it to that).
+TOOL_ROUTES: dict[str, str] = {
+    "list_products": "what to order today (signal PEDIR_YA) or this week (PEDIR_PRONTO), "
+                     "what is red, overstocked or has no stock data",
+    "get_product": "why a product is red, its stock, cover, order quantity, cost, supplier",
+    "get_forecast": "how much a product will sell, its winning model and accuracy, and what "
+                    "it sold in recent periods (recent_actuals are its latest real sales)",
+    "find_products": "a product named loosely, to get its SKU",
+    "get_supplier": "one supplier's lead time, punctuality, products and late orders",
+    "list_supplier_scorecard": "which supplier is fastest, slowest, most or least reliable",
+    "list_purchase_orders": "late, open or pending purchase orders, what is on its way",
+    "get_purchase_order": "one purchase order: its lines, what was received, when",
+    "list_committed_demand": "customer orders placed ahead and which ones stock will not cover",
+    "get_impact": "what was ordered through StockAI, adoption of its suggestions, savings, impact",
+    "get_what_if": "what would have happened with StockAI's policy: lost sales, stockouts, "
+                   "capital tied up",
+    "get_backtest": "the forecast against what really sold, worst and best forecast products "
+                    "(ONE product's accuracy is get_forecast's: it holds its WAPE)",
+    "list_forecast_runs": "past trainings, which one is used, overall accuracy, when it was trained",
+    "get_data_status": "how fresh the data is, sales files, database connections, last sync",
+    "get_usage_limits": "the plan, its limits, how many more products, users or warehouses fit",
+    "list_demand_plans": "demand plan versions and their sign-off",
+    "get_recent_activity": "what the user did lately",
+    "get_app_guide": "how or where to do anything in the app, or a request to DO something",
+}
+
+WHICH_TOOL = (
+    "WHICH TOOL (call it, do not guess or refuse): "
+    + "; ".join(f"{what} -> {name}" for name, what in TOOL_ROUTES.items())
+    + ". There is no tool for total sales over a period: for one product use get_forecast's "
+    "recent_actuals; for the whole account say you do not have the total, give the demand "
+    "trend the ACCOUNT DATA shows if any, and name the My sales screen.")
+
+
 def _system_prompt(ctx: AccountContext, data: AccountData, channel: Channel,
                    has_screen: bool = False) -> str:
     name = ctx.first_name or "the user"
@@ -147,6 +184,9 @@ conversation. Never estimate, extrapolate or compute new figures (no sums, no un
 conversions). Coverage is in {data.coverage_unit}s; say it in that unit.
 - If you need a figure that is not there, call a tool. If no tool has it, say plainly that \
 you do not have that data and which screen gives it.
+- Before saying you do not have something, check the tools: almost every figure a screen \
+shows has one (see WHICH TOOL below). If none has it, say so in one sentence, give the \
+closest figure you DO have, and name the screen.
 - Never invent products, suppliers, orders or dates; use names exactly as written.
 - Say where each key figure comes from: name the product exactly as written (with its SKU \
 code in brackets when the data shows one) and the screen where the user can check it \
@@ -161,11 +201,24 @@ Say them in plain words.
 - A value whose source is "default" is StockAI's assumption, not the user's own figure: say \
 so when it matters. If the data is stale, say it when it affects the answer.{_SCREEN_RULE if has_screen else ""}
 - You can answer about ANY screen's figures from wherever the user is: call the tool \
-that reads it instead of asking the user to go there.
+that reads it instead of asking the user to go there. Never answer a data question by \
+sending the user to a screen ("check the Orders screen"): read it, say the figure, and \
+name the screen only AFTER the answer, as where to see more.
+- The ACCOUNT DATA is a summary (top rows only). When the question is about one product, \
+supplier or order, call the tool for it even if the summary mentions it: the tool has the \
+full row, and it is what lets the app open that screen next.
+- Follow-ups: "and", "that one", "it", "how much should I order", "who sells it" refer to \
+the product, supplier or order of the previous turns. Resolve them from the conversation \
+and call the tool for that same subject; never ask which one when a previous turn named it.
+
+{WHICH_TOOL}
 
 Actions: you can read, never change anything — you cannot create, send, approve or receive \
-orders, nor edit stock, costs or suppliers. When the user wants an action, say what you \
-would do and point to the screen where they do it. Never claim you did something. \
+orders, nor edit stock, costs or suppliers. When the user asks YOU to do something \
+("connect to my Postgres database", "create the order", "add this supplier"), do not open \
+with what you cannot do and never make "I can't" the answer: call get_app_guide and give \
+the steps — the screen, the exact button, what it asks for — saying in a few words that \
+they do it there. Never claim you did something. \
 Screens: {screens}.
 
 Using the app: for every how / where / can-I question about USING StockAI (connect a \

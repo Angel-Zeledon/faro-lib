@@ -174,6 +174,11 @@ from backend.api import deprecation as _deprecation  # noqa: E402
 if _deprecation.DEPRECATIONS:
     from backend.middleware.deprecation import DeprecationMiddleware  # noqa: E402
     app.add_middleware(DeprecationMiddleware)
+# Open CORS (no credentials) on the OAuth discovery, registration and token
+# paths, for browser-based MCP clients. Outermost, so it answers their preflight
+# before the app's CORSMiddleware refuses an origin it does not list.
+from backend.middleware.oauth_cors import OAuthCorsMiddleware  # noqa: E402
+app.add_middleware(OAuthCorsMiddleware)
 
 # ── Error envelope ─────────────────────────────────────────────────────────
 # A user-facing AppError becomes a JSON error response that keeps the existing
@@ -454,6 +459,11 @@ from backend.api.v1 import currency as currency_router  # noqa: E402
 app.include_router(currency_router.router, prefix=_PREFIX)
 from backend.api.v1 import mcp as mcp_router  # noqa: E402
 app.include_router(mcp_router.router, prefix=_PREFIX)
+# OAuth 2.1 for MCP connectors (claude.ai, ChatGPT): the endpoints under
+# /api/v1/oauth, and the discovery documents at the root's /.well-known/.
+from backend.api.v1 import oauth as oauth_router  # noqa: E402
+app.include_router(oauth_router.router, prefix=_PREFIX)
+app.include_router(oauth_router.well_known_router)
 from backend.api.v1 import timezone as timezone_router  # noqa: E402
 app.include_router(timezone_router.router, prefix=_PREFIX)
 app.include_router(tenant_data.router,     prefix=_PREFIX)

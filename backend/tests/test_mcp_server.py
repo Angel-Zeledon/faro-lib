@@ -7,9 +7,10 @@ quietly if nobody asserts it:
 1. **It is a correct MCP server.** A handshake that returns the wrong shape does
    not error — the connector simply never appears in the client, with no message
    anywhere.
-2. **It reads and only reads.** The catalogue is the ceiling; an added write
-   tool would hand an irreversible action to a model, which is the one thing
-   `docs/assistant-actions.md` forbids outright.
+2. **Its tools say what they do.** Since 2026-11-11 (owner's decision) the
+   catalogue reaches the whole public API, writes included; the annotations a
+   client uses to decide when to ask a human must be true. The locks around the
+   writes (scope, confirmation) are walled in `test_mcp_full_surface.py`.
 3. **It does not lie about what it left out.** The REST semáforo returns every
    SKU; this one cannot, so the counts it reports must describe the whole set
    and the truncation must be stated.
@@ -29,11 +30,26 @@ MCP = "/api/v1/mcp"
 # The catalogue, frozen. Adding a tool has to be a deliberate edit of this line,
 # not something that happens on the way past.
 EXPECTED_TOOLS = {
-    "get_planning_context",
-    "get_inventory_status",
-    "get_morning_briefing",
-    "list_data_sources",
-    "get_training_status",
+    # planning
+    "get_planning_context", "get_morning_briefing", "get_purchase_plan",
+    # inventory
+    "get_inventory_status", "search_products", "get_sku_detail",
+    # forecasts
+    "get_sku_forecast", "get_forecast_accuracy",
+    # purchase orders
+    "list_purchase_orders", "get_purchase_order", "list_overdue_purchase_orders",
+    "create_purchase_order", "record_recommended_purchase_order", "send_purchase_order",
+    "receive_purchase_order",
+    # suppliers
+    "list_suppliers", "get_supplier_scorecard", "create_supplier",
+    # alerts, reports
+    "list_alerts", "get_dashboard_summary",
+    # data
+    "list_data_sources", "upload_sales_csv",
+    # training
+    "list_sessions", "get_training_status", "start_training",
+    # discovery: the whole public API
+    "search_operations", "describe_operation", "call_operation", "call_write_operation",
 }
 
 
@@ -147,78 +163,24 @@ class TestTheCatalogue:
         names = {t["name"] for t in r.json()["result"]["tools"]}
         assert names == EXPECTED_TOOLS
 
-    def test_every_tool_says_it_is_a_read(self):
+    def test_every_annotation_says_what_the_tool_does(self):
+        """A client decides whether to ask a human from these hints, so a write
+        tool that claimed `readOnlyHint: true` would skip the one confirmation
+        the owner's rule relies on. Each hint is derived from the tool's
+        declared flags, and `test_mcp_full_surface.py` checks those flags
+        against the operations each tool can actually reach."""
         for tool in catalog.TOOLS:
             annotations = tool.descriptor()["annotations"]
-            assert annotations["readOnlyHint"] is True, tool.name
-            assert annotations["destructiveHint"] is False, tool.name
-
-    def test_every_tool_actually_only_calls_GET_endpoints(self):
-        """The wall, and the reason it is structural rather than a grep.
-
-        The rule this server exists under: an MCP client cannot render a
-        confirmation card and cannot hold an undo token, so it is given nothing
-        that writes (`docs/assistant-actions.md`). An annotation saying
-        `readOnlyHint: true` is a *claim* — this checks the claim against what
-        the handler actually calls.
-
-        Every handler in the catalogue reaches the product through a router
-        function. Each of those is resolved to the FastAPI route it backs, and
-        the route's methods must be exactly {GET}. A tool wired to `log-po` or
-        to the file upload fails here whatever its annotations say, and it fails
-        at the one place that cannot be talked out of."""
-        import ast
-        import inspect
-        import importlib
-        import textwrap
-
-        from backend.main import app
-
-        # endpoint function -> the methods FastAPI serves it under.
-        methods_of = {}
-        for route in app.routes:
-            endpoint = getattr(route, "endpoint", None)
-            if endpoint is not None:
-                methods_of.setdefault(endpoint, set()).update(
-                    getattr(route, "methods", None) or set())
-
-        checked = 0
-        for tool in catalog.TOOLS:
-            tree = ast.parse(textwrap.dedent(inspect.getsource(tool.handler)))
-
-            # `from backend.api.v1 import inventory as inventory_router`
-            aliases = {}
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom) and node.module:
-                    for name in node.names:
-                        aliases[name.asname or name.name] = f"{node.module}.{name.name}"
-
-            for node in ast.walk(tree):
-                if not isinstance(node, ast.Call):
-                    continue
-                func = node.func
-                if not (isinstance(func, ast.Attribute)
-                        and isinstance(func.value, ast.Name)
-                        and func.value.id in aliases):
-                    continue
-                module = importlib.import_module(aliases[func.value.id])
-                target = getattr(module, func.attr)
-                methods = methods_of.get(target)
-                assert methods, (
-                    f"{tool.name} calls {func.value.id}.{func.attr}, which is not "
-                    f"a registered route — the check cannot vouch for it"
+            assert annotations["readOnlyHint"] is (not tool.writes), tool.name
+            assert annotations["destructiveHint"] is tool.destructive, tool.name
+            assert annotations["openWorldHint"] is False, tool.name
+            if tool.destructive:
+                assert "confirm" in tool.input_schema["properties"], (
+                    f"{tool.name} is destructive but offers no `confirm` argument, so it "
+                    f"could never run"
                 )
-                assert methods == {"GET"}, (
-                    f"{tool.name} calls {func.attr}, served as {sorted(methods)}. "
-                    f"Every MCP tool must read."
-                )
-                checked += 1
-
-        # A walk that matched nothing would pass for the wrong reason.
-        assert checked >= len(catalog.TOOLS), (
-            f"only {checked} router calls found across {len(catalog.TOOLS)} tools — "
-            f"the handlers stopped calling endpoint functions and this check went blind"
-        )
+            if not tool.writes:
+                assert annotations["idempotentHint"] is True, tool.name
 
     def test_each_descriptor_is_a_valid_json_schema_object(self, client, key_headers):
         r = client.post(MCP, json=rpc("tools/list"), headers=key_headers)
@@ -471,11 +433,12 @@ class TestAuthentication:
                         headers={"Authorization": "Bearer sk_live_not_a_real_key"})
         assert r.status_code == 401, r.text
 
-    def test_a_read_only_key_works_because_everything_here_reads(
+    def test_a_read_only_key_can_use_every_read_tool(
         self, client, viewer_key_headers, completed_session
     ):
-        """The permission pair for a surface with no writes: the read-only
-        credential the documentation recommends must not be refused."""
+        """The read half of the permission pair: the read-only credential the
+        documentation recommends must not be refused a read. (The write half is
+        in `test_mcp_full_surface.py`.)"""
         r = call(client, viewer_key_headers, "get_inventory_status",
                  {"session_id": completed_session["id"]})
         assert r.status_code == 200, r.text

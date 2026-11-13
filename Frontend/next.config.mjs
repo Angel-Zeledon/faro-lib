@@ -72,6 +72,27 @@ const nextConfig = {
   },
   async rewrites() {
     return [
+      // OAuth discovery for MCP connectors (claude.ai, ChatGPT): RFC 9728 and
+      // RFC 8414 put these documents at the ROOT of the app's origin, outside
+      // /api, so they need their own rules to reach FastAPI (which serves them
+      // at the same paths, backend/api/v1/oauth.py). Only these names: the
+      // landing's own /.well-known files (security.txt) stay static files.
+      {
+        source: '/.well-known/oauth-protected-resource',
+        destination: `${BACKEND_URL}/.well-known/oauth-protected-resource`,
+      },
+      {
+        source: '/.well-known/oauth-protected-resource/:path*',
+        destination: `${BACKEND_URL}/.well-known/oauth-protected-resource/:path*`,
+      },
+      {
+        source: '/.well-known/oauth-authorization-server',
+        destination: `${BACKEND_URL}/.well-known/oauth-authorization-server`,
+      },
+      {
+        source: '/.well-known/openid-configuration',
+        destination: `${BACKEND_URL}/.well-known/openid-configuration`,
+      },
       // The versioned public base an integration is told to use
       // (`https://<domain>/api/v1/...`, see /desarrolladores and /api). Without
       // this rule it fell into the one below and became `/api/v1/v1/...` — a

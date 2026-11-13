@@ -4,7 +4,7 @@
 //   backend/entitlements/plans.py       API/MCP/WhatsApp alerts paid-only; Full: 3 keys, 2000 calls/day/key; corporate unlimited
 //   backend/api/public_surface.py       which routes a key can and cannot reach
 //   backend/api/openapi_public.py       envelope (`data`) and error shape (`error_code`)
-//   backend/mcp/catalog.py              the five read-only MCP tools
+//   backend/mcp/                        the MCP tools (the API's actions; full list in src/data/mcp-tools.json)
 //   backend/api/v1/mcp.py               POST /mcp, GET /mcp answers 405
 //   backend/datasources/service.py      engines, 30 s statement timeout, snapshot
 //   backend/config.py                   sql_materialize_max_rows = 500_000
@@ -72,7 +72,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           'Lee el semáforo y arma la orden con la señal y la cantidad recomendada.',
           'Cuando la orden salga de verdad, regístrala en StockAI. Sin ese registro la orden no existe para StockAI y nunca se aprende el [tiempo de entrega real](/docs/conceptos/tiempo-de-entrega-aprendido) de tus proveedores.',
         ] },
-        { t: 'p', text: 'Si lo que quieres no es que un sistema corra solo sino preguntarle a un asistente de IA qué comprar, mira [MCP](/docs/api-paso-a-paso/mcp).' },
+        { t: 'p', text: 'Si lo que quieres no es que un sistema corra solo sino conversar con un asistente de IA (Claude, ChatGPT u otro) que consulte y haga cambios por ti, mira [MCP](/docs/api-paso-a-paso/mcp).' },
       ],
     },
 
@@ -229,7 +229,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           'Read the stock signal and build the order from the signal and the recommended quantity.',
           'When the order really goes out, log it in StockAI. Without that record the order does not exist for StockAI, and your suppliers\' [real lead time](/docs/conceptos/tiempo-de-entrega-aprendido) is never learned.',
         ] },
-        { t: 'p', text: 'If what you want is not a system running on its own but asking an AI assistant what to buy, see [MCP](/docs/api-paso-a-paso/mcp).' },
+        { t: 'p', text: 'If what you want is not a system running on its own but a conversation with an AI assistant (Claude, ChatGPT or another) that looks things up and makes changes for you, see [MCP](/docs/api-paso-a-paso/mcp).' },
       ],
     },
 

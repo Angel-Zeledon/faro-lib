@@ -290,20 +290,21 @@ def _example(node: dict, name: str = "", depth: int = 0):
     return None
 
 
-def build(app=None) -> dict:
-    """The snapshot as a dict. `app` defaults to the real one."""
-    if app is None:
-        from backend.main import app as _app
-        app = _app
+def iter_operations(app) -> list[tuple]:
+    """Every key-callable operation as `(route, entry)`, in route-table order.
+
+    `entry` is exactly the dict the snapshot publishes for that operation. The
+    MCP server (`backend/mcp/operations.py`) builds its operation catalogue from
+    this same function, so the reference page, the REST surface and the tools
+    an AI client can call are one list, never three.
+    """
     from backend.api.public_examples import BODY_EXAMPLES, BODY_FIELDS
     from backend.api.public_surface import API_PREFIX, exposure
-    from backend.auth.api_key_auth import RATE_MAX_PER_MINUTE, RATE_WINDOW_SECONDS
-    from backend.entitlements.plans import PLANS
 
     schema = app.openapi()
     components = schema.get("components", {}).get("schemas", {})
 
-    endpoints: list[dict] = []
+    out: list[tuple] = []
     for route in app.routes:
         exp = exposure(route)
         if not exp.exposed:
@@ -366,7 +367,7 @@ def build(app=None) -> dict:
                 {"status": int(code), "description": _first_paragraph(r.get("description"))}
                 for code, r in sorted(ok.items()) if str(code).isdigit() and not str(code).startswith("2")
             ]
-            endpoints.append({
+            out.append((route, {
                 "id": f"{method.lower()}-{path.strip('/').replace('/', '-').replace('{', '').replace('}', '')}",
                 "method": method.upper(),
                 "path": path,
@@ -379,8 +380,20 @@ def build(app=None) -> dict:
                 "success_status": int(success) if str(success).isdigit() else 200,
                 "response_content_types": content_types or ["application/json"],
                 "errors": errors,
-            })
+            }))
+    return out
 
+
+def build(app=None) -> dict:
+    """The snapshot as a dict. `app` defaults to the real one."""
+    if app is None:
+        from backend.main import app as _app
+        app = _app
+    from backend.api.public_surface import API_PREFIX
+    from backend.auth.api_key_auth import RATE_MAX_PER_MINUTE, RATE_WINDOW_SECONDS
+    from backend.entitlements.plans import PLANS
+
+    endpoints: list[dict] = [entry for _route, entry in iter_operations(app)]
     endpoints.sort(key=lambda e: (e["tag"], e["path"], e["method"]))
     tags: dict[str, list[dict]] = {}
     for e in endpoints:

@@ -38,12 +38,12 @@ _MUTATIONS = ("POST", "PUT", "PATCH", "DELETE")
 # would file each of them as `api_write`, which is wrong twice over: it labels a
 # read as a write, and at this endpoint's 120-per-minute ceiling it buries the
 # genuine writes this trail exists to show. There is no write to miss by
-# skipping it: `backend/mcp/catalog.py` is a closed catalogue of reads, pinned
-# by `test_mcp_server.py::test_every_tool_actually_only_calls_GET_endpoints`.
-#
-# If a write tool is ever added there, this exemption has to come off in the
-# same change — which is why it is a named constant and not a condition buried
-# in the dispatch below.
+# skipping it, even though MCP tools write since 2026-11-11: every operation a
+# tool runs is a separate in-process HTTP request into this app carrying the
+# caller's key (`backend/mcp/dispatch.py`), and THAT request passes through this
+# middleware like any REST call — a write is recorded once, as itself, and the
+# JSON-RPC envelope around it is not recorded a second time.
+# (`test_mcp_full_surface.py::TestAWriteKeyWrites::test_the_write_is_audited_as_the_key`.)
 _NOT_A_MUTATION_DESPITE_THE_VERB = ("/api/v1/mcp",)
 
 # Refusals by the auth layer itself. Nothing was attempted, so nothing is

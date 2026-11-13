@@ -168,6 +168,19 @@ class TestAccountContext:
         assert about_orders.sections.index("orders") < about_orders.sections.index("activity")
         assert about_activity.sections.index("activity") < about_activity.sections.index("orders")
 
+    def test_overdue_orders_are_counted_for_the_model_not_left_to_it(self, monkeypatch):
+        # Production 2026-11-12: "3 overdue lines" (two on one order) was
+        # answered "tienes tres órdenes atrasadas". The header gives the count.
+        from types import SimpleNamespace
+
+        from backend.assistant import context
+        monkeypatch.setattr(context, "_po_value_text", lambda data, p: "-")
+        pos = [{"id": i, "po_number": i, "reception_status": "pending"} for i in (1, 2, 3)]
+        late = [{"po_log_id": 1, "days_overdue": 1}, {"po_log_id": 3, "days_overdue": 7},
+                {"po_log_id": 3, "days_overdue": 2}]
+        section = context._orders(SimpleNamespace(po_history=pos, overdue_pos=late))
+        assert "3 open; 2 overdue orders, with 3 overdue supplier lines" in section.title
+
     def test_the_budget_cuts_whole_lines_and_says_so(self, accounts):
         from backend.assistant.context import build_account_context
         ctx = build_account_context(_data(accounts["a"]), "hola", language="es",
@@ -394,6 +407,26 @@ class TestGrounding:
     def test_a_figure_not_in_the_evidence_is_caught(self, reply, bad):
         from backend.assistant.grounding import unverified_numbers
         assert unverified_numbers(reply, "order 78 units; capital 25430; margin 0.3") == [bad]
+
+    @pytest.mark.parametrize("reply", [
+        "Pide Aceite Vegetal 900 mililitros", "Papas Fritas 200 gramos", "Jugo de 1.5 litros",
+    ])
+    def test_a_size_from_a_product_name_said_apart_is_not_a_claim(self, reply):
+        # Production 2026-11-12: "Aceite Vegetal 900 mililitros" spoken, then
+        # "No pude verificar estas cifras: 900" about the product's own name.
+        from backend.assistant.grounding import unverified_numbers
+        evidence = "Aceite Vegetal 900ml [SKU-024]; Papas Fritas 200g; Jugo 1.5L"
+        assert unverified_numbers(reply, evidence) == []
+
+    def test_thousands_said_in_words_are_one_figure(self):
+        # Production 2026-11-12: "unas 9 mil 693 unidades" flagged 693.
+        from backend.assistant.grounding import unverified_numbers
+        assert unverified_numbers("unas 9 mil 693 unidades", "total 9693.2") == []
+        assert unverified_numbers("unas 9 mil 900 unidades", "total 9693.2") == ["9900"]
+
+    def test_a_size_in_a_name_does_not_verify_an_unrelated_figure(self):
+        from backend.assistant.grounding import unverified_numbers
+        assert unverified_numbers("Pide 780 unidades", "Aceite Vegetal 900ml") == ["780"]
 
     def test_codes_dates_and_small_counts_are_not_claims(self):
         from backend.assistant.grounding import unverified_numbers

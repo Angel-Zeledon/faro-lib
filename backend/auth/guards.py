@@ -56,11 +56,11 @@ class CurrentUser:
     # `scope_cache` is the warehouse scope resolved once per request
     # (backend/auth/warehouse_scope.py); unset until something asks for it.
     __slots__ = ("user_id", "tenant_id", "role", "email_verified", "api_key_id",
-                 "scope_cache")
+                 "oauth_grant_id", "scope_cache")
 
     def __init__(
         self, user_id: str, tenant_id: str, role: str, email_verified: bool = True,
-        api_key_id: str | None = None,
+        api_key_id: str | None = None, oauth_grant_id: str | None = None,
     ):
         self.user_id = user_id
         self.tenant_id = tenant_id
@@ -70,10 +70,17 @@ class CurrentUser:
         # Endpoints never read it; it exists so audit and logging can say who
         # really acted.
         self.api_key_id = api_key_id
+        # Set when the caller is an AI client holding an OAuth access token
+        # (backend/oauth/). `user_id` is then the PERSON who approved it: the
+        # token acts on their behalf, within their warehouses and their custom
+        # role, never above their current role.
+        self.oauth_grant_id = oauth_grant_id
 
     @property
     def is_machine(self) -> bool:
-        return self.api_key_id is not None
+        # A machine credential either way: the same exposed routes, the same
+        # scope check, the same meter and rate window as a key.
+        return self.api_key_id is not None or self.oauth_grant_id is not None
 
 
 def _authenticate_api_key(credential: str, scope: dict | None = None) -> CurrentUser:
@@ -86,16 +93,81 @@ def _authenticate_api_key(credential: str, scope: dict | None = None) -> Current
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="API key is invalid or expired",
         )
+    actor = api_key_auth.actor_id(key["id"])
+    _admit_machine(
+        scope, tenant_id=key["tenant_id"], role=key["role"], actor=actor,
+        meter_id=key["id"], meter_name=key.get("name") or "",
+        touch=lambda: api_key_auth.touch(key["id"]),
+    )
+    return CurrentUser(
+        user_id=actor,
+        tenant_id=key["tenant_id"],
+        # The key's own role, not its creator's: the integration must keep
+        # working when that person leaves, and must not gain power when they
+        # are promoted.
+        role=key["role"],
+        # A key has no inbox of its own. Whether it may take an action that
+        # leaves the tenant (send a PO, an alert) is decided per call by
+        # `require_verified_email`, against the tenant's verified admins.
+        email_verified=True,
+        api_key_id=key["id"],
+    )
 
-    # The tenant's IP allowlist, right after the key is known to be real and
-    # before anything is counted: a refused call is not metered or rate-counted.
+
+def _authenticate_oauth_token(credential: str, scope: dict | None = None) -> CurrentUser:
+    """Turn a `sat_*` OAuth access token into a CurrentUser.
+
+    Everything after the lookup is what a key goes through (`_admit_machine`):
+    the same exposed routes, scope check, plan gate, rate window and meter. Two
+    differences, both because a person approved this token and a key belongs to
+    nobody: it acts AS that person (their warehouses, their custom role), and
+    its role is re-read on every call — `mcp:write` is an analyst only while the
+    person still is one. A person removed, deactivated or whose password changed
+    since the approval, or a revoked grant, is a 401, told apart by nobody.
+    """
+    from backend.oauth import service as oauth
+
+    principal = oauth.resolve_access_token(credential)
+    if principal is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Access token is invalid, expired or revoked",
+            headers={"WWW-Authenticate": oauth.www_authenticate("invalid_token")},
+        )
+    grant_id = principal["grant_id"]
+    _admit_machine(
+        scope, tenant_id=principal["tenant_id"], role=principal["role"],
+        actor=principal["user_id"], meter_id=oauth.meter_id(grant_id),
+        meter_name=principal["client_name"],
+        touch=lambda: oauth.touch_grant(grant_id),
+        person_id=principal["user_id"],
+    )
+    return CurrentUser(
+        user_id=principal["user_id"],
+        tenant_id=principal["tenant_id"],
+        role=principal["role"],
+        # Outward actions are decided as for a key: by the tenant's verified
+        # admins (`require_verified_email`), since this is a machine caller.
+        email_verified=True,
+        oauth_grant_id=grant_id,
+    )
+
+
+def _admit_machine(
+    scope: dict | None, *, tenant_id: str, role: str, actor: str,
+    meter_id: str, meter_name: str, touch, person_id: str | None = None,
+) -> None:
+    """Every check a machine credential passes before it reaches an endpoint,
+    in this order, for an API key and an OAuth token alike."""
+    from backend.auth import api_key_auth
+
+    # The tenant's IP allowlist, right after the credential is known to be real
+    # and before anything is counted: a refused call is not metered or
+    # rate-counted.
     if scope is not None:
         from backend.ip_allowlist import service as ip_allowlist
         from starlette.requests import HTTPConnection
-        ip_allowlist.enforce(
-            HTTPConnection(scope), key["tenant_id"],
-            api_key_auth.actor_id(key["id"]),
-        )
+        ip_allowlist.enforce(HTTPConnection(scope), tenant_id, actor)
 
     # Plan entitlement, checked on EVERY call and not only when the key was
     # minted: a tenant that is (or falls back to) a tier without the API keeps
@@ -106,17 +178,17 @@ def _authenticate_api_key(credential: str, scope: dict | None = None) -> Current
     from backend.entitlements.service import ensure_feature
     route_path = getattr(scope.get("route"), "path", "") if scope is not None else ""
     if route_path.endswith("/mcp"):
-        ensure_feature(key["tenant_id"], "mcp",
+        ensure_feature(tenant_id, "mcp",
                        "Existing API keys stop working on plans without MCP access.")
     else:
-        ensure_feature(key["tenant_id"], "api",
+        ensure_feature(tenant_id, "api",
                        "This key still exists but the tenant's plan no longer "
                        "includes API access, so it cannot be used.")
 
-    # Which route this key was presented to, and whether a key may call it at
-    # all. Decided by rule in `backend/api/public_surface.py`; refused here,
-    # before the rate window and before metering, so a refused call is neither
-    # counted against the ceiling nor billed.
+    # Which route this credential was presented to, and whether a machine may
+    # call it at all. Decided by rule in `backend/api/public_surface.py`;
+    # refused here, before the rate window and before metering, so a refused
+    # call is neither counted against the ceiling nor billed.
     from backend.api.public_surface import ROLE_SCOPE, exposure
     route = scope.get("route") if scope is not None else None
     exp = exposure(route)
@@ -127,7 +199,7 @@ def _authenticate_api_key(credential: str, scope: dict | None = None) -> Current
             status_code=status.HTTP_403_FORBIDDEN,
             params={"reason": exp.reason},
         )
-    key_scope = ROLE_SCOPE.get(key["role"], "read")
+    key_scope = ROLE_SCOPE.get(role, "read")
     if exp.scope == "write" and key_scope != "write":
         raise AppError(
             "api_key_scope_insufficient",
@@ -136,13 +208,17 @@ def _authenticate_api_key(credential: str, scope: dict | None = None) -> Current
             params={"required_scope": "write", "key_scope": key_scope},
         )
 
+    # A token acting for a person is held to that person's custom role, as the
+    # person is on the screen. A key belongs to nobody and has none.
+    if person_id is not None and scope is not None:
+        from backend.auth import permissions as _permissions
+        _permissions.enforce(scope, tenant_id, person_id)
+
     # Before any work: a key over its window costs one counter read, not a
     # forecast. 429 with Retry-After is the answer an integration can act on —
     # a bare 429 makes it guess, and a guessing client retries in a tighter
     # loop than the one being limited.
-    if not settings.testing_mode and not api_key_auth.check_rate(
-        key["id"], key["tenant_id"]
-    ):
+    if not settings.testing_mode and not api_key_auth.check_rate(meter_id, tenant_id):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=(
@@ -155,28 +231,14 @@ def _authenticate_api_key(credential: str, scope: dict | None = None) -> Current
 
     # Counted for billing only once every check above has passed. A metering
     # failure never fails the call — `meter` logs it at ERROR instead.
-    api_key_auth.meter(key["id"], key["tenant_id"], key.get("name") or "")
-    api_key_auth.touch(key["id"])
+    api_key_auth.meter(meter_id, tenant_id, meter_name)
+    touch()
     # Publish who is acting so the audit middleware does not have to resolve the
     # credential a second time. Set after every check has passed: a refused
     # request has no actor to record.
     if scope is not None:
         from backend.auth.actor_context import set_machine_actor
-        set_machine_actor(scope, key["tenant_id"], api_key_auth.actor_id(key["id"]))
-
-    return CurrentUser(
-        user_id=api_key_auth.actor_id(key["id"]),
-        tenant_id=key["tenant_id"],
-        # The key's own role, not its creator's: the integration must keep
-        # working when that person leaves, and must not gain power when they
-        # are promoted.
-        role=key["role"],
-        # A key has no inbox of its own. Whether it may take an action that
-        # leaves the tenant (send a PO, an alert) is decided per call by
-        # `require_verified_email`, against the tenant's verified admins.
-        email_verified=True,
-        api_key_id=key["id"],
-    )
+        set_machine_actor(scope, tenant_id, actor)
 
 
 def _reject_if_predates_password_change(payload: dict, cut) -> None:
@@ -271,6 +333,9 @@ def get_current_user(
     from backend.auth.api_key_auth import looks_like_api_key
     if looks_like_api_key(credentials.credentials):
         return _authenticate_api_key(credentials.credentials, request.scope)
+    from backend.oauth.service import looks_like_access_token
+    if looks_like_access_token(credentials.credentials):
+        return _authenticate_oauth_token(credentials.credentials, request.scope)
 
     try:
         payload = decode_token(credentials.credentials)

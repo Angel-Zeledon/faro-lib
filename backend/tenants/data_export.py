@@ -150,6 +150,12 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     ("api_keys", "api_keys", "id, tenant_id, name, last_used, created_at"),
     # Calls per key per day: what a call-based bill is computed from.
     ("api_usage_daily", "api_usage_daily", "*"),
+    # Connected AI apps (OAuth): who approved which client, at what level, and
+    # whether it was revoked. Token and code hashes are credentials and are
+    # never exported; one-time codes are erased but not exported.
+    ("oauth_grants", "oauth_grants",
+     "id, tenant_id, user_id, client_id, scope, resource, created_at, last_used_at, "
+     "revoked_at, revoked_by, revoked_reason"),
     ("webhooks", "webhooks",
      "id, tenant_id, url, events, created_at, created_by, warehouse_scope, "
      "disabled_at, disabled_reason, failure_days, last_failure_on, secret_rotated_at"),
@@ -462,6 +468,11 @@ _DELETE_ORDER: list[str] = [
     "webhooks",
     "api_usage_daily",
     "api_keys",
+    # Connected AI apps (OAuth). Both cascade from tenants and from users; listed
+    # because this list is the reviewable answer to "what belongs to a tenant".
+    # Before `users`: both reference it.
+    "oauth_codes",
+    "oauth_grants",
     "documents",
     "feedback_reports",
     "user_permissions",

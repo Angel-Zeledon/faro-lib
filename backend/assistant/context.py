@@ -287,7 +287,10 @@ def _orders(data: AccountData) -> Section | None:
                      f"days, source={o.get('lead_time_source')})")
         lines.append(line)
     prio = 75 if overdue else 60
-    return Section("orders", f"Open purchase orders ({len(open_pos)} open, {len(overdue)} overdue lines)",
+    # The ORDER count is given, not left to the model: "3 overdue lines" (two on
+    # one order) was answered "tienes tres órdenes atrasadas" (2026-11-12).
+    return Section("orders", f"Open purchase orders ({len(open_pos)} open; {len(late_by_po)} "
+                             f"overdue orders, with {len(overdue)} overdue supplier lines)",
                    lines, prio, hidden=max(0, len(open_pos) - len(lines)))
 
 

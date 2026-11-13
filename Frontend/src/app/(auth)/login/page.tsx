@@ -7,6 +7,7 @@ import {
   isLoginSession, isMfaChallenge, isMfaEnrollment, type LoginSession,
 } from '@/lib/api'
 import { setAuth, isAuthenticated } from '@/lib/auth'
+import { safeNextPath, rememberNext } from '@/lib/postLogin'
 import { INTRO_SEEN_KEY } from '@/components/layout/AppIntro'
 import { Eye, EyeOff, AlertTriangle, MailCheck } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -50,7 +51,12 @@ function LoginPageContent() {
   // session — a user coming back to a still-valid tab would otherwise be shown
   // a login form for an account they're already in. Send them to the same
   // destination a fresh login would (feature 1.2: post-login lands on /hoy).
-  const destination = wantsDemo ? '/quick-start?demo=1' : '/hoy'
+  // `?next=/autorizar?...`: an AI app asked for access and this browser was
+  // signed out (lib/postLogin.ts). Only that page is honoured. Remembered too,
+  // for the social and company sign-ins that come back via /auth/callback.
+  const next = safeNextPath(searchParams.get('next'))
+  const destination = next ?? (wantsDemo ? '/quick-start?demo=1' : '/hoy')
+  useEffect(() => { if (next) rememberNext(next) }, [next])
   useEffect(() => {
     if (isAuthenticated()) router.replace(destination)
   }, [router, destination])
@@ -82,6 +88,7 @@ function LoginPageContent() {
     })
     // Every sign-in opens the app with its entrance (AppIntro).
     try { sessionStorage.removeItem(INTRO_SEEN_KEY) } catch { /* storage blocked */ }
+    rememberNext(null)
     router.replace(destination)
   }
 

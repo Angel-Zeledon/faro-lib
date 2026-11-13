@@ -814,14 +814,17 @@ TOOLS: tuple[Tool, ...] = (
     Tool("get_forecast",
          "A product's forecast as the Forecasts screen shows it: the winning (champion) model "
          "its orders come from with its error (WAPE, accuracy %), every model compared ranked "
-         "best first, the horizon, the forecast for the next periods and recent actual sales.",
+         "best first, the horizon, the forecast for the next periods and recent actual sales "
+         "(recent_actuals: what the product really sold in its latest periods - the answer to "
+         "'how much did X sell lately').",
          {"type": "object", "properties": {"sku": _PRODUCT_ARG},
           "required": ["sku"], "additionalProperties": False},
          get_forecast),
     Tool("list_products",
          "Products filtered by stock signal and/or supplier, most urgent first. "
          "Signals: PEDIR_YA (order now), PEDIR_PRONTO (order soon), OK, SOBRESTOCK, "
-         "SIN_DATOS (no stock on record: unknown, not safe).",
+         "SIN_DATOS (no stock on record: unknown, not safe). Use signal PEDIR_YA for 'what do I "
+         "order today' and PEDIR_PRONTO for 'what do I order this week'.",
          {"type": "object", "properties": {
              "signal": {"type": "string", "enum": list(_SIGNALS)},
              "supplier": {"type": "string"},
@@ -830,12 +833,14 @@ TOOLS: tuple[Tool, ...] = (
          list_products),
     Tool("get_supplier",
          "A supplier's card, real performance learned from receptions (lead time, on-time "
-         "rate, fill rate), lead-time alerts, the products it supplies and overdue orders.",
+         "rate, fill rate), lead-time alerts, the products it supplies and overdue orders. Use "
+         "it for 'how long does X take to deliver' and 'is X punctual'.",
          {"type": "object", "properties": {"name": {"type": "string"}},
           "required": ["name"], "additionalProperties": False},
          get_supplier),
     Tool("list_purchase_orders",
-         "Purchase orders: open (pending/partial), overdue, or all recent ones.",
+         "Purchase orders: open (pending/partial), overdue, or all recent ones. Use "
+         "status=overdue for 'which orders are late'.",
          {"type": "object", "properties": {
              "status": {"type": "string", "enum": ["open", "overdue", "all"]},
              "limit": {"type": "integer", "minimum": 1, "maximum": 30}},
@@ -875,7 +880,10 @@ TOOLS: tuple[Tool, ...] = (
     Tool("get_backtest",
          "Forecast vs reality (the Precision screen): a run's forecast graded against sales that "
          "really happened — a back-test's held-out periods by default — with pooled WAPE, bias "
-         "and verdict, the worst and best products, or one product's figures.",
+         "and verdict, the worst and best products, or one product's figures. Which product "
+         "is forecast worst or best is only known here. For ONE named product's accuracy "
+         "('how accurate is X's forecast') call get_forecast first: its WAPE is there even "
+         "when no real sales overlap a forecast yet.",
          {"type": "object", "properties": {
              "session": {"type": "string", "description": "Run name or id; default: the latest back-test."},
              "sku": _PRODUCT_ARG},
@@ -883,30 +891,35 @@ TOOLS: tuple[Tool, ...] = (
          get_backtest),
     Tool("get_impact",
          "The Impact screen's figures: purchase orders generated, units and value ordered, "
-         "urgent lines ordered, recommendation adoption, all time and per month.",
+         "urgent lines ordered, recommendation adoption, all time and per month. Use it for "
+         "'what has StockAI done for us'; money saved or lost sales avoided are in get_what_if.",
          {"type": "object", "properties": {}, "additionalProperties": False},
          get_impact),
     Tool("get_what_if",
          "The Impact screen's what-if: the last months of real sales replayed with StockAI's "
          "policy vs a simple rule vs what the records show (fill rate, units short, lost sales, "
-         "average inventory, capital tied up).",
+         "average inventory, capital tied up). Use it for 'how much would I have saved' and "
+         "'how many sales did I lose to stockouts'.",
          {"type": "object", "properties": {"months": {"type": "integer", "minimum": 1, "maximum": 12}},
           "additionalProperties": False},
          get_what_if),
     Tool("list_supplier_scorecard",
          "Every supplier's scorecard: receptions, real vs declared lead time, on-time rate, "
-         "fill rate, promises kept and value purchased.",
+         "fill rate, promises kept and value purchased. Use it for 'which supplier is the most "
+         "punctual / the slowest'.",
          {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 30}},
           "additionalProperties": False},
          list_supplier_scorecard),
     Tool("get_data_status",
          "The sales files and database connections (Data sources screen), how old the sales and "
-         "stock behind the forecast are, and the state of automatic sales syncs.",
+         "stock behind the forecast are, and the state of automatic sales syncs. Use it for 'is "
+         "my data up to date' and 'when did my sales last sync'.",
          {"type": "object", "properties": {}, "additionalProperties": False},
          get_data_status),
     Tool("get_usage_limits",
          "The plan's tier and every usage ceiling (products, users, warehouses, saved forecasts, "
-         "API keys, trainings and voice calls per day) with how much of each is used.",
+         "API keys, trainings and voice calls per day) with how much of each is used. Use it for "
+         "'what plan do I have' and 'how many more products or users can I add'.",
          {"type": "object", "properties": {}, "additionalProperties": False},
          get_usage_limits),
     Tool("list_demand_plans",

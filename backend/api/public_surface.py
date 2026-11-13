@@ -58,7 +58,8 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
     # Approved purchase orders out to the company's ERP: a cursor feed, import
     # files, and the ERP's own document number written back (a write key).
     "purchase-orders-erp",
-    # One endpoint speaking MCP over five READ tools (backend/mcp/catalog.py).
+    # One endpoint speaking MCP (backend/mcp/): its tools reach this same surface,
+    # each operation as a real request carrying the caller's key (2026-11-11).
     "mcp",
 })
 
@@ -76,6 +77,8 @@ INTERNAL_TAGS: dict[str, str] = {
     "activity": "a person's own activity feed (/me/activity)",
     "audit": "the tenant's audit trail names its people; an administrator reads it on the screen",
     "api-keys": "key management: a key must never mint, list or revoke keys",
+    "oauth": "the OAuth server for MCP connectors: approving and revoking a connection is a signed-in person's act on /autorizar and the API keys screen, and the register/token/revoke endpoints authenticate the client itself, never with a key or an access token",
+    "oauth-metadata": "the OAuth discovery documents at /.well-known/, public and outside /api/v1",
     "service-config": "instance and channel configuration (operators and tenant admins only)",
     "ai-provider": "which AI provider a company pays for, and its key, are an administrator's decision on the settings card; a key must never read or swap them",
     "tenant": "tenant export and deletion",

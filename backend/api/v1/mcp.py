@@ -1,18 +1,25 @@
 """`POST /api/v1/mcp` — the MCP endpoint a customer's AI client connects to.
 
 Same key, same limit, same tenant. An `sk_live_*` key pasted into Claude (or any
-other MCP client) reaches exactly the five read tools in `backend/mcp/catalog.py`
-and nothing else — not because the client is trusted to stay inside them, but
-because this endpoint offers nothing else to call.
+other MCP client) reaches the tools in `backend/mcp/catalog.py`, which since
+2026-11-11 (owner's decision) cover the whole public REST API, writes included.
+Every operation a tool runs is an in-process HTTP request back into this app
+carrying the caller's own credential header (`backend/mcp/dispatch.py`), so
+the guards, scope, validation, limits and metering are the REST ones — this
+endpoint adds two locks on top: a read credential is shown no write tool, and a
+destructive operation needs `confirm: true`.
 
 What this deliberately does NOT do:
 
 * **No session id.** The key is the session (`backend/mcp/protocol.py` says why).
 * **No SSE.** `GET /mcp` answers 405, which the transport spec allows for a
   server with nothing to push. Every answer fits in the POST's response.
-* **No OAuth.** StockAI's machine credential is a static key the customer generates
-  in the app. A client that expects an OAuth dance gets a plain
-  `WWW-Authenticate: Bearer` and a message naming the screen the key comes from.
+
+Authentication: an `sk_live_*` key, or (since 2026-11-11) an OAuth 2.1 access
+token (`backend/oauth/`), which is how claude.ai and ChatGPT add StockAI as a
+custom connector. A 401 carries `WWW-Authenticate: Bearer resource_metadata=…`
+pointing at the RFC 9728 metadata, so those clients start the sign-in on their
+own. Both credentials pass the same guards in `backend/auth/guards.py`.
 """
 from __future__ import annotations
 
@@ -27,7 +34,10 @@ from backend.mcp import protocol
 router = APIRouter(tags=["mcp"])
 log = logging.getLogger(__name__)
 
-_UNAUTHENTICATED_HEADERS = {"WWW-Authenticate": 'Bearer realm="stockai"'}
+
+def _unauthenticated_headers() -> dict:
+    from backend.oauth.service import www_authenticate
+    return {"WWW-Authenticate": www_authenticate()}
 
 
 def _bearer_header_present(request: Request) -> None:
@@ -61,7 +71,9 @@ def _bearer_header_present(request: Request) -> None:
                 "at /automatizacion, under the API Keys tab, and send it as "
                 "'Authorization: Bearer sk_live_...'."
             ),
-            headers=_UNAUTHENTICATED_HEADERS,
+            # Names the OAuth metadata (RFC 9728), which is how claude.ai and
+            # ChatGPT find the authorization server for a custom connector.
+            headers=_unauthenticated_headers(),
         )
 
 
@@ -101,7 +113,7 @@ def _check_protocol_version(value: str | None) -> None:
         )
 
 
-@router.post("/mcp", summary="MCP server (JSON-RPC, read-only)")
+@router.post("/mcp", summary="MCP server (JSON-RPC)")
 async def mcp_endpoint(
     request: Request,
     user: CurrentUser = Depends(mcp_user),
@@ -114,13 +126,14 @@ async def mcp_endpoint(
     an MCP client here with `Authorization: Bearer sk_live_…` and it will
     discover the tools itself with `tools/list`.
 
-    Five tools, **all of them reads** — the planning context, the morning
-    briefing, the stock signal per SKU, the data sources and a training run's
-    status. Nothing here uploads, trains or records an order; those stay on the
-    REST endpoints, where a person triggers them. `docs/public-api.md` and
-    `mcp_server/README.md` are the customer-facing versions of this.
+    Curated tools for a buyer's daily work plus four generic ones that reach
+    every operation of the public API. A read-scope credential sees and runs
+    only reads; a destructive operation runs only with `confirm: true`.
+    `mcp_server/README.md` is the customer-facing version of this.
     """
     _check_protocol_version(mcp_protocol_version)
+    from backend.mcp.dispatch import CallContext
+    ctx = CallContext.from_request(request, user)
 
     raw = await request.body()
     if not raw:
@@ -146,12 +159,13 @@ async def mcp_endpoint(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 content=protocol.error_response(None, protocol.INVALID_REQUEST, "Empty batch"),
             )
-        responses = [r for r in (protocol.dispatch(m, user) for m in message) if r is not None]
+        responses = [r for r in [await protocol.dispatch(m, ctx) for m in message]
+                     if r is not None]
         if not responses:
             return Response(status_code=status.HTTP_202_ACCEPTED)
         return JSONResponse(content=responses)
 
-    response = protocol.dispatch(message, user)
+    response = await protocol.dispatch(message, ctx)
     if response is None:
         # A notification or a response: accepted, nothing to say back.
         return Response(status_code=status.HTTP_202_ACCEPTED)

@@ -125,6 +125,11 @@ _ALLOWED = {
     "assistant/app_map.py",
     # The voice evaluation's utterances: what users say, in their languages.
     "scripts/voice_eval.py",
+    # The spoken-answer evaluation: questions users ask in their languages, and
+    # the refusal phrases a model writes in them ("no puedo", "revisa la
+    # pantalla") that the grader looks for. Fixtures and model-output
+    # vocabulary, never shown to a user.
+    "scripts/voice_ask_eval.py",
     "dataframes/canonical.py",
     # Canonical COLUMN names, not copy: this module writes a CSV that StockAI's own
     # detector reads back, and the quick-start config names the columns in it.

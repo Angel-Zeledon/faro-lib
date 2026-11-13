@@ -4,6 +4,8 @@
 # One domain, no path list: the public site in both languages (/precios,
 # /en/pricing, /docs, /en/docs/...) and the app all reach Next.js as they are.
 # Caddyfile.split is the one that names the landing's pages.
+# The OAuth discovery documents for MCP connectors (/.well-known/oauth-*) also
+# reach Next.js here, which rewrites them to FastAPI (Frontend/next.config.mjs).
 # Extra sites from other projects on this VPS live in /etc/caddy/extra (a host directory
 # mounted read-only by docker-compose.prod.yml). Importing a glob that matches nothing is not an error.
 import /etc/caddy/extra/*.caddy

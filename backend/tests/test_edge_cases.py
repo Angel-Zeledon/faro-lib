@@ -101,6 +101,17 @@ UNAUTHENTICATED = {
     "GET /api/v1/inventory/po/{po_log_id}/pdf/{supplier_slug}": (
         "WhatsApp media fetch cannot send a Bearer token"
     ),
+    # OAuth for MCP connectors (backend/api/v1/oauth.py). A client discovers,
+    # registers and redeems its code before any person is involved; the
+    # client's own credentials (secret or PKCE verifier) are what these check.
+    "GET /.well-known/oauth-protected-resource": "public discovery document (RFC 9728)",
+    "GET /.well-known/oauth-protected-resource/api/v1/mcp": "public discovery document (RFC 9728)",
+    "GET /.well-known/oauth-authorization-server": "public discovery document (RFC 8414)",
+    "GET /.well-known/openid-configuration": "public discovery document",
+    "POST /api/v1/oauth/register": "dynamic client registration (RFC 7591), rate limited per address; reads no tenant data",
+    "GET /api/v1/oauth/authorize": "parks the request and sends the browser to /autorizar, where the person signs in",
+    "POST /api/v1/oauth/token": "the one-time code + PKCE verifier, or the refresh token, is the credential",
+    "POST /api/v1/oauth/revoke": "the token being revoked is the credential (RFC 7009)",
     # Static catalogues and liveness — no tenant data.
     "GET /api/v1/models": "static catalogue of available model types",
     "GET /health": "liveness probe",

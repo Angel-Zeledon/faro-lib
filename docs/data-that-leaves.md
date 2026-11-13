@@ -58,17 +58,18 @@ feature off.
 
 ### The MCP endpoint is the other direction, and it is yours
 
-`POST /api/v1/mcp` lets an AI client you run — Claude, or anything else that
-speaks MCP — read this tenant with an API key you generate. **StockAI opens no
+`POST /api/v1/mcp` lets an AI client you run — Claude, ChatGPT, or anything
+else that speaks MCP — work with this tenant, with an API key you generate or
+an access you approve by signing in. **StockAI opens no
 connection for it.** Your client calls in; the server answers and hangs up.
 Whatever your client then does with the answer is between you and whoever
 operates it, and is not on this page because it is not StockAI doing it.
 
-Worth knowing before you hand somebody a key: the tools are read-only (the
-catalogue is `backend/mcp/catalog.py`), so nothing reachable that way can change
-your data — but an AI client with a key can READ your stock, costs and supplier
-names. Treat the key like any other credential, and revoke it from the same
-screen that created it.
+Worth knowing before you hand somebody a key: an AI client can READ your
+stock, costs and supplier names, and with write access it can also change data
+the way the API can (a destructive action still needs an explicit `confirm`).
+Treat the key or the connection like any other credential, give read access
+when reading is all it needs, and revoke it from the app.
 
 ---
 

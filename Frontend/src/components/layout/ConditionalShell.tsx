@@ -27,10 +27,14 @@ export default function ConditionalShell({ children }: { children: React.ReactNo
   const isSupplierPortal = pathname.startsWith('/proveedor/') || pathname.startsWith('/cliente/') || pathname.startsWith('/aprobar/')
   // The unsubscribe page of a scheduled report: same, a link in an email.
   const isReportUnsubscribe = pathname.startsWith('/reportes-programados/baja')
+  // The OAuth consent page (an AI app asking for access): one decision, no app
+  // shell. It checks the session itself and sends a signed-out browser to
+  // /login and back (app/autorizar/page.tsx).
+  const isOAuthConsent = pathname === '/autorizar'
   // (/aprobar/<token>, the approval decision page, is the same kind of page: a
   // link in a message, no shell, no sign-in.)
   const isLanding = LANDING_PATHS.includes(pathname) || pathname === '/docs' || pathname.startsWith('/docs/')
-    || isSupplierPortal || isReportUnsubscribe
+    || isSupplierPortal || isReportUnsubscribe || isOAuthConsent
 
   // The one-time notice about browser storage rides on the landing and the
   // app shells; the sign-in screens keep it off their submit buttons (see
@@ -40,7 +44,7 @@ export default function ConditionalShell({ children }: { children: React.ReactNo
   return (
     <FeedbackProvider>
       <Shell isAuth={isAuth} isLanding={isLanding}>{children}</Shell>
-      <StorageNotice suppress={isAuth || isSupplierPortal || isReportUnsubscribe} />
+      <StorageNotice suppress={isAuth || isSupplierPortal || isReportUnsubscribe || isOAuthConsent} />
     </FeedbackProvider>
   )
 }

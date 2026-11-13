@@ -30,6 +30,7 @@ import {
 import MobileFormScope from '@/components/mobile/MobileFormScope'
 import { FeatureGate } from '@/components/limits/FeatureLocked'
 import ApiKeysMobile from './ApiKeysMobile'
+import ConnectedApps from './ConnectedApps'
 import SandboxCard from '@/components/apidocs/SandboxCard'
 import RunDurationsPanel from './RunDurationsPanel'
 import CronPicker, { describeCron } from '@/components/schedule/CronPicker'
@@ -138,6 +139,7 @@ function ApiKeysTab() {
 
   if (narrow) {
     return (
+      <>
       <ApiKeysMobile
         keys={keys} loading={loading} error={error}
         newName={newName} setNewName={setNewName}
@@ -147,6 +149,8 @@ function ApiKeysTab() {
         copied={copied} copyKey={copyKey}
         revoking={revoking} revoke={revokeNow}
       />
+      <ConnectedApps />
+      </>
     )
   }
 
@@ -270,6 +274,10 @@ function ApiKeysTab() {
           </tbody>
         </table></div>
       )}
+
+      {/* AI apps connected through OAuth (claude.ai, ChatGPT): the other way a
+          program reaches this company's data, revoked from the same screen. */}
+      <ConnectedApps />
 
       {/* A sandbox to build the integration against, apart from the real data. */}
       <SandboxCard />

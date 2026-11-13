@@ -374,7 +374,8 @@ const es: LandingCopy = {
         'Plantillas listas para importar en n8n',
         // backend/api/public_surface.py: every tenant-scoped action a key can hold the role for
         'API REST con las acciones de la aplicación, para tu propio sistema',
-        'Servidor MCP de solo lectura para asistentes de IA',
+        // backend/mcp: the API's actions as tools; writes need write access, destructive ones confirm: true
+        'Servidor MCP: StockAI dentro de Claude, ChatGPT o cualquier asistente de IA, con lo mismo que hace la API y los cambios aprobados por ti',
         'Roles de administrador, analista y solo lectura',
         'Mensajería interna, con aviso por WhatsApp',
       ] },
@@ -953,7 +954,7 @@ const en: LandingCopy = {
         'Signed webhooks with retries, and clients for Python and TypeScript',
         'Ready-to-import templates for n8n',
         'A REST API with the app’s actions, for your own system',
-        'A read-only MCP server for AI assistants',
+        'An MCP server: StockAI inside Claude, ChatGPT or any AI assistant, doing what the API does, with you approving the changes',
         'Administrator, analyst and read-only roles',
         'Internal messaging, with a WhatsApp heads-up',
       ] },

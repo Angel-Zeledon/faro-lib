@@ -41,7 +41,7 @@ export const ASSISTANT: DocSectionContent<DocPageIdOf<'asistente'>> = {
         { t: 'p', text: 'La activación la hace quien administra el servidor, en [Instalación](/docs/tutorial-administracion/instalacion), tarjeta «Asistente (DeepSeek)».' },
 
         { t: 'h2', id: 'mcp', text: 'Tu propio cliente de IA (MCP)' },
-        { t: 'p', text: 'Es la dirección contraria (y viene con los planes Pro, Max y Corporativo): si conectas tu propio cliente de IA a StockAI por [MCP](/docs/api-paso-a-paso/mcp), StockAI no abre ninguna conexión; tu cliente llama, lee con tu llave de API y se va. Ese cliente puede leer tu stock, tus costos y los nombres de tus proveedores, así que trata esa llave como cualquier otra credencial y revócala si deja de usarse.' },
+        { t: 'p', text: 'Es la dirección contraria (y viene con los planes Pro, Max y Corporativo): si conectas tu propio cliente de IA a StockAI por [MCP](/docs/api-paso-a-paso/mcp), StockAI no abre ninguna conexión; tu cliente llama con tu llave de API o con el acceso que aprobaste al iniciar sesión, y se va. Ese cliente puede leer tu stock, tus costos y los nombres de tus proveedores, y con acceso de escritura también hacer cambios, así que trata ese acceso como cualquier otra credencial y revócalo si deja de usarse.' },
 
         { t: 'p', text: 'El tratamiento de datos completo está en la [Política de privacidad](/privacidad).' },
       ],
@@ -83,7 +83,7 @@ export const ASSISTANT: DocSectionContent<DocPageIdOf<'asistente'>> = {
         { t: 'p', text: 'Turning it on is done by whoever administers the server, under [Installation](/docs/tutorial-administracion/instalacion), card "Assistant (DeepSeek)".' },
 
         { t: 'h2', id: 'mcp', text: 'Your own AI client (MCP)' },
-        { t: 'p', text: 'This is the opposite direction (and it comes with the Pro, Max and Corporate plans): if you connect your own AI client to StockAI over [MCP](/docs/api-paso-a-paso/mcp), StockAI opens no connection; your client calls in, reads with your API key and leaves. That client can read your stock, your costs and your supplier names, so treat the key like any other credential and revoke it once it is no longer used.' },
+        { t: 'p', text: 'This is the opposite direction (and it comes with the Pro, Max and Corporate plans): if you connect your own AI client to StockAI over [MCP](/docs/api-paso-a-paso/mcp), StockAI opens no connection; your client calls in with your API key or with the access you approved when signing in, and leaves. That client can read your stock, your costs and your supplier names, and with write access make changes too, so treat that access like any other credential and revoke it once it is no longer used.' },
 
         { t: 'p', text: 'The full data-processing terms are in the [Privacy policy](/privacidad).' },
       ],

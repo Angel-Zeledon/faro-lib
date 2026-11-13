@@ -40,6 +40,9 @@ import type { ApiKeyUsage } from '@/lib/types'
 import { useUpgradePrompt } from '@/components/limits/UpgradeDialog'
 import FeatureLocked from '@/components/limits/FeatureLocked'
 import { useFeature } from '@/lib/entitlements'
+import { siteHref } from '@/lib/siteUrls'
+import { DEVELOPERS_PATH, DEVELOPERS_PATH_EN, DEVELOPERS_PATH_PT } from '@/components/landing/sitePaths'
+import { MCP as MCP_TOOLS, accessOf as mcpAccessOf } from '@/app/desarrolladores/mcp'
 import '@/components/mobile/mobileForms.css'
 
 const MONO = "ui-monospace, 'JetBrains Mono', 'SF Mono', 'Cascadia Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace"
@@ -360,19 +363,18 @@ function SampleBlock({ spec }: { spec: SampleSpec }) {
  *  surface that only reads. Two grammars in one list teaches the wrong thing
  *  about both.
  *
- *  What an integrator needs here is the URL, what the tools are, and the
- *  sentence that says nothing writes — plus one curl so they can prove their
- *  key works before going near a client's configuration. */
+ *  What an integrator needs here is the URL, what the tools are, and how
+ *  writes are kept under a person's control — plus one curl so they can prove
+ *  their key works before going near a client's configuration. The tool names
+ *  come from src/data/mcp-tools.json (exported from the server's catalogue);
+ *  their arguments and the per-client guides live on the developers page. */
 function McpSection({ baseUrl, narrow }: { baseUrl: string; narrow: boolean }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const url = baseUrl ? `${baseUrl}/mcp` : '…'
-  const tools: Array<[string, string]> = [
-    ['get_planning_context', t('apidocs.mcp_tool_planning')],
-    ['get_morning_briefing', t('apidocs.mcp_tool_briefing')],
-    ['get_inventory_status', t('apidocs.mcp_tool_status')],
-    ['list_data_sources',    t('apidocs.mcp_tool_sources')],
-    ['get_training_status',  t('apidocs.mcp_tool_training')],
-  ]
+  const tools = MCP_TOOLS.tools
+  const devPath = lang === 'en' ? DEVELOPERS_PATH_EN : lang === 'pt' ? DEVELOPERS_PATH_PT : DEVELOPERS_PATH
+  const accessColor = (a: 'read' | 'write' | 'destructive') =>
+    a === 'destructive' ? 'var(--danger)' : a === 'write' ? 'var(--warning)' : 'var(--info)'
 
   return (
     <Card id="ep-mcp" padding={narrow ? '18px' : '22px 24px'} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -399,23 +401,32 @@ function McpSection({ baseUrl, narrow }: { baseUrl: string; narrow: boolean }) {
       </div>
 
       <div>
-        <Eyebrow>{t('apidocs.mcp_tools_heading')}</Eyebrow>
-        <ul style={{ listStyle: 'none', margin: '9px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
-          {tools.map(([name, desc]) => (
-            <li key={name} style={{
-              display: 'flex', gap: 10, alignItems: 'baseline',
-              flexDirection: narrow ? 'column' : 'row',
-            }}>
-              <code style={{
-                fontFamily: MONO, fontSize: 11.5, color: 'var(--info)', flexShrink: 0,
-                minWidth: narrow ? undefined : 172,
-              }}>
-                {name}
-              </code>
-              <span style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.6 }}>{desc}</span>
-            </li>
-          ))}
+        <Eyebrow>{t('apidocs.mcp_tools_heading', { n: MCP_TOOLS.counts.tools, ops: MCP_TOOLS.counts.operations_reachable })}</Eyebrow>
+        <ul style={{ listStyle: 'none', margin: '9px 0 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {tools.map(tool => {
+            const a = mcpAccessOf(tool)
+            return (
+              <li key={tool.name}>
+                <code
+                  title={t(`apidocs.mcp_access_${a}`)}
+                  style={{
+                    display: 'inline-block', fontFamily: MONO, fontSize: 11.5, color: accessColor(a),
+                    background: 'var(--surface-3)', border: '1px solid var(--border-strong)',
+                    borderRadius: 6, padding: '3px 8px',
+                  }}
+                >
+                  {tool.name}
+                </code>
+              </li>
+            )
+          })}
         </ul>
+        <a
+          href={siteHref(`${devPath}#mcp-herramientas`)}
+          style={{ display: 'inline-block', marginTop: 9, fontSize: 12.5, fontWeight: 600, color: 'var(--info)' }}
+        >
+          {t('apidocs.mcp_tools_link')}
+        </a>
       </div>
 
       {/* The one thing somebody handing out a key has to understand, and the
@@ -426,8 +437,8 @@ function McpSection({ baseUrl, narrow }: { baseUrl: string; narrow: boolean }) {
         border: '1px solid color-mix(in srgb, var(--info) 26%, transparent)',
       }}>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.7 }}>
-          <strong style={{ color: 'var(--text)' }}>{t('apidocs.mcp_readonly_title')}</strong>{' '}
-          {t('apidocs.mcp_readonly_body')}
+          <strong style={{ color: 'var(--text)' }}>{t('apidocs.mcp_safety_title')}</strong>{' '}
+          {t('apidocs.mcp_safety_body')}
         </div>
       </div>
 
@@ -439,8 +450,11 @@ function McpSection({ baseUrl, narrow }: { baseUrl: string; narrow: boolean }) {
       </div>
 
       <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.7 }}>
-        <strong style={{ color: 'var(--text)' }}>{t('apidocs.mcp_desktop_heading')}</strong>{' '}
-        {t('apidocs.mcp_desktop_desc')}
+        <strong style={{ color: 'var(--text)' }}>{t('apidocs.mcp_connect_heading')}</strong>{' '}
+        {t('apidocs.mcp_connect_desc')}{' '}
+        <a href={siteHref(`${devPath}#mcp-conectar`)} style={{ fontWeight: 600, color: 'var(--info)' }}>
+          {t('apidocs.mcp_connect_link')}
+        </a>
       </div>
     </Card>
   )

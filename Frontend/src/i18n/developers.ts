@@ -11,6 +11,7 @@
 import type { Lang } from '@/i18n/translations'
 import { pt } from './developers.pt'
 import type { SchemaLabels } from '@/components/apidocs/SchemaTree'
+import type { McpClientId } from '@/app/desarrolladores/mcp'
 
 export interface DevelopersCopy {
   breadcrumb: string
@@ -58,7 +59,41 @@ export interface DevelopersCopy {
     returns: (status: number, types: string) => string
     tags: Record<string, string>
   }
-  mcp: { title: string; body: string }
+  /** The MCP chapter. The tool catalogue itself is data
+   *  (src/data/mcp-tools.json) and stays in English, like the endpoint
+   *  reference; the steps around each client's snippet are copy. */
+  mcp: {
+    /** Short label for the page index and the hero fact. */
+    nav: string
+    toolsNav: string
+    title: string
+    lead: string
+    facts: { url: string; auth: string; authValue: string; tools: string }
+    canTitle: string
+    /** What a person can ask, in their own words. */
+    can: string[]
+    safetyTitle: string
+    /** [rule, what it means] */
+    safety: [string, string][]
+    connectTitle: string
+    connectLead: string
+    clientsLabel: string
+    clients: Record<McpClientId, { label: string; steps: string[]; note?: string }>
+    transportTitle: string
+    transport: string[]
+    protocol: (versions: string) => string
+    toolsTitle: string
+    toolsLead: string
+    toolsCount: (tools: number, read: number, write: number, destructive: number) => string
+    reach: (operations: number) => string
+    groups: Record<string, string>
+    access: { read: string; write: string; destructive: string }
+    arguments: string
+    noArguments: string
+    exampleCall: string
+    /** The link from the POST /mcp endpoint in the REST reference. */
+    seeChapter: string
+  }
   /** The schema tree (request bodies, parameters, responses). */
   schema: SchemaLabels
   /** The interactive reference (sidebar, endpoint, code panel). */
@@ -105,9 +140,9 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
     breadcrumb: 'Ruta de navegación',
     home: 'Inicio',
     label: 'Desarrolladores',
-    title: 'La API de StockAI',
+    title: 'La API y el servidor MCP de StockAI',
     intro:
-      'Casi todo lo que haces dentro de StockAI también se puede hacer por API: subir ventas, entrenar y leer el pronóstico, leer el semáforo, registrar órdenes, administrar proveedores y bodegas. Así puedes conectarlo a tu ERP, tu POS o cualquier sistema propio.',
+      'Casi todo lo que haces dentro de StockAI también se puede hacer por API: subir ventas, entrenar y leer el pronóstico, leer el semáforo, registrar órdenes, administrar proveedores y bodegas. Así puedes conectarlo a tu ERP, tu POS o cualquier sistema propio. Y con el servidor MCP, Claude, ChatGPT o tu asistente de IA lo hace conversando contigo.',
     facts: {
       base: 'URL base',
       auth: 'Autenticación',
@@ -253,8 +288,119 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
       },
     },
     mcp: {
-      title: 'Para clientes de IA (MCP)',
-      body: 'La misma clave abre un servidor MCP en POST /mcp con cinco herramientas de solo lectura, para que un asistente de IA consulte tu semáforo. Por diseño no escribe nada. GET /mcp responde 405: el servidor no abre un flujo hacia el cliente.',
+      nav: 'Servidor MCP',
+      toolsNav: 'Herramientas MCP',
+      title: 'StockAI en tu asistente de IA (MCP)',
+      lead:
+        'StockAI se conecta a Claude, ChatGPT y cualquier asistente de IA que hable MCP (Model Context Protocol). Por esa conexión el asistente puede hacer lo mismo que la API, conversando contigo: decirte qué pedir, preparar y enviar órdenes de compra, revisar la precisión del pronóstico o lanzar un reentrenamiento. Los cambios los apruebas tú.',
+      facts: {
+        url: 'Servidor MCP',
+        auth: 'Acceso',
+        authValue: 'Inicias sesión con tu cuenta de StockAI (OAuth) o usas una API key',
+        tools: 'Herramientas',
+      },
+      canTitle: 'Lo que le puedes pedir',
+      can: [
+        '«¿Qué tengo que pedir hoy, y por qué?»',
+        '«Arma la orden para Distribuidora Andina con las cantidades sugeridas.»',
+        '«Envía la orden de Distribuidora Andina al proveedor.»',
+        '«¿Qué tan preciso fue el pronóstico del mes pasado?»',
+        '«¿Qué productos están en sobrestock y cuánto dinero tienen parado?»',
+        '«Reentrena el pronóstico con las ventas de esta semana.»',
+      ],
+      safetyTitle: 'Cómo se protege tu cuenta',
+      safety: [
+        ['Leer o escribir', 'Con una credencial de lectura el asistente solo consulta. Para crear o cambiar algo necesita una de escritura: la misma regla que en la API.'],
+        ['Confirmación en lo destructivo', 'Una acción que no se deshace, como cancelar una orden, se rechaza si no llega con confirm: true. El asistente te pregunta antes de enviarla.'],
+        ['Medido y registrado', 'Cada llamada cuenta en el consumo de la API, con el mismo límite por minuto, y cada cambio queda en el registro de actividad de la cuenta.'],
+        ['Revocable', 'Retiras el acceso desde la app cuando quieras, y la siguiente llamada ya no entra.'],
+        ['Lo que nunca hace', 'Nada que una API key no pueda hacer: ni usuarios, ni llaves, ni la configuración de la instalación.'],
+        ['Planes', 'Viene con los planes Pro, Max y Corporativo, igual que la API.'],
+      ],
+      connectTitle: 'Conecta tu cliente',
+      connectLead: 'La misma URL sirve para todos. Elige tu cliente:',
+      clientsLabel: 'Cliente de IA',
+      clients: {
+        claude: {
+          label: 'claude.ai y Claude Desktop',
+          steps: [
+            'En claude.ai abre Customize → Connectors, pulsa «+ Add» y elige «Add custom connector».',
+            'Ponle de nombre StockAI, pega la URL de abajo y pulsa «Add». No hace falta nada en «Advanced settings».',
+            'Pulsa «Connect» junto a StockAI. Claude te lleva a StockAI: entras con tu cuenta y apruebas el acceso.',
+            'Actívalo en un chat desde «+» → Connectors. En Claude Desktop aparece solo, porque los conectores van con tu cuenta de Claude.',
+          ],
+          note: 'En los planes Team y Enterprise de Claude, el conector lo agrega un Owner en Organization settings → Connectors; cada persona luego pulsa «Connect».',
+        },
+        chatgpt: {
+          label: 'ChatGPT',
+          steps: [
+            'En ChatGPT, agrega un servidor MCP propio (custom MCP server). Según tu plan, primero tienes que activar el modo desarrollador en la configuración.',
+            'Pega la URL de abajo y elige OAuth como autenticación.',
+            'ChatGPT te lleva a StockAI: entras con tu cuenta y apruebas el acceso.',
+          ],
+          note: 'Los menús de ChatGPT cambian a menudo y dependen del plan; lo que no cambia es la URL y el inicio de sesión.',
+        },
+        'claude-code': {
+          label: 'Claude Code',
+          steps: [
+            'Con tu cuenta: agrega el servidor con el primer comando y escribe /mcp dentro de Claude Code. Se abre el navegador para entrar a StockAI y aprobar el acceso.',
+            'Con una API key: créala en Automatización → API Keys y pásala en la cabecera, como en el segundo comando.',
+          ],
+          note: 'Si pasas la cabecera Authorization, Claude Code no intenta el inicio de sesión: usa una forma o la otra.',
+        },
+        cursor: {
+          label: 'Cursor',
+          steps: [
+            'Abre ~/.cursor/mcp.json (para todos tus proyectos) o .cursor/mcp.json (para uno) y agrega el bloque de abajo.',
+            'Define la variable de entorno STOCKAI_API_KEY con tu llave: así la llave no queda escrita en el archivo.',
+            'Si prefieres entrar con tu cuenta, quita el bloque headers: Cursor te ofrece iniciar sesión en StockAI la primera vez.',
+          ],
+        },
+        vscode: {
+          label: 'VS Code',
+          steps: [
+            'Crea .vscode/mcp.json en tu proyecto con el bloque de abajo.',
+            'Al iniciar el servidor, VS Code te pide la llave una vez y la guarda cifrada: no queda en el archivo.',
+            'Usa las herramientas desde el chat de Copilot en modo agente.',
+          ],
+        },
+        other: {
+          label: 'Otro cliente',
+          steps: [
+            'Un cliente que habla Streamable HTTP solo necesita la URL, y el inicio de sesión (OAuth 2.1) o la cabecera Authorization: Bearer sk_live_….',
+            'Un cliente que solo lanza procesos (stdio): copia mcp_server/stockai_mcp.py del código fuente de StockAI, un archivo de Python sin dependencias, y define STOCKAI_URL (la raíz de la instalación, sin /api/v1) y STOCKAI_API_KEY.',
+            'Para probar una llave a mano, el último ejemplo pide la lista de herramientas.',
+          ],
+        },
+      },
+      transportTitle: 'Detalles técnicos',
+      transport: [
+        'Transporte Streamable HTTP sin estado: cada mensaje es un POST con JSON-RPC 2.0 y la respuesta vuelve en el mismo POST. Un GET responde 405: el servidor no abre un flujo hacia el cliente.',
+        'Comparte con la API el límite por minuto y el tope diario, y responde 429 con Retry-After al pasarte.',
+        'Una herramienta que se niega responde con un error que el asistente puede leer, con su error_code, no con un fallo de transporte.',
+      ],
+      protocol: v => `Revisión del protocolo: ${v}.`,
+      toolsTitle: 'Herramientas',
+      toolsLead: 'Generada a partir del propio servidor: si una herramienta está aquí, tu asistente la ve. Las herramientas del grupo «Toda la API» buscan, describen y llaman cualquier operación de la referencia de endpoints. Las descripciones están en inglés, como el código.',
+      toolsCount: (n, r, w, d) => `${n} herramientas: ${r} de lectura y ${w} de escritura (${d} destructivas, piden confirmación).`,
+      reach: n => `Alcanzan las ${n} operaciones de la API`,
+      groups: {
+        planning: 'Planificación',
+        inventory: 'Inventario',
+        'purchase-orders': 'Órdenes de compra',
+        suppliers: 'Proveedores',
+        data: 'Datos',
+        training: 'Entrenamiento',
+        forecasts: 'Pronósticos',
+        reports: 'Reportes',
+        alerts: 'Alertas',
+        discovery: 'Toda la API',
+      },
+      access: { read: 'Lectura', write: 'Escritura', destructive: 'Destructiva · pide confirmación' },
+      arguments: 'Argumentos',
+      noArguments: 'Sin argumentos.',
+      exampleCall: 'Ejemplo de llamada',
+      seeChapter: 'Ver el capítulo del servidor MCP',
     },
     schema: {
       required: 'obligatorio',
@@ -315,9 +461,9 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
     breadcrumb: 'Breadcrumb',
     home: 'Home',
     label: 'Developers',
-    title: 'The StockAI API',
+    title: 'The StockAI API and MCP server',
     intro:
-      'Almost everything you do inside StockAI can also be done through the API: upload sales, train and read the forecast, read the traffic light, record orders, manage suppliers and warehouses. Connect it to your ERP, your POS or any system of your own.',
+      'Almost everything you do inside StockAI can also be done through the API: upload sales, train and read the forecast, read the traffic light, record orders, manage suppliers and warehouses. Connect it to your ERP, your POS or any system of your own. And with the MCP server, Claude, ChatGPT or your own AI assistant does it in conversation with you.',
     facts: {
       base: 'Base URL',
       auth: 'Authentication',
@@ -463,8 +609,119 @@ export const DEVELOPERS: Record<Lang, DevelopersCopy> = {
       },
     },
     mcp: {
-      title: 'For AI clients (MCP)',
-      body: 'The same key opens an MCP server at POST /mcp with five read-only tools, so an AI assistant can query your traffic light. By design it writes nothing. GET /mcp answers 405: the server does not open a stream to the client.',
+      nav: 'MCP server',
+      toolsNav: 'MCP tools',
+      title: 'StockAI in your AI assistant (MCP)',
+      lead:
+        'StockAI connects to Claude, ChatGPT and any AI assistant that speaks MCP (Model Context Protocol). Over that connection the assistant can do what the API does, in conversation with you: tell you what to order, draft and send purchase orders, check forecast accuracy or start a retrain. You approve the changes.',
+      facts: {
+        url: 'MCP server',
+        auth: 'Access',
+        authValue: 'Sign in with your StockAI account (OAuth) or use an API key',
+        tools: 'Tools',
+      },
+      canTitle: 'What you can ask',
+      can: [
+        '"What do I need to order today, and why?"',
+        '"Draft the order for Distribuidora Andina with the suggested quantities."',
+        '"Send the Distribuidora Andina order to the supplier."',
+        '"How accurate was last month\'s forecast?"',
+        '"Which products are overstocked, and how much money is sitting in them?"',
+        '"Retrain the forecast with this week\'s sales."',
+      ],
+      safetyTitle: 'How your account stays safe',
+      safety: [
+        ['Read or write', 'With read access the assistant only looks. To create or change anything it needs write access: the same rule as the API.'],
+        ['Confirmation for destructive actions', 'An action that cannot be undone, such as cancelling an order, is refused unless it arrives with confirm: true. The assistant asks you before sending it.'],
+        ['Metered and recorded', 'Every call counts toward API usage, under the same per-minute limit, and every change lands in the account\'s activity log.'],
+        ['Revocable', 'You withdraw access from the app whenever you want, and the next call no longer gets in.'],
+        ['What it never does', 'Nothing an API key cannot do: no users, no keys, no installation settings.'],
+        ['Plans', 'It comes with the Pro, Max and Corporate plans, like the API.'],
+      ],
+      connectTitle: 'Connect your client',
+      connectLead: 'The same URL works for all of them. Pick your client:',
+      clientsLabel: 'AI client',
+      clients: {
+        claude: {
+          label: 'claude.ai and Claude Desktop',
+          steps: [
+            'In claude.ai open Customize → Connectors, click "+ Add" and choose "Add custom connector".',
+            'Name it StockAI, paste the URL below and click "Add". Nothing is needed under "Advanced settings".',
+            'Click "Connect" next to StockAI. Claude takes you to StockAI: sign in with your account and approve the access.',
+            'Turn it on in a chat from "+" → Connectors. Claude Desktop shows it too, because connectors belong to your Claude account.',
+          ],
+          note: 'On Claude Team and Enterprise plans, an Owner adds the connector in Organization settings → Connectors; each person then clicks "Connect".',
+        },
+        chatgpt: {
+          label: 'ChatGPT',
+          steps: [
+            'In ChatGPT, add your own MCP server (custom MCP server). Depending on your plan, you first turn on developer mode in the settings.',
+            'Paste the URL below and choose OAuth as the authentication.',
+            'ChatGPT takes you to StockAI: sign in with your account and approve the access.',
+          ],
+          note: 'ChatGPT\'s menus change often and depend on the plan; what does not change is the URL and the sign-in.',
+        },
+        'claude-code': {
+          label: 'Claude Code',
+          steps: [
+            'With your account: add the server with the first command and type /mcp inside Claude Code. A browser opens to sign in to StockAI and approve the access.',
+            'With an API key: create one under Automation → API Keys and pass it in the header, as in the second command.',
+          ],
+          note: 'If you pass an Authorization header, Claude Code does not try to sign in: use one way or the other.',
+        },
+        cursor: {
+          label: 'Cursor',
+          steps: [
+            'Open ~/.cursor/mcp.json (for every project) or .cursor/mcp.json (for one) and add the block below.',
+            'Set the STOCKAI_API_KEY environment variable to your key, so the key is not written in the file.',
+            'If you would rather sign in with your account, drop the headers block: Cursor offers to sign in to StockAI the first time.',
+          ],
+        },
+        vscode: {
+          label: 'VS Code',
+          steps: [
+            'Create .vscode/mcp.json in your project with the block below.',
+            'When the server starts, VS Code asks for the key once and stores it encrypted: it is not left in the file.',
+            'Use the tools from the Copilot chat in agent mode.',
+          ],
+        },
+        other: {
+          label: 'Any other client',
+          steps: [
+            'A client that speaks Streamable HTTP needs only the URL, plus the sign-in (OAuth 2.1) or the header Authorization: Bearer sk_live_….',
+            'A client that only launches processes (stdio): copy mcp_server/stockai_mcp.py from the StockAI source code, a single Python file with no dependencies, and set STOCKAI_URL (the installation root, without /api/v1) and STOCKAI_API_KEY.',
+            'To test a key by hand, the last example asks for the list of tools.',
+          ],
+        },
+      },
+      transportTitle: 'Technical details',
+      transport: [
+        'Stateless Streamable HTTP transport: every message is a POST with JSON-RPC 2.0 and the answer comes back on the same POST. A GET answers 405: the server does not open a stream to the client.',
+        'It shares the API\'s per-minute limit and daily cap, and answers 429 with Retry-After when you go over.',
+        'A tool that refuses answers with an error the assistant can read, with its error_code, not with a transport failure.',
+      ],
+      protocol: v => `Protocol revision: ${v}.`,
+      toolsTitle: 'Tools',
+      toolsLead: 'Generated from the server itself: if a tool is listed here, your assistant sees it. The tools in the "The whole API" group search, describe and call any operation in the endpoint reference.',
+      toolsCount: (n, r, w, d) => `${n} tools: ${r} read and ${w} write (${d} destructive, which ask for confirmation).`,
+      reach: n => `Together they reach all ${n} API operations`,
+      groups: {
+        planning: 'Planning',
+        inventory: 'Inventory',
+        'purchase-orders': 'Purchase orders',
+        suppliers: 'Suppliers',
+        data: 'Data',
+        training: 'Training',
+        forecasts: 'Forecasts',
+        reports: 'Reports',
+        alerts: 'Alerts',
+        discovery: 'The whole API',
+      },
+      access: { read: 'Read', write: 'Write', destructive: 'Destructive · asks for confirmation' },
+      arguments: 'Arguments',
+      noArguments: 'No arguments.',
+      exampleCall: 'Example call',
+      seeChapter: 'See the MCP server chapter',
     },
     schema: {
       required: 'required',

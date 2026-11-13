@@ -231,6 +231,8 @@ LEGACY: dict[str, tuple[str, str]] = {
     "account.saml_config_removed":      ("sso_config", "sso_config.removed"),
     "account.api_key_created":         ("api_key", "api_key.created"),
     "account.api_key_revoked":         ("api_key", "api_key.revoked"),
+    "account.oauth_grant_created":     ("oauth_grant", "oauth_grant.created"),
+    "account.oauth_grant_revoked":     ("oauth_grant", "oauth_grant.revoked"),
     "purchase.order_generated":        ("purchase_order", "purchase_order.created"),
     "purchase.order_sent":             ("purchase_order", "purchase_order.sent"),
     "purchase.order_not_sent":         ("purchase_order", "purchase_order.not_sent"),

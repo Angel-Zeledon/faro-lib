@@ -48,7 +48,11 @@ DEFAULT_WAREHOUSE = "principal"  # mirrors inventory.warehouse_service.DEFAULT_W
 
 def _raw_scope(user: CurrentUser) -> Any:
     """The stored value: None (unrestricted) or whatever else is on the row."""
-    if user.is_machine:
+    # A key carries its own scope. An OAuth token acts for the person who
+    # approved it (`user_id` is that person), so it reads the person's row below:
+    # keying this on `is_machine` sent a token to `api_keys`, found no row, and
+    # confined it to no warehouse at all.
+    if user.api_key_id is not None:
         row = query_one(
             "SELECT warehouse_scope FROM api_keys WHERE id = %s AND tenant_id = %s",
             (user.api_key_id, user.tenant_id),

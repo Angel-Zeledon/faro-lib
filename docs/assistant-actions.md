@@ -74,6 +74,22 @@ WhatsApp would be incoherent.
 
 ## 1. MCP: the honest answer is "not yet"
 
+> **Superseded for the PUBLIC MCP server, 2026-11-11 (owner's decision).** The
+> owner chose to make StockAI a connector for Claude, ChatGPT and any MCP
+> client offering *everything* the public REST API offers, "with locks" — which
+> overturns the "read tools only, never the execution one" conclusion below for
+> `backend/mcp/`. The locks that replace it: a write needs a write-scope
+> credential (same rule as REST, enforced again by the REST guard on the inner
+> call); every tool carries true MCP annotations so the client asks the person
+> before a write; and every irreversible operation (every DELETE, recording or
+> sending a purchase order, overwriting stock — `backend/mcp/operations.py`
+> `DESTRUCTIVE_WRITES`) refuses to run without `confirm: true`, answering
+> instead with exactly what would happen. What this does NOT provide, and the
+> rules in this document still demand for the in-app assistant: a
+> backend-computed before/after preview card and an undo token — the
+> confirmation is the MCP client's prompt to the person plus the server's
+> refusal without `confirm`. The in-app assistant's design below is unchanged.
+
 **Recommendation: do not build an MCP server now. Use DeepSeek's native
 tool-calling against an internal action registry.** The reasons come from this
 code, not from theory.
