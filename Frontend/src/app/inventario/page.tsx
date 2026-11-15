@@ -1,9 +1,9 @@
 'use client'
 import FreshnessChip from '@/components/inventory/FreshnessChip'
-import SyncOwnedNotice, { ownedAmong, useOwnedNoticeText, useSyncOwnership } from '@/components/inventory/SyncOwnedNotice'
-import { previewStockImport, type SyncOwnerProfile } from '@/lib/api'
+import SyncOwnedNotice, { ownedAmong, useSyncOwnership } from '@/components/inventory/SyncOwnedNotice'
+import { type SyncOwnerProfile } from '@/lib/api'
 import ClearDataControl from '@/components/inventory/ClearDataControl'
-import { useConfirm } from '@/components/ui/ConfirmDialog'
+import StockImportWizard from '@/components/inventory/StockImportWizard'
 import { useState, useEffect, useCallback, useRef, useMemo, Fragment } from 'react'
 import Link from 'next/link'
 import RowActions from '@/components/inventory/RowActions'
@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation'
 import {
  getInventoryStatusPage, getActionableStatusItems, upsertInventoryStock, deleteInventoryStock,
  patchInventoryStock, listSkuStockRows,
- importInventoryCSV, exportInventoryPO, downloadInventoryPDF,
+ exportInventoryPO, downloadInventoryPDF,
  listInventoryEvents, createInventoryEvent, updateInventoryEvent, deleteInventoryEvent,
  listSuppliers, getDeadCapital, simulateEvent, logPOGeneration, downloadInventoryTemplate,
  createShrinkage,
@@ -1205,6 +1205,37 @@ function EventSimModal({ ev, sessionId, onClose, onReload }: {
  </>)
 }
 
+// ── Stock import ─────────────────────────────────────────────────────────────
+// The one stock importer (the same wizard /configurar-inventario and Mis ventas
+// show), opened over this screen. This screen used to carry a second importer
+// of its own that posted the same file to the same endpoint with no column
+// mapping, no Excel and no number-format question. What it had and the wizard
+// lacked — the open warehouse tab as the destination for rows that name none —
+// is passed through as `defaultWarehouse`.
+function StockImportDialog({ warehouse, onClose, onImported }: {
+ warehouse: string | null
+ onClose: () => void
+ onImported: () => void
+}) {
+ const { t } = useLanguage()
+ const narrow = useIsNarrow()
+ const wizard = <StockImportWizard defaultWarehouse={warehouse ?? undefined} onImported={onImported} />
+ if (narrow) return (
+  <BottomSheet open onClose={onClose} title={t('inventory.menu_import_csv')}>{wizard}</BottomSheet>
+ )
+ return (
+  <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+   <div role="dialog" aria-modal="true" aria-label={t('inventory.menu_import_csv')} onClick={e => e.stopPropagation()}
+    style={{ width: '100%', maxWidth: 760, maxHeight: '90vh', overflowY: 'auto', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }}>
+    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+     <button onClick={onClose} aria-label={t('common.close')} style={{ all: 'unset', cursor: 'pointer', color: C.dim, display: 'flex' }}><X size={16} aria-hidden="true" /></button>
+    </div>
+    {wizard}
+   </div>
+  </div>
+ )
+}
+
 // ── Shrinkage modal (record a non-sale stock-out: breakage/expiry/self-consumption/gift) ──
 const SHRINKAGE_REASONS: ShrinkageReason[] = ['breakage', 'expiry', 'self_consumption', 'gift']
 
@@ -2261,7 +2292,7 @@ export default function InventoryPage() {
  const [editId, setEditId] = useState<string | null>(null)
  const [editState, setEditState] = useState<EditState | null>(null)
  const [saving, setSaving] = useState(false)
- const [importing, setImporting] = useState(false)
+ const [showImport, setShowImport] = useState(false)
  const [exporting, setExporting] = useState(false)
  const [pdfLoading, setPdfLoading] = useState(false)
  const [events, setEvents] = useState<InventoryEvent[]>([])
@@ -2275,7 +2306,6 @@ export default function InventoryPage() {
  const savingRowRef = useRef<string | null>(null)
  const [updatedSkus, setUpdatedSkus] = useState<Set<string>>(new Set())
  const [suppliers, setSuppliers] = useState<Supplier[]>([])
- const importRef = useRef<HTMLInputElement>(null)
  const savingRef = useRef(false)
  const exportingEditedRef = useRef(false)
  // "Dinero parado" (capital parado): the one view of money that is not
@@ -2660,8 +2690,6 @@ export default function InventoryPage() {
  // Values a live inventory sync owns are replaced at its next run (the source
  // wins). Saving stays allowed; the editors say so BEFORE the save. One read
  // for the SKU being edited, one per page while the bulk editor is open.
- const ownedText = useOwnedNoticeText()
- const confirm = useConfirm()
  const editOwners = useSyncOwnership(editId ? [editId] : null)
  const editOwner = editId ? editOwners.get(editId) : undefined
  const editOwnedFields = ownedAmong(editOwner, SYNC_EDITOR_FIELDS)
@@ -2843,32 +2871,6 @@ export default function InventoryPage() {
  catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_deleting')) }
  }
 
- async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
- const file = e.target.files?.[0]; if (!file) return; e.target.value = ''; setImporting(true)
- try {
- // Rows that set a value a live sync owns are imported all the same and
- // replaced at that sync's next run: say so BEFORE importing. A preview
- // that fails is not a reason to block the import (it reports its own errors).
- let overwrites: NonNullable<Awaited<ReturnType<typeof previewStockImport>>['synced_overwrites']> = []
- try { overwrites = (await previewStockImport(file, undefined, { silent: true })).synced_overwrites ?? [] }
- catch { overwrites = [] }
- if (overwrites.length > 0) {
-  const message = overwrites.map(o => `${t('isync.owned_rows', { n: o.rows })} ${ownedText(
-   { id: o.profile_id, name: o.name, freshness: o.freshness, push: o.push, next_sync_at: o.next_sync_at, fields: o.fields },
-   o.fields)}`).join('\n\n')
-  if (!(await confirm({ title: t('isync.owned_import_title'), message, confirmLabel: t('isync.owned_import_confirm') }))) return
- }
- // Whichever warehouse tab is open is the destination for rows that name
- // none. In "Todas" nothing is passed and the backend resolves the default,
- // exactly as before.
- const res = await importInventoryCSV(file, selectedWarehouse ?? undefined)
- await load(sessionId)
- addToast(t('inventory.toast_import_title'), `${t('inventory.alert_imported_prefix')} ${res.imported} ${t('inventory.alert_imported_of')} ${res.total_rows} SKUs`, 'success')
- }
- catch (err: unknown) { setError(err instanceof Error ? err.message : t('inventory.err_importing')) }
- finally { setImporting(false) }
- }
-
  // The file follows the tab that is open.
  //
  // `GET /inventory/status/export-po` had no warehouse parameter at all and
@@ -3036,8 +3038,6 @@ export default function InventoryPage() {
  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', ...(narrow ? { width: '100%', minWidth: 0 } : {}) }}>
  <DataFreshness currentSession={currentSession} />
 
- <input ref={importRef} type="file" name="inventory_csv_import" aria-label={t('inventory.btn_import_csv_arrow')} accept=".csv" style={{ display: 'none' }} onChange={handleImport} />
-
  {/* "Actualizar stock" is the editor, not a view: a viewer who opens it can
      type and reach an enabled Save that can only ever be refused. */}
  {canEdit && (
@@ -3085,7 +3085,7 @@ export default function InventoryPage() {
   items={[
    { label: t('inventory.btn_refresh'), icon: <RefreshCw size={12} />, onSelect: () => load(), disabled: loading },
    ...(canEdit ? [
-    { label: t('inventory.menu_import_csv'),        icon: <Upload size={12} />,       onSelect: () => importRef.current?.click(), disabled: importing },
+    { label: t('inventory.menu_import_csv'),        icon: <Upload size={12} />,       onSelect: () => setShowImport(true), opens: true },
     { label: t('inventory.shrinkage_btn_register'), icon: <PackageMinus size={12} />, onSelect: () => setShowShrinkageModal(true), danger: true, opens: true },
    ] : []),
    // Configurar inventario is not a sidebar entry; it lives under this screen
@@ -3279,20 +3279,22 @@ export default function InventoryPage() {
      "Sin datos en esta bodega" and offered nothing: the only route was a
      `warehouse` column in a CSV that the UI never mentioned. The import
      button lives here too now, and rows that name no warehouse land in
-     the tab that is open. */}
+     the tab that is open. Importing writes stock: a viewer is not offered it. */}
+ {canEdit && (
  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
                padding: '8px 12px', borderRadius: 8, background: C.surface,
                border: `1px solid ${C.border}`, marginBottom: 10 }}>
  <span style={{ fontSize: 11.5, color: C.dim, flex: 1 }}>
  {t('inventory.wh_import_hint', { warehouse: selectedWarehouse })}
  </span>
- <button onClick={() => importRef.current?.click()} disabled={importing}
-         style={{ all: 'unset', cursor: importing ? 'default' : 'pointer',
+ <button data-voice-opens onClick={() => setShowImport(true)}
+         style={{ all: 'unset', cursor: 'pointer',
                   fontSize: 12, fontWeight: 600, color: C.indigo,
                   ...(narrow ? { minHeight: 44, display: 'inline-flex', alignItems: 'center', fontSize: 14 } : {}) }}>
- {importing ? t('common.saving') : t('inventory.btn_import_csv_arrow')}
+ {t('inventory.btn_import_csv_arrow')}
  </button>
  </div>
+ )}
  <WarehouseStatusTable
  sessionId={sessionId}
  warehouse={selectedWarehouse}
@@ -3423,7 +3425,7 @@ export default function InventoryPage() {
     : t('inventory.m_update_hint')}
    {pageCount > 1 && !isNetworkStockView && <span style={{ display: 'block', marginTop: 4 }}>{t('inventory.bulk_paged_hint', { n: updatedSkus.size })}</span>}
   </span>
-  <button onClick={() => importRef.current?.click()} disabled={importing} className="mobile-btn mobile-btn-secondary" style={{ flex: '0 0 auto', fontSize: 14 }}>
+  <button data-voice-opens onClick={() => setShowImport(true)} className="mobile-btn mobile-btn-secondary" style={{ flex: '0 0 auto', fontSize: 14 }}>
    <Upload size={15} aria-hidden="true" /> {t('inventory.btn_import_csv_arrow')}
   </button>
  </div>
@@ -3467,7 +3469,7 @@ export default function InventoryPage() {
  <span style={{ fontSize: 12, color: C.dim, flex: 1 }}>
  {t('inventory.csv_hint_prefix')} <code style={{ fontSize: 11, background: 'color-mix(in srgb, var(--accent) 10%, transparent)', padding: '1px 5px', borderRadius: 4 }}>sku, current_stock, lead_time_days</code>
  </span>
- <button onClick={() => importRef.current?.click()} style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 7, fontSize: 12, fontWeight: 600, border: `1px solid ${C.border}`, color: C.muted }}>
+ <button data-voice-opens onClick={() => setShowImport(true)} style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 7, fontSize: 12, fontWeight: 600, border: `1px solid ${C.border}`, color: C.muted }}>
  <Upload size={11} /> {t('inventory.btn_import_csv_arrow')}
  </button>
  </div>
@@ -5055,6 +5057,16 @@ export default function InventoryPage() {
 
  {simEvent && sessionId && (
  <EventSimModal ev={simEvent} sessionId={sessionId} onClose={() => setSimEvent(null)} onReload={reloadEvents} />
+ )}
+
+ {showImport && canEdit && (
+ <StockImportDialog
+  // Rows that name no warehouse land in the tab that is open; on "Todas"
+  // nothing is passed and the backend resolves the default.
+  warehouse={selectedWarehouse}
+  onClose={() => setShowImport(false)}
+  onImported={() => { void load(sessionId) }}
+ />
  )}
 
  {showShrinkageModal && (

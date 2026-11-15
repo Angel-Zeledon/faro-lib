@@ -187,12 +187,13 @@ SCREENS: tuple[Screen, ...] = (
            "supplier, minimum); warehouses; events; committed customer demand. There is no "
            "add-product button: products come from a stock file, a sync or the sales.",
            (Task(L("inventory.view_update", "Actualizar stock", "Update stock", "Atualizar estoque"),
-                 "editor: stock, lead days and supplier per product; {0} uploads a stock CSV",
+                 "editor: stock, lead days and supplier per product; {0} opens the stock-file "
+                 "importer (CSV/Excel, map columns)",
                  then=(L("inventory.btn_import_csv_arrow", "Importar CSV →", "Import CSV →",
                          "Importar CSV →"),),
                  who=_NOT_VIEWERS,
                  says=_says("cargar el stock; actualizar existencias", "update my stock",
-                            "atualizar estoque"), opens=True),
+                            "atualizar estoque"), opens=True, then_opens=(0,)),
             Task(L("inventory.title_edit", "Editar", "Edit", "Editar"),
                  "on a product row (tab «Todos los productos»): its cost, price, lead time, "
                  "supplier, minimum order", who=_NOT_VIEWERS,

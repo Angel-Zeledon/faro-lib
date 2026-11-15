@@ -32,7 +32,14 @@ const GREEN = '#2E8B62'
 
 const EXCEL_RE = /\.(xlsx|xlsm|xls)$/i
 
-export default function StockImportWizard({ onImported }: { onImported?: () => void }) {
+/**
+ * `defaultWarehouse`: where rows that name no warehouse go. /inventario passes
+ * the warehouse tab that is open; without it the backend resolves the default.
+ */
+export default function StockImportWizard({ onImported, defaultWarehouse }: {
+  onImported?: () => void
+  defaultWarehouse?: string
+}) {
   const c = useSetupCopy()
   // Phone: 44px controls, 16px selects (no iOS zoom), the preview as cards.
   const narrow = useIsNarrow()
@@ -100,7 +107,7 @@ export default function StockImportWizard({ onImported }: { onImported?: () => v
     setBusy(true); setErrorKey(null)
     try {
       const res = await importStockFile(file, mapping, { silent: true },
-                                        { thousandsDot, onlyFillMissing })
+                                        { thousandsDot, onlyFillMissing, warehouse: defaultWarehouse })
       setResult(res)
       onImported?.()
     } catch (e) {

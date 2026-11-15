@@ -440,16 +440,25 @@ const stockSql = `SELECT sku, warehouse, display_name, current_stock, min_stock,
 await step('stock: import a file on /inventario', async () => {
   await go('/inventario')
   check(await appears(page.getByText('Bienvenido al módulo de inventario')), 'an empty company sees the welcome state')
+  // The menu entry opens the one stock importer (the same wizard as
+  // /configurar-inventario) over this screen; it has no importer of its own.
   const picked = await (async () => {
     await page.getByRole('button', { name: 'Más acciones' }).first().click()
     const item = page.getByRole('menuitem', { name: 'Importar stock (CSV)' })
     if (!(await appears(item, 5000))) return false
-    await chooseFile(item, '02_stock_principal.csv')
+    await item.click()
+    const pick = page.getByRole('dialog').getByRole('button', { name: 'Elegir archivo', exact: true })
+    if (!(await appears(pick, 5000))) return false
+    await chooseFile(pick, '02_stock_principal.csv')
     return true
   })()
-  check(picked, '"Más acciones" offers "Importar stock (CSV)"')
-  check(await appears(page.getByText('Inventario importado')), 'a toast says "Inventario importado"')
-  check(await appears(page.getByText('Importados 6 de 6 SKUs')), 'and "Importados 6 de 6 SKUs"')
+  check(picked, '"Más acciones" › "Importar stock (CSV)" opens the import wizard')
+  const confirmImport = page.getByRole('button', { name: /^Importar \(\d+\)$/ })
+  check(await appears(confirmImport, 60000), 'the wizard offers "Importar (n)"')
+  check(/\(6\)/.test(await confirmImport.first().innerText()), 'with 6 rows', await confirmImport.first().innerText())
+  await confirmImport.first().click()
+  check(await appears(page.getByText('Productos importados: 6.')), 'the wizard says "Productos importados: 6."')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).first().click()
   const saved = await rows(stockSql)
   check(saved.length === 6, 'DB: 6 stock rows', String(saved.length))
   const s1 = saved.find(r => r.sku === 'SI-001')

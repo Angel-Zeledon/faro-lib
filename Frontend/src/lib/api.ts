@@ -1937,15 +1937,6 @@ export const getActionableStatusItems = async (sessionId: string, serviceLevel =
   return [...urgent.items, ...soon.items]
 }
 
-// `warehouse` is the destination for rows whose file names none — how the
-// per-warehouse tab stocks a location without asking the user to add a column.
-export const importInventoryCSV = (file: File, warehouse?: string) => {
-  const fd = new FormData()
-  fd.append('file', file)
-  if (warehouse) fd.append('warehouse', warehouse)
-  return request<{ imported: number; total_rows: number }>('POST', '/inventory/bulk', fd)
-}
-
 export const getInventoryDashboardSummary = (sessionId: string) =>
   request<InventoryDashboardSummary>('GET', `/inventory/dashboard-summary?session_id=${sessionId}`)
 
@@ -3378,11 +3369,15 @@ export const importStockFile = (
   //     whole catalogue by a thousand and reported success (11.2).
   //   · `onlyFillMissing` — does this re-import overwrite what the buyer
   //     corrected by hand, or only fill the gaps (11.9)?
-  choices?: { thousandsDot?: boolean; onlyFillMissing?: boolean },
+  // And one the screen answers: `warehouse` is the destination for rows whose
+  // file names none — how /inventario's open warehouse tab stocks a location
+  // without asking the user to add a column. A row that names one keeps it.
+  choices?: { thousandsDot?: boolean; onlyFillMissing?: boolean; warehouse?: string },
 ) => {
   const fd = new FormData()
   fd.append('file', file)
   if (mapping) fd.append('mapping', JSON.stringify(mapping))
+  if (choices?.warehouse) fd.append('warehouse', choices.warehouse)
   if (choices?.thousandsDot !== undefined) {
     fd.append('thousands_dot', String(choices.thousandsDot))
   }
