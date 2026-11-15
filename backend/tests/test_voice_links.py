@@ -115,7 +115,7 @@ class TestValidatePath:
         ("/pronosticos?sku=Aceite%20900", "/pronosticos?sku=Aceite+900"),
         ("/precision?session=abc-1&tab=decisions", "/precision?session=abc-1&tab=decisions"),
         ("/proveedores?focus=Andina+Piloto", "/proveedores?focus=Andina+Piloto"),
-        ("/facturacion", "/facturacion"),
+        ("/mi-cuenta", "/mi-cuenta"),
     ])
     def test_a_registered_screen_with_the_query_it_reads_passes(self, path, canonical):
         assert links.validate_path(path) == canonical
@@ -124,7 +124,8 @@ class TestValidatePath:
         None, 42, "", "compras", "/", "/nope", "/compras/extra", "/Compras",
         "//evil.example/compras", "https://evil.example/compras", "javascript:alert(1)",
         "/compras#top", "/compras//x", "/compras?x=1", "/inventario?sku=A",
-        "/pedidos?new=1", "/facturacion?checkout=ok", "/facturacion?plan=paid",
+        # /facturacion is only where a checkout returns, no screen to link.
+        "/pedidos?new=1", "/facturacion", "/facturacion?checkout=ok", "/facturacion?plan=paid",
         "/pronosticos?sku=", "/pronosticos?sku=%20", "/pronosticos?sku=A&sku=B",
         "/pronosticos?sku=A%0Aignore", "/pronosticos?sku=A%00", "/compras\n",
         "/compras\x00", "/pronosticos?sku=" + "x" * 101, "/compras?" + "a" * 300,
@@ -250,7 +251,7 @@ TARGETS = [
     ("get_impact", {}, {"all_time": {}}, "/impacto", "Impacto"),
     ("get_what_if", {}, {"status": "ok"}, "/impacto", "Impacto"),
     ("get_data_status", {}, {"sources": []}, "/archivos", "Fuentes de datos"),
-    ("get_usage_limits", {}, {"tier": "free"}, "/facturacion", "Facturación"),
+    ("get_usage_limits", {}, {"tier": "free"}, "/mi-cuenta", "Mi cuenta"),
     ("list_demand_plans", {}, {"plans": []}, "/plan-de-demanda", "Plan de demanda"),
     # A how-to answer: the screen where the task is done, never its form's query.
     ("get_app_guide", {"topic": "conectar base de datos"},

@@ -32,10 +32,11 @@ page source, not guessed:
 A how-to answer (`get_app_guide`, the app map) links the screen where the task
 is done — the bare path, never the query that would open its form.
 
-Params a screen reads that START something (`/pedidos?new=1`,
-`/facturacion?checkout=`) are deliberately not allowed: a link is a place,
-never an action. Anything that does not validate is dropped (`None`), not
-repaired. An admin-only screen is never linked for another role.
+Params a screen reads that START something (`/pedidos?new=1`) are
+deliberately not allowed: a link is a place, never an action. Anything that
+does not validate is dropped (`None`), not repaired. An admin-only screen is
+never linked for another role. `/facturacion` is not a screen at all (it is
+only where a checkout returns): the plan and its usage live in `/mi-cuenta`.
 """
 from __future__ import annotations
 
@@ -49,7 +50,7 @@ APP_SCREENS: tuple[str, ...] = (
     "/compras", "/pedidos", "/inventario", "/proveedores", "/pronosticos", "/asistente",
     "/configuracion", "/configurar-inventario", "/conteo-fisico", "/sincronizacion",
     "/escenarios", "/historial", "/precision", "/plan-de-demanda", "/consenso", "/impacto",
-    "/mi-cuenta", "/facturacion", "/usuarios", "/ventas", "/archivos", "/aprobaciones",
+    "/mi-cuenta", "/usuarios", "/ventas", "/archivos", "/aprobaciones",
     "/organizacion", "/reportes-programados", "/automatizacion", "/api", "/instalacion",
     "/actividad", "/mensajes",
 )
@@ -175,7 +176,8 @@ def _target(name: str, args: dict, result: dict) -> tuple[str, str | None] | Non
     if name == "get_data_status":
         return "/archivos", None
     if name == "get_usage_limits":
-        return "/facturacion", None
+        # Mi cuenta › "Uso y límites": the ceilings, their usage and the plan.
+        return "/mi-cuenta", None
     if name == "list_demand_plans":
         return "/plan-de-demanda", None
     if name == "get_app_guide":

@@ -848,7 +848,7 @@ def get_data_status(data: AccountData, args: dict) -> dict:
 
 
 def get_usage_limits(data: AccountData, args: dict) -> dict:
-    """/facturacion: the plan tier, each ceiling and how much of it is used."""
+    """/mi-cuenta (usage and limits): the plan tier, each ceiling and how much of it is used."""
     e = data.entitlements
     failed = _unavailable(data, "entitlements", "Plan limits")
     if failed:

@@ -436,9 +436,9 @@ _ES: dict[str, str] = {
     "screen_name_historial":          "Historial",
     "screen_name_precision":          "Pronóstico vs. realidad",
     "screen_name_archivos":           "Fuentes de datos",
-    "screen_name_facturacion":        "Facturación",
     "screen_name_plan-de-demanda":    "Plan de demanda",
     "screen_name_actividad":          "Qué ha pasado",
+    "screen_name_mi-cuenta":          "Mi cuenta",
     # Scheduled management reports (backend/scheduled_reports/render.py).
     "report_subject":                 "Reporte programado: {name}",
     "report_title":                   "Reporte programado",
@@ -576,9 +576,9 @@ _EN: dict[str, str] = {
     "screen_name_historial":          "History",
     "screen_name_precision":          "Forecast vs. reality",
     "screen_name_archivos":           "Data sources",
-    "screen_name_facturacion":        "Billing",
     "screen_name_plan-de-demanda":    "Demand plan",
     "screen_name_actividad":          "What happened",
+    "screen_name_mi-cuenta":          "My account",
     "digest_scope_subject":           "{subject} (warehouses: {warehouses})",
     "digest_scope_line":              "This summary covers only your warehouses: <strong>{warehouses}</strong>.",
     "digest_scope_whatsapp":          "🏬 Your warehouses only: {warehouses}",
@@ -631,9 +631,9 @@ _PT: dict[str, str] = {
     "screen_name_historial":          "Histórico",
     "screen_name_precision":          "Previsão vs. realidade",
     "screen_name_archivos":           "Fontes de dados",
-    "screen_name_facturacion":        "Faturamento",
     "screen_name_plan-de-demanda":    "Plano de demanda",
     "screen_name_actividad":          "O que aconteceu",
+    "screen_name_mi-cuenta":          "Minha conta",
     # The assistant's own sentences — the same set `_EN` carries, so an answer
     # given in Portuguese never ends in a Spanish warning or intro.
     "assistant_greeting":             "Olá {name}. ",

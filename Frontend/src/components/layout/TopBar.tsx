@@ -47,6 +47,9 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   // Not a registered screen (reached from Pronósticos): without this the bar
   // would fall back to the brand.
   '/proveedores/scorecard': 'scorecard.title',
+  // Not a registered screen either: only where a checkout sends the buyer
+  // back (the plan itself lives in Mi cuenta). Named so the bar is not blank.
+  '/facturacion':   'nav.billing',
   '/precision':     'precision.page_title',
 }
 

@@ -358,7 +358,7 @@ class AccountData:
 
     @cached_property
     def entitlements(self) -> dict:
-        """/facturacion: the tier, its ceilings and how much of each is used."""
+        """/mi-cuenta (usage and limits): the tier, its ceilings and how much of each is used."""
         from backend.api.v1 import entitlements as entitlements_router
         return self._safe(
             "entitlements",

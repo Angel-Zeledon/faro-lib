@@ -4,7 +4,7 @@ import {
   TrendingUp, Package, MessagesSquare, Users, User,
   ShoppingCart, Truck, Upload, ClipboardList, History, Database,
   FlaskConical, ListChecks, MessageSquare, Target, Clock, Code2, ServerCog,
-  ScrollText, Settings, ScanLine, ClipboardCheck, FileCheck2, CreditCard, Network, Scale, Mail,
+  ScrollText, Settings, ScanLine, ClipboardCheck, FileCheck2, Network, Scale, Mail,
   RefreshCw,
 } from 'lucide-react'
 import { has, UNKNOWN_FACTS, type TenantFacts } from '@/lib/tenantFacts'
@@ -100,9 +100,12 @@ export const SCREENS: Screen[] = [
   { href: '/impacto',               labelKey: 'nav.roi',             Icon: Target,       parent: '/pedidos', drawnWhen: f => has(f.completedSessions) },
 
   // ── Under Configuración (the /configuracion hub lists them) ────────────────
+  // Also the plan and its payment ("Uso y límites" › "Plan y pago"). The
+  // /facturacion route is deliberately NOT registered here: it repeated that
+  // same card as a second screen. It stays alive only as the page Stripe,
+  // PayPal and ONVO send the buyer back to ("confirming your payment"), so it
+  // is neither drawn nor offered to voice mode (owner, 2026-11-13).
   { href: '/mi-cuenta',             labelKey: 'nav.account',         Icon: User,         parent: SETTINGS_HREF },
-  // The plan and its payment; where Stripe / PayPal send the buyer back to.
-  { href: '/facturacion',           labelKey: 'nav.billing',         Icon: CreditCard,   parent: SETTINGS_HREF },
   { href: '/usuarios',              labelKey: 'nav.users',           Icon: Users,        parent: SETTINGS_HREF, adminOnly: true },
   // "Mis ventas" (load and train) and "Fuentes de datos" (the files and
   // connections) are two screens since 2026-11-03, each with its own entry.

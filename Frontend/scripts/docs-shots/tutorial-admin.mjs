@@ -148,10 +148,6 @@ async function adminRun(lang) {
   await page.waitForTimeout(400)
   await shot(page, lang, 'usuarios-07-seguridad')
 
-  // ── /facturacion ──────────────────────────────────────────────────────────
-  await app.go('/facturacion', { wait: 1500 })
-  await shot(page, lang, 'facturacion-01-plan')
-
   // ── /modelo-ia ────────────────────────────────────────────────────────────
   await app.go('/modelo-ia', { wait: 1500 })
   await shot(page, lang, 'modelo-ia-01-pantalla')

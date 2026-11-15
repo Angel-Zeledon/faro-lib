@@ -274,11 +274,11 @@ CASES: list[Case] = [
          link="/archivos"),
     # Plan usage.
     Case("¿Qué plan tengo y cuánto me queda?", "plan", tools=("get_usage_limits",),
-         link="/facturacion"),
+         link="/mi-cuenta"),
     Case("¿Cuántos productos más puedo cargar?", "plan", tools=("get_usage_limits",),
-         link="/facturacion", figure=True),
+         link="/mi-cuenta", figure=True),
     Case("How many users can I add on my plan?", "plan", lang="en",
-         tools=("get_usage_limits",), link="/facturacion"),
+         tools=("get_usage_limits",), link="/mi-cuenta"),
     # How / where in the app — and requests for the assistant to DO something.
     Case("Quiero que te conectes a una base de datos Postgres.", "howto", kind="howto",
          tools=("get_app_guide",), link="/archivos", note="prod failure 2026-11-11"),

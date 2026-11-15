@@ -21,7 +21,6 @@ const SIZE: Record<Lang, Record<string, [number, number]>> = {
     'automatizacion-06-avisos': [2880, 1800],
     'automatizacion-07-nuevo-aviso': [2880, 2298],
     'configuracion-01-hub': [2880, 3612],
-    'facturacion-01-plan': [2880, 1800],
     'facturacion-02-escribenos': [2880, 1800],
     'instalacion-01-estado': [2880, 1800],
     'instalacion-02-servicio': [2356, 1688],
@@ -64,7 +63,6 @@ const SIZE: Record<Lang, Record<string, [number, number]>> = {
     'automatizacion-06-avisos': [2880, 1800],
     'automatizacion-07-nuevo-aviso': [2880, 2298],
     'configuracion-01-hub': [2880, 3612],
-    'facturacion-01-plan': [2880, 1800],
     'facturacion-02-escribenos': [2880, 1800],
     'instalacion-01-estado': [2880, 1800],
     'instalacion-02-servicio': [2356, 1654],
@@ -117,7 +115,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         { t: 'table', head: ['Fila', 'Administrador', 'Analista', 'Solo lectura'], rows: [
           ['Usuarios, Aprobación de órdenes, Automatización', 'Sí', 'No', 'No'],
           ['Instalación', 'Sí, si la cuenta opera la instalación', 'No', 'No'],
-          ['Organización, Facturación, Mis ventas, Fuentes de datos, Configurar inventario, Reportes programados', 'Sí', 'Sí', 'Sí'],
+          ['Organización, Mis ventas, Fuentes de datos, Configurar inventario, Reportes programados', 'Sí', 'Sí', 'Sí'],
           ['API', 'Cuando la cuenta ya tiene alguna llave de API', 'Igual', 'Igual'],
           ['Qué ha pasado', 'Cuando hay más de una persona en la cuenta', 'Igual', 'Igual'],
           ['Modelo de IA', 'Sí (lo edita)', 'Sí (solo lo lee)', 'No'],
@@ -126,7 +124,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         { t: 'h2', id: 'sections', text: 'Las secciones, una por una' },
         { t: 'dl', items: [
           ['Tu cuenta', 'Tu nombre, tu correo y tu rol. Abre [Mi cuenta](/docs/tutorial-administracion/mi-cuenta).'],
-          ['Equipo', '**Usuarios** (invita personas y decide qué puede hacer cada una, ver [Usuarios](/docs/tutorial-administracion/usuarios)), **Aprobación de órdenes** (desde qué valor una orden necesita aprobación y quién la aprueba), **Organización** (filiales y vistas consolidadas, ver [Organización](/docs/tutorial-administracion/organizacion)) y **Facturación** (tu plan y cómo se paga, ver [Facturación](/docs/tutorial-administracion/facturacion)).'],
+          ['Equipo', '**Usuarios** (invita personas y decide qué puede hacer cada una, ver [Usuarios](/docs/tutorial-administracion/usuarios)), **Aprobación de órdenes** (desde qué valor una orden necesita aprobación y quién la aprueba) y **Organización** (filiales y vistas consolidadas, ver [Organización](/docs/tutorial-administracion/organizacion)). Tu plan y cómo se paga están en **Mi cuenta** (ver [Facturación](/docs/tutorial-administracion/facturacion)).'],
           ['Datos', '**Mis ventas** (subir un archivo nuevo), **Fuentes de datos** (lo que ya subiste) y **Configurar inventario** (stock, tiempos de entrega y alertas).'],
           ['Ventas por correo', 'Solo administradores. Una dirección privada a la que reenvías el reporte de ventas (CSV o Excel) y StockAI lo recibe como si lo hubieras subido tú, sin iniciar sesión. Si la instalación todavía no puede recibir correo, la tarjeta lo dice y te pide subir los archivos a mano mientras tanto. Debajo, **Últimos mensajes** lista lo que llegó.'],
           ['Automatización y API', '**Automatización** (reentrenamientos programados, llaves de API y avisos automáticos, ver [Automatización](/docs/tutorial-administracion/automatizacion)), **Reportes programados** (ver [Reportes programados](/docs/tutorial-administracion/reportes-programados)) y **API** (ver [Pantalla API](/docs/tutorial-administracion/pantalla-api)). Cuando todavía no conectaste nada, la fila de Automatización dice «Opcional: avisos y actualizaciones automáticas hacia otros sistemas».'],
@@ -202,7 +200,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
           ['Entrenamientos hoy', 'Cuántos entrenamientos lanzaste hoy frente al máximo diario.'],
           ['Llaves de API', 'Cuántas llaves activas tienes (solo en planes con API).'],
           ['Necesito más espacio', 'Abre el diálogo para escribirnos (ver [Facturación](/docs/tutorial-administracion/facturacion#write-to-us)).'],
-          ['Plan y pago', 'La misma información que [Facturación](/docs/tutorial-administracion/facturacion): en qué plan estás y cómo se paga.'],
+          ['Plan y pago', 'En qué plan estás y cómo se paga; desde aquí se contrata o se administra la suscripción (ver [Facturación](/docs/tutorial-administracion/facturacion)).'],
         ] },
         { t: 'note', tone: 'info', text: 'Llegar a un tope nunca borra nada: solo impide crear más allá de él. Lo que ya tienes sigue funcionando.' },
         { t: 'h2', id: 'planning', text: 'Cada cuánto se calculan tus compras' },
@@ -361,8 +359,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
       nav: 'Facturación',
       description: 'En qué plan está tu cuenta, cómo se paga y cuándo se renueva, y cómo pedir más espacio o pasar a Pro o a Max.',
       blocks: [
-        { t: 'p', text: 'Abre [Facturación](app:/facturacion) desde **Configuración → Equipo → Facturación**. La misma información aparece en [Mi cuenta → Uso y límites](/docs/tutorial-administracion/mi-cuenta#limits), bajo «Plan y pago». Cualquier rol puede verla; solo un administrador paga o administra la suscripción.' },
-        es('facturacion-01-plan', 'Pantalla Facturación con la tarjeta Plan y pago y la frase de un plan activado a mano', 'La cuenta de demostración tiene su plan activado por nosotros, así que la tarjeta muestra una sola frase y ningún botón.'),
+        { t: 'p', text: 'Tu plan está en [Mi cuenta → Uso y límites](/docs/tutorial-administracion/mi-cuenta#limits), bajo «Plan y pago». Cualquier rol puede verlo; solo un administrador paga o administra la suscripción. Después de pagar con tarjeta, PayPal u ONVO vuelves a una pantalla «Facturación» que confirma el pago y te dice si tarda más de lo normal.' },
         { t: 'h2', id: 'plans', text: 'Los planes' },
         { t: 'dl', items: [
           ['Gratis', 'Gratis para siempre, con topes cortos y sin API, MCP ni alertas por WhatsApp. Esas tres funciones aparecen bloqueadas, con el diálogo para escribirnos.'],
@@ -744,7 +741,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         { t: 'table', head: ['Row', 'Administrator', 'Analyst', 'Read only'], rows: [
           ['Users, Order approval, Automation', 'Yes', 'No', 'No'],
           ['Installation', 'Yes, if the account operates the installation', 'No', 'No'],
-          ['Organization, Billing, My sales, Data sources, Set up inventory, Scheduled reports', 'Yes', 'Yes', 'Yes'],
+          ['Organization, My sales, Data sources, Set up inventory, Scheduled reports', 'Yes', 'Yes', 'Yes'],
           ['API', 'Once the account has an API key', 'Same', 'Same'],
           ['What happened', 'Once there is more than one person in the account', 'Same', 'Same'],
           ['AI model', 'Yes (edits it)', 'Yes (reads it)', 'No'],
@@ -753,7 +750,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         { t: 'h2', id: 'sections', text: 'The sections, one by one' },
         { t: 'dl', items: [
           ['Your account', 'Your name, email and role. Opens [My account](/docs/tutorial-administracion/mi-cuenta).'],
-          ['Team', '**Users** (invite people and decide what each can do, see [Users](/docs/tutorial-administracion/usuarios)), **Order approval** (the value above which an order needs approval, and who approves it), **Organization** (subsidiaries and consolidated views, see [Organization](/docs/tutorial-administracion/organizacion)) and **Billing** (your plan and how it is paid, see [Billing](/docs/tutorial-administracion/facturacion)).'],
+          ['Team', '**Users** (invite people and decide what each can do, see [Users](/docs/tutorial-administracion/usuarios)), **Order approval** (the value above which an order needs approval, and who approves it) and **Organization** (subsidiaries and consolidated views, see [Organization](/docs/tutorial-administracion/organizacion)). Your plan and how it is paid are in **My account** (see [Billing](/docs/tutorial-administracion/facturacion)).'],
           ['Data', '**My sales** (upload a new file), **Data sources** (what you already uploaded) and **Set up inventory** (stock, lead times and alerts).'],
           ['Sales by e-mail', 'Administrators only. A private address you forward your sales report to (CSV or Excel), and StockAI takes it as if you had uploaded it, without signing in. If the installation cannot receive mail yet, the card says so and asks you to upload files by hand meanwhile. Below, **Latest messages** lists what arrived.'],
           ['Automation and API', '**Automation** (scheduled retraining, API keys and automatic notices, see [Automation](/docs/tutorial-administracion/automatizacion)), **Scheduled reports** (see [Scheduled reports](/docs/tutorial-administracion/reportes-programados)) and **API** (see [API screen](/docs/tutorial-administracion/pantalla-api)). While nothing is connected, the Automation row reads "Optional: automatic alerts and updates to other systems".'],
@@ -829,7 +826,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
           ['Trainings today', 'How many trainings you started today against the daily maximum.'],
           ['API keys', 'How many active keys you have (only on plans with the API).'],
           ['I need more room', 'Opens the dialog to write to us (see [Billing](/docs/tutorial-administracion/facturacion#write-to-us)).'],
-          ['Plan and payment', 'The same information as [Billing](/docs/tutorial-administracion/facturacion): which plan you are on and how it is paid.'],
+          ['Plan and payment', 'Which plan you are on and how it is paid; this is where the subscription is bought or managed (see [Billing](/docs/tutorial-administracion/facturacion)).'],
         ] },
         { t: 'note', tone: 'info', text: 'Reaching a ceiling never deletes anything: it only stops you creating past it. What you already have keeps working.' },
         { t: 'h2', id: 'planning', text: 'How often your purchases are calculated' },
@@ -988,8 +985,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
       nav: 'Billing',
       description: 'Which plan your account is on, how it is paid and when it renews, and how to ask for more room or move to Pro or Max.',
       blocks: [
-        { t: 'p', text: 'Open [Billing](app:/facturacion) from **Settings → Team → Billing**. The same information appears in [My account → Usage and limits](/docs/tutorial-administracion/mi-cuenta#limits), under "Plan and payment". Any role can see it; only an administrator pays or manages the subscription.' },
-        en('facturacion-01-plan', 'Billing screen with the Plan and payment card and the sentence for a plan set by hand', 'The demo account has its plan turned on by us, so the card shows one sentence and no buttons.'),
+        { t: 'p', text: 'Your plan is in [My account → Usage and limits](/docs/tutorial-administracion/mi-cuenta#limits), under "Plan and payment". Any role can see it; only an administrator pays or manages the subscription. After paying by card, PayPal or ONVO you come back to a "Billing" screen that confirms the payment and says if it is taking longer than usual.' },
         { t: 'h2', id: 'plans', text: 'The plans' },
         { t: 'dl', items: [
           ['Free', 'Free for good, with short ceilings and no API, MCP or WhatsApp alerts. Those three show as locked, with the dialog to write to us.'],

@@ -157,8 +157,10 @@ class TestNoDriftFromTheFrontend:
     def test_there_are_form_queries_and_none_is_a_return_marker(self):
         queries = {(s.path, t.query) for s in app_map.SCREENS for t in s.tasks if t.query}
         assert ("/pedidos", "new=1") in queries
-        # Where a payment provider sends the buyer back is not a form to open.
+        # Where a payment provider sends the buyer back is not a form to open
+        # (and since 2026-11-13 not a screen of the map at all).
         assert not any(p == "/facturacion" for p, _ in queries)
+        assert not any("checkout" in q for _, q in queries)
 
     @pytest.mark.parametrize("lang", ["es", "en", "pt"])
     def test_the_rendered_map_is_compact(self, lang):
@@ -576,7 +578,7 @@ class TestPlanValidation:
 
     @pytest.mark.parametrize("path, base", [
         ("/pedidos?new=2", "/pedidos"), ("/pedidos?new=1&x=1", "/pedidos"),
-        ("/pedidos?xnew=1", "/pedidos"), ("/facturacion?checkout=success", "/facturacion"),
+        ("/pedidos?xnew=1", "/pedidos"), ("/mi-cuenta?checkout=success", "/mi-cuenta"),
         ("/archivos?new=1", "/archivos"), ("/pedidos?", "/pedidos"), ("/archivos#nueva", "/archivos"),
     ])
     def test_a_made_up_query_opens_the_screen_without_it(self, path, base):
@@ -585,6 +587,18 @@ class TestPlanValidation:
         query never reaches the browser; the screen it named does."""
         plan = self._plan([{"op": "navigate", "path": path}], path="/compras")
         assert plan["steps"] == [{"op": "navigate", "path": base}]
+
+    def test_the_checkout_return_page_is_never_a_place_to_go(self):
+        """/facturacion only repeated Mi cuenta's «Plan y pago» card; it is kept
+        as the page a payment provider returns to, and is no screen of the map:
+        not offered to the browser's list, not navigable, not a how-to answer."""
+        assert "/facturacion" not in app_map.BY_PATH
+        assert all(s["p"] != "/facturacion" for s in _body()["screens"])
+        for path in ("/facturacion", "/facturacion?checkout=success"):
+            plan = self._plan([{"op": "navigate", "path": path}], path="/compras")
+            assert plan["steps"] == [], path
+        found = app_map.guide("cambiar de plan; administrar mi suscripción", "es", "admin")
+        assert found and found[0]["path"] == "/mi-cuenta", [f["path"] for f in found]
 
     @pytest.mark.parametrize("path", ["/nope?new=1", "/usuarios?x=1"])
     def test_a_made_up_query_on_a_screen_not_offered_is_still_refused(self, path):
@@ -650,7 +664,7 @@ class TestGuide:
         ("subir mis ventas", "/ventas"),
         ("entrenar el pronóstico", "/ventas"),
         ("invitar a un usuario", "/usuarios"),
-        ("cambiar de plan", "/facturacion"),
+        ("cambiar de plan", "/mi-cuenta"),
         ("registrar la recepción de una orden", "/pedidos"),
         ("crear una llave de API", "/automatizacion"),
         ("conectar una carpeta SFTP", "/sincronizacion"),
