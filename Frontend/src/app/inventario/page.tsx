@@ -9,11 +9,11 @@ import Link from 'next/link'
 import RowActions from '@/components/inventory/RowActions'
 import { useRouter } from 'next/navigation'
 import {
- getInventoryStatusPage, getActionableStatusItems, upsertInventoryStock, deleteInventoryStock,
+ getInventoryStatusPage, upsertInventoryStock, deleteInventoryStock,
  patchInventoryStock, listSkuStockRows,
- exportInventoryPO, downloadInventoryPDF,
+ downloadInventoryPDF,
  listInventoryEvents, createInventoryEvent, updateInventoryEvent, deleteInventoryEvent,
- listSuppliers, getDeadCapital, simulateEvent, logPOGeneration, downloadInventoryTemplate,
+ listSuppliers, getDeadCapital, simulateEvent, downloadInventoryTemplate,
  createShrinkage,
  getCalendarCatalog, seedCalendarCatalog, toggleCalendarEntry,
  listEventMultipliers, setEventMultiplier, deleteEventMultiplier,
@@ -24,7 +24,7 @@ import {
 import type {
  InventoryStatusItem, InventoryStock, InventorySignal, AbcClass,
  InventoryCalcExplanation, InventoryEvent, Supplier, DeadCapitalResponse, ExcludedSku,
- EventSimulationResult, POLineDecision, ShrinkageReason, CalendarCatalogEntry, CoverageUnit,
+ EventSimulationResult, ShrinkageReason, CalendarCatalogEntry, CoverageUnit,
  EventMultiplier,
  SupplierCostInflationResponse, MarginErosionResponse, ForecastMoneyResponse,
  CostOfIgnoringResponse, WhyChangedResponse, WhyChangedFieldOrigin,
@@ -45,9 +45,8 @@ import { getUser } from '@/lib/auth'
 import { useToast } from '@/contexts/ToastContext'
 import Tooltip from '@/components/ui/Tooltip'
 import { formatMoney, formatMoneyCompact } from '@/lib/currency'
-import { csvCell, csvNumber, buildCsv, downloadCsv } from '@/lib/csvWriter'
 import { coverageUnitLabel, coverageUnitShort, formatCoverage } from '@/lib/period'
-import { readDecimal, readNumber } from '@/lib/numberInput'
+import { readNumber } from '@/lib/numberInput'
 import {
   DEFAULT_LEAD_TIME_DAYS, DEFAULT_MOQ, DEFAULT_SERVICE_LEVEL,
   isAssumed, sourceLabelKey, type ValueSource,
@@ -1809,15 +1808,10 @@ const SYNC_EDITOR_FIELDS = ['current_stock', 'unit_cost', 'supplier', 'lead_time
 const inputS: React.CSSProperties = { background: 'var(--surface-2)', border: `1px solid var(--border)`, borderRadius: 5, color: 'var(--text)', fontSize: 12, outline: 'none', padding: '3px 7px', width: '100%', boxSizing: 'border-box' }
 
 // ── Provider group ────────────────────────────────────────────────────────────
-function ProviderGroup({ name, items, onEdit, editedQty, editingQtySku, setEditedQty, setEditingQtySku, effectiveQty, coverageUnit, partial }: {
+function ProviderGroup({ name, items, onEdit, coverageUnit, partial }: {
  name: string; items: InventoryStatusItem[]; onEdit: (item: InventoryStatusItem) => void
  /** More than one page exists: the group may continue on the next one. */
  partial?: boolean
- editedQty: Record<string, number>
- editingQtySku: string | null
- setEditedQty: React.Dispatch<React.SetStateAction<Record<string, number>>>
- setEditingQtySku: React.Dispatch<React.SetStateAction<string | null>>
- effectiveQty: (item: InventoryStatusItem) => number
  coverageUnit?: CoverageUnit
 }) {
  const { t } = useLanguage()
@@ -1839,33 +1833,9 @@ function ProviderGroup({ name, items, onEdit, editedQty, editingQtySku, setEdite
  <SignalBadge s={item.signal} />
  <span style={{ color: signalColor(item.signal), fontWeight: 600 }}>{item.coverage_days != null ? `${formatCoverage(item.coverage_days)} ${coverageUnitShort(coverageUnit, t)}` : '—'}</span>
  <span>
- {item.recommended_qty != null && item.recommended_qty > 0 ? (
- editingQtySku === item.sku ? (
- <input
- type="number" min={1} autoFocus
- name={`order-qty-${item.sku}`} aria-label={t('inventory.edit_qty_title')}
- defaultValue={effectiveQty(item)}
- onClick={e => e.stopPropagation()}
- onBlur={e => {
- const n = readDecimal(e.target.value)
- setEditedQty(prev => (n != null && n > 0 ? { ...prev, [item.sku]: n } : prev))
- setEditingQtySku(null)
- }}
- onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
- style={{ width: 70, background: C.card, border: `1px solid ${C.indigo}`, borderRadius: 5, color: C.text, fontSize: 13, fontWeight: 700, padding: '3px 6px', outline: 'none' }}
- />
- ) : (
- <button
- onClick={e => { e.stopPropagation(); setEditingQtySku(item.sku) }}
- title={t('inventory.edit_qty_title')}
- style={{ all: 'unset', cursor: 'pointer', fontWeight: 700, fontSize: 12,
- color: editedQty[item.sku] != null ? C.indigo : C.text,
- borderBottom: `2px dashed ${editedQty[item.sku] != null ? 'var(--accent)' : 'var(--dim)'}`, lineHeight: 1 }}
- >
- {fmt(effectiveQty(item), 2)}
- </button>
- )
- ) : item.recommended_qty === 0
+ {item.recommended_qty != null && item.recommended_qty > 0
+ ? <span style={{ fontWeight: 700, fontSize: 12, color: C.text }}>{fmt(item.recommended_qty, 2)}</span>
+ : item.recommended_qty === 0
  ? <span style={{ color: C.dim, fontSize: 11 }}>{notYetLabel(item, t)}</span>
  : <span style={{ color: C.dim }}>—</span>}
  </span>
@@ -2293,7 +2263,6 @@ export default function InventoryPage() {
  const [editState, setEditState] = useState<EditState | null>(null)
  const [saving, setSaving] = useState(false)
  const [showImport, setShowImport] = useState(false)
- const [exporting, setExporting] = useState(false)
  const [pdfLoading, setPdfLoading] = useState(false)
  const [events, setEvents] = useState<InventoryEvent[]>([])
  const [showEvents, setShowEvents] = useState(false)
@@ -2307,7 +2276,6 @@ export default function InventoryPage() {
  const [updatedSkus, setUpdatedSkus] = useState<Set<string>>(new Set())
  const [suppliers, setSuppliers] = useState<Supplier[]>([])
  const savingRef = useRef(false)
- const exportingEditedRef = useRef(false)
  // "Dinero parado" (capital parado): the one view of money that is not
  // moving — needs no session, reads real stock-level history. See
  // getDeadCapital. The session-bound "dead stock" view it used to sit beside
@@ -2349,8 +2317,6 @@ export default function InventoryPage() {
  const [ignoringToDate, setIgnoringToDate] = useState(todayIso)
  const [ignoringPoWindow, setIgnoringPoWindow] = useState(14)
  const [ignoringPage, setIgnoringPage] = useState(1)
- const [editedQty, setEditedQty] = useState<Record<string, number>>({})
- const [editingQtySku, setEditingQtySku] = useState<string | null>(null)
  const [showShrinkageModal, setShowShrinkageModal] = useState(false)
  // Multi-warehouse (feature 5.4): selector + per-warehouse view. null = all.
  const { warehouses, multi: multiWarehouse } = useWarehouses()
@@ -2363,10 +2329,6 @@ export default function InventoryPage() {
  // added on top. Editing an aggregate has no correct destination — the fields
  // are read-only here and the hint says which tab to use instead.
  const isNetworkStockView = multiWarehouse && !selectedWarehouse
-
- // Effective order quantity for an item: the buyer's edit if present, else the recommendation.
- const effectiveQty = useCallback((item: InventoryStatusItem): number =>
-  editedQty[item.sku] ?? item.recommended_qty ?? 0, [editedQty])
 
  const reloadEvents = useCallback(() => {
  listInventoryEvents().then(setEvents).catch(() => {})
@@ -2393,20 +2355,7 @@ export default function InventoryPage() {
  const [reloadTick, setReloadTick] = useState(0)
  // A forecast adjustment moves the recommendation: refetch the table when one is saved.
  useEffect(() => {
-  const h = (e: Event) => {
-   // The adjusted product's recommendation just moved: an order quantity the
-   // buyer typed against the old one would be sent as if still current.
-   const sku = (e as CustomEvent<{ sku?: string }>).detail?.sku
-   if (sku) {
-    setEditedQty(prev => {
-     if (!(sku in prev)) return prev
-     const { [sku]: _dropped, ...rest } = prev
-     return rest
-    })
-    setEditingQtySku(cur => (cur === sku ? null : cur))
-   }
-   setReloadTick(x => x + 1)
-  }
+  const h = () => { setReloadTick(x => x + 1) }
   window.addEventListener(ADJUSTMENT_RELOAD_EVENT, h)
   return () => window.removeEventListener(ADJUSTMENT_RELOAD_EVENT, h)
  }, [])
@@ -2416,14 +2365,11 @@ export default function InventoryPage() {
  const fetchSeq = useRef(0)
  const hasData = useRef(false)
 
- // Re-reads the current page after a save/import/refresh. Edited order
- // quantities are dropped: they were typed against numbers that just changed.
+ // Re-reads the current page after a save/import/refresh.
  // `sid` is accepted for the callers' readability only: the fetch below reads
  // the current session (or, with none, the stock-only list).
  const load = useCallback(async (_sid?: string) => {
  reloadRef.current = true
- setEditedQty({})
- setEditingQtySku(null)
  setReloadTick(n => n + 1)
  }, [])
 
@@ -2438,7 +2384,6 @@ export default function InventoryPage() {
  if (!wantsStatus) return
  const sid = sessionId
  const full = reloadRef.current || !hasData.current || loadedSessionRef.current !== sid
- if (loadedSessionRef.current !== sid) { setEditedQty({}); setEditingQtySku(null) }
  reloadRef.current = false
  loadedSessionRef.current = sid
  const seq = ++fetchSeq.current
@@ -2871,111 +2816,6 @@ export default function InventoryPage() {
  catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_deleting')) }
  }
 
- // The file follows the tab that is open.
- //
- // `GET /inventory/status/export-po` had no warehouse parameter at all and
- // re-derived the list at network level, while the download menu sits in the
- // page header ABOVE the warehouse selector and stayed enabled with a tab
- // open. The buyer read "Norte needs 40", downloaded a file saying 150, and
- // `logPOGeneration` wrote that into /pedidos as an order they never saw
- // (stability 11.7 — §3.1 again, on the warehouse axis).
- async function handleExport() {
- if (!sessionId) return; setExporting(true)
- try {
-  const { logged } = await exportInventoryPO(sessionId, 0.95, selectedWarehouse ?? undefined)
-  if (!logged) warnPONotLogged()
- }
- catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_exporting')) }
- finally { setExporting(false) }
- }
-
- // The download succeeded and the order did NOT get recorded — two different
- // facts, and the buyer needs both. Without this they walk away believing the
- // order is in Pedidos, where it will never arrive and never be received.
- function warnPONotLogged() {
-  addToast(t('inventory.toast_po_not_logged_title'),
-      t('inventory.toast_po_not_logged_body'), 'error')
- }
-
- // Exports a PO CSV built from the buyer's edited quantities (instead of the
- // server re-deriving them) and logs the decisions via logPOGeneration so
- // edited amounts are reflected in adoption tracking.
- async function exportEditedPO() {
- if (!sessionId || !data || exportingEditedRef.current) return
- // While a warehouse tab is open, `data.items` is still the NETWORK list and
- // the edits the buyer made live in the per-warehouse table, so this export
- // would emit quantities from a view nobody is looking at. The server-side
- // export knows how to scope itself now, so that is what runs instead.
- if (selectedWarehouse) { void handleExport(); return }
- // Every actionable line StockAI put in front of the buyer, whatever they did
- // with it. Splitting here rather than filtering once is what makes
- // 'rejected' reachable at all: a line the buyer zeroed out used to be
- // dropped before the decisions were built, so this export could only ever
- // emit 'approved' or 'modified'. Adoption was structurally incapable of
- // recording a refusal, and a tenant working from this screen saw a green
- // 100% forever — with every urgent SKU also counted as a risk acted on.
- //
- // "Every actionable line" means the whole catalogue's, not the page on screen:
- // they are fetched here by signal (urgent + soon only), so a 5,000-SKU tenant
- // downloads the lines that need a decision and nothing else.
- exportingEditedRef.current = true
- let actionable: InventoryStatusItem[]
- try { actionable = await getActionableStatusItems(sessionId) }
- catch (e: unknown) { setError(e); return }
- finally { exportingEditedRef.current = false }
- const orderItems = actionable.filter(i => effectiveQty(i) > 0)
- const declined = actionable.filter(i => effectiveQty(i) <= 0)
- if (orderItems.length === 0) return
- // Same artifact as the export on /hoy — same filename, same columns — so it
- // must use the same header keys. This one hardcoded Spanish, so an English
- // user got Spanish headers here and English ones there, from one product.
- // Same writer as /compras and as the backend endpoint — see lib/csvWriter for
- // what raw interpolation was costing this file.
- const header = ['SKU', t('hoy.csv_col_product'), t('hoy.csv_col_quantity'),
-                 t('hoy.csv_col_supplier'), t('hoy.csv_col_estimated_value')]
- const rows = orderItems.map(i => {
-  const qty = effectiveQty(i)
-  return [
-   csvCell(i.sku),
-   csvCell(i.display_name ?? ''),
-   csvNumber(qty),
-   csvCell(i.supplier ?? ''),
-   csvNumber(i.unit_cost == null ? null : qty * i.unit_cost),
-  ]
- })
- downloadCsv('purchase_order.csv', buildCsv(header, rows))
- addToast(t('inventory.toast_export_edited_title'),
-  t('inventory.toast_export_edited_body', { n: orderItems.length, total: actionable.length }), 'success')
- // Log decisions: ordered (edited => 'modified', otherwise 'approved') AND
- // the actionable lines the buyer zeroed out, which are refusals and have to
- // be recorded as such — they are the only thing that can move adoption off
- // 100% from this screen.
- const decisions: POLineDecision[] = [
-  ...orderItems.map(i => ({
-   sku: i.sku,
-   display_name: i.display_name ?? undefined,
-   supplier: i.supplier ?? undefined,
-   signal: i.signal,
-   recommended_qty: i.recommended_qty ?? 0,
-   final_qty: effectiveQty(i),
-   status: (editedQty[i.sku] != null ? 'modified' : 'approved') as 'approved' | 'modified',
-   unit_cost: i.unit_cost ?? undefined,
-  })),
-  ...declined.map(i => ({
-   sku: i.sku,
-   display_name: i.display_name ?? undefined,
-   supplier: i.supplier ?? undefined,
-   signal: i.signal,
-   recommended_qty: i.recommended_qty ?? 0,
-   final_qty: 0,
-   status: 'rejected' as const,
-   unit_cost: i.unit_cost ?? undefined,
-  })),
- ]
- logPOGeneration(sessionId, decisions, undefined, { silent: true })
-  .catch(() => warnPONotLogged())
- }
-
  async function handlePDF() {
  if (!sessionId) return; setPdfLoading(true)
  try { await downloadInventoryPDF(sessionId) }
@@ -3064,14 +2904,11 @@ export default function InventoryPage() {
    icon={<Download size={12} />}
    items={[
     { label: t('inventory.btn_template'),      icon: <Download size={12} />,  onSelect: () => downloadInventoryTemplate().catch(err => setError(err instanceof Error ? err.message : String(err))) },
-    // Both PO exports also RECORD the order (logPOGeneration, analyst+): for
-    // a viewer the file downloaded and then an error said the order was not
-    // saved. The template and the PDF are reads and stay.
-    ...(canEdit ? [
-    { label: t('inventory.btn_export_po'),     icon: <Download size={12} />,  onSelect: handleExport,   disabled: exporting || !sessionId },
-    { label: t('inventory.btn_export_edited'), icon: <Download size={12} />,  onSelect: exportEditedPO, disabled: !sessionId },
-    ] : []),
     { label: t('inventory.menu_pdf'),          icon: <FileText size={12} />,  onSelect: handlePDF,      disabled: pdfLoading || !sessionId },
+    // The purchase order is made in one place: the Panel de compras cart
+    // (duplicate-order guard, cost center, budget, destination warehouse,
+    // approval, send). This menu used to download and record one of its own.
+    { label: t('orders.go_to_hoy'),           icon: <ShoppingCart size={12} />, onSelect: () => router.push('/compras') },
    ]}
   />
  </div>
@@ -3403,14 +3240,14 @@ export default function InventoryPage() {
  <>
  <MobileProviderGroups groups={byProvider} render={provItems => (
   <MobileStockCards items={provItems} coverageUnit={data?.coverage_unit} mode="simple"
-   effectiveQty={effectiveQty} editedQty={editedQty} notYet={i => notYetLabel(i, t)}
+   notYet={i => notYetLabel(i, t)}
    onOpen={i => setDetailSku(i.sku)} ariaLabel={t('inventory.view_provider')} />
  )} />
  <Pagination page={paged.page} pageCount={paged.pageCount} offset={paged.offset} total={paged.total} rowsOnPage={pageItems.length} onPage={setPage} label="SKU" />
  </>
  ) : viewMode === 'provider' ? (
  <>
- <div style={{ padding: 16 }}>{byProvider.map(([provider, provItems]) => <ProviderGroup key={provider || '__none__'} name={provider} items={provItems} onEdit={startEdit} editedQty={editedQty} editingQtySku={editingQtySku} setEditedQty={setEditedQty} setEditingQtySku={setEditingQtySku} effectiveQty={effectiveQty} coverageUnit={data?.coverage_unit} partial={pageCount > 1} />)}</div>
+ <div style={{ padding: 16 }}>{byProvider.map(([provider, provItems]) => <ProviderGroup key={provider || '__none__'} name={provider} items={provItems} onEdit={startEdit} coverageUnit={data?.coverage_unit} partial={pageCount > 1} />)}</div>
  <Pagination page={paged.page} pageCount={paged.pageCount} offset={paged.offset} total={paged.total} rowsOnPage={pageItems.length} onPage={setPage} label="SKU" />
  </>
 
@@ -3675,7 +3512,7 @@ export default function InventoryPage() {
   </div>
  )}
  <MobileStockCards items={pageItems} coverageUnit={data?.coverage_unit} mode={viewMode === 'table' ? 'table' : 'simple'}
-  effectiveQty={effectiveQty} editedQty={editedQty} notYet={i => notYetLabel(i, t)}
+  notYet={i => notYetLabel(i, t)}
   onOpen={i => setDetailSku(i.sku)} ariaLabel={t('inventory.title')} />
  <Pagination page={paged.page} pageCount={paged.pageCount} offset={paged.offset} total={paged.total} rowsOnPage={pageItems.length} onPage={setPage} label="SKU" />
  </div>
@@ -4963,32 +4800,9 @@ export default function InventoryPage() {
  </td>
  <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}`, color: C.muted, fontFamily: 'monospace', fontSize: 11 }}>{fmt(item.lead_time_demand, 0)}</td>
  <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}>
- {item.recommended_qty != null && item.recommended_qty > 0 ? (
- editingQtySku === item.sku ? (
- <input
- type="number" min={1} autoFocus
- name={`order-qty-${item.sku}`} aria-label={t('inventory.edit_qty_title')}
- defaultValue={effectiveQty(item)}
- onBlur={e => {
- const n = readDecimal(e.target.value)
- setEditedQty(prev => (n != null && n > 0 ? { ...prev, [item.sku]: n } : prev))
- setEditingQtySku(null)
- }}
- onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
- style={{ width: 70, background: C.card, border: `1px solid ${C.indigo}`, borderRadius: 5, color: C.text, fontSize: 13, fontWeight: 700, padding: '3px 6px', outline: 'none' }}
- />
- ) : (
- <button
- onClick={() => setEditingQtySku(item.sku)}
- title={t('inventory.edit_qty_title')}
- style={{ all: 'unset', cursor: 'pointer', fontWeight: 700, fontSize: 13,
- color: editedQty[item.sku] != null ? C.indigo : C.text,
- borderBottom: `2px dashed ${editedQty[item.sku] != null ? 'var(--accent)' : 'var(--dim)'}`, lineHeight: 1 }}
- >
- {fmt(effectiveQty(item), 2)}
- </button>
- )
- ) : item.recommended_qty === 0
+ {item.recommended_qty != null && item.recommended_qty > 0
+ ? <span style={{ fontWeight: 700, fontSize: 13, color: C.text }}>{fmt(item.recommended_qty, 2)}</span>
+ : item.recommended_qty === 0
  ? <span style={{ color: C.dim, fontSize: 11 }}>{notYetLabel(item, t)}</span>
  : '—'}
  </td>
@@ -5094,8 +4908,6 @@ export default function InventoryPage() {
     onEdit={i => startEdit(i)}
     // One sheet at a time: the confirmation replaces the detail.
     onDelete={sku => { setDetailSku(null); handleDelete(sku) }}
-    qty={detail ? effectiveQty(detail) : 0}
-    onQtyChange={(sku, n) => setEditedQty(prev => ({ ...prev, [sku]: n }))}
     notYet={i => notYetLabel(i, t)}
     calc={detail ? (
      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>

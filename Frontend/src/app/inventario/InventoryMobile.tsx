@@ -16,7 +16,7 @@
  * in as a slot (`calc`) instead of being imported.
  */
 import { useState } from 'react'
-import { ChevronDown, Edit2, Trash2, Minus, Plus } from 'lucide-react'
+import { ChevronDown, Edit2, Trash2 } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { BottomSheet, MobileList, MobileCard, StatusBadge, signalTone } from '@/components/mobile'
 import SharedSignalBadge from '@/components/ui/SignalBadge'
@@ -25,7 +25,6 @@ import { formatMoney, formatMoneyCompact } from '@/lib/currency'
 import { coverageUnitShort, formatCoverage } from '@/lib/period'
 import { incomingText } from '@/lib/incomingCopy'
 import { fmtNum } from '@/lib/numberLocale'
-import { readDecimal } from '@/lib/numberInput'
 import type { InventoryStatusItem, InventorySignal, CoverageUnit, Supplier } from '@/lib/types'
 
 // ── Shared form styles for phone forms ──────────────────────────────────────
@@ -107,13 +106,11 @@ export function MobileMetricGrid({ metrics, ariaLabel }: { metrics: MobileMetric
 }
 
 // ── Stock cards (simple / table / provider views) ───────────────────────────
-export function MobileStockCards({ items, coverageUnit, mode, effectiveQty, editedQty, notYet, onOpen, ariaLabel }: {
+export function MobileStockCards({ items, coverageUnit, mode, notYet, onOpen, ariaLabel }: {
   items: InventoryStatusItem[]
   coverageUnit?: CoverageUnit
   /** `simple` leads with the quantity to order; `table` with the stock on hand. */
   mode: 'simple' | 'table'
-  effectiveQty: (item: InventoryStatusItem) => number
-  editedQty: Record<string, number>
   notYet: (item: InventoryStatusItem) => string
   onOpen: (item: InventoryStatusItem) => void
   ariaLabel?: string
@@ -122,7 +119,7 @@ export function MobileStockCards({ items, coverageUnit, mode, effectiveQty, edit
   return (
     <MobileList ariaLabel={ariaLabel}>
       {items.map(item => {
-        const qty = effectiveQty(item)
+        const qty = item.recommended_qty ?? 0
         const hasQty = item.recommended_qty != null && item.recommended_qty > 0
         const cov = item.coverage_days != null
           ? `${formatCoverage(item.coverage_days)} ${coverageUnitShort(coverageUnit, t)}`
@@ -141,13 +138,11 @@ export function MobileStockCards({ items, coverageUnit, mode, effectiveQty, edit
             subtitle={secondary || undefined}
             status={{ label: signalLabel(t, item.signal), tone: signalTone(item.signal) }}
             value={hasQty
-              ? <span style={{ color: editedQty[item.sku] != null ? 'var(--accent)' : undefined }}>{fmtNum(qty)}</span>
+              ? <span>{fmtNum(qty)}</span>
               : <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--dim)' }}>
                   {item.recommended_qty === 0 ? notYet(item) : '—'}
                 </span>}
-            valueCaption={hasQty
-              ? (editedQty[item.sku] != null ? t('inventory.m_qty_caption_edited') : t('inventory.m_qty_caption'))
-              : undefined}
+            valueCaption={hasQty ? t('inventory.m_qty_caption') : undefined}
             onClick={() => onOpen(item)}
             ariaLabel={`${item.display_name || item.sku}, ${signalLabel(t, item.signal)}`}
           >
@@ -225,7 +220,7 @@ function Fact({ label, children }: { label: React.ReactNode; children: React.Rea
 
 export function MobileSkuSheet({
   item, coverageUnit, onClose, canEdit, onEdit, onDelete,
-  qty, onQtyChange, notYet, calc,
+  notYet, calc,
 }: {
   item: InventoryStatusItem | null
   coverageUnit?: CoverageUnit
@@ -233,9 +228,6 @@ export function MobileSkuSheet({
   canEdit: boolean
   onEdit: (item: InventoryStatusItem) => void
   onDelete: (sku: string) => void
-  /** The quantity the buyer will order (their edit, else the recommendation). */
-  qty: number
-  onQtyChange: (sku: string, qty: number) => void
   notYet: (item: InventoryStatusItem) => string
   /** The calculation, "why it changed", planning values and the what-if
    *  simulator — rendered by page.tsx, which owns those panels. */
@@ -243,26 +235,11 @@ export function MobileSkuSheet({
 }) {
   const { t } = useLanguage()
   const [showCalc, setShowCalc] = useState(false)
-  const [draft, setDraft] = useState<string | null>(null)
   const open = !!item
   const it = item
   const hasQty = !!it && it.recommended_qty != null && it.recommended_qty > 0
-  const shownQty = draft ?? String(qty)
 
-  function commit(raw: string) {
-    if (!it) return
-    // Never truncated: a typed 12.5 is 12.5 (math audit O11).
-    const n = readDecimal(raw)
-    if (n != null && n > 0) onQtyChange(it.sku, n)
-    setDraft(null)
-  }
-  function step(d: number) {
-    if (!it) return
-    const n = Math.max(1, readDecimal((readDecimal(shownQty) || qty) + d) ?? qty)
-    onQtyChange(it.sku, n)
-    setDraft(null)
-  }
-  function close() { setShowCalc(false); setDraft(null); onClose() }
+  function close() { setShowCalc(false); onClose() }
 
   return (
     <BottomSheet
@@ -295,34 +272,15 @@ export function MobileSkuSheet({
             )}
           </div>
 
-          {/* The quantity to order, editable — the phone twin of the dashed
-              number in the desktop table, feeding the same "edited order"
-              export. */}
+          {/* The quantity to order, as the desktop table shows it. Orders are
+              made in the Panel de compras cart, or one product at a time with
+              the order button in the calculation below. */}
           <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>{t('inventory.col_qty_to_order')}</div>
             {hasQty ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button type="button" className="mobile-btn mobile-btn-secondary" style={{ flex: '0 0 48px', padding: 0 }}
-                  onClick={() => step(-1)} aria-label={t('mobile.qty_decrease')}><Minus size={18} aria-hidden="true" /></button>
-                <input
-                  type="number" inputMode="decimal" min={1} enterKeyHint="done"
-                  name={`m-order-qty-${it.sku}`} aria-label={t('inventory.edit_qty_title')}
-                  value={shownQty}
-                  onChange={e => setDraft(e.target.value)}
-                  onBlur={e => commit(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-                  style={{ ...mInput, textAlign: 'center', fontSize: 18, fontWeight: 800, flex: 1 }}
-                />
-                <button type="button" className="mobile-btn mobile-btn-secondary" style={{ flex: '0 0 48px', padding: 0 }}
-                  onClick={() => step(1)} aria-label={t('mobile.qty_increase')}><Plus size={18} aria-hidden="true" /></button>
-              </div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>{fmtNum(it.recommended_qty ?? 0)}</div>
             ) : (
               <div style={{ fontSize: 15, color: 'var(--dim)' }}>{it.recommended_qty === 0 ? notYet(it) : '—'}</div>
-            )}
-            {qty !== (it.recommended_qty ?? 0) && hasQty && (
-              <div style={{ fontSize: 12, color: 'var(--dim)', marginTop: 6 }}>
-                {t('inventory.m_qty_recommended', { n: fmtNum(it.recommended_qty ?? 0) })}
-              </div>
             )}
             {(it.incoming_qty ?? 0) > 0 && (
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>

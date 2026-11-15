@@ -1925,18 +1925,6 @@ export const getInventoryStatusPage = (
   return request<InventoryStatusResponse>('GET', `/inventory/status?${qs.toString()}`, undefined, opts)
 }
 
-/** Every line the buyer is told to order (urgent + soon), whole. The edited-PO
- *  export acts on all of them, not just the page on screen, so it asks for the
- *  actionable subset explicitly instead of holding the full list in memory. */
-export const getActionableStatusItems = async (sessionId: string, serviceLevel = 0.95) => {
-  const [urgent, soon] = await Promise.all(['PEDIR_YA', 'PEDIR_PRONTO'].map(signal =>
-    request<InventoryStatusResponse>(
-      'GET',
-      `/inventory/status?session_id=${sessionId}&service_level=${serviceLevel}&signal=${signal}`,
-    )))
-  return [...urgent.items, ...soon.items]
-}
-
 export const getInventoryDashboardSummary = (sessionId: string) =>
   request<InventoryDashboardSummary>('GET', `/inventory/dashboard-summary?session_id=${sessionId}`)
 
@@ -2042,46 +2030,18 @@ export const deleteTransferLane = (fromWarehouse: string, toWarehouse: string) =
 
 // ── PDF export ────────────────────────────────────────────────────────────────
 //
-// These three used to do a bare `fetch` and `throw new Error('HTTP ' + status)`,
-// skipping `downloadBlob` 700 lines above — which handles a 401 by refreshing
-// the token and retrying, the way every other action in the app does. Access
-// tokens live 15 minutes and the refresh is purely reactive, so reading the
-// semáforo for twenty minutes (normal on that screen) and then pressing
-// "Exportar OC" rendered the literal string "HTTP 401" in the error banner:
-// no file, no purchase order logged, and no hint that reloading would fix it.
+// These downloads used to do a bare `fetch` and `throw new Error('HTTP ' + status)`,
+// skipping `downloadBlob` above — which handles a 401 by refreshing the token
+// and retrying, the way every other action in the app does. Access tokens live
+// 15 minutes and the refresh is purely reactive, so reading the semáforo for
+// twenty minutes (normal on that screen) and then pressing a download rendered
+// the literal string "HTTP 401" in the error banner, with no hint that
+// reloading would fix it.
 export const downloadInventoryPDF = async (sessionId: string, serviceLevel = 0.95) =>
   downloadBlob(
     `/inventory/report/pdf?session_id=${sessionId}&service_level=${serviceLevel}`,
     `inventory_${new Date().toISOString().slice(0, 10)}.pdf`,
   )
-
-export const exportInventoryPO = async (
-  sessionId: string, serviceLevel = 0.95, warehouse?: string,
-) => {
-  // `warehouse` follows the tab the buyer has open. Without it the endpoint
-  // re-derives the list at network level, so the file disagreed with the
-  // screen — and the order logged below was the one the file said
-  // (stability 11.7).
-  const wh = warehouse ? `&warehouse=${encodeURIComponent(warehouse)}` : ''
-  await downloadBlob(
-    `/inventory/status/export-po?session_id=${sessionId}&service_level=${serviceLevel}${wh}`,
-    'purchase_order.csv',
-  )
-  // The CSV is in the buyer's hands either way, but the `po_history` row is
-  // what makes the order EXIST for the product: /pedidos lists it, reception
-  // is tracked against it and supplier lead-time learning reads it. This used
-  // to be `.catch(() => {})` — "fire and forget" — so a failed log left the
-  // buyer with a file and the app with no order, and the only hint was the
-  // interceptor's generic toast landing right after a successful download.
-  // Silenced here so the caller can say the specific thing instead.
-  let logged = true
-  // Logged against the same warehouse the file was built for: the order lands
-  // in /pedidos with a destination, and reception credits the place that
-  // actually needs the goods.
-  try { await logPOGeneration(sessionId, undefined, warehouse, { silent: true }) }
-  catch { logged = false }
-  return { logged }
-}
 
 export const downloadInventoryTemplate = async () =>
   downloadBlob('/inventory/template.csv', 'inventory_template.csv')
