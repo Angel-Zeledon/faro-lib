@@ -130,6 +130,10 @@ _ALLOWED = {
     # pantalla") that the grader looks for. Fixtures and model-output
     # vocabulary, never shown to a user.
     "scripts/voice_ask_eval.py",
+    # The figure checker reads the scale words an answer is WRITTEN with
+    # ("17 mil", "2 millones", "1 millón") to compare the figure at the value
+    # it says. Model-output vocabulary it parses, never shown to anyone.
+    "assistant/grounding.py",
     "dataframes/canonical.py",
     # Canonical COLUMN names, not copy: this module writes a CSV that StockAI's own
     # detector reads back, and the quick-start config names the columns in it.
