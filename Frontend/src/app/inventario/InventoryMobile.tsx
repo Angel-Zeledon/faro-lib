@@ -229,8 +229,9 @@ export function MobileSkuSheet({
   onEdit: (item: InventoryStatusItem) => void
   onDelete: (sku: string) => void
   notYet: (item: InventoryStatusItem) => string
-  /** The calculation, "why it changed", planning values and the what-if
-   *  simulator — rendered by page.tsx, which owns those panels. */
+  /** The order button, the calculation, "why it changed", the forecast
+   *  adjustment and the planning values — rendered by page.tsx, which owns
+   *  those panels. */
   calc?: React.ReactNode
 }) {
   const { t } = useLanguage()

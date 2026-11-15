@@ -70,12 +70,11 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['MOQ', "La compra mínima del proveedor. Nunca recomendamos menos."],
           ['ABC-XYZ', "A/B/C es cuánto dinero mueve; X/Y/Z qué tan predecible es la venta. AZ es el más delicado."],
           ['Valor bodega', "Stock por costo unitario. Solo si registraste el costo."],
-          ['Acciones', "**Simular escenarios** (el ícono de deslizadores, abre el desglose con el simulador), **Editar** (lápiz) y **Eliminar** (papelera, solo si el producto tiene stock registrado)."],
+          ['Acciones', "**Simular escenarios** (el ícono de deslizadores, abre [Escenarios](/docs/tutorial-datos-y-analisis/escenarios), donde corres el semáforo real con otra demanda o un retraso del proveedor), **Editar** (lápiz) y **Eliminar** (papelera, solo si el producto tiene stock registrado)."],
         ] },
 
         { t: 'h3', id: 'calc', text: 'El desglose de una fila' },
-        { t: 'p', text: "Al abrir ▶ ves, en el orden del cálculo: la cobertura, la demanda diaria pronosticada, el tiempo de entrega, el colchón de seguridad, el punto de pedido y por qué la cantidad sugerida es la que es (incluida la compra mínima). Debajo vienen **«¿Por qué cambió este número?»** (qué cambió desde el día anterior y si vino de una actualización del pronóstico o de tu negocio), el ajuste manual del pronóstico, los valores de planificación con su origen y el **«Simulador de escenarios»**: mueve el tiempo de entrega, la variación de demanda y el stock adicional para comparar la **«Recomendación original»** con la de **«Con estos cambios»**. El simulador no guarda nada." },
-        { t: 'img', src: 'inventario-06-calculo', size: [2880, 2000], alt: "Fila expandida con el desglose del cálculo, el panel de por qué cambió y el simulador de escenarios", caption: "El desglose de una fila, con el simulador abajo." },
+        { t: 'p', text: "Al abrir ▶ ves, en el orden del cálculo: la cobertura, la demanda diaria pronosticada, el tiempo de entrega, el colchón de seguridad, el punto de pedido y por qué la cantidad sugerida es la que es (incluida la compra mínima). Debajo vienen **«¿Por qué cambió este número?»** (qué cambió desde el día anterior y si vino de una actualización del pronóstico o de tu negocio), el ajuste manual del pronóstico y los valores de planificación con su origen. Para ver qué pasaría con otra demanda o con un proveedor que se atrasa, usa [Escenarios](/docs/tutorial-datos-y-analisis/escenarios): corre el semáforo de verdad sin cambiar nada." },
         { t: 'p', text: "Para entender las piezas del cálculo lee [Punto de reorden](/docs/conceptos/punto-de-reorden), [Stock de seguridad](/docs/conceptos/stock-de-seguridad) y [En camino](/docs/conceptos/en-camino)." },
 
         { t: 'h3', id: 'edit-row', text: 'Editar un producto a mano' },
@@ -564,12 +563,11 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['MOQ', "The supplier's minimum order. We never recommend less."],
           ['ABC-XYZ', "A/B/C is how much money it moves; X/Y/Z how predictable its sales are. AZ is the trickiest."],
           ['Warehouse value', "Stock times unit cost. Only when you recorded the cost."],
-          ['Actions', "**Simulate scenarios** (the sliders icon, opens the breakdown with the simulator), **Edit** (pencil) and **Delete** (bin, only when the product has a stock record)."],
+          ['Actions', "**Simulate scenarios** (the sliders icon, opens [Scenarios](/docs/tutorial-datos-y-analisis/escenarios), where you run the real stock signal with a different demand or a supplier delay), **Edit** (pencil) and **Delete** (bin, only when the product has a stock record)."],
         ] },
 
         { t: 'h3', id: 'calc', text: "A row's breakdown" },
-        { t: 'p', text: "Opening ▶ shows, in the order of the calculation: coverage, forecast daily demand, lead time, safety buffer, reorder point and why the suggested quantity is what it is (minimum order included). Below come **“Why did this number change?”** (what changed since the previous day, and whether it came from a forecast update or from your business), the manual forecast adjustment, the planning values with their origin and the **“Scenario simulator”**: move the lead time, the demand variation and the extra stock on hand to compare the **“Original recommendation”** with **“With these changes”**. The simulator saves nothing." },
-        { t: 'img', src: 'inventario-06-calculo', size: [2880, 2000], alt: "Expanded row with the calculation breakdown, the why-it-changed panel and the scenario simulator", caption: "A row's breakdown, with the simulator at the bottom." },
+        { t: 'p', text: "Opening ▶ shows, in the order of the calculation: coverage, forecast daily demand, lead time, safety buffer, reorder point and why the suggested quantity is what it is (minimum order included). Below come **“Why did this number change?”** (what changed since the previous day, and whether it came from a forecast update or from your business), the manual forecast adjustment and the planning values with their origin. To see what would happen with a different demand or a supplier running late, use [Scenarios](/docs/tutorial-datos-y-analisis/escenarios): it runs the real stock signal without changing anything." },
         { t: 'p', text: "To understand the pieces of the calculation, read [Reorder point](/docs/conceptos/punto-de-reorden), [Safety stock](/docs/conceptos/stock-de-seguridad) and [In transit](/docs/conceptos/en-camino)." },
 
         { t: 'h3', id: 'edit-row', text: 'Editing a product by hand' },

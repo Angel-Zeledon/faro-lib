@@ -1851,165 +1851,6 @@ function ProviderGroup({ name, items, onEdit, coverageUnit, partial }: {
 function fmt(n: number | null | undefined, d = 1) { if (n == null) return '—'; return n.toLocaleString(undefined, { maximumFractionDigits: d }) }
 function fmtCurrency(n: number | null | undefined) { return formatMoney(n) }
 
-// ── Simulator helpers ─────────────────────────────────────────────────────────
-// The simulator answers "how would the order MOVE if…", so it is anchored to
-// the backend's own recommendation and only adds the difference between two
-// runs of this approximation (changed inputs minus unchanged ones). It used to
-// print its own approximation as the "with changes" figure, and that
-// approximation disagreed with the real one before any slider moved: it read
-// a per-WEEK demand as per day (7x on a weekly tenant), rounded up to MOQ
-// MULTIPLES (need 520, minimum 500 -> 1000), and ignored stock already on its
-// way — a fake delta at the defaults (math audit 2026-10-01).
-function simulateRecommendation(
- currentStock: number,
- dailyDemand: number,
- avgStd: number,
- leadTime: number,
- moq: number,
- incoming = 0,
-): number {
- const z = 1.645
- const demandLT = dailyDemand * leadTime
- const safetyStock = z * avgStd * Math.sqrt(leadTime)
- const raw = Math.max(0, demandLT + safetyStock - currentStock - incoming)
- // MOQ is a MINIMUM, never a multiple — the backend's _calc_recommended.
- if (raw > 0 && moq > 0) return Math.max(Math.ceil(raw), moq)
- return Math.round(raw)
-}
-
-function SimulatorPanel({ item }: { item: InventoryStatusItem }) {
- const { t } = useLanguage()
- // Inside the phone's detail sheet the three sliders stack: a third of 328px
- // is not a slider a thumb can hold.
- const narrow = useIsNarrow()
- const exp = item.calc_explanation
- if (!exp || !item.daily_demand || item.daily_demand <= 0) return null
-
- const [ltDelta,    setLtDelta]    = useState(0)
- const [demandMult, setDemandMult] = useState(100)
- const [stockDelta, setStockDelta] = useState(0)
-
- // Per DAY, from the breakdown (the status row's `daily_demand` is per bucket
- // of the planning period); the days are the protection interval the
- // backend multiplied by (lead time + review period).
- const baseDemand  = exp.daily_demand ?? 0
- const origLT      = exp.protection_interval_days ?? item.lead_time_days ?? DEFAULT_LEAD_TIME_DAYS
- const simLeadTime = Math.max(1, origLT + ltDelta)
- const simDemand   = baseDemand * demandMult / 100
- const simStock    = Math.max(0, (item.current_stock ?? 0) + stockDelta)
- const incoming    = exp.incoming ?? 0
-
- // Approximate a per-day sigma from the published safety stock:
- // safety_stock = z * avgStd * sqrt(days) -> avgStd = safety_stock / (z * sqrt(days))
- const origSS = exp.safety_stock ?? 0
- const z      = 1.645
- const avgStd = origLT > 0 ? origSS / (z * Math.sqrt(origLT)) : 0
-
- const moq            = item.moq ?? 1
- const baseline       = simulateRecommendation(item.current_stock ?? 0, baseDemand, avgStd, origLT, moq, incoming)
- const changed        = simulateRecommendation(simStock, simDemand, avgStd, simLeadTime, moq, incoming)
- const originalRec    = item.recommended_qty ?? 0
- const simRecommended = Math.max(0, originalRec + changed - baseline)
- const delta          = simRecommended - originalRec
- const deltaColor     = delta > 0 ? '#ef4444' : delta < 0 ? '#22c55e' : C.muted
-
- const sliderS: React.CSSProperties = { width: '100%', cursor: 'pointer', accentColor: 'var(--accent)', ...(narrow ? { height: 36, margin: 0 } : {}) }
-
- return (
-  <div style={{
-   background: 'color-mix(in srgb, var(--accent) 4%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 15%, transparent)',
-   borderRadius: 8, padding: '16px 18px', marginTop: 8,
-  }}>
-   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', marginBottom: 14,
-    textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-    {t('inventory.sim_title')}
-   </div>
-
-   <div style={{ display: 'grid', gridTemplateColumns: narrow ? '1fr' : '1fr 1fr 1fr', gap: narrow ? 20 : 16 }}>
-    {/* Lead time slider */}
-    <div>
-     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: C.muted, marginBottom: 6 }}>
-      <span>{t('inventory.sim_lead_time')}</span>
-      <span style={{ fontWeight: 700, color: ltDelta !== 0 ? '#f59e0b' : C.text }}>
-       {simLeadTime}d {ltDelta > 0 ? `(+${ltDelta})` : ltDelta < 0 ? `(${ltDelta})` : ''}
-      </span>
-     </div>
-     <input type="range" min={-10} max={30} value={ltDelta}
-      name="sim_lead_time" aria-label={t('inventory.sim_lead_time')}
-      onChange={e => setLtDelta(Number(e.target.value))} style={sliderS} />
-     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: C.dim }}>
-      <span>-10d</span><span>+30d</span>
-     </div>
-    </div>
-
-    {/* Demand slider */}
-    <div>
-     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: C.muted, marginBottom: 6 }}>
-      <span>{t('inventory.sim_demand_variation')}</span>
-      <span style={{ fontWeight: 700, color: demandMult !== 100 ? '#f59e0b' : C.text }}>
-       {demandMult}% {demandMult !== 100 ? `(${simDemand.toFixed(1)} ${t('inventory.calc_unit_per_day')})` : ''}
-      </span>
-     </div>
-     <input type="range" min={50} max={200} step={5} value={demandMult}
-      name="sim_demand_variation" aria-label={t('inventory.sim_demand_variation')}
-      onChange={e => setDemandMult(Number(e.target.value))} style={sliderS} />
-     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: C.dim }}>
-      <span>-50%</span><span>+100%</span>
-     </div>
-    </div>
-
-    {/* Stock slider */}
-    <div>
-     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: C.muted, marginBottom: 6 }}>
-      <span>{t('inventory.sim_extra_stock')}</span>
-      <span style={{ fontWeight: 700, color: stockDelta !== 0 ? '#f59e0b' : C.text }}>
-       {stockDelta > 0 ? `+${stockDelta}` : stockDelta} {t('inventory.unit_und')}
-      </span>
-     </div>
-     <input type="range" min={-(item.current_stock ?? 0)} max={(item.current_stock ?? 0) * 2}
-      step={Math.max(1, Math.floor((item.current_stock ?? 50) / 10))}
-      value={stockDelta}
-      name="sim_extra_stock" aria-label={t('inventory.sim_extra_stock')}
-      onChange={e => setStockDelta(Number(e.target.value))} style={sliderS} />
-     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: C.dim }}>
-      <span>-{item.current_stock ?? 0}</span><span>+{(item.current_stock ?? 0) * 2}</span>
-     </div>
-    </div>
-   </div>
-
-   {/* Result */}
-   <div style={{
-    marginTop: 16, padding: '12px 16px', borderRadius: 8,
-    background: 'var(--surface)', border: `1px solid ${C.border}`,
-    display: 'flex', alignItems: 'center', gap: 16, flexWrap: narrow ? 'wrap' : undefined,
-   }}>
-    <div>
-     <div style={{ fontSize: 11, color: C.dim, marginBottom: 2 }}>{t('inventory.sim_original_rec')}</div>
-     <div style={{ fontSize: 17, fontWeight: 800, color: C.muted }}>{fmtNum(originalRec)} {t('inventory.unit_und')}</div>
-    </div>
-    <div style={{ fontSize: 17, color: C.dim, display: narrow ? 'none' : undefined }}>→</div>
-    <div>
-     <div style={{ fontSize: 11, color: C.dim, marginBottom: 2 }}>{t('inventory.sim_with_changes')}</div>
-     <div style={{ fontSize: 20, fontWeight: 900, color: delta > 0 ? '#ef4444' : delta < 0 ? '#22c55e' : C.text }}>
-      {fmtNum(simRecommended)} {t('inventory.unit_und')}
-     </div>
-    </div>
-    {delta !== 0 && (
-     <div style={{ fontSize: 13, color: deltaColor, fontWeight: 600 }}>
-      {delta > 0 ? `+${fmtNum(delta)} ${t('inventory.sim_units_more')}` : `${fmtNum(Math.abs(delta))} ${t('inventory.sim_units_less')}`}
-     </div>
-    )}
-    <button onClick={() => { setLtDelta(0); setDemandMult(100); setStockDelta(0) }}
-     style={{ all: 'unset', cursor: 'pointer', marginLeft: 'auto', fontSize: 11,
-      color: C.dim, padding: '4px 10px', border: `1px solid ${C.border}`, borderRadius: 6,
-      ...(narrow ? { minHeight: 44, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', fontSize: 14, padding: '0 16px', borderRadius: 10 } : {}) }}>
-     {t('inventory.btn_reset')}
-    </button>
-   </div>
-  </div>
- )
-}
-
 // ── "Why is today's number different" (stability.md 19.7) ───────────────────
 // The buyer's actual question is "was it my business or your opinion" — so
 // this answers THAT first, in one sentence, before any field-level detail.
@@ -2126,7 +1967,7 @@ function WhyChangedPanel({ sku }: { sku: string }) {
 //
 // Mount-on-demand rather than "render every row and toggle data-open": only one
 // row is ever expanded, and pre-rendering all of them would put a CalcExplainer,
-// a PlanningValues and a stateful SimulatorPanel inside every one of the 100
+// a PlanningValues and a WhyChangedPanel fetch inside every one of the 100
 // rows on the page.
 function useOpenAfterMount(): boolean {
  const [open, setOpen] = useState(false)
@@ -2189,7 +2030,6 @@ function ExpandedCalcPanel({ item, sessionId, coverageUnit, onOrdered, onEdit }:
        {/* Which of the four planning numbers are the buyer's and which are ours,
            plus what the lead-time learning is waiting for. */}
        <PlanningValues item={item} />
-       <SimulatorPanel item={item} />
       </div>
      </div>
     </div>
@@ -4814,13 +4654,16 @@ export default function InventoryPage() {
  <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}`, fontFamily: 'monospace', fontSize: 11, color: C.muted }}>{item.inventory_value != null ? fmtCurrency(item.inventory_value) : '—'}</td>
  <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}>
  <div style={{ display: 'flex', gap: 4 }}>
+ {/* "What if" lives in one place: /escenarios runs the real semáforo for a
+     product's demand or a supplier's delay. This row used to open a slider
+     panel that approximated the order in the browser instead. */}
  {item.calc_explanation && item.daily_demand && (
-  <button data-tour={idx === 0 ? 'inv.simulate' : undefined} onClick={() => setExpandedSku(isExpanded ? null : item.sku)} title={t('inventory.title_simulate_scenarios')}
-   style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: isExpanded ? C.indigo : C.dim, display: 'flex' }}
+  <Link href="/escenarios" data-tour={idx === 0 ? 'inv.simulate' : undefined} title={t('inventory.title_simulate_scenarios')} aria-label={t('inventory.title_simulate_scenarios')}
+   style={{ padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }}
    onMouseEnter={e => (e.currentTarget.style.color = C.indigo)}
-   onMouseLeave={e => (e.currentTarget.style.color = isExpanded ? C.indigo : C.dim)}>
-   <Sliders size={13} />
-  </button>
+   onMouseLeave={e => (e.currentTarget.style.color = C.dim)}>
+   <Sliders size={13} aria-hidden="true" />
+  </Link>
  )}
  {canEdit && <button data-tour={idx === 0 ? 'inv.edit' : undefined} data-voice-opens onClick={() => startEdit(item)} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={13} /></button>}
  {canEdit && item.has_stock && <button onClick={() => handleDelete(item.sku)} title={t('inventory.title_delete')} style={{ all: 'unset', cursor: 'pointer', padding: 4, borderRadius: 5, color: C.dim, display: 'flex' }} onMouseEnter={e => (e.currentTarget.style.color = C.red)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Trash2 size={13} /></button>}
@@ -4917,7 +4760,6 @@ export default function InventoryPage() {
       <WhyChangedPanel sku={detail.sku} />
       <ForecastAdjustPanel sku={detail.sku} />
       <PlanningValues item={detail} />
-      <SimulatorPanel item={detail} />
      </div>
     ) : undefined}
    />
