@@ -483,6 +483,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           ['Notas', 'Condiciones especiales, contacto, observaciones.'],
           ['Pedido mínimo y envío', 'Opcionales: **Pedido mínimo (monto)**, **Pedido mínimo (unidades)**, **Capacidad por envío (m³)** y **(kg)** y **Costo por envío** (lo que cuesta cada contenedor o camión). Los usa el [plan con restricciones](/docs/tutorial-compras/panel-de-compras#constrained-plan) del Panel de compras; déjalos vacíos si no aplican.'],
         ] },
+        { t: 'note', tone: 'info', title: '¿Importaste una lista equivocada?', text: '**«Desactivar todos los proveedores»** (solo administradores, escribiendo el nombre de tu empresa para confirmar) los saca de la lista y de los pedidos nuevos sin borrarlos: tus órdenes y su historial siguen intactos. Se puede **Deshacer** una vez desde esta pantalla.' },
         { t: 'note', tone: 'warn', title: 'Eliminar un proveedor', text: 'La papelera pide confirmación («Esta acción es irreversible.»). El proveedor desaparece de la lista y de los selectores, y su nombre queda reservado: crear otro con el mismo nombre se rechaza.' },
 
         { t: 'h3', id: 'payment-terms', text: 'Cómo se leen los términos de pago' },
@@ -1019,6 +1020,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           ['Notes', 'Special conditions, contact, remarks.'],
           ['Minimum order and shipping', 'Optional: **Minimum order (amount)**, **Minimum order (units)**, **Capacity per shipment (m³)** and **(kg)** and **Cost per shipment** (what each container or truck costs). Used by the Purchasing Panel\'s [constrained plan](/docs/tutorial-compras/panel-de-compras#constrained-plan); leave them empty if they do not apply.'],
         ] },
+        { t: 'note', tone: 'info', title: 'Imported the wrong list?', text: '**"Deactivate all suppliers"** (administrators only, typing your company\'s name to confirm) takes them out of the list and of new orders without deleting them: your orders and their history stay intact. It can be **Undone** once from this screen.' },
         { t: 'note', tone: 'warn', title: 'Deleting a supplier', text: 'The bin asks for confirmation ("This action is irreversible."). The supplier disappears from the list and the pickers, and its name stays reserved: creating another one with the same name is refused.' },
 
         { t: 'h3', id: 'payment-terms', text: 'How payment terms are read' },
