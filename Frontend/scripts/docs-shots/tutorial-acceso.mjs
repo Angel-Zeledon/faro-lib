@@ -38,7 +38,9 @@ const RUN = process.env.ACCESO_RUN || Date.now().toString(36)
 const PASSWORD = 'Docs-acceso-2026'
 const NEW_PASSWORD = 'Docs-nueva-2026'
 const DEMO_TENANT = 'ten_faro_demo'
-const SUPPLIER = { id: '2651d74c-b604-4ef1-989b-65c30055c3c5', name: 'ImportMax LatAm' }
+// The seeded supplier the order goes to; its id is looked up by name, since a
+// reseed gives it a new one.
+const SUPPLIER = { id: null, name: 'ImportMax LatAm' }
 const FAKE_TOKEN = 'Xk3' + 'a'.repeat(40)   // well-formed, matches nothing
 const LANGS = ['es', 'en']
 const only = process.argv[2]
@@ -264,6 +266,12 @@ async function proveedor() {
   // One order of our own, so answering it changes nothing anybody else captures.
   const login = await api('POST', '/auth/login', { email: 'demo@faro.app', password: 'demo1234' })
   const token = login.access_token
+  if (!SUPPLIER.id) {
+    const list = await api('GET', '/inventory/suppliers', undefined, token)
+    const rows = Array.isArray(list) ? list : (list.suppliers ?? list.items ?? [])
+    SUPPLIER.id = rows.find(s => s.name === SUPPLIER.name)?.id
+    if (!SUPPLIER.id) throw new Error(`supplier ${SUPPLIER.name} not found in the demo tenant`)
+  }
   const poId = process.env.ACCESO_PO_ID || (await api('POST', '/inventory/po', {
     supplier_id: SUPPLIER.id,
     // display_name sent explicitly: the "New order" modal sends none and the
