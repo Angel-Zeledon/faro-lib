@@ -311,7 +311,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           "Marca **«No sobrescribir lo que corregí a mano»** si quieres que solo se llene lo vacío o lo que vino de una importación anterior.",
           "Pulsa **«Importar (N)»**. Verás «Productos importados: N.» y, si alguna fila no se pudo guardar, cuáles.",
         ] },
-        { t: 'img', src: 'configurar-inventario-03-mapeo', size: [2308, 1838], alt: "Importador con el mapeo de columnas, el resumen de filas, la pregunta sobre los números y la vista previa", caption: "Después de elegir el archivo: el mapeo, la pregunta de los números y la vista previa." },
+        { t: 'img', src: 'configurar-inventario-03-mapeo', size: [2308, 1922], alt: "Importador con el mapeo de columnas, el resumen de filas, la pregunta sobre los números y la vista previa", caption: "Después de elegir el archivo: el mapeo, la pregunta de los números y la vista previa." },
         { t: 'note', tone: 'warn', title: 'Si una sincronización es dueña del dato', text: "Si alguna fila cambia un valor que una [sincronización](/docs/tutorial-inventario/sincronizacion) trae de tu sistema, el importador lo dice antes de importar: se importa igual, pero la próxima sincronización lo reemplazará." },
 
         { t: 'h2', id: 'gaps', text: 'Empieza por estos' },
@@ -618,7 +618,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['Legal entities', "Administrator only. “Legal entity of each warehouse (empty = not set)”. Type each warehouse's legal entity and press **Save**. A transfer between warehouses of **different** entities waits for an administrator to approve it; if either warehouse has no entity, the transfer is sent at once as always."],
         ] },
         { t: 'img', src: 'inventario-11-entidades', size: [2396, 322], alt: "Legal entities editor with one field per warehouse", caption: "“Legal entities”: one legal entity per warehouse." },
-        { t: 'img', src: 'inventario-12-rutas', size: [2396, 246], alt: "Transfer lanes editor with From, To, Days, Cost per unit and Fixed cost", caption: "“Transfer lanes”." },
+        { t: 'img', src: 'inventario-12-rutas', size: [2396, 296], alt: "Transfer lanes editor with From, To, Days, Cost per unit and Fixed cost", caption: "“Transfer lanes”." },
         { t: 'img', src: 'inventario-13-reparto', size: [2396, 250], alt: "Demand split editor with each warehouse's percentage and the Will apply as line", caption: "“Demand split” showing how it will apply." },
 
         { t: 'h3', id: 'warehouse-view', text: "One warehouse's view" },
@@ -805,7 +805,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           "Tick **“Do not overwrite what I corrected by hand”** if only empty values, or values from an earlier import, should be filled.",
           "Press **“Import (N)”**. You see “Products imported: N.” and, if some rows could not be saved, which ones.",
         ] },
-        { t: 'img', src: 'configurar-inventario-03-mapeo', size: [2308, 458], alt: "Importer with the column mapping, the row summary, the number question and the preview", caption: "After choosing the file: the mapping, the number question and the preview." },
+        { t: 'img', src: 'configurar-inventario-03-mapeo', size: [2308, 1924], alt: "Importer with the column mapping, the row summary, the number question and the preview", caption: "After choosing the file: the mapping, the number question and the preview." },
         { t: 'note', tone: 'warn', title: 'When a sync owns the value', text: "If some row changes a value a [sync](/docs/tutorial-inventario/sincronizacion) brings from your system, the importer says so before importing: it is imported anyway, but the next sync replaces it." },
 
         { t: 'h2', id: 'gaps', text: 'Start with these' },

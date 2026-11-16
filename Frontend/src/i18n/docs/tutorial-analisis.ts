@@ -365,7 +365,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'p', text: 'Cada aviso trae dos botones: **«Subir ventas»** (te lleva a [Archivos](/docs/tutorial-datos-y-analisis/archivos)) y **«Hacer una prueba histórica»** (baja hasta la tarjeta de la prueba).' },
 
         { t: 'h2', id: 'backtest', text: 'Prueba histórica: medir sin esperar al futuro' },
-        { t: 'img', src: 'precision-04-prueba-historica', size: [2356, 282], alt: 'Tarjeta Prueba histórica con el campo Ocultar los últimos y el botón Hacer la prueba', caption: 'La prueba histórica crea una corrida nueva; no toca tus archivos ni la corrida elegida.' },
+        { t: 'img', src: 'precision-04-prueba-historica', size: [2356, 338], alt: 'Tarjeta Prueba histórica con el campo Ocultar los últimos y el botón Hacer la prueba', caption: 'La prueba histórica crea una corrida nueva; no toca tus archivos ni la corrida elegida.' },
         { t: 'p', text: 'Si no quieres esperar a que lleguen ventas nuevas, la prueba histórica oculta los últimos periodos de tus datos, pronostica con lo anterior y compara con lo que de verdad se vendió en esos periodos.' },
         { t: 'steps', items: [
           'Elige arriba la **Corrida** que quieres probar.',
@@ -611,7 +611,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['Valor de la compra, Unidades a pedir, Productos para pedir ya, Productos con sobrestock', 'Cuatro indicadores con la cifra del escenario, dos barras en la misma escala (gris el plan actual, color el escenario) y la diferencia, o «Sin cambio».'],
           ['Ver todas las cifras', 'Despliega la tabla completa con Plan actual, Escenario y Diferencia para cada métrica.'],
         ] },
-        { t: 'img', src: 'escenarios-03-productos', size: [1408, 4254], alt: 'Tabla Productos más afectados con el semáforo, la cantidad a pedir, la diferencia, la demanda diaria y la entrega', caption: 'Qué productos cambian más con el escenario.' },
+        { t: 'img', src: 'escenarios-03-productos', size: [1408, 4704], alt: 'Tabla Productos más afectados con el semáforo, la cantidad a pedir, la diferencia, la demanda diaria y la entrega', caption: 'Qué productos cambian más con el escenario.' },
         { t: 'p', text: '**«Productos más afectados»** lista, por producto: **Semáforo** en el escenario, **Cantidad a pedir**, **Diferencia** contra el plan, **Demanda diaria** y **Entrega (días)**. Si el escenario no cambia ninguna compra: «Este escenario no cambia ninguna decisión de compra.».' },
         { t: 'h3', id: 'per-period', text: 'Cómo cambia la demanda, periodo a periodo' },
         { t: 'p', text: 'Para los productos que nombra una regla (o, si la regla es general, los cinco que más cambian), un gráfico muestra la demanda **Normal** frente a **Con el escenario**, periodo a periodo. La franja sombreada, **«Mientras llega el pedido»**, es lo que tarda tu proveedor: la demanda que el pedido tiene que cubrir. Debajo, una frase dice por qué el pedido sube, baja o no cambia: por ejemplo, que en los días que tarda el proveedor ese producto vendería más unidades y lo que tienes entre stock y en camino no alcanza, o que todavía lo cubre y no hace falta pedir más.' },
@@ -730,7 +730,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
 
         { t: 'h2', id: 'row-actions', text: 'Acciones de cada fila' },
-        { t: 'img', src: 'historial-02-renombrar', size: [2352, 296], alt: 'Fila del historial con el campo para renombrar y los botones Guardar nombre y Cancelar edición', caption: 'Renombrar se hace en la misma fila.' },
+        { t: 'img', src: 'historial-02-renombrar', size: [2386, 398], alt: 'Fila del historial con el campo para renombrar y los botones Guardar nombre y Cancelar edición', caption: 'Renombrar se hace en la misma fila.' },
         { t: 'dl', items: [
           ['Clic en la fila', 'Si la corrida está Completada, abre sus resultados en [Pronósticos](/docs/tutorial-datos-y-analisis/pronosticos).'],
           ['Diana · Comparar con lo que pasó', 'Abre [Pronóstico vs. realidad](/docs/tutorial-datos-y-analisis/precision) con esa corrida. Aparece en corridas completadas cuando tienes al menos dos.'],
@@ -1223,7 +1223,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'p', text: 'Each notice carries two buttons: **“Upload sales”** (takes you to [Files](/docs/tutorial-datos-y-analisis/archivos)) and **“Run a back-test”** (scrolls down to the back-test card).' },
 
         { t: 'h2', id: 'backtest', text: 'Back-test: measure without waiting for the future' },
-        { t: 'img', src: 'precision-04-prueba-historica', size: [2356, 282], alt: 'Back-test card with the Hold out the last field and the Run the back-test button', caption: 'A back-test creates a new run; it does not touch your files or the chosen run.' },
+        { t: 'img', src: 'precision-04-prueba-historica', size: [2356, 338], alt: 'Back-test card with the Hold out the last field and the Run the back-test button', caption: 'A back-test creates a new run; it does not touch your files or the chosen run.' },
         { t: 'p', text: 'If you do not want to wait for new sales, a back-test hides the last periods of your data, forecasts from what came before, and compares it with what really sold in those periods.' },
         { t: 'steps', items: [
           'Pick the **Run** you want to test at the top.',
@@ -1469,7 +1469,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['Purchase value, Units to order, Products to order now, Products with overstock', 'Four indicators with the scenario figure, two bars on the same scale (grey the current plan, colour the scenario) and the difference, or “No change”.'],
           ['Show every figure', 'Expands the full table with Current plan, Scenario and Difference for each metric.'],
         ] },
-        { t: 'img', src: 'escenarios-03-productos', size: [1408, 4254], alt: 'Most affected products table with the signal, quantity to order, difference, daily demand and lead time', caption: 'Which products change most under the scenario.' },
+        { t: 'img', src: 'escenarios-03-productos', size: [1408, 4704], alt: 'Most affected products table with the signal, quantity to order, difference, daily demand and lead time', caption: 'Which products change most under the scenario.' },
         { t: 'p', text: '**“Most affected products”** lists, per product: the **Signal** under the scenario, **Quantity to order**, **Difference** against the plan, **Daily demand** and **Lead time (days)**. If the scenario changes no purchase: “This scenario changes no purchasing decision.”' },
         { t: 'h3', id: 'per-period', text: 'How demand changes, period by period' },
         { t: 'p', text: 'For the products a rule names (or, for a general rule, the five that change most), a chart shows demand **Normal** against **With the scenario**, period by period. The shaded band, **“While the order arrives”**, is your supplier\'s lead time: the demand the order has to cover. Below it, one sentence says why the order grows, shrinks or stays the same: for example, that during the supplier\'s lead time the product would sell more units and what you have in stock and on the way is not enough, or that it still covers it and nothing more needs ordering.' },
@@ -1588,7 +1588,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
 
         { t: 'h2', id: 'row-actions', text: 'Row actions' },
-        { t: 'img', src: 'historial-02-renombrar', size: [2352, 296], alt: 'History row with the rename field and the Save name and Cancel editing buttons', caption: 'Renaming happens in the row itself.' },
+        { t: 'img', src: 'historial-02-renombrar', size: [2352, 488], alt: 'History row with the rename field and the Save name and Cancel editing buttons', caption: 'Renaming happens in the row itself.' },
         { t: 'dl', items: [
           ['Click the row', 'If the run is Completed, it opens its results in [Forecasts](/docs/tutorial-datos-y-analisis/pronosticos).'],
           ['Target · Compare with what happened', 'Opens [Forecast vs. reality](/docs/tutorial-datos-y-analisis/precision) on that run. Shown on completed runs once you have at least two.'],
