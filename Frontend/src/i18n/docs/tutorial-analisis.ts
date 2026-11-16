@@ -678,6 +678,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
 
         { t: 'h2', id: 'what-if', text: '¿Y si hubieras comprado con StockAI?' },
         { t: 'p', text: 'Esta tarjeta es la única cifra estimada de la pantalla, y lo dice: es una **simulación**, no un registro. Repite tu propio historial de ventas de los últimos 3, 6 o 12 meses (**«Periodo simulado»**) dos veces, desde el mismo stock inicial: una con la regla de compra de StockAI y otra con una regla simple («cada mes, pedir lo vendido el mes anterior»). En cada día simulado StockAI decide solo con lo vendido antes: nunca ve una venta futura.' },
+        { t: 'img', src: 'impacto-03-simulacion', size: [2880, 1800], alt: 'Tarjeta ¿Y si hubieras comprado con StockAI? con el periodo simulado y las columnas StockAI (simulado), Regla simple (simulada) y Lo que hiciste (registrado)', caption: 'La simulación, rotulada como tal, con tus propias ventas.' },
         { t: 'dl', items: [
           ['Columnas', '**StockAI (simulado)**, **Regla simple (simulada)** y **Lo que hiciste (registrado)**, esta última solo donde tu registro de stock alcanza para verlo.'],
           ['Filas', 'Con ventas perdidas, Unidades sin vender por falta de stock, Ventas perdidas (a precio de venta), Demanda atendida, Cerraron sin existencias, Stock promedio, Capital inmovilizado promedio y Líneas de pedido.'],
@@ -1535,6 +1536,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
 
         { t: 'h2', id: 'what-if', text: 'What if you had bought with StockAI?' },
         { t: 'p', text: 'This card is the only estimated figure on the screen, and it says so: it is a **simulation**, not a record. It replays your own sales history of the last 3, 6 or 12 months (**“Simulated period”**) twice, from the same starting stock: once with StockAI\'s purchasing rule and once with a simple rule (“every month, order what sold the month before”). On each simulated day StockAI decides only with what sold before: it never sees a future sale.' },
+        { t: 'img', src: 'impacto-03-simulacion', size: [2880, 1800], alt: 'What if you had bought with StockAI? card with the simulated period and the StockAI (simulated), Simple rule (simulated) and What you did (recorded) columns', caption: 'The simulation, labelled as such, on your own sales.' },
         { t: 'dl', items: [
           ['Columns', '**StockAI (simulated)**, **Simple rule (simulated)** and **What you did (recorded)**, the last only where your stock record is enough to see it.'],
           ['Rows', 'With lost sales, Units not sold for lack of stock, Lost sales (at sale price), Demand served, Closed with an empty shelf, Average stock, Average capital tied up and Order lines.'],
