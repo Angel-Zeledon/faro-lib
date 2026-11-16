@@ -110,6 +110,9 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         { t: 'h2', id: 'summary', text: 'Resumen ejecutivo del día' },
         { t: 'p', text: 'Un párrafo que cuenta la situación en palabras. Lo escribe el asistente de IA de tu empresa; si no responde a tiempo (11 segundos) o no hay asistente configurado, ves una versión armada con reglas a partir de las mismas cifras. El botón de actualizar del recuadro lo vuelve a pedir y el enlace lleva al [Asistente IA](app:/asistente).' },
 
+        { t: 'h2', id: 'advice', text: 'Consejos para hoy' },
+        { t: 'p', text: 'Debajo del resumen, **«Consejos para hoy»** reúne hasta siete avisos sobre lo que tus datos dicen además de los productos por pedir: una sincronización de ventas o de stock que está fallando, un pronóstico atrasado respecto a tu base, ventas o stock que no se actualizan, productos sin contar, una orden atrasada que lleva un producto en riesgo, un proveedor que se volvió más lento, dónde está el dinero en sobrestock, la demanda que sube o baja en varios productos, un pico que se acerca, la precisión que empeora o compromisos con clientes en riesgo. Cada uno lleva a la pantalla donde se resuelve.' },
+        { t: 'p', text: 'Las reglas deciden qué se dice; el modelo de IA, si lo hay, solo lo redacta, y cada cifra se comprueba contra tus datos. La etiqueta lo dice: **«Redactado por IA, cifras verificadas»** o **«Versión basada en reglas»** (sin IA, o cuando la IA citó una cifra que no se pudo verificar). Lo que el Panel ya muestra más arriba no se repite: «Lo importante de hoy ya está más arriba en esta pantalla.» Los mismos consejos llegan en la [alerta de las 8:00](/docs/tutorial-administracion/alertas-diarias).' },
         { t: 'h2', id: 'transfers', text: 'Traslados antes que compras' },
         { t: 'p', text: 'Si tienes dos o más bodegas y otra bodega tiene excedente de un producto, antes de las compras aparece **«N se resuelven moviendo stock, sin comprar»**. Cada línea dice cuánto mover, de dónde a dónde y con cuánta cobertura queda la bodega de origen. Se muestran tres y **«Ver N más»** despliega el resto.' },
         { t: 'steps', items: [
@@ -135,6 +138,15 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         ] },
         { t: 'p', text: 'Con un presupuesto vigente verás «Quedan X de Y», los días para cerrar el periodo, una barra de uso, **Recibido** y **En camino**, la proyección de cierre y la frase del plan: «Todo lo recomendado cabe…» o «Con lo que queda se financian N líneas completas y M parciales…; K se aplazan». **«Ver N líneas»** lista cada producto con su estado. En cada tarjeta aparece la misma marca: **Dentro del presupuesto**, **Parcial por presupuesto**, **Aplazado: presupuesto** o **Sin costo**.' },
 
+        { t: 'h2', id: 'constrained-plan', text: 'Plan con restricciones' },
+        { t: 'p', text: 'Las tarjetas recomiendan una cantidad por producto y solo conocen su mínimo por pedido. **«Plan con restricciones»** ajusta todas las recomendaciones juntas a lo demás que tienes que cumplir: tu presupuesto, los mínimos y las cajas completas, las [escalas de precio](/docs/tutorial-compras/proveedores#price-breaks), el pedido mínimo de cada proveedor, sus contenedores y los envíos que puedes compartir (adelantar productos del mismo proveedor que pronto habría que pedir). No cambia el Panel ni crea pedidos.' },
+        { t: 'steps', items: [
+          'Pulsa **«Calcular plan»** (luego **«Recalcular»**).',
+          'Lee la tabla: **Producto**, **Proveedor**, **Panel** (lo que dicen las tarjetas), **Plan** (lo ajustado), **Monto** y **Por qué** (Mínimo por pedido, Cajas completas, Escala de precio, Pedido mínimo del proveedor, Espacio ya pagado del contenedor, Envío compartido, Presupuesto…). Un producto adelantado dice «Adelantado: lo ibas a pedir en N días».',
+          'Arriba, qué restricción mandó y cuánto costó cada una (por ejemplo «Presupuesto: N productos quedaron en PEDIR_YA…» o «Escalas de precio: ahorras …») y el **Total del plan**. Los avisos dicen lo que no se pudo aplicar, como productos sin costo que no se pueden medir contra el presupuesto.',
+          'Si te sirve, **«Usar estas cantidades en el carrito»** pone las cantidades del plan en las líneas que ya están en el carrito (analista o administrador).',
+        ] },
+        { t: 'p', text: 'Los datos que usa se cargan donde ya viven: el pedido mínimo en monto o unidades, la capacidad y el costo del contenedor en la ficha del [proveedor](/docs/tutorial-compras/proveedores); las unidades por caja, el volumen y el peso en el producto, en [Inventario](/docs/tutorial-inventario/inventario). Si hoy no hay nada que pedir, dice «Hoy no hay nada que pedir.»; si no se puede saber porque faltan existencias, lo dice y cuántos productos no tienen stock registrado.' },
         { t: 'h2', id: 'cards', text: 'Las tarjetas: «Urgente — actúa hoy» y «Esta semana»' },
         { t: 'p', text: '**«Urgente — actúa hoy»** lista los productos en Pedir YA y **«Esta semana»** los de Pedir pronto; el número junto al título cuenta los que no rechazaste. Cada tarjeta es una decisión.' },
         img('es', 'panel-de-compras-02-por-que', 'Tarjeta de un producto con el desglose «Ver por qué» abierto: cobertura, demanda diaria, tiempo de entrega, seguridad, costo, compra mínima, stock y cuándo pedir', 'Una tarjeta con «Ver por qué» abierto.'),
@@ -318,7 +330,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           'Lee la vista previa: «Órdenes que se crearían», filas sumadas, filas rechazadas y su motivo. No se guarda nada todavía.',
           'Pulsa **«Crear órdenes (N)»**.',
         ] },
-        { t: 'p', text: 'Las filas con la misma referencia, proveedor y bodega forman una orden; sin referencia se crea una por proveedor. Importar el mismo archivo dos veces no duplica órdenes.' },
+        { t: 'p', text: 'Las filas con la misma referencia, proveedor y bodega forman una orden; sin referencia se crea una por proveedor. La referencia de tu archivo (el número que le dio tu ERP, por ejemplo «OC-2026-118») se guarda con la orden: aparece debajo del número de StockAI en la lista y se puede buscar. Importar el mismo archivo dos veces no duplica órdenes.' },
 
         { t: 'h2', id: 'erp', text: 'Exportar al ERP' },
         img('es', 'pedidos-06-erp', 'Diálogo «Exportar órdenes al ERP» con el formato del archivo, las órdenes a elegir y el campo «N.º en el ERP»', 'El diálogo del ERP.'),
@@ -469,6 +481,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           ['Variabilidad (días)', 'Cuánto puede variar: si dice 15 pero a veces llega en 18, pon 3. Viene en 3. A más variabilidad, más [stock de seguridad](/docs/conceptos/stock-de-seguridad).'],
           ['Frecuencia de pedido (días)', 'Cada cuánto le pides. Si pides cada semana, pon 7. Hace que la cantidad sugerida alcance hasta tu siguiente pedido. Vacío: sin frecuencia fija.'],
           ['Notas', 'Condiciones especiales, contacto, observaciones.'],
+          ['Pedido mínimo y envío', 'Opcionales: **Pedido mínimo (monto)**, **Pedido mínimo (unidades)**, **Capacidad por envío (m³)** y **(kg)** y **Costo por envío** (lo que cuesta cada contenedor o camión). Los usa el [plan con restricciones](/docs/tutorial-compras/panel-de-compras#constrained-plan) del Panel de compras; déjalos vacíos si no aplican.'],
         ] },
         { t: 'note', tone: 'warn', title: 'Eliminar un proveedor', text: 'La papelera pide confirmación («Esta acción es irreversible.»). El proveedor desaparece de la lista y de los selectores, y su nombre queda reservado: crear otro con el mismo nombre se rechaza.' },
 
@@ -633,6 +646,9 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         { t: 'h2', id: 'summary', text: 'Executive summary of the day' },
         { t: 'p', text: 'A paragraph that tells the situation in words. Your company’s AI assistant writes it; if it does not answer in time (11 seconds) or no assistant is configured, you see a rule-based version built from the same figures. The refresh button in the box asks again and the link opens the [AI assistant](app:/asistente).' },
 
+        { t: 'h2', id: 'advice', text: 'Advice for today' },
+        { t: 'p', text: 'Below the summary, **“Advice for today”** gathers up to seven notes on what your data says besides the products to order: a sales or stock sync that is failing, a forecast behind your database, sales or stock that are not being updated, uncounted products, a late order carrying a product at risk, a supplier that got slower, where the overstock money sits, demand rising or falling across several products, an upcoming peak, accuracy getting worse or customer commitments at risk. Each one leads to the screen where it is fixed.' },
+        { t: 'p', text: 'Rules decide what is said; the AI model, if there is one, only words it, and every figure is checked against your data. The tag says which: **“Written by AI, figures checked”** or **“Rule-based version”** (without AI, or when the AI quoted a figure that could not be checked). What the Panel already shows above is not repeated: “What matters today is already above on this screen.” The same advice reaches you in the [8:00 alert](/docs/tutorial-administracion/alertas-diarias).' },
         { t: 'h2', id: 'transfers', text: 'Transfers before purchases' },
         { t: 'p', text: 'If you have two or more warehouses and another warehouse holds surplus of a product, **"N can be solved by moving stock, no purchase needed"** appears before the purchases. Each line says how much to move, from where to where, and how much coverage the source warehouse keeps. Three are shown and **"Show N more"** opens the rest.' },
         { t: 'steps', items: [
@@ -658,6 +674,15 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         ] },
         { t: 'p', text: 'With a budget in force you see "X left of Y", the days left in the period, a usage bar, **Received** and **On its way**, the projected close and the plan sentence: "Everything recommended fits…" or "What is left funds N lines in full and M in part…; K are deferred". **"Show N lines"** lists every product with its status. Each card carries the same mark: **Funded within budget**, **Partly funded: budget**, **Deferred: budget** or **Cost unknown**.' },
 
+        { t: 'h2', id: 'constrained-plan', text: 'Constrained plan' },
+        { t: 'p', text: 'The cards recommend one quantity per product and only know its minimum per order. **“Constrained plan”** fits all the recommendations together to everything else you have to meet: your budget, minimums and whole cases, [price breaks](/docs/tutorial-compras/proveedores#price-breaks), each supplier\'s minimum order, their containers and the shipments you can share (bringing forward products of the same supplier that would need ordering soon). It does not change the Panel or create orders.' },
+        { t: 'steps', items: [
+          'Press **“Compute plan”** (then **“Recompute”**).',
+          'Read the table: **Product**, **Supplier**, **Panel** (what the cards say), **Plan** (the fitted quantity), **Amount** and **Why** (Minimum per order, Whole cases, Price break, Supplier\'s minimum order, Container space already paid for, Shared shipment, Budget…). A product brought forward says “Brought forward: you would have ordered it in N days”.',
+          'At the top, which constraint bound and what each cost (for example “Budget: N products stayed PEDIR_YA…” or “Price breaks: you save …”) and the **Plan total**. The notes say what could not be applied, such as products with no cost that cannot be measured against the budget.',
+          'If it works for you, **“Use these quantities in the cart”** puts the plan\'s quantities on the lines already in the cart (analyst or administrator).',
+        ] },
+        { t: 'p', text: 'The data it uses is entered where it already lives: the minimum order in amount or units and the container capacity and cost on the [supplier](/docs/tutorial-compras/proveedores) record; units per case, volume and weight on the product, in [Inventory](/docs/tutorial-inventario/inventario). If there is nothing to order today it says “Nothing to order today.”; if it cannot tell because stock is missing, it says so and how many products have no stock on record.' },
         { t: 'h2', id: 'cards', text: 'The cards: "Urgent — act today" and "This week"' },
         { t: 'p', text: '**"Urgent — act today"** lists the products in Order now and **"This week"** those in Order soon; the number next to the title counts the ones you did not reject. Each card is one decision.' },
         img('en', 'panel-de-compras-02-por-que', 'Product card with the "Why?" breakdown open: coverage, daily demand, lead time, safety, cost, minimum order, stock and when to order', 'A card with "Why?" open.'),
@@ -841,7 +866,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           'Read the preview: "Orders that would be created", rows added together, rejected rows and why. Nothing is saved yet.',
           'Click **"Create orders (N)"**.',
         ] },
-        { t: 'p', text: 'Rows with the same reference, supplier and warehouse form one order; with no reference, one order per supplier. Importing the same file twice does not duplicate orders.' },
+        { t: 'p', text: 'Rows with the same reference, supplier and warehouse form one order; with no reference, one order per supplier. Your file\'s reference (the number your ERP gave it, for example "OC-2026-118") is kept with the order: it shows under StockAI\'s number in the list and can be searched. Importing the same file twice does not duplicate orders.' },
 
         { t: 'h2', id: 'erp', text: 'Export to ERP' },
         img('en', 'pedidos-06-erp', '"Export orders to your ERP" dialog with the file format, the orders to pick and the "ERP number" field', 'The ERP dialog.'),
@@ -992,6 +1017,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
           ['Variability (days)', 'How much it can vary: if it says 15 but sometimes arrives in 18, put 3. It starts at 3. More variability, more [safety stock](/docs/conceptos/stock-de-seguridad).'],
           ['Order frequency (days)', 'How often you order from them. Weekly, put 7. It makes the suggested quantity last until your next order. Empty: no fixed cadence.'],
           ['Notes', 'Special conditions, contact, remarks.'],
+          ['Minimum order and shipping', 'Optional: **Minimum order (amount)**, **Minimum order (units)**, **Capacity per shipment (m³)** and **(kg)** and **Cost per shipment** (what each container or truck costs). Used by the Purchasing Panel\'s [constrained plan](/docs/tutorial-compras/panel-de-compras#constrained-plan); leave them empty if they do not apply.'],
         ] },
         { t: 'note', tone: 'warn', title: 'Deleting a supplier', text: 'The bin asks for confirmation ("This action is irreversible."). The supplier disappears from the list and the pickers, and its name stays reserved: creating another one with the same name is refused.' },
 
