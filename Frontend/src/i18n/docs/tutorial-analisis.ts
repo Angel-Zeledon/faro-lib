@@ -810,6 +810,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
 
         { t: 'h2', id: 'dictation', text: 'Dictar con el micrófono' },
         { t: 'p', text: 'El botón del micrófono (**Dictar con el micrófono**) transcribe lo que dices en el cuadro de texto mientras hablas («Te escucho… habla y verás el texto aquí»). Púlsalo otra vez para **Detener el dictado**. Lo hace el navegador: si no lo permite, el botón lo dice («Prueba con Chrome, Edge o Safari»).' },
+        { t: 'p', text: 'El dictado solo escribe en este cuadro. Para usar toda la app hablando — abrir pantallas, pulsar botones y escuchar la respuesta en voz alta con un enlace para ir ahí — usa el [modo de voz](/docs/asistente/modo-de-voz), el micrófono de la barra de arriba.' },
 
         { t: 'note', tone: 'info', text: 'El asistente responde siempre sobre la cuenta completa y la actualización activa. Ya no hay que elegir una sesión ni filtrar «fuentes de datos» para preguntar.' },
         { t: 'h2', id: 'limits', text: 'Límites' },
@@ -1634,6 +1635,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
 
         { t: 'h2', id: 'dictation', text: 'Dictate with the microphone' },
         { t: 'p', text: 'The microphone button (**Dictate with the microphone**) types what you say into the box as you speak (“Listening… speak and the text will appear here”). Click it again to **Stop dictation**. The browser does the transcription: if it cannot, the button says so (“Try Chrome, Edge or Safari”).' },
+        { t: 'p', text: 'Dictation only types into this box. To use the whole app by talking — open screens, press buttons, and hear the answer read out loud with a "take me there" link — use [voice mode](/docs/asistente/modo-de-voz), the microphone in the top bar.' },
 
         { t: 'note', tone: 'info', text: 'The assistant always answers about the whole account and the active update. There is no longer a session to pick or a "data sources" filter to set before asking.' },
         { t: 'h2', id: 'limits', text: 'Limits' },

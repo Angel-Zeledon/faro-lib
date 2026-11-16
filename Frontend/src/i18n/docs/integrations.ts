@@ -76,13 +76,56 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
       ],
     },
 
+    'integraciones/claude-y-chatgpt': {
+      title: 'Conectar Claude o ChatGPT a StockAI',
+      nav: 'Claude y ChatGPT',
+      description:
+        'Agrega StockAI como conector en claude.ai, Claude Desktop o ChatGPT, inicia sesión y aprueba el acceso: el asistente consulta tu cuenta y, si lo permites, hace cambios, siempre preguntándote antes de lo que no se deshace.',
+      blocks: [
+        { t: 'p', text: 'Con StockAI conectado, Claude o ChatGPT conversan con tu cuenta: «¿qué tengo que pedir hoy, y por qué?», «arma la orden para Distribuidora Andina», «¿qué tan preciso fue el pronóstico del mes pasado?». La conexión usa MCP, el estándar con el que estos asistentes hablan con otras aplicaciones, y entras con tu propia cuenta de StockAI: no hace falta crear una llave de API.' },
+        { t: 'note', tone: 'info', title: 'Quién puede conectarlo', text: 'Cualquier persona de tu empresa, con su propia cuenta, en los planes **Pro**, **Max** y **Corporativo** (el MCP no viene en el plan gratis, ver [Planes y límites](/docs/administracion/limites-del-plan)). El asistente actúa en tu nombre: ve lo que tú ves y nunca puede más que tú.' },
+
+        { t: 'h2', id: 'connect', text: 'Conectarlo' },
+        { t: 'steps', items: [
+          'En tu asistente agrega un conector personalizado (en claude.ai, «Add custom connector»; en ChatGPT, un servidor MCP propio) con esta dirección: `https://app.stockai.es/api/v1/mcp` (en una instalación propia, la dirección de tu servidor seguida de `/api/v1/mcp`).',
+          'El asistente te lleva a StockAI. Si no tienes la sesión abierta, primero inicias sesión y vuelves solo a la página de autorización.',
+          'Revisa la página **«{aplicación} quiere acceder a StockAI»** (ver abajo), elige el nivel de acceso y pulsa **«Permitir»**. Vuelves al asistente, ya conectado.',
+        ] },
+        { t: 'p', text: 'Los menús exactos de cada asistente (y de Claude Code, Cursor o VS Code, que se conectan con una llave de API) están en la guía para desarrolladores: [Desarrolladores → MCP](/desarrolladores). El detalle técnico del servidor, en [MCP paso a paso](/docs/api-paso-a-paso/mcp).' },
+
+        { t: 'h2', id: 'consent', text: 'La página de autorización' },
+        { t: 'p', text: 'En [/autorizar](app:/autorizar) StockAI te muestra quién pide entrar antes de dejarlo pasar. Dice: «Actuará en tu nombre, con tus permisos y nunca más que ellos. Permite solo aplicaciones en las que confíes.»' },
+        { t: 'dl', items: [
+          ['Empresa y Tu cuenta', 'A qué empresa y con qué usuario quedará conectada la aplicación.'],
+          ['Responde a', 'La dirección a la que vuelve la respuesta: debe ser la del asistente que estás conectando.'],
+          ['Nivel de acceso: Consultar', 'Lee tu inventario, pronósticos, pedidos y datos. No cambia nada.'],
+          ['Nivel de acceso: Consultar y modificar', 'Además puede cambiar datos como lo haría un analista: registrar pedidos, ajustar inventario o lanzar entrenamientos. Solo lo ofrece si eres analista o administrador; con otro rol verás «Tu rol solo permite dar acceso de consulta».'],
+          ['Permitir / Rechazar', 'Permitir conecta la aplicación; Rechazar la devuelve sin acceso.'],
+        ] },
+        { t: 'p', text: 'Si la solicitud venció (dura 10 minutos) o ya se respondió, la página lo dice y te pide empezar de nuevo desde el asistente. Si la aplicación pide responder a una dirección que no registró, StockAI no continúa.' },
+
+        { t: 'h2', id: 'what-it-can-do', text: 'Qué puede hacer el asistente' },
+        { t: 'ul', items: [
+          'Todo lo que hace la API pública de StockAI: tiene herramientas listas para el trabajo diario (qué pedir hoy, estado del inventario, órdenes, proveedores, precisión del pronóstico) y puede buscar y usar cualquier otra operación de la API.',
+          'Con **Consultar**, solo lee. Con **Consultar y modificar**, puede crear y cambiar como un analista, y solo mientras tú sigas siendo analista o administrador. Solo ve las bodegas que tú ves.',
+          'Lo que no se deshace — enviar o registrar una orden, sobrescribir el stock, eliminar — no se hace sin una confirmación explícita: el asistente primero te dice qué pasaría y lo hace solo si le contestas que sí.',
+          'Nunca administra usuarios, llaves, la configuración de la cuenta ni la de la instalación.',
+          'Cada llamada cuenta en el consumo de la API de tu empresa y cada cambio queda en el registro de actividad, a tu nombre.',
+        ] },
+
+        { t: 'h2', id: 'disconnect', text: 'Ver y desconectar' },
+        { t: 'p', text: 'En [Automatización](/docs/tutorial-administracion/automatizacion#connected-apps), pestaña **API Keys**, la tarjeta **«Aplicaciones conectadas»** lista cada asistente conectado, quién lo aprobó, con qué acceso y cuándo se usó por última vez. **«Desconectar»** le quita el acceso en el acto; cada persona desconecta las suyas y un administrador, las de cualquiera. También deja de funcionar si tu usuario se desactiva.' },
+        { t: 'note', tone: 'info', text: 'Qué datos lee el asistente y adónde van está en [Privacidad del asistente](/docs/asistente/privacidad-del-asistente#mcp): una vez conectado, el asistente lee tus datos en su propio servicio (Anthropic u OpenAI), según las condiciones de tu cuenta con ellos.' },
+      ],
+    },
+
     'integraciones/fuentes-sql': {
       title: 'Fuentes de datos SQL',
       nav: 'Fuentes SQL',
       description:
         'Si tus ventas viven en una base de datos, StockAI puede consultarla directamente desde Fuentes de datos y guardar el resultado como un archivo de ventas.',
       blocks: [
-        { t: 'p', text: 'Además de subir un CSV o un Excel, puedes conectar StockAI a la base de datos de tu sistema, escribir la consulta que trae tus ventas y usar el resultado para entrenar. Se hace en **Fuentes de datos** ([/archivos](app:/archivos)), la segunda pestaña de **Mis ventas**.' },
+        { t: 'p', text: 'Además de subir un CSV o un Excel, puedes conectar StockAI a la base de datos de tu sistema, escribir la consulta que trae tus ventas y usar el resultado para entrenar. Se hace en **Fuentes de datos** ([/archivos](app:/archivos)), la pantalla de tus archivos y conexiones (ver [Fuentes de datos](/docs/tutorial-datos-y-analisis/archivos)).' },
         { t: 'h2', id: 'engines', text: 'Bases de datos compatibles' },
         { t: 'table', head: ['Motor', 'Puerto por defecto'], rows: [
           ['PostgreSQL', '5432'],
@@ -90,6 +133,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           ['SQL Server', '1433'],
           ['Oracle', '1521'],
         ] },
+        { t: 'p', text: 'También puedes conectar **MongoDB**, pero solo para [sincronizar el stock](/docs/tutorial-inventario/sincronizacion): una conexión MongoDB no tiene editor de consultas ni sirve para traer ventas.' },
         { t: 'h2', id: 'connect', text: 'Crear la conexión' },
         { t: 'steps', items: [
           'En Fuentes de datos, pulsa «Nueva fuente de datos» y elige «Base de datos SQL».',
@@ -98,6 +142,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         ] },
         { t: 'note', tone: 'info', text: 'Usa un usuario de base de datos que solo pueda leer. StockAI ejecuta únicamente las consultas que tú escribes y no crea, cambia ni borra nada por su cuenta, pero un usuario de solo lectura garantiza que una consulta mal escrita no pueda tocar tu base.' },
         { t: 'h2', id: 'query', text: 'Escribir y probar la consulta' },
+        { t: 'p', text: '¿No sabes en qué tabla están tus ventas? El **«Asistente de ventas»** de la conexión, con **«Buscar mis ventas»**, lee las tablas y sus columnas (sin modificar nada) y te propone la consulta que da fecha, producto y unidades vendidas por día: de una tabla de ventas, de facturas con sus líneas o de un kardex. **«Usar esta consulta»** la pone en el editor y la ejecuta para que veas las filas; si está bien, la guardas tú.' },
         { t: 'p', text: 'En la pestaña «Editor de consultas» escribes el `SELECT` que trae tus ventas. Las columnas que traiga son las que tendrá la fuente: como mínimo una fecha, un producto y la cantidad vendida, igual que un archivo. «Ejecutar» muestra una vista previa de hasta 500 filas; «Guardar consulta» la deja guardada en la fuente. Cada consulta tiene 30 segundos para responder.' },
         { t: 'p', text: '«Descargar Excel» baja el resultado completo como `.xlsx`, por si quieres revisarlo antes de usarlo.' },
         { t: 'h2', id: 'materialize', text: 'Usar el resultado para entrenar' },
@@ -107,9 +152,13 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           'Si la consulta no devuelve nada: «La consulta no devolvió filas — no hay nada que guardar.»',
           'Si la base rechaza la consulta, el mensaje empieza con «La consulta falló:» seguido del error tal como lo dio tu base de datos.',
         ] },
-        { t: 'h2', id: 'no-sync', text: 'Lo que no hace: sincronizar sola' },
-        { t: 'p', text: 'Guardar el resultado es una **foto**, no una conexión viva. Es a propósito: un pronóstico tiene que poder repetirse con los mismos datos con los que se entrenó.' },
-        { t: 'note', tone: 'warn', title: 'Los recálculos programados no vuelven a correr tu consulta', text: 'Una [programación](/docs/tutorial-administracion/automatizacion) reentrena sobre los datos que ya tiene la actualización; no vuelve a consultar tu base. Para usar ventas nuevas, vuelve a pulsar «Usar como dataset» y entrena con ese archivo, o empuja el export por la [API](/docs/integraciones/api).' },
+        { t: 'h2', id: 'no-sync', text: 'Mantener las ventas al día' },
+        { t: 'p', text: '«Usar como dataset» guarda una **foto** del resultado. Para que las ventas nuevas entren solas, hay dos caminos:' },
+        { t: 'ul', items: [
+          '**«Mantener las ventas al día»** (en la conexión, con la consulta ya guardada): StockAI lee la consulta completa una vez y después, cada 1 a 24 horas, vuelve a leer solo los últimos días (de 3 a 90): entran las ventas nuevas, las correcciones y las anulaciones, sin que nadie suba archivos. Puede actualizar el pronóstico solo cuando llegan ventas nuevas. Los detalles, en [Fuentes de datos](/docs/tutorial-datos-y-analisis/archivos).',
+          '**Una [programación](/docs/tutorial-administracion/automatizacion)** sobre un pronóstico entrenado con datos de tu base vuelve a correr la consulta guardada en cada ejecución y entrena con lo nuevo. Si la base no responde, esa ejecución falla y lo dice, en lugar de reentrenar con datos viejos.',
+        ] },
+        { t: 'p', text: 'Cada pronóstico guarda los datos exactos con los que se entrenó, así que siempre se puede repetir.' },
       ],
     },
 
@@ -233,13 +282,56 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
       ],
     },
 
+    'integraciones/claude-y-chatgpt': {
+      title: 'Connect Claude or ChatGPT to StockAI',
+      nav: 'Claude and ChatGPT',
+      description:
+        'Add StockAI as a connector in claude.ai, Claude Desktop or ChatGPT, sign in and approve the access: the assistant reads your account and, if you allow it, makes changes, always asking you first before anything that cannot be undone.',
+      blocks: [
+        { t: 'p', text: 'With StockAI connected, Claude or ChatGPT talk to your account: "what do I need to order today, and why?", "draft the order for Distribuidora Andina", "how accurate was last month\'s forecast?". The connection uses MCP, the standard these assistants use to talk to other applications, and you sign in with your own StockAI account: no API key needed.' },
+        { t: 'note', tone: 'info', title: 'Who can connect it', text: 'Anyone in your company, with their own account, on the **Pro**, **Max** and **Corporate** plans (MCP is not part of the free plan, see [Plans and limits](/docs/administracion/limites-del-plan)). The assistant acts on your behalf: it sees what you see and can never do more than you.' },
+
+        { t: 'h2', id: 'connect', text: 'Connecting it' },
+        { t: 'steps', items: [
+          'In your assistant add a custom connector (in claude.ai, "Add custom connector"; in ChatGPT, a custom MCP server) with this address: `https://app.stockai.es/api/v1/mcp` (on your own installation, your server\'s address followed by `/api/v1/mcp`).',
+          'The assistant takes you to StockAI. If you are not signed in, you sign in first and come straight back to the authorization page.',
+          'Check the **"{app} wants to access StockAI"** page (see below), choose the access level and press **"Allow"**. You go back to the assistant, connected.',
+        ] },
+        { t: 'p', text: 'The exact menus of each assistant (and of Claude Code, Cursor or VS Code, which connect with an API key) are in the developer guide: [Developers → MCP](/desarrolladores). The server\'s technical detail is in [MCP step by step](/docs/api-paso-a-paso/mcp).' },
+
+        { t: 'h2', id: 'consent', text: 'The authorization page' },
+        { t: 'p', text: 'At [/autorizar](app:/autorizar) StockAI shows you who is asking to come in before letting it through. It says: "It will act on your behalf, with your permissions and never more. Only allow apps you trust."' },
+        { t: 'dl', items: [
+          ['Company and Your account', 'Which company and which user the app will be connected to.'],
+          ['Answers go to', 'The address the answer goes back to: it must be the assistant you are connecting.'],
+          ['Access level: Read only', 'Reads your inventory, forecasts, orders and data. Changes nothing.'],
+          ['Access level: Read and change', 'Can also change data the way an analyst would: record orders, adjust inventory or start trainings. Offered only if you are an analyst or administrator; with another role you see "Your role can only grant read access."'],
+          ['Allow / Deny', 'Allow connects the app; Deny sends it back with no access.'],
+        ] },
+        { t: 'p', text: 'If the request expired (it lasts 10 minutes) or was already answered, the page says so and asks you to start again from the assistant. If the app asks to answer to an address it did not register, StockAI does not continue.' },
+
+        { t: 'h2', id: 'what-it-can-do', text: 'What the assistant can do' },
+        { t: 'ul', items: [
+          'Everything StockAI\'s public API does: it has tools ready for daily work (what to order today, inventory status, orders, suppliers, forecast accuracy) and can look up and use any other API operation.',
+          'With **Read only**, it only reads. With **Read and change**, it can create and change things as an analyst, and only while you are still an analyst or administrator. It only sees the warehouses you see.',
+          'What cannot be undone — sending or recording an order, overwriting stock, deleting — is not done without an explicit confirmation: the assistant first tells you what would happen and does it only if you answer yes.',
+          'It never manages users, keys, the account\'s settings or the installation\'s.',
+          'Every call counts toward your company\'s API usage and every change is in the activity log, under your name.',
+        ] },
+
+        { t: 'h2', id: 'disconnect', text: 'Seeing and disconnecting' },
+        { t: 'p', text: 'In [Automation](/docs/tutorial-administracion/automatizacion#connected-apps), **API Keys** tab, the **"Connected apps"** card lists each connected assistant, who approved it, with which access and when it was last used. **"Disconnect"** removes its access at once; each person disconnects their own and an administrator anyone\'s. It also stops working if your user is deactivated.' },
+        { t: 'note', tone: 'info', text: 'Which data the assistant reads and where it goes is in [Assistant privacy](/docs/asistente/privacidad-del-asistente#mcp): once connected, the assistant reads your data in its own service (Anthropic or OpenAI), under your account\'s terms with them.' },
+      ],
+    },
+
     'integraciones/fuentes-sql': {
       title: 'SQL data sources',
       nav: 'SQL sources',
       description:
         'If your sales live in a database, StockAI can query it directly from Data sources and save the result as a sales file.',
       blocks: [
-        { t: 'p', text: 'Besides uploading a CSV or an Excel file, you can connect StockAI to your system\'s database, write the query that brings your sales, and train on the result. You do it under **Data sources** ([/archivos](app:/archivos)), the second tab of **My sales**.' },
+        { t: 'p', text: 'Besides uploading a CSV or an Excel file, you can connect StockAI to your system\'s database, write the query that brings your sales, and train on the result. You do it under **Data sources** ([/archivos](app:/archivos)), the screen of your files and connections (see [Data sources](/docs/tutorial-datos-y-analisis/archivos)).' },
         { t: 'h2', id: 'engines', text: 'Supported databases' },
         { t: 'table', head: ['Engine', 'Default port'], rows: [
           ['PostgreSQL', '5432'],
@@ -247,6 +339,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           ['SQL Server', '1433'],
           ['Oracle', '1521'],
         ] },
+        { t: 'p', text: 'You can also connect **MongoDB**, but only to [sync stock](/docs/tutorial-inventario/sincronizacion): a MongoDB connection has no query editor and cannot bring in sales.' },
         { t: 'h2', id: 'connect', text: 'Creating the connection' },
         { t: 'steps', items: [
           'In Data sources, press "New Data Source" and choose "SQL Database".',
@@ -255,6 +348,7 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
         ] },
         { t: 'note', tone: 'info', text: 'Use a database user that can only read. StockAI runs only the queries you write and creates, changes or deletes nothing on its own, but a read-only user guarantees that a badly written query cannot touch your database.' },
         { t: 'h2', id: 'query', text: 'Writing and testing the query' },
+        { t: 'p', text: 'Not sure which table holds your sales? The connection\'s **"Sales assistant"**, with **"Find my sales"**, reads the tables and their columns (changing nothing) and proposes the query that gives date, product and units sold per day: from a sales table, from invoices with their lines or from an inventory ledger. **"Use this query"** puts it in the editor and runs it so you see the rows; if it looks right, you save it.' },
         { t: 'p', text: 'On the "Query Editor" tab you write the `SELECT` that brings your sales. The columns it returns are the columns the source will have: at least a date, a product and the quantity sold, just like a file. "Run" shows a preview of up to 500 rows; "Save Query" keeps it on the source. Each query has 30 seconds to answer.' },
         { t: 'p', text: '"Download Excel" downloads the full result as `.xlsx`, in case you want to check it before using it.' },
         { t: 'h2', id: 'materialize', text: 'Training on the result' },
@@ -264,9 +358,13 @@ export const INTEGRATIONS: DocSectionContent<DocPageIdOf<'integraciones'>> = {
           'If the query returns nothing: "The query returned no rows — there is nothing to save."',
           'If the database rejects the query, the message starts with "The query failed:" followed by the error exactly as your database gave it.',
         ] },
-        { t: 'h2', id: 'no-sync', text: 'What it does not do: sync on its own' },
-        { t: 'p', text: 'Saving the result is a **snapshot**, not a live connection. That is deliberate: a forecast has to be reproducible against the data it trained on.' },
-        { t: 'note', tone: 'warn', title: 'Scheduled recalculations do not re-run your query', text: 'A [schedule](/docs/tutorial-administracion/automatizacion) retrains on the data the run already has; it does not query your database again. To use new sales, press "Use as dataset" again and train on that file, or push the export through the [API](/docs/integraciones/api).' },
+        { t: 'h2', id: 'no-sync', text: 'Keeping sales up to date' },
+        { t: 'p', text: '"Use as dataset" saves a **snapshot** of the result. For new sales to come in on their own, there are two ways:' },
+        { t: 'ul', items: [
+          '**"Keep sales up to date"** (on the connection, once the query is saved): StockAI reads the full query once and then, every 1 to 24 hours, re-reads only the last days (3 to 90): new sales, corrections and cancellations come in with nobody uploading files. It can update the forecast by itself when new sales arrive. The details are in [Data sources](/docs/tutorial-datos-y-analisis/archivos).',
+          '**A [schedule](/docs/tutorial-administracion/automatizacion)** on a forecast trained on data from your database re-runs the saved query on every run and trains on what is new. If the database does not answer, that run fails and says so, instead of retraining on old data.',
+        ] },
+        { t: 'p', text: 'Each forecast keeps the exact data it was trained on, so it can always be reproduced.' },
       ],
     },
 
