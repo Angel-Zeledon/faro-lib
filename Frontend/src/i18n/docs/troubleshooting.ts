@@ -164,8 +164,8 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
 
         { t: 'h2', id: 'assistant-unavailable', text: 'El asistente no está disponible' },
         { t: 'p', text: '**Lo que ves:** en el asistente, «Esta instalación no tiene configurado un modelo de lenguaje, así que el asistente no puede responder…».' },
-        { t: 'p', text: '**Por qué:** el asistente necesita una llave de DeepSeek en la instalación, y esta no la tiene. El resto de StockAI — pronósticos, semáforo y órdenes de compra — no depende de él y funciona igual.' },
-        { t: 'p', text: '**Qué hacer:** quien administra el servidor la activa en [Instalación](/docs/tutorial-administracion/instalacion), en la tarjeta del asistente.' },
+        { t: 'p', text: '**Por qué:** el asistente necesita un modelo de IA: el predeterminado de la instalación (una llave de DeepSeek) o uno propio de tu empresa, y no hay ninguno. El resto de StockAI — pronósticos, semáforo y órdenes de compra — no depende de él y funciona igual.' },
+        { t: 'p', text: '**Qué hacer:** quien administra el servidor activa el predeterminado en [Instalación](/docs/tutorial-administracion/instalacion), en la tarjeta del asistente; o un administrador de tu empresa elige uno propio en [Modelo de IA](/docs/tutorial-administracion/modelo-ia). Sin modelo, el [modo de voz](/docs/asistente/modo-de-voz) entiende solo órdenes simples.' },
 
         { t: 'h2', id: 'not-operator', text: 'Esta cuenta no opera la instalación' },
         { t: 'p', text: '**Lo que ves:** en Instalación, pestaña «Esta instalación», el aviso «Esta cuenta no opera la instalación».' },
@@ -326,8 +326,8 @@ export const TROUBLESHOOTING: DocSectionContent<DocPageIdOf<'solucion-de-problem
 
         { t: 'h2', id: 'assistant-unavailable', text: 'The assistant is unavailable' },
         { t: 'p', text: '**What you see:** in the assistant, "This installation has no language model configured, so the assistant cannot answer…".' },
-        { t: 'p', text: '**Why:** the assistant needs a DeepSeek key on the installation, and this one has none. The rest of StockAI — forecasts, the stock signal and purchase orders — does not depend on it and works as usual.' },
-        { t: 'p', text: '**What to do:** whoever administers the server turns it on under [Installation](/docs/tutorial-administracion/instalacion), on the assistant\'s card.' },
+        { t: 'p', text: '**Why:** the assistant needs an AI model: the installation\'s default (a DeepSeek key) or your company\'s own, and there is none. The rest of StockAI — forecasts, the stock signal and purchase orders — does not depend on it and works as usual.' },
+        { t: 'p', text: '**What to do:** whoever administers the server turns the default on under [Installation](/docs/tutorial-administracion/instalacion), on the assistant\'s card; or an administrator of your company chooses its own in [AI model](/docs/tutorial-administracion/modelo-ia). Without a model, [voice mode](/docs/asistente/modo-de-voz) understands only simple commands.' },
 
         { t: 'h2', id: 'not-operator', text: 'This account does not operate the installation' },
         { t: 'p', text: '**What you see:** under Installation, on the "This installation" tab, the notice "This account does not operate the installation".' },

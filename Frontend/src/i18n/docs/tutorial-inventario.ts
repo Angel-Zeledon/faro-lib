@@ -70,7 +70,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['MOQ', "La compra mínima del proveedor. Nunca recomendamos menos."],
           ['ABC-XYZ', "A/B/C es cuánto dinero mueve; X/Y/Z qué tan predecible es la venta. AZ es el más delicado."],
           ['Valor bodega', "Stock por costo unitario. Solo si registraste el costo."],
-          ['Acciones', "**Simular escenarios** (el ícono de deslizadores, abre [Escenarios](/docs/tutorial-datos-y-analisis/escenarios), donde corres el semáforo real con otra demanda o un retraso del proveedor), **Editar** (lápiz) y **Eliminar** (papelera, solo si el producto tiene stock registrado)."],
+          ['Acciones', "**Simular escenarios** (el ícono de deslizadores, abre [Escenarios](/docs/tutorial-datos-y-analisis/escenarios), donde corres el semáforo real con otra demanda o un retraso del proveedor; en el celular, el botón «Simular escenarios» de la hoja del producto), **Editar** (lápiz) y **Eliminar** (papelera, solo si el producto tiene stock registrado)."],
         ] },
 
         { t: 'h3', id: 'calc', text: 'El desglose de una fila' },
@@ -564,7 +564,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['MOQ', "The supplier's minimum order. We never recommend less."],
           ['ABC-XYZ', "A/B/C is how much money it moves; X/Y/Z how predictable its sales are. AZ is the trickiest."],
           ['Warehouse value', "Stock times unit cost. Only when you recorded the cost."],
-          ['Actions', "**Simulate scenarios** (the sliders icon, opens [Scenarios](/docs/tutorial-datos-y-analisis/escenarios), where you run the real stock signal with a different demand or a supplier delay), **Edit** (pencil) and **Delete** (bin, only when the product has a stock record)."],
+          ['Actions', "**Simulate scenarios** (the sliders icon, opens [Scenarios](/docs/tutorial-datos-y-analisis/escenarios), where you run the real stock signal with a different demand or a supplier delay; on a phone, the “Simulate scenarios” button in the product sheet), **Edit** (pencil) and **Delete** (bin, only when the product has a stock record)."],
         ] },
 
         { t: 'h3', id: 'calc', text: "A row's breakdown" },
