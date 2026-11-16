@@ -194,7 +194,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'dl', items: [
           ['Buscar productos…', 'Por código o nombre. Arriba dice «N de M productos».'],
           ['Ordenar productos por', '**Urgencia** (primero lo que hay que pedir), **Impacto** (cantidad a pedir por costo) o **Precisión**.'],
-          ['Cada fila', 'Código y nombre, el semáforo, la cantidad «a pedir» (o «Nada que pedir»), cuánto acierta el modelo («Acierta N%») y una mini curva del stock reciente.'],
+          ['Cada fila', 'Código y nombre, el semáforo, la cantidad «a pedir» (o «Nada que pedir»), cuánto acierta el modelo («Acierta N%») y una mini curva del stock reciente. Un producto con pronóstico pero sin stock cargado dice «Falta cargar su stock».'],
         ] },
 
         { t: 'h2', id: 'buyer-view', text: 'Vista comprador' },
@@ -377,6 +377,15 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'note', tone: 'warn', title: 'Lo que se rechaza', text: 'La prueba se rechaza si el archivo con el que se entrenó la corrida ya no existe, si a la corrida le falta configuración, si pides ocultar más periodos de los que el pronóstico de esa granularidad alcanza, o si al ocultarlos quedaría muy poco historial. Cuenta como una corrida más en el límite de tu plan: si ya estás en el tope, se rechaza (nunca se borra nada para hacer espacio). Además guarda una copia recortada del archivo como un archivo más, con el nombre «… (until fecha)».' },
         { t: 'note', tone: 'info', title: 'No afecta tus compras', text: 'Las corridas de prueba histórica nunca se usan para planificar ni para el semáforo.' },
 
+        { t: 'h2', id: 'decisions', text: 'Decisiones de compra' },
+        { t: 'p', text: 'La pestaña **«Decisiones de compra»**, junto a **«Pronóstico»**, califica lo que compraste en vez de lo que se pronosticó. Cada producto que pediste en una orden es una decisión, y se califica cuando la orden llega completa (las abiertas no se califican). Arriba eliges **«Órdenes hechas en»** los últimos N días.' },
+        { t: 'dl', items: [
+          ['El stock aguantó hasta la llegada', 'En qué parte de las órdenes completas ninguna lectura de stock llegó a cero entre el pedido y la llegada, frente al nivel de servicio que prometía la recomendación de ese día («Prometido … ; logrado …»). Una orden sin ninguna lectura de stock durante la espera no cuenta ni como acierto ni como quiebre.'],
+          ['Cobertura al llegar (mediana)', 'Con cuántas semanas de demanda quedó el stock justo después de completar la orden, y cuántas llegaron a zona de sobrestock según tu semáforo.'],
+          ['Llegó en el plazo planificado', 'Cuántas órdenes se completaron dentro del plazo de entrega que usaba el plan el día del pedido (con unos días de gracia), y cuánto tardaron en promedio las tardías.'],
+          ['Por grupo', 'La misma calificación por clase ABC, por proveedor, por producto y por mes de la orden: Decisiones, Quiebres, Servicio logrado, Prometido, Cobertura al llegar, Sobrestock al llegar y A tiempo.'],
+        ] },
+        { t: 'note', tone: 'info', title: 'Se mide desde que se guarda', text: 'Nada se reconstruye hacia atrás: el recuadro **«Desde cuándo se mide»** dice desde qué fecha se guarda cada dato (la demanda y el plazo del plan, la promesa de servicio y la clase, el stock al llegar cada orden). Para que haya cifras, registra las llegadas en [Pedidos](/docs/tutorial-compras/pedidos).' },
         { t: 'h2', id: 'related', text: 'Relacionado' },
         { t: 'ul', items: [
           '[Pronósticos](/docs/tutorial-datos-y-analisis/pronosticos): el pronóstico que aquí se evalúa, con un enlace directo a esta pantalla.',
@@ -604,6 +613,8 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'img', src: 'escenarios-03-productos', size: [1408, 4254], alt: 'Tabla Productos más afectados con el semáforo, la cantidad a pedir, la diferencia, la demanda diaria y la entrega', caption: 'Qué productos cambian más con el escenario.' },
         { t: 'p', text: '**«Productos más afectados»** lista, por producto: **Semáforo** en el escenario, **Cantidad a pedir**, **Diferencia** contra el plan, **Demanda diaria** y **Entrega (días)**. Si el escenario no cambia ninguna compra: «Este escenario no cambia ninguna decisión de compra.».' },
+        { t: 'h3', id: 'per-period', text: 'Cómo cambia la demanda, periodo a periodo' },
+        { t: 'p', text: 'Para los productos que nombra una regla (o, si la regla es general, los cinco que más cambian), un gráfico muestra la demanda **Normal** frente a **Con el escenario**, periodo a periodo. La franja sombreada, **«Mientras llega el pedido»**, es lo que tarda tu proveedor: la demanda que el pedido tiene que cubrir. Debajo, una frase dice por qué el pedido sube, baja o no cambia: por ejemplo, que en los días que tarda el proveedor ese producto vendería más unidades y lo que tienes entre stock y en camino no alcanza, o que todavía lo cubre y no hace falta pedir más.' },
 
         { t: 'h2', id: 'save-load', text: 'Guardar, cargar y eliminar escenarios' },
         { t: 'steps', items: [
@@ -628,8 +639,8 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
       nav: 'Impacto',
       description: 'El historial de lo que hiciste con StockAI: órdenes generadas, líneas urgentes pedidas, valor de compra gestionado, cuánto seguiste las recomendaciones y cómo cambió tu sobrestock mes a mes.',
       blocks: [
-        { t: 'p', text: '[Impacto & ROI](app:/impacto) suma registros que la app ya escribió: las órdenes que generaste, las decisiones que tomaste sobre cada recomendación y las mediciones mensuales de tu inventario. Es una pantalla de solo lectura y la ven todos los roles.' },
-        { t: 'note', tone: 'info', title: 'Registros, no promesas', text: 'StockAI no estima ahorros ni cuenta quiebres evitados: para eso habría que saber qué habría pasado si no hubieras comprado, y eso no está en tus datos. Cada cifra dice lo que quedó registrado, y cuando no hay datos lo escribe en vez de mostrar un cero.' },
+        { t: 'p', text: '[Impacto & ROI](app:/impacto) suma registros que la app ya escribió: las órdenes que generaste, las decisiones que tomaste sobre cada recomendación y las mediciones mensuales de tu inventario. Es una pantalla de solo lectura y la ven todos los roles. Se abre desde la pestaña **Impacto**, junto a [Pedidos](/docs/tutorial-compras/pedidos), porque cuenta las órdenes.' },
+        { t: 'note', tone: 'info', title: 'Registros, no promesas', text: 'StockAI no estima ahorros ni cuenta quiebres evitados: para eso habría que saber qué habría pasado si no hubieras comprado, y eso no está en tus datos. Cada cifra dice lo que quedó registrado, y cuando no hay datos lo escribe en vez de mostrar un cero. La única excepción es la [simulación](#what-if), rotulada como tal.' },
         { t: 'img', src: 'impacto-01-pantalla', size: [2880, 1800], alt: 'Pantalla Impacto y ROI con el resumen del último mes cerrado y los contadores de tu historial con StockAI', caption: 'Arriba, el resumen del último mes cerrado; debajo, tu historial acumulado.' },
 
         { t: 'h2', id: 'monthly-recap', text: 'Resumen del mes' },
@@ -665,6 +676,15 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'p', text: 'En el celular cada mes es una tarjeta; al tocarla se abre una hoja con las cinco cifras.' },
 
+        { t: 'h2', id: 'what-if', text: '¿Y si hubieras comprado con StockAI?' },
+        { t: 'p', text: 'Esta tarjeta es la única cifra estimada de la pantalla, y lo dice: es una **simulación**, no un registro. Repite tu propio historial de ventas de los últimos 3, 6 o 12 meses (**«Periodo simulado»**) dos veces, desde el mismo stock inicial: una con la regla de compra de StockAI y otra con una regla simple («cada mes, pedir lo vendido el mes anterior»). En cada día simulado StockAI decide solo con lo vendido antes: nunca ve una venta futura.' },
+        { t: 'dl', items: [
+          ['Columnas', '**StockAI (simulado)**, **Regla simple (simulada)** y **Lo que hiciste (registrado)**, esta última solo donde tu registro de stock alcanza para verlo.'],
+          ['Filas', 'Con ventas perdidas, Unidades sin vender por falta de stock, Ventas perdidas (a precio de venta), Demanda atendida, Cerraron sin existencias, Stock promedio, Capital inmovilizado promedio y Líneas de pedido.'],
+          ['Productos con más venta en el periodo', 'Por producto, cuánto quedó sin vender y el stock promedio con cada regla.'],
+          ['Cómo se calculó', 'De dónde sale cada número: el archivo de ventas, el tiempo de entrega y el nivel de servicio de hoy de cada producto, el stock inicial (el registrado o, si no hay registro, el que StockAI habría pedido), la frecuencia de pedido de cada proveedor y cuántos productos tienen costo y precio (los totales en dinero llevan «≥» cuando faltan).'],
+        ] },
+        { t: 'p', text: 'Necesita un pronóstico entrenado y, además del periodo, un mes de ventas anterior para aprender; si no alcanza, la tarjeta dice cuántos meses se pueden simular.' },
         { t: 'h2', id: 'bottom', text: 'Al final de la pantalla' },
         { t: 'ul', items: [
           '**«Ver pedidos y registrar llegadas →»** te lleva a [Pedidos](/docs/tutorial-compras/pedidos).',
@@ -1031,7 +1051,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'dl', items: [
           ['Search products…', 'By code or name. The header says “N of M products”.'],
           ['Sort products by', '**Urgency** (what needs ordering first), **Impact** (quantity to order times cost) or **Accuracy**.'],
-          ['Each row', 'Code and name, the signal, the quantity “to order” (or “Nothing to order”), how often the model is right (“Right N% of the time”) and a mini curve of recent stock.'],
+          ['Each row', 'Code and name, the signal, the quantity “to order” (or “Nothing to order”), how often the model is right (“Right N% of the time”) and a mini curve of recent stock. A product with a forecast but no stock loaded says “Stock not loaded yet”.'],
         ] },
 
         { t: 'h2', id: 'buyer-view', text: 'Buyer view' },
@@ -1214,6 +1234,15 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'note', tone: 'warn', title: 'What is refused', text: 'A back-test is refused if the file the run was trained on no longer exists, if the run is missing configuration, if you ask to hide more periods than that granularity’s forecast reaches, or if hiding them would leave too little history. It counts as one more run against your plan’s ceiling: at the ceiling it is refused (nothing is ever deleted to make room). It also stores a trimmed copy of the file as one more file, named “… (until date)”.' },
         { t: 'note', tone: 'info', title: 'It does not affect your purchasing', text: 'Back-test runs are never used for planning or for the stock signals.' },
 
+        { t: 'h2', id: 'decisions', text: 'Purchase decisions' },
+        { t: 'p', text: 'The **“Purchase decisions”** tab, next to **“Forecast”**, grades what you bought instead of what was forecast. Each product you ordered on a purchase order is one decision, graded once the order has fully arrived (open orders are not graded). At the top you pick **“Orders placed in”** the last N days.' },
+        { t: 'dl', items: [
+          ['Stock lasted until arrival', 'The share of complete orders where no stock reading reached zero between ordering and arrival, against the service level the recommendation of that day promised. An order with no stock reading during the wait counts neither as a hit nor as a stock-out.'],
+          ['Cover on arrival (median)', 'How many weeks of demand the stock held right after the order was completed, and how many landed in overstock according to your stock signal.'],
+          ['Arrived within the planned lead time', 'How many orders were completed within the lead time the plan used on the day of the order (with a few days of grace), and how late the late ones were on average.'],
+          ['By group', 'The same grading by ABC class, supplier, product and order month: decisions, stock-outs, service achieved, promised, cover on arrival, overstocked on arrival and on time.'],
+        ] },
+        { t: 'note', tone: 'info', title: 'Measured from when it is stored', text: 'Nothing is rebuilt backwards: the **“Measuring since”** box says from which date each piece of data is stored (the plan\'s demand and lead time, the service promise and class, the stock as each order arrived). For figures to show, record arrivals in [Orders](/docs/tutorial-compras/pedidos).' },
         { t: 'h2', id: 'related', text: 'Related' },
         { t: 'ul', items: [
           '[Forecasts](/docs/tutorial-datos-y-analisis/pronosticos): the forecast evaluated here, with a direct link to this screen.',
@@ -1441,6 +1470,8 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'img', src: 'escenarios-03-productos', size: [1408, 4254], alt: 'Most affected products table with the signal, quantity to order, difference, daily demand and lead time', caption: 'Which products change most under the scenario.' },
         { t: 'p', text: '**“Most affected products”** lists, per product: the **Signal** under the scenario, **Quantity to order**, **Difference** against the plan, **Daily demand** and **Lead time (days)**. If the scenario changes no purchase: “This scenario changes no purchasing decision.”' },
+        { t: 'h3', id: 'per-period', text: 'How demand changes, period by period' },
+        { t: 'p', text: 'For the products a rule names (or, for a general rule, the five that change most), a chart shows demand **Normal** against **With the scenario**, period by period. The shaded band, **“While the order arrives”**, is your supplier\'s lead time: the demand the order has to cover. Below it, one sentence says why the order grows, shrinks or stays the same: for example, that during the supplier\'s lead time the product would sell more units and what you have in stock and on the way is not enough, or that it still covers it and nothing more needs ordering.' },
 
         { t: 'h2', id: 'save-load', text: 'Save, load and delete scenarios' },
         { t: 'steps', items: [
@@ -1465,8 +1496,8 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
       nav: 'Impact',
       description: 'The record of what you did with StockAI: orders generated, urgent lines ordered, purchase value managed, how often you followed the recommendations, and how your overstock changed month by month.',
       blocks: [
-        { t: 'p', text: '[Impact & ROI](app:/impacto) adds up records the app already wrote: the orders you generated, the decisions you made on each recommendation, and the monthly measurements of your inventory. It is read-only and every role can see it.' },
-        { t: 'note', tone: 'info', title: 'Records, not promises', text: 'StockAI does not estimate savings or count stockouts avoided: that would require knowing what would have happened had you not bought, and that is not in your data. Each figure says what was recorded, and when there is no data it says so instead of showing a zero.' },
+        { t: 'p', text: '[Impact & ROI](app:/impacto) adds up records the app already wrote: the orders you generated, the decisions you made on each recommendation, and the monthly measurements of your inventory. It is read-only and every role can see it. You open it from the **Impact** tab next to [Orders](/docs/tutorial-compras/pedidos), because it counts orders.' },
+        { t: 'note', tone: 'info', title: 'Records, not promises', text: 'StockAI does not estimate savings or count stockouts avoided: that would require knowing what would have happened had you not bought, and that is not in your data. Each figure says what was recorded, and when there is no data it says so instead of showing a zero. The one exception is the [simulation](#what-if), labelled as such.' },
         { t: 'img', src: 'impacto-01-pantalla', size: [2880, 1800], alt: 'Impact and ROI screen with the recap of the last closed month and the counters of your history with StockAI', caption: 'At the top, the recap of the last closed month; below, your cumulative history.' },
 
         { t: 'h2', id: 'monthly-recap', text: 'Monthly recap' },
@@ -1502,6 +1533,15 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'p', text: 'On a phone each month is a card; tapping it opens a sheet with the five figures.' },
 
+        { t: 'h2', id: 'what-if', text: 'What if you had bought with StockAI?' },
+        { t: 'p', text: 'This card is the only estimated figure on the screen, and it says so: it is a **simulation**, not a record. It replays your own sales history of the last 3, 6 or 12 months (**“Simulated period”**) twice, from the same starting stock: once with StockAI\'s purchasing rule and once with a simple rule (“every month, order what sold the month before”). On each simulated day StockAI decides only with what sold before: it never sees a future sale.' },
+        { t: 'dl', items: [
+          ['Columns', '**StockAI (simulated)**, **Simple rule (simulated)** and **What you did (recorded)**, the last only where your stock record is enough to see it.'],
+          ['Rows', 'With lost sales, Units not sold for lack of stock, Lost sales (at sale price), Demand served, Closed with an empty shelf, Average stock, Average capital tied up and Order lines.'],
+          ['Best-selling products in the period', 'Per product, how much went unsold and the average stock under each rule.'],
+          ['How it was computed', 'Where each number comes from: the sales file, each product\'s lead time and service level as of today, the starting stock (the recorded one or, with no record, the level StockAI would have ordered), each supplier\'s order cadence and how many products have a cost and a price (money totals carry “≥” when some are missing).'],
+        ] },
+        { t: 'p', text: 'It needs a trained forecast and, besides the period, one earlier month of sales to learn from; when there is not enough, the card says how many months can be simulated.' },
         { t: 'h2', id: 'bottom', text: 'At the bottom of the screen' },
         { t: 'ul', items: [
           '**“View orders and record receptions →”** takes you to [Orders](/docs/tutorial-compras/pedidos).',
