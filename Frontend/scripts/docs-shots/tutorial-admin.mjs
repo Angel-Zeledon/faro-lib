@@ -110,7 +110,7 @@ async function adminRun(lang) {
   // The "write to us" dialog, opened by hand from the usage panel.
   await page.getByRole('button', { name: L(lang, 'Necesito más espacio', 'I need more room') }).first().click()
   await page.waitForTimeout(700)
-  await shot(page, lang, 'facturacion-02-escribenos')
+  await shot(page, lang, 'mi-cuenta-11-escribenos')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
 
