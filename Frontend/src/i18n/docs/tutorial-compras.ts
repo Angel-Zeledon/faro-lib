@@ -8,9 +8,7 @@ import type { ContentLang as Lang } from '@/i18n/lang'
 
 const SIZES: Record<string, [number, number]> = {
   'es/panel-de-compras-07-solo-lectura': [1996, 366],
-  'es/pedidos-08-solo-lectura': [1040, 760],
   'en/panel-de-compras-07-solo-lectura': [1996, 366],
-  'en/pedidos-08-solo-lectura': [1040, 760],
   'en/aprobaciones-01-pantalla': [2880, 1246],
   'en/aprobaciones-02-regla': [1440, 656],
   'en/aprobaciones-03-cadena': [1372, 1122],
@@ -225,8 +223,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         'Todas tus órdenes de compra en una tabla: envíalas, registra lo que llegó, márcalas pagadas, cancélalas, expórtalas a tu ERP o crea una a mano.',
       blocks: [
         { t: 'p', text: '[Pedidos](app:/pedidos), en el menú lateral, guarda cada orden que generaste en el Panel de compras, las que creaste a mano y las que importaste. Es donde registras la llegada de la mercadería: eso actualiza el stock y enseña a StockAI el tiempo de entrega real de cada proveedor.' },
-        { t: 'note', tone: 'info', title: 'Quién puede usarla', text: '**Administrador** y **analista** hacen todo. Un usuario **de solo lectura** ve las órdenes y puede abrir **«Exportar al ERP»** para consultar (sin el campo del número del ERP). No ve **«Nueva orden»** ni **«Importar órdenes»**, y en «Más acciones» no aparecen deshacer, pagar ni cancelar. Sí ve **«Registrar llegada»**, **«Enviar pedido»** y los botones de WhatsApp, pero al usarlos el servidor los rechaza con «Tu rol no puede hacer esto…» y no cambia nada.' },
-        img('es', 'pedidos-08-solo-lectura', 'Diálogo «Registrar llegada del pedido» con el aviso rojo «Tu rol no puede hacer esto. Pídele a un administrador de tu empresa que lo haga, o que te cambie el rol.»', 'Lo que ve un usuario de solo lectura si intenta registrar una llegada: no se guarda nada.'),
+        { t: 'note', tone: 'info', title: 'Quién puede usarla', text: '**Administrador** y **analista** hacen todo. Un usuario **de solo lectura** ve las órdenes y puede abrir **«Exportar al ERP»** para consultar (sin el campo del número del ERP). No ve **«Nueva orden»** ni **«Importar órdenes»**, y en «Más acciones» no aparecen deshacer, pagar ni cancelar. Tampoco ve **«Registrar llegada»**, **«Enviar pedido»** ni los botones de WhatsApp: la pantalla solo le ofrece lo que su rol puede hacer.' },
         img('es', 'pedidos-01-lista', 'Pantalla Pedidos con los botones Importar órdenes, Exportar al ERP y Nueva orden, el filtro de pago y la tabla de órdenes', 'Pedidos con la tabla de órdenes.'),
 
         { t: 'h2', id: 'top', text: 'La parte de arriba' },
@@ -762,8 +759,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         'All your purchase orders in one table: send them, log what arrived, mark them paid, cancel them, export them to your ERP or create one by hand.',
       blocks: [
         { t: 'p', text: '[Orders](app:/pedidos), in the sidebar, keeps every order you generated in the purchasing panel, created by hand or imported. It is where you log the arrival of goods: that updates stock and teaches StockAI each supplier’s real lead time.' },
-        { t: 'note', tone: 'info', title: 'Who can use it', text: '**Admin** and **analyst** do everything. A **viewer** sees the orders and can open **"Export to ERP"** to look (without the ERP number field). They do not see **"New order"** or **"Import orders"**, and "More actions" shows no undo, pay or cancel. They do see **"Log arrival"**, **"Send order"** and the WhatsApp buttons, but using them the server refuses with "Your role cannot do this…" and nothing changes.' },
-        img('en', 'pedidos-08-solo-lectura', '"Log order arrival" dialog with the red notice "Your role cannot do this. Ask an administrator at your company to do it, or to change your role."', 'What a viewer sees when trying to log an arrival: nothing is saved.'),
+        { t: 'note', tone: 'info', title: 'Who can use it', text: '**Admin** and **analyst** do everything. A **viewer** sees the orders and can open **"Export to ERP"** to look (without the ERP number field). They do not see **"New order"** or **"Import orders"**, and "More actions" shows no undo, pay or cancel. Nor do they see **"Log arrival"**, **"Send order"** or the WhatsApp buttons: the screen only offers what their role can do.' },
         img('en', 'pedidos-01-lista', 'Orders screen with the Import orders, Export to ERP and New order buttons, the payment filter and the orders table', 'Orders with the orders table.'),
 
         { t: 'h2', id: 'top', text: 'The top of the screen' },
