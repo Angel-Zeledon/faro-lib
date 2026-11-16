@@ -32,11 +32,11 @@ export const DOC_TREE = [
   },
   {
     slug: 'asistente',
-    pages: ['privacidad-del-asistente'],
+    pages: ['modo-de-voz', 'privacidad-del-asistente'],
   },
   {
     slug: 'tutorial-administracion',
-    pages: ['configuracion', 'mi-cuenta', 'facturacion', 'usuarios', 'organizacion', 'modelo-ia', 'reportes-programados', 'alertas-diarias', 'automatizacion', 'pantalla-api', 'instalacion', 'actividad'],
+    pages: ['configuracion', 'mi-cuenta', 'usuarios', 'organizacion', 'modelo-ia', 'reportes-programados', 'alertas-diarias', 'automatizacion', 'pantalla-api', 'instalacion', 'actividad'],
   },
   {
     slug: 'administracion',
@@ -61,7 +61,7 @@ export const DOC_TREE = [
   },
   {
     slug: 'integraciones',
-    pages: ['api', 'fuentes-sql', 'whatsapp', 'correo'],
+    pages: ['api', 'claude-y-chatgpt', 'fuentes-sql', 'whatsapp', 'correo'],
   },
   {
     slug: 'novedades',
