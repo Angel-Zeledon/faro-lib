@@ -24,8 +24,11 @@ const TEAM_CSS = `
 .tm-pill.is-pass { background: var(--lp-green-bg); color: var(--lp-green); }
 `
 
+/** One CSV cell. A leading = + - @ (or tab/CR) would make Excel run it as a
+ *  formula, and a name is typed by the person it names: neutralised with '. */
 function csvCell(v: string): string {
-  return /[",\n;]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
+  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
+  return /[",\n\r;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
 export function LearningTeam() {
@@ -43,13 +46,16 @@ export function LearningTeam() {
 
   const download = () => {
     if (!rows) return
-    const head = [S.colPerson, 'Email', S.colRole, S.colPractice, S.colDone, S.colCert]
+    // Spanish and Portuguese Excel split on ';' (the comma is their decimal mark).
+    const sep = lang === 'en' ? ',' : ';'
+    const head = [S.colPerson, 'Email', S.colRole, S.colStatus, S.colPractice, S.colDone, S.colCert]
     const lines = rows.map(r => [
-      r.full_name || '', r.email || '', roleLabel(t, r.role), `${r.passed.length}/${r.track.length}`,
+      r.full_name || '', r.email || '', roleLabel(t, r.role), r.status === 'inactive' ? S.inactive : S.active,
+      `${r.passed.length}/${r.track.length}`,
       r.completed_at ? r.completed_at.slice(0, 10) : '',
       r.certificate ? `${r.certificate.code} (${r.certificate.issued_at.slice(0, 10)})` : '',
-    ].map(csvCell).join(','))
-    const blob = new Blob(['﻿' + [head.map(csvCell).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
+    ].map(csvCell).join(sep))
+    const blob = new Blob(['﻿' + [head.map(csvCell).join(sep), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = 'capacitacion-equipo.csv'

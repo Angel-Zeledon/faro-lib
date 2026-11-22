@@ -15,17 +15,21 @@ const CERT_CSS = `
 .ct-brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-brand), system-ui, sans-serif; font-weight: 700; font-size: 18px; color: var(--lp-text); }
 .ct-title { font-family: var(--font-brand), system-ui, sans-serif; font-size: clamp(24px, 4vw, 34px); color: var(--lp-text); margin: 24px 0 18px; letter-spacing: -0.01em; }
 .ct-intro { color: var(--lp-muted); font-size: 15px; margin: 0; }
-.ct-name { font-family: var(--font-brand), system-ui, sans-serif; font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--lp-accent); margin: 10px 0 14px; }
+.ct-name { font-family: var(--font-brand), system-ui, sans-serif; font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--lp-accent); margin: 10px 0 14px; overflow-wrap: anywhere; }
 .ct-body { max-width: 56ch; margin: 0 auto 22px; color: var(--lp-body); font-size: 16px; line-height: 1.65; }
 .ct-facts { display: flex; justify-content: center; gap: 10px 28px; flex-wrap: wrap; color: var(--lp-text); font-size: 14.5px; font-weight: 600; }
 .ct-foot { margin-top: 26px; color: var(--lp-muted); font-size: 13px; line-height: 1.6; }
 .ct-valid { display: inline-block; margin-bottom: 18px; }
 .ct-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
 @media (max-width: 640px) { .ct-sheet { padding: 32px 18px; } }
-@media print { .ct-sheet { border-color: #999; } .ct-valid { display: none; } }
+/* Paper is white whatever the screen theme: force the light ink. */
+@media print {
+  .ct-sheet { border-color: #999; --lp-text: #16262A; --lp-body: #3A4D50; --lp-muted: #566A6D; --lp-accent: #0F766E; --lp-accent-bd: rgba(15,118,110,0.3); --lp-bg: #fff; background: #fff; }
+  .ct-valid { display: none; }
+}
 `
 
-function Lookup({ initial, notFound }: { initial: string; notFound: boolean }) {
+function Lookup({ initial, notFound, failed, onRetry }: { initial: string; notFound: boolean; failed: boolean; onRetry: () => void }) {
   const { S } = useSiteCopy()
   const router = useRouter()
   const [code, setCode] = useState(initial)
@@ -41,6 +45,12 @@ function Lookup({ initial, notFound }: { initial: string; notFound: boolean }) {
         <button type="submit" className="btn-primary" disabled={!code.trim()}>{S.lookupGo}</button>
       </form>
       {notFound && <p className="ln-error" role="alert">{S.certNotFound}</p>}
+      {failed && (
+        <div role="alert">
+          <p className="ln-error">{S.lookupError}</p>
+          <button type="button" className="btn-ghost" onClick={onRetry}>{S.retry}</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -51,13 +61,14 @@ export function LearningCertificate({ code }: { code?: string }) {
   const [state, setState] = useState<'idle' | 'loading' | 'found' | 'missing' | 'error'>(code ? 'loading' : 'idle')
   const [copied, setCopied] = useState(false)
 
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!code) return
     setState('loading')
     getPublicCertificate(code)
       .then(c => { setCert(c); setState('found') })
       .catch(err => setState(err?.status === 404 ? 'missing' : 'error'))
-  }, [code])
+  }, [code, attempt])
 
   const url = typeof window === 'undefined' ? '' : window.location.href
   const copy = async () => {
@@ -68,7 +79,7 @@ export function LearningCertificate({ code }: { code?: string }) {
     <LearningShell active="verify">
       <style dangerouslySetInnerHTML={{ __html: CERT_CSS }} />
       {state === 'loading' && <p className="ln-p">{S.loading}</p>}
-      {(state === 'idle' || state === 'missing' || state === 'error') && <Lookup initial={code ?? ''} notFound={state !== 'idle'} />}
+      {(state === 'idle' || state === 'missing' || state === 'error') && <Lookup initial={code ?? ''} notFound={state === 'missing'} failed={state === 'error'} onRetry={() => setAttempt(a => a + 1)} />}
       {state === 'found' && cert && (
         <>
           <div style={{ textAlign: 'center' }}><span className="ln-badge is-pass ct-valid">✓ {S.certValid}</span></div>

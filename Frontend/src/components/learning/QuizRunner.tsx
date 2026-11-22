@@ -32,9 +32,10 @@ export const QUIZ_CSS = `
 .qz-letter { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--lp-border-strong); display: grid; place-items: center; font-size: 12.5px; font-weight: 700; color: var(--lp-muted); margin-top: 1px; }
 .qz-opt.is-chosen .qz-letter { border-color: var(--lp-accent); background: var(--lp-accent); color: #fff; }
 .qz-opt.is-right { border-color: var(--lp-green-bd); background: var(--lp-green-bg); color: var(--lp-text); }
-.qz-opt.is-right .qz-letter { border-color: var(--lp-green); background: var(--lp-green); color: #fff; }
+.qz-opt.is-right .qz-letter { border-color: var(--lp-green); background: var(--lp-green); color: var(--lp-bg); }
 .qz-opt.is-wrong { border-color: var(--lp-red); color: var(--lp-text); }
-.qz-opt.is-wrong .qz-letter { border-color: var(--lp-red); background: var(--lp-red); color: #fff; }
+.qz-opt.is-wrong .qz-letter { border-color: var(--lp-red); background: var(--lp-red); color: var(--lp-bg); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .qz-feedback { margin-top: 16px; border-radius: 12px; padding: 14px 16px; background: var(--lp-bg2); border: 1px solid var(--lp-border); }
 .qz-verdict { font-weight: 700; margin: 0 0 6px; font-size: 15px; }
 .qz-verdict.is-right { color: var(--lp-green); }
@@ -73,8 +74,9 @@ export function shownOrder(key: string, qi: number, n: number): number[] {
  *  in the reader's language when that page has a version in it. */
 export const helpHref = (path: string, lang: string) => siteHref(localizeHref(path, lang as 'es' | 'en' | 'pt'))
 
-function Options({ quizKey, qi, q, picked, onPick }: {
+function Options({ quizKey, qi, q, picked, onPick, srRight, srWrong }: {
   quizKey: QuizKey; qi: number; q: QuizQuestion; picked: number | null; onPick: (option: number) => void
+  srRight: string; srWrong: string
 }) {
   const order = shownOrder(quizKey, qi, q.options.length)
   const locked = picked !== null
@@ -92,8 +94,8 @@ function Options({ quizKey, qi, q, picked, onPick }: {
               aria-pressed={picked === oi}
               onClick={() => { if (!locked) onPick(oi) }}
             >
-              <span className="qz-letter" aria-hidden>{String.fromCharCode(65 + pos)}</span>
-              <span>{q.options[oi]}</span>
+              <span className="qz-letter" aria-hidden>{right ? '✓' : wrong ? '✗' : String.fromCharCode(65 + pos)}</span>
+              <span>{q.options[oi]}{right && <span className="sr-only"> {srRight}</span>}{wrong && <span className="sr-only"> {srWrong}</span>}</span>
             </button>
           </li>
         )
@@ -102,13 +104,15 @@ function Options({ quizKey, qi, q, picked, onPick }: {
   )
 }
 
-export function QuizRunner({ quizKey, onExit, onFinish, nextLabel, onNext }: {
+export function QuizRunner({ quizKey, onExit, onFinish, nextLabel, onNext, notice }: {
   quizKey: QuizKey
   onExit: () => void
   /** Called once, with the option picked per question (0 = right). */
   onFinish: (picks: number[]) => void
   nextLabel?: string
   onNext?: () => void
+  /** Shown under the result, e.g. that saving to the account failed. */
+  notice?: string
 }) {
   const { Q, lang } = useSiteCopy()
   const T = Q.ui
@@ -146,6 +150,7 @@ export function QuizRunner({ quizKey, onExit, onFinish, nextLabel, onNext }: {
         <h2 className="qz-q" tabIndex={-1} ref={headRef}>{T.scoreTitle}</h2>
         <p className="qz-score">{fill(T.score, { n: score, total })}</p>
         <p className="qz-score-line">{score >= need ? T.passed : fill(T.review, { need })}</p>
+        {notice && <p className="ln-error" role="alert">{notice}</p>}
         {missed.length > 0 && (
           <>
             <h3 className="qz-verdict">{T.missedTitle}</h3>
@@ -177,13 +182,13 @@ export function QuizRunner({ quizKey, onExit, onFinish, nextLabel, onNext }: {
       </div>
       <div className="qz-bar" aria-hidden><span style={{ width: `${((qi + (picked === null ? 0 : 1)) / total) * 100}%` }} /></div>
       <h2 className="qz-q" tabIndex={-1} ref={headRef}>{q.q}</h2>
-      <Options quizKey={quizKey} qi={qi} q={q} picked={picked}
+      <Options quizKey={quizKey} qi={qi} q={q} picked={picked} srRight={T.srRight} srWrong={T.srWrong}
         onPick={o => setPicks(prev => prev.map((p, i) => (i === qi ? o : p)))} />
       <div aria-live="polite">
         {picked !== null && (
           <div className="qz-feedback">
             <p className={`qz-verdict ${picked === 0 ? 'is-right' : 'is-wrong'}`}>
-              {picked === 0 ? T.correct : `${T.wrong} ${T.correctWas} ${q.options[0]}`}
+              {picked === 0 ? T.correct : T.wrong}
             </p>
             <p className="qz-why">{q.why}</p>
             {q.more && <a href={helpHref(q.more, lang)} className="qz-more" target="_blank" rel="noopener">{T.readMore} ↗</a>}

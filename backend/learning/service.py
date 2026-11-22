@@ -88,13 +88,15 @@ def my_progress(tenant_id: str, user_id: str) -> dict:
 
 def team_progress(tenant_id: str) -> list[dict]:
     users = query(
-        "SELECT id, full_name, email, role, status FROM users "
+        "SELECT id, full_name, email, role, status, email_verified FROM users "
         "WHERE tenant_id = %s ORDER BY LOWER(COALESCE(NULLIF(full_name, ''), email))",
         (tenant_id,),
     )
     summaries = _summaries(tenant_id)
     from backend.learning.certification import certificates_for_emails
-    certs = certificates_for_emails([u["email"] for u in users])
+    # Only a verified address speaks for its owner: otherwise an admin could
+    # add a user with anybody's email and read whether that person certified.
+    certs = certificates_for_emails([u["email"] for u in users if u.get("email_verified")])
     rows = []
     for u in users:
         modules = summaries.get(u["id"], {})

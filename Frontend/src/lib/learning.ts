@@ -22,7 +22,15 @@ export function setLearningToken(token: string | null) {
 }
 
 export interface ExamQuestion { q: string; options: string[] }
-export interface OpenExam { id: string; expires_at: string; questions: ExamQuestion[] }
+export interface OpenExam {
+  id: string
+  expires_at: string
+  /** The server's clock when this was sent: the countdown runs on it. */
+  server_now: string
+  /** Answers saved so far (null = none yet). */
+  answers: (number | null)[] | null
+  questions: ExamQuestion[]
+}
 export interface CandidateStatus {
   email: string
   full_name: string
@@ -70,6 +78,8 @@ export async function verifyExamCode(email: string, code: string): Promise<Candi
 
 export const getCandidateStatus = () => call<CandidateStatus>('GET', '/certification/me')
 export const startExam = (lang: string) => call<OpenExam>('POST', '/certification/exams', { lang })
+export const saveExamAnswers = (id: string, answers: (number | null)[]) =>
+  call<{ saved: boolean }>('PUT', `/certification/exams/${encodeURIComponent(id)}/answers`, { answers })
 export const submitExam = (id: string, answers: (number | null)[]) =>
   call<ExamResult>('POST', `/certification/exams/${encodeURIComponent(id)}/submit`, { answers })
 export async function eraseCandidate(): Promise<void> {

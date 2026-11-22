@@ -51,6 +51,7 @@ export function LearningHome() {
   const [run, setRun] = useState(0)
   const [best, setBest] = useState<Best>({})
   const [me, setMe] = useState<LearningMe | null>(null)
+  const [saveFailed, setSaveFailed] = useState(false)
 
   const loadMe = useCallback(() => {
     getLearningMe().then(setMe).catch(() => setMe(null))
@@ -85,13 +86,17 @@ export function LearningHome() {
       writeBest(next)
       return next
     })
-    if (user) recordLearningAttempt(k, picks, lang).then(loadMe).catch(() => { /* the browser copy above stands */ })
+    if (user) {
+      recordLearningAttempt(k, picks, lang)
+        .then(() => { setSaveFailed(false); loadMe() })
+        .catch(() => setSaveFailed(true))   // the browser copy above stands, and the page says so
+    }
   }
 
   const passed = (k: QuizKey) => {
-    if (me) return Boolean(me.modules[k]?.passed_at)
     const b = best[k]
-    return b !== undefined && b >= neededToPass(Q.modules[k].questions.length)
+    const local = b !== undefined && b >= neededToPass(Q.modules[k].questions.length)
+    return Boolean(me?.modules[k]?.passed_at) || local
   }
   const forRole = (k: QuizKey) => Boolean(me?.track.includes(k))
   const at = open ? QUIZ_ORDER.indexOf(open) : -1
@@ -109,6 +114,7 @@ export function LearningHome() {
               quizKey={open}
               onExit={() => go(open)}
               onFinish={picks => finish(open, picks)}
+              notice={saveFailed ? S.saveFailed : undefined}
               nextLabel={nextKey ? `${S.lessonWord} ${at + 2}: ${Q.modules[nextKey].label}` : S.heroExam}
               onNext={nextKey ? () => go(nextKey) : () => window.location.assign(LEARN_EXAM)}
             />

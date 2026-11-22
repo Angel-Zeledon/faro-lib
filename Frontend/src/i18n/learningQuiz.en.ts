@@ -46,6 +46,7 @@ export const en: QuizCopy = {
     verify: "Continue",
     changeEmail: "Use another email",
     privacy: "We use your email only to send you the code and link your certificate. You can erase your data whenever you want.",
+    returnHint: "Already took the exam? Sign in with the same email to see your result or your certificate.",
     rulesTitle: "Before you start",
     rules: ["There are {size} questions and you have {minutes} minutes. The clock starts when you press Start.", "You pass with {needed} right answers.", "Starting uses your attempt: leaving without submitting still counts. The next attempt is after {hours} hours.", "You can move back and forth between questions before you submit."],
     begin: "Start the exam",
@@ -102,10 +103,22 @@ export const en: QuizCopy = {
     colPractice: "Lessons passed",
     colCert: "Certification",
     colDone: "Completed their role",
-    notCertified: "Not certified",
+    notCertified: "No certificate under this email",
     inactive: "Inactive",
     downloadCsv: "Download CSV",
     teamEmpty: "Your company has no people yet.",
+    saveFailed: "We could not save this result to your account. Your best score is kept in this browser; sign in again so it is recorded.",
+    lookupError: "We could not check the certificate right now. Try again.",
+    retry: "Try again",
+    timeLow: "{minutes} minutes left.",
+    questionsNav: "Exam questions",
+    dotLabel: "Question {n}: {state}",
+    answeredWord: "answered",
+    blankWord: "not answered",
+    offlineNote: "Offline for now: your answers are kept on this device and sent when the connection is back.",
+    closedLate: "Your exam closed when the time ran out, with the answers you had saved.",
+    colStatus: "Status",
+    active: "Active",
   },
   ui: {
     testWord: 'Test',
@@ -113,7 +126,7 @@ export const en: QuizCopy = {
     questionOf: 'Question {n} of {total}',
     chooseHint: 'Choose an answer.',
     correct: 'Correct!',
-    wrong: 'Not that one.',
+    wrong: 'Not that one. The right answer is marked ✓.',
     correctWas: 'The correct answer:',
     readMore: 'Read more in the help',
     next: 'Next question',
@@ -129,6 +142,8 @@ export const en: QuizCopy = {
     best: 'Your best result: {n}/{total}',
     helpCenter: 'Help center',
     helpCenterDesc: 'Every StockAI screen explained step by step.',
+    srRight: "(right answer)",
+    srWrong: "(your answer, wrong)",
   },
   modules: {
     // ── 1. First steps ───────────────────────────────────────────────────────
@@ -200,7 +215,7 @@ export const en: QuizCopy = {
     // ── 2. The purchasing panel ──────────────────────────────────────────────
     today: {
       label: 'The Purchasing Panel and the traffic light',
-      summary: 'What each colour means, what to do with each card, and how an order comes out of the panel.',
+      summary: 'What each color means, what to do with each card, and how an order comes out of the panel.',
       lesson: [
         'The **Purchasing Panel** is the first screen in the menu: it tells you what to buy today. Each product has a traffic-light signal.',
         '**Order NOW**: stock covers less than half of the supplier’s lead time. Even if you order today, it may run out before the order arrives.',
@@ -281,7 +296,7 @@ export const en: QuizCopy = {
         { label: 'Inventory', href: '/docs/tutorial-inventario/inventario' },
         { label: 'Stock count', href: '/docs/tutorial-inventario/conteo-fisico' },
         { label: 'Set up inventory', href: '/docs/tutorial-inventario/configurar-inventario' },
-        { label: 'Synchronization', href: '/docs/tutorial-inventario/sincronizacion' },
+        { label: 'Inventory sync', href: '/docs/tutorial-inventario/sincronizacion' },
       ],
       questions: [
         {

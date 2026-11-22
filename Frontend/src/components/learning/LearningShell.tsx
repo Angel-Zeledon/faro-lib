@@ -78,8 +78,19 @@ const SHELL_CSS = `
 .ln-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .ln-list { margin: 0 0 16px; padding-left: 20px; color: var(--lp-body); font-size: 15px; line-height: 1.7; }
 .ln-badge { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; border-radius: 999px; padding: 3px 9px; background: var(--lp-accent-bg); color: var(--lp-accent); }
-.ln-badge.is-pass { background: var(--lp-green-bg); color: var(--lp-green); }
+.ln-badge.is-pass { background: var(--lp-green-bg); color: color-mix(in srgb, var(--lp-green) 70%, var(--lp-text)); }
 button.btn-primary:disabled, button.btn-ghost:disabled { opacity: 0.55; cursor: default; }
+/* Phones: the header is one compact block that scrolls away (sticky, it took a
+   quarter of the screen and hid the question counter); the links scroll sideways. */
+@media (max-width: 760px) {
+  .ln-head { position: static; }
+  .ln-head-in { gap: 8px 12px; padding: 10px 16px; }
+  .ln-brand { font-size: 15px; }
+  .ln-nav { order: 3; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 12px; scrollbar-width: none; }
+  .ln-nav a { white-space: nowrap; font-size: 13.5px; }
+  .ln-tools { flex: 1 1 auto; justify-content: flex-end; font-size: 13px; }
+  .ln-main { padding: 24px 16px 48px; }
+}
 @media print { .ln-head, .ln-foot, .ln-noprint { display: none !important; } .ln-main { padding: 0; } }
 `
 
@@ -113,9 +124,9 @@ export function LearningShell({ active, children }: { active?: 'home' | 'exam' |
           </nav>
           <div className="ln-tools">
             <select aria-label="Idioma / Language" value={lang} onChange={e => setLang(e.target.value as Lang)}>
-              <option value="es">Español</option>
-              <option value="en">English</option>
-              <option value="pt">Português</option>
+              <option value="es" lang="es">Español</option>
+              <option value="en" lang="en">English</option>
+              <option value="pt" lang="pt">Português</option>
             </select>
             {ready && (user
               ? <>

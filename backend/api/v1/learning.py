@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -92,11 +92,20 @@ def _valid_email(email: str) -> bool:
     return 3 <= len(e) <= 254 and "@" in e and "." in e.split("@")[-1] and " " not in e
 
 
+# Ceilings on the code mail, besides the per-address one: the IP bucket is a
+# speed bump (the forwarded address can be forged, see api/v1/trial.py), the
+# global bucket is the real ceiling on what this endpoint can make us send.
+CODE_PER_IP_PER_HOUR = 10
+CODE_GLOBAL_PER_HOUR = 300
+LOOKUPS_PER_IP_PER_MINUTE = 60
+
+
 @router.post("/certification/code")
-async def certification_code(body: CodeBody):
+async def certification_code(body: CodeBody, request: Request):
     from backend.api.v1.auth import _check_rate
+    from backend.api.v1.trial import _client_address
     from backend.notifications import email as mail
-    name = (body.full_name or "").strip()
+    name = cert.clean_name(body.full_name or "")
     if not _valid_email(body.email):
         raise AppError("learning_email_invalid", "That email address is not valid.", status_code=422)
     if not 2 <= len(name) <= 120:
@@ -106,6 +115,8 @@ async def certification_code(body: CodeBody):
         raise AppError("learning_email_unavailable", "Email is not configured on this installation.",
                        status_code=503)
     _check_rate(f"learning-code:{cert.normalize_email(body.email)}", max_attempts=3, window_secs=900)
+    _check_rate(f"learning-code-ip:{_client_address(request)}", max_attempts=CODE_PER_IP_PER_HOUR, window_secs=3600)
+    _check_rate("learning-code-global", max_attempts=CODE_GLOBAL_PER_HOUR, window_secs=3600)
     code = await run_in_threadpool(cert.issue_code, body.email, name, body.lang)
     sent = await run_in_threadpool(mail.send_learning_code, cert.normalize_email(body.email), code,
                                    body.lang or "es")
@@ -136,6 +147,13 @@ async def certification_start(body: StartBody, x_learning_token: Optional[str] =
     return ok(await run_in_threadpool(cert.start_exam, candidate, body.lang))
 
 
+@router.put("/certification/exams/{exam_id}/answers")
+async def certification_save(exam_id: str, body: SubmitBody,
+                             x_learning_token: Optional[str] = Header(default=None)):
+    candidate = await run_in_threadpool(cert.candidate_for_token, x_learning_token)
+    return ok(await run_in_threadpool(cert.save_answers, candidate, exam_id, body.answers))
+
+
 @router.post("/certification/exams/{exam_id}/submit")
 async def certification_submit(exam_id: str, body: SubmitBody,
                                x_learning_token: Optional[str] = Header(default=None)):
@@ -151,5 +169,9 @@ async def certification_erase(x_learning_token: Optional[str] = Header(default=N
 
 
 @router.get("/certificates/{code}")
-async def certificate_public(code: str):
+async def certificate_public(code: str, request: Request):
+    from backend.api.v1.auth import _check_rate
+    from backend.api.v1.trial import _client_address
+    _check_rate(f"learning-lookup-ip:{_client_address(request)}", max_attempts=LOOKUPS_PER_IP_PER_MINUTE,
+                window_secs=60)
     return ok(await run_in_threadpool(cert.public_certificate, code))

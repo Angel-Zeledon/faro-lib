@@ -4488,7 +4488,9 @@ export const transcribeVoice = (form: FormData) =>
 // ── Training (learning.stockai.es) ───────────────────────────────────────────
 // The signed-in side: a person's own practice tests and, for an administrator,
 // the team's progress. The public certification exam does not use these (it has
-// no StockAI session): see lib/learning.ts.
+// no StockAI session): see lib/learning.ts. `authFlow`: on the public training
+// site an expired StockAI session must not send the visitor to /login in the
+// middle of a lesson; the page falls back to saving in the browser.
 export interface LearningModuleSummary {
   attempts: number; best_score: number; best_total: number
   passed_at: string | null; last_at: string | null
@@ -4504,8 +4506,8 @@ export interface LearningTeamRow extends Omit<LearningMe, 'company'> {
 }
 export const recordLearningAttempt = (module: string, picks: number[], lang: string) =>
   request<{ score: number; total: number; passed: boolean; needed: number }>(
-    'POST', '/learning/attempts', { module, picks, lang }, { silent: true })
+    'POST', '/learning/attempts', { module, picks, lang }, { silent: true, authFlow: true })
 export const getLearningMe = () =>
-  request<LearningMe>('GET', '/learning/me', undefined, { silent: true })
+  request<LearningMe>('GET', '/learning/me', undefined, { silent: true, authFlow: true })
 export const getLearningTeam = () =>
   request<LearningTeamRow[]>('GET', '/learning/team', undefined, { silent: true })

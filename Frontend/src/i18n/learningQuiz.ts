@@ -97,6 +97,7 @@ export interface SiteCopy {
   verify: string
   changeEmail: string
   privacy: string
+  returnHint: string
   rulesTitle: string
   /** List. */
   rules: string[]
@@ -167,6 +168,18 @@ export interface SiteCopy {
   inactive: string
   downloadCsv: string
   teamEmpty: string
+  saveFailed: string
+  lookupError: string
+  retry: string
+  timeLow: string
+  questionsNav: string
+  dotLabel: string
+  answeredWord: string
+  blankWord: string
+  offlineNote: string
+  closedLate: string
+  colStatus: string
+  active: string
 }
 
 export interface QuizCopy {
@@ -197,6 +210,8 @@ export interface QuizCopy {
     best: string
     helpCenter: string
     helpCenterDesc: string
+    srRight: string
+    srWrong: string
   }
   modules: Record<QuizKey, QuizModule>
 }
@@ -246,6 +261,7 @@ const es: QuizCopy = {
     verify: "Continuar",
     changeEmail: "Usar otro correo",
     privacy: "Usamos tu correo solo para enviarte el código y vincular tu certificado. Puedes borrar tus datos cuando quieras.",
+    returnHint: "¿Ya rendiste el examen? Entra con el mismo correo para ver tu resultado o tu certificado.",
     rulesTitle: "Antes de empezar",
     rules: ["Son {size} preguntas y tienes {minutes} minutos. El reloj empieza al tocar Empezar.", "Apruebas con {needed} respuestas correctas.", "Al empezar usas tu intento: si sales sin entregar, cuenta igual. El siguiente intento es a las {hours} horas.", "Puedes ir y volver entre preguntas antes de entregar."],
     begin: "Empezar el examen",
@@ -302,10 +318,22 @@ const es: QuizCopy = {
     colPractice: "Lecciones aprobadas",
     colCert: "Certificación",
     colDone: "Completó su rol",
-    notCertified: "Sin certificar",
+    notCertified: "Sin certificado con este correo",
     inactive: "Inactivo",
     downloadCsv: "Descargar CSV",
     teamEmpty: "Todavía no hay personas en tu empresa.",
+    saveFailed: "No pudimos guardar este resultado en tu cuenta. Tu mejor resultado quedó en este navegador; vuelve a entrar con tu cuenta para que se registre.",
+    lookupError: "No pudimos verificar el certificado en este momento. Inténtalo de nuevo.",
+    retry: "Reintentar",
+    timeLow: "Quedan {minutes} minutos.",
+    questionsNav: "Preguntas del examen",
+    dotLabel: "Pregunta {n}: {state}",
+    answeredWord: "respondida",
+    blankWord: "sin responder",
+    offlineNote: "Sin conexión por ahora: tus respuestas se guardan en este dispositivo y se envían al volver la conexión.",
+    closedLate: "Tu examen se cerró al terminar el tiempo, con las respuestas que alcanzaste a guardar.",
+    colStatus: "Estado",
+    active: "Activo",
   },
   ui: {
     testWord: 'Test',
@@ -313,7 +341,7 @@ const es: QuizCopy = {
     questionOf: 'Pregunta {n} de {total}',
     chooseHint: 'Elige una respuesta.',
     correct: '¡Correcto!',
-    wrong: 'No es esa.',
+    wrong: 'No es esa. La correcta está marcada con ✓.',
     correctWas: 'La respuesta correcta:',
     readMore: 'Leer más en la ayuda',
     next: 'Siguiente pregunta',
@@ -329,6 +357,8 @@ const es: QuizCopy = {
     best: 'Tu mejor resultado: {n}/{total}',
     helpCenter: 'Centro de ayuda',
     helpCenterDesc: 'Cada pantalla de StockAI explicada paso a paso.',
+    srRight: "(respuesta correcta)",
+    srWrong: "(tu respuesta, incorrecta)",
   },
   modules: {
     // ── 1. First steps ───────────────────────────────────────────────────────

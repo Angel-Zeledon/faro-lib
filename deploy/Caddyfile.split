@@ -67,6 +67,10 @@ import /etc/caddy/extra/*.caddy
 	encode gzip
 	header Strict-Transport-Security "max-age=31536000"
 	redir / /capacitacion 302
+	# The training site's own sitemap and robots (app/capacitacion/*.xml|txt),
+	# for its Search Console property; the landing keeps its own.
+	@seo path /sitemap.xml /robots.txt
+	rewrite @seo /capacitacion{path}
 	@training path /capacitacion /capacitacion/* /login /forgot-password /reset-password /verify-email /auth/callback /api/* /_next/* /favicon.ico /icon* /apple-icon* /manifest.webmanifest /*.png /*.svg /*.woff2
 	handle @training {
 		reverse_proxy frontend:5000

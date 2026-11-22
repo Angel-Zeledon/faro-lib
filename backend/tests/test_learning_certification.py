@@ -41,8 +41,13 @@ def mail(monkeypatch):
 def email():
     addr = f"cand-{uuid4().hex[:10]}@pytest.example.com"
     yield addr
-    execute("DELETE FROM learning_codes WHERE email = %s", (addr,))
-    execute("DELETE FROM learning_candidates WHERE email = %s", (addr,))
+    _forget(addr)
+
+
+def _forget(addr):
+    execute("DELETE FROM learning_codes WHERE email = %s", (addr.lower(),))
+    execute("DELETE FROM learning_candidates WHERE email = %s", (addr.lower(),))
+    execute("DELETE FROM learning_exam_starts WHERE email_hash = %s", (cert._hash(addr.lower()),))
 
 
 def _sign_in(client, mail, email, name="Ana Pérez"):
@@ -81,6 +86,18 @@ class TestBank:
         assert not practice & exam
 
 
+def test_the_home_page_states_the_servers_exam_rules():
+    """The training home lists the exam's size, time, pass mark and wait; they
+    are the server's numbers, written out there, and must not drift."""
+    home = (Path(__file__).resolve().parents[2] / "Frontend" / "src" / "components" / "learning"
+            / "LearningHome.tsx").read_text(encoding="utf-8")
+    m = re.search(r"examVars = \{ size: (\d+), minutes: (\d+), needed: (\d+), hours: (\d+) \}", home)
+    assert m, "examVars not found in LearningHome.tsx"
+    from backend.learning.catalog import needed_to_pass
+    assert tuple(int(x) for x in m.groups()) == (
+        cert.EXAM_SIZE, cert.EXAM_MINUTES, needed_to_pass(cert.EXAM_SIZE), cert.RETAKE_HOURS)
+
+
 class TestCode:
     def test_no_mail_transport_refuses_out_loud_and_writes_nothing(self, client, monkeypatch, email):
         from backend.notifications import email as m
@@ -99,15 +116,17 @@ class TestCode:
 
     def test_wrong_code_counts_and_right_code_verifies(self, client, mail, email):
         client.post(f"{URL}/certification/code", json={"email": email.upper(), "full_name": "Ana"})
-        cand = query_one("SELECT * FROM learning_candidates WHERE email = %s", (email,))
-        assert cand and cand["verified_at"] is None          # stored lower-case
+        # Asking for a code proves nothing: no candidate yet, the name waits on the code.
+        assert query_one("SELECT 1 AS x FROM learning_candidates WHERE email = %s", (email,)) is None
+        assert query_one("SELECT full_name FROM learning_codes WHERE email = %s", (email,))["full_name"] == "Ana"
         wrong = "000000" if mail[email] != "000000" else "111111"
         r = client.post(f"{URL}/certification/verify", json={"email": email, "code": wrong})
         assert r.status_code == 400
         assert query_one("SELECT attempts FROM learning_codes WHERE email = %s", (email,))["attempts"] == 1
         r = client.post(f"{URL}/certification/verify", json={"email": email, "code": mail[email]})
         assert r.status_code == 200
-        assert query_one("SELECT verified_at FROM learning_candidates WHERE email = %s", (email,))["verified_at"]
+        cand = query_one("SELECT * FROM learning_candidates WHERE email = %s", (email,))
+        assert cand["verified_at"] and cand["full_name"] == "Ana"
         assert query_one("SELECT used FROM learning_codes WHERE email = %s", (email,))["used"] is True
         # A used code does not open a second session.
         r = client.post(f"{URL}/certification/verify", json={"email": email, "code": mail[email]})
@@ -189,10 +208,13 @@ class TestExam:
         r = client.post(f"{URL}/certification/exams/{exam_id}/submit",
                         json={"answers": _right_answers(exam_id)}, headers=h)
         assert r.status_code == 409                               # the clock ran out
-        assert _exam_row(exam_id)["submitted_at"] is None
+        # Closed with what was saved in time (nothing): a result, not a limbo.
+        row = _exam_row(exam_id)
+        assert row["submitted_at"] is not None and (row["score"], row["passed"]) == (0, False)
         assert client.post(f"{URL}/certification/exams", json={}, headers=h).status_code == 429
         # After the wait, a new draw.
-        execute("UPDATE learning_exams SET started_at = NOW() - INTERVAL '25 hours' WHERE id = %s", (exam_id,))
+        execute("UPDATE learning_exam_starts SET started_at = NOW() - INTERVAL '25 hours' WHERE email_hash = %s",
+                (cert._hash(email),))
         r = client.post(f"{URL}/certification/exams", json={}, headers=h)
         assert r.status_code == 200 and r.json()["data"]["id"] != exam_id
 
@@ -247,3 +269,126 @@ class TestEraseAndCompanies:
         finally:
             execute("DELETE FROM learning_candidates WHERE email = %s", (addr.lower(),))
             execute("DELETE FROM learning_codes WHERE email = %s", (addr.lower(),))
+
+
+class TestHardening:
+    """The holes the 2026-11-22 security review found, closed."""
+
+    def test_asking_for_a_code_cannot_rename_someone_else(self, client, mail, email):
+        h = _sign_in(client, mail, email, name="Ana Pérez")
+        client.post(f"{URL}/certification/code", json={"email": email, "full_name": "Someone Else"})
+        assert query_one("SELECT full_name FROM learning_candidates WHERE email = %s", (email,))["full_name"] == "Ana Pérez"
+        exam_id = client.post(f"{URL}/certification/exams", json={}, headers=h).json()["data"]["id"]
+        client.post(f"{URL}/certification/exams/{exam_id}/submit", json={"answers": _right_answers(exam_id)}, headers=h)
+        assert query_one("SELECT full_name FROM learning_certificates WHERE exam_id = %s",
+                         (exam_id,))["full_name"] == "Ana Pérez"
+
+    def test_erasing_yourself_does_not_reset_the_wait(self, client, mail, email):
+        h = _sign_in(client, mail, email)
+        exam_id = client.post(f"{URL}/certification/exams", json={}, headers=h).json()["data"]["id"]
+        client.post(f"{URL}/certification/exams/{exam_id}/submit", json={"answers": [None] * cert.EXAM_SIZE}, headers=h)
+        assert client.delete(f"{URL}/certification/me", headers=h).status_code == 200
+        h2 = _sign_in(client, mail, email)
+        r = client.post(f"{URL}/certification/exams", json={}, headers=h2)
+        assert r.status_code == 429
+        cand = query_one("SELECT id FROM learning_candidates WHERE email = %s", (email,))
+        assert query("SELECT id FROM learning_exams WHERE candidate_id = %s", (cand["id"],)) == []
+        # The kept trace is a hash, never the address.
+        assert query_one("SELECT 1 AS x FROM learning_exam_starts WHERE email_hash = %s", (email,)) is None
+
+    def test_racing_starts_draw_one_exam(self, client, mail, email):
+        import threading
+        _sign_in(client, mail, email)
+        cand = query_one("SELECT * FROM learning_candidates WHERE email = %s", (email,))
+        results, errors = [], []
+
+        def go():
+            try:
+                results.append(cert.start_exam(cand, "es")["id"])
+            except Exception as exc:  # noqa: BLE001 - collected and asserted below
+                errors.append(exc)
+        threads = [threading.Thread(target=go) for _ in range(6)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        rows = query("SELECT id FROM learning_exams WHERE candidate_id = %s", (cand["id"],))
+        assert len(rows) == 1
+        assert set(results) <= {rows[0]["id"]}
+        assert all(getattr(e, "code", None) == "learning_retake_wait" for e in errors)
+
+    def test_saved_answers_are_graded_when_the_time_runs_out(self, client, mail, email):
+        h = _sign_in(client, mail, email)
+        exam_id = client.post(f"{URL}/certification/exams", json={}, headers=h).json()["data"]["id"]
+        right = _right_answers(exam_id)
+        r = client.put(f"{URL}/certification/exams/{exam_id}/answers", json={"answers": right}, headers=h)
+        assert r.status_code == 200
+        assert _exam_row(exam_id)["answers"] == right
+        # The tab closes, the time runs out, the candidate comes back.
+        execute("UPDATE learning_exams SET expires_at = NOW() - INTERVAL '5 minutes' WHERE id = %s", (exam_id,))
+        st = client.get(f"{URL}/certification/me", headers=h).json()["data"]
+        assert st["open_exam"] is None and st["last_result"]["passed"] is True
+        assert st["certificate"] and st["certificate"]["score"] == cert.EXAM_SIZE
+        row = _exam_row(exam_id)
+        assert row["submitted_at"] == row["expires_at"]
+
+    def test_saving_answers_validates_them(self, client, mail, email):
+        h = _sign_in(client, mail, email)
+        exam_id = client.post(f"{URL}/certification/exams", json={}, headers=h).json()["data"]["id"]
+        r = client.put(f"{URL}/certification/exams/{exam_id}/answers",
+                       json={"answers": [7] * cert.EXAM_SIZE}, headers=h)
+        assert r.status_code == 422
+        assert _exam_row(exam_id)["answers"] is None
+
+    def test_one_certificate_per_candidate_in_the_database(self, client, mail, email):
+        import psycopg2
+        h = _sign_in(client, mail, email)
+        exam_id = client.post(f"{URL}/certification/exams", json={}, headers=h).json()["data"]["id"]
+        client.post(f"{URL}/certification/exams/{exam_id}/submit", json={"answers": _right_answers(exam_id)}, headers=h)
+        cand = query_one("SELECT * FROM learning_candidates WHERE email = %s", (email,))
+        with pytest.raises(psycopg2.Error):
+            execute("""INSERT INTO learning_certificates (id, candidate_id, exam_id, full_name, score, total)
+                       VALUES ('SAI-TEST-DUPE', %s, 'x', 'x', 30, 30)""", (cand["id"],))
+        assert len(query("SELECT id FROM learning_certificates WHERE candidate_id = %s", (cand["id"],))) == 1
+
+    def test_invisible_characters_never_reach_a_certificate(self):
+        assert cert.clean_name("  Ana" + chr(0x202E) + "  Pérez" + chr(0x200B) + chr(0) + " ") == "Ana Pérez"
+
+    def test_a_new_session_ends_the_old_one(self, client, mail, email):
+        h1 = _sign_in(client, mail, email)
+        h2 = _sign_in(client, mail, email)
+        assert client.get(f"{URL}/certification/me", headers=h1).status_code == 401
+        assert client.get(f"{URL}/certification/me", headers=h2).status_code == 200
+
+    def test_code_mail_has_a_global_ceiling(self, client, mail, monkeypatch):
+        from backend.api.v1 import learning as routes
+        from backend.config import settings
+        monkeypatch.setattr(routes, "CODE_GLOBAL_PER_HOUR", 2)
+        monkeypatch.setattr(settings, "testing_mode", False)
+        execute("DELETE FROM auth_rate_events WHERE key LIKE 'learning-code%%'")
+        addrs = [f"ceil-{uuid4().hex[:8]}@pytest.example.com" for _ in range(3)]
+        try:
+            codes = [client.post(f"{URL}/certification/code", json={"email": a, "full_name": "Ana"},
+                                 headers={"X-Forwarded-For": f"10.0.0.{i}"}).status_code
+                     for i, a in enumerate(addrs)]
+            assert codes == [200, 200, 429]
+            assert query_one("SELECT 1 AS x FROM learning_codes WHERE email = %s", (addrs[2],)) is None
+        finally:
+            execute("DELETE FROM auth_rate_events WHERE key LIKE 'learning-code%%'")
+            for a in addrs:
+                _forget(a)
+
+    def test_team_view_ignores_unverified_addresses(self, client, mail, auth_headers, test_tenant):
+        from backend.users import service as user_svc
+        addr = f"unverified-{uuid4().hex[:8]}@pytest.example.com"
+        user = user_svc.create_user(tenant_id=test_tenant["id"], email=addr, password="TestPass123!",
+                                    role="viewer", full_name="Unverified")
+        try:
+            h = _sign_in(client, mail, addr)
+            exam_id = client.post(f"{URL}/certification/exams", json={}, headers=h).json()["data"]["id"]
+            client.post(f"{URL}/certification/exams/{exam_id}/submit",
+                        json={"answers": _right_answers(exam_id)}, headers=h)
+            rows = {r["user_id"]: r for r in client.get(f"{URL}/team", headers=auth_headers).json()["data"]}
+            assert rows[user["id"]]["certificate"] is None
+        finally:
+            _forget(addr)

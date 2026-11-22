@@ -2500,6 +2500,26 @@ _CERTIFICATION = [
          issued_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
      )"""),
 ]
+# Security review 2026-11-22: the name travels with the code and reaches the
+# candidate only once the code is right (anyone could rename anybody before);
+# exam starts are kept per HASHED email, outside the candidate's cascade, so
+# erasing yourself does not reset the 24 h wait, and the start is reserved
+# atomically (one row per email: two racing starts cannot both draw); one
+# certificate per candidate, enforced by the database.
+_CERTIFICATION += [
+    ("learning_codes_full_name",
+     "ALTER TABLE learning_codes ADD COLUMN IF NOT EXISTS full_name TEXT"),
+    ("learning_codes_lang",
+     "ALTER TABLE learning_codes ADD COLUMN IF NOT EXISTS lang TEXT"),
+    ("create_learning_exam_starts",
+     """CREATE TABLE IF NOT EXISTS learning_exam_starts (
+         email_hash   TEXT PRIMARY KEY,
+         started_at   TIMESTAMPTZ NOT NULL
+     )"""),
+    ("uq_learning_certificates_candidate",
+     "CREATE UNIQUE INDEX IF NOT EXISTS uq_learning_certificates_candidate "
+     "ON learning_certificates (candidate_id)"),
+]
 _MIGRATIONS += _CERTIFICATION
 # ── Online payments (backend/billing/) ───────────────────────────────────────
 # Stripe and PayPal, hosted pages only. Everything additive: with no provider
