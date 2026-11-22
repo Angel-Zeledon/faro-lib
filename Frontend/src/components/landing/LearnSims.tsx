@@ -177,8 +177,10 @@ function UncertaintySim() {
     const series: number[] = []
     let lvl = 50
     for (let i = 0; i < HIST + 120; i++) {
-      lvl = Math.max(5, lvl + normal(rand) * (noise / 25))
-      series.push(Math.max(0, lvl + normal(rand) * lvl * (noise / 100)))
+      // The level drifts more than a day jumps: that drift is what makes a
+      // forecast further away miss by more, so the band visibly opens.
+      lvl = Math.max(5, lvl + normal(rand) * (noise / 10))
+      series.push(Math.max(0, lvl + normal(rand) * lvl * (noise / 300)))
     }
     const past = series.slice(0, 120)
     const hist = series.slice(120)
@@ -251,7 +253,9 @@ function BuyingSim() {
   const ss = Math.sqrt((z * sd * Math.sqrt(lead)) ** 2 + (z * demand * leadSd) ** 2)
   const rop = demand * lead + ss
   const days = 40
-  const start = rop * 2
+  // Independent of the cushion, so moving the service level visibly moves the
+  // two dashed lines instead of rescaling the whole picture with them.
+  const start = demand * (lead + 25)
   const stock = Array.from({ length: days }, (_, i) => Math.max(0, start - demand * i))
   return (
     <SimFrame title={S.title} lead={S.lead} badge={badge} note={S.note}>
