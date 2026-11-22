@@ -204,6 +204,72 @@ def list_users(
     return ok(user_svc.list_users_admin(user.tenant_id, search, status, role, limit, offset))
 
 
+def _require_target_within_scope(user: CurrentUser, target: dict) -> None:
+    """An administrator limited to some warehouses manages only people limited
+    to a subset of those same warehouses.
+
+    Without it, the rule `set_user_warehouse_scope` states — a scoped admin
+    "cannot widen anybody's scope, their own included" — held on that one
+    route only: the same admin could change an unrestricted admin's email to
+    an inbox of their own (then reset its password), demote or deactivate the
+    people who supervise them, or rewrite their permissions."""
+    if not wscope.is_scoped(user):
+        return
+    mine = set(wscope.scope_ids(user) or [])
+    raw = target.get("warehouse_scope")
+    if isinstance(raw, str):
+        import json as _json
+        try:
+            raw = _json.loads(raw)
+        except ValueError:
+            raw = None
+    theirs = {str(i) for i in raw} if isinstance(raw, list) else None
+    if theirs is None or not theirs <= mine:
+        raise AppError(
+            "warehouse_scope_change_forbidden",
+            "Only an administrator with access to every warehouse can change warehouse access.",
+            status_code=403,
+        )
+
+
+def _inherit_scope(user: CurrentUser, new_user_id: str) -> None:
+    """A person created by a scoped administrator starts inside that
+    administrator's warehouses. A new row's NULL scope means EVERY warehouse,
+    so inviting a second address of one's own used to mint an unrestricted
+    account — the widest access in the tenant, from its narrowest admin."""
+    ids = wscope.scope_ids(user)
+    if ids is None:
+        return
+    import json as _json
+    execute(
+        "UPDATE users SET warehouse_scope = %s::jsonb, updated_at = NOW() "
+        "WHERE id = %s AND tenant_id = %s",
+        (_json.dumps(ids), new_user_id, user.tenant_id),
+    )
+
+
+def _guard_last_unrestricted_admin(tenant_id: str, target: dict) -> None:
+    """Refuse a change that takes the LAST active, unrestricted administrator
+    out of that role (a demotion, or an email change, which sets the account
+    pending until the new address is verified). SCIM had this guard; the
+    users screen did not, and a tenant could strand itself with no admin."""
+    if (target.get("role") != "admin" or target.get("status") != "active"
+            or target.get("warehouse_scope") is not None):
+        return
+    others = query_one(
+        """SELECT COUNT(*) AS n FROM users
+            WHERE tenant_id = %s AND role = 'admin' AND status = 'active'
+              AND warehouse_scope IS NULL AND id <> %s""",
+        (tenant_id, target["id"]),
+    )
+    if not others or int(others["n"]) == 0:
+        raise AppError(
+            "warehouse_scope_last_admin",
+            "At least one active administrator must keep access to every warehouse.",
+            status_code=409,
+        )
+
+
 @router.post("", status_code=201)
 def create_user_admin(
     body: CreateUserRequest,
@@ -241,11 +307,11 @@ def create_user_admin(
         new_user = user_svc.create_user_admin(
             user.tenant_id, body.email, temp_password, body.role, body.full_name
         )
+        _inherit_scope(user, new_user["id"])
 
-    from backend.auth.jwt_handler import create_signed_token
-    verify_token = create_signed_token(
-        {"sub": new_user["id"], "tenant_id": user.tenant_id, "purpose": "email_verify"},
-        expires_minutes=60 * 30,
+    from backend.auth.jwt_handler import create_email_verification_token
+    verify_token = create_email_verification_token(
+        new_user["id"], user.tenant_id, str(body.email), expires_minutes=60 * 30,
     )
     setup_url = f"{settings.frontend_url}/verify-email?token={verify_token}"
     from backend.notifications import email as email_mod
@@ -280,15 +346,15 @@ def resend_verification_email(
     target = user_svc.get_user(user.tenant_id, user_id)
     if not target:
         raise AppError("user_not_found", "User not found", status_code=404)
+    _require_target_within_scope(user, target)
     if target.get("email_verified") and target.get("status") != "pending_confirmation":
         raise AppError(
             "user_already_verified", "User email is already verified", status_code=400,
         )
 
-    from backend.auth.jwt_handler import create_signed_token
-    verify_token = create_signed_token(
-        {"sub": user_id, "tenant_id": user.tenant_id, "purpose": "email_verify"},
-        expires_minutes=60 * 30,
+    from backend.auth.jwt_handler import create_email_verification_token
+    verify_token = create_email_verification_token(
+        user_id, user.tenant_id, target["email"], expires_minutes=60 * 30,
     )
     setup_url = f"{settings.frontend_url}/verify-email?token={verify_token}"
     from backend.notifications.email import send_account_setup_email
@@ -315,6 +381,7 @@ def update_user_admin(
     if not target:
         raise AppError("user_not_found", "User not found", status_code=404)
     ensure_may_manage_user(user.tenant_id, user.user_id, user_id)
+    _require_target_within_scope(user, target)
 
     if body.role is not None and body.role not in VALID_ROLES:
         raise HTTPException(status_code=400, detail=f"Invalid role. Options: {sorted(VALID_ROLES)}")
@@ -323,6 +390,8 @@ def update_user_admin(
         body.email is not None
         and body.email.lower().strip() != target["email"]
     )
+    if email_changed or (body.role is not None and body.role != "admin"):
+        _guard_last_unrestricted_admin(user.tenant_id, target)
 
     updated = user_svc.update_user_admin(
         user.tenant_id, user_id,
@@ -342,10 +411,9 @@ def update_user_admin(
         )
 
     if email_changed:
-        from backend.auth.jwt_handler import create_signed_token
-        verify_token = create_signed_token(
-            {"sub": user_id, "tenant_id": user.tenant_id, "purpose": "email_verify"},
-            expires_minutes=60 * 30,
+        from backend.auth.jwt_handler import create_email_verification_token
+        verify_token = create_email_verification_token(
+            user_id, user.tenant_id, str(body.email), expires_minutes=60 * 30,
         )
         setup_url = f"{settings.frontend_url}/verify-email?token={verify_token}"
         from backend.notifications.email import send_account_setup_email
@@ -433,6 +501,8 @@ def delete_user_admin(
     if not target:
         raise AppError("user_not_found", "User not found", status_code=404)
     ensure_may_manage_user(user.tenant_id, user.user_id, user_id)
+    _require_target_within_scope(user, target)
+    _guard_last_unrestricted_admin(user.tenant_id, target)
     user_svc.delete_user(user.tenant_id, user_id)
     log.info("[delete-user] admin=%s deleted user=%s", user.user_id, user_id)
     record_event(
@@ -459,6 +529,9 @@ def set_user_status(
     if not target:
         raise AppError("user_not_found", "User not found", status_code=404)
     ensure_may_manage_user(user.tenant_id, user.user_id, user_id)
+    _require_target_within_scope(user, target)
+    if body.status != "active":
+        _guard_last_unrestricted_admin(user.tenant_id, target)
     user_svc.update_status(user.tenant_id, user_id, body.status)
     updated = user_svc.get_user(user.tenant_id, user_id)
     # Suspending an account is the same event as deleting one as far as the
@@ -506,6 +579,7 @@ def set_user_permissions(
     target = user_svc.get_user(user.tenant_id, user_id)
     if not target:
         raise AppError("user_not_found", "User not found", status_code=404)
+    _require_target_within_scope(user, target)
     before = sorted(user_svc.get_permissions(user.tenant_id, user_id))
     user_svc.set_permissions(user.tenant_id, user_id, body.permissions)
     after = user_svc.get_permissions(user.tenant_id, user_id)
@@ -627,11 +701,11 @@ def invite_user(
         new_user = user_svc.create_user_admin(
             user.tenant_id, body.email, temp_password, body.role, body.full_name
         )
+        _inherit_scope(user, new_user["id"])
 
-    from backend.auth.jwt_handler import create_signed_token
-    verify_token = create_signed_token(
-        {"sub": new_user["id"], "tenant_id": user.tenant_id, "purpose": "email_verify"},
-        expires_minutes=60 * 30,
+    from backend.auth.jwt_handler import create_email_verification_token
+    verify_token = create_email_verification_token(
+        new_user["id"], user.tenant_id, str(body.email), expires_minutes=60 * 30,
     )
     setup_url = f"{settings.frontend_url}/verify-email?token={verify_token}"
     from backend.notifications import email as email_mod

@@ -19,6 +19,7 @@ from typing import Any, Optional
 from fastapi import UploadFile
 
 from backend.config import settings
+from backend.utils.uploads import read_capped
 from backend.datasources import connection as conn_mod
 from backend.datasources import secrets as ds_secrets
 from backend.db.connection import execute, query, query_one, _json
@@ -214,9 +215,8 @@ async def create_file_source(
     suffix = Path(file.filename or "").suffix.lower()
     _reject_unsupported_extension(suffix)
 
-    content = await file.read()
+    content = await read_capped(file, refuse=_reject_oversized_upload)
     size_bytes = len(content)
-    _reject_oversized_upload(size_bytes)
 
     source_id = generate_id("ds")
     from backend.storage import paths
@@ -266,8 +266,7 @@ async def replace_file_source(
     suffix = Path(file.filename or "").suffix.lower()
     _reject_unsupported_extension(suffix)
 
-    content = await file.read()
-    _reject_oversized_upload(len(content))
+    content = await read_capped(file, refuse=_reject_oversized_upload)
     swap_dataset_file(tenant_id, source_id, content, suffix, file.filename)
     _track_new_sales(tenant_id, source_id)
     return _public(get_source(tenant_id, source_id))
@@ -398,8 +397,7 @@ async def append_file_source(
         )
     suffix = Path(file.filename or "").suffix.lower()
     _reject_unsupported_extension(suffix)
-    content = await file.read()
-    _reject_oversized_upload(len(content))
+    content = await read_capped(file, refuse=_reject_oversized_upload)
 
     columns = [str(c) for c in dataset_preview(existing["file_path"], 1)["columns"]]
     date_col, key_cols = sales_key_columns(tenant_id, source_id, columns)

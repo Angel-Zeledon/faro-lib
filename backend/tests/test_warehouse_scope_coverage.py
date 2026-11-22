@@ -44,7 +44,10 @@ _DIMENSIONED = re.compile(
 # Routers whose EVERY route is warehouse-dimensioned, whatever words its body
 # happens to use: the per-function text scan missed the commitments list once,
 # so a new route in one of these modules is flagged by where it lives.
-DIMENSIONED_MODULES = {"committed_demand.py", "purchase_budget.py"}
+# file_drop.py and scenarios.py joined 2026-11-21: both read or wrote every
+# warehouse while their bodies said neither "warehouse" nor "stock".
+DIMENSIONED_MODULES = {"committed_demand.py", "purchase_budget.py",
+                       "file_drop.py", "scenarios.py"}
 _HELPER = re.compile(r"wscope\.|warehouse_scope|_require_transfer_end_in_scope")
 _VERBS = {"get", "post", "put", "patch", "delete"}
 

@@ -11,6 +11,12 @@
 import /etc/caddy/extra/*.caddy
 
 {$DOMAIN} {
+	# No request body bigger than the largest plan's upload (2000 MB) plus
+	# multipart overhead: without it a single POST could fill the API's
+	# temporary disk before any handler had looked at its size.
+	request_body {
+		max_size 2100MB
+	}
 	encode gzip
 	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy frontend:5000

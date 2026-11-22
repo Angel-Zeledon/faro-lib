@@ -284,7 +284,9 @@ def _export_excel(report_data: dict, path: Path) -> None:
         if rows:
             ws.append(list(rows[0].keys()))
             for row in rows:
-                ws.append([str(v) if v is not None else "" for v in row.values()])
+                # SKU ids come from the user's file: `=HYPERLINK(...)` would be a live formula.
+                from backend.utils.csv_safe import csv_safe
+                ws.append([csv_safe(v) for v in row.values()])
         wb.save(path)
     except ImportError:
         # openpyxl not installed — write JSON fallback

@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from backend import audit
 from pydantic import BaseModel, Field
 
+from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_admin
 from backend.errors import AppError
 from backend.schemas.common import ok
@@ -50,6 +51,7 @@ def put_planning(
     request: Request,
     user: CurrentUser = Depends(require_admin),
 ):
+    wscope.require_company_setting(user)  # governs every warehouse
     previous = plan.get_planning(user.tenant_id)
     try:
         data = plan.set_planning(user.tenant_id, body.period, body.horizon)

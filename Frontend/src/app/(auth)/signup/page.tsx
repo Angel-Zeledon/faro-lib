@@ -84,6 +84,9 @@ function SignupPageContent() {
   // Then the link goes on screen — sending someone to check an inbox we know
   // received nothing is how accounts end up permanently unactivatable.
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null)
+  // The mail provider refused the send and no link is shown on screen: say
+  // so, instead of sending the user to an inbox that received nothing.
+  const [sendFailed, setSendFailed] = useState(false)
 
   function set(field: string, value: string) {
     setForm(f => ({ ...f, [field]: value }))
@@ -116,6 +119,7 @@ function SignupPageContent() {
         accept_terms:    accepted,
       })
       setVerifyUrl(res.email_sent ? null : (res.verify_url ?? null))
+      setSendFailed(!res.email_sent && !res.verify_url)
       setDone(true)
     } catch (err: unknown) {
       setError(authErrorText(err, 'auth.signup_failed'))
@@ -148,7 +152,9 @@ function SignupPageContent() {
               <CheckCircle2 size={21} color="var(--a-cta-fg)" strokeWidth={2} />
             </div>
             <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--a-ink)', margin: '0 0 9px', letterSpacing: '-0.03em' }}>
-              {verifyUrl ? t('auth.verify_link_onscreen_title') : t('auth.check_email_title')}
+              {verifyUrl ? t('auth.verify_link_onscreen_title')
+                : sendFailed ? t('auth.verify_email_not_sent_title')
+                : t('auth.check_email_title')}
             </h1>
             {verifyUrl ? (
               <>
@@ -183,6 +189,13 @@ function SignupPageContent() {
                   {verifyUrl}
                 </div>
               </>
+            ) : sendFailed ? (
+              <p style={{ fontSize: 14, color: 'var(--a-muted)', margin: '0 0 26px', lineHeight: 1.6 }}>
+                {t('mail_failure.transport_error')}{' '}
+                <Link href="/verify-email" style={{ color: 'var(--a-ink)', fontWeight: 600 }}>
+                  {t('auth.resend_verification')}
+                </Link>
+              </p>
             ) : (
               <p style={{ fontSize: 14, color: 'var(--a-muted)', margin: '0 0 26px', lineHeight: 1.6 }}>
                 {t('auth.check_email_sent_to')} <strong style={{ color: 'var(--a-ink)', fontWeight: 600 }}>{form.email}</strong>.

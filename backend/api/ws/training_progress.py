@@ -52,6 +52,10 @@ async def training_progress_ws(websocket: WebSocket, job_id: str):
         # deleted person, or a token older than a password change, does not
         # open a live channel either.
         _current_account(payload)
+        # A logged-out token is refused here too, as on every HTTP request.
+        from backend.auth.blocklist import is_revoked
+        if payload.get("jti") and is_revoked(payload["jti"]):
+            raise AppError("token_revoked", "Token revoked", status_code=401)
         ip_allowlist.enforce(websocket, tenant_id, str(payload.get("sub", "")))
     except (AppError, HTTPException):
         await websocket.close(code=4003, reason="Unauthorized")

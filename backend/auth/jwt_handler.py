@@ -94,13 +94,34 @@ def create_signed_token(payload: dict, expires_minutes: int = 60) -> str:
     return jwt.encode(data, settings.secret_key, algorithm=_ALG)
 
 
+def create_email_verification_token(
+    user_id: str, tenant_id: str, email: str, expires_minutes: int,
+) -> str:
+    """A verification link for ONE address of ONE user.
+
+    The address travels in the token and `/auth/verify-email` refuses it unless
+    the account still has that address. Without the binding, a link issued for
+    an address the attacker owned verified whatever address the account had
+    when it was clicked: sign up as yourself, keep the link, change your own
+    email to somebody else's, click — "verified" for an inbox you never read.
+    That claim is what proves SSO domain ownership and operator identity."""
+    return create_signed_token(
+        {"sub": user_id, "tenant_id": tenant_id, "purpose": "email_verify",
+         "email": (email or "").strip().lower()},
+        expires_minutes=expires_minutes,
+    )
+
+
 def decode_token(token: str) -> dict:
     try:
         return jwt.decode(
             token,
             settings.secret_key,
             algorithms=[_ALG],
-            options={"verify_exp": True},
+            # `exp` is REQUIRED, not merely checked when present: every token
+            # this module mints carries one, so a token without it was not
+            # minted here the way it is meant to be.
+            options={"verify_exp": True, "require": ["exp"]},
         )
     except jwt.ExpiredSignatureError:
         raise ValueError("Token expired")

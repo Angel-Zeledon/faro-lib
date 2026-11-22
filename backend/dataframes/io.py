@@ -423,3 +423,41 @@ def count_table(source: _Source, suffix: str) -> tuple[Optional[int], Optional[i
     except Exception:  # noqa: BLE001 - an unreadable file has no counts, not wrong ones
         return None, None
     return None, None
+
+
+# ── Decompression bombs ──────────────────────────────────────────────────────
+# An .xlsx is a zip and a .parquet is run-length encoded: a file well under the
+# upload ceiling can expand to gigabytes when preview, analysis or training
+# loads it whole. Refused at upload, before the file is ever stored, with the
+# same ceilings the stock importer applies (`inventory_sync/tablefile.py`).
+
+MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024   # 1 GB of sheet XML
+MAX_ZIP_RATIO = 200                            # uncompressed / compressed
+MAX_PARQUET_CELLS = 300_000_000                # rows x columns
+
+
+def decompression_verdict(content: bytes, suffix: str) -> Optional[str]:
+    """None when the file is safe to load, else why it is refused
+    (`zip_bomb` / `parquet_too_large`). An unreadable file is not refused here:
+    the parser that reads it later reports that in its own words."""
+    suffix = (suffix or "").lower()
+    if suffix in (".xlsx", ".xlsm"):
+        import zipfile
+        try:
+            infos = zipfile.ZipFile(_io.BytesIO(content)).infolist()
+        except zipfile.BadZipFile:
+            return None
+        total = sum(i.file_size for i in infos)
+        packed = max(1, sum(i.compress_size for i in infos))
+        if total > MAX_UNCOMPRESSED_BYTES or total / packed > MAX_ZIP_RATIO:
+            return "zip_bomb"
+        return None
+    if suffix == ".parquet":
+        try:
+            import pyarrow.parquet as pq
+            meta = pq.read_metadata(_io.BytesIO(content))
+        except Exception:  # noqa: BLE001 - unreadable is the parser's to report
+            return None
+        if int(meta.num_rows) * max(1, int(meta.num_columns)) > MAX_PARQUET_CELLS:
+            return "parquet_too_large"
+    return None

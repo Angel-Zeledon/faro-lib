@@ -372,8 +372,14 @@ class TestSignupShowsTheLinkWhenMailFails:
         body = self._signup_body()
         self._created.append(body["email"])
 
+        # Only an installation with NO mail transport shows the link on screen
+        # (2026-11-21): with one configured, a send can be made to fail and the
+        # link would verify an inbox the caller never read. That half is
+        # test_security_holes_2026_11_21.py's.
         with mock.patch(
             "backend.notifications.email.send_verification_email", return_value=False
+        ), mock.patch(
+            "backend.notifications.email.failure_reason", return_value="not_configured"
         ):
             resp = client.post("/api/v1/auth/signup", json=body)
 

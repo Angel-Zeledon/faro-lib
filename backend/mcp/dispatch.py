@@ -272,6 +272,16 @@ def build_request(app, op: Operation, path_params: dict, query: dict, body: Any,
         raw = _scalar(path_params[name])
         if "\x00" in raw:
             raise ToolRefusal("mcp_bad_arguments", f"`{name}` contains a NUL byte.")
+        # `.` is unreserved, so quoting leaves a `..` segment intact — and the
+        # HTTP client removes dot segments before sending. The route check
+        # below passed on `/x/../y` (a `..` is a fine value for `{sku}`) while
+        # `/y` is what ran: `DELETE /inventory/stock/../suppliers/{id}` looked
+        # like unlinking a supplier from a SKU and deactivated the supplier.
+        if raw.strip() in (".", ".."):
+            raise ToolRefusal("mcp_bad_arguments",
+                              f"`{name}` cannot be `.` or `..`.")
+        # A `/` inside a value is percent-encoded above, so a whole-segment
+        # `.`/`..` is the only way a value can become a dot segment.
         path = path.replace("{" + name + "}", quote(raw, safe=""))
     if ops_mod.is_mcp_path(path):
         raise ToolRefusal("mcp_recursion_refused",

@@ -614,7 +614,8 @@ async def bulk_import_preview(
     wizard possible — the user corrects our column guesses BEFORE importing,
     the same way the sales upload works.
     """
-    content = await file.read()
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file)
     fmt, columns, raw_rows, sep = _read_upload(file.filename, content)
     used, detected = _resolve_mapping(columns, mapping)
     rows, errors, skipped_no_sku, ambiguous_cells = _parse_stock_rows(raw_rows, used)
@@ -704,7 +705,8 @@ async def bulk_import(
     unit_of_measure, barcode, current_stock, min_stock, lead_time_days,
     unit_cost, sale_price, moq, supplier, notes.
     """
-    content = await file.read()
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file)
 
     # Parsing is CPU-bound over the whole file — a 3k-row sheet is thousands of
     # coercions — and it ran on the event loop, so every other request in the
@@ -1501,6 +1503,8 @@ def simulate_event(body: SimulateEventRequest, user: CurrentUser = Depends(get_c
     What-if simulator — project a promo/season's impact per SKU: extra demand,
     stock survival, quantity to order and the latest order date. Read-only.
     """
+    # Projected from the company-wide stock (`get_inventory_status`).
+    wscope.require_company_wide(user)
     refuse_non_planning_session(user.tenant_id, body.session_id)
     if body.event_id:
         ev = svc.get_event(user.tenant_id, body.event_id)
@@ -1866,6 +1870,29 @@ def log_po(
 
     if decisions_recorded:
         po_items = [i.model_dump() for i in body.items]
+        # A line can name its own warehouse, and at reception that warehouse
+        # wins over the order's destination (`reception_service._line_warehouse`).
+        # Only the destination was checked, so a user limited to "Norte" could
+        # order to "Norte" with lines for "Sur" and, on receiving, put stock
+        # into a warehouse they may not touch.
+        if wscope.is_scoped(user):
+            wscope.require_all_in_scope(user, [
+                wh_svc.resolve_canonical_name(user.tenant_id, i["warehouse"])
+                if (i.get("warehouse") or "").strip() else po_destination
+                for i in po_items
+            ])
+        # The buyer's explicit supplier pick must be one of THIS tenant's
+        # suppliers; an id from anywhere else is dropped, not stored.
+        for item in po_items:
+            sid = (item.get("supplier_id") or "").strip()
+            if not sid:
+                continue
+            try:
+                mine = sup_svc.get_supplier_any_state(user.tenant_id, sid)
+            except Exception:  # noqa: BLE001 - not even a valid id
+                mine = None
+            if not mine:
+                item["supplier_id"] = None
     else:
         period = planning_service.get_planning(user.tenant_id).get("period", "daily")
         # Re-derived at the SAME level the file was built for. Without this the
@@ -3674,6 +3701,9 @@ def production_requirements(
     returns required quantities of each component and raw material,
     flagging shortages and purchase requirements.
     """
+    # Exploded against the company-wide stock (`bom_service` reads
+    # `get_inventory_status` across every warehouse).
+    wscope.require_company_wide(user)
     refuse_non_planning_session(user.tenant_id, session_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     result = bom_svc.explode_requirements(user.tenant_id, session_id, horizon_days, period)

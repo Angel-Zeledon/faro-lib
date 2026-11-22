@@ -184,6 +184,13 @@ def _send_smtp(
     # STARTTLS. Either way the certificate is verified and the whole exchange has
     # a deadline: without one a mail server that accepts the connection and then
     # says nothing parks the request (or the worker thread) forever.
+    if cfg.source_of("smtp_server") == "tenant":
+        # A tenant's own server must be a public host: any signup is a tenant
+        # admin, and the send would otherwise connect wherever it was pointed
+        # inside the deployment's network. Raises, so the caller reports it.
+        from backend.datasources import network
+        network.resolve_allowed(str(cfg.smtp_server), int(cfg.smtp_port),
+                                allow_private=network.allow_private_hosts())
     context = ssl.create_default_context()
     if cfg.smtp_port == 465:
         conn = smtplib.SMTP_SSL(cfg.smtp_server, cfg.smtp_port,
@@ -262,7 +269,10 @@ _ALERT_MAX_WARNING_ROWS  = 5
 
 def send_verification_email(to: str, full_name: str, verify_url: str) -> bool:
     """Send account verification link. Returns True if sent successfully."""
-    name = full_name or to.split("@")[0]
+    # Escaped: `full_name` is whatever the signup form was sent, and this mail
+    # goes to an address the sender need not own — unescaped, anybody could have
+    # StockAI deliver their HTML (a fake "reset" link) from its own domain.
+    name = html_lib.escape(full_name or to.split("@")[0])
     html = _base_html(
         "Verify your email",
         f"""
@@ -372,7 +382,7 @@ def send_password_reset_otp(to: str, code: str) -> bool:
 
 def send_account_setup_email(to: str, full_name: str, setup_url: str) -> bool:
     """Sent to a user created by an admin — prompts them to verify via link. Returns True on success."""
-    name = full_name or to.split("@")[0]
+    name = html_lib.escape(full_name or to.split("@")[0])
     html = _base_html(
         render_es("account_setup_email_title"),
         f"""
@@ -419,11 +429,12 @@ def send_po_approval_request_email(
         render_es("po_approval_request_title"),
         f"""
         <p style="font-size:20px;font-weight:700;margin:0 0 8px;">
-          {render_es("po_approval_request_heading", ref=po_ref)}
+          {render_es("po_approval_request_heading", ref=html_lib.escape(po_ref))}
         </p>
         <p style="color:{_DIM};margin:0 0 20px;">
-          {render_es("po_approval_request_body", requester=requester_name or "-",
-                     ref=po_ref, amount=amount_text)}
+          {render_es("po_approval_request_body",
+                     requester=html_lib.escape(requester_name or "-"),
+                     ref=html_lib.escape(po_ref), amount=html_lib.escape(amount_text))}
         </p>
         {_button(render_es("po_approval_request_cta"), url)}
         {decide}
@@ -450,11 +461,12 @@ def send_po_approval_decision_email(
         render_es(f"po_approval_decision_{verdict}_title"),
         f"""
         <p style="font-size:20px;font-weight:700;margin:0 0 8px;">
-          {render_es(f"po_approval_decision_{verdict}_heading", ref=po_ref)}
+          {render_es(f"po_approval_decision_{verdict}_heading", ref=html_lib.escape(po_ref))}
         </p>
         <p style="color:{_DIM};margin:0 0 20px;">
-          {render_es(f"po_approval_decision_{verdict}_body", decider=decider_name or "-",
-                     ref=po_ref, amount=amount_text)}
+          {render_es(f"po_approval_decision_{verdict}_body",
+                     decider=html_lib.escape(decider_name or "-"),
+                     ref=html_lib.escape(po_ref), amount=html_lib.escape(amount_text))}
         </p>
         {why}
         {_button(render_es("po_approval_decision_cta"), url)}
@@ -544,11 +556,12 @@ def send_inventory_alert_email(
     _GRN  = "#22c55e"
 
     def _row(item: dict, color: str, badge: str) -> str:
-        sku   = item.get("sku", "")
-        name  = item.get("display_name") or ""
+        # Catalogue values come from the tenant's own files and ERP syncs.
+        sku   = html_lib.escape(str(item.get("sku", "")))
+        name  = html_lib.escape(str(item.get("display_name") or ""))
         days  = item.get("coverage_days")
         recom = item.get("recommended_qty")
-        prov  = item.get("supplier") or "—"
+        prov  = html_lib.escape(str(item.get("supplier") or "—"))
         if scope_warehouses and item.get("warehouse"):
             # A scoped digest can hold the same SKU once per warehouse.
             name = f'{name} · {html_lib.escape(str(item["warehouse"]))}'.strip(" ·")
@@ -685,7 +698,7 @@ def send_supplier_lead_time_alert_email(
         color = _RED if d.get("severity") == "high" else _AMB
         return (
             f'<tr style="border-bottom:1px solid #1e2030;">'
-            f'<td style="padding:10px 12px;font-size:13px;font-weight:600;">{d.get("supplier", "")}</td>'
+            f'<td style="padding:10px 12px;font-size:13px;font-weight:600;">{html_lib.escape(str(d.get("supplier", "")))}</td>'
             f'<td style="padding:10px 12px;font-size:12px;color:{color};font-weight:700;">'
             f'  {render_es("lead_time_email_days", days=d.get("lead_time_recent"))}</td>'
             f'<td style="padding:10px 12px;font-size:12px;color:{_DIM};">'
@@ -936,7 +949,7 @@ def send_training_complete_email(
         f"""
         <p style="font-size:20px;font-weight:700;margin:0 0 8px;">Training complete ✓</p>
         <p style="color:{_DIM};margin:0 0 20px;">
-          Your forecast session <strong style="color:{_TEXT};">{session_name}</strong>
+          Your forecast session <strong style="color:{_TEXT};">{html_lib.escape(str(session_name))}</strong>
           has finished training. Head to the dashboard to view your results,
           model metrics, and inventory recommendations.
         </p>
@@ -983,8 +996,9 @@ def send_po_to_supplier_email(
             + expiry
         )
     def _row(item: dict) -> str:
-        sku = item.get("sku", "")
-        name = item.get("display_name") or sku
+        # This mail leaves the company: the supplier's client renders it.
+        sku = html_lib.escape(str(item.get("sku", "")))
+        name = html_lib.escape(str(item.get("display_name") or item.get("sku", "")))
         qty = item.get("final_qty") or 0
         return (
             f'<tr style="border-bottom:1px solid #1e2030;">'
@@ -1247,15 +1261,19 @@ def send_upgrade_request_email(
     already committed, which is the whole point: the most expensive silent
     failure this product could have is losing an "I want to pay you".
     """
+    # Every field here is typed by the customer — a trial tenant can file one.
+    esc = html_lib.escape
+    tenant_name_h, requester_h = esc(tenant_name or ""), esc(requester or "")
+    contact_h, message_h, limit_h = esc(contact or ""), esc(message or ""), esc(limit_key or "")
     html = _base_html(
         "Upgrade request",
         f"""
-        <p style="font-size:20px;font-weight:700;margin:0 0 8px;">{tenant_name} wants more room</p>
-        <p style="color:{_DIM};margin:0 0 4px;">Tenant: <strong style="color:{_TEXT};">{tenant_name}</strong> ({tenant_id})</p>
-        <p style="color:{_DIM};margin:0 0 4px;">Asked by: <strong style="color:{_TEXT};">{requester}</strong></p>
-        <p style="color:{_DIM};margin:0 0 4px;">Reach them at: <strong style="color:{_TEXT};">{contact or "—"}</strong></p>
-        <p style="color:{_DIM};margin:0 0 20px;">Hit the limit: <strong style="color:{_TEXT};">{limit_key or "—"}</strong></p>
-        <p style="color:{_TEXT};margin:0 0 8px;white-space:pre-wrap;">{message or "(no message)"}</p>
+        <p style="font-size:20px;font-weight:700;margin:0 0 8px;">{tenant_name_h} wants more room</p>
+        <p style="color:{_DIM};margin:0 0 4px;">Tenant: <strong style="color:{_TEXT};">{tenant_name_h}</strong> ({tenant_id})</p>
+        <p style="color:{_DIM};margin:0 0 4px;">Asked by: <strong style="color:{_TEXT};">{requester_h}</strong></p>
+        <p style="color:{_DIM};margin:0 0 4px;">Reach them at: <strong style="color:{_TEXT};">{contact_h or "—"}</strong></p>
+        <p style="color:{_DIM};margin:0 0 20px;">Hit the limit: <strong style="color:{_TEXT};">{limit_h or "—"}</strong></p>
+        <p style="color:{_TEXT};margin:0 0 8px;white-space:pre-wrap;">{message_h or "(no message)"}</p>
         <p style="color:{_DIM};font-size:12px;">
           Move them over with: UPDATE tenants SET tier = 'pro' (or 'max', or 'corporate') WHERE id = '{tenant_id}';
         </p>

@@ -308,7 +308,8 @@ async def reconcile_actuals(
 ):
     """Upload a CSV of actual values to compare against the stored forecast."""
     _require_completed(user.tenant_id, session_id)
-    content = await file.read()
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file)
     from backend.dataframes.io import read_rows
     from backend.dataframes.series import normalize_date_column
     try:
@@ -1034,8 +1035,9 @@ async def detect_drift(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Could not load reference dataset: {e}")
 
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file)
     try:
-        content = await file.read()
         cur_fmt = "excel" if (file.filename and file.filename.endswith((".xlsx", ".xls"))) else "csv"
         cur_df = read_dataframe(content, fmt=cur_fmt)
     except Exception as e:

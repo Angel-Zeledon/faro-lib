@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import smtplib
+import ssl
 from dataclasses import dataclass, field as dc_field
 from datetime import datetime, timezone
 from typing import Any
@@ -138,21 +139,48 @@ def probe_email(tenant_id: str | None = None) -> ProbeResult:
             "No RESEND_API_KEY and no SMTP_USER/SMTP_PASS — nothing would be sent.",
         )
 
+    # A tenant's own server is somebody else's host: it must be a public
+    # address (a tenant admin is any signup), and what it answered is not
+    # echoed back — with the server's banner in the reply, this probe was a
+    # port scanner for the deployment's internal network.
+    tenant_host = cfg.source_of("smtp_server") == "tenant"
+    if tenant_host:
+        from backend.datasources import network
+        try:
+            network.resolve_allowed(
+                str(cfg.smtp_server), int(cfg.smtp_port),
+                allow_private=network.allow_private_hosts(),
+            )
+        except Exception:  # noqa: BLE001 - refused or unresolvable alike
+            return ProbeResult(
+                False, "unreachable", "The SMTP server is not a reachable public host.",
+                extra={"transport": "smtp"},
+            )
+
+    def _detail(exc: BaseException) -> str:
+        return ("The SMTP server refused the connection or the login."
+                if tenant_host else str(exc)[:300])
+
     try:
+        context = ssl.create_default_context()
         with smtplib.SMTP(cfg.smtp_server, int(cfg.smtp_port), timeout=PROBE_TIMEOUT_S) as smtp:
             smtp.ehlo()
-            smtp.starttls()
+            # Verified like the real send (`email._send_smtp`): an unverified
+            # STARTTLS hands the password to whoever answers on the path.
+            smtp.starttls(context=context)
+            smtp.ehlo()
             smtp.login(cfg.smtp_user, cfg.smtp_pass)
         return ProbeResult(
             True, "ok", f"SMTP login accepted at {cfg.smtp_server}.",
             extra={"transport": "smtp"},
         )
     except smtplib.SMTPAuthenticationError as exc:
-        return ProbeResult(False, "auth_failed", str(exc)[:300], extra={"transport": "smtp"})
+        return ProbeResult(False, "auth_failed", _detail(exc), extra={"transport": "smtp"})
     except (smtplib.SMTPException, OSError) as exc:
-        return ProbeResult(False, "unreachable", str(exc)[:300], extra={"transport": "smtp"})
+        return ProbeResult(False, "unreachable", _detail(exc), extra={"transport": "smtp"})
     except Exception as exc:  # noqa: BLE001
-        return ProbeResult(False, "unexpected", f"{type(exc).__name__}: {exc}"[:300])
+        return ProbeResult(False, "unexpected",
+                           _detail(exc) if tenant_host else f"{type(exc).__name__}: {exc}"[:300])
 
 
 def probe_twilio(tenant_id: str | None = None) -> ProbeResult:

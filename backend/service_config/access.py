@@ -106,7 +106,15 @@ def _email_of(user: CurrentUser) -> str:
     """The caller's address. One query, and only on this guard's path."""
     from backend.db.connection import query_one
 
-    row = query_one("SELECT email FROM users WHERE id = %s", (user.user_id,))
+    # Only a VERIFIED address counts. Signup is open and every signup is the
+    # admin of its own tenant, so an unverified row holding an operator's
+    # address is just somebody who typed it — before this, registering
+    # `INSTANCE_ADMIN_EMAILS`'s address first handed over the deployment's mail
+    # transport (and with it every tenant's password-reset code).
+    row = query_one(
+        "SELECT email FROM users WHERE id = %s AND email_verified = TRUE",
+        (user.user_id,),
+    )
     return (row["email"] if row and row.get("email") else "").strip().lower()
 
 

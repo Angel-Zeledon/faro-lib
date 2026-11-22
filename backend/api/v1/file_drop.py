@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from backend.auth.guards import (
     CurrentUser, get_current_user, require_admin, require_analyst_or_above,
 )
+from backend.auth import warehouse_scope as wscope
 from backend.file_drop import service
 from backend.schemas.common import ok
 
@@ -65,41 +66,51 @@ class DecisionBody(BaseModel):
     allow_new_warehouses: Optional[bool] = None
 
 
+# Every route here is company-wide: a held file is applied to whatever
+# warehouses it names, and the sources/files lists show every warehouse's
+# activity. A user limited to some warehouses gets none of it.
 @router.get("/sources")
 def list_sources(user: CurrentUser = Depends(get_current_user)):
+    wscope.require_company_setting(user)
     return ok(service.list_sources(user.tenant_id))
 
 
 @router.post("/sources", status_code=201)
 def create_source(body: SourceCreate, user: CurrentUser = Depends(require_admin)):
+    wscope.require_company_setting(user)
     return ok(service.create_source(user.tenant_id, user.user_id, body.model_dump()))
 
 
 @router.patch("/sources/{source_id}")
 def update_source(source_id: str, body: SourcePatch, user: CurrentUser = Depends(require_admin)):
+    wscope.require_company_setting(user)
     return ok(service.update_source(user.tenant_id, source_id,
                                     body.model_dump(exclude_unset=True)))
 
 
 @router.delete("/sources/{source_id}")
 def delete_source(source_id: str, user: CurrentUser = Depends(require_admin)):
+    wscope.require_company_setting(user)
     service.delete_source(user.tenant_id, source_id)
     return ok({"deleted": True})
 
 
 @router.post("/sources/{source_id}/test")
 def test_source(source_id: str, user: CurrentUser = Depends(require_admin)):
+    wscope.require_company_setting(user)
     return ok(service.test_connection(user.tenant_id, source_id))
 
 
 @router.post("/sources/{source_id}/host-key")
 def accept_host_key(source_id: str, body: HostKeyBody, user: CurrentUser = Depends(require_admin)):
     """Accept the SFTP server's new host key after a change was refused."""
+    wscope.require_company_setting(user)
     return ok(service.accept_host_key(user.tenant_id, source_id, body.fingerprint))
 
 
 @router.post("/sources/{source_id}/check")
 def check_now(source_id: str, user: CurrentUser = Depends(require_analyst_or_above)):
+    wscope.require_company_setting(user)
     return ok(service.check_now(user.tenant_id, source_id))
 
 
@@ -107,10 +118,12 @@ def check_now(source_id: str, user: CurrentUser = Depends(require_analyst_or_abo
 def list_files(source_id: Optional[str] = Query(default=None),
                limit: int = Query(default=100, ge=1, le=500),
                user: CurrentUser = Depends(get_current_user)):
+    wscope.require_company_setting(user)
     return ok(service.list_files(user.tenant_id, source_id, limit))
 
 
 @router.post("/files/{file_id}/decision")
 def decide(file_id: str, body: DecisionBody, user: CurrentUser = Depends(require_analyst_or_above)):
+    wscope.require_company_setting(user)
     return ok(service.decide(user.tenant_id, user.user_id, file_id, body.action,
                              body.model_dump(exclude={"action"}, exclude_none=True)))

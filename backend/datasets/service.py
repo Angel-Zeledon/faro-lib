@@ -44,9 +44,15 @@ async def upload_dataset(
             f"File type '{suffix}' not supported. Allowed: {sorted(ALLOWED_EXTENSIONS)}"
         )
 
-    content = await file.read()
+    # Size refused BEFORE the bytes reach memory (backend/utils/uploads.py).
+    from backend.utils.uploads import read_capped
+    tenant = get_tenant(tenant_id)
+    plan_max_mb = tenant_limits(tenant)["max_dataset_size_mb"] if tenant else None
+    content = await read_capped(
+        file, (plan_max_mb or settings.max_upload_size_mb) * 1024 * 1024,
+        refuse=lambda n: _enforce_dataset_size(tenant_id, n),
+    )
     size_bytes = len(content)
-    _enforce_dataset_size(tenant_id, size_bytes)
 
     dataset_id = generate_id("ds")
 

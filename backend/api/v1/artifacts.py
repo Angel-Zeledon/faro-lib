@@ -54,7 +54,8 @@ def download_artifact(
     full = (base / artifact_path).resolve()
 
     # Path traversal guard
-    if not str(full).startswith(str(base)):
+    # is_relative_to, not a string prefix: `<base>-other` starts with `<base>`.
+    if not full.is_relative_to(base):
         raise HTTPException(status_code=403, detail="Access denied")
 
     if not full.exists():

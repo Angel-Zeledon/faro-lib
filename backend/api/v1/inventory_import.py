@@ -161,7 +161,8 @@ async def suppliers_import_preview(
 ):
     """Dry run of POST /suppliers/import: what was detected and what would be
     written. Touches no row."""
-    content = await file.read()
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file)
     (fmt, sep, columns, raw_rows, used, detected, suppliers, errors,
      blank, duplicates) = await asyncio.to_thread(
         _parse_suppliers, file.filename, content, mapping, user.tenant_id)
@@ -292,7 +293,8 @@ async def suppliers_import(
     DEACTIVATED supplier is never reactivated by an import — the row is
     reported, and the user restores it on purpose.
     """
-    content = await file.read()
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file)
     (fmt, _sep, columns, raw_rows, used, detected, suppliers, errors,
      blank, duplicates) = await asyncio.to_thread(
         _parse_suppliers, file.filename, content, mapping, user.tenant_id)
@@ -418,7 +420,8 @@ async def po_import_preview(
 ):
     """Dry run of POST /po/import: the orders the file would create, and every
     row whose supplier / product / warehouse did not resolve. Writes nothing."""
-    content = await file.read()
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file)
     (fmt, sep, columns, raw_rows, used, detected, groups, folded, errors,
      blank, parsed_lines) = await asyncio.to_thread(
         _parse_orders, file.filename, content, mapping, user.tenant_id)
@@ -511,7 +514,8 @@ async def po_import(
     order (the next OC-number), and importing the same file twice returns the
     orders it already made instead of duplicating them.
     """
-    content = await file.read()
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file)
     (fmt, _sep, columns, raw_rows, used, detected, groups, folded, errors,
      blank, parsed_lines) = await asyncio.to_thread(
         _parse_orders, file.filename, content, mapping, user.tenant_id)

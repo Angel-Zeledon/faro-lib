@@ -60,6 +60,7 @@ def put_thresholds(
     body: ThresholdsBody,
     user: CurrentUser = Depends(require_analyst_or_above),
 ):
+    wscope.require_company_setting(user)  # governs every warehouse
     saved = svc.set_signal_thresholds(
         user.tenant_id, body.scope_type, body.scope_value, body.factors())
     return ok({"saved": saved, **svc.get_signal_thresholds(user.tenant_id)})
@@ -71,6 +72,7 @@ def reset_thresholds(
     scope_value: Optional[str] = Query(default=None),
     user: CurrentUser = Depends(require_analyst_or_above),
 ):
+    wscope.require_company_setting(user)  # governs every warehouse
     cleared = svc.clear_signal_thresholds(user.tenant_id, scope_type, scope_value)
     return ok({"cleared": cleared, **svc.get_signal_thresholds(user.tenant_id)})
 

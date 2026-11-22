@@ -153,7 +153,8 @@ async def upload_document(
     if ext not in ALLOWED_TYPES:
         raise HTTPException(400, f"Unsupported file type '.{ext}'. Allowed: {sorted(ALLOWED_TYPES)}")
 
-    content = await file.read()
+    from backend.utils.uploads import read_capped
+    content = await read_capped(file, MAX_FILE_SIZE)
     if len(content) == 0:
         raise HTTPException(400, "File is empty — nothing to index.")
     if len(content) > MAX_FILE_SIZE:

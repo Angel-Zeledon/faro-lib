@@ -61,6 +61,31 @@ def _env_source(field_key: str) -> Source:
     return "default" if current == default else "env"
 
 
+# Fields that only make sense TOGETHER: where a credential is sent and the
+# credential itself. Resolution is per field, so a tenant that overrode only
+# `smtp_server` used to get the INSTANCE's `smtp_user`/`smtp_pass` as the
+# fallback — and the connection probe then logged in to the tenant's server
+# with them. Any signup is a tenant admin, so that handed the deployment's
+# mailbox password to whoever pointed `smtp_server` at a host of their own.
+# Once a tenant sets any field of a group, the rest of the group comes from the
+# tenant or from the built-in default, never from the instance or environment.
+_CREDENTIAL_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"smtp_server", "smtp_port", "smtp_user", "smtp_pass"}),
+)
+
+
+def _group_of(field_key: str) -> frozenset[str] | None:
+    for group in _CREDENTIAL_GROUPS:
+        if field_key in group:
+            return group
+    return None
+
+
+def _builtin_default(field_key: str) -> Any:
+    default = Settings.model_fields[field_key].default
+    return None if repr(default) == "PydanticUndefined" else default
+
+
 def resolve(field_key: str, tenant_id: str | None = None) -> Resolved:
     """The value in effect for a field, and which layer supplied it."""
     if field_key not in Settings.model_fields:
@@ -73,6 +98,9 @@ def resolve(field_key: str, tenant_id: str | None = None) -> Resolved:
         tenant_rows = store.tenant_overrides(tenant_id)
         if field_key in tenant_rows:
             return Resolved(tenant_rows[field_key], "tenant")
+        group = _group_of(field_key)
+        if group and group & set(tenant_rows):
+            return Resolved(_builtin_default(field_key), "default")
 
     if owner is None or owner.editable:
         instance_rows = store.instance_overrides()

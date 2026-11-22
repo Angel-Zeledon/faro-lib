@@ -51,9 +51,14 @@ def clean_overrides():
     """No stored overrides before or after — the table is instance-wide state."""
     execute("DELETE FROM service_config")
     store.invalidate()
+    # Probe results live in memory, not the table: a probe some earlier test
+    # ran with no credentials (test_virgin_install runs them all) otherwise
+    # reads as `degraded` here, depending only on the order files run in.
+    status_mod._last_probe.clear()
     yield
     execute("DELETE FROM service_config")
     store.invalidate()
+    status_mod._last_probe.clear()
 
 
 @pytest.fixture

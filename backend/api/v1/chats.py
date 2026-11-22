@@ -68,9 +68,15 @@ DATA_SOURCE_TYPES = [
     {"id": "forecast_summary", "label": "Forecast Trends"},
 ]
 
-def _auth_chat(tenant_id: str, chat_id: str):
-    chat = chat_store.get_chat(tenant_id, chat_id)
-    if not chat:
+def _auth_chat(user: CurrentUser, chat_id: str):
+    """The caller's OWN chat, or 404 — exactly like one that does not exist.
+
+    It used to check the tenant only, so any member who had another member's
+    chat id (a viewer, or somebody limited to one warehouse) could read the
+    whole conversation — the assistant's answers to an unrestricted admin
+    included — post into it, rename it or delete it."""
+    chat = chat_store.get_chat(user.tenant_id, chat_id)
+    if not chat or str(chat.get("user_id")) != str(user.user_id):
         raise HTTPException(status_code=404, detail="Chat not found")
     return chat
 
@@ -118,7 +124,7 @@ def create_chat(
 
 @router.get("/analyst/chats/{chat_id}")
 def get_chat(chat_id: str, user: CurrentUser = Depends(get_current_user)):
-    return ok(_auth_chat(user.tenant_id, chat_id))
+    return ok(_auth_chat(user, chat_id))
 
 
 # ── Update chat ────────────────────────────────────────────────────────────────
@@ -129,7 +135,11 @@ def update_chat(
     body: dict,
     user: CurrentUser = Depends(get_current_user),
 ):
-    _auth_chat(user.tenant_id, chat_id)
+    _auth_chat(user, chat_id)
+    # Same check create_chat makes: a session id from another tenant is refused.
+    if body.get("session_id"):
+        if not session_svc.get_session(user.tenant_id, body["session_id"]):
+            raise HTTPException(status_code=404, detail="Session not found")
     updated = chat_store.update_chat(
         user.tenant_id, chat_id,
         **{k: body[k] for k in ("title", "is_favorite", "session_id", "data_sources") if k in body},
@@ -141,7 +151,7 @@ def update_chat(
 
 @router.delete("/analyst/chats/{chat_id}")
 def delete_chat(chat_id: str, user: CurrentUser = Depends(get_current_user)):
-    _auth_chat(user.tenant_id, chat_id)
+    _auth_chat(user, chat_id)
     chat_store.delete_chat(user.tenant_id, chat_id)
     return ok({"deleted": True})
 
@@ -155,7 +165,7 @@ def get_messages(
     before: Optional[str] = Query(None, description="Message ID — return older messages before this"),
     user: CurrentUser = Depends(get_current_user),
 ):
-    _auth_chat(user.tenant_id, chat_id)
+    _auth_chat(user, chat_id)
     messages, has_more = chat_store.get_messages(
         chat_id, user.tenant_id, limit=limit, before_id=before
     )
@@ -214,7 +224,7 @@ def send_message(
     and inside an async endpoint they blocked the whole event loop — every
     other request to the API waited for this chat's answer.
     """
-    chat = _auth_chat(user.tenant_id, chat_id)
+    chat = _auth_chat(user, chat_id)
 
     question = (body.get("question") or "").strip()
     if not question:

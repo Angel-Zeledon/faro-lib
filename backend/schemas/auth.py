@@ -8,8 +8,8 @@ E164_PATTERN = r"\+[1-9]\d{7,14}"
 class SignupRequest(BaseModel):
     email: EmailStr
     password: str
-    tenant_name: str
-    full_name: Optional[str] = None
+    tenant_name: str = Field(max_length=200)
+    full_name: Optional[str] = Field(default=None, max_length=120)
     # Required since PENDIENTES #1: purchase orders are delivered to the
     # buyer's own WhatsApp for them to forward to their supplier.
     whatsapp_number: str = Field(pattern=E164_PATTERN)
@@ -61,7 +61,7 @@ class ResendVerificationRequest(BaseModel):
 class InviteUserRequest(BaseModel):
     email: EmailStr
     role: str = "analyst"
-    full_name: Optional[str] = None
+    full_name: Optional[str] = Field(default=None, max_length=120)
 
 
 # ── Admin user management ─────────────────────────────────────────────────
@@ -69,11 +69,11 @@ class InviteUserRequest(BaseModel):
 class CreateUserRequest(BaseModel):
     email: EmailStr
     role: str = "analyst"
-    full_name: Optional[str] = None
+    full_name: Optional[str] = Field(default=None, max_length=120)
 
 
 class UpdateUserRequest(BaseModel):
-    full_name: Optional[str] = None
+    full_name: Optional[str] = Field(default=None, max_length=120)
     role: Optional[str] = None
     email: Optional[EmailStr] = None
 

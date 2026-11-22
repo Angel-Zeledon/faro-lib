@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, Request
 from backend import audit
 from pydantic import BaseModel
 
+from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_role
 from backend.db.connection import execute, query
 from backend.errors import AppError
@@ -108,6 +109,7 @@ def set_timezone(
     # Admin only: it moves when every scheduled retrain in the company fires.
     user: CurrentUser = Depends(require_role("admin")),
 ):
+    wscope.require_company_setting(user)  # governs every warehouse
     tz = body.timezone.strip()
     if tz not in SUPPORTED:
         raise AppError(

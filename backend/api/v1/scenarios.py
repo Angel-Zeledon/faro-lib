@@ -17,6 +17,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, model_validator
 
+from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.errors import AppError
 from backend.scenarios import service as svc
@@ -88,6 +89,7 @@ def create_scenario(
     user: CurrentUser = Depends(require_analyst_or_above),
 ):
     """Save a named what-if scenario for this session."""
+    wscope.require_company_wide(user)  # a scenario only runs company-wide
     row = svc.create_scenario(
         user.tenant_id, session_id, body.name,
         [r.model_dump(exclude_none=True) for r in body.rules],
@@ -99,11 +101,13 @@ def create_scenario(
 @router.get("/sessions/{session_id}/scenarios")
 def list_scenarios(session_id: str, user: CurrentUser = Depends(get_current_user)):
     """Saved scenarios for this session, newest first."""
+    wscope.require_company_wide(user)
     return ok([_serialize(r) for r in svc.list_scenarios(user.tenant_id, session_id)])
 
 
 @router.get("/scenarios/{scenario_id}")
 def get_scenario(scenario_id: str, user: CurrentUser = Depends(get_current_user)):
+    wscope.require_company_wide(user)
     row = svc.get_scenario(user.tenant_id, scenario_id)
     if not row:
         raise AppError("scenario_not_found", "Scenario not found", status_code=404)
@@ -112,6 +116,7 @@ def get_scenario(scenario_id: str, user: CurrentUser = Depends(get_current_user)
 
 @router.delete("/scenarios/{scenario_id}")
 def delete_scenario(scenario_id: str, user: CurrentUser = Depends(require_analyst_or_above)):
+    wscope.require_company_wide(user)
     if not svc.delete_scenario(user.tenant_id, scenario_id):
         raise AppError("scenario_not_found", "Scenario not found", status_code=404)
     return ok({"deleted": scenario_id})
@@ -130,6 +135,7 @@ def preview_scenario(
     Run inline rules against the session WITHOUT saving them, so the builder can
     show base vs scenario before the user commits to a name.
     """
+    wscope.require_company_wide(user)  # totals over every warehouse's stock
     return ok(svc.run_scenario(
         user.tenant_id, session_id,
         [r.model_dump(exclude_none=True) for r in body.rules],
@@ -145,6 +151,7 @@ def run_scenario(
     user: CurrentUser = Depends(get_current_user),
 ):
     """Run a saved scenario and return the BASE vs SCENARIO comparison."""
+    wscope.require_company_wide(user)  # totals over every warehouse's stock
     return ok(svc.run_saved_scenario(
         user.tenant_id, session_id, scenario_id, top_changes=top_changes,
     ))

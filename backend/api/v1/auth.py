@@ -18,7 +18,7 @@ _security = HTTPBearer(auto_error=False)
 
 from backend.auth.jwt_handler import (
     access_token_ttl_seconds, create_access_token, create_refresh_token,
-    create_signed_token, decode_token, hash_token,
+    create_email_verification_token, create_signed_token, decode_token, hash_token,
 )
 from backend.auth.password import validate_strength
 from backend.config import settings
@@ -140,7 +140,12 @@ def _issue_reset_otp(user_id: str, tenant_id: str) -> str:
 # ── Endpoints ──────────────────────────────────────────────────────────────
 
 @router.post("/signup", status_code=status.HTTP_201_CREATED)
-async def signup(body: SignupRequest):
+async def signup(body: SignupRequest, request: Request):
+    # Each signup creates a tenant and mails a stranger in the product's name;
+    # without a ceiling a script could do both without end.
+    from backend.api.v1.trial import _client_address
+    _check_rate(f"signup:{_client_address(request)}",
+                max_attempts=10, window_secs=3600)
     # First, before anything is created: an account nobody agreed to the terms
     # of is not one we should hold data for.
     if body.accept_terms is not True:
@@ -207,9 +212,8 @@ async def signup(body: SignupRequest):
             )
         raise
 
-    verify_token = create_signed_token(
-        {"sub": user["id"], "tenant_id": tenant["id"], "purpose": "email_verify"},
-        expires_minutes=60 * 24,
+    verify_token = create_email_verification_token(
+        user["id"], tenant["id"], body.email, expires_minutes=60 * 24,
     )
     verify_url = f"{settings.frontend_url}/verify-email?token={verify_token}"
     from backend.notifications import email as email_mod
@@ -225,12 +229,16 @@ async def signup(body: SignupRequest):
         # it a signup with no mail transport still told the user to go check
         # their inbox for a link that was never generated a delivery attempt.
         "email_error": None if email_sent else email_mod.failure_reason(),
-        # Honest fallback: when nothing was sent, hand the link straight to the
-        # person who just created the account instead of pointing them at an
-        # inbox we know is empty. It is only ever returned on the failure path
-        # (mail transport down), where the alternative is not a safer flow but
-        # an account nobody — including its legitimate owner — can activate.
-        "verify_url": None if email_sent else verify_url,
+        # Honest fallback: when the installation has NO mail transport, hand
+        # the link straight to the person who just created the account — the
+        # alternative is an account nobody, including its owner, can activate.
+        # Only then: with a transport configured, a send can be MADE to fail
+        # (exhaust the provider's quota, then sign up with someone else's
+        # address), and the link on screen would "verify" an inbox the caller
+        # never read. A transient failure is retried with resend-verification.
+        "verify_url": (verify_url if not email_sent
+                       and email_mod.failure_reason() == "not_configured"
+                       else None),
         "message": (
             "Account created. Check your email to verify."
             if email_sent else
@@ -254,7 +262,36 @@ async def verify_email(body: VerifyEmailRequest):
             "verification_token_invalid", "Invalid token purpose", status_code=400,
         )
 
+    # The link proves control of ONE address: the one it was mailed to. It is
+    # refused once the account's address is a different one (see
+    # jwt_handler.create_email_verification_token), and burned on use so a
+    # copy left in a mailbox or a proxy log cannot re-verify a later address.
+    from backend.auth.blocklist import is_revoked, revoke
+
+    target = user_svc.get_user(payload.get("tenant_id", ""), payload.get("sub", ""))
+    token_email = (payload.get("email") or "").strip().lower()
+    if (not target or not token_email
+            or (target.get("email") or "").strip().lower() != token_email):
+        raise AppError(
+            "verification_token_invalid",
+            "This link is for a different address", status_code=400,
+        )
+    jti = payload.get("jti")
+    if jti and is_revoked(jti):
+        # The same link opened twice — a double click, a reload, a mail
+        # scanner that followed it first, React's dev double effect — for an
+        # address it already verified: that is a success, not an error page
+        # telling the user the link is broken. Anything else is a replay.
+        if target.get("email_verified"):
+            return ok({"message": "Email verified. You can now log in."})
+        raise AppError(
+            "verification_token_invalid", "This link was already used",
+            status_code=400,
+        )
+
     user_svc.mark_verified(payload["tenant_id"], payload["sub"])
+    if jti and payload.get("exp"):
+        revoke(jti, datetime.fromtimestamp(payload["exp"], tz=timezone.utc))
     return ok({"message": "Email verified. You can now log in."})
 
 
@@ -275,9 +312,8 @@ async def resend_verification(body: ResendVerificationRequest):
     if entry:
         user = user_svc.get_user(entry["tenant_id"], entry["user_id"])
         if user and not user.get("email_verified"):
-            verify_token = create_signed_token(
-                {"sub": user["id"], "tenant_id": entry["tenant_id"],
-                 "purpose": "email_verify"},
+            verify_token = create_email_verification_token(
+                user["id"], entry["tenant_id"], user["email"],
                 expires_minutes=60 * 24,
             )
             verify_url = f"{settings.frontend_url}/verify-email?token={verify_token}"
@@ -548,6 +584,12 @@ async def refresh(body: RefreshRequest, request: Request):
 
 @router.post("/forgot-password")
 async def forgot_password(body: ForgotPasswordRequest):
+    # Rate first, before the lookup, so a hit costs the same for every address
+    # (same criterion as resend-verification). Unlimited, each call mailed the
+    # victim AND replaced their pending code: a mail bomb, a way to keep the
+    # real owner from ever finishing a reset, and fresh codes to guess against.
+    _check_rate(f"forgot:{str(body.email).lower().strip()}",
+                max_attempts=3, window_secs=900)
     entry = _lookup_email(body.email)
     if entry:
         code = _issue_reset_otp(entry["user_id"], entry["tenant_id"])
@@ -652,6 +694,11 @@ async def logout(credentials: HTTPAuthorizationCredentials = Depends(_security))
     if credentials:
         try:
             payload = decode_token(credentials.credentials)
+            # Only a session token ends a session. Verification and reset
+            # links are signed by the same key and travel in URLs, and any
+            # holder of one used to be able to sign the user out everywhere.
+            if payload.get("type") != "access":
+                return ok({"message": "Logged out"})
             jti     = payload.get("jti")
             exp     = payload.get("exp")
             user_id = payload.get("sub")
