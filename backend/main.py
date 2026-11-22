@@ -155,7 +155,12 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_url, "http://localhost:5000", "http://localhost:3000"],
+    # The local dev origins only outside production: a credentialed CORS
+    # allowance for localhost is a gift to anything served from a visitor's
+    # own machine.
+    allow_origins=[settings.frontend_url] + (
+        [] if settings.environment == "production"
+        else ["http://localhost:5000", "http://localhost:3000"]),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -56,6 +56,11 @@ async def training_progress_ws(websocket: WebSocket, job_id: str):
         from backend.auth.blocklist import is_revoked
         if payload.get("jti") and is_revoked(payload["jti"]):
             raise AppError("token_revoked", "Token revoked", status_code=401)
+        # The tenant's session policy (maximum lifetime, idle timeout), as on
+        # every HTTP request. `background`: a progress channel is not the
+        # person acting, so it must not count as activity.
+        from backend.auth import session_policy
+        session_policy.enforce_access_token(payload, background=True)
         ip_allowlist.enforce(websocket, tenant_id, str(payload.get("sub", "")))
     except (AppError, HTTPException):
         await websocket.close(code=4003, reason="Unauthorized")
