@@ -1,5 +1,9 @@
 """A file drop that reads a LINK (2026-11-03): an export URL or a shared Google
 Drive / OneDrive / Dropbox file. The web is replaced by httpx.MockTransport."""
+import ipaddress
+import socket
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from uuid import uuid4
 
 import httpx
@@ -19,7 +23,8 @@ CSV = b"date,sku,qty\n2026-01-01,A,1\n2026-01-02,B,2\n"
 def _no_dns(monkeypatch):
     seen = []
     monkeypatch.setattr(transports.network, "resolve_allowed",
-                        lambda host, port, allow_private: seen.append(host) or ["93.184.216.34"])
+                        lambda host, port, allow_private: seen.append(host)
+                        or [ipaddress.ip_address("93.184.216.34")])
     return seen
 
 
@@ -60,8 +65,8 @@ class TestDownload:
         sent = []
 
         def handler(req):
-            sent.append((req.url.host, req.headers.get("authorization")))
-            if req.url.host == "erp.example.com":
+            sent.append((req.headers.get("host"), req.headers.get("authorization")))
+            if req.headers.get("host") == "erp.example.com":
                 return httpx.Response(302, headers={"location": "https://cdn.example.net/f.csv"})
             return httpx.Response(200, content=CSV, headers={"content-type": "text/csv"})
 
@@ -104,6 +109,128 @@ class TestDownload:
                          client=_client(lambda r: httpx.Response(200, content=CSV)))
         with pytest.raises(AppError):
             t.list_files()
+
+
+class _RebindingDns:
+    """`socket.getaddrinfo` for a set of names: each answers `first[name]` to its
+    first lookup and `then` (an address AND a port) to every later one, the way
+    a rebinding domain answers the check publicly and the connection
+    internally. Every other name resolves for real."""
+
+    def __init__(self, monkeypatch, first: dict[str, str], then: tuple[str, int]):
+        self.calls: dict[str, int] = {}
+        real = socket.getaddrinfo
+
+        def fake(host, port, *args, **kwargs):
+            if host not in first:
+                return real(host, port, *args, **kwargs)
+            n = self.calls[host] = self.calls.get(host, 0) + 1
+            addr = (first[host], int(port or 0)) if n == 1 else then
+            return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", addr)]
+
+        monkeypatch.setattr(socket, "getaddrinfo", fake)
+
+
+def _serve(handler_fn):
+    """A local HTTP server; `handler_fn(request_handler)` returns
+    (status, headers, body). Records every request's path and headers."""
+    seen: list[tuple[str, dict]] = []
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            seen.append((self.path, dict(self.headers)))
+            status, headers, body = handler_fn(self)
+            self.send_response(status)
+            for k, v in {**headers, "Content-Length": str(len(body))}.items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, seen
+
+
+class TestPinning:
+    def test_every_hop_connects_to_the_checked_address_not_a_second_lookup(self, monkeypatch):
+        """Real sockets, real httpx client. Both names answer the published
+        server to the check and an internal server to any later lookup; the
+        download must come from the published one on both hops of a redirect."""
+        monkeypatch.setattr(transports.network, "resolve_allowed", _REAL_RESOLVE)
+        monkeypatch.setattr(transports.network, "allow_private_hosts", lambda: True)
+        internal, internal_seen = _serve(
+            lambda h: (200, {"content-type": "text/csv"}, b"INTERNAL,SECRET\n1,2\n"))
+        port_box: list[int] = []
+
+        def published(h):
+            if h.path == "/start":
+                return 302, {"location": f"http://b.rebind.test:{port_box[0]}/f.csv"}, b""
+            return 200, {"content-type": "text/csv"}, CSV
+
+        public, public_seen = _serve(published)
+        port = public.server_address[1]
+        port_box.append(port)
+        try:
+            dns = _RebindingDns(monkeypatch, {"a.rebind.test": "127.0.0.1", "b.rebind.test": "127.0.0.1"},
+                                ("127.0.0.1", internal.server_address[1]))
+            t = UrlTransport({"url": f"http://a.rebind.test:{port}/start"}, {"bearer_token": "tok"},
+                             max_bytes=10_000)
+            try:
+                name = t.list_files()[0].name
+                assert t.read(name, 10_000) == CSV
+            finally:
+                t.close()
+        finally:
+            internal.shutdown()
+            public.shutdown()
+        assert internal_seen == []
+        assert dns.calls == {"a.rebind.test": 1, "b.rebind.test": 1}
+        assert [(p, h.get("Host"), h.get("Authorization")) for p, h in public_seen] == [
+            ("/start", f"a.rebind.test:{port}", "Bearer tok"),
+            ("/f.csv", f"b.rebind.test:{port}", None)]
+
+    def test_https_hops_go_to_the_checked_ip_and_verify_the_name(self, monkeypatch):
+        """The second answer is loopback, the case the check exists for. Each
+        hop connects to the IP its own check accepted; the Host header and the
+        TLS server name (what the certificate is verified against) stay the
+        name of that hop."""
+        monkeypatch.setattr(transports.network, "resolve_allowed", _REAL_RESOLVE)
+        monkeypatch.setattr(transports.network, "allow_private_hosts", lambda: False)
+        _RebindingDns(monkeypatch, {"erp.rebind.example.com": "93.184.216.34",
+                                    "cdn.rebind.example.net": "93.184.216.35"}, ("127.0.0.1", 443))
+        sent = []
+
+        def handler(req):
+            sent.append((req.url.host, req.headers.get("host"), req.extensions.get("sni_hostname")))
+            if req.headers.get("host") == "erp.rebind.example.com":
+                return httpx.Response(302, headers={"location": "https://cdn.rebind.example.net/f.csv"})
+            return httpx.Response(200, content=CSV, headers={"content-type": "text/csv"})
+
+        t = UrlTransport({"url": "https://erp.rebind.example.com/x"}, {}, max_bytes=10_000,
+                         client=_client(handler))
+        assert t.list_files()[0].size == len(CSV)
+        assert sent == [("93.184.216.34", "erp.rebind.example.com", "erp.rebind.example.com"),
+                        ("93.184.216.35", "cdn.rebind.example.net", "cdn.rebind.example.net")]
+
+    def test_a_redirect_to_an_internal_address_is_refused_before_any_request(self, monkeypatch):
+        monkeypatch.setattr(transports.network, "resolve_allowed", _REAL_RESOLVE)
+        monkeypatch.setattr(transports.network, "allow_private_hosts", lambda: False)
+        sent = []
+
+        def handler(req):
+            sent.append(req.url.host)
+            return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/meta-data/"})
+
+        t = UrlTransport({"url": "https://93.184.216.34/x.csv"}, {}, max_bytes=10_000,
+                         client=_client(handler))
+        with pytest.raises(AppError) as e:
+            t.list_files()
+        assert e.value.code == "data_source_host_forbidden"
+        assert e.value.params["category"] == "link_local"
+        assert sent == ["93.184.216.34"]
 
 
 class TestAsASource:

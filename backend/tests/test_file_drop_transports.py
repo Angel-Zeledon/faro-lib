@@ -426,3 +426,81 @@ class TestS3:
         monkeypatch.setattr(network, "allow_private_hosts", lambda: False)
         with pytest.raises(AppError):
             _transport(endpoint)
+
+
+# ── DNS rebinding: every request goes to the address that was checked ────────
+
+class _RebindingDns:
+    """`socket.getaddrinfo` for a set of names that answer `first` on the first
+    lookup and `then` (an address AND a port) on every later one, the way a
+    rebinding domain answers a public address to the check and an internal one
+    to the connection. Every other name resolves for real."""
+
+    def __init__(self, monkeypatch, names, first: str, then: tuple[str, int]):
+        self.calls: dict[str, int] = {}
+        real = socket.getaddrinfo
+
+        def fake(host, port, *args, **kwargs):
+            if host not in names:
+                return real(host, port, *args, **kwargs)
+            n = self.calls[host] = self.calls.get(host, 0) + 1
+            addr = (first, int(port or 0)) if n == 1 else then
+            return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", addr)]
+
+        monkeypatch.setattr(socket, "getaddrinfo", fake)
+
+
+class TestS3Pinning:
+    def test_every_request_goes_to_the_checked_address_not_a_second_lookup(self, s3, monkeypatch):
+        """The check resolves the endpoint once. If httpx resolved the name
+        again for each request, a rebinding name would send list/read/move/
+        note to whatever answers the second time: here, a second server that
+        stands for an internal service."""
+        bucket, endpoint = s3
+        port = urlsplit(endpoint).port
+        internal = _Bucket()
+        internal_server = _make_s3(internal)
+        try:
+            dns = _RebindingDns(monkeypatch, {"s3.rebind.test"}, "127.0.0.1",
+                                ("127.0.0.1", internal_server.server_address[1]))
+            bucket.objects["in/sales.csv"] = b"date,sku\n2026-01-01,A\n"
+            t = _transport(f"http://s3.rebind.test:{port}")
+            try:
+                assert [f.name for f in t.list_files()] == ["sales.csv"]
+                assert t.read("sales.csv", 1000) == b"date,sku\n2026-01-01,A\n"
+                assert t.move("sales.csv", "processed") == "sales.csv"
+                t.put_text("rejected", "x.reason.txt", "why")
+            finally:
+                t.close()
+        finally:
+            internal_server.shutdown()
+        assert internal.requests == []
+        assert dns.calls == {"s3.rebind.test": 1}
+        assert bucket.objects == {"in/processed/sales.csv": b"date,sku\n2026-01-01,A\n",
+                                  "in/rejected/x.reason.txt": b"why"}
+        hosts = {h.get("Host") for _, _, h in bucket.requests}
+        assert hosts == {f"s3.rebind.test:{port}"}       # the signed Host is the name
+
+    def test_https_connects_to_the_checked_ip_and_verifies_the_name(self, monkeypatch):
+        """Over https the connection is to the checked IP, while the Host header
+        and the TLS server name (which is what the certificate is verified
+        against) stay the endpoint's name."""
+        import httpx
+        monkeypatch.setattr(network, "allow_private_hosts", lambda: False)
+        _RebindingDns(monkeypatch, {"s3.rebind.example.com"}, "93.184.216.34", ("10.0.0.5", 443))
+        seen = []
+
+        def handler(req):
+            seen.append((req.url.host, req.url.port or 443, req.headers.get("host"),
+                         req.extensions.get("sni_hostname")))
+            return httpx.Response(200, content=b'<?xml version="1.0"?><ListBucketResult/>')
+
+        t = S3Transport({"bucket": "drop", "endpoint": "https://s3.rebind.example.com",
+                         "prefix": "in"}, {"access_key": "AKTEST", "secret_key": "S"},
+                        client=httpx.Client(transport=httpx.MockTransport(handler)))
+        try:
+            t.list_files()
+            t.list_files()
+        finally:
+            t.close()
+        assert seen == [("93.184.216.34", 443, "s3.rebind.example.com", "s3.rebind.example.com")] * 2

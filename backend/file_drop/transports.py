@@ -8,7 +8,11 @@ anything outside the watched directory or prefix.
 
 Every address a company types goes through the same SSRF check as a SQL data
 source (`datasources.network`): the host is resolved, every answer is judged, and
-the connection is made to an address that was checked.
+the connection is made to an address that was checked. Over HTTP (S3 and a link)
+that means httpx is handed the checked IP, never the name: given the name it
+would resolve it again, and a rebinding domain answers the check with a public
+address and the connection with 127.0.0.1 or a cloud metadata address
+(`_pinned_stream`).
 
 SFTP pins the server's host key (trust on first use). A key that differs from the
 pinned one is refused until an admin accepts the new one. Paramiko 4.0.0 accepts
@@ -28,6 +32,7 @@ import hmac
 import io
 import socket
 import stat
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional, Protocol
@@ -271,6 +276,40 @@ def sign_v4(method: str, url: str, *, region: str, access_key: str, secret_key: 
     return hdrs
 
 
+@contextmanager
+def _pinned_stream(client: httpx.Client, method: str, url: str, addresses: list, *,
+                   headers: Optional[dict] = None, content: Optional[bytes] = None):
+    """One streamed request to an address `network.resolve_allowed` accepted,
+    never to the host NAME in `url` (httpx would resolve it a second time). The
+    name still travels as the Host header and, over https, as the TLS server
+    name, which is what the certificate is verified against: the same as
+    `webhooks.service._send`. A redirect is never followed here; a caller that
+    follows one checks and pins the next hop itself. The addresses are tried in
+    order while the connection is refused."""
+    parts = urlsplit(url)
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    send_headers = {**(headers or {}), "Host": parts.netloc.rpartition("@")[2]}
+    extensions = {"sni_hostname": parts.hostname} if parts.scheme == "https" else {}
+    last: Optional[Exception] = None
+    for ip in addresses:
+        literal = f"[{ip.compressed}]" if ip.version == 6 else ip.compressed
+        request = client.build_request(method, f"{parts.scheme}://{literal}:{port}{path}",
+                                       headers=send_headers, content=content,
+                                       extensions=extensions)
+        try:
+            response = client.send(request, stream=True, follow_redirects=False)
+        except httpx.ConnectError as exc:
+            last = exc
+            continue
+        try:
+            yield response
+        finally:
+            response.close()
+        return
+    raise last or httpx.ConnectError(f"no address to connect to for {parts.hostname}")
+
+
 def _reject_entities(body: bytes) -> None:
     """A listing is XML from a server we do not control. The standard parser
     expands entities, so a document that declares any is refused outright."""
@@ -297,8 +336,14 @@ class S3Transport:
             self._origin = f"https://{host}"
             self._path_style = False
             port = 443
-        network.resolve_allowed(host, port, allow_private=network.allow_private_hosts())
+        # Resolved and judged once; every request below connects to these.
+        self._addresses = network.resolve_allowed(
+            host, port, allow_private=network.allow_private_hosts())
         self._http = client or httpx.Client(timeout=IO_TIMEOUT_S, follow_redirects=False)
+
+    def _stream(self, method: str, url: str, headers: dict, body: bytes = b""):
+        return _pinned_stream(self._http, method, url, self._addresses,
+                              headers=headers, content=body or None)
 
     def _url(self, key: str = "", query: str = "") -> str:
         path = f"/{self._bucket}/{quote(key, safe='/-_.~')}" if self._path_style \
@@ -315,7 +360,8 @@ class S3Transport:
               headers: Optional[dict] = None) -> httpx.Response:
         url, signed = self._signed(method, key, query, body, headers)
         try:
-            resp = self._http.request(method, url, content=body or None, headers=signed)
+            with self._stream(method, url, signed, body) as resp:
+                resp.read()
         except httpx.HTTPError as exc:
             raise _err("file_drop_connection_failed", "Could not reach the storage server",
                        detail=type(exc).__name__) from exc
@@ -360,7 +406,7 @@ class S3Transport:
         an object larger than the ceiling is refused without holding all of it."""
         url, signed = self._signed("GET", self._prefix + name)
         try:
-            with self._http.stream("GET", url, headers=signed) as resp:
+            with self._stream("GET", url, signed) as resp:
                 if resp.status_code == 404:
                     raise _gone(name)
                 self._check(resp)
@@ -377,7 +423,8 @@ class S3Transport:
     def _exists(self, key: str) -> bool:
         url, signed = self._signed("HEAD", key)
         try:
-            resp = self._http.request("HEAD", url, headers=signed)
+            with self._stream("HEAD", url, signed) as resp:
+                resp.read()
         except httpx.HTTPError as exc:
             raise _err("file_drop_connection_failed", "Could not reach the storage server",
                        detail=type(exc).__name__) from exc
@@ -419,8 +466,9 @@ class S3Transport:
 # be moved or written on someone else's web server, so move/put_text do nothing.
 #
 # Every hop of a redirect (Drive sends the download to googleusercontent.com)
-# is resolved and judged by the same SSRF rules as SQL and S3, and credentials
-# are only ever sent to the host the person typed.
+# is resolved and judged by the same SSRF rules as SQL and S3, connected to at
+# the address that was judged, and credentials are only ever sent to the host
+# the person typed.
 
 URL_MAX_REDIRECTS = 5
 _URL_SUFFIXES = (".csv", ".xlsx", ".xls", ".json", ".parquet", ".txt", ".tsv")
@@ -485,8 +533,16 @@ class UrlTransport:
         elif secrets.get("username"):
             raw = f"{secrets['username']}:{secrets.get('password', '')}".encode()
             self._headers["Authorization"] = "Basic " + base64.b64encode(raw).decode()
-        self._http = client or httpx.Client(timeout=IO_TIMEOUT_S, follow_redirects=False)
+        self._http = client          # injected by tests; otherwise one per hop (below)
         self._cache: Optional[tuple[str, bytes]] = None
+
+    def _hop_client(self):
+        # A fresh client per hop: the connection pool is keyed by IP and port,
+        # so one shared client could carry a request for one name over a TLS
+        # session that was verified for another name at the same address.
+        if self._http is not None:
+            return nullcontext(self._http)
+        return httpx.Client(timeout=IO_TIMEOUT_S, follow_redirects=False)
 
     def _download(self) -> tuple[str, bytes]:
         from urllib.parse import urljoin
@@ -497,11 +553,13 @@ class UrlTransport:
                 raise _err("file_drop_config_invalid", "The link must be an http(s) address",
                            field="url")
             port = parts.port or (443 if parts.scheme == "https" else 80)
-            network.resolve_allowed(parts.hostname, port,
-                                    allow_private=network.allow_private_hosts())
+            addresses = network.resolve_allowed(parts.hostname, port,
+                                                allow_private=network.allow_private_hosts())
             same_host = parts.hostname.lower() == self._origin_host
             try:
-                with self._http.stream("GET", url, headers=self._headers if same_host else {}) as resp:
+                with self._hop_client() as http, _pinned_stream(
+                        http, "GET", url, addresses,
+                        headers=self._headers if same_host else {}) as resp:
                     if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
                         url = urljoin(url, resp.headers["location"])
                         continue
@@ -556,6 +614,7 @@ class UrlTransport:
 
     def close(self) -> None:
         try:
-            self._http.close()
+            if self._http is not None:
+                self._http.close()
         except Exception:
             pass
