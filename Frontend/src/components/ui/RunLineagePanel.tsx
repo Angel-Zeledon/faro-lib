@@ -14,6 +14,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Copy, Download, Fingerprint } from 'lucide-react'
 import { getSessionManifest } from '@/lib/api'
+import { trainingFailureText } from '@/lib/trainingFailure'
 import type { LineageManifest } from '@/lib/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { modelLabel } from '@/lib/modelLabel'
@@ -142,7 +143,7 @@ export default function RunLineagePanel({ sessionId }: { sessionId: string | nul
         <div style={{ marginTop: 10 }}>
           {m.outcome === 'FAILED' && (
             <div role="alert" style={{ fontSize: 12.5, color: '#B94A4A', marginBottom: 6 }}>
-              {t('lineage.failed', { error: m.error ?? '' })}
+              {`${t('lineage.failed')} ${trainingFailureText(m.error, t)}`}
             </div>
           )}
           <Row label={t('lineage.started_by')}>{trigger}</Row>

@@ -7,6 +7,7 @@ import {
 } from '@/lib/api'
 import type { AuditStreamDelivery, AuditStreamState } from '@/lib/types'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { failureTokenText } from '@/lib/errorMessage'
 import { useToast } from '@/contexts/ToastContext'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useErrorDetail } from '@/components/ui/States'
@@ -270,7 +271,7 @@ export default function AuditStreamCard() {
 
       {s.last_error && (
         <p role="status" style={{ margin: 0, fontSize: 12.5, color: '#C0504D', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
-          {t('auditstream.last_error', { error: s.last_error })}
+          {t('auditstream.last_error', { error: failureTokenText(t, s.last_error) })}
         </p>
       )}
 
@@ -337,7 +338,7 @@ export default function AuditStreamCard() {
                 <div style={{ marginTop: 3, fontSize: 12, color: 'var(--muted)', overflowWrap: 'anywhere' }}>
                   {when(d.created_at)}
                   {d.duration_ms !== null ? ` · ${d.duration_ms} ms` : ''}
-                  {d.error ? ` · ${d.error}` : ''}
+                  {d.error ? ` · ${failureTokenText(t, d.error)}` : ''}
                 </div>
               </li>
             ))}

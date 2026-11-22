@@ -25,6 +25,7 @@ import { InviteOutcomeNotice, type InviteOutcome } from '@/components/users/Invi
 import Input, { Field, Select } from '@/components/ui/Input'
 import { localeFor } from '@/lib/numberLocale'
 import type { Lang } from '@/i18n/translations'
+import { errorOr } from '@/lib/userFacingError'
 
 const ROLES = ['admin', 'analyst', 'viewer']
 
@@ -306,7 +307,7 @@ function DetailSheet({ user, currentUser, onClose, onEdit, onDelete, onChanged, 
       await setUserStatus(u.id, s)
       onChanged()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.update_status_failed'))
+      setError(errorOr(e, t('users.update_status_failed')))
     } finally { setStatusBusy(null) }
   }
 
@@ -451,7 +452,7 @@ function FormSheet({ open, user: target, onClose, onSaved }: {
       }
       onClose()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('users.operation_failed'))
+      setError(errorOr(err, t('users.operation_failed')))
     } finally {
       setLoading(false)
     }
@@ -543,7 +544,7 @@ function DeleteSheet({ user, onClose, onDeleted }: {
       onDeleted()
       onClose()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('users.delete_failed'))
+      setError(errorOr(err, t('users.delete_failed')))
     } finally {
       setLoading(false)
     }

@@ -15,6 +15,7 @@ import { getUser } from '@/lib/auth'
 import { planningSessions } from '@/lib/planningSessions'
 import { visibleCommands, scoreCommand, scoreSku, type Command } from '@/components/command/commands'
 import { useVoice } from '@/components/voice/VoiceProvider'
+import { errorOr } from '@/lib/userFacingError'
 
 
 // ── Signal presentation ──────────────────────────────────────────────────────
@@ -332,7 +333,7 @@ export default function SkuSearchOverlay() {
     setIntelError(null)
     getSkuIntelligence(sessionId, selectedSku)
       .then(setIntel)
-      .catch((e: unknown) => setIntelError(e instanceof Error ? e.message : t('search.error_loading_forecast')))
+      .catch((e: unknown) => setIntelError(errorOr(e, t('search.error_loading_forecast'))))
       .finally(() => setIntelLoading(false))
   }, [selectedSku, sessionId, t])
 

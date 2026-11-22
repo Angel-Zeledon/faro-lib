@@ -4,11 +4,13 @@ import { getPriceBreaks, upsertPriceBreak, deletePriceBreak } from '@/lib/api'
 import type { PriceBreak, Supplier } from '@/lib/types'
 import Spinner from '@/components/ui/Spinner'
 import { InlineError } from '@/components/ui/States'
+import { UserFacingError } from '@/lib/userFacingError'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Plus, Trash2, Tag } from 'lucide-react'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { getUser } from '@/lib/auth'
+import { errorOr } from '@/lib/userFacingError'
 
 const C = {
   card: 'var(--surface-2)', border: 'var(--border)',
@@ -53,7 +55,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
       const rows = await getPriceBreaks({ supplier_id: supplier.id })
       setBreaks([...rows].sort((a, b) => a.sku.localeCompare(b.sku) || a.min_qty - b.min_qty))
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('suppliers.pb_err_loading'))
+      setError(errorOr(e, t('suppliers.pb_err_loading')))
     } finally {
       setLoading(false)
     }
@@ -94,7 +96,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
       setSku(''); setMinQty(''); setUnitPrice(''); setNotes('')
       await load()
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('suppliers.pb_err_saving'))
+      setError(errorOr(e, t('suppliers.pb_err_saving')))
     } finally {
       setSaving(false)
     }
@@ -117,7 +119,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
         : [...prev, pb].sort((a, b) => a.sku.localeCompare(b.sku) || a.min_qty - b.min_qty)),
       commit: () => deletePriceBreak(pb.id),
       onCommitError: (e: unknown) => {
-        setError(e instanceof Error ? e.message : t('suppliers.pb_err_deleting'))
+        setError(errorOr(e, t('suppliers.pb_err_deleting')))
         load()
       },
     })
@@ -138,7 +140,7 @@ export default function PriceBreakManager({ supplier }: { supplier: Supplier }) 
         {t('suppliers.pb_hint')}
       </p>
 
-      {error && <InlineError error={new Error(error)} onDismiss={() => setError(null)} />}
+      {error && <InlineError error={new UserFacingError(error)} onDismiss={() => setError(null)} />}
 
       {blockedReason && (
         <p style={{ margin: 0, fontSize: 11, color: '#B7791F' }}>{blockedReason}</p>

@@ -22,6 +22,7 @@ import { isApiError, type ApiErrorKind } from '@/lib/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { type TranslationKey } from '@/i18n/translations'
 import { translateErrorParts } from '@/lib/errorMessage'
+import { UserFacingError } from '@/lib/userFacingError'
 
 const C = {
   surface: 'var(--surface)', border: 'var(--border)',
@@ -57,7 +58,7 @@ const ERROR_COPY: Record<ApiErrorKind | 'unknown', {
  * never a raw code. Resolution lives in `lib/errorMessage.ts` (catalogue code →
  * Pydantic field rule → generic sentence per HTTP class). A plain `Error` is a
  * message a screen already composed (usually from `ApiError.message`), so it
- * passes through. Single source of truth for the toast bridge and the
+ * is only shown when it is a `UserFacingError`. Single source of truth for the toast bridge and the
  * ErrorState/InlineError components.
  */
 export function useErrorDetail() {
@@ -72,7 +73,12 @@ export function useErrorDetail() {
         lang,
       )
     }
-    return err instanceof Error ? err.message : ''
+    // Only a message the code composed from translated copy may pass through;
+    // any other exception (TypeError, library text, 'HTTP 502') is replaced by
+    // the generic sentence instead of reaching the user.
+    if (err instanceof UserFacingError) return err.message
+    if (err === null || err === undefined) return ''
+    return translateErrorParts({ status: 1, code: '', params: {}, fieldErrors: [] }, lang)
   }, [lang])
 }
 

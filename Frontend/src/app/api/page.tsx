@@ -44,6 +44,7 @@ import { siteHref } from '@/lib/siteUrls'
 import { DEVELOPERS_PATH, DEVELOPERS_PATH_EN, DEVELOPERS_PATH_PT } from '@/components/landing/sitePaths'
 import { MCP as MCP_TOOLS, accessOf as mcpAccessOf } from '@/app/desarrolladores/mcp'
 import '@/components/mobile/mobileForms.css'
+import { errorOr } from '@/lib/userFacingError'
 
 const MONO = "ui-monospace, 'JetBrains Mono', 'SF Mono', 'Cascadia Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace"
 
@@ -705,7 +706,7 @@ function EndpointCard({ endpoint, token, baseUrl }: { endpoint: Endpoint; token:
       }
       setResult({ status: res.status, ms: Math.round(performance.now() - started), body: shown })
     } catch (e) {
-      setFailure(e instanceof Error ? e.message : String(e))
+      setFailure(errorOr(e, t('errors.generic.unknown')))
     } finally {
       setBusy(false)
     }

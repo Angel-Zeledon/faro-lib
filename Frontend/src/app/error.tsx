@@ -48,7 +48,7 @@ export default function GlobalError({
         </Button>
         <Button
           variant="ghost" icon={<MessageSquareText size={13} />}
-          onClick={() => reportBug({ code: error.digest, detail: error.message })}
+          onClick={() => reportBug({ code: error.digest })}
         >
           {t('feedback.action')}
         </Button>

@@ -13,6 +13,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
 import { fmtNum, localeFor } from '@/lib/numberLocale'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { trainingFailureText } from '@/lib/trainingFailure'
 import { useTenantFacts, has } from '@/hooks/useTenantFacts'
 import {
   BottomSheet, MobileList, MobileCard, type StatusTone,
@@ -443,14 +444,11 @@ export default function SessionsHistoryPage() {
                           // cannot tell whether they are reading an instruction
                           // for them or a detail for whoever they ask for help.
                           <div style={{ marginTop: 4, fontSize: 11, color: C.dim, maxWidth: 280,
-                                        whiteSpace: 'normal', lineHeight: 1.35 }}
-                               title={s.failure_reason}>
+                                        whiteSpace: 'normal', lineHeight: 1.35 }}>
                             <span style={{ color: C.muted }}>
                               {t('sessions.failure_detail_label')}{' '}
                             </span>
-                            {s.failure_reason.length > 220
-                              ? `${s.failure_reason.slice(0, 220)}…`
-                              : s.failure_reason}
+                            {trainingFailureText(s.failure_reason, t)}
                           </div>
                         )}
                       </Td>
@@ -673,7 +671,7 @@ function HistoryCards({
                 color: C.dim, lineHeight: 1.45, overflowWrap: 'anywhere',
               }}>
                 <span style={{ color: C.muted }}>{t('sessions.failure_detail_label')} </span>
-                {detail.failure_reason}
+                {trainingFailureText(detail.failure_reason, t)}
               </div>
             )}
             {row(t('sessions.col_dataset'), detail.dataset_filename ?? detail.dataset_name ?? '—')}

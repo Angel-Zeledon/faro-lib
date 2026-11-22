@@ -21,6 +21,7 @@ import {
 import Card from '@/components/ui/Card'
 import Input, { Field } from '@/components/ui/Input'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { errorOr } from '@/lib/userFacingError'
 
 /** Label for a permission, falling back to its identifier (never a raw i18n key). */
 function permLabel(t: (k: string) => string, name: string): string {
@@ -46,7 +47,7 @@ export function RolesPanel({ onChanged }: { onChanged?: () => void }) {
       setCatalogue(c.permissions.map(p => p.name))
       setLoadError(null)
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : t('roles.load_failed'))
+      setLoadError(errorOr(e, t('roles.load_failed')))
     }
   }, [t])
 
@@ -64,7 +65,7 @@ export function RolesPanel({ onChanged }: { onChanged?: () => void }) {
       await load()
       onChanged?.()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setError(errorOr(e, t('users.operation_failed')))
     } finally { setSaving(false) }
   }
 
@@ -76,7 +77,7 @@ export function RolesPanel({ onChanged }: { onChanged?: () => void }) {
       await load()
       onChanged?.()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setError(errorOr(e, t('users.operation_failed')))
     }
   }
 
@@ -207,7 +208,7 @@ export function CustomRoleSelect({ user, roles, disabled, onChanged }: {
       await assignCustomRole(user.id, value === '' ? null : value)
       onChanged()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setError(errorOr(e, t('users.operation_failed')))
     } finally { setBusy(false) }
   }
 

@@ -18,6 +18,7 @@ import Input from '@/components/ui/Input'
 import { useErrorDetail } from '@/components/ui/States'
 import { stockReasonParams } from '@/lib/fileDropReason'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { tOr } from '@/lib/errorMessage'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)',
             red: '#C0504D', amber: '#B7791F', green: '#2F855A' }
@@ -68,7 +69,7 @@ export default function StockFileConfirm({ file, analysis, remap, onDone, onCanc
   const issueText = (code: string, params: Record<string, string | number>) => {
     const key = `filedrop.issue.${code}`
     const text = t(key, { ...params, field: params.field ? fieldLabel(String(params.field)) : '' })
-    return text === key ? code : text
+    return text === key ? t('errors.unknown_issue') : text
   }
 
   async function confirm() {
@@ -88,7 +89,7 @@ export default function StockFileConfirm({ file, analysis, remap, onDone, onCanc
       if (r.status === 'applied') onDone(t('filedrop.stock_confirmed', { file: file.remote_name }))
       else onDone(t('filedrop.stock_confirmed_held', {
         file: file.remote_name,
-        reason: r.reason_code ? t(`filedrop.code.${r.reason_code}`, stockReasonParams(r.reason_code, r.reason_params, t)) : r.status }))
+        reason: r.reason_code ? tOr(t, `filedrop.code.${r.reason_code}`, 'errors.unknown_issue', stockReasonParams(r.reason_code, r.reason_params, t)) : t('errors.unknown_issue') }))
     } catch (e) { setError(errorDetail(e)) } finally { setBusy(false) }
   }
 

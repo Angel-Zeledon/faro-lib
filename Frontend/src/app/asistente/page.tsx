@@ -26,6 +26,7 @@ import {
   MessageSquare, X, AlertTriangle,
 } from 'lucide-react'
 import { useSpeechToText } from '@/hooks/useSpeechToText'
+import { errorOr } from '@/lib/userFacingError'
 
 // ── Shell geometry ─────────────────────────────────────────────────────────────
 // This screen bleeds to the edges of the app shell instead of living inside its
@@ -248,7 +249,7 @@ export default function AnalystPage() {
   // ── Bootstrap ──────────────────────────────────────────────────────────────
   useEffect(() => {
     listChats().then(setChats).catch((e: unknown) => {
-      setChatsError(e instanceof Error ? e.message : t('analyst.err_load_chats'))
+      setChatsError(errorOr(e, t('analyst.err_load_chats')))
     })
     // The greeting is decoration over a working screen: if it fails, the chat
     // still works and the screen falls back to its generic description.
@@ -266,7 +267,7 @@ export default function AnalystPage() {
         setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'instant' }), 50)
       })
       .catch((e: unknown) => {
-        setMsgsError(e instanceof Error ? e.message : t('analyst.err_load_history'))
+        setMsgsError(errorOr(e, t('analyst.err_load_history')))
       })
       .finally(() => setLoadingMsgs(false))
   }, [t])

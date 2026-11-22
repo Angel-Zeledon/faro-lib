@@ -39,16 +39,16 @@ import { usePlanning } from '@/contexts/PlanningContext'
 import { useTraining } from '@/contexts/TrainingContext'
 import { useSmoothedPercent } from '@/hooks/useSmoothedPercent'
 import { readWhole } from '@/lib/numberInput'
+import { trainingFailureText } from '@/lib/trainingFailure'
 
 // The worker reports data problems as a stable code (see runner.py's
 // TrainingDataError) so the user reads an actionable sentence instead of a raw
 // Python error — "El entrenamiento falló: 'model'" was a real thing users saw.
-// Anything unrecognized is shown as-is: hiding an unexpected error is worse.
+// Anything unrecognized reads as one generic sentence: the exception text is
+// never shown to the user.
 function trainingErrorText(raw: string | null | undefined, t: (k: string) => string): string {
  if (!raw) return t('qs.err_unknown')
- const key = `errors.training.${raw.trim()}`
- const localized = t(key)
- return localized === key ? raw : localized
+ return trainingFailureText(raw, t)
 }
 
 // ── Step indicator ─────────────────────────────────────────────────────────────
@@ -1641,12 +1641,11 @@ function QuickStartPageContent() {
  // The step message tracks the BASE job (finest grain — what the user lands on).
  // The worker emits its message in English (backend code is English-only).
  // `step` is the stable key, so the Spanish copy lives here; the raw message
- // is the fallback for any stage this map does not know yet.
+ // is never shown: an unknown stage keeps the previous message.
  if (baseJob?.progress) {
  const stepKey = baseJob.progress.step ? `qs.stage_${baseJob.progress.step}` : null
  const translated = stepKey ? t(stepKey as never) : null
  if (translated && translated !== stepKey) setTrainMsg(translated)
- else if (baseJob.progress.message) setTrainMsg(baseJob.progress.message)
  }
 
  // Redirect the moment the base session's results are ready — don't wait on

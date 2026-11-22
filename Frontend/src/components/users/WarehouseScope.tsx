@@ -15,6 +15,7 @@ import { MapPin } from 'lucide-react'
 import { setUserWarehouseScope, type AdminUser } from '@/lib/api'
 import type { Warehouse } from '@/lib/types'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { errorOr } from '@/lib/userFacingError'
 
 export function scopeSummary(
   scope: string[] | null | undefined, warehouses: Warehouse[],
@@ -65,7 +66,7 @@ export function WarehouseScope({ user, warehouses, disabled, onChanged }: {
       setOpen(false)
       onChanged()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setError(errorOr(e, t('users.operation_failed')))
     } finally { setSaving(false) }
   }
 

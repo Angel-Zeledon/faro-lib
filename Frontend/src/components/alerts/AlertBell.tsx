@@ -35,6 +35,8 @@ import { useAttention } from '@/hooks/useAttention'
 import { formatMoney } from '@/lib/currency'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { stockReasonParams } from '@/lib/fileDropReason'
+import { codeOr, tOr } from '@/lib/errorMessage'
+import { trainingFailureText } from '@/lib/trainingFailure'
 import type { AlertEntry, AlertKind, AlertSeverity, AlertStatus, LocalNotice } from './types'
 
 const POLL_MS = 60_000
@@ -119,7 +121,7 @@ function useAlertBody() {
       if (d.silent_warehouses != null) return t('alerts.body.data_freshness_warehouses', { silent_warehouses: d.silent_warehouses })
       return ''
     }
-    return t(`alerts.body.${a.kind}`, d)
+    return tOr(t, `alerts.body.${a.kind}`, 'alerts.body.unknown', d)
   }, [t])
 }
 
@@ -137,7 +139,9 @@ export function useEventDetails() {
   return useCallback((a: AlertEntry): string => {
     const d = a.details ?? {}
     return Object.keys(d)
-      .filter(k => !OPAQUE_DETAILS.has(k) && d[k] !== null && d[k] !== '')
+      .filter(k => !OPAQUE_DETAILS.has(k) && d[k] !== null && d[k] !== ''
+        // A detail the catalogue has no label for is dropped, never shown as a bare key.
+        && t(`events.detail.${k}`) !== `events.detail.${k}`)
       .map(k => {
         const v = d[k]
         // `settings` is a list of setting names (session policy): each one
@@ -162,6 +166,13 @@ export function useEventReason() {
   const { t } = useLanguage()
   return useCallback((a: AlertEntry): string => {
     if (!a.reason) return ''
+    if (a.source === 'system' && a.reason === 'engine_error') {
+      // The engine's own text is never shown: a known failure code reads as its
+      // sentence, anything else as the generic one.
+      const detail = a.reason_params?.detail
+      return `${t('events.reason.engine_error')} ${trainingFailureText(typeof detail === 'string' ? detail : '', t)}`
+    }
+    if (a.source === 'system') {
     if (a.source === 'system') {
       // A `code` param is a machine code (file_drop_stock_braked...): it is
       // shown as its own sentence from the catalogue that owns it, never raw.
@@ -173,11 +184,11 @@ export function useEventReason() {
           .find(([k, v]) => v !== k)
         params.code = own ? own[1] : t('events.reason_code_unknown')
       }
-      return t(`events.reason.${a.reason}`, params)
+      return tOr(t, `events.reason.${a.reason}`, 'events.reason.unknown', params)
     }
     // A delivery row's reason is the transport's, and it already has copy of
     // its own from before the event vocabulary existed.
-    return t(`alerts.delivery.reason_${a.reason}`)
+    return deliveryReasonText(t, a.reason)
   }, [t])
 }
 
@@ -186,9 +197,21 @@ export function useEventTitle() {
   const { t } = useLanguage()
   return useCallback((a: AlertEntry): string => (
     a.source === 'system' && a.action
-      ? t(`events.action.${a.action}`, a.details ?? {})
-      : t(`alerts.kind.${a.kind}`)
+      ? tOr(t, `events.action.${a.action}`, 'events.action.unknown', a.details ?? {})
+      : tOr(t, `alerts.kind.${a.kind}`, 'alerts.kind.unknown')
   ), [t])
+}
+
+/**
+ * A delivery failure reason as a sentence. Stored values are normally a code
+ * (`not_configured`), but older rows hold "digest failed: <exception text>":
+ * those map to their code and the exception text is never shown. Anything
+ * unknown is one generic sentence, not the key.
+ */
+function deliveryReasonText(t: (k: string, p?: Record<string, unknown>) => string, raw: string): string {
+  if (/^scoped digest failed/i.test(raw)) return t('alerts.delivery.reason_scoped_digest_failed')
+  if (/^digest failed/i.test(raw)) return t('alerts.delivery.reason_digest_failed')
+  return codeOr(t, 'alerts.delivery.reason_', raw, 'alerts.delivery.reason_unknown')
 }
 
 /** The delivery line. Rendered only when something did NOT arrive — a
@@ -203,9 +226,7 @@ function DeliveryNote({ alert }: { alert: AlertEntry }) {
     : t('alerts.delivery.partial', {
         delivered: alert.delivered_count, failed: alert.failed_count,
       })
-  const reason = alert.failure_reason
-    ? t(`alerts.delivery.reason_${alert.failure_reason}`)
-    : ''
+  const reason = alert.failure_reason ? deliveryReasonText(t, alert.failure_reason) : ''
 
   return (
     <div style={{

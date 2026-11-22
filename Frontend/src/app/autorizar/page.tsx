@@ -25,6 +25,7 @@ import { getUser, isAuthenticated, tryRefresh } from '@/lib/auth'
 import { decideOAuthRequest, getOAuthRequest, type OAuthLevel, type OAuthRequestView } from '@/lib/api'
 import { loginUrlReturningTo } from '@/lib/postLogin'
 import { EntitlementsProvider } from '@/lib/entitlements'
+import { errorOr } from '@/lib/userFacingError'
 import { UpgradeProvider } from '@/components/limits/UpgradeDialog'
 import FeatureLocked from '@/components/limits/FeatureLocked'
 
@@ -70,7 +71,7 @@ function AuthorizeContent() {
         setPhase('ready')
       } catch (e: unknown) {
         if (cancelled) return
-        setError(e instanceof Error && e.message ? e.message : t('oauth.error.missing_request'))
+        setError(errorOr(e, t('oauth.error.missing_request')))
         setPhase('error')
       }
     }
@@ -88,7 +89,7 @@ function AuthorizeContent() {
       // A full navigation, not the router: the answer goes to another product.
       window.location.assign(res.redirect_url)
     } catch (e: unknown) {
-      setError(e instanceof Error && e.message ? e.message : t('oauth.error.missing_request'))
+      setError(errorOr(e, t('oauth.error.missing_request')))
       setBusy(null)
     }
   }

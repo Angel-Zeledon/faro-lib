@@ -11,6 +11,7 @@ import AttentionChip from '@/components/layout/AttentionChip'
 import Spinner from '@/components/ui/Spinner'
 import Pagination from '@/components/table/Pagination'
 import { EmptyState, ErrorState, InlineError, LoadingState, SkeletonTable, useErrorDetail } from '@/components/ui/States'
+import { UserFacingError } from '@/lib/userFacingError'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { DEFAULT_LEAD_TIME_DAYS } from '@/lib/inventoryDefaults'
 import { formatMoney } from '@/lib/currency'
@@ -919,7 +920,7 @@ function SuppliersPageInner() {
 
       {/* Save / delete failure over an already-loaded list. */}
       {actionError && (
-        <InlineError error={new Error(actionError)} onDismiss={() => { setActionError(null); setDeactivatedMatch(null) }} />
+        <InlineError error={new UserFacingError(actionError)} onDismiss={() => { setActionError(null); setDeactivatedMatch(null) }} />
       )}
       {actionError && deactivatedMatch && canEditSuppliers() && (
         <div>

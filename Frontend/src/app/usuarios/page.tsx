@@ -30,6 +30,7 @@ import UsersMobile from './UsersMobile'
 import { EmptyState } from '@/components/ui/States'
 import { localeFor } from '@/lib/numberLocale'
 import type { Lang } from '@/i18n/translations'
+import { errorOr } from '@/lib/userFacingError'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -181,7 +182,7 @@ function UserFormModal({
       }
       onClose()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('users.operation_failed'))
+      setError(errorOr(err, t('users.operation_failed')))
     } finally {
       setLoading(false)
     }
@@ -306,7 +307,7 @@ function DeleteModal({
       onDeleted()
       onClose()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('users.delete_failed'))
+      setError(errorOr(err, t('users.delete_failed')))
       setLoading(false)
     }
   }
@@ -429,7 +430,7 @@ function StatusDropdown({
       await setUserStatus(target.id, s)
       onChanged()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.update_status_failed'))
+      setError(errorOr(e, t('users.update_status_failed')))
       setTimeout(() => setError(null), 4000)
     } finally { setLoading(false) }
   }
@@ -542,7 +543,7 @@ export default function UsersPage() {
       setUsers(res.items)
       setTotal(res.total)
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : t('users.load_error'))
+      setLoadError(errorOr(e, t('users.load_error')))
     } finally { setLoading(false) }
   }, [search, filterStatus, filterRole, limit, offset, t])
 

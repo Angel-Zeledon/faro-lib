@@ -25,6 +25,7 @@ import Input, { Field, Select } from '@/components/ui/Input'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { roleLabel } from '@/lib/enumLabels'
 import { ScimSettings } from './ScimSettings'
+import { errorOr } from '@/lib/userFacingError'
 
 type Role = 'analyst' | 'viewer'
 
@@ -75,7 +76,7 @@ export function SsoSettings() {
       setState(r)
       apply(r.config)
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setLoadError(errorOr(e, t('users.operation_failed')))
     }
   }, [apply, t])
 
@@ -102,7 +103,7 @@ export function SsoSettings() {
       apply(res.config)
       setSaved(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('users.operation_failed'))
+      setError(errorOr(err, t('users.operation_failed')))
     } finally { setSaving(false) }
   }
 
@@ -113,7 +114,7 @@ export function SsoSettings() {
       await deleteSsoConfig()
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('users.operation_failed'))
+      setError(errorOr(err, t('users.operation_failed')))
     } finally { setSaving(false) }
   }
 

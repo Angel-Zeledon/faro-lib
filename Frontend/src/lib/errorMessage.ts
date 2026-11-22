@@ -107,23 +107,16 @@ function catalogueKeys(code: string, params: Record<string, unknown>): string[] 
   if (code === 'plan_feature_locked' && typeof params.feature === 'string') {
     return [`errors.plan_feature_locked_${params.feature}`, 'errors.plan_feature_locked']
   }
-  // An inventory-sync configuration refusal names WHAT is wrong in `reason`
-  // (a missing column, an unknown sign mode): one sentence per reason, the
-  // generic one only for a reason the catalogue does not know yet.
-  if ((code === 'inventory_sync_model_invalid' || code === 'inventory_sync_master_invalid')
-      && typeof params.reason === 'string') {
-    return [`errors.${code}.${params.reason}`, `errors.${code}`]
-  }
-  // A session that cannot drive planning names why in `reason`. An unfinished
-  // run reads as its own sentence ("it has not finished calculating"); a
-  // back-test or an archived one keeps the shared sentence that names both.
-  if ((code === 'planning_session_not_usable' || code === 'scenario_session_not_usable')
-      && typeof params.reason === 'string') {
-    return [`errors.${code}.${params.reason}`, `errors.${code}`]
-  }
-  return code === code.toLowerCase()
+  // Any code that names its reason (a missing column, an unknown sign mode,
+  // a session that cannot drive planning) gets one sentence per reason
+  // first; the generic one only serves a reason the catalogue does not know.
+  const base = code === code.toLowerCase()
     ? [`errors.${code}`]
     : [`errors.${code}`, `errors.${code.toLowerCase()}`]
+  if (typeof params.reason === 'string' && /^[A-Za-z0-9_]+$/.test(params.reason)) {
+    return [`errors.${code}.${params.reason}`, ...base]
+  }
+  return base
 }
 
 // A model id in an error ("for croston") is shown the way every other screen
@@ -144,4 +137,43 @@ export function translateErrorParts(parts: ErrorParts, lang: Lang = activeLang):
     if (sentences.length) return sentences.join(' ')
   }
   return lookup(genericKeyForStatus(parts.status), lang) ?? ''
+}
+
+// ── Shared "known key or a generic sentence" helpers ─────────────────────────
+// Screens that receive a code from the backend (a rejection reason, a failure
+// token, an event reason) must never print it raw. These take the `t` of
+// `useLanguage()` so they stay pure and need no React context.
+
+type TFn = (key: string, params?: Record<string, unknown>) => string
+
+/** `t(key)` when the catalogue knows `key`, else `t(fallbackKey)`. Never the raw key. */
+export function tOr(t: TFn, key: string, fallbackKey: string, params?: Record<string, unknown>): string {
+  const text = t(key, params)
+  return text === key ? t(fallbackKey, params) : text
+}
+
+/** A code → `<prefix><code>` when it is a clean identifier the catalogue knows, else the fallback. */
+export function codeOr(t: TFn, prefix: string, code: unknown, fallbackKey: string,
+                       params?: Record<string, unknown>): string {
+  if (typeof code !== 'string' || !/^[A-Za-z0-9_.]+$/.test(code)) return t(fallbackKey, params)
+  return tOr(t, `${prefix}${code}`, fallbackKey, params)
+}
+
+/**
+ * A technical failure token (`timeout`, `connect_error`, `http_500`, a Python
+ * class name such as `ReadTimeout`) as a short translated sentence. Anything
+ * not recognised is the generic "unexpected error" sentence, never the token.
+ */
+export function failureTokenText(t: TFn, raw: string | null | undefined): string {
+  const token = (raw ?? '').trim()
+  if (!token) return t('errors.token.unexpected')
+  const http = /^http[_ ]?(\d{3})$/i.exec(token)
+  if (http) return t('errors.token.http', { status: http[1] })
+  const low = token.toLowerCase()
+  if (low.includes('timeout') || low.includes('timed out')) return t('errors.token.timeout')
+  if (low.includes('connect') || low === 'readerror' || low.includes('network')
+      || low.includes('dns') || low.includes('ssl') || low.includes('refused')) {
+    return t('errors.token.connect')
+  }
+  return t('errors.token.unexpected')
 }

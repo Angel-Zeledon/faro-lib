@@ -25,6 +25,7 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
 import { localeFor } from '@/lib/numberLocale'
+import { tOr } from '@/lib/errorMessage'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)', red: '#C0504D' }
 
@@ -378,8 +379,7 @@ export default function ScheduledReportsPage() {
                                                failed: r.delivery.failed, abandoned: r.delivery.abandoned })}
                   </span>
                 )}
-                {r.error && <div style={{ color: C.red }}>{t(`sr.run_error.${r.error}`) === `sr.run_error.${r.error}`
-                  ? t('sr.run_error_other', { error: r.error }) : t(`sr.run_error.${r.error}`)}</div>}
+                {r.error && <div style={{ color: C.red }}>{tOr(t, `sr.run_error.${r.error}`, 'sr.run_error_other')}</div>}
                 {r.recipients_skipped.length > 0 && (
                   <div style={{ color: C.muted }}>
                     {t('sr.skipped_n', { n: r.recipients_skipped.length })}

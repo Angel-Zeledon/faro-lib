@@ -14,6 +14,7 @@ import { renderSupplierAlert } from '@/lib/supplierAlertCopy'
 import { BarChart3, ArrowLeft, AlertTriangle, Truck, TrendingUp } from 'lucide-react'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { StatusBadge, useMobileHeader } from '@/components/mobile'
+import { errorOr } from '@/lib/userFacingError'
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const C = {
@@ -319,7 +320,7 @@ export default function SupplierScorecardPage() {
       setAlerts(deviations)
       setHasReceptions(poHistory.some(p => p.received_at))
     }
-    catch (e: unknown) { setError(e instanceof Error ? e.message : t('scorecard.error_loading')) }
+    catch (e: unknown) { setError(errorOr(e, t('scorecard.error_loading'))) }
     finally { setLoading(false) }
   }, [t])
 

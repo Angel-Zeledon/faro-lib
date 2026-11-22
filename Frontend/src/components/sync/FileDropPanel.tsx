@@ -29,6 +29,7 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
 import { readNumber } from '@/lib/numberInput'
+import { tOr } from '@/lib/errorMessage'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)',
             red: '#C0504D', amber: '#B7791F', green: '#2F855A' }
@@ -156,7 +157,7 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
 
   const fmtWhen = (iso: string | null) => iso ? new Date(iso).toLocaleString() : t('filedrop.never')
   const reason = (code: string | null, params: Record<string, unknown> | null) =>
-    code ? t(`filedrop.code.${code}`, stockReasonParams(code, params, t)) : ''
+    code ? tOr(t, `filedrop.code.${code}`, 'errors.unknown_issue', stockReasonParams(code, params, t)) : ''
   const statusColor = (s: FileDropSource['status']) =>
     s === 'ok' ? C.green : s === 'blocked' ? C.red : s === 'error' ? C.amber : C.muted
 

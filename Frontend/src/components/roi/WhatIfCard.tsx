@@ -18,6 +18,7 @@ import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { activeCurrency, formatMoney } from '@/lib/currency'
 import { getROIWhatIf } from '@/lib/api'
 import type { WhatIfGrain, WhatIfReport, WhatIfTotals } from '@/lib/types'
+import { errorOr } from '@/lib/userFacingError'
 
 const C = {
   card: 'var(--surface-2)', border: 'var(--border)', text: 'var(--text)',
@@ -303,7 +304,7 @@ export default function WhatIfCard() {
       setReport(await getROIWhatIf(m))
     } catch (e: unknown) {
       setReport(null)
-      setError(e instanceof Error ? e.message : t('roi.what_if.error'))
+      setError(errorOr(e, t('roi.what_if.error')))
     } finally {
       setLoading(false)
     }

@@ -13,6 +13,7 @@ import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { BottomSheet, MobileList, MobileCard } from '@/components/mobile'
 import ScreenExplainer from '@/components/ui/ScreenExplainer'
 import WhatIfCard from '@/components/roi/WhatIfCard'
+import { errorOr } from '@/lib/userFacingError'
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const C = {
@@ -556,7 +557,7 @@ export default function ROIPage() {
       setMonthly(monthlyData)
       setRecap(recapData)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('roi.error_loading'))
+      setError(errorOr(e, t('roi.error_loading')))
     } finally {
       if (initial) setLoading(false)
     }

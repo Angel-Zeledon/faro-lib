@@ -20,6 +20,7 @@ import Card from '@/components/ui/Card'
 import Input, { Field } from '@/components/ui/Input'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { localeFor } from '@/lib/numberLocale'
+import { errorOr } from '@/lib/userFacingError'
 
 const btn = {
   padding: '7px 14px', borderRadius: 7, border: '1px solid var(--border)',
@@ -40,7 +41,7 @@ export function IpAllowlistSettings() {
     try {
       setState(await getIpAllowlist())
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setError(errorOr(e, t('users.operation_failed')))
     }
   }, [t])
 
@@ -49,7 +50,7 @@ export function IpAllowlistSettings() {
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(null)
     try { await fn() } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setError(errorOr(e, t('users.operation_failed')))
     } finally { setBusy(false) }
   }
 

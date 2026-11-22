@@ -16,6 +16,7 @@ import { stockReasonParams } from '@/lib/fileDropReason'
 import { useErrorDetail } from '@/components/ui/States'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { localeFor } from '@/lib/numberLocale'
+import { codeOr } from '@/lib/errorMessage'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)',
             red: '#C0504D', amber: '#B7791F', green: '#2F855A' }
@@ -69,7 +70,8 @@ export default function SyncOverviewPanel({ refreshKey, onOpenFile, onOpenProfil
       const s = t(key, p)
       if (s !== key) return s
     }
-    return code
+    // An unknown code is never printed: one generic sentence stands in.
+    return t('errors.unknown_issue')
   }
 
   // A failed read is said out loud, never shown as "all good".
@@ -82,7 +84,7 @@ export default function SyncOverviewPanel({ refreshKey, onOpenFile, onOpenProfil
       case 'sync_blocked': return t('isync.ov_blocked', { name: a.name || '', reason: codeText(a.code) })
       case 'source_error': return t('isync.ov_source_error', { name: a.name || '', reason: codeText(a.code) })
       case 'stale': return t('isync.ov_stale', { name: a.name || '', when: when(a.data_as_of) })
-      case 'rows_rejected': return t('isync.ov_rejected', { name: a.name || '', n: a.count ?? 0, codes: (a.codes || []).join(', ') })
+      case 'rows_rejected': return t('isync.ov_rejected', { name: a.name || '', n: a.count ?? 0, codes: Array.from(new Set((a.codes || []).map(c => codeOr(t, 'isync.reject.', c, 'errors.unknown_issue')))).join(', ') })
     }
   }
   const action = (a: SyncAttention) => {

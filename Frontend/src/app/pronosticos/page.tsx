@@ -19,6 +19,7 @@ import ReforecastAction from '@/components/forecast/ReforecastAction'
 import {
   EmptyState, InlineError, LoadingState, SkeletonTable,
 } from '@/components/ui/States'
+import { UserFacingError } from '@/lib/userFacingError'
 import Button from '@/components/ui/Button'
 import { usePlanning } from '@/contexts/PlanningContext'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -565,7 +566,7 @@ export default function SkusPage() {
       )}
       {loadError && (
         <div style={{ marginBottom: 12 }}>
-          <InlineError error={new Error(loadError)} onRetry={refresh} onDismiss={() => setLoadError(null)} />
+          <InlineError error={new UserFacingError(loadError)} onRetry={refresh} onDismiss={() => setLoadError(null)} />
         </div>
       )}
 

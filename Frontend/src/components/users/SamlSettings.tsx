@@ -30,6 +30,7 @@ import Card from '@/components/ui/Card'
 import Input, { Field, Select } from '@/components/ui/Input'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { roleLabel } from '@/lib/enumLabels'
+import { errorOr } from '@/lib/userFacingError'
 
 type Role = 'analyst' | 'viewer'
 type Mode = 'metadata' | 'manual'
@@ -100,7 +101,7 @@ export function SamlSettings() {
       setState(r)
       apply(r.config)
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setLoadError(errorOr(e, t('users.operation_failed')))
     }
   }, [apply, t])
 
@@ -137,7 +138,7 @@ export function SamlSettings() {
       apply(res.config)
       setSaved(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('users.operation_failed'))
+      setError(errorOr(err, t('users.operation_failed')))
     } finally { setSaving(false) }
   }
 
@@ -148,7 +149,7 @@ export function SamlSettings() {
       await deleteSamlConfig()
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('users.operation_failed'))
+      setError(errorOr(err, t('users.operation_failed')))
     } finally { setSaving(false) }
   }
 

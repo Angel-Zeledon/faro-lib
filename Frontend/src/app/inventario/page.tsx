@@ -75,6 +75,7 @@ import SupplyContractsPanel from '@/components/inventory/SupplyContractsPanel'
 import CustomerPortalPanel from '@/components/inventory/CustomerPortalPanel'
 import RecurringDeliveriesPanel from '@/components/inventory/RecurringDeliveriesPanel'
 import ForecastAdjustPanel, { ADJUSTMENT_RELOAD_EVENT, adjustmentLine } from '@/components/forecast/ForecastAdjustPanel'
+import { errorOr } from '@/lib/userFacingError'
 
 // Maps the active UI language to a concrete BCP-47 locale for date formatting,
 // so dates follow the language toggle instead of always rendering in Spanish.
@@ -825,14 +826,14 @@ function MultiplierExplainer({ result, eventId, onEdited }: {
    await setEventMultiplier(eventId, form.scope, form.value.trim(), parseFloat(form.mult) || 1)
    setForm(f => ({ ...f, value: '' }))
    load(); onEdited()
-  } catch (e) { setErr(e instanceof Error ? e.message : t('inventory.mult_err_save')) }
+  } catch (e) { setErr(errorOr(e, t('inventory.mult_err_save'))) }
   finally { setBusy(false) }
  }
 
  async function remove(id: string) {
   setBusy(true); setErr('')
   try { await deleteEventMultiplier(eventId, id); load(); onEdited() }
-  catch (e) { setErr(e instanceof Error ? e.message : t('inventory.mult_err_delete')) }
+  catch (e) { setErr(errorOr(e, t('inventory.mult_err_delete'))) }
   finally { setBusy(false) }
  }
 
@@ -986,7 +987,7 @@ function EventSimModal({ ev, sessionId, onClose, onReload }: {
  setError(null)
  simulateEvent({ session_id: sessionId, event_id: ev.id })
  .then(setResult)
- .catch(e => setError(e instanceof Error ? e.message : t('inventory.sim_err_failed')))
+ .catch(e => setError(errorOr(e, t('inventory.sim_err_failed'))))
  // `t` is stable per language and re-running the simulation on a language
  // switch would be a pointless request.
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1321,7 +1322,7 @@ function ShrinkageModal({ sessionId, warehouses, defaultWarehouse, onClose, onSa
    onSaved()
    onClose()
   } catch (e) {
-   setError(e instanceof Error ? e.message : String(e))
+   setError(errorOr(e, t('errors.generic.unknown')))
   } finally {
    setSaving(false)
   }
@@ -1501,7 +1502,7 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
  const load = useCallback(() => {
   getCalendarCatalog(country || undefined)
    .then(r => { setEntries(r.entries); setCountries(r.countries); setCountry(c => c || r.country) })
-   .catch(e => setErr(e instanceof Error ? e.message : String(e)))
+   .catch(e => setErr(errorOr(e, t('errors.generic.unknown'))))
  }, [country])
 
  useEffect(() => { load() }, [load])
@@ -1511,7 +1512,7 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
   try {
    await seedCalendarCatalog(country || undefined)
    load(); onSeeded()
-  } catch (e) { setErr(e instanceof Error ? e.message : t('inventory.calendar_err_seed')) }
+  } catch (e) { setErr(errorOr(e, t('inventory.calendar_err_seed'))) }
   finally { setBusy(null) }
  }
 
@@ -1525,7 +1526,7 @@ function CalendarCatalogPanel({ onSeeded }: { onSeeded: () => void }) {
    onSeeded()
   } catch (e) {
    setEntries(prev => prev?.map(x => x.key === entry.key ? { ...x, active: entry.active } : x) ?? null)
-   setErr(e instanceof Error ? e.message : t('inventory.calendar_err_toggle'))
+   setErr(errorOr(e, t('inventory.calendar_err_toggle')))
   } finally { setBusy(null) }
  }
 
@@ -2642,7 +2643,7 @@ export default function InventoryPage() {
  }
  await upsertInventoryStock(sku, { warehouse: rows?.length === 1 ? rows[0].warehouse : undefined, display_name: editState.display_name || undefined, current_stock: parseFloat(editState.current_stock) || 0, lead_time_days: leadChanged ? leadTimeOrUnset(editState.lead_time_days) : undefined, unit_cost: editState.unit_cost ? parseFloat(editState.unit_cost) : undefined, moq: moqChanged ? (parseFloat(editState.moq) || DEFAULT_MOQ) : undefined, supplier: editState.supplier || undefined, service_level: (!before || editState.service_level !== before.service_level) ? (parseFloat(editState.service_level) || DEFAULT_SERVICE_LEVEL) : undefined, sale_price: editState.sale_price ? parseFloat(editState.sale_price) : undefined, category: editState.category || undefined, family: editState.family || undefined, brand: editState.brand || undefined, unit_of_measure: editState.unit_of_measure || undefined, barcode: editState.barcode || undefined, case_pack: sizeIfChanged(editState.case_pack, before?.case_pack), unit_volume_m3: sizeIfChanged(editState.unit_volume_m3, before?.unit_volume_m3), unit_weight_kg: sizeIfChanged(editState.unit_weight_kg, before?.unit_weight_kg) })
  cancelEdit(); await load(sessionId)
- } catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_saving')) }
+ } catch (e: unknown) { setError(errorOr(e, t('inventory.err_saving'))) }
  finally { savingRef.current = false; setSaving(false) }
  }
 
@@ -2653,24 +2654,24 @@ export default function InventoryPage() {
  const sku = deleteTarget
  setDeleteTarget(null)
  try { await deleteInventoryStock(sku); await load(sessionId) }
- catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_deleting')) }
+ catch (e: unknown) { setError(errorOr(e, t('inventory.err_deleting'))) }
  }
 
  async function handlePDF() {
  if (!sessionId) return; setPdfLoading(true)
  try { await downloadInventoryPDF(sessionId) }
- catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_generating_pdf')) }
+ catch (e: unknown) { setError(errorOr(e, t('inventory.err_generating_pdf'))) }
  finally { setPdfLoading(false) }
  }
 
  async function handleAddEvent(ev: Omit<InventoryEvent, 'id' | 'tenant_id' | 'created_at'>) {
  try { const created = await createInventoryEvent(ev); setEvents(prev => [...prev, created]) }
- catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_saving_event')) }
+ catch (e: unknown) { setError(errorOr(e, t('inventory.err_saving_event'))) }
  }
 
  async function handleDeleteEvent(id: string) {
  try { await deleteInventoryEvent(id); setEvents(prev => prev.filter(e => e.id !== id)) }
- catch (e: unknown) { setError(e instanceof Error ? e.message : t('inventory.err_deleting_event')) }
+ catch (e: unknown) { setError(errorOr(e, t('inventory.err_deleting_event'))) }
  }
 
  // The three everyday ways to look at stock, and the five analyses that live
@@ -2743,7 +2744,7 @@ export default function InventoryPage() {
    label={t('inventory.menu_download')}
    icon={<Download size={12} />}
    items={[
-    { label: t('inventory.btn_template'),      icon: <Download size={12} />,  onSelect: () => downloadInventoryTemplate().catch(err => setError(err instanceof Error ? err.message : String(err))) },
+    { label: t('inventory.btn_template'),      icon: <Download size={12} />,  onSelect: () => downloadInventoryTemplate().catch(err => setError(errorOr(err, t('errors.generic.unknown')))) },
     { label: t('inventory.menu_pdf'),          icon: <FileText size={12} />,  onSelect: handlePDF,      disabled: pdfLoading || !sessionId },
     // The purchase order is made in one place: the Panel de compras cart
     // (duplicate-order guard, cost center, budget, destination warehouse,

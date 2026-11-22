@@ -38,6 +38,7 @@ import ConnectionTestResult from '@/components/datasources/ConnectionTestResult'
 import SchemaBrowser from '@/components/datasources/SchemaBrowser'
 import SalesAssistant from '@/components/datasources/SalesAssistant'
 import SalesSyncCard from '@/components/datasources/SalesSyncCard'
+import { errorOr, friendlyError } from '@/lib/userFacingError'
 
 /** Phone: rows of a result set as cards, `PAGE` at a time. A spreadsheet of
  *  arbitrary width cannot be read at 360px; one record per card can. */
@@ -1185,7 +1186,7 @@ function AnalysisTab({ source, columns, activeSheet }: {
  date_from: dateFrom || undefined, date_to: dateTo || undefined,
  })
  setResult(r)
- } catch (e: any) { setErr(e.message) }
+ } catch (e: any) { setErr(friendlyError(e)) }
  finally { setLoading(false) }
  }
 
@@ -1198,7 +1199,7 @@ function AnalysisTab({ source, columns, activeSheet }: {
  date_from: dateFrom || undefined, date_to: dateTo || undefined,
  })
  setSkuDetail(r)
- } catch (e: any) { setErr(e.message); setSelSku(null) }
+ } catch (e: any) { setErr(friendlyError(e)); setSelSku(null) }
  finally { setSkuLoading(false) }
  }
 
@@ -1369,7 +1370,7 @@ function DatasetEditorPanel({ source, onCreated }: {
   setLoading(true); setLoadErr(null)
   getEditableTable(source.id)
    .then((tbl: EditableTable) => { if (alive) { setColumns(tbl.columns); setRows(tbl.rows) } })
-   .catch((e: any) => { if (alive) setLoadErr(e.message || t('data.editor_too_large')) })
+   .catch((e: any) => { if (alive) setLoadErr(errorOr(e, t('data.editor_too_large'))) })
    .finally(() => { if (alive) setLoading(false) })
   return () => { alive = false }
  }, [source.id]) // eslint-disable-line
@@ -1404,7 +1405,7 @@ function DatasetEditorPanel({ source, onCreated }: {
    addToast(t('data.editor_saved'), created.name, 'success')
    onCreated(created)
   } catch (e: any) {
-   addToast(t('data.editor_save_failed'), e.message, 'error')
+   addToast(t('data.editor_save_failed'), friendlyError(e), 'error')
   } finally { setSaving(false) }
  }
 
@@ -1613,7 +1614,7 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  setPreview(p)
  if (p.active_sheet) setActiveSheet(p.active_sheet)
  return true
- } catch (e: any) { setPreviewErr(e.message); return false }
+ } catch (e: any) { setPreviewErr(friendlyError(e)); return false }
  finally { setLoadingPreview(false) }
  }, [source.id])
 
@@ -1658,7 +1659,7 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  }))) return
  setDeletingId(true); setDeleteErr(null)
  try { await deleteDataSource(source.id); onDeleted() }
- catch (e) { setDeleteErr(e instanceof Error ? e.message : t('data.delete_failed')) }
+ catch (e) { setDeleteErr(errorOr(e, t('data.delete_failed'))) }
  finally { setDeletingId(false) }
  }
 
@@ -1682,7 +1683,7 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  onUpdated(await getDataSource(source.id))
  setPreview(null)
  loadPreview()
- } catch (e: any) { setReplaceErr(e.message) }
+ } catch (e: any) { setReplaceErr(friendlyError(e)) }
  finally { setReplacing(false) }
  }
 
@@ -2085,7 +2086,7 @@ function NewSourcePanel({ onCreated, onCancel }:
  if (name.trim()) fd.append('name', name.trim())
  if (desc.trim()) fd.append('description', desc.trim())
  onCreated(await createFileSource(fd))
- } catch (e: any) { setErr(e.message) }
+ } catch (e: any) { setErr(friendlyError(e)) }
  finally { setBusy(false) }
  }
 
@@ -2260,7 +2261,7 @@ export default function DataPage() {
  try {
  const res = await listDataSources(0, 200)
  setSources(res.items)
- } catch (e: any) { setLoadErr(e.message) }
+ } catch (e: any) { setLoadErr(friendlyError(e)) }
  finally { setLoading(false) }
  }, [])
 

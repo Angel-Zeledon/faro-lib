@@ -21,6 +21,7 @@ import {
 import Card from '@/components/ui/Card'
 import Input, { Field, Select, Textarea } from '@/components/ui/Input'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { errorText } from '@/lib/userFacingError'
 
 const C = { border: 'var(--border)', muted: 'var(--muted)', dim: 'var(--dim)', red: '#C0504D', amber: '#B7791F', green: '#2F855A' }
 const btn: React.CSSProperties = {
@@ -44,7 +45,8 @@ export function useCodeText() {
       const v = t(key, p)
       if (v !== key) return v
     }
-    return code
+    // An unknown code is never printed: the generic sentence stands in.
+    return t('errors.unknown_issue')
   }, [t])
   const remedy = useCallback((code?: string | null, category?: string | null) => {
     if (!code) return ''
@@ -126,7 +128,7 @@ export function DoctorPanel({ profileId, onClose }: { profileId: string; onClose
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
-    runSyncDoctor(profileId).then(r => { if (alive) setRes(r) }).catch(e => { if (alive) setErr(e instanceof Error ? e.message : String(e)) })
+    runSyncDoctor(profileId).then(r => { if (alive) setRes(r) }).catch(e => { if (alive) setErr(errorText(e, t)) })
     return () => { alive = false }
   }, [profileId])
   const icon = (s: string) => s === 'ok' ? '✓' : s === 'warning' ? '!' : s === 'failed' ? '✗' : '–'
@@ -347,7 +349,7 @@ function Tester() {
         decimal, case: caseOpt, multiplier: multiplier ? Number(multiplier) : null,
         value_map: Object.keys(vm).length ? vm : null } })
       setOut(r.ok ? t('isync.tester_ok', { value: String(r.output) }) : t('isync.tester_rejected', { reason: text(r.code, r.params) || t(`isync.reject.${r.code}`) }))
-    } catch (e) { setOut(e instanceof Error ? e.message : String(e)) }
+    } catch (e) { setOut(errorText(e, t)) }
   }
   const fields = ['sku', 'warehouse', 'current_stock', 'min_stock', 'unit_cost', 'lead_time_days', 'supplier', 'category', 'sale_price']
   return (
@@ -383,7 +385,15 @@ function AsCode({ profile }: { profile: SyncProfile | null }) {
   const { t } = useLanguage()
   const [doc, setDoc] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
-  const [errors, setErrors] = useState<{ path: string; message: string }[]>([])
+  const [errors, setErrors] = useState<{ path: string; message: string; code?: string; params?: Record<string, unknown> }[]>([])
+  const { text } = useCodeText()
+  // A validation error is shown by its code, in the user's language; the
+  // backend's English `message` is never printed.
+  const errorLine = (e: { code?: string; params?: Record<string, unknown> }) => {
+    if (!e.code) return t('isync.code_err.generic')
+    const own = t(`isync.code_err.${e.code}`)
+    return own !== `isync.code_err.${e.code}` ? own : text(e.code, e.params)
+  }
   useEffect(() => {
     if (profile) exportSyncProfile(profile.id).then(d => setDoc(JSON.stringify(d, null, 2))).catch(() => {})
   }, [profile])
@@ -403,7 +413,7 @@ function AsCode({ profile }: { profile: SyncProfile | null }) {
     } catch (e: unknown) {
       const params = (e as { params?: { errors?: { path: string; message: string }[] } })?.params
       if (params?.errors?.length) setErrors(params.errors)
-      else setMsg(e instanceof Error ? e.message : String(e))
+      else setMsg(errorText(e, t))
     }
   }
   return (
@@ -423,7 +433,7 @@ function AsCode({ profile }: { profile: SyncProfile | null }) {
       {msg && <p role="status" style={{ margin: '8px 0 0', fontSize: 12.5 }}>{msg}</p>}
       {errors.length > 0 && (
         <ul role="alert" style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12, color: C.red }}>
-          {errors.map((e, i) => <li key={i}><code>{e.path}</code>: {e.message.replace(`${e.path}: `, '')}</li>)}
+          {errors.map((e, i) => <li key={i}><code>{e.path}</code>: {errorLine(e)}</li>)}
         </ul>
       )}
     </div>
@@ -479,7 +489,7 @@ export function PresetPicker({ engine, onApply }: {
       onApply(r.profile)
     } catch (e: unknown) {
       const ae = e as { code?: string; params?: Record<string, unknown> }
-      setErr(ae?.code ? text(ae.code, ae.params) : (e instanceof Error ? e.message : String(e)))
+      setErr(ae?.code ? text(ae.code, ae.params) : errorText(e, t))
     }
   }
   if (list === null) return null

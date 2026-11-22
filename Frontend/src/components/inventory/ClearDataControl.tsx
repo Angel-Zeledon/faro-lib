@@ -15,6 +15,7 @@ import { getUser } from '@/lib/auth'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useToast } from '@/contexts/ToastContext'
 import { localeFor } from '@/lib/numberLocale'
+import { errorOr } from '@/lib/userFacingError'
 
 export default function ClearDataControl({ kind, onChanged, undoOnly = false, onPendingChange }: {
   kind: CleanupKind
@@ -66,7 +67,7 @@ export default function ClearDataControl({ kind, onChanged, undoOnly = false, on
       addToast(t(`cleanup.${kind}.done_title`), t(`cleanup.${kind}.done_body`, { n: done.row_count }), 'success')
       onChanged()
     } catch (e: any) {
-      setError(e?.message || t('common.error'))
+      setError(errorOr(e, t('common.error')))
     } finally { setBusy(false) }
   }
 
@@ -84,7 +85,7 @@ export default function ClearDataControl({ kind, onChanged, undoOnly = false, on
       )
       onChanged()
     } catch (e: any) {
-      setError(e?.message || t('common.error'))
+      setError(errorOr(e, t('common.error')))
     } finally { setBusy(false) }
   }
 

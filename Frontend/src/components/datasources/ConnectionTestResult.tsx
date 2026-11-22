@@ -108,7 +108,10 @@ export default function ConnectionTestResult({ probe, running }: {
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         {stages.map(s => {
           const text = sentence(s)
-          const reason = driverReason(s)
+          // The detail appears once: a sentence that already carries it (the SQL
+          // errors) is not followed by a second copy in the technical block.
+          const found = driverReason(s)
+          const reason = found && !text.includes(found) ? found : null
           return (
             <li key={s.stage} style={{ display: 'grid', gridTemplateColumns: '18px minmax(0, 1fr) auto',
               columnGap: 8, alignItems: 'start', padding: '5px 0', borderTop: `1px solid ${C.border}` }}>

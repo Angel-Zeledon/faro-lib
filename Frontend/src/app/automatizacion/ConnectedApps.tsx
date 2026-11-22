@@ -15,6 +15,7 @@ import Spinner from '@/components/ui/Spinner'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { listOAuthGrants, revokeOAuthGrant, type OAuthGrant } from '@/lib/api'
+import { errorOr, friendlyError } from '@/lib/userFacingError'
 
 export default function ConnectedApps() {
   const { t } = useLanguage()
@@ -27,7 +28,7 @@ export default function ConnectedApps() {
   const load = useCallback(() => {
     listOAuthGrants()
       .then(rows => { setGrants(rows); setError(null) })
-      .catch((e: Error) => setError(e.message))
+      .catch((e: Error) => setError(friendlyError(e)))
       .finally(() => setLoading(false))
   }, [])
 
@@ -45,7 +46,7 @@ export default function ConnectedApps() {
       await revokeOAuthGrant(g.id)
       load()
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorOr(e, t('errors.generic.unknown')))
     } finally {
       setRevoking(null)
     }

@@ -22,6 +22,7 @@ import Card from '@/components/ui/Card'
 import Input, { Field } from '@/components/ui/Input'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { localeFor } from '@/lib/numberLocale'
+import { errorOr } from '@/lib/userFacingError'
 
 type IntField =
   | 'max_session_hours' | 'idle_timeout_minutes' | 'min_password_length'
@@ -91,7 +92,7 @@ export function SessionPolicyCard() {
     try {
       apply(await getSessionPolicy())
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setLoadError(errorOr(e, t('users.operation_failed')))
     }
   }, [apply, t])
 
@@ -131,7 +132,7 @@ export function SessionPolicyCard() {
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(null); setNote(null)
     try { await fn() } catch (e) {
-      setError(e instanceof Error ? e.message : t('users.operation_failed'))
+      setError(errorOr(e, t('users.operation_failed')))
     } finally { setBusy(false) }
   }
 

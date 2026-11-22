@@ -98,7 +98,7 @@ export default function FreshnessChip({ canRefresh, visibleSkus, onRefreshed }: 
     const own = t(`isync.code.${code}`)
     if (own !== `isync.code.${code}`) return own
     const err = t(`errors.${code}`)
-    return err !== `errors.${code}` ? err : code
+    return err !== `errors.${code}` ? err : t('errors.unknown_issue')
   }
 
   if (!fresh || fresh.state === 'none') return null

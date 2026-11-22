@@ -21,6 +21,8 @@ import { Key, Webhook as WebhookIcon, Clock, Copy, Check, X, Plus, Trash2, Alert
 import { useLanguage } from '@/contexts/LanguageContext'
 import { webhookEventLabel, timezoneLabel } from '@/lib/enumLabels'
 import { planningSessions } from '@/lib/planningSessions'
+import { trainingFailureText } from '@/lib/trainingFailure'
+import { failureTokenText } from '@/lib/errorMessage'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/contexts/ToastContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
@@ -35,6 +37,7 @@ import SandboxCard from '@/components/apidocs/SandboxCard'
 import RunDurationsPanel from './RunDurationsPanel'
 import CronPicker, { describeCron } from '@/components/schedule/CronPicker'
 import Link from 'next/link'
+import { errorOr, friendlyError } from '@/lib/userFacingError'
 
 type Tab = 'api-keys' | 'webhooks' | 'schedules'
 
@@ -88,7 +91,7 @@ function ApiKeysTab() {
   const load = useCallback(() => {
     listApiKeys()
       .then(setKeys)
-      .catch(e => setError(e.message))
+      .catch(e => setError(friendlyError(e)))
       .finally(() => setLoading(false))
   }, [])
 
@@ -103,7 +106,7 @@ function ApiKeysTab() {
       setNewName('')
       setNewScope('read')
       load()
-    } catch (e: any) { setError(e.message) }
+    } catch (e: any) { setError(friendlyError(e)) }
     finally { setCreating(false) }
   }
 
@@ -129,7 +132,7 @@ function ApiKeysTab() {
       load()
       return true
     }
-    catch (e: any) { setError(e.message); return false }
+    catch (e: any) { setError(friendlyError(e)); return false }
     finally { setRevoking(null) }
   }
 
@@ -325,7 +328,7 @@ function WebhooksTab() {
   const load = useCallback(() => {
     listWebhooks()
       .then(setHooks)
-      .catch(e => setError(e.message))
+      .catch(e => setError(friendlyError(e)))
       .finally(() => setLoading(false))
   }, [])
 
@@ -340,7 +343,7 @@ function WebhooksTab() {
     setLogLoading(true)
     listWebhookDeliveries(id)
       .then(setLog)
-      .catch(e => setError(e.message))
+      .catch(e => setError(friendlyError(e)))
       .finally(() => setLogLoading(false))
   }, [])
 
@@ -357,7 +360,7 @@ function WebhooksTab() {
       setSecret({ id: made.id, value: made.secret }); setCopied(false)
       setUrl(''); setEvents([]); setShowForm(false); load()
     }
-    catch (e: any) { setError(e.message) }
+    catch (e: any) { setError(friendlyError(e)) }
     finally { setSaving(false) }
   }
 
@@ -375,7 +378,7 @@ function WebhooksTab() {
     try {
       const r = await rotateWebhookSecret(id)
       setSecret({ id, value: r.secret }); setCopied(false); load()
-    } catch (e: any) { setError(e.message) }
+    } catch (e: any) { setError(friendlyError(e)) }
     finally { setBusy(null) }
   }
 
@@ -386,14 +389,14 @@ function WebhooksTab() {
       setLogOf(id); setLog([]); loadLog(id)
       // The worker picks it up within seconds: look again shortly after.
       setTimeout(() => loadLog(id), 4000)
-    } catch (e: any) { setError(e.message) }
+    } catch (e: any) { setError(friendlyError(e)) }
     finally { setBusy(null) }
   }
 
   const handleEnable = async (id: string) => {
     setBusy(id); setError(null)
     try { await enableWebhook(id); load() }
-    catch (e: any) { setError(e.message) }
+    catch (e: any) { setError(friendlyError(e)) }
     finally { setBusy(null) }
   }
 
@@ -416,7 +419,7 @@ function WebhooksTab() {
         return next
       }),
       commit: () => deleteWebhook(id),
-      onCommitError: (e: unknown) => { setError(e instanceof Error ? e.message : t('common.error')); load() },
+      onCommitError: (e: unknown) => { setError(errorOr(e, t('common.error'))); load() },
     })
   }
 
@@ -595,7 +598,7 @@ function WebhooksTab() {
                         {t(`settings.webhook_status_${d.status}`)}
                       </Badge>
                       {d.last_error && (
-                        <div style={{ fontSize: 10.5, color: 'var(--dim)', fontFamily: 'monospace' }}>{d.last_error}</div>
+                        <div style={{ fontSize: 10.5, color: 'var(--dim)' }}>{failureTokenText(t, d.last_error)}</div>
                       )}
                     </td>
                     <td style={{ fontSize: 11 }}>{d.attempts}</td>
@@ -653,9 +656,9 @@ function SchedulesTab() {
     if (run.reason) {
       const key = `schedule.run_reason.${run.reason}`
       const text = t(key, run.reason_params ?? {})
-      return text === key ? run.reason : text
+      return text === key ? t('errors.training.unexpected') : text
     }
-    return run.error ? run.error.slice(0, 120) : ''
+    return run.error ? trainingFailureText(run.error, t) : ''
   }
 
   const reloadAll = useCallback(() => {
@@ -674,7 +677,7 @@ function SchedulesTab() {
         if (completed.length) setSessionId(completed[0].session_id)
         setSessionsLoaded(true)
       })
-      .catch(e => setError(e.message))
+      .catch(e => setError(friendlyError(e)))
     reloadAll()
   }, [reloadAll])
 
@@ -686,7 +689,7 @@ function SchedulesTab() {
         if (s) { setSchedule(s); setCron(s.cron_expr); setEnabled(s.enabled); setFast(s.retrain_mode === 'reforecast') }
         else { setSchedule(null); setCron(DEFAULT_CRON); setEnabled(true); setFast(false) }
       })
-      .catch(e => setError(e.message))
+      .catch(e => setError(friendlyError(e)))
       .finally(() => setLoading(false))
   }, [sessionId])
 
@@ -700,7 +703,7 @@ function SchedulesTab() {
       // Measured: saved a schedule, /schedules returned it, the list stayed
       // empty until a full page reload.
       reloadAll()
-    } catch (e: any) { setError(e.message) }
+    } catch (e: any) { setError(friendlyError(e)) }
     finally { setSaving(false) }
   }
 
@@ -708,7 +711,7 @@ function SchedulesTab() {
     if (!(await confirm({ title: t('settings.remove_schedule_confirm'), danger: true }))) return
     setDeleting(true)
     try { await deleteSchedule(sessionId); setSchedule(null); reloadAll() }
-    catch (e: any) { setError(e.message) }
+    catch (e: any) { setError(friendlyError(e)) }
     finally { setDeleting(false) }
   }
 
@@ -743,7 +746,7 @@ function SchedulesTab() {
                   key={sc.id}
                   title={sc.session_name}
                   subtitle={sc.last_error
-                    ? `${t('settings.schedule_last_error')} ${sc.last_error.slice(0, 90)}`
+                    ? `${t('settings.schedule_last_error')} ${trainingFailureText(sc.last_error, t)}`
                     : sc.next_run && sc.enabled
                       ? `${cronLabel(sc.cron_expr)} · ${t('settings.next_run')} ${inTenantZone(sc.next_run)}`
                       : cronLabel(sc.cron_expr)}
@@ -890,7 +893,7 @@ function SchedulesTab() {
                   like a healthy one. */}
               {sc.last_error && (
                 <span style={{ color: 'var(--signal-order-now-fg)' }}>
-                  · {t('settings.schedule_last_error')} {sc.last_error.slice(0, 90)}
+                  · {t('settings.schedule_last_error')} {trainingFailureText(sc.last_error, t)}
                 </span>
               )}
             </button>

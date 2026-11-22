@@ -26,6 +26,7 @@ import type {
 import Spinner from '@/components/ui/Spinner'
 import RunWarningsPanel from '@/components/ui/RunWarningsPanel'
 import { EmptyState, InlineError, LoadingState } from '@/components/ui/States'
+import { UserFacingError } from '@/lib/userFacingError'
 import { SIGNAL_STYLES } from '@/components/ui/SignalBadge'
 import {
   BottomSheet, MobileTabs, StatusBadge, signalTone,
@@ -180,7 +181,7 @@ export default function PronosticosMobile(p: PronosticosMobileProps) {
         <InlineError error={p.sessError} onRetry={p.onRetrySessions} onDismiss={p.onDismissSessError} />
       )}
       {p.loadError && (
-        <InlineError error={new Error(p.loadError)} onRetry={p.onRefresh} onDismiss={p.onDismissLoadError} />
+        <InlineError error={new UserFacingError(p.loadError)} onRetry={p.onRefresh} onDismiss={p.onDismissLoadError} />
       )}
     </>
   )
