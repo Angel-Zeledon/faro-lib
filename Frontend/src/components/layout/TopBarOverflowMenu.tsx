@@ -1,8 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { MoreHorizontal, MessageSquare, MessageSquareText, HelpCircle, LifeBuoy } from 'lucide-react'
+import { MoreHorizontal, MessageSquare, MessageSquareText, HelpCircle, LifeBuoy, GraduationCap } from 'lucide-react'
 import { siteHref } from '@/lib/siteUrls'
+import { learningHref } from '@/lib/learning'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTour } from '@/contexts/TourContext'
 import { useDmUnread } from '@/lib/dmUnread'
@@ -132,6 +133,10 @@ export default function TopBarOverflowMenu() {
             <a href={siteHref('/docs')} target="_blank" rel="noopener" role="menuitem" onClick={() => setOpen(false)} style={itemStyle}>
               <LifeBuoy size={18} color="var(--muted)" aria-hidden="true" />
               <span style={{ flex: 1 }}>{t('help.center')}</span>
+            </a>
+            <a href={learningHref()} target="_blank" rel="noopener" role="menuitem" onClick={() => setOpen(false)} style={itemStyle}>
+              <GraduationCap size={18} color="var(--muted)" aria-hidden="true" />
+              <span style={{ flex: 1 }}>{t('help.training')}</span>
             </a>
             <button role="menuitem" onClick={() => { setOpen(false); sendFeedback() }} style={itemStyle}>
               <MessageSquareText size={18} color="var(--muted)" aria-hidden="true" />

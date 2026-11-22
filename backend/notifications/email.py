@@ -1333,3 +1333,35 @@ def send_feedback_email(
     except Exception as exc:
         log.error("Failed to send feedback email for report %s: %s", report.get("id"), exc)
         return False
+
+
+def send_learning_code(to: str, code: str, lang: str = "es") -> bool:
+    """The 6-digit code that opens the public certification exam. True if sent."""
+    from backend.config import OTP_EXPIRE_MINUTES
+    from backend.notifications.locale import render
+    html = _base_html(
+        render(lang, "learning_code_email_title"),
+        f"""
+        <p style="font-size:20px;font-weight:700;margin:0 0 8px;">
+          {render(lang, "learning_code_email_heading")}
+        </p>
+        <p style="color:{_DIM};margin:0 0 24px;">
+          {render(lang, "learning_code_email_intro")}
+        </p>
+        <div style="text-align:center;margin:24px 0;">
+          <span style="display:inline-block;letter-spacing:10px;font-size:36px;
+                       font-weight:800;color:{_PRIMARY};background:#13141e;
+                       border:1px solid #1e2030;border-radius:10px;
+                       padding:14px 24px;font-family:monospace;">{code}</span>
+        </div>
+        <p style="color:{_DIM};font-size:12px;margin:0;">
+          {render(lang, "learning_code_email_expiry", minutes=OTP_EXPIRE_MINUTES)}
+        </p>
+        """,
+    )
+    try:
+        _send(to, render(lang, "learning_code_email_subject"), html)
+        return True
+    except Exception as exc:
+        log.error("Failed to send the certification code to %s: %s", to, exc)
+        return False

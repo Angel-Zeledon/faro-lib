@@ -27,6 +27,8 @@ services:
       DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
       # Only read by Caddyfile.split (landing on its own domain).
       LANDING_DOMAIN: ${LANDING_DOMAIN:-}
+      # Only read by Caddyfile.split: the training site (learning.stockai.es).
+      LEARNING_DOMAIN: ${LEARNING_DOMAIN:-learning.localhost}
     volumes:
       # CADDYFILE=Caddyfile.split serves the landing on LANDING_DOMAIN and the
       # app on DOMAIN; the default serves everything on DOMAIN.
@@ -49,6 +51,9 @@ services:
         # The landing's public origin (https://stockai.es, or https://DOMAIN
         # when landing and app share one): canonical URL, sitemap, preview image.
         NEXT_PUBLIC_SITE_URL: ${SITE_URL:-}
+        # The training site's origin (https://learning.stockai.es), for the
+        # app's "Capacitación" link. Empty = the same origin, /capacitacion.
+        NEXT_PUBLIC_LEARNING_URL: ${LEARNING_URL:-}
         # Search Console HTML-tag token; empty renders no tag.
         NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
     restart: unless-stopped

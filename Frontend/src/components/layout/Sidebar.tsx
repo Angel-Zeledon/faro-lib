@@ -3,7 +3,7 @@ import { InstallAppButton } from './InstallAppButton'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { LogOut, User, ChevronLeft, ChevronRight, X, LifeBuoy, MessageSquareText } from 'lucide-react'
+import { LogOut, User, ChevronLeft, ChevronRight, X, LifeBuoy, MessageSquareText, GraduationCap } from 'lucide-react'
 import clsx from 'clsx'
 import { getUser, clearAuth } from '@/lib/auth'
 import { authLogout } from '@/lib/api'
@@ -15,6 +15,7 @@ import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { NAV, TOOLS_NAV, SETTINGS_ITEM, drawn, activePrimary, rememberOrigin, type Screen } from './navItems'
 import { siteHref } from '@/lib/siteUrls'
+import { learningHref } from '@/lib/learning'
 import { useTenantFacts } from '@/hooks/useTenantFacts'
 import { useAttentionCounts } from '@/hooks/useAttention'
 import AttentionDot from './AttentionDot'
@@ -246,6 +247,22 @@ export default function Sidebar() {
         >
           <LifeBuoy size={14} aria-hidden="true" />
           {!collapsedNow && <span>{t('help.center')}</span>}
+        </a>
+        <a
+          href={learningHref()}
+          target="_blank"
+          rel="noopener"
+          title={collapsedNow ? t('help.training') : t('help.training_hint')}
+          style={{
+            all: 'unset', cursor: 'pointer', boxSizing: 'border-box',
+            display: 'flex', alignItems: 'center', justifyContent: collapsedNow ? 'center' : 'flex-start',
+            gap: collapsedNow ? 0 : 8, width: '100%',
+            padding: collapsedNow ? '8px 0' : '8px 10px', borderRadius: 7,
+            color: 'var(--sidebar-text)', fontSize: 12.5,
+          }}
+        >
+          <GraduationCap size={14} aria-hidden="true" />
+          {!collapsedNow && <span>{t('help.training')}</span>}
         </a>
 
         <button

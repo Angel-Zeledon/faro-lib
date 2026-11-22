@@ -3,7 +3,7 @@
  * that needs a session — today only the OAuth consent page, /autorizar, which
  * an AI app (claude.ai, ChatGPT) opens in a browser that may be signed out.
  *
- * Deliberately narrow: only /autorizar is honoured. A general `?next=` would be
+ * Deliberately narrow: only /autorizar and the training site are honoured. A general `?next=` would be
  * an open redirect the day somebody loosens the check, and nothing else needs
  * it yet. The path is also kept in sessionStorage so the social and company
  * sign-ins, which leave the site and come back to /auth/callback, return there
@@ -11,7 +11,9 @@
  */
 const NEXT_KEY = 'stockai_post_login_next'
 
-const ALLOWED = /^\/autorizar(\?[^#\s]*)?$/
+// The training site's two pages that care who you are (2026-11-22): signing
+// in from learning.stockai.es must land back there, not on the app's panel.
+const ALLOWED = /^(\/autorizar(\?[^#\s]*)?|\/capacitacion|\/capacitacion\/equipo)$/
 
 export function safeNextPath(raw: string | null | undefined): string | null {
   if (!raw) return null

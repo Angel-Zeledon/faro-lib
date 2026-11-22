@@ -518,6 +518,12 @@ _ES: dict[str, str] = {
     "digest_advice_rules_note":         "Basados en reglas sobre tus datos: el asistente de IA no está disponible en este momento.",
     "digest_advice_link":               "Abrir",
     "digest_advice_whatsapp_title":     "💡 *Consejos para hoy*",
+    # Public certification exam code (learning.stockai.es).
+    "learning_code_email_title": "Certificación StockAI",
+    "learning_code_email_subject": "Tu código para el examen de certificación de StockAI",
+    "learning_code_email_heading": "Tu código para empezar",
+    "learning_code_email_intro": "Escribe este código en learning.stockai.es para rendir el examen de certificación de usuario de StockAI:",
+    "learning_code_email_expiry": "El código vence en {minutes} minutos. Si no lo pediste, ignora este correo.",
 }
 
 # English values for the few keys a channel can read in English. Only the
@@ -611,6 +617,12 @@ _EN: dict[str, str] = {
     "digest_advice_rules_note":         "Rule-based, from your data: the AI assistant is not available right now.",
     "digest_advice_link":               "Open",
     "digest_advice_whatsapp_title":     "💡 *Advice for today*",
+    # Public certification exam code (learning.stockai.es).
+    "learning_code_email_title": "StockAI certification",
+    "learning_code_email_subject": "Your code for the StockAI certification exam",
+    "learning_code_email_heading": "Your code to begin",
+    "learning_code_email_intro": "Type this code at learning.stockai.es to take the StockAI user certification exam:",
+    "learning_code_email_expiry": "The code expires in {minutes} minutes. If you did not ask for it, ignore this email.",
 }
 
 
@@ -668,6 +680,12 @@ _PT: dict[str, str] = {
     "assistant_unit_day":             "dias",
     "assistant_unit_week":            "semanas",
     "assistant_unit_month":           "meses",
+    # Public certification exam code (learning.stockai.es).
+    "learning_code_email_title": "Certificação StockAI",
+    "learning_code_email_subject": "Seu código para o exame de certificação da StockAI",
+    "learning_code_email_heading": "Seu código para começar",
+    "learning_code_email_intro": "Digite este código em learning.stockai.es para fazer o exame de certificação de usuário da StockAI:",
+    "learning_code_email_expiry": "O código expira em {minutes} minutos. Se você não o pediu, ignore este e-mail.",
 }
 
 

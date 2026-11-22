@@ -94,6 +94,8 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     # What the person typed on the feedback dialog. The screenshot FILES travel
     # in the zip too (feedback_screenshots/), see build_export_zip.
     ("feedback_reports", "feedback_reports", "*"),
+    # Who took which training test, when, and the score.
+    ("learning_attempts", "learning_attempts", "*"),
     ("chats", "chats", "*"),
     ("chat_messages", "chat_messages", "*"),
     ("accuracy_snapshots", "accuracy_snapshots", "*"),
@@ -475,6 +477,7 @@ _DELETE_ORDER: list[str] = [
     "oauth_grants",
     "documents",
     "feedback_reports",
+    "learning_attempts",
     "user_permissions",
     "custom_roles",
     "user_identities",

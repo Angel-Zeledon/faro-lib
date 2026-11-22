@@ -21,7 +21,10 @@ const PUBLIC_PATHS = ['/login', '/signup', '/verify-email', '/forgot-password', 
   // possibly to an address with no account.
   '/reportes-programados/baja',
   // The approval decision page: a link in a message, no sign-in (the link is the credential).
-  '/aprobar/']
+  '/aprobar/',
+  // The training site: lessons and the certification exam are public; the
+  // team view checks the session itself and offers the sign-in.
+  '/capacitacion']
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const router   = useRouter()

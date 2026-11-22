@@ -2409,6 +2409,98 @@ _FEEDBACK = [
      "ON feedback_reports (user_id, created_at DESC)"),
 ]
 _MIGRATIONS += _FEEDBACK
+
+# ── Employee training, "Capacitación" (2026-11-22) ───────────────────────────
+# One row per finished test: who, which module, the answers they picked and the
+# score the server computed from them. `picks` holds the index of the option
+# chosen for each question in the copy's own order (0 = the right answer, see
+# Frontend/src/i18n/landingQuiz.ts). Rows go with the person (FK cascade) and
+# with the tenant (explicit list in tenants/data_export.py).
+_LEARNING = [
+    ("create_learning_attempts",
+     """CREATE TABLE IF NOT EXISTS learning_attempts (
+         id           TEXT PRIMARY KEY,
+         tenant_id    TEXT NOT NULL,
+         user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         module       TEXT NOT NULL,
+         picks        JSONB NOT NULL,
+         score        INTEGER NOT NULL,
+         total        INTEGER NOT NULL,
+         passed       BOOLEAN NOT NULL,
+         lang         TEXT,
+         created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+     )"""),
+    ("idx_learning_attempts_user",
+     "CREATE INDEX IF NOT EXISTS idx_learning_attempts_user "
+     "ON learning_attempts (tenant_id, user_id, module, created_at)"),
+]
+_MIGRATIONS += _LEARNING
+
+# ── Public certification (learning.stockai.es, 2026-11-22) ───────────────────
+# Anyone may take the certification exam: a candidate is a name and an email
+# proven by a 6-digit code, NOT a tenant user (no tenant_id on purpose — these
+# people may never have a StockAI account). A company sees its employees'
+# certificates by matching the candidate's email to its users' emails.
+# Codes and session tokens are stored hashed. The exam's questions and their
+# shuffled option order live in the row, never in the browser's answer key.
+_CERTIFICATION = [
+    ("create_learning_candidates",
+     """CREATE TABLE IF NOT EXISTS learning_candidates (
+         id           TEXT PRIMARY KEY,
+         email        TEXT NOT NULL UNIQUE,
+         full_name    TEXT NOT NULL,
+         lang         TEXT,
+         created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         verified_at  TIMESTAMPTZ
+     )"""),
+    ("create_learning_codes",
+     """CREATE TABLE IF NOT EXISTS learning_codes (
+         id           TEXT PRIMARY KEY,
+         email        TEXT NOT NULL,
+         code_hash    TEXT NOT NULL,
+         expires_at   TIMESTAMPTZ NOT NULL,
+         attempts     INTEGER NOT NULL DEFAULT 0,
+         used         BOOLEAN NOT NULL DEFAULT FALSE,
+         created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+     )"""),
+    ("idx_learning_codes_email",
+     "CREATE INDEX IF NOT EXISTS idx_learning_codes_email ON learning_codes (email, created_at DESC)"),
+    ("create_learning_tokens",
+     """CREATE TABLE IF NOT EXISTS learning_tokens (
+         token_hash   TEXT PRIMARY KEY,
+         candidate_id TEXT NOT NULL REFERENCES learning_candidates(id) ON DELETE CASCADE,
+         expires_at   TIMESTAMPTZ NOT NULL,
+         created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+     )"""),
+    ("create_learning_exams",
+     """CREATE TABLE IF NOT EXISTS learning_exams (
+         id           TEXT PRIMARY KEY,
+         candidate_id TEXT NOT NULL REFERENCES learning_candidates(id) ON DELETE CASCADE,
+         lang         TEXT NOT NULL,
+         questions    JSONB NOT NULL,
+         started_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         expires_at   TIMESTAMPTZ NOT NULL,
+         submitted_at TIMESTAMPTZ,
+         answers      JSONB,
+         score        INTEGER,
+         total        INTEGER NOT NULL,
+         passed       BOOLEAN
+     )"""),
+    ("idx_learning_exams_candidate",
+     "CREATE INDEX IF NOT EXISTS idx_learning_exams_candidate ON learning_exams (candidate_id, started_at DESC)"),
+    ("create_learning_certificates",
+     """CREATE TABLE IF NOT EXISTS learning_certificates (
+         id           TEXT PRIMARY KEY,
+         candidate_id TEXT NOT NULL REFERENCES learning_candidates(id) ON DELETE CASCADE,
+         exam_id      TEXT NOT NULL,
+         full_name    TEXT NOT NULL,
+         score        INTEGER NOT NULL,
+         total        INTEGER NOT NULL,
+         lang         TEXT,
+         issued_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+     )"""),
+]
+_MIGRATIONS += _CERTIFICATION
 # ── Online payments (backend/billing/) ───────────────────────────────────────
 # Stripe and PayPal, hosted pages only. Everything additive: with no provider
 # configured nothing writes to these tables and every tenant behaves exactly as

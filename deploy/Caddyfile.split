@@ -58,3 +58,20 @@ import /etc/caddy/extra/*.caddy
 	redir / /login 302
 	reverse_proxy frontend:5000
 }
+
+# The training site (learning.stockai.es, 2026-11-22): the same frontend, only
+# its /capacitacion pages plus what they need (sign-in, the API, assets). The
+# root opens the lessons; anything else belongs to the app and goes there.
+# LEARNING_DOMAIN unset falls back to a local name, so Caddy still starts.
+{$LEARNING_DOMAIN:learning.localhost} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	redir / /capacitacion 302
+	@training path /capacitacion /capacitacion/* /login /forgot-password /reset-password /verify-email /auth/callback /api/* /_next/* /favicon.ico /icon* /apple-icon* /manifest.webmanifest /*.png /*.svg /*.woff2
+	handle @training {
+		reverse_proxy frontend:5000
+	}
+	handle {
+		redir https://{$DOMAIN}{uri} 308
+	}
+}

@@ -31,10 +31,13 @@ export default function ConditionalShell({ children }: { children: React.ReactNo
   // shell. It checks the session itself and sends a signed-out browser to
   // /login and back (app/autorizar/page.tsx).
   const isOAuthConsent = pathname === '/autorizar'
+  // The training site (learning.stockai.es, /capacitacion/...): its own frame
+  // (components/learning/LearningShell), open to visitors with no account.
+  const isTraining = pathname === '/capacitacion' || pathname.startsWith('/capacitacion/')
   // (/aprobar/<token>, the approval decision page, is the same kind of page: a
   // link in a message, no shell, no sign-in.)
   const isLanding = LANDING_PATHS.includes(pathname) || pathname === '/docs' || pathname.startsWith('/docs/')
-    || isSupplierPortal || isReportUnsubscribe || isOAuthConsent
+    || isSupplierPortal || isReportUnsubscribe || isOAuthConsent || isTraining
 
   // The one-time notice about browser storage rides on the landing and the
   // app shells; the sign-in screens keep it off their submit buttons (see

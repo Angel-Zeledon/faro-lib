@@ -74,6 +74,7 @@ INTERNAL_TAGS: dict[str, str] = {
     "scim": "SCIM provisioning, authenticated by the tenant's own SCIM token (backend/scim/); creating and deactivating people is never something an API key does",
     "users": "user and password management belongs to people, not to a credential",
     "preferences": "per-person UI preferences; a key is not a person",
+    "learning": "employee training: a person takes a test with their own account and an administrator reads the team's progress; a key is not a person and never takes a test",
     "activity": "a person's own activity feed (/me/activity)",
     "audit": "the tenant's audit trail names its people; an administrator reads it on the screen",
     "api-keys": "key management: a key must never mint, list or revoke keys",

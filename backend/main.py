@@ -462,6 +462,8 @@ app.include_router(billing_router.router, prefix=_PREFIX)
 app.include_router(billing_router.webhook_router, prefix=_PREFIX)
 from backend.api.v1 import currency as currency_router  # noqa: E402
 app.include_router(currency_router.router, prefix=_PREFIX)
+from backend.api.v1 import learning as learning_router  # noqa: E402
+app.include_router(learning_router.router, prefix=_PREFIX)
 from backend.api.v1 import mcp as mcp_router  # noqa: E402
 app.include_router(mcp_router.router, prefix=_PREFIX)
 # OAuth 2.1 for MCP connectors (claude.ai, ChatGPT): the endpoints under

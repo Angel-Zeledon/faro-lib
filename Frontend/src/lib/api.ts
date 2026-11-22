@@ -211,7 +211,7 @@ function extractErrorParams(err: unknown): Record<string, unknown> {
 }
 
 /** Build the ApiError for a non-2xx response whose body may be JSON. */
-async function apiErrorFromResponse(res: Response, path: string): Promise<ApiError> {
+export async function apiErrorFromResponse(res: Response, path: string): Promise<ApiError> {
   const payload = await res.json().catch(() => ({ detail: res.statusText }))
   return new ApiError(
     kindForStatus(res.status), res.status, extractErrorMessage(payload) || '', path,
@@ -4483,3 +4483,29 @@ export const getVoiceCapabilities = () =>
 // 502 `voice_transcription_failed` carries the provider's reason in params.
 export const transcribeVoice = (form: FormData) =>
   request<VoiceTranscribeResponse>('POST', '/voice/transcribe', form, { silent: true })
+
+
+// ── Training (learning.stockai.es) ───────────────────────────────────────────
+// The signed-in side: a person's own practice tests and, for an administrator,
+// the team's progress. The public certification exam does not use these (it has
+// no StockAI session): see lib/learning.ts.
+export interface LearningModuleSummary {
+  attempts: number; best_score: number; best_total: number
+  passed_at: string | null; last_at: string | null
+}
+export interface LearningCertificate { code: string; full_name: string; issued_at: string; score: number; total: number }
+export interface LearningMe {
+  full_name: string | null; email: string | null; company: string | null; role: string
+  modules: Record<string, LearningModuleSummary>
+  track: string[]; passed: string[]; completed_at: string | null
+}
+export interface LearningTeamRow extends Omit<LearningMe, 'company'> {
+  user_id: string; status: string; certificate: LearningCertificate | null
+}
+export const recordLearningAttempt = (module: string, picks: number[], lang: string) =>
+  request<{ score: number; total: number; passed: boolean; needed: number }>(
+    'POST', '/learning/attempts', { module, picks, lang }, { silent: true })
+export const getLearningMe = () =>
+  request<LearningMe>('GET', '/learning/me', undefined, { silent: true })
+export const getLearningTeam = () =>
+  request<LearningTeamRow[]>('GET', '/learning/team', undefined, { silent: true })
