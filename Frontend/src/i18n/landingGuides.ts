@@ -372,7 +372,7 @@ const es: GuidesCopy = {
           list: [
             'A cada modelo se le esconde un tramo del final de tu historial y se le pide pronosticarlo, en varios cortes. Así se mide contra datos que no vio.',
             'El ganador se elige con un costo en el que quedarse sin producto pesa tres veces más que sobrar, porque en compras un quiebre y un exceso no cuestan lo mismo.',
-            'Tiene que superar a dos pronósticos ingenuos: repetir el último valor y repetir la temporada anterior. Si no los supera, no se justifica un modelo complejo.',
+            'Se compara contra dos pronósticos ingenuos: repetir el último valor y repetir la temporada anterior. Si un ingenuo se equivoca menos en un producto, ese producto queda marcado: quizá no tiene un patrón que un modelo complejo pueda aprender.',
             'El ganador se vuelve a entrenar con todo el historial y proyecta la demanda con un rango probable alrededor, no un número único.',
           ],
         },
@@ -710,7 +710,7 @@ const en: GuidesCopy = {
           list: [
             'Each model has a stretch from the end of your history hidden and is asked to forecast it, in several cuts. That measures it against data it did not see.',
             'The winner is chosen with a cost in which running out weighs three times more than having extra, because in purchasing a stockout and an excess do not cost the same.',
-            'It has to beat two naive forecasts: repeating the last value and repeating the previous season. If it does not, a complex model is not justified.',
+            'It is compared against two naive forecasts: repeating the last value and repeating the previous season. If a naive forecast is less wrong on a product, that product is flagged: it may have no pattern a complex model can learn.',
             'The winner is retrained on the full history and projects demand with a probable range around it, not a single number.',
           ],
         },

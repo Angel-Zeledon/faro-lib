@@ -300,7 +300,7 @@ export const pt: GuidesCopy = {
           list: [
             'Cada modelo tem um trecho do final do seu histórico escondido e é solicitado a prevê-lo, em vários cortes. Assim ele é medido contra dados que não viu.',
             'O vencedor é escolhido com um custo em que ficar sem produto pesa três vezes mais que sobrar, porque em compras uma ruptura e um excesso não custam o mesmo.',
-            'Ele precisa superar duas previsões ingênuas: repetir o último valor e repetir a temporada anterior. Se não superar, um modelo complexo não se justifica.',
+            'Ele é comparado com duas previsões ingênuas: repetir o último valor e repetir a temporada anterior. Se uma previsão ingênua erra menos em um produto, esse produto fica marcado: talvez não tenha um padrão que um modelo complexo possa aprender.',
             'O vencedor é treinado de novo com todo o histórico e projeta a demanda com uma faixa provável ao redor, não um número único.',
           ],
         },

@@ -98,6 +98,7 @@ for (const [esName, enName, src] of [
   ['INDUSTRY_PATHS', 'INDUSTRY_PATHS_EN', sources.content],
   ['CONTENT_PATHS', 'CONTENT_PATHS_EN', sources.content],
   ['GUIDE_PATHS', 'GUIDE_PATHS_EN', sources.content],
+  ['LEARN_PATHS', 'LEARN_PATHS_EN', sources.content],
   ['LEGAL_PATHS', 'LEGAL_PATHS_EN', sources.legal],
 ]) {
   const es = block(src, esName)
@@ -112,6 +113,7 @@ for (const [esName, enName, src] of [
 for (const [esName, enName, src] of [
   ['DEVELOPERS_PATH', 'DEVELOPERS_PATH_EN', sitePaths],
   ['INDUSTRIES_HUB_PATH', 'INDUSTRIES_HUB_PATH_EN', sources.content],
+  ['LEARN_HUB_PATH', 'LEARN_HUB_PATH_EN', sources.content],
   ['LEGAL_HUB_PATH', 'LEGAL_HUB_PATH_EN', sources.legal],
   ['DOCS_BASE', 'DOCS_BASE_EN', sources.tree],
 ]) {
@@ -202,6 +204,7 @@ for (const [esName, ptName, src] of [
   ['INDUSTRY_PATHS', 'INDUSTRY_PATHS_PT', sources.content],
   ['CONTENT_PATHS', 'CONTENT_PATHS_PT', sources.content],
   ['GUIDE_PATHS', 'GUIDE_PATHS_PT', sources.content],
+  ['LEARN_PATHS', 'LEARN_PATHS_PT', sources.content],
 ]) {
   const es = block(src, esName)
   const pt = block(sitePaths, ptName)
@@ -215,6 +218,7 @@ for (const [esName, ptName, src] of [
 for (const [esName, ptName, src] of [
   ['DEVELOPERS_PATH', 'DEVELOPERS_PATH_PT', sitePaths],
   ['INDUSTRIES_HUB_PATH', 'INDUSTRIES_HUB_PATH_PT', sources.content],
+  ['LEARN_HUB_PATH', 'LEARN_HUB_PATH_PT', sources.content],
 ]) {
   const es = scalar(src, esName)
   const pt = scalar(sitePaths, ptName)

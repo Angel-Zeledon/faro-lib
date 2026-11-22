@@ -19,7 +19,8 @@ import { SUBPAGE_PATHS, type SubpageKey } from '@/components/landing/subpagePath
 import { LEGAL_HUB_PATH, LEGAL_PATHS, type LegalKey } from '@/components/landing/legalPaths'
 import {
   CONTENT_PATHS, GUIDE_PATHS, INDUSTRIES_HUB_PATH, INDUSTRY_PATHS,
-  type ContentKey, type GuideKey, type IndustryKey,
+  LEARN_HUB_PATH, LEARN_PATHS,
+  type ContentKey, type GuideKey, type IndustryKey, type LearnKey,
 } from '@/components/landing/contentPaths'
 import { DOC_ORDER, DOCS_BASE, type DocPageId } from '@/i18n/docs/tree'
 
@@ -68,6 +69,26 @@ export const GUIDE_PATHS_EN: Record<GuideKey, string> = {
   reorderPoint: '/en/how-to-calculate-the-reorder-point',
   safetyStock: '/en/safety-stock',
   forecast: '/en/demand-forecasting-for-purchasing',
+}
+
+export const LEARN_HUB_PATH_EN = '/en/learn'
+
+export const LEARN_SLUGS_EN: Record<LearnKey, string> = {
+  series: 'what-is-a-time-series',
+  accuracy: 'how-a-forecast-is-measured',
+  models: 'the-models-explained',
+  intermittent: 'intermittent-demand',
+  uncertainty: 'the-forecast-range',
+  buying: 'from-forecast-to-purchase',
+}
+
+export const LEARN_PATHS_EN: Record<LearnKey, string> = {
+  series: '/en/learn/what-is-a-time-series',
+  accuracy: '/en/learn/how-a-forecast-is-measured',
+  models: '/en/learn/the-models-explained',
+  intermittent: '/en/learn/intermittent-demand',
+  uncertainty: '/en/learn/the-forecast-range',
+  buying: '/en/learn/from-forecast-to-purchase',
 }
 
 export const LEGAL_PATHS_EN: Record<LegalKey, string> = {
@@ -217,6 +238,26 @@ export const GUIDE_PATHS_PT: Record<GuideKey, string> = {
   forecast: '/pt/previsao-de-demanda-para-compras',
 }
 
+export const LEARN_HUB_PATH_PT = '/pt/aprenda'
+
+export const LEARN_SLUGS_PT: Record<LearnKey, string> = {
+  series: 'o-que-e-uma-serie-temporal',
+  accuracy: 'como-se-mede-uma-previsao',
+  models: 'os-modelos-explicados',
+  intermittent: 'demanda-intermitente',
+  uncertainty: 'a-faixa-da-previsao',
+  buying: 'da-previsao-a-compra',
+}
+
+export const LEARN_PATHS_PT: Record<LearnKey, string> = {
+  series: '/pt/aprenda/o-que-e-uma-serie-temporal',
+  accuracy: '/pt/aprenda/como-se-mede-uma-previsao',
+  models: '/pt/aprenda/os-modelos-explicados',
+  intermittent: '/pt/aprenda/demanda-intermitente',
+  uncertainty: '/pt/aprenda/a-faixa-da-previsao',
+  buying: '/pt/aprenda/da-previsao-a-compra',
+}
+
 /** The home page of the public site in `lang`. */
 export function homePathFor(lang: Lang): string {
   return lang === 'en' ? EN_HOME_PATH : lang === 'pt' ? PT_HOME_PATH : '/'
@@ -243,6 +284,8 @@ export const ROUTE_PAIRS: readonly (readonly [string, string])[] = [
   ...keysOf(INDUSTRY_PATHS).map(k => [INDUSTRY_PATHS[k], INDUSTRY_PATHS_EN[k]] as const),
   ...keysOf(CONTENT_PATHS).map(k => [CONTENT_PATHS[k], CONTENT_PATHS_EN[k]] as const),
   ...keysOf(GUIDE_PATHS).map(k => [GUIDE_PATHS[k], GUIDE_PATHS_EN[k]] as const),
+  [LEARN_HUB_PATH, LEARN_HUB_PATH_EN],
+  ...keysOf(LEARN_PATHS).map(k => [LEARN_PATHS[k], LEARN_PATHS_EN[k]] as const),
   ...keysOf(LEGAL_PATHS).map(k => [LEGAL_PATHS[k], LEGAL_PATHS_EN[k]] as const),
   [LEGAL_HUB_PATH, LEGAL_HUB_PATH_EN],
   [DOCS_BASE, DOCS_BASE_EN],
@@ -261,6 +304,8 @@ export const PT_ROUTE_PAIRS: readonly (readonly [string, string])[] = [
   ...keysOf(INDUSTRY_PATHS).map(k => [INDUSTRY_PATHS[k], INDUSTRY_PATHS_PT[k]] as const),
   ...keysOf(CONTENT_PATHS).map(k => [CONTENT_PATHS[k], CONTENT_PATHS_PT[k]] as const),
   ...keysOf(GUIDE_PATHS).map(k => [GUIDE_PATHS[k], GUIDE_PATHS_PT[k]] as const),
+  [LEARN_HUB_PATH, LEARN_HUB_PATH_PT],
+  ...keysOf(LEARN_PATHS).map(k => [LEARN_PATHS[k], LEARN_PATHS_PT[k]] as const),
 ]
 
 const ES_TO_PT = new Map(PT_ROUTE_PAIRS.map(([es, pt]) => [es, pt]))

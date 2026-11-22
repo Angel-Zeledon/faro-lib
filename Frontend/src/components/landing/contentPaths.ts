@@ -9,6 +9,7 @@
 // is missing; run it after adding a page.
 import type { IndustryKey } from '@/i18n/landingContent'
 import type { GuideKey } from '@/i18n/landingGuides'
+import type { LearnKey } from '@/i18n/landingLearn'
 
 export type { IndustryKey }
 export type ContentKey = 'excel' | 'method' | 'integrations' | 'changelog'
@@ -60,10 +61,41 @@ export const GUIDE_PATHS: Record<GuideKey, string> = {
   forecast: '/pronostico-de-demanda-para-compras',
 }
 
+// "Aprende" (2026-11-21, owner's request): a guide for non-technical readers to
+// the statistics behind the forecast, one chapter per URL under /aprende. Copy
+// in i18n/landingLearn.ts; pages in LearnPages.tsx. Written out in full for
+// the same reason as INDUSTRY_PATHS.
+export type { LearnKey }
+
+export const LEARN_HUB_PATH = '/aprende'
+
+/** Reading order: each chapter builds on the one before. */
+export const LEARN_ORDER: LearnKey[] = ['series', 'accuracy', 'models', 'intermittent', 'uncertainty', 'buying']
+
+export const LEARN_SLUGS: Record<LearnKey, string> = {
+  series: 'que-es-una-serie-de-tiempo',
+  accuracy: 'como-se-mide-un-pronostico',
+  models: 'los-modelos-explicados',
+  intermittent: 'demanda-intermitente',
+  uncertainty: 'el-rango-del-pronostico',
+  buying: 'del-pronostico-a-la-compra',
+}
+
+export const LEARN_PATHS: Record<LearnKey, string> = {
+  series: '/aprende/que-es-una-serie-de-tiempo',
+  accuracy: '/aprende/como-se-mide-un-pronostico',
+  models: '/aprende/los-modelos-explicados',
+  intermittent: '/aprende/demanda-intermitente',
+  uncertainty: '/aprende/el-rango-del-pronostico',
+  buying: '/aprende/del-pronostico-a-la-compra',
+}
+
 // Every public content URL, for the sitemap, the shell and the auth guard.
 export const CONTENT_PUBLIC_PATHS: string[] = [
   INDUSTRIES_HUB_PATH,
   ...INDUSTRY_ORDER.map(k => INDUSTRY_PATHS[k]),
   ...CONTENT_ORDER.map(k => CONTENT_PATHS[k]),
   ...GUIDE_ORDER.map(k => GUIDE_PATHS[k]),
+  LEARN_HUB_PATH,
+  ...LEARN_ORDER.map(k => LEARN_PATHS[k]),
 ]

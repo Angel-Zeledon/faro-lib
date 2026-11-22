@@ -22,7 +22,8 @@ import { sectionOf } from '@/i18n/docs/tree'
 import { DocsSearch } from '@/components/docs/DocsSearch'
 import { DOCS_SEARCH_CSS } from '@/components/docs/docsCss'
 import { GUIDES } from '@/i18n/landingGuides'
-import { GUIDE_ORDER, GUIDE_PATHS } from '@/components/landing/contentPaths'
+import { GUIDE_ORDER, GUIDE_PATHS, LEARN_HUB_PATH } from '@/components/landing/contentPaths'
+import { LEARN } from '@/i18n/landingLearn'
 import { LEGAL_HUB_PATH, LEGAL_ORDER, LEGAL_PATHS } from '@/components/landing/legalPaths'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { T } from '@/components/landing/theme'
@@ -280,6 +281,7 @@ export function Footer(props: ChromeProps) {
  {GUIDE_ORDER.map(k => (
  <LandingLink key={k} href={GUIDE_PATHS[k]} className="foot-link">{GUIDES[lang].items[k].label}</LandingLink>
  ))}
+ <LandingLink href={LEARN_HUB_PATH} className="foot-link">{LEARN[lang].hub.label}</LandingLink>
  </div>
  <div>
  <div className="foot-head">{LEGAL[lang].footerHead}</div>
