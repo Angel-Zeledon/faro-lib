@@ -59,27 +59,35 @@ def failure_reason(tenant_id: str | None = None) -> str:
     """
     return "transport_error" if is_configured(tenant_id) else "not_configured"
 
-_APP_NAME = "ForecastPlatform"
-_PRIMARY   = "#818cf8"
-_BG        = "#08090d"
-_SURFACE   = "#0f1015"
-_TEXT      = "#e2e8f0"
-_DIM       = "#94a3b8"
+# The brand's palette (Frontend/src/components/landing/theme.ts, "Petróleo"):
+# a light card on a light page, the petrol band on top, teal for actions and
+# codes. The traffic-light reds/ambers/greens below are the signals' own colours
+# and stay as they are. Mail clients ignore CSS variables, so these are literal.
+_APP_NAME = "StockAI"
+_PETROL    = "#0C3A40"
+_PRIMARY   = "#0F766E"
+_BG        = "#F5F7F6"
+_SURFACE   = "#FFFFFF"
+_TEXT      = "#16262A"
+_DIM       = "#566A6D"
+_BORDER    = "#DFE6E4"
+_CODE_BG   = "#EEF2F1"
 
 
-def _base_html(title: str, body_html: str) -> str:
+def _base_html(title: str, body_html: str, footer: str | None = None) -> str:
+    footer = footer if footer is not None else render_es("email_footer", app=_APP_NAME)
     return f"""<!DOCTYPE html>
 <html>
-<head><meta charset="UTF-8"><title>{title}</title></head>
-<body style="margin:0;padding:0;background:{_BG};font-family:system-ui,sans-serif;">
+<head><meta charset="UTF-8"><meta name="color-scheme" content="light"><title>{title}</title></head>
+<body style="margin:0;padding:0;background:{_BG};font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0">
     <tr><td align="center" style="padding:40px 20px;">
       <table width="520" cellpadding="0" cellspacing="0"
-             style="background:{_SURFACE};border-radius:12px;border:1px solid #1e2030;overflow:hidden;">
+             style="background:{_SURFACE};border-radius:12px;border:1px solid {_BORDER};overflow:hidden;">
         <!-- Header -->
         <tr>
-          <td style="padding:24px 32px;border-bottom:1px solid #1e2030;">
-            <span style="font-size:18px;font-weight:700;color:{_PRIMARY};">{_APP_NAME}</span>
+          <td style="padding:20px 32px;background:{_PETROL};">
+            <span style="font-size:18px;font-weight:700;color:#FFFFFF;letter-spacing:-0.01em;">{_APP_NAME}</span>
           </td>
         </tr>
         <!-- Body -->
@@ -88,8 +96,8 @@ def _base_html(title: str, body_html: str) -> str:
         </td></tr>
         <!-- Footer -->
         <tr>
-          <td style="padding:20px 32px;border-top:1px solid #1e2030;color:{_DIM};font-size:11px;">
-            &copy; 2026 {_APP_NAME}. This email was sent to you because you created an account.
+          <td style="padding:20px 32px;border-top:1px solid {_BORDER};color:{_DIM};font-size:11px;">
+            &copy; 2026 {_APP_NAME}. {footer}
           </td>
         </tr>
       </table>
@@ -333,8 +341,8 @@ def send_change_password_code(to: str, code: str) -> bool:
         </p>
         <div style="text-align:center;margin:24px 0;">
           <span style="display:inline-block;letter-spacing:10px;font-size:36px;
-                       font-weight:800;color:{_PRIMARY};background:#13141e;
-                       border:1px solid #1e2030;border-radius:10px;
+                       font-weight:800;color:{_PRIMARY};background:#EEF2F1;
+                       border:1px solid #DFE6E4;border-radius:10px;
                        padding:14px 24px;font-family:monospace;">{code}</span>
         </div>
         <p style="color:{_DIM};font-size:12px;margin:0;">
@@ -363,8 +371,8 @@ def send_password_reset_otp(to: str, code: str) -> bool:
         </p>
         <div style="text-align:center;margin:24px 0;">
           <span style="display:inline-block;letter-spacing:10px;font-size:36px;
-                       font-weight:800;color:{_PRIMARY};background:#13141e;
-                       border:1px solid #1e2030;border-radius:10px;
+                       font-weight:800;color:{_PRIMARY};background:#EEF2F1;
+                       border:1px solid #DFE6E4;border-radius:10px;
                        padding:14px 24px;font-family:monospace;">{code}</span>
         </div>
         <p style="color:{_DIM};font-size:12px;margin:0;">
@@ -572,7 +580,7 @@ def send_inventory_alert_email(
         days_str  = _coverage_label(days, period) if days is not None else "—"
         recom_str = f"{recom:,.0f}" if recom else "—"
         return (
-            f'<tr style="border-bottom:1px solid #1e2030;">'
+            f'<tr style="border-bottom:1px solid #DFE6E4;">'
             f'<td style="padding:10px 12px;font-family:monospace;font-size:12px;">{sku}</td>'
             f'<td style="padding:10px 12px;font-size:12px;color:{_DIM};">{name}</td>'
             f'<td style="padding:10px 12px;">'
@@ -587,7 +595,7 @@ def send_inventory_alert_email(
 
     def _more_row(hidden: int) -> str:
         return (
-            f'<tr style="border-bottom:1px solid #1e2030;">'
+            f'<tr style="border-bottom:1px solid #DFE6E4;">'
             f'<td colspan="6" style="padding:10px 12px;font-size:12px;color:{_DIM};">'
             f'{render_es("alert_email_more_row", n=hidden, s="s" if hidden != 1 else "")}'
             f'</td></tr>'
@@ -621,7 +629,7 @@ def send_inventory_alert_email(
 
     table_html = (
         '<table width="100%" style="border-collapse:collapse;font-size:13px;">'
-        '<thead><tr style="background:#13141e;">'
+        '<thead><tr style="background:#EEF2F1;">'
         + "".join(_th(render_es(k)) for k in (
             "alert_email_col_sku", "alert_email_col_name", "alert_email_col_signal",
             "alert_email_col_coverage", "alert_email_col_order", "alert_email_col_supplier",
@@ -697,7 +705,7 @@ def send_supplier_lead_time_alert_email(
         # supplier_health_service, not user-facing copy — read, never rendered.
         color = _RED if d.get("severity") == "high" else _AMB
         return (
-            f'<tr style="border-bottom:1px solid #1e2030;">'
+            f'<tr style="border-bottom:1px solid #DFE6E4;">'
             f'<td style="padding:10px 12px;font-size:13px;font-weight:600;">{html_lib.escape(str(d.get("supplier", "")))}</td>'
             f'<td style="padding:10px 12px;font-size:12px;color:{color};font-weight:700;">'
             f'  {render_es("lead_time_email_days", days=d.get("lead_time_recent"))}</td>'
@@ -721,7 +729,7 @@ def send_supplier_lead_time_alert_email(
 
     table_html = (
         '<table width="100%" style="border-collapse:collapse;font-size:13px;">'
-        '<thead><tr style="background:#13141e;">'
+        '<thead><tr style="background:#EEF2F1;">'
         + "".join(_th(render_es(k)) for k in (
             "lead_time_email_col_supplier", "lead_time_email_col_current",
             "lead_time_email_col_historical", "lead_time_email_col_deviation",
@@ -1001,7 +1009,7 @@ def send_po_to_supplier_email(
         name = html_lib.escape(str(item.get("display_name") or item.get("sku", "")))
         qty = item.get("final_qty") or 0
         return (
-            f'<tr style="border-bottom:1px solid #1e2030;">'
+            f'<tr style="border-bottom:1px solid #DFE6E4;">'
             f'<td style="padding:8px 10px;font-family:monospace;font-size:12px;">{sku}</td>'
             f'<td style="padding:8px 10px;font-size:12px;color:{_DIM};">{name}</td>'
             f'<td style="padding:8px 10px;font-size:12px;font-weight:600;">{format_qty(qty)}</td>'
@@ -1016,7 +1024,7 @@ def send_po_to_supplier_email(
 
     table_html = (
         '<table width="100%" style="border-collapse:collapse;font-size:13px;">'
-        '<thead><tr style="background:#13141e;">'
+        '<thead><tr style="background:#EEF2F1;">'
         + "".join(_th(render_es(k)) for k in (
             "po_email_col_sku", "po_email_col_product", "po_email_col_qty",
         ))
@@ -1204,7 +1212,7 @@ def send_monthly_roi_email(to: str, report: dict, roi_url: str,
         f'<tr>{"".join(tiles[i:i + 2])}</tr>' for i in range(0, len(tiles), 2)
     )
     tiles_html = (
-        f'<table width="100%" style="border-collapse:collapse;background:#13141e;'
+        f'<table width="100%" style="border-collapse:collapse;background:#EEF2F1;'
         f'border-radius:10px;margin:0 0 20px;">{rows}</table>'
     )
 
@@ -1350,18 +1358,46 @@ def send_learning_code(to: str, code: str, lang: str = "es") -> bool:
         </p>
         <div style="text-align:center;margin:24px 0;">
           <span style="display:inline-block;letter-spacing:10px;font-size:36px;
-                       font-weight:800;color:{_PRIMARY};background:#13141e;
-                       border:1px solid #1e2030;border-radius:10px;
+                       font-weight:800;color:{_PRIMARY};background:#EEF2F1;
+                       border:1px solid #DFE6E4;border-radius:10px;
                        padding:14px 24px;font-family:monospace;">{code}</span>
         </div>
         <p style="color:{_DIM};font-size:12px;margin:0;">
           {render(lang, "learning_code_email_expiry", minutes=OTP_EXPIRE_MINUTES)}
         </p>
         """,
+        footer=render(lang, "learning_email_footer"),
     )
     try:
         _send(to, render(lang, "learning_code_email_subject"), html)
         return True
     except Exception as exc:
         log.error("Failed to send the certification code to %s: %s", to, exc)
+        return False
+
+
+def send_learning_certificate(to: str, cert: dict, url: str, pdf: bytes, lang: str = "es") -> bool:
+    """The certificate, attached as a PDF, with the link anyone can verify it at."""
+    import html as html_lib
+    from backend.notifications.locale import render
+    html = _base_html(
+        render(lang, "learning_cert_email_title"),
+        f"""
+        <p style="font-size:20px;font-weight:700;margin:0 0 8px;color:{_TEXT};">
+          {render(lang, "learning_cert_email_heading", name=html_lib.escape(cert["full_name"]))}
+        </p>
+        <p style="color:{_DIM};margin:0 0 8px;">
+          {render(lang, "learning_cert_email_intro", score=cert["score"], total=cert["total"], code=_strong(cert["code"]))}
+        </p>
+        {_button(render(lang, "learning_cert_email_button"), html_lib.escape(url))}
+        """,
+        footer=render(lang, "learning_email_footer"),
+    )
+    try:
+        _send(to, render(lang, "learning_cert_email_subject"), html,
+              attachment={"filename": f"certificado-stockai-{cert['code']}.pdf", "content_bytes": pdf,
+                          "content_type": "application/pdf"})
+        return True
+    except Exception as exc:
+        log.error("Failed to send the certificate %s to %s: %s", cert.get("code"), to, exc)
         return False

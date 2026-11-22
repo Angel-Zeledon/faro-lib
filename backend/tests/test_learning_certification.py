@@ -177,7 +177,8 @@ class TestExam:
         c = query_one("SELECT * FROM learning_certificates WHERE exam_id = %s", (exam_id,))
         assert c and c["full_name"] == "Ana Pérez" and re.fullmatch(r"SAI-[A-Z2-9]{4}-[A-Z2-9]{4}", c["id"])
         pub = client.get(f"{URL}/certificates/{c['id'].lower()}").json()["data"]
-        assert pub["full_name"] == "Ana Pérez" and pub["score"] == 29 and "email" not in pub
+        # The holder's email is on the certificate (owner's request, 2026-11-22).
+        assert pub["full_name"] == "Ana Pérez" and pub["score"] == 29 and pub["email"] == email
         # Certified: no second exam.
         r = client.post(f"{URL}/certification/exams", json={}, headers=h)
         assert r.status_code == 409
@@ -392,3 +393,59 @@ class TestHardening:
             assert rows[user["id"]]["certificate"] is None
         finally:
             _forget(addr)
+
+
+class TestCertificateDelivery:
+    """The PDF download and the "you passed" mail (owner's request, 2026-11-22)."""
+
+    def _pass(self, client, mail, email, monkeypatch, sent):
+        from backend.notifications import email as m
+        monkeypatch.setattr(m, "_send", lambda to, subject, html, attachment=None, tenant_id=None:
+                            sent.append({"to": to, "subject": subject, "html": html, "attachment": attachment}))
+        h = _sign_in(client, mail, email, name="Ana Pérez")
+        exam_id = client.post(f"{URL}/certification/exams", json={"lang": "es"}, headers=h).json()["data"]["id"]
+        client.post(f"{URL}/certification/exams/{exam_id}/submit", json={"answers": _right_answers(exam_id)}, headers=h)
+        return query_one("SELECT * FROM learning_certificates WHERE exam_id = %s", (exam_id,)), h
+
+    def test_passing_mails_the_certificate_with_its_pdf(self, client, mail, email, monkeypatch):
+        sent = []
+        c, _ = self._pass(client, mail, email, monkeypatch, sent)
+        assert c is not None
+        assert len(sent) == 1
+        msg = sent[0]
+        assert msg["to"] == email
+        assert c["id"] in msg["html"] and f"/capacitacion/certificado/{c['id']}" in msg["html"]
+        att = msg["attachment"]
+        assert att["filename"] == f"certificado-stockai-{c['id']}.pdf"
+        assert att["content_bytes"].startswith(b"%PDF")
+
+    def test_a_failing_mail_never_takes_the_certificate_away(self, client, mail, email, monkeypatch):
+        from backend.notifications import email as m
+
+        def boom(*a, **k):
+            raise RuntimeError("smtp down")
+        monkeypatch.setattr(m, "_send", boom)
+        h = _sign_in(client, mail, email)
+        exam_id = client.post(f"{URL}/certification/exams", json={}, headers=h).json()["data"]["id"]
+        r = client.post(f"{URL}/certification/exams/{exam_id}/submit", json={"answers": _right_answers(exam_id)}, headers=h)
+        assert r.status_code == 200 and r.json()["data"]["certificate"]
+        assert query_one("SELECT 1 AS x FROM learning_certificates WHERE exam_id = %s", (exam_id,))
+
+    def test_failing_the_exam_mails_nothing(self, client, mail, email, monkeypatch):
+        from backend.notifications import email as m
+        sent = []
+        monkeypatch.setattr(m, "_send", lambda *a, **k: sent.append(a))
+        h = _sign_in(client, mail, email)
+        exam_id = client.post(f"{URL}/certification/exams", json={}, headers=h).json()["data"]["id"]
+        client.post(f"{URL}/certification/exams/{exam_id}/submit", json={"answers": [None] * cert.EXAM_SIZE}, headers=h)
+        assert sent == []
+
+    def test_the_pdf_downloads_publicly(self, client, mail, email, monkeypatch):
+        c, _ = self._pass(client, mail, email, monkeypatch, [])
+        r = client.get(f"{URL}/certificates/{c['id']}/pdf")
+        assert r.status_code == 200
+        assert r.headers["content-type"] == "application/pdf"
+        assert f"certificado-stockai-{c['id']}.pdf" in r.headers["content-disposition"]
+        assert r.content.startswith(b"%PDF")
+        assert client.get(f"{URL}/certificates/SAI-ZZZZ-9999/pdf").status_code == 404
+

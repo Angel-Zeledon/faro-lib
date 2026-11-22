@@ -84,7 +84,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         { t: 'p', text: 'Si tu empresa aún no tiene ninguna actualización entrenada, el Panel no muestra cifras: muestra **«Aún no tienes datos»** con dos salidas.' },
         { t: 'dl', items: [
           ['Subir mi historial de ventas', 'Te lleva a [Mis ventas](app:/ventas) para cargar tu archivo de ventas.'],
-          ['Probar con datos demo', 'Carga ventas de ejemplo de 5 productos sin tocar tus datos.'],
+          ['Probar con datos demo', 'Carga ventas de ejemplo de 14 productos sin tocar tus datos.'],
           ['Todavía no hay stock cargado', 'Aparece cuando ya hay pronóstico pero ningún producto tiene stock. El botón **«Ir a Inventario»** te lleva a registrarlo: sin stock no hay semáforo.'],
         ] },
 
@@ -607,7 +607,7 @@ export const TUTORIAL_COMPRAS: DocSectionContent<DocPageIdOf<'tutorial-compras'>
         { t: 'p', text: 'If your company has no trained update yet, the panel shows no figures: it shows **"You don’t have data yet"** with two ways forward.' },
         { t: 'dl', items: [
           ['Upload my sales history', 'Takes you to [My sales](app:/ventas) to load your sales file.'],
-          ['Try it with demo data', 'Loads sample sales for 5 products without touching your data.'],
+          ['Try it with demo data', 'Loads sample sales for 14 products without touching your data.'],
           ['No stock loaded yet', 'Shown when there is a forecast but no product has stock. **"Go to Inventory"** takes you to record it: no stock, no traffic light.'],
         ] },
 

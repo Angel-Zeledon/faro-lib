@@ -18,6 +18,7 @@
 // "Cada mañana" bullets, "Qué incluye" and "Para tu equipo técnico".
 import Link from '@/components/landing/SiteLink'
 import { appHref } from '@/lib/siteUrls'
+import { learningHref } from '@/lib/learningSite'
 import { useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { LANDING } from '@/i18n/landing'
@@ -324,6 +325,25 @@ export default function LandingPage() {
  <span style={{ fontSize: 14, color: T.body, lineHeight: 1.6 }}>{n}</span>
  </div>
  ))}
+ </div>
+ </div>
+ </Section>
+
+ {/* ── TRAINING AND CERTIFICATION (learning.stockai.es) ───────────────── */}
+ <Section id="capacitacion">
+ <Tag>{L.training.tag}</Tag>
+ <H2>{L.training.title}</H2>
+ <Lead maxWidth={680}>{L.training.lead}</Lead>
+ <div className="lp-card" style={{ maxWidth: 760 }}>
+ {L.training.points.map(p => (
+ <div key={p} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0' }}>
+ <div style={{ marginTop: 3 }}><Check /></div>
+ <span style={{ fontSize: 14.5, color: T.body, lineHeight: 1.6 }}>{p}</span>
+ </div>
+ ))}
+ <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 18 }}>
+ <a href={learningHref()} className="btn-primary">{L.training.cta} →</a>
+ <a href={learningHref('/capacitacion/examen')} className="btn-ghost">{L.training.ctaExam}</a>
  </div>
  </div>
  </Section>

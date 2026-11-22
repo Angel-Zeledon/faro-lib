@@ -118,6 +118,7 @@ export const pt: ServiceConfigCopy = {
     secret_key: 'Assina cada token de acesso e de renovação. Trocá-la encerra a sessão de todo mundo imediatamente. Use uma cadeia longa e aleatória.',
     database_url: 'String de conexão com o PostgreSQL. A fila de trabalhos É uma tabela desse banco, então o worker e a API precisam apontar para o mesmo.',
     frontend_url: 'URL pública do aplicativo web. Todo link que o backend envia por e-mail é construído a partir daqui, então um valor errado envia e-mails que funcionam para um endereço morto.',
+    learning_url: 'Endereço público do site de capacitação e certificação (learning.stockai.es). Os e-mails e PDFs dos certificados apontam para cá para que qualquer pessoa possa verificá-los; vazio, apontam para FRONTEND_URL, que serve as mesmas páginas em /capacitacion.',
     allowed_origins: 'Origens CORS autorizadas a chamar a API a partir de um navegador. A origem do frontend precisa estar na lista, senão todas as chamadas falham no navegador, enquanto funcionam perfeitamente pelo curl.',
     instance_admin_emails: 'Endereços autorizados a ver e editar a configuração desta instalação. `admin` é um papel dentro de uma empresa, então não pode dar acesso a toda a implantação. Vazio significa que ninguém a edita pelo app.',
     environment: 'development | staging | production. Em produção, o servidor se RECUSA a iniciar com TESTING_MODE=true.',

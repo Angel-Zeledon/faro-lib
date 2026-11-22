@@ -239,7 +239,7 @@ class TestAuthEmailCopyComesFromTheCatalog:
         assert msg["subject"] == render_es("change_password_email_subject")
         assert "482913" in msg["html"]
         assert _SENTINEL in msg["html"], "the heading is not read from the catalog"
-        assert render_es("change_password_email_intro", app="ForecastPlatform") in msg["html"]
+        assert render_es("change_password_email_intro", app="StockAI") in msg["html"]
         # Derived from the constant the ISSUER writes to pw_change_codes, never
         # from a literal. Hardcoding "30 horas" here is what let the email
         # promise a 30-hour window for a code that dies after 15 minutes.
@@ -274,10 +274,10 @@ class TestAuthEmailCopyComesFromTheCatalog:
         email_mod.send_account_setup_email(
             "nuevo@stockai-e2e.io", "Ana Rojas", "https://stockai.test/setup?t=x")
         msg = sent[0]
-        assert msg["subject"] == render_es("account_setup_email_subject", app="ForecastPlatform")
-        assert msg["subject"] == "Activa tu cuenta en ForecastPlatform"
+        assert msg["subject"] == render_es("account_setup_email_subject", app="StockAI")
+        assert msg["subject"] == "Activa tu cuenta en StockAI"
         assert render_es("account_setup_email_heading",
-                         app="ForecastPlatform", name="Ana Rojas") in msg["html"]
+                         app="StockAI", name="Ana Rojas") in msg["html"]
         assert render_es("account_setup_email_cta") in msg["html"]
         # The invite LINK really does last hours (users.py mints it with
         # expires_minutes=60 * SETUP_LINK_EXPIRE_HOURS). Pinned here so the fix

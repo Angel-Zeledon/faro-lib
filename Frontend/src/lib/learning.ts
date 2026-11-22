@@ -89,8 +89,4 @@ export async function eraseCandidate(): Promise<void> {
 export const getPublicCertificate = (code: string) =>
   call<LearningCertificate>('GET', `/certificates/${encodeURIComponent(code.trim())}`)
 
-/** Where the training site lives, absolute when it has its own origin. */
-export function learningHref(path = '/capacitacion'): string {
-  const origin = (process.env.NEXT_PUBLIC_LEARNING_URL || '').replace(/\/+$/, '')
-  return `${origin}${path}`
-}
+export { learningHref } from '@/lib/learningSite'

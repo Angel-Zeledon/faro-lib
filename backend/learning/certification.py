@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import random
 import re
 import secrets
@@ -48,6 +49,8 @@ CODE_MAX_ATTEMPTS = 5
 # A submit in flight when the clock ran out is still accepted for this long.
 GRACE = timedelta(minutes=1)
 LANGS = ("es", "en", "pt")
+
+log = logging.getLogger(__name__)
 
 _BANK_DIR = Path(__file__).resolve().parent / "exam"
 _CERT_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O, 1/I
@@ -196,11 +199,44 @@ def certificate_of(candidate_id: str) -> dict | None:
     return query_one("SELECT * FROM learning_certificates WHERE candidate_id = %s", (candidate_id,))
 
 
-def _cert_public(c: dict | None) -> dict | None:
+def _cert_public(c: dict | None, email: str | None) -> dict | None:
+    """A certificate as anyone holding its code sees it. The owner asked for the
+    holder's email on it (2026-11-22): it identifies who certified."""
     if not c:
         return None
-    return {"code": c["id"], "full_name": c["full_name"], "issued_at": _iso(c["issued_at"]),
-            "score": c["score"], "total": c["total"]}
+    return {"code": c["id"], "full_name": c["full_name"], "email": email, "issued_at": _iso(c["issued_at"]),
+            "score": c["score"], "total": c["total"], "lang": c.get("lang") or "es"}
+
+
+def learning_origin() -> str:
+    return (settings.learning_url or settings.frontend_url or "").rstrip("/")
+
+
+def verify_url(code: str) -> str:
+    return f"{learning_origin()}/capacitacion/certificado/{code}"
+
+
+def certificate_pdf(code: str) -> tuple[bytes, str]:
+    """The certificate as a PDF, and its file name."""
+    from backend.learning.certificate_pdf import render_certificate_pdf
+    pub = public_certificate(code)
+    pdf = render_certificate_pdf(pub, pub["email"] or "", pub["lang"], verify_url(pub["code"]))
+    return pdf, f"certificado-stockai-{pub['code']}.pdf"
+
+
+def _mail_certificate(candidate: dict, cert: dict, lang: str) -> None:
+    """The "you passed" mail with the PDF. Never fails the exam: the certificate
+    exists and is on screen whatever the mail does; a failure is logged."""
+    try:
+        from backend.learning.certificate_pdf import render_certificate_pdf
+        from backend.notifications.email import send_learning_certificate
+        pub = _cert_public(cert, candidate["email"])
+        url = verify_url(pub["code"])
+        pdf = render_certificate_pdf(pub, candidate["email"], lang, url)
+        if not send_learning_certificate(candidate["email"], pub, url, pdf, lang):
+            log.error("certificate %s issued but its mail was not sent", pub["code"])
+    except Exception:  # noqa: BLE001 - the mail is a courtesy; the certificate stands
+        log.exception("certificate mail failed for candidate %s", candidate["id"])
 
 
 def _new_cert_code() -> str:
@@ -248,8 +284,11 @@ def _grade(candidate: dict, exam: dict, answers: list[int | None], *, closing_la
     if not closed:
         raise AppError("learning_exam_submitted", "That exam was already submitted.", status_code=409)
     cert = _issue_certificate(candidate, exam, score, total) if passed and not certificate_of(candidate["id"]) else None
+    if cert:
+        _mail_certificate(candidate, cert, exam["lang"])
     return {"score": score, "total": total, "needed": needed_to_pass(total), "passed": passed,
-            "by_module": by_module, "certificate": _cert_public(cert or (certificate_of(candidate["id"]) if passed else None)),
+            "by_module": by_module,
+            "certificate": _cert_public(cert or (certificate_of(candidate["id"]) if passed else None), candidate["email"]),
             "next_attempt_at": None if passed else _iso(exam["started_at"] + timedelta(hours=RETAKE_HOURS))}
 
 
@@ -293,7 +332,7 @@ def status(candidate: dict) -> dict:
     return {
         "email": candidate["email"],
         "full_name": candidate["full_name"],
-        "certificate": _cert_public(cert),
+        "certificate": _cert_public(cert, candidate["email"]),
         "open_exam": open_exam,
         "last_result": last_result,
         "next_attempt_at": None if (cert or open_exam) else _next_attempt_at(candidate),
@@ -376,10 +415,14 @@ def submit_exam(candidate: dict, exam_id: str, answers: list[int | None]) -> dic
 
 
 def public_certificate(code: str) -> dict:
-    c = query_one("SELECT * FROM learning_certificates WHERE id = %s", ((code or "").strip().upper(),))
+    c = query_one(
+        """SELECT k.*, c.email FROM learning_certificates k JOIN learning_candidates c ON c.id = k.candidate_id
+            WHERE k.id = %s""",
+        ((code or "").strip().upper(),),
+    )
     if not c:
         raise AppError("learning_certificate_not_found", "No certificate has that code.", status_code=404)
-    return _cert_public(c)
+    return _cert_public(c, c["email"])
 
 
 def erase_candidate(candidate: dict) -> None:
@@ -399,4 +442,4 @@ def certificates_for_emails(emails: list[str]) -> dict[str, dict]:
             WHERE c.email = ANY(%s)""",
         ([normalize_email(e) for e in emails],),
     )
-    return {r["email"]: _cert_public(r) for r in rows}
+    return {r["email"]: _cert_public(r, r["email"]) for r in rows}

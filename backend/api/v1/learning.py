@@ -175,3 +175,19 @@ async def certificate_public(code: str, request: Request):
     _check_rate(f"learning-lookup-ip:{_client_address(request)}", max_attempts=LOOKUPS_PER_IP_PER_MINUTE,
                 window_secs=60)
     return ok(await run_in_threadpool(cert.public_certificate, code))
+
+
+@router.get("/certificates/{code}/pdf")
+async def certificate_pdf(code: str, request: Request):
+    """The certificate as a PDF download. Public like the verification page:
+    the code is what its holder shares."""
+    from fastapi.responses import Response
+    from backend.api.v1.auth import _check_rate
+    from backend.api.v1.trial import _client_address
+    _check_rate(f"learning-lookup-ip:{_client_address(request)}", max_attempts=LOOKUPS_PER_IP_PER_MINUTE,
+                window_secs=60)
+    pdf, filename = await run_in_threadpool(cert.certificate_pdf, code)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                             "Cache-Control": "no-store"})
+

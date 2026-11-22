@@ -86,7 +86,7 @@ export const pt: QuizCopy = {
     certCode: "Código {code}",
     certVerifyAt: "Verifique em {url}",
     certNote: "Exame on-line, não supervisionado.",
-    certPrint: "Imprimir ou salvar como PDF",
+    certPrint: "Baixar certificado (PDF)",
     certCopy: "Copiar o link",
     certCopied: "Link copiado",
     certValid: "Certificado válido",
@@ -152,11 +152,11 @@ export const pt: QuizCopy = {
       label: 'Primeiros passos: suas vendas',
       summary: 'Enviar o histórico de vendas, confirmar as colunas e treinar a primeira previsão.',
       lesson: [
-        'O histórico de vendas é enviado em **Minhas vendas** (dentro de Configurações). Aceita arquivos CSV e Excel (.xlsx, .xls).',
+        'O histórico de vendas é enviado em **Minhas vendas** (dentro de Configurações). Aceita arquivos CSV e Excel (.xlsx).',
         'O mínimo que cada linha precisa: a **data**, o **produto** (código ou SKU) e a **quantidade vendida**. Preços, custos e estoque não são necessários para prever.',
         'Ao confirmar as colunas, escolha sempre a coluna de produto. "Não, é um único produto" junta o arquivo inteiro em uma única série.',
         'Enquanto treina, você verá "Aprendendo com seu histórico": pode levar alguns minutos e a aba precisa ficar aberta. Ao terminar, leva você para o semáforo.',
-        'Para praticar sem os seus dados, **Testar com dados de exemplo** carrega 5 produtos fictícios. Enviar e treinar é para analistas e administradores.',
+        'Para praticar sem os seus dados, **Testar com dados de exemplo** carrega vendas fictícias de exemplo. Enviar e treinar é para analistas e administradores.',
       ],
       guides: [
         { label: 'Enviar suas vendas', href: '/docs/primeros-pasos/subir-tus-ventas' },
@@ -178,8 +178,8 @@ export const pt: QuizCopy = {
         },
         {
           q: 'Quais tipos de arquivo o Minhas vendas aceita?',
-          options: ['CSV e Excel (.xlsx e .xls)', 'Só PDF', 'Só um link do Google Sheets', 'Só arquivos .txt'],
-          why: 'O carregador aceita .csv, .xlsx e .xls. Se seu sistema exporta outro formato, abra no Excel e salve como um desses.',
+          options: ['CSV e Excel (.xlsx)', 'Só PDF', 'Só um link do Google Sheets', 'Só arquivos .txt'],
+          why: 'O carregador aceita .csv e .xlsx. Se seu sistema exporta outro formato (também o .xls antigo), abra no Excel e salve como .xlsx ou .csv.',
           more: '/docs/solucion-de-problemas/archivo-rechazado',
         },
         {
@@ -195,8 +195,8 @@ export const pt: QuizCopy = {
         },
         {
           q: 'Você quer que um funcionário novo pratique sem usar os dados da empresa. O que ele tem em Minhas vendas?',
-          options: ['"Testar com dados de exemplo", que carrega 5 produtos fictícios', 'Nada: é preciso enviar um arquivo real', 'Um botão que copia os dados de outra empresa', 'Um modo que apaga os dados ao sair'],
-          why: 'Os dados de exemplo são vendas inventadas de 5 produtos e levam direto ao semáforo. Também existe "Testar sem se cadastrar" na página inicial: uma conta de teste que dura 24 horas.',
+          options: ['"Testar com dados de exemplo", que carrega vendas fictícias de exemplo', 'Nada: é preciso enviar um arquivo real', 'Um botão que copia os dados de outra empresa', 'Um modo que apaga os dados ao sair'],
+          why: 'Os dados de exemplo são vendas inventadas e levam direto ao semáforo. Também existe "Testar sem se cadastrar" na página inicial: uma conta de teste que dura 24 horas.',
           more: '/docs/tutorial-acceso-y-portales/probar-sin-registrarte',
         },
         {
@@ -373,7 +373,7 @@ export const pt: QuizCopy = {
         {
           q: 'Chegou só uma parte de um pedido. Como você registra?',
           options: ['Registrar chegada → você escreve o que chegou em "Chega agora" → Salvar quantidades; fica "Parcial"', 'Marca o pedido como Recebido mesmo assim', 'Espera chegar tudo para registrar algo', 'Cria um pedido novo com o que falta'],
-          why: 'Os recebimentos parciais se acumulam. O estoque sobe com o que chegou, e o que falta continua contando como a caminho até chegar ou você cancelar.',
+          why: 'Os recebimentos parciais se acumulam. O estoque sobe com o que chegou, e o que falta continua contando como a caminho até chegar. Um pedido com recebimentos não pode mais ser cancelado: se o resto não vai chegar, registre-o como recebido com o que chegou.',
           more: '/docs/tutorial-compras/pedidos',
         },
         {
@@ -485,7 +485,7 @@ export const pt: QuizCopy = {
         {
           q: 'Com que informação o Assistente IA responde?',
           options: ['Com os dados da sua empresa no StockAI, e só com o que a sua função pode ver', 'Com o que encontra na internet', 'Com os dados de todas as empresas que usam o StockAI', 'Com o que o administrador determinar'],
-          why: 'O assistente respeita as mesmas permissões das telas, e cada resposta indica de onde vêm os dados para você conferir os números. Se a instalação não tiver um modelo de IA configurado, responde com um resumo dos seus dados.',
+          why: 'O assistente respeita as mesmas permissões das telas, e cada resposta indica de onde vêm os dados para você conferir os números. Se a instalação não tiver um modelo de IA configurado, a tela avisa que não está disponível e o resto do StockAI continua funcionando.',
           more: '/docs/tutorial-datos-y-analisis/asistente',
         },
       ],

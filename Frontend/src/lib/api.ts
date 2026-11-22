@@ -4495,7 +4495,7 @@ export interface LearningModuleSummary {
   attempts: number; best_score: number; best_total: number
   passed_at: string | null; last_at: string | null
 }
-export interface LearningCertificate { code: string; full_name: string; issued_at: string; score: number; total: number }
+export interface LearningCertificate { code: string; full_name: string; email: string | null; issued_at: string; score: number; total: number }
 export interface LearningMe {
   full_name: string | null; email: string | null; company: string | null; role: string
   modules: Record<string, LearningModuleSummary>

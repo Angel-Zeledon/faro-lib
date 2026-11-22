@@ -28,7 +28,7 @@ export type ServiceKey =
 
 /** Field keys, exactly as the registry declares them (= `Settings` attributes). */
 export type FieldKey =
-  | 'secret_key' | 'database_url' | 'frontend_url' | 'allowed_origins'
+  | 'secret_key' | 'database_url' | 'frontend_url' | 'learning_url' | 'allowed_origins'
   | 'instance_admin_emails' | 'environment' | 'app_name' | 'app_version'
   | 'trusted_proxy_hops' | 'access_token_expire_minutes' | 'algorithm' | 'storage_path' | 'testing_mode'
   | 'deepseek_api_key' | 'deepseek_model' | 'deepseek_base_url'
@@ -282,6 +282,7 @@ const es: ServiceConfigCopy = {
     secret_key: 'Firma cada token de acceso y de refresco. Cambiarla cierra la sesión de todo el mundo al instante. Usa una cadena larga y aleatoria.',
     database_url: 'Cadena de conexión a PostgreSQL. La cola de trabajos ES una tabla de esta base, así que el worker y la API tienen que apuntar a la misma.',
     frontend_url: 'URL pública de la aplicación web. Todo enlace que el backend manda por correo se construye desde acá, así que un valor equivocado manda correo que funciona a una dirección muerta.',
+    learning_url: 'Dirección pública del sitio de capacitación y certificación (learning.stockai.es). Los correos y los PDF de los certificados enlazan acá para que cualquiera pueda verificarlos; vacío, enlazan a FRONTEND_URL, que sirve las mismas páginas en /capacitacion.',
     allowed_origins: 'Orígenes CORS autorizados a llamar la API desde un navegador. El origen del frontend tiene que estar en la lista o todas las llamadas fallan en el navegador mientras funcionan perfecto desde curl.',
     instance_admin_emails: 'Direcciones autorizadas a ver y editar la configuración de esta instalación. `admin` es un rol dentro de un tenant, así que no puede dar acceso a todo el despliegue. Vacío significa que nadie la edita desde la app.',
     environment: 'development | staging | production. En producción el servidor se NIEGA a arrancar con TESTING_MODE=true.',
@@ -586,6 +587,7 @@ const en: ServiceConfigCopy = {
     secret_key: 'Signs every access and refresh token. Changing it logs everyone out immediately. Use a long random string.',
     database_url: 'PostgreSQL connection string. The job queue IS a table in this database, so the worker and the API must point at the same one.',
     frontend_url: 'Public base URL of the web app. Every link the backend emails is built from it, so a wrong value sends working mail to a dead address.',
+    learning_url: 'Public origin of the training and certification site (learning.stockai.es). Certificate emails and PDFs link to it so anyone can verify them; empty, they link to FRONTEND_URL, which serves the same pages under /capacitacion.',
     allowed_origins: 'CORS origins allowed to call the API from a browser. The frontend’s own origin must be in the list or every call fails in the browser while working perfectly from curl.',
     instance_admin_emails: 'Addresses allowed to see and edit this installation’s configuration. `admin` is a role inside a tenant, so it cannot grant deployment-wide access. Empty means nobody edits it from the app.',
     environment: 'development | staging | production. In production the server REFUSES to boot with TESTING_MODE=true.',

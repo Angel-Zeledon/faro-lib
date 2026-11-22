@@ -1,74 +1,698 @@
 {
   "_note": "Certification exam bank (English). The FIRST option of every question is the right one; the server shuffles them per exam and never sends which one is right. Keep these questions different from the practice tests in Frontend/src/i18n/learningQuiz.ts: those answers ship to the browser. Every answer is what the app does, checked against the code on 2026-11-22.",
   "questions": [
-    {"id": "start-01", "module": "start", "q": "Your system exports sales to a .xlsx file. Can you upload it as is in My sales?", "options": ["Yes: My sales accepts .xlsx, .xls and .csv", "No: you first have to convert it to PDF", "No: it only accepts .csv", "Only if you email it to support"]},
-    {"id": "start-02", "module": "start", "q": "What are the three steps of the My sales assistant?", "options": ["Upload your sales, confirm the columns, the system learns", "Create a supplier, place an order, receive", "Choose a plan, pay, download", "Count the warehouse, apply the count, close"]},
-    {"id": "start-03", "module": "start", "q": "Your file has date, product code, quantity, price and salesperson. Which columns are essential to forecast?", "options": ["Date, product code and quantity", "Price and salesperson", "Only the price", "All of them: if one is missing, the file is rejected"]},
-    {"id": "start-04", "module": "start", "q": "You chose \"No, it is a single product\" by mistake on a file with 200 products. What is the consequence?", "options": ["Everything is added into one series and you lose the forecast for each product", "None: StockAI separates the products later", "Only the first product is trained", "The file is deleted"]},
-    {"id": "start-05", "module": "start", "q": "Who can upload sales and train forecasts?", "options": ["Analysts and administrators", "Only the Read only role", "Any supplier with the link", "Nobody: support does it"]},
-    {"id": "start-06", "module": "start", "q": "What does \"Try with sample data\" do?", "options": ["Loads made-up sales for 5 products and takes you to the traffic light", "Copies another company's data", "Deletes your data and leaves an empty account", "Sends a sample file to your supplier"]},
-    {"id": "start-07", "module": "start", "q": "The training screen says \"Do not close this tab.\" What happens when it finishes?", "options": ["It takes you to the traffic light with the purchase suggestions", "It asks you to pay to see the result", "It sends the result by WhatsApp and signs you out", "It goes back to step 1 to upload another file"]},
-    {"id": "start-08", "module": "start", "q": "In \"How far ahead do you want to plan?\" you choose 6 months. What changes?", "options": ["How far ahead the forecast looks", "How many months of history are used", "How often alerts are sent", "The payment term to suppliers"]},
-    {"id": "start-09", "module": "start", "q": "What is \"Try it without signing up\" on the StockAI home page?", "options": ["A trial account that lasts 24 hours, with no sign-up", "A demo video", "A free account forever with everything unlimited", "A form to talk to sales"]},
-
-    {"id": "today-01", "module": "today", "q": "Which screen answers \"what do I have to buy today?\"", "options": ["Purchasing Panel", "My account", "Users", "What happened"]},
-    {"id": "today-02", "module": "today", "q": "The \"Risk today\" card on the Purchasing Panel counts…", "options": ["The products in Order NOW", "The products in Overstock", "The overdue orders", "The connected users"]},
-    {"id": "today-03", "module": "today", "q": "A product has stock for 4 days and its supplier takes 20 days. With the factory rules, which signal do you see?", "options": ["Order NOW", "OK", "Overstock", "Order soon"]},
-    {"id": "today-04", "module": "today", "q": "A product has no stock loaded in StockAI. Which signal does it show?", "options": ["No data", "Order NOW", "OK", "Overstock"]},
-    {"id": "today-05", "module": "today", "q": "What happens when you tap \"Reject\" on a Purchasing Panel card?", "options": ["That product is left out of the order and is recorded as a suggestion not followed", "The product is deleted", "The forecast is cancelled", "The supplier is notified"]},
-    {"id": "today-06", "module": "today", "q": "You approved 5 products. What does \"Download purchase order\" do?", "options": ["Saves the order in Orders and downloads the file", "Sends the order to the supplier without asking you", "Only prints the screen", "Pays the order"]},
-    {"id": "today-07", "module": "today", "q": "You tapped \"Download purchase order\" twice with the same cart. How many orders are created?", "options": ["One: the second time it tells you it was already saved", "Two identical orders", "None", "One per product"]},
-    {"id": "today-08", "module": "today", "q": "A user with the Read only role opens the Purchasing Panel. What do they see instead of the approve buttons?", "options": ["A notice that their role cannot generate orders", "The same buttons, which work", "A blank screen", "A payment form"]},
-    {"id": "today-09", "module": "today", "q": "\"Why?\" on a card shows, among other things…", "options": ["The forecast daily demand, the lead time and the current stock", "The users' passwords", "The supplier's invoices", "The login history"]},
-
-    {"id": "inventory-01", "module": "inventory", "q": "Where do you open Set up inventory, Stock count and Inventory sync from?", "options": ["The More actions menu in Inventory", "My sales", "The Purchasing Panel", "My account"]},
-    {"id": "inventory-02", "module": "inventory", "q": "What tabs does the Inventory screen have?", "options": ["What to order, All products and By supplier", "Sales, Expenses and Taxes", "Today, Tomorrow and Week", "Customers, Invoices and Payments"]},
-    {"id": "inventory-03", "module": "inventory", "q": "You finished counting the warehouse but have not applied the count yet. Did the stock change?", "options": ["No: it changes only when you apply the count", "Yes, it changed as you counted each product", "Yes, it was set to zero", "It depends on the supplier"]},
-    {"id": "inventory-04", "module": "inventory", "q": "How many times can the same stock count be applied?", "options": ["Only once", "As many times as you want", "Twice", "Once a week"]},
-    {"id": "inventory-05", "module": "inventory", "q": "While you were counting, a goods receipt came in. What happens to it when you apply the count?", "options": ["It is kept: the count applies the difference and does not delete the receipt", "It is lost", "It is duplicated", "The order is cancelled"]},
-    {"id": "inventory-06", "module": "inventory", "q": "What is StockAI's default service level (safety)?", "options": ["95%", "50%", "75%", "100%"]},
-    {"id": "inventory-07", "module": "inventory", "q": "A product shows its lead time as estimated. What does that mean?", "options": ["StockAI uses an assumption (15 days) because the real figure was not loaded", "The supplier confirmed it in writing", "It was learned from 3 deliveries", "The product is discontinued"]},
-    {"id": "inventory-08", "module": "inventory", "q": "Who can edit stock?", "options": ["Analysts and administrators", "Only the Read only role", "Suppliers from their portal", "Any visitor"]},
-    {"id": "inventory-09", "module": "inventory", "q": "In Stock signal rules you lower the Order NOW cut-off from 0.5 to 0.3 times the lead time. What effect does that have?", "options": ["Fewer products enter Order NOW: coverage has to be lower to light it", "More products enter Order NOW", "Open orders are deleted", "The sales forecast changes"]},
-
-    {"id": "orders-01", "module": "orders", "q": "What are the reception statuses of an order?", "options": ["On the way, Partial, Received and Did not arrive", "New, Paid and Archived", "Draft, Published and Closed", "Pending payment and Invoiced"]},
-    {"id": "orders-02", "module": "orders", "q": "Everything you ordered has arrived. What is the fastest way to record it?", "options": ["Record arrival → \"Everything arrived\"", "Edit each product's stock by hand", "Cancel the order", "Create a new order"]},
-    {"id": "orders-03", "module": "orders", "q": "Does a partial receipt teach StockAI the supplier's lead time?", "options": ["No: it is learned when the order is fully received", "Yes, each partial counts as one delivery", "Yes, but only the first time", "Only if the supplier confirms it"]},
-    {"id": "orders-04", "module": "orders", "q": "From how many complete deliveries does the learned lead time replace the one you loaded?", "options": ["From 3", "From 1", "From 10", "It never replaces it"]},
-    {"id": "orders-05", "module": "orders", "q": "You recorded a wrong receipt. What do you do?", "options": ["\"Undo reception\": removes the stock and the learning that receipt had created", "Delete the order", "Nothing: it cannot be corrected", "Change the password"]},
-    {"id": "orders-06", "module": "orders", "q": "How does an order reach a supplier who only has WhatsApp on file?", "options": ["By WhatsApp, with a link to the order PDF", "By postal mail", "Nothing reaches them", "By fax"]},
-    {"id": "orders-07", "module": "orders", "q": "What does \"Undo send\" do?", "options": ["Corrects your record, but does not recover the message the supplier already received", "Deletes the email from the supplier's inbox", "Cancels the order and notifies the supplier", "Resends the order"]},
-    {"id": "orders-08", "module": "orders", "q": "Can an order marked as paid be cancelled?", "options": ["Not until you unmark the payment", "Yes, always", "Yes, and it is refunded automatically", "Only the supplier can cancel it"]},
-    {"id": "orders-09", "module": "orders", "q": "In the supplier portal, what does the supplier see?", "options": ["Their order, to confirm dates and quantities, without prices or your company's stock", "All your inventory", "The prices of your other suppliers", "Your sales history"]},
-
-    {"id": "forecast-01", "module": "forecast", "q": "On the Forecasts chart, what does the \"Likely\" line represent?", "options": ["The expected sales, according to the winning model", "Last year's sales", "The current stock", "The selling price"]},
-    {"id": "forecast-02", "module": "forecast", "q": "Why might the \"BEST\" model not be the one with the smallest error?", "options": ["Because it is chosen by cost, and falling short costs three times as much as overshooting", "Because it is chosen at random", "Because the newest one is chosen", "Because the supplier chooses it"]},
-    {"id": "forecast-03", "module": "forecast", "q": "Where does the Low–High range of the forecast come from?", "options": ["From the real forecast errors when it is tested against your own history", "From a fixed percentage that is the same for every product", "From what the supplier says", "From the product price"]},
-    {"id": "forecast-04", "module": "forecast", "q": "What does the \"Forecast vs. reality\" screen compare?", "options": ["What was forecast against what was actually sold", "Your prices against the competition's", "Stock against what was ordered", "Two suppliers with each other"]},
-    {"id": "forecast-05", "module": "forecast", "q": "In \"Forecast vs. reality\", a day with no recorded sale in your file…", "options": ["Is not compared: it does not count as zero", "Counts as a sale of zero", "Counts as the average sale", "Blocks the whole comparison"]},
-    {"id": "forecast-06", "module": "forecast", "q": "You exclude an unusual period (a strike, for example). When does it take effect?", "options": ["At the next forecast training or update", "Immediately, on orders already sent", "Never: it is only a note", "The next day at 8:00"]},
-    {"id": "forecast-07", "module": "forecast", "q": "Who can save a scenario?", "options": ["Analysts and administrators (anyone can simulate)", "Only the Read only role", "Nobody: scenarios are not saved", "Only suppliers"]},
-    {"id": "forecast-08", "module": "forecast", "q": "You archived a forecast update. Is it still used to plan purchases?", "options": ["No: archived ones are not used for planning, but they can be restored", "Yes, just as before", "Yes, but only on Mondays", "It is deleted along with its data"]},
-    {"id": "forecast-09", "module": "forecast", "q": "If the installation has no AI model configured, what does the AI Assistant do?", "options": ["It reports that it is not available and answers with a summary of your data", "It makes up an answer", "It locks the whole app", "It answers with another company's data"]},
-
-    {"id": "team-01", "module": "team", "q": "Which role can create, edit and suspend users?", "options": ["Administrator", "Analyst", "Read only", "Anyone"]},
-    {"id": "team-02", "module": "team", "q": "What is the reversible way to cut someone's access?", "options": ["Set them to Inactive", "Delete them", "Change the company name", "Downgrade the plan"]},
-    {"id": "team-03", "module": "team", "q": "A custom role can…", "options": ["Restrict what someone can do within their role, never give them more", "Grant more permissions than an administrator", "Bypass the plan limits", "See other companies"]},
-    {"id": "team-04", "module": "team", "q": "When you reach a plan limit, what does the notice offer?", "options": ["To write to us to raise it; nothing is deleted", "To pay on the spot by card", "To delete old data to make room", "To wait a month"]},
-    {"id": "team-05", "module": "team", "q": "Who receives the daily inventory alert by email?", "options": ["Administrators and analysts", "Only the Read only role", "Suppliers", "All of the company's customers"]},
-    {"id": "team-06", "module": "team", "q": "When is the daily stock-out alert sent?", "options": ["Every morning, only if there are products in Order NOW or Order soon", "Every hour, whether or not there are stock-outs", "Only on the first day of the month", "When a supplier asks for it"]},
-    {"id": "team-07", "module": "team", "q": "Who can see the Audit trail tab in \"What happened\"?", "options": ["Only an administrator", "Any role", "Suppliers", "Nobody"]},
-    {"id": "team-08", "module": "team", "q": "Who can change \"How often your purchases are calculated\" (day, week or month)?", "options": ["An administrator, and it affects the whole company", "Each user for themselves", "The supplier", "Nobody: it is fixed"]},
-    {"id": "team-09", "module": "team", "q": "On which screen are your name and your WhatsApp number for alerts?", "options": ["My account", "Purchasing Panel", "Orders", "Scenarios"]},
-
-    {"id": "concepts-01", "module": "concepts", "q": "You sell 50 units a day and have 500. How many days of coverage do you have?", "options": ["10", "50", "500", "25,000"]},
-    {"id": "concepts-02", "module": "concepts", "q": "What happens to safety stock if you raise the service level from 90% to 99%?", "options": ["It increases, and with it the money in the warehouse", "It decreases", "It does not change", "It becomes zero"]},
-    {"id": "concepts-03", "module": "concepts", "q": "The minimum order quantity (MOQ) in StockAI works as…", "options": ["A floor: if the suggestion is lower, it is raised to the minimum", "A multiple: you always order in packs of that size", "A maximum ceiling", "A discount"]},
-    {"id": "concepts-04", "module": "concepts", "q": "What counts as \"on the way\" in StockAI?", "options": ["Units ordered on open orders that have not been received yet", "Units sold today", "The stock in all warehouses", "Cancelled orders"]},
-    {"id": "concepts-05", "module": "concepts", "q": "The suggested quantity is essentially calculated as…", "options": ["Reorder point minus current stock minus what is on the way", "Last month's sales multiplied by two", "The historical maximum stock", "Whatever the supplier says"]},
-    {"id": "concepts-06", "module": "concepts", "q": "Why does a supplier with a long lead time force you to order earlier?", "options": ["Because you have to cover more days of sales while the order arrives", "Because they charge more", "Because they require more paperwork", "It does not: lead time has no effect"]},
-    {"id": "concepts-07", "module": "concepts", "q": "A product only sells on some days, with many days at zero. What is that demand called?", "options": ["Intermittent", "Seasonal", "Stable", "Price-volatile"]},
-    {"id": "concepts-08", "module": "concepts", "q": "What is the cost of holding more stock than you need?", "options": ["Money tied up and the risk of expiry or going out of style", "None", "Only the freight cost", "It automatically increases sales"]},
-    {"id": "concepts-09", "module": "concepts", "q": "You need 250 units to reach the reorder point, 100 are already on the way and the MOQ is 200. What quantity does StockAI suggest?", "options": ["200", "150", "250", "350"]}
+    {
+      "id": "start-01",
+      "module": "start",
+      "q": "Your system exports sales to an .xlsx file. Can you upload it as it is in My sales?",
+      "options": [
+        "Yes: My sales accepts Excel (.xlsx) and CSV",
+        "No: it must be converted to PDF first",
+        "No: it only accepts .csv",
+        "Only if you email it to support"
+      ]
+    },
+    {
+      "id": "start-02",
+      "module": "start",
+      "q": "What are the three steps of the My sales assistant?",
+      "options": [
+        "Upload your sales, confirm the columns, the system learns",
+        "Create a supplier, place an order, receive",
+        "Choose a plan, pay, download",
+        "Count the warehouse, apply the count, close"
+      ]
+    },
+    {
+      "id": "start-03",
+      "module": "start",
+      "q": "Your file has date, product code, quantity, price and salesperson. Which columns are essential to forecast?",
+      "options": [
+        "Date, product code and quantity",
+        "Price and salesperson",
+        "Only the price",
+        "All of them: if one is missing, the file is rejected"
+      ]
+    },
+    {
+      "id": "start-04",
+      "module": "start",
+      "q": "You chose \"No, it is a single product\" by mistake on a file with 200 products. What is the consequence?",
+      "options": [
+        "Everything is added into one series and you lose the forecast for each product",
+        "None: StockAI separates the products later",
+        "Only the first product is trained",
+        "The file is deleted"
+      ]
+    },
+    {
+      "id": "start-05",
+      "module": "start",
+      "q": "Who can upload sales and train forecasts?",
+      "options": [
+        "Analysts and administrators",
+        "Only the Read only role",
+        "Any supplier with the link",
+        "Nobody: support does it"
+      ]
+    },
+    {
+      "id": "start-06",
+      "module": "start",
+      "q": "What does \"Try with sample data\" do?",
+      "options": [
+        "It loads made-up sample sales and takes you to the traffic light",
+        "It copies another company's data",
+        "It erases your data and leaves an empty account",
+        "It sends a sample file to your supplier"
+      ]
+    },
+    {
+      "id": "start-07",
+      "module": "start",
+      "q": "The training screen says \"Do not close this tab.\" What happens when it finishes?",
+      "options": [
+        "It takes you to the traffic light with the purchase suggestions",
+        "It asks you to pay to see the result",
+        "It sends the result by WhatsApp and signs you out",
+        "It goes back to step 1 to upload another file"
+      ]
+    },
+    {
+      "id": "start-08",
+      "module": "start",
+      "q": "In \"How far ahead do you want to plan?\" you choose 6 months. What changes?",
+      "options": [
+        "How far ahead the forecast looks",
+        "How many months of history are used",
+        "How often alerts are sent",
+        "The payment term to suppliers"
+      ]
+    },
+    {
+      "id": "start-09",
+      "module": "start",
+      "q": "What is \"Try it without signing up\" on the StockAI home page?",
+      "options": [
+        "A trial account that lasts 24 hours, with no sign-up",
+        "A demo video",
+        "A free account forever with everything unlimited",
+        "A form to talk to sales"
+      ]
+    },
+    {
+      "id": "today-01",
+      "module": "today",
+      "q": "Which screen answers \"what do I have to buy today?\"",
+      "options": [
+        "Purchasing Panel",
+        "My account",
+        "Users",
+        "What happened"
+      ]
+    },
+    {
+      "id": "today-02",
+      "module": "today",
+      "q": "The \"Risk today\" card on the Purchasing Panel counts…",
+      "options": [
+        "The products in Order NOW",
+        "The products in Overstock",
+        "The overdue orders",
+        "The connected users"
+      ]
+    },
+    {
+      "id": "today-03",
+      "module": "today",
+      "q": "A product has stock for 4 days and its supplier takes 20 days. With the factory rules, which signal do you see?",
+      "options": [
+        "Order NOW",
+        "OK",
+        "Overstock",
+        "Order soon"
+      ]
+    },
+    {
+      "id": "today-04",
+      "module": "today",
+      "q": "A product has no stock loaded in StockAI. Which signal does it show?",
+      "options": [
+        "No data",
+        "Order NOW",
+        "OK",
+        "Overstock"
+      ]
+    },
+    {
+      "id": "today-05",
+      "module": "today",
+      "q": "What happens when you tap \"Reject\" on a Purchasing Panel card?",
+      "options": [
+        "That product stays out of the order and, when the order is generated, is recorded as a suggestion not followed",
+        "The product is deleted",
+        "The forecast is cancelled",
+        "The supplier is notified"
+      ]
+    },
+    {
+      "id": "today-06",
+      "module": "today",
+      "q": "You approved 5 products. What does \"Download purchase order\" do?",
+      "options": [
+        "Saves the order in Orders and downloads the file",
+        "Sends the order to the supplier without asking you",
+        "Only prints the screen",
+        "Pays the order"
+      ]
+    },
+    {
+      "id": "today-07",
+      "module": "today",
+      "q": "You tapped \"Download purchase order\" twice with the same cart. How many orders are created?",
+      "options": [
+        "One: the second tap is ignored or returns the same order",
+        "Two identical orders",
+        "None",
+        "One per product"
+      ]
+    },
+    {
+      "id": "today-08",
+      "module": "today",
+      "q": "A user with the Read only role opens the Purchasing Panel. What do they see instead of the approve buttons?",
+      "options": [
+        "A notice that their role cannot generate orders",
+        "The same buttons, which work",
+        "A blank screen",
+        "A payment form"
+      ]
+    },
+    {
+      "id": "today-09",
+      "module": "today",
+      "q": "\"Why?\" on a card shows, among other things…",
+      "options": [
+        "The forecast daily demand, the lead time and the current stock",
+        "The users' passwords",
+        "The supplier's invoices",
+        "The login history"
+      ]
+    },
+    {
+      "id": "inventory-01",
+      "module": "inventory",
+      "q": "Where do you open Set up inventory, Stock count and Inventory sync from?",
+      "options": [
+        "The More actions menu in Inventory",
+        "My sales",
+        "The Purchasing Panel",
+        "My account"
+      ]
+    },
+    {
+      "id": "inventory-02",
+      "module": "inventory",
+      "q": "What tabs does the Inventory screen have?",
+      "options": [
+        "What to order, All products and By supplier",
+        "Sales, Expenses and Taxes",
+        "Today, Tomorrow and Week",
+        "Customers, Invoices and Payments"
+      ]
+    },
+    {
+      "id": "inventory-03",
+      "module": "inventory",
+      "q": "You finished counting the warehouse but have not applied the count yet. Did the stock change?",
+      "options": [
+        "No: it changes only when you apply the count",
+        "Yes, it changed as you counted each product",
+        "Yes, it was set to zero",
+        "It depends on the supplier"
+      ]
+    },
+    {
+      "id": "inventory-04",
+      "module": "inventory",
+      "q": "How many times can the same stock count be applied?",
+      "options": [
+        "Only once",
+        "As many times as you want",
+        "Twice",
+        "Once a week"
+      ]
+    },
+    {
+      "id": "inventory-05",
+      "module": "inventory",
+      "q": "While you were counting, a goods receipt came in. What happens to it when you apply the count?",
+      "options": [
+        "It is kept: the count applies the difference and does not delete the receipt",
+        "It is lost",
+        "It is duplicated",
+        "The order is cancelled"
+      ]
+    },
+    {
+      "id": "inventory-06",
+      "module": "inventory",
+      "q": "What is StockAI's default service level (safety)?",
+      "options": [
+        "95%",
+        "50%",
+        "75%",
+        "100%"
+      ]
+    },
+    {
+      "id": "inventory-07",
+      "module": "inventory",
+      "q": "A product shows its lead time as estimated. What does that mean?",
+      "options": [
+        "StockAI uses an assumption (15 days) because the real figure was not loaded",
+        "The supplier confirmed it in writing",
+        "It was learned from 3 deliveries",
+        "The product is discontinued"
+      ]
+    },
+    {
+      "id": "inventory-08",
+      "module": "inventory",
+      "q": "Who can edit stock?",
+      "options": [
+        "Analysts and administrators",
+        "Only the Read only role",
+        "Suppliers from their portal",
+        "Any visitor"
+      ]
+    },
+    {
+      "id": "inventory-09",
+      "module": "inventory",
+      "q": "In Stock signal rules you lower the Order NOW cut-off from 0.5 to 0.3 times the lead time. What effect does that have?",
+      "options": [
+        "Fewer products enter Order NOW: coverage has to be lower to light it",
+        "More products enter Order NOW",
+        "Open orders are deleted",
+        "The sales forecast changes"
+      ]
+    },
+    {
+      "id": "orders-01",
+      "module": "orders",
+      "q": "What are the reception statuses of an order?",
+      "options": [
+        "On the way, Partial, Received and Did not arrive",
+        "New, Paid and Archived",
+        "Draft, Published and Closed",
+        "Pending payment and Invoiced"
+      ]
+    },
+    {
+      "id": "orders-02",
+      "module": "orders",
+      "q": "Everything you ordered has arrived. What is the fastest way to record it?",
+      "options": [
+        "Record arrival → \"Everything arrived\"",
+        "Edit each product's stock by hand",
+        "Cancel the order",
+        "Create a new order"
+      ]
+    },
+    {
+      "id": "orders-03",
+      "module": "orders",
+      "q": "Does a partial receipt teach StockAI the supplier's lead time?",
+      "options": [
+        "No: it is learned when the order is fully received",
+        "Yes, each partial counts as one delivery",
+        "Yes, but only the first time",
+        "Only if the supplier confirms it"
+      ]
+    },
+    {
+      "id": "orders-04",
+      "module": "orders",
+      "q": "From how many complete deliveries does the learned lead time replace the one you loaded?",
+      "options": [
+        "From 3",
+        "From 1",
+        "From 10",
+        "It never replaces it"
+      ]
+    },
+    {
+      "id": "orders-05",
+      "module": "orders",
+      "q": "You recorded a wrong receipt. What do you do?",
+      "options": [
+        "\"Undo reception\": removes the stock and the learning that receipt had created",
+        "Delete the order",
+        "Nothing: it cannot be corrected",
+        "Change the password"
+      ]
+    },
+    {
+      "id": "orders-06",
+      "module": "orders",
+      "q": "How does an order reach a supplier who only has WhatsApp on file?",
+      "options": [
+        "By WhatsApp, with a link to the order PDF",
+        "By postal mail",
+        "Nothing reaches them",
+        "By fax"
+      ]
+    },
+    {
+      "id": "orders-07",
+      "module": "orders",
+      "q": "What does \"Undo send\" do?",
+      "options": [
+        "Corrects your record, but does not recover the message the supplier already received",
+        "Deletes the email from the supplier's inbox",
+        "Cancels the order and notifies the supplier",
+        "Resends the order"
+      ]
+    },
+    {
+      "id": "orders-08",
+      "module": "orders",
+      "q": "Can an order marked as paid be cancelled?",
+      "options": [
+        "Not until you unmark the payment",
+        "Yes, always",
+        "Yes, and it is refunded automatically",
+        "Only the supplier can cancel it"
+      ]
+    },
+    {
+      "id": "orders-09",
+      "module": "orders",
+      "q": "In the supplier portal, what does the supplier see?",
+      "options": [
+        "Their order, to confirm dates and quantities, without prices or your company's stock",
+        "All your inventory",
+        "The prices of your other suppliers",
+        "Your sales history"
+      ]
+    },
+    {
+      "id": "forecast-01",
+      "module": "forecast",
+      "q": "On the Forecasts chart, what does the \"Likely\" line represent?",
+      "options": [
+        "The expected sales, according to the winning model",
+        "Last year's sales",
+        "The current stock",
+        "The selling price"
+      ]
+    },
+    {
+      "id": "forecast-02",
+      "module": "forecast",
+      "q": "Why might the \"BEST\" model not be the one with the smallest error?",
+      "options": [
+        "Because it is chosen by cost, and falling short costs three times as much as overshooting",
+        "Because it is chosen at random",
+        "Because the newest one is chosen",
+        "Because the supplier chooses it"
+      ]
+    },
+    {
+      "id": "forecast-03",
+      "module": "forecast",
+      "q": "Where does the Low–High range of the forecast come from?",
+      "options": [
+        "From the real forecast errors when it is tested against your own history",
+        "From a fixed percentage that is the same for every product",
+        "From what the supplier says",
+        "From the product price"
+      ]
+    },
+    {
+      "id": "forecast-04",
+      "module": "forecast",
+      "q": "What does the \"Forecast vs. reality\" screen compare?",
+      "options": [
+        "What was forecast against what was actually sold",
+        "Your prices against the competition's",
+        "Stock against what was ordered",
+        "Two suppliers with each other"
+      ]
+    },
+    {
+      "id": "forecast-05",
+      "module": "forecast",
+      "q": "In \"Forecast vs. reality\", a day with no recorded sale in your file…",
+      "options": [
+        "Is not compared: it does not count as zero",
+        "Counts as a sale of zero",
+        "Counts as the average sale",
+        "Blocks the whole comparison"
+      ]
+    },
+    {
+      "id": "forecast-06",
+      "module": "forecast",
+      "q": "You exclude an unusual period (a strike, for example). When does it take effect?",
+      "options": [
+        "At the next forecast training or update",
+        "Immediately, on orders already sent",
+        "Never: it is only a note",
+        "The next day at 8:00"
+      ]
+    },
+    {
+      "id": "forecast-07",
+      "module": "forecast",
+      "q": "Who can save a scenario?",
+      "options": [
+        "Analysts and administrators (anyone can simulate)",
+        "Only the Read only role",
+        "Nobody: scenarios are not saved",
+        "Only suppliers"
+      ]
+    },
+    {
+      "id": "forecast-08",
+      "module": "forecast",
+      "q": "You archived a forecast update. Is it still used to plan purchases?",
+      "options": [
+        "No: archived ones are not used for planning, but they can be restored",
+        "Yes, just as before",
+        "Yes, but only on Mondays",
+        "It is deleted along with its data"
+      ]
+    },
+    {
+      "id": "forecast-09",
+      "module": "forecast",
+      "q": "If the installation has no AI model configured, what does the AI Assistant do?",
+      "options": [
+        "It says it is not available on this installation; the rest of StockAI keeps working",
+        "It makes up an answer",
+        "It locks the whole app",
+        "It answers with another company's data"
+      ]
+    },
+    {
+      "id": "team-01",
+      "module": "team",
+      "q": "Which role can create, edit and suspend users?",
+      "options": [
+        "Administrator",
+        "Analyst",
+        "Read only",
+        "Anyone"
+      ]
+    },
+    {
+      "id": "team-02",
+      "module": "team",
+      "q": "What is the reversible way to cut someone's access?",
+      "options": [
+        "Set them to Inactive",
+        "Delete them",
+        "Change the company name",
+        "Downgrade the plan"
+      ]
+    },
+    {
+      "id": "team-03",
+      "module": "team",
+      "q": "A custom role can…",
+      "options": [
+        "Restrict what someone can do within their role, never give them more",
+        "Grant more permissions than an administrator",
+        "Bypass the plan limits",
+        "See other companies"
+      ]
+    },
+    {
+      "id": "team-04",
+      "module": "team",
+      "q": "When you reach a limit of your plan, what happens to what you already had?",
+      "options": [
+        "Nothing: the action stops and what you had stays as it was",
+        "The oldest products are deleted",
+        "The account is locked",
+        "The latest forecast is deleted"
+      ]
+    },
+    {
+      "id": "team-05",
+      "module": "team",
+      "q": "Who receives the daily inventory alert by email?",
+      "options": [
+        "Administrators and analysts",
+        "Only the Read only role",
+        "Suppliers",
+        "All of the company's customers"
+      ]
+    },
+    {
+      "id": "team-06",
+      "module": "team",
+      "q": "When is the daily stock-out alert sent?",
+      "options": [
+        "Every morning, only if there are products in Order NOW or Order soon",
+        "Every hour, whether or not there are stock-outs",
+        "Only on the first day of the month",
+        "When a supplier asks for it"
+      ]
+    },
+    {
+      "id": "team-07",
+      "module": "team",
+      "q": "Who can see the Audit trail tab in \"What happened\"?",
+      "options": [
+        "Only an administrator",
+        "Any role",
+        "Suppliers",
+        "Nobody"
+      ]
+    },
+    {
+      "id": "team-08",
+      "module": "team",
+      "q": "Who can change \"How often your purchases are calculated\" (day, week or month)?",
+      "options": [
+        "An administrator, and it affects the whole company",
+        "Each user for themselves",
+        "The supplier",
+        "Nobody: it is fixed"
+      ]
+    },
+    {
+      "id": "team-09",
+      "module": "team",
+      "q": "On which screen are your name and your WhatsApp number for alerts?",
+      "options": [
+        "My account",
+        "Purchasing Panel",
+        "Orders",
+        "Scenarios"
+      ]
+    },
+    {
+      "id": "concepts-01",
+      "module": "concepts",
+      "q": "You sell 50 units a day and have 500. How many days of coverage do you have?",
+      "options": [
+        "10",
+        "50",
+        "500",
+        "25,000"
+      ]
+    },
+    {
+      "id": "concepts-02",
+      "module": "concepts",
+      "q": "What happens to safety stock if you raise the service level from 90% to 99%?",
+      "options": [
+        "It increases, and with it the money in the warehouse",
+        "It decreases",
+        "It does not change",
+        "It becomes zero"
+      ]
+    },
+    {
+      "id": "concepts-03",
+      "module": "concepts",
+      "q": "The minimum order quantity (MOQ) in StockAI works as…",
+      "options": [
+        "A floor: if the suggestion is lower, it is raised to the minimum",
+        "A multiple: you always order in packs of that size",
+        "A maximum ceiling",
+        "A discount"
+      ]
+    },
+    {
+      "id": "concepts-04",
+      "module": "concepts",
+      "q": "What counts as \"on the way\" in StockAI?",
+      "options": [
+        "Units ordered on open orders that have not been received yet",
+        "Units sold today",
+        "The stock in all warehouses",
+        "Cancelled orders"
+      ]
+    },
+    {
+      "id": "concepts-05",
+      "module": "concepts",
+      "q": "The suggested quantity is essentially calculated as…",
+      "options": [
+        "Reorder point minus current stock minus what is on the way",
+        "Last month's sales multiplied by two",
+        "The historical maximum stock",
+        "Whatever the supplier says"
+      ]
+    },
+    {
+      "id": "concepts-06",
+      "module": "concepts",
+      "q": "Why does a supplier with a long lead time force you to order earlier?",
+      "options": [
+        "Because you have to cover more days of sales while the order arrives",
+        "Because they charge more",
+        "Because they require more paperwork",
+        "It does not: lead time has no effect"
+      ]
+    },
+    {
+      "id": "concepts-07",
+      "module": "concepts",
+      "q": "A product only sells on some days, with many days at zero. What is that demand called?",
+      "options": [
+        "Intermittent",
+        "Seasonal",
+        "Stable",
+        "Price-volatile"
+      ]
+    },
+    {
+      "id": "concepts-08",
+      "module": "concepts",
+      "q": "What is the cost of holding more stock than you need?",
+      "options": [
+        "Money tied up and the risk of expiry or going out of style",
+        "None",
+        "Only the freight cost",
+        "It automatically increases sales"
+      ]
+    },
+    {
+      "id": "concepts-09",
+      "module": "concepts",
+      "q": "You need 250 units to reach the reorder point, 100 are already on the way and the MOQ is 200. What quantity does StockAI suggest?",
+      "options": [
+        "200",
+        "150",
+        "250",
+        "350"
+      ]
+    }
   ]
 }

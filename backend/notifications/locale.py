@@ -10,6 +10,22 @@ backend logic (see CLAUDE.md, Language section).
 from __future__ import annotations
 
 _ES: dict[str, str] = {
+    # The public certification: the certificate PDF and the mail that carries it.
+    "cert_pdf_title": "Certificado de usuario de StockAI",
+    "cert_pdf_intro": "Se certifica que",
+    "cert_pdf_body": "aprobó el examen de certificación de usuario de StockAI, que evalúa el uso de la plataforma para planificar compras e inventario.",
+    "cert_pdf_score": "Resultado: {score} de {total}",
+    "cert_pdf_issued": "Emitido el {date}",
+    "cert_pdf_code": "Código {code}",
+    "cert_pdf_verify": "Verifícalo en {url}",
+    "cert_pdf_note": "Examen en línea, no supervisado.",
+    "learning_cert_email_subject": "Tu certificado de usuario de StockAI",
+    "learning_cert_email_title": "Certificación StockAI",
+    "learning_cert_email_heading": "¡Felicidades, {name}!",
+    "learning_cert_email_intro": "Aprobaste el examen de certificación de usuario de StockAI con {score} de {total}. Tu certificado va adjunto en PDF, y cualquiera puede verificarlo con el código {code}.",
+    "learning_cert_email_button": "Ver mi certificado",
+    "learning_email_footer": "Recibes este correo porque usaste esta dirección en la certificación de StockAI.",
+    "email_footer": "Este correo lo envió {app}.",
     "whatsapp_verification_code": "Tu código de verificación de StockAI es: {code}",
     # Team-messaging heads-up (WhatsApp first, SMS fallback): intentionally
     # omits the message body (SMS is unencrypted and billed per segment), so it
@@ -530,6 +546,22 @@ _ES: dict[str, str] = {
 # assistant's rule-based replies need this today (the web chat follows the UI
 # language); every other backend-only channel is Spanish-only.
 _EN: dict[str, str] = {
+    # The public certification: the certificate PDF and the mail that carries it.
+    "cert_pdf_title": "StockAI user certificate",
+    "cert_pdf_intro": "This certifies that",
+    "cert_pdf_body": "passed the StockAI user certification exam, which assesses the use of the platform to plan purchasing and inventory.",
+    "cert_pdf_score": "Score: {score} of {total}",
+    "cert_pdf_issued": "Issued on {date}",
+    "cert_pdf_code": "Code {code}",
+    "cert_pdf_verify": "Verify it at {url}",
+    "cert_pdf_note": "Online, unproctored exam.",
+    "learning_cert_email_subject": "Your StockAI user certificate",
+    "learning_cert_email_title": "StockAI certification",
+    "learning_cert_email_heading": "Congratulations, {name}!",
+    "learning_cert_email_intro": "You passed the StockAI user certification exam with {score} of {total}. Your certificate is attached as a PDF, and anyone can verify it with the code {code}.",
+    "learning_cert_email_button": "View my certificate",
+    "learning_email_footer": "You get this email because this address was used for the StockAI certification.",
+    "email_footer": "This email was sent by {app}.",
     "po_confirm_email_text":          "To speed things up, please confirm the quantities and the delivery date of each line at this link. You do not need to create an account.",
     "po_confirm_email_button":        "Confirm the order",
     "po_confirm_email_expiry":        "The link works until {date}.",
@@ -633,6 +665,22 @@ _EN: dict[str, str] = {
 # (`test_locale_portuguese.py`). Every other key still renders the Spanish
 # (see `render`).
 _PT: dict[str, str] = {
+    # The public certification: the certificate PDF and the mail that carries it.
+    "cert_pdf_title": "Certificado de usuário StockAI",
+    "cert_pdf_intro": "Certificamos que",
+    "cert_pdf_body": "foi aprovado(a) no exame de certificação de usuário StockAI, que avalia o uso da plataforma para planejar compras e estoque.",
+    "cert_pdf_score": "Resultado: {score} de {total}",
+    "cert_pdf_issued": "Emitido em {date}",
+    "cert_pdf_code": "Código {code}",
+    "cert_pdf_verify": "Verifique em {url}",
+    "cert_pdf_note": "Exame on-line, não supervisionado.",
+    "learning_cert_email_subject": "Seu certificado de usuário StockAI",
+    "learning_cert_email_title": "Certificação StockAI",
+    "learning_cert_email_heading": "Parabéns, {name}!",
+    "learning_cert_email_intro": "Você foi aprovado(a) no exame de certificação de usuário StockAI com {score} de {total}. Seu certificado segue anexo em PDF, e qualquer pessoa pode verificá-lo com o código {code}.",
+    "learning_cert_email_button": "Ver meu certificado",
+    "learning_email_footer": "Você recebe este e-mail porque este endereço foi usado na certificação StockAI.",
+    "email_footer": "Este e-mail foi enviado pelo {app}.",
     "screen_name_compras":            "Painel de compras",
     "screen_name_pedidos":            "Pedidos",
     "screen_name_inventario":         "Estoque",

@@ -7,6 +7,7 @@ export const pt: LandingCopy = {
       ['/como-funciona', 'Como funciona'],
       ['/industrias', 'Indústrias'],
       ['/precios', 'Preço'],
+      ['/capacitacion', 'Capacitação'],
       ['/desarrolladores', 'API'],
       ['/docs', 'Ajuda'],
       ['/contacto', 'Contato'],
@@ -16,6 +17,19 @@ export const pt: LandingCopy = {
     menu: 'Menu',
     ariaLabel: 'Navegação principal',
     search: 'Buscar',
+  },
+  training: {
+    tag: 'Capacitação e certificação',
+    title: 'Sua equipe aprende o StockAI sozinha, e se certifica.',
+    lead: 'Sete lições curtas sobre o trabalho do dia a dia, cada uma com seu teste prático. No final, um exame e um certificado que qualquer pessoa pode verificar. Grátis, em espanhol, inglês e português.',
+    points: [
+      'Lições na ordem em que o app é usado: enviar vendas, ler o semáforo, estoque, pedidos, previsões e equipe.',
+      'Testes práticos que explicam cada resposta e levam à ajuda.',
+      'Exame de 30 perguntas sorteadas; com 80 % você recebe o certificado por e-mail, em PDF.',
+      'Para empresas: o administrador vê quem estudou, quem foi aprovado e quem está certificado.',
+    ],
+    cta: 'Ir para a capacitação',
+    ctaExam: 'Fazer o exame',
   },
   heroPills: ['Distribuição', 'Varejo', 'Manufatura', 'Atacado', 'E-commerce'],
   footerLinks: {

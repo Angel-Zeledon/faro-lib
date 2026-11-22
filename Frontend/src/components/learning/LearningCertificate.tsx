@@ -16,6 +16,7 @@ const CERT_CSS = `
 .ct-title { font-family: var(--font-brand), system-ui, sans-serif; font-size: clamp(24px, 4vw, 34px); color: var(--lp-text); margin: 24px 0 18px; letter-spacing: -0.01em; }
 .ct-intro { color: var(--lp-muted); font-size: 15px; margin: 0; }
 .ct-name { font-family: var(--font-brand), system-ui, sans-serif; font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--lp-accent); margin: 10px 0 14px; overflow-wrap: anywhere; }
+.ct-email { color: var(--lp-muted); font-size: 15px; margin: -6px 0 16px; overflow-wrap: anywhere; }
 .ct-body { max-width: 56ch; margin: 0 auto 22px; color: var(--lp-body); font-size: 16px; line-height: 1.65; }
 .ct-facts { display: flex; justify-content: center; gap: 10px 28px; flex-wrap: wrap; color: var(--lp-text); font-size: 14.5px; font-weight: 600; }
 .ct-foot { margin-top: 26px; color: var(--lp-muted); font-size: 13px; line-height: 1.6; }
@@ -88,6 +89,7 @@ export function LearningCertificate({ code }: { code?: string }) {
             <h1 className="ct-title">{S.certHeading}</h1>
             <p className="ct-intro">{S.certIntro}</p>
             <p className="ct-name">{cert.full_name}</p>
+            {cert.email && <p className="ct-email">{cert.email}</p>}
             <p className="ct-body">{S.certBody}</p>
             <div className="ct-facts">
               <span>{fill(S.certScore, { score: cert.score, total: cert.total })}</span>
@@ -99,7 +101,7 @@ export function LearningCertificate({ code }: { code?: string }) {
             </p>
           </article>
           <div className="ct-actions ln-noprint">
-            <button type="button" className="btn-primary" onClick={() => window.print()}>{S.certPrint}</button>
+            <a className="btn-primary" href={`/api/learning/certificates/${encodeURIComponent(cert.code)}/pdf`} download>{S.certPrint}</a>
             <button type="button" className="btn-ghost" onClick={copy}>{copied ? S.certCopied : S.certCopy}</button>
           </div>
         </>

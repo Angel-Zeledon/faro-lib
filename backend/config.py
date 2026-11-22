@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     secret_key: str
     database_url: str
     frontend_url: str
+    # Public origin of the training site (learning.stockai.es); empty = frontend_url.
+    learning_url: str = ""
 
     # App metadata
     app_name: str = "ForecastPlatform"

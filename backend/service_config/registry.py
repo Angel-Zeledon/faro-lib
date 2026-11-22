@@ -176,6 +176,14 @@ CORE = Service(
             example="http://localhost:5000",
         ),
         ConfigField(
+            key="learning_url", env="LEARNING_URL", editable=False,
+            doc="Public origin of the training and certification site "
+                "(learning.stockai.es). Certificate emails and PDFs link to it "
+                "so anyone can verify a certificate; empty links to FRONTEND_URL, "
+                "which serves the same pages under /capacitacion.",
+            example="https://learning.stockai.es",
+        ),
+        ConfigField(
             key="allowed_origins", env="ALLOWED_ORIGINS", kind="list",
             editable=False,
             doc="CORS origins allowed to call the API from a browser. The "

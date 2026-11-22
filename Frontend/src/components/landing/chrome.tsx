@@ -26,6 +26,7 @@ import { GUIDE_ORDER, GUIDE_PATHS, LEARN_HUB_PATH } from '@/components/landing/c
 import { LEARN } from '@/i18n/landingLearn'
 import { LEGAL_HUB_PATH, LEGAL_ORDER, LEGAL_PATHS } from '@/components/landing/legalPaths'
 import { BrandMark } from '@/components/brand/BrandMark'
+import { learningHref } from '@/lib/learningSite'
 import { T } from '@/components/landing/theme'
 import { CONTACT_EMAIL, CONTACT_PHONE_HREF, CONTACT_PHONE_LABEL } from '@/components/landing/contact'
 import { counterpartPath, localizeHref, siteLangOfPath } from '@/components/landing/sitePaths'
@@ -116,7 +117,8 @@ export function Nav(props: ChromeProps) {
  const { lang, setLang } = useLanguage()
  const pathname = usePathname()
  const L = LANDING[lang]
- const NAV_LINKS = L.nav.links.map(([href, label]) => [localizeHref(landingHref(href, props), lang), label] as const)
+ // '/capacitacion' is the training site, on its own domain in production (learningHref).
+ const NAV_LINKS = L.nav.links.map(([href, label]) => [href === '/capacitacion' ? learningHref() : localizeHref(landingHref(href, props), lang), label] as const)
  // The item for the section you are in stays lit below its own page too:
  // /docs/compras/pedidos lights "Ayuda", /industrias/retail lights "Industrias".
  const isCurrent = (href: string) => !!pathname && (pathname === href || pathname.startsWith(`${href}/`))

@@ -34,7 +34,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['¿En qué país vendes?', 'Costa Rica, Colombia, México, Perú, Chile, Argentina, Ecuador, Guatemala, Panamá, República Dominicana, España o Estados Unidos. Se usa para los feriados, que son de los días que más mueven las ventas.'],
         ] },
         { t: 'p', text: 'Al subir el archivo (o elegir uno), StockAI lo lee. Si reconoce con certeza las tres columnas obligatorias, salta directo al paso 3 y te dice cuáles usó («Reconocimos las columnas de tu archivo: producto…, fecha… y cantidad vendida…») con el enlace **«Cambiar columnas»** para volver atrás. Si no, te lleva al paso 2.' },
-        { t: 'note', tone: 'warn', title: 'El botón de datos de ejemplo', text: '**«▶ Probar con datos de ejemplo»** carga ventas ficticias de 5 productos y entrena con ellas para mostrarte el semáforo. Usa uno de tus entrenamientos del día y la corrida queda en tu cuenta. Úsalo solo para conocer la app.' },
+        { t: 'note', tone: 'warn', title: 'El botón de datos de ejemplo', text: '**«▶ Probar con datos de ejemplo»** carga ventas ficticias de 14 productos y entrena con ellas para mostrarte el semáforo. Usa uno de tus entrenamientos del día y la corrida queda en tu cuenta. Úsalo solo para conocer la app.' },
 
         { t: 'h2', id: 'step-2', text: 'Paso 2: Confirma columnas' },
         { t: 'img', src: 'mis-ventas-03-columnas', size: [2880, 1800], alt: 'Paso 2 con la lectura guiada del archivo, el resumen de productos y periodos y la vista previa de las primeras filas', caption: 'Paso 2: StockAI dice cómo leyó tu archivo y pregunta lo que no sabe.' },
@@ -858,7 +858,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['Which country do you sell in?', 'Costa Rica, Colombia, Mexico, Peru, Chile, Argentina, Ecuador, Guatemala, Panama, Dominican Republic, Spain or United States. It is used for public holidays, which are among the days that move sales the most.'],
         ] },
         { t: 'p', text: 'When you upload (or pick) a file, StockAI reads it. If it recognises the three required columns with certainty, it jumps straight to step 3 and tells you which ones it used (“We recognised the columns of your file: product…, date… and quantity sold…”) with the **“Change columns”** link to go back. Otherwise it takes you to step 2.' },
-        { t: 'note', tone: 'warn', title: 'The sample data button', text: '**“▶ Try with sample data”** loads fictional sales for 5 products and trains on them to show you the stock signals. It uses one of your daily trainings and the run stays in your account. Use it only to get to know the app.' },
+        { t: 'note', tone: 'warn', title: 'The sample data button', text: '**“▶ Try with sample data”** loads fictional sales for 14 products and trains on them to show you the stock signals. It uses one of your daily trainings and the run stays in your account. Use it only to get to know the app.' },
 
         { t: 'h2', id: 'step-2', text: 'Step 2: Confirm columns' },
         { t: 'img', src: 'mis-ventas-03-columnas', size: [2880, 1800], alt: 'Step 2 with the guided reading of the file, the summary of products and periods, and a preview of the first rows', caption: 'Step 2: StockAI says how it read your file and asks what it does not know.' },

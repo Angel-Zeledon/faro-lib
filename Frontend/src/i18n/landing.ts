@@ -62,7 +62,10 @@ export interface LandingCopy {
   // ariaLabel names the <nav> landmark for screen readers. A link's href is
   // either `#anchor` (a section of the home page) or `/slug` (a subpage);
   // components/landing/chrome.tsx resolves both from wherever it is rendered.
+  // A link whose href is '/capacitacion' opens the training site (learning.stockai.es, lib/learning.ts learningHref).
   nav: { links: [string, string][]; signIn: string; signUp: string; menu: string; ariaLabel: string; search: string }
+  // The training and certification site, on the home page (owner's request, 2026-11-22).
+  training: { tag: string; title: string; lead: string; points: string[]; cta: string; ctaExam: string }
   heroPills: string[]
   footerLinks: { product: [string, string][]; company: [string, string][] }
   // `ctaTrial` leads to /prueba: a throwaway account (temporary username and
@@ -240,6 +243,7 @@ const es: LandingCopy = {
       ['/como-funciona', 'Cómo funciona'],
       ['/industrias', 'Industrias'],
       ['/precios', 'Precio'],
+      ['/capacitacion', 'Capacitación'],
       ['/desarrolladores', 'API'],
       ['/docs', 'Ayuda'],
       ['/contacto', 'Contacto'],
@@ -249,6 +253,19 @@ const es: LandingCopy = {
     menu: 'Menú',
     ariaLabel: 'Navegación principal',
     search: 'Buscar',
+  },
+  training: {
+    tag: 'Capacitación y certificación',
+    title: 'Tu equipo aprende StockAI solo, y se certifica.',
+    lead: 'Siete lecciones cortas sobre el trabajo de todos los días, cada una con su test de práctica. Al final, un examen y un certificado que cualquiera puede verificar. Gratis, en español, inglés y portugués.',
+    points: [
+      'Lecciones en el orden en que se usa la app: subir ventas, leer el semáforo, inventario, pedidos, pronósticos y equipo.',
+      'Tests de práctica que explican cada respuesta y enlazan a la ayuda.',
+      'Examen de 30 preguntas al azar; con el 80 % recibes tu certificado por correo, en PDF.',
+      'Para empresas: el administrador ve quién estudió, quién aprobó y quién está certificado.',
+    ],
+    cta: 'Ir a la capacitación',
+    ctaExam: 'Rendir el examen',
   },
   heroPills: ['Distribución', 'Retail', 'Manufactura', 'Mayoristas', 'E-commerce'],
   footerLinks: {
@@ -837,6 +854,7 @@ const en: LandingCopy = {
       ['/como-funciona', 'How it works'],
       ['/industrias', 'Industries'],
       ['/precios', 'Pricing'],
+      ['/capacitacion', 'Training'],
       ['/desarrolladores', 'API'],
       ['/docs', 'Help'],
       ['/contacto', 'Contact'],
@@ -846,6 +864,19 @@ const en: LandingCopy = {
     menu: 'Menu',
     ariaLabel: 'Main navigation',
     search: 'Search',
+  },
+  training: {
+    tag: 'Training and certification',
+    title: 'Your team learns StockAI on its own, and gets certified.',
+    lead: 'Seven short lessons on the everyday work, each with its practice test. At the end, an exam and a certificate anyone can verify. Free, in Spanish, English and Portuguese.',
+    points: [
+      'Lessons in the order the app is used: uploading sales, reading the traffic light, inventory, orders, forecasts and the team.',
+      'Practice tests that explain every answer and link to the help center.',
+      'A 30-question exam drawn at random; with 80 % you get your certificate by email, as a PDF.',
+      'For companies: the administrator sees who studied, who passed and who is certified.',
+    ],
+    cta: 'Go to the training',
+    ctaExam: 'Take the exam',
   },
   heroPills: ['Distribution', 'Retail', 'Manufacturing', 'Wholesale', 'E-commerce'],
   footerLinks: {

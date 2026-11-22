@@ -85,7 +85,7 @@ export const en: QuizCopy = {
     certCode: "Code {code}",
     certVerifyAt: "Verify it at {url}",
     certNote: "Online, unproctored exam.",
-    certPrint: "Print or save as PDF",
+    certPrint: "Download certificate (PDF)",
     certCopy: "Copy the link",
     certCopied: "Link copied",
     certValid: "Valid certificate",
@@ -151,11 +151,11 @@ export const en: QuizCopy = {
       label: 'First steps: your sales',
       summary: 'Uploading the sales history, confirming the columns and training the first forecast.',
       lesson: [
-        'The sales history is uploaded in **My sales** (inside Settings). It accepts CSV and Excel files (.xlsx, .xls).',
+        'The sales history is uploaded in **My sales** (inside Settings). It accepts CSV and Excel files (.xlsx).',
         'The minimum each row needs: the **date**, the **product** (code or SKU) and the **quantity sold**. Prices, costs and stock are not needed to forecast.',
         'When you confirm the columns, always choose the product column. "No, it is a single product" puts the whole file into one single series.',
         'While it trains you will see "Learning from your history": it can take a few minutes and the tab must stay open. When it finishes, it takes you to the traffic light.',
-        'To practice without your data, **Try with sample data** loads 5 made-up products. Uploading and training is for analysts and administrators.',
+        'To practice without your data, **Try with sample data** loads made-up sample sales. Uploading and training is for analysts and administrators.',
       ],
       guides: [
         { label: 'Upload your sales', href: '/docs/primeros-pasos/subir-tus-ventas' },
@@ -177,8 +177,8 @@ export const en: QuizCopy = {
         },
         {
           q: 'What file types does My sales accept?',
-          options: ['CSV and Excel (.xlsx and .xls)', 'PDF only', 'A Google Sheets link only', '.txt files only'],
-          why: 'The uploader accepts .csv, .xlsx and .xls. If your system exports another format, open it in Excel and save it as one of those.',
+          options: ['CSV and Excel (.xlsx)', 'PDF only', 'A Google Sheets link only', '.txt files only'],
+          why: 'The uploader accepts .csv and .xlsx. If your system exports another format (the old .xls too), open it in Excel and save it as .xlsx or .csv.',
           more: '/docs/solucion-de-problemas/archivo-rechazado',
         },
         {
@@ -194,8 +194,8 @@ export const en: QuizCopy = {
         },
         {
           q: 'You want a new employee to practice without using company data. What does My sales have for that?',
-          options: ['"Try with sample data", which loads 5 made-up products', 'Nothing: you have to upload a real file', 'A button that copies another company’s data', 'A mode that deletes the data when you leave'],
-          why: 'The sample data is invented sales for 5 products and takes you straight to the traffic light. There is also "Try it without signing up" on the home page, a trial account that lasts 24 hours.',
+          options: ['"Try with sample data", which loads made-up sample sales', 'Nothing: you have to upload a real file', 'A button that copies another company’s data', 'A mode that deletes the data when you leave'],
+          why: 'The sample data is invented sales and takes you straight to the traffic light. There is also "Try it without signing up" on the home page, a trial account that lasts 24 hours.',
           more: '/docs/tutorial-acceso-y-portales/probar-sin-registrarte',
         },
         {
@@ -372,7 +372,7 @@ export const en: QuizCopy = {
         {
           q: 'Only part of an order arrived. How do you record it?',
           options: ['Record arrival → type what arrived in "Arriving now" → Save quantities; it shows "Partial"', 'Mark the order as Received anyway', 'Wait until everything arrives before recording anything', 'Create a new order with what is missing'],
-          why: 'Partial receptions add up. Stock goes up with what arrived, and what is missing keeps counting as on the way until it arrives or you cancel.',
+          why: 'Partial receptions add up. Stock goes up with what arrived, and what is missing keeps counting as on the way until it arrives. An order with receptions can no longer be cancelled: if the rest will not arrive, record it as received with what came.',
           more: '/docs/tutorial-compras/pedidos',
         },
         {
@@ -484,7 +484,7 @@ export const en: QuizCopy = {
         {
           q: 'What information does the AI Assistant answer from?',
           options: ['From your company’s data in StockAI, and only what your role can see', 'From what it finds on the internet', 'From the data of all the companies that use StockAI', 'From whatever the administrator dictates'],
-          why: 'The assistant follows the same permissions as the screens, and each answer says where its data comes from so you can check the figures. If the installation has no AI model configured, it answers with a summary of your data.',
+          why: 'The assistant follows the same permissions as the screens, and each answer says where its data comes from so you can check the figures. If the installation has no AI model configured, the screen says it is not available and the rest of StockAI keeps working.',
           more: '/docs/tutorial-datos-y-analisis/asistente',
         },
       ],

@@ -1,74 +1,698 @@
 {
   "_note": "Certification exam bank (Spanish). The FIRST option of every question is the right one; the server shuffles them per exam and never sends which one is right. Keep these questions different from the practice tests in Frontend/src/i18n/learningQuiz.ts: those answers ship to the browser. Every answer is what the app does, checked against the code on 2026-11-22.",
   "questions": [
-    {"id": "start-01", "module": "start", "q": "Tu sistema exporta las ventas a un archivo .xlsx. ¿Puedes subirlo tal cual en Mis ventas?", "options": ["Sí: Mis ventas acepta .xlsx, .xls y .csv", "No: primero hay que convertirlo a PDF", "No: solo acepta .csv", "Solo si lo envías por correo a soporte"]},
-    {"id": "start-02", "module": "start", "q": "¿Cuáles son los tres pasos del asistente de Mis ventas?", "options": ["Sube tus ventas, confirma columnas, el sistema aprende", "Crea un proveedor, haz un pedido, recibe", "Elige un plan, paga, descarga", "Cuenta la bodega, aplica el conteo, cierra"]},
-    {"id": "start-03", "module": "start", "q": "Tu archivo tiene fecha, código de producto, cantidad, precio y vendedor. ¿Qué columnas son indispensables para pronosticar?", "options": ["Fecha, código de producto y cantidad", "Precio y vendedor", "Solo el precio", "Todas: si falta una, se rechaza el archivo"]},
-    {"id": "start-04", "module": "start", "q": "Elegiste por error \"No, es un solo producto\" en un archivo con 200 productos. ¿Qué consecuencia tiene?", "options": ["Todo se suma en una sola serie y pierdes el pronóstico de cada producto", "Ninguna: StockAI separa los productos después", "Se entrena solo el primer producto", "El archivo se borra"]},
-    {"id": "start-05", "module": "start", "q": "¿Quién puede subir ventas y entrenar pronósticos?", "options": ["Analistas y administradores", "Solo el rol Solo lectura", "Cualquier proveedor con el enlace", "Nadie: lo hace soporte"]},
-    {"id": "start-06", "module": "start", "q": "¿Qué hace \"Probar con datos de ejemplo\"?", "options": ["Carga ventas ficticias de 5 productos y te lleva al semáforo", "Copia los datos de otra empresa", "Borra tus datos y deja una cuenta vacía", "Envía un archivo de ejemplo a tu proveedor"]},
-    {"id": "start-07", "module": "start", "q": "La pantalla de entrenamiento dice \"No cierres esta pestaña\". ¿Qué pasa al terminar?", "options": ["Te lleva al semáforo con las sugerencias de compra", "Te pide pagar para ver el resultado", "Te envía el resultado por WhatsApp y cierra la sesión", "Vuelve al paso 1 para subir otro archivo"]},
-    {"id": "start-08", "module": "start", "q": "En \"¿Hasta cuándo quieres planificar?\" eliges 6 meses. ¿Qué cambia?", "options": ["Hasta dónde llega el pronóstico hacia adelante", "Cuántos meses de historia se usan", "Cada cuánto se envían alertas", "El plazo de pago a los proveedores"]},
-    {"id": "start-09", "module": "start", "q": "¿Qué es \"Probar sin registrarme\" en la página de StockAI?", "options": ["Una cuenta de prueba que dura 24 horas, sin registrarse", "Un video de demostración", "Una cuenta gratis para siempre con todo ilimitado", "Un formulario para hablar con ventas"]},
-
-    {"id": "today-01", "module": "today", "q": "¿Qué pantalla responde \"qué tengo que comprar hoy\"?", "options": ["Panel de compras", "Mi cuenta", "Usuarios", "Qué ha pasado"]},
-    {"id": "today-02", "module": "today", "q": "La tarjeta \"Riesgo hoy\" del Panel de compras cuenta…", "options": ["Los productos en Pedir YA", "Los productos en Sobra mercadería", "Los pedidos atrasados", "Los usuarios conectados"]},
-    {"id": "today-03", "module": "today", "q": "Un producto tiene stock para 4 días y su proveedor tarda 20 días. Con las reglas de fábrica, ¿qué señal ves?", "options": ["Pedir YA", "OK", "Sobra mercadería", "Pedir pronto"]},
-    {"id": "today-04", "module": "today", "q": "Un producto no tiene stock cargado en StockAI. ¿Qué señal muestra?", "options": ["Sin datos", "Pedir YA", "OK", "Sobra mercadería"]},
-    {"id": "today-05", "module": "today", "q": "¿Qué pasa al tocar \"Rechazar\" en una tarjeta del Panel de compras?", "options": ["Ese producto no entra en la orden y queda registrado como sugerencia no seguida", "Se borra el producto", "Se cancela el pronóstico", "Se avisa al proveedor"]},
-    {"id": "today-06", "module": "today", "q": "Aprobaste 5 productos. ¿Qué hace \"Descargar orden de compra\"?", "options": ["Guarda la orden en Pedidos y descarga el archivo", "Envía la orden al proveedor sin preguntarte", "Solo imprime la pantalla", "Paga la orden"]},
-    {"id": "today-07", "module": "today", "q": "Tocaste dos veces \"Descargar orden de compra\" con el mismo carrito. ¿Cuántas órdenes se crean?", "options": ["Una: la segunda vez avisa que ya estaba guardada", "Dos órdenes iguales", "Ninguna", "Una por cada producto"]},
-    {"id": "today-08", "module": "today", "q": "Un usuario con rol Solo lectura abre el Panel de compras. ¿Qué ve en vez de los botones de aprobar?", "options": ["Un aviso de que su rol no puede generar órdenes", "Los mismos botones, que funcionan", "Una pantalla en blanco", "Un formulario de pago"]},
-    {"id": "today-09", "module": "today", "q": "\"Ver por qué\" en una tarjeta muestra, entre otras cosas…", "options": ["La demanda diaria pronosticada, el tiempo de entrega y el stock actual", "Las contraseñas de los usuarios", "Las facturas del proveedor", "El historial de inicios de sesión"]},
-
-    {"id": "inventory-01", "module": "inventory", "q": "¿Desde dónde se abren Configurar inventario, Conteo físico y Sincronización?", "options": ["Desde el menú Más acciones de Inventario", "Desde Mis ventas", "Desde el Panel de compras", "Desde Mi cuenta"]},
-    {"id": "inventory-02", "module": "inventory", "q": "¿Qué pestañas tiene la pantalla Inventario?", "options": ["Qué pedir, Todos los productos y Por proveedor", "Ventas, Gastos e Impuestos", "Hoy, Mañana y Semana", "Clientes, Facturas y Pagos"]},
-    {"id": "inventory-03", "module": "inventory", "q": "Terminaste de contar la bodega pero todavía no aplicaste el conteo. ¿El stock cambió?", "options": ["No: cambia solo al aplicar el conteo", "Sí, cambió al contar cada producto", "Sí, quedó en cero", "Depende del proveedor"]},
-    {"id": "inventory-04", "module": "inventory", "q": "¿Cuántas veces se puede aplicar un mismo conteo físico?", "options": ["Una sola vez", "Todas las que quieras", "Dos veces", "Una vez por semana"]},
-    {"id": "inventory-05", "module": "inventory", "q": "Mientras contabas, entró una recepción de mercadería. ¿Qué pasa con ella al aplicar el conteo?", "options": ["Se respeta: el conteo aplica la diferencia y no borra la recepción", "Se pierde", "Se duplica", "Se cancela el pedido"]},
-    {"id": "inventory-06", "module": "inventory", "q": "¿Cuál es el nivel de seguridad (servicio) predeterminado de StockAI?", "options": ["95 %", "50 %", "75 %", "100 %"]},
-    {"id": "inventory-07", "module": "inventory", "q": "Un producto muestra su tiempo de entrega como estimado. ¿Qué significa?", "options": ["Que StockAI usa un supuesto (15 días) porque no se cargó el dato real", "Que el proveedor lo confirmó por escrito", "Que se aprendió de 3 entregas", "Que el producto está descontinuado"]},
-    {"id": "inventory-08", "module": "inventory", "q": "¿Quién puede editar el stock?", "options": ["Analistas y administradores", "Solo el rol Solo lectura", "Los proveedores desde su portal", "Cualquier visitante"]},
-    {"id": "inventory-09", "module": "inventory", "q": "En Reglas del semáforo bajas el corte de Pedir YA de 0,5 a 0,3 veces el tiempo de entrega. ¿Qué efecto tiene?", "options": ["Menos productos entran en Pedir YA: la cobertura tiene que ser más baja para encenderlo", "Más productos entran en Pedir YA", "Se borran las órdenes abiertas", "Cambia el pronóstico de ventas"]},
-
-    {"id": "orders-01", "module": "orders", "q": "¿Cuáles son los estados de recepción de una orden?", "options": ["En camino, Parcial, Recibida y No llegó", "Nueva, Pagada y Archivada", "Borrador, Publicada y Cerrada", "Pendiente de pago y Facturada"]},
-    {"id": "orders-02", "module": "orders", "q": "Llegó todo lo que pediste. ¿Cuál es la forma más rápida de registrarlo?", "options": ["Registrar llegada → \"Llegó todo completo\"", "Editar el stock de cada producto a mano", "Cancelar la orden", "Crear una orden nueva"]},
-    {"id": "orders-03", "module": "orders", "q": "¿Una recepción parcial le enseña a StockAI el tiempo de entrega del proveedor?", "options": ["No: se aprende cuando la orden queda recibida completa", "Sí, cada parcial cuenta como una entrega", "Sí, pero solo si es la primera", "Solo si el proveedor la confirma"]},
-    {"id": "orders-04", "module": "orders", "q": "¿Desde cuántas entregas completas el tiempo aprendido reemplaza al que cargaste?", "options": ["Desde 3", "Desde 1", "Desde 10", "Nunca lo reemplaza"]},
-    {"id": "orders-05", "module": "orders", "q": "Registraste una recepción equivocada. ¿Qué haces?", "options": ["\"Deshacer recepción\": quita el stock y el aprendizaje que esa recepción había creado", "Borrar la orden", "Nada: no se puede corregir", "Cambiar la contraseña"]},
-    {"id": "orders-06", "module": "orders", "q": "¿Cómo le llega la orden a un proveedor que solo tiene WhatsApp cargado?", "options": ["Por WhatsApp, con un enlace al PDF de la orden", "Por correo postal", "No le llega nada", "Por fax"]},
-    {"id": "orders-07", "module": "orders", "q": "¿Qué hace \"Deshacer envío\"?", "options": ["Corrige tu registro, pero no recupera el mensaje que ya le llegó al proveedor", "Borra el correo de la bandeja del proveedor", "Cancela la orden y avisa al proveedor", "Reenvía la orden"]},
-    {"id": "orders-08", "module": "orders", "q": "Una orden marcada como pagada, ¿se puede cancelar?", "options": ["No hasta desmarcar el pago", "Sí, siempre", "Sí, y se reembolsa solo", "Solo el proveedor puede cancelarla"]},
-    {"id": "orders-09", "module": "orders", "q": "En el portal del proveedor, ¿qué ve el proveedor?", "options": ["Su orden para confirmar fechas y cantidades, sin precios ni stock de tu empresa", "Todo tu inventario", "Los precios de tus otros proveedores", "Tu historial de ventas"]},
-
-    {"id": "forecast-01", "module": "forecast", "q": "En el gráfico de Pronósticos, ¿qué representa la línea \"Probable\"?", "options": ["La venta que se espera, según el modelo ganador", "La venta del año pasado", "El stock actual", "El precio de venta"]},
-    {"id": "forecast-02", "module": "forecast", "q": "¿Por qué el modelo \"MEJOR\" puede no ser el de menor error?", "options": ["Porque se elige por costo, y quedarse corto cuenta el triple que pasarse", "Porque se elige al azar", "Porque se elige el más nuevo", "Porque lo elige el proveedor"]},
-    {"id": "forecast-03", "module": "forecast", "q": "¿De dónde sale el rango Bajo–Alto del pronóstico?", "options": ["De los errores reales del pronóstico al probarlo contra tu propia historia", "De un porcentaje fijo igual para todos los productos", "De lo que dice el proveedor", "Del precio del producto"]},
-    {"id": "forecast-04", "module": "forecast", "q": "¿Qué compara la pantalla \"Pronóstico vs. realidad\"?", "options": ["Lo que se pronosticó contra lo que realmente se vendió", "Tus precios contra los de la competencia", "El stock contra lo pedido", "Dos proveedores entre sí"]},
-    {"id": "forecast-05", "module": "forecast", "q": "En \"Pronóstico vs. realidad\", un día sin venta registrada en tu archivo…", "options": ["No se compara: no cuenta como cero", "Cuenta como venta cero", "Cuenta como la venta promedio", "Bloquea toda la comparación"]},
-    {"id": "forecast-06", "module": "forecast", "q": "Excluyes un periodo atípico (una huelga, por ejemplo). ¿Cuándo tiene efecto?", "options": ["En el próximo entrenamiento o actualización del pronóstico", "De inmediato en las órdenes ya enviadas", "Nunca: es solo una nota", "Al día siguiente a las 8:00"]},
-    {"id": "forecast-07", "module": "forecast", "q": "¿Quién puede guardar un escenario?", "options": ["Analistas y administradores (simular lo puede hacer cualquiera)", "Solo el rol Solo lectura", "Nadie: los escenarios no se guardan", "Solo los proveedores"]},
-    {"id": "forecast-08", "module": "forecast", "q": "Archivaste una actualización de pronóstico. ¿Sigue usándose para planificar compras?", "options": ["No: las archivadas no se usan para planificar, pero se pueden restaurar", "Sí, igual que antes", "Sí, pero solo los lunes", "Se borra junto con sus datos"]},
-    {"id": "forecast-09", "module": "forecast", "q": "Si la instalación no tiene un modelo de IA configurado, ¿qué hace el Asistente IA?", "options": ["Avisa que no está disponible y responde con un resumen de tus datos", "Inventa una respuesta", "Bloquea toda la app", "Responde con datos de otra empresa"]},
-
-    {"id": "team-01", "module": "team", "q": "¿Qué rol puede crear, editar y suspender usuarios?", "options": ["Administrador", "Analista", "Solo lectura", "Cualquiera"]},
-    {"id": "team-02", "module": "team", "q": "¿Cuál es la forma reversible de cortarle el acceso a alguien?", "options": ["Ponerlo en Inactivo", "Borrarlo", "Cambiar el nombre de la empresa", "Bajar el plan"]},
-    {"id": "team-03", "module": "team", "q": "Un rol personalizado puede…", "options": ["Restringir lo que alguien puede hacer dentro de su rol, nunca darle más", "Dar más permisos que un administrador", "Saltarse los límites del plan", "Ver otras empresas"]},
-    {"id": "team-04", "module": "team", "q": "Al llegar a un límite del plan, ¿qué ofrece el aviso?", "options": ["Escribirnos para ampliarlo; nada se borra", "Pagar en ese momento con tarjeta", "Borrar datos viejos para hacer espacio", "Esperar un mes"]},
-    {"id": "team-05", "module": "team", "q": "¿Quiénes reciben la alerta diaria de inventario por correo?", "options": ["Administradores y analistas", "Solo el rol Solo lectura", "Los proveedores", "Todos los clientes de la empresa"]},
-    {"id": "team-06", "module": "team", "q": "¿Cuándo se envía la alerta diaria de faltantes?", "options": ["Cada mañana, solo si hay productos en Pedir YA o Pedir pronto", "Cada hora, haya o no faltantes", "Solo el primer día del mes", "Cuando un proveedor la pide"]},
-    {"id": "team-07", "module": "team", "q": "¿Quién puede ver la pestaña Auditoría de \"Qué ha pasado\"?", "options": ["Solo un administrador", "Cualquier rol", "Los proveedores", "Nadie"]},
-    {"id": "team-08", "module": "team", "q": "¿Quién puede cambiar \"Cada cuánto se calculan tus compras\" (día, semana o mes)?", "options": ["Un administrador, y afecta a toda la empresa", "Cada usuario para sí mismo", "El proveedor", "Nadie: es fijo"]},
-    {"id": "team-09", "module": "team", "q": "¿En qué pantalla está tu nombre y tu número de WhatsApp para las alertas?", "options": ["Mi cuenta", "Panel de compras", "Pedidos", "Escenarios"]},
-
-    {"id": "concepts-01", "module": "concepts", "q": "Vendes 50 unidades por día y tienes 500. ¿Cuántos días de cobertura tienes?", "options": ["10", "50", "500", "25.000"]},
-    {"id": "concepts-02", "module": "concepts", "q": "¿Qué pasa con el stock de seguridad si subes el nivel de servicio de 90 % a 99 %?", "options": ["Aumenta, y con él el dinero en bodega", "Baja", "No cambia", "Se vuelve cero"]},
-    {"id": "concepts-03", "module": "concepts", "q": "La cantidad mínima de pedido (MOQ) en StockAI funciona como…", "options": ["Un piso: si la sugerencia es menor, se sube al mínimo", "Un múltiplo: siempre se pide en paquetes de ese tamaño", "Un tope máximo", "Un descuento"]},
-    {"id": "concepts-04", "module": "concepts", "q": "¿Qué cuenta como \"en camino\" en StockAI?", "options": ["Las unidades pedidas en órdenes abiertas que todavía no se recibieron", "Las unidades vendidas hoy", "El stock de todas las bodegas", "Las órdenes canceladas"]},
-    {"id": "concepts-05", "module": "concepts", "q": "La cantidad sugerida se calcula, en esencia, como…", "options": ["Punto de reorden menos stock actual menos lo que viene en camino", "La venta del mes pasado multiplicada por dos", "El máximo histórico de stock", "Lo que diga el proveedor"]},
-    {"id": "concepts-06", "module": "concepts", "q": "¿Por qué un proveedor con tiempo de entrega largo obliga a pedir antes?", "options": ["Porque hay que cubrir más días de venta mientras llega el pedido", "Porque cobra más caro", "Porque pide más papeleo", "No obliga: el tiempo de entrega no influye"]},
-    {"id": "concepts-07", "module": "concepts", "q": "Un producto se vende solo algunos días, con muchos días en cero. ¿Cómo se llama esa demanda?", "options": ["Intermitente", "Estacional", "Estable", "Volátil por precio"]},
-    {"id": "concepts-08", "module": "concepts", "q": "¿Qué costo tiene tener mercadería de más?", "options": ["Dinero inmovilizado y riesgo de que se venza o pase de moda", "Ninguno", "Solo el costo del flete", "Aumenta la venta automáticamente"]},
-    {"id": "concepts-09", "module": "concepts", "q": "Necesitas 250 unidades para llegar al punto de reorden, ya vienen 100 en camino y el MOQ es 200. ¿Qué cantidad sugiere StockAI?", "options": ["200", "150", "250", "350"]}
+    {
+      "id": "start-01",
+      "module": "start",
+      "q": "Tu sistema exporta las ventas a un archivo .xlsx. ¿Puedes subirlo tal cual en Mis ventas?",
+      "options": [
+        "Sí: Mis ventas acepta Excel (.xlsx) y CSV",
+        "No: primero hay que convertirlo a PDF",
+        "No: solo acepta .csv",
+        "Solo si lo envías por correo a soporte"
+      ]
+    },
+    {
+      "id": "start-02",
+      "module": "start",
+      "q": "¿Cuáles son los tres pasos del asistente de Mis ventas?",
+      "options": [
+        "Sube tus ventas, confirma columnas, el sistema aprende",
+        "Crea un proveedor, haz un pedido, recibe",
+        "Elige un plan, paga, descarga",
+        "Cuenta la bodega, aplica el conteo, cierra"
+      ]
+    },
+    {
+      "id": "start-03",
+      "module": "start",
+      "q": "Tu archivo tiene fecha, código de producto, cantidad, precio y vendedor. ¿Qué columnas son indispensables para pronosticar?",
+      "options": [
+        "Fecha, código de producto y cantidad",
+        "Precio y vendedor",
+        "Solo el precio",
+        "Todas: si falta una, se rechaza el archivo"
+      ]
+    },
+    {
+      "id": "start-04",
+      "module": "start",
+      "q": "Elegiste por error \"No, es un solo producto\" en un archivo con 200 productos. ¿Qué consecuencia tiene?",
+      "options": [
+        "Todo se suma en una sola serie y pierdes el pronóstico de cada producto",
+        "Ninguna: StockAI separa los productos después",
+        "Se entrena solo el primer producto",
+        "El archivo se borra"
+      ]
+    },
+    {
+      "id": "start-05",
+      "module": "start",
+      "q": "¿Quién puede subir ventas y entrenar pronósticos?",
+      "options": [
+        "Analistas y administradores",
+        "Solo el rol Solo lectura",
+        "Cualquier proveedor con el enlace",
+        "Nadie: lo hace soporte"
+      ]
+    },
+    {
+      "id": "start-06",
+      "module": "start",
+      "q": "¿Qué hace \"Probar con datos de ejemplo\"?",
+      "options": [
+        "Carga ventas ficticias de ejemplo y te lleva al semáforo",
+        "Copia los datos de otra empresa",
+        "Borra tus datos y deja una cuenta vacía",
+        "Envía un archivo de ejemplo a tu proveedor"
+      ]
+    },
+    {
+      "id": "start-07",
+      "module": "start",
+      "q": "La pantalla de entrenamiento dice \"No cierres esta pestaña\". ¿Qué pasa al terminar?",
+      "options": [
+        "Te lleva al semáforo con las sugerencias de compra",
+        "Te pide pagar para ver el resultado",
+        "Te envía el resultado por WhatsApp y cierra la sesión",
+        "Vuelve al paso 1 para subir otro archivo"
+      ]
+    },
+    {
+      "id": "start-08",
+      "module": "start",
+      "q": "En \"¿Hasta cuándo quieres planificar?\" eliges 6 meses. ¿Qué cambia?",
+      "options": [
+        "Hasta dónde llega el pronóstico hacia adelante",
+        "Cuántos meses de historia se usan",
+        "Cada cuánto se envían alertas",
+        "El plazo de pago a los proveedores"
+      ]
+    },
+    {
+      "id": "start-09",
+      "module": "start",
+      "q": "¿Qué es \"Probar sin registrarme\" en la página de StockAI?",
+      "options": [
+        "Una cuenta de prueba que dura 24 horas, sin registrarse",
+        "Un video de demostración",
+        "Una cuenta gratis para siempre con todo ilimitado",
+        "Un formulario para hablar con ventas"
+      ]
+    },
+    {
+      "id": "today-01",
+      "module": "today",
+      "q": "¿Qué pantalla responde \"qué tengo que comprar hoy\"?",
+      "options": [
+        "Panel de compras",
+        "Mi cuenta",
+        "Usuarios",
+        "Qué ha pasado"
+      ]
+    },
+    {
+      "id": "today-02",
+      "module": "today",
+      "q": "La tarjeta \"Riesgo hoy\" del Panel de compras cuenta…",
+      "options": [
+        "Los productos en Pedir YA",
+        "Los productos en Sobra mercadería",
+        "Los pedidos atrasados",
+        "Los usuarios conectados"
+      ]
+    },
+    {
+      "id": "today-03",
+      "module": "today",
+      "q": "Un producto tiene stock para 4 días y su proveedor tarda 20 días. Con las reglas de fábrica, ¿qué señal ves?",
+      "options": [
+        "Pedir YA",
+        "OK",
+        "Sobra mercadería",
+        "Pedir pronto"
+      ]
+    },
+    {
+      "id": "today-04",
+      "module": "today",
+      "q": "Un producto no tiene stock cargado en StockAI. ¿Qué señal muestra?",
+      "options": [
+        "Sin datos",
+        "Pedir YA",
+        "OK",
+        "Sobra mercadería"
+      ]
+    },
+    {
+      "id": "today-05",
+      "module": "today",
+      "q": "¿Qué pasa al tocar \"Rechazar\" en una tarjeta del Panel de compras?",
+      "options": [
+        "Ese producto no entra en la orden y, al generarla, queda registrado como sugerencia no seguida",
+        "Se borra el producto",
+        "Se cancela el pronóstico",
+        "Se avisa al proveedor"
+      ]
+    },
+    {
+      "id": "today-06",
+      "module": "today",
+      "q": "Aprobaste 5 productos. ¿Qué hace \"Descargar orden de compra\"?",
+      "options": [
+        "Guarda la orden en Pedidos y descarga el archivo",
+        "Envía la orden al proveedor sin preguntarte",
+        "Solo imprime la pantalla",
+        "Paga la orden"
+      ]
+    },
+    {
+      "id": "today-07",
+      "module": "today",
+      "q": "Tocaste dos veces \"Descargar orden de compra\" con el mismo carrito. ¿Cuántas órdenes se crean?",
+      "options": [
+        "Una: el segundo toque se ignora o devuelve la misma orden",
+        "Dos órdenes iguales",
+        "Ninguna",
+        "Una por cada producto"
+      ]
+    },
+    {
+      "id": "today-08",
+      "module": "today",
+      "q": "Un usuario con rol Solo lectura abre el Panel de compras. ¿Qué ve en vez de los botones de aprobar?",
+      "options": [
+        "Un aviso de que su rol no puede generar órdenes",
+        "Los mismos botones, que funcionan",
+        "Una pantalla en blanco",
+        "Un formulario de pago"
+      ]
+    },
+    {
+      "id": "today-09",
+      "module": "today",
+      "q": "\"Ver por qué\" en una tarjeta muestra, entre otras cosas…",
+      "options": [
+        "La demanda diaria pronosticada, el tiempo de entrega y el stock actual",
+        "Las contraseñas de los usuarios",
+        "Las facturas del proveedor",
+        "El historial de inicios de sesión"
+      ]
+    },
+    {
+      "id": "inventory-01",
+      "module": "inventory",
+      "q": "¿Desde dónde se abren Configurar inventario, Conteo físico y Sincronización?",
+      "options": [
+        "Desde el menú Más acciones de Inventario",
+        "Desde Mis ventas",
+        "Desde el Panel de compras",
+        "Desde Mi cuenta"
+      ]
+    },
+    {
+      "id": "inventory-02",
+      "module": "inventory",
+      "q": "¿Qué pestañas tiene la pantalla Inventario?",
+      "options": [
+        "Qué pedir, Todos los productos y Por proveedor",
+        "Ventas, Gastos e Impuestos",
+        "Hoy, Mañana y Semana",
+        "Clientes, Facturas y Pagos"
+      ]
+    },
+    {
+      "id": "inventory-03",
+      "module": "inventory",
+      "q": "Terminaste de contar la bodega pero todavía no aplicaste el conteo. ¿El stock cambió?",
+      "options": [
+        "No: cambia solo al aplicar el conteo",
+        "Sí, cambió al contar cada producto",
+        "Sí, quedó en cero",
+        "Depende del proveedor"
+      ]
+    },
+    {
+      "id": "inventory-04",
+      "module": "inventory",
+      "q": "¿Cuántas veces se puede aplicar un mismo conteo físico?",
+      "options": [
+        "Una sola vez",
+        "Todas las que quieras",
+        "Dos veces",
+        "Una vez por semana"
+      ]
+    },
+    {
+      "id": "inventory-05",
+      "module": "inventory",
+      "q": "Mientras contabas, entró una recepción de mercadería. ¿Qué pasa con ella al aplicar el conteo?",
+      "options": [
+        "Se respeta: el conteo aplica la diferencia y no borra la recepción",
+        "Se pierde",
+        "Se duplica",
+        "Se cancela el pedido"
+      ]
+    },
+    {
+      "id": "inventory-06",
+      "module": "inventory",
+      "q": "¿Cuál es el nivel de seguridad (servicio) predeterminado de StockAI?",
+      "options": [
+        "95 %",
+        "50 %",
+        "75 %",
+        "100 %"
+      ]
+    },
+    {
+      "id": "inventory-07",
+      "module": "inventory",
+      "q": "Un producto muestra su tiempo de entrega como estimado. ¿Qué significa?",
+      "options": [
+        "Que StockAI usa un supuesto (15 días) porque no se cargó el dato real",
+        "Que el proveedor lo confirmó por escrito",
+        "Que se aprendió de 3 entregas",
+        "Que el producto está descontinuado"
+      ]
+    },
+    {
+      "id": "inventory-08",
+      "module": "inventory",
+      "q": "¿Quién puede editar el stock?",
+      "options": [
+        "Analistas y administradores",
+        "Solo el rol Solo lectura",
+        "Los proveedores desde su portal",
+        "Cualquier visitante"
+      ]
+    },
+    {
+      "id": "inventory-09",
+      "module": "inventory",
+      "q": "En Reglas del semáforo bajas el corte de Pedir YA de 0,5 a 0,3 veces el tiempo de entrega. ¿Qué efecto tiene?",
+      "options": [
+        "Menos productos entran en Pedir YA: la cobertura tiene que ser más baja para encenderlo",
+        "Más productos entran en Pedir YA",
+        "Se borran las órdenes abiertas",
+        "Cambia el pronóstico de ventas"
+      ]
+    },
+    {
+      "id": "orders-01",
+      "module": "orders",
+      "q": "¿Cuáles son los estados de recepción de una orden?",
+      "options": [
+        "En camino, Parcial, Recibida y No llegó",
+        "Nueva, Pagada y Archivada",
+        "Borrador, Publicada y Cerrada",
+        "Pendiente de pago y Facturada"
+      ]
+    },
+    {
+      "id": "orders-02",
+      "module": "orders",
+      "q": "Llegó todo lo que pediste. ¿Cuál es la forma más rápida de registrarlo?",
+      "options": [
+        "Registrar llegada → \"Llegó todo completo\"",
+        "Editar el stock de cada producto a mano",
+        "Cancelar la orden",
+        "Crear una orden nueva"
+      ]
+    },
+    {
+      "id": "orders-03",
+      "module": "orders",
+      "q": "¿Una recepción parcial le enseña a StockAI el tiempo de entrega del proveedor?",
+      "options": [
+        "No: se aprende cuando la orden queda recibida completa",
+        "Sí, cada parcial cuenta como una entrega",
+        "Sí, pero solo si es la primera",
+        "Solo si el proveedor la confirma"
+      ]
+    },
+    {
+      "id": "orders-04",
+      "module": "orders",
+      "q": "¿Desde cuántas entregas completas el tiempo aprendido reemplaza al que cargaste?",
+      "options": [
+        "Desde 3",
+        "Desde 1",
+        "Desde 10",
+        "Nunca lo reemplaza"
+      ]
+    },
+    {
+      "id": "orders-05",
+      "module": "orders",
+      "q": "Registraste una recepción equivocada. ¿Qué haces?",
+      "options": [
+        "\"Deshacer recepción\": quita el stock y el aprendizaje que esa recepción había creado",
+        "Borrar la orden",
+        "Nada: no se puede corregir",
+        "Cambiar la contraseña"
+      ]
+    },
+    {
+      "id": "orders-06",
+      "module": "orders",
+      "q": "¿Cómo le llega la orden a un proveedor que solo tiene WhatsApp cargado?",
+      "options": [
+        "Por WhatsApp, con un enlace al PDF de la orden",
+        "Por correo postal",
+        "No le llega nada",
+        "Por fax"
+      ]
+    },
+    {
+      "id": "orders-07",
+      "module": "orders",
+      "q": "¿Qué hace \"Deshacer envío\"?",
+      "options": [
+        "Corrige tu registro, pero no recupera el mensaje que ya le llegó al proveedor",
+        "Borra el correo de la bandeja del proveedor",
+        "Cancela la orden y avisa al proveedor",
+        "Reenvía la orden"
+      ]
+    },
+    {
+      "id": "orders-08",
+      "module": "orders",
+      "q": "Una orden marcada como pagada, ¿se puede cancelar?",
+      "options": [
+        "No hasta desmarcar el pago",
+        "Sí, siempre",
+        "Sí, y se reembolsa solo",
+        "Solo el proveedor puede cancelarla"
+      ]
+    },
+    {
+      "id": "orders-09",
+      "module": "orders",
+      "q": "En el portal del proveedor, ¿qué ve el proveedor?",
+      "options": [
+        "Su orden para confirmar fechas y cantidades, sin precios ni stock de tu empresa",
+        "Todo tu inventario",
+        "Los precios de tus otros proveedores",
+        "Tu historial de ventas"
+      ]
+    },
+    {
+      "id": "forecast-01",
+      "module": "forecast",
+      "q": "En el gráfico de Pronósticos, ¿qué representa la línea \"Probable\"?",
+      "options": [
+        "La venta que se espera, según el modelo ganador",
+        "La venta del año pasado",
+        "El stock actual",
+        "El precio de venta"
+      ]
+    },
+    {
+      "id": "forecast-02",
+      "module": "forecast",
+      "q": "¿Por qué el modelo \"MEJOR\" puede no ser el de menor error?",
+      "options": [
+        "Porque se elige por costo, y quedarse corto cuenta el triple que pasarse",
+        "Porque se elige al azar",
+        "Porque se elige el más nuevo",
+        "Porque lo elige el proveedor"
+      ]
+    },
+    {
+      "id": "forecast-03",
+      "module": "forecast",
+      "q": "¿De dónde sale el rango Bajo–Alto del pronóstico?",
+      "options": [
+        "De los errores reales del pronóstico al probarlo contra tu propia historia",
+        "De un porcentaje fijo igual para todos los productos",
+        "De lo que dice el proveedor",
+        "Del precio del producto"
+      ]
+    },
+    {
+      "id": "forecast-04",
+      "module": "forecast",
+      "q": "¿Qué compara la pantalla \"Pronóstico vs. realidad\"?",
+      "options": [
+        "Lo que se pronosticó contra lo que realmente se vendió",
+        "Tus precios contra los de la competencia",
+        "El stock contra lo pedido",
+        "Dos proveedores entre sí"
+      ]
+    },
+    {
+      "id": "forecast-05",
+      "module": "forecast",
+      "q": "En \"Pronóstico vs. realidad\", un día sin venta registrada en tu archivo…",
+      "options": [
+        "No se compara: no cuenta como cero",
+        "Cuenta como venta cero",
+        "Cuenta como la venta promedio",
+        "Bloquea toda la comparación"
+      ]
+    },
+    {
+      "id": "forecast-06",
+      "module": "forecast",
+      "q": "Excluyes un periodo atípico (una huelga, por ejemplo). ¿Cuándo tiene efecto?",
+      "options": [
+        "En el próximo entrenamiento o actualización del pronóstico",
+        "De inmediato en las órdenes ya enviadas",
+        "Nunca: es solo una nota",
+        "Al día siguiente a las 8:00"
+      ]
+    },
+    {
+      "id": "forecast-07",
+      "module": "forecast",
+      "q": "¿Quién puede guardar un escenario?",
+      "options": [
+        "Analistas y administradores (simular lo puede hacer cualquiera)",
+        "Solo el rol Solo lectura",
+        "Nadie: los escenarios no se guardan",
+        "Solo los proveedores"
+      ]
+    },
+    {
+      "id": "forecast-08",
+      "module": "forecast",
+      "q": "Archivaste una actualización de pronóstico. ¿Sigue usándose para planificar compras?",
+      "options": [
+        "No: las archivadas no se usan para planificar, pero se pueden restaurar",
+        "Sí, igual que antes",
+        "Sí, pero solo los lunes",
+        "Se borra junto con sus datos"
+      ]
+    },
+    {
+      "id": "forecast-09",
+      "module": "forecast",
+      "q": "Si la instalación no tiene un modelo de IA configurado, ¿qué hace el Asistente IA?",
+      "options": [
+        "Avisa que no está disponible en esta instalación; el resto de StockAI sigue funcionando",
+        "Inventa una respuesta",
+        "Bloquea toda la app",
+        "Responde con datos de otra empresa"
+      ]
+    },
+    {
+      "id": "team-01",
+      "module": "team",
+      "q": "¿Qué rol puede crear, editar y suspender usuarios?",
+      "options": [
+        "Administrador",
+        "Analista",
+        "Solo lectura",
+        "Cualquiera"
+      ]
+    },
+    {
+      "id": "team-02",
+      "module": "team",
+      "q": "¿Cuál es la forma reversible de cortarle el acceso a alguien?",
+      "options": [
+        "Ponerlo en Inactivo",
+        "Borrarlo",
+        "Cambiar el nombre de la empresa",
+        "Bajar el plan"
+      ]
+    },
+    {
+      "id": "team-03",
+      "module": "team",
+      "q": "Un rol personalizado puede…",
+      "options": [
+        "Restringir lo que alguien puede hacer dentro de su rol, nunca darle más",
+        "Dar más permisos que un administrador",
+        "Saltarse los límites del plan",
+        "Ver otras empresas"
+      ]
+    },
+    {
+      "id": "team-04",
+      "module": "team",
+      "q": "Al llegar a un límite de tu plan, ¿qué pasa con lo que ya tenías?",
+      "options": [
+        "Nada: la acción se detiene y lo que ya tenías sigue igual",
+        "Se borran los productos más viejos",
+        "La cuenta queda bloqueada",
+        "Se borra el último pronóstico"
+      ]
+    },
+    {
+      "id": "team-05",
+      "module": "team",
+      "q": "¿Quiénes reciben la alerta diaria de inventario por correo?",
+      "options": [
+        "Administradores y analistas",
+        "Solo el rol Solo lectura",
+        "Los proveedores",
+        "Todos los clientes de la empresa"
+      ]
+    },
+    {
+      "id": "team-06",
+      "module": "team",
+      "q": "¿Cuándo se envía la alerta diaria de faltantes?",
+      "options": [
+        "Cada mañana, solo si hay productos en Pedir YA o Pedir pronto",
+        "Cada hora, haya o no faltantes",
+        "Solo el primer día del mes",
+        "Cuando un proveedor la pide"
+      ]
+    },
+    {
+      "id": "team-07",
+      "module": "team",
+      "q": "¿Quién puede ver la pestaña Auditoría de \"Qué ha pasado\"?",
+      "options": [
+        "Solo un administrador",
+        "Cualquier rol",
+        "Los proveedores",
+        "Nadie"
+      ]
+    },
+    {
+      "id": "team-08",
+      "module": "team",
+      "q": "¿Quién puede cambiar \"Cada cuánto se calculan tus compras\" (día, semana o mes)?",
+      "options": [
+        "Un administrador, y afecta a toda la empresa",
+        "Cada usuario para sí mismo",
+        "El proveedor",
+        "Nadie: es fijo"
+      ]
+    },
+    {
+      "id": "team-09",
+      "module": "team",
+      "q": "¿En qué pantalla está tu nombre y tu número de WhatsApp para las alertas?",
+      "options": [
+        "Mi cuenta",
+        "Panel de compras",
+        "Pedidos",
+        "Escenarios"
+      ]
+    },
+    {
+      "id": "concepts-01",
+      "module": "concepts",
+      "q": "Vendes 50 unidades por día y tienes 500. ¿Cuántos días de cobertura tienes?",
+      "options": [
+        "10",
+        "50",
+        "500",
+        "25.000"
+      ]
+    },
+    {
+      "id": "concepts-02",
+      "module": "concepts",
+      "q": "¿Qué pasa con el stock de seguridad si subes el nivel de servicio de 90 % a 99 %?",
+      "options": [
+        "Aumenta, y con él el dinero en bodega",
+        "Baja",
+        "No cambia",
+        "Se vuelve cero"
+      ]
+    },
+    {
+      "id": "concepts-03",
+      "module": "concepts",
+      "q": "La cantidad mínima de pedido (MOQ) en StockAI funciona como…",
+      "options": [
+        "Un piso: si la sugerencia es menor, se sube al mínimo",
+        "Un múltiplo: siempre se pide en paquetes de ese tamaño",
+        "Un tope máximo",
+        "Un descuento"
+      ]
+    },
+    {
+      "id": "concepts-04",
+      "module": "concepts",
+      "q": "¿Qué cuenta como \"en camino\" en StockAI?",
+      "options": [
+        "Las unidades pedidas en órdenes abiertas que todavía no se recibieron",
+        "Las unidades vendidas hoy",
+        "El stock de todas las bodegas",
+        "Las órdenes canceladas"
+      ]
+    },
+    {
+      "id": "concepts-05",
+      "module": "concepts",
+      "q": "La cantidad sugerida se calcula, en esencia, como…",
+      "options": [
+        "Punto de reorden menos stock actual menos lo que viene en camino",
+        "La venta del mes pasado multiplicada por dos",
+        "El máximo histórico de stock",
+        "Lo que diga el proveedor"
+      ]
+    },
+    {
+      "id": "concepts-06",
+      "module": "concepts",
+      "q": "¿Por qué un proveedor con tiempo de entrega largo obliga a pedir antes?",
+      "options": [
+        "Porque hay que cubrir más días de venta mientras llega el pedido",
+        "Porque cobra más caro",
+        "Porque pide más papeleo",
+        "No obliga: el tiempo de entrega no influye"
+      ]
+    },
+    {
+      "id": "concepts-07",
+      "module": "concepts",
+      "q": "Un producto se vende solo algunos días, con muchos días en cero. ¿Cómo se llama esa demanda?",
+      "options": [
+        "Intermitente",
+        "Estacional",
+        "Estable",
+        "Volátil por precio"
+      ]
+    },
+    {
+      "id": "concepts-08",
+      "module": "concepts",
+      "q": "¿Qué costo tiene tener mercadería de más?",
+      "options": [
+        "Dinero inmovilizado y riesgo de que se venza o pase de moda",
+        "Ninguno",
+        "Solo el costo del flete",
+        "Aumenta la venta automáticamente"
+      ]
+    },
+    {
+      "id": "concepts-09",
+      "module": "concepts",
+      "q": "Necesitas 250 unidades para llegar al punto de reorden, ya vienen 100 en camino y el MOQ es 200. ¿Qué cantidad sugiere StockAI?",
+      "options": [
+        "200",
+        "150",
+        "250",
+        "350"
+      ]
+    }
   ]
 }
