@@ -243,9 +243,10 @@ class TestNothingLeavesUnapproved:
         pdf.parent.mkdir(parents=True, exist_ok=True)
         pdf.write_bytes(b"%PDF-1.4 test")
         try:
-            assert client.get(f"/api/v1/inventory/po/{po}/pdf/acme").status_code == 200
+            from backend.inventory.po_pdf import signed_pdf_path
+            assert client.get(signed_pdf_path(po, "acme")).status_code == 200
             self._setup(client, tid)
-            blocked = client.get(f"/api/v1/inventory/po/{po}/pdf/acme")
+            blocked = client.get(signed_pdf_path(po, "acme"))
             assert blocked.status_code == 409
         finally:
             pdf.unlink(missing_ok=True)

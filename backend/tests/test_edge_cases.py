@@ -96,8 +96,8 @@ UNAUTHENTICATED = {
     "POST /api/v1/supplier-portal/{token}/confirm": "the supplier's link token is the credential",
     # Machine callers authorised by request signature, not by a user token.
     "POST /api/v1/whatsapp/inbound": "Twilio webhook, verified by signature",
-    # Deliberate: Twilio's MediaUrl fetch cannot carry a Bearer token, and the
-    # id is unguessable. See the docstring on the route itself.
+    # Deliberate: Twilio's MediaUrl fetch cannot carry a Bearer token; the link
+    # is HMAC-signed per order and supplier, and expires (po_pdf.signed_pdf_path).
     "GET /api/v1/inventory/po/{po_log_id}/pdf/{supplier_slug}": (
         "WhatsApp media fetch cannot send a Bearer token"
     ),

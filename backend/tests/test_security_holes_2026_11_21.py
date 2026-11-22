@@ -351,3 +351,30 @@ def test_opening_the_same_link_twice_is_still_a_success(client, test_tenant):
     assert client.post("/api/v1/auth/verify-email", json={"token": token}).status_code == 200
     assert query_one("SELECT email_verified FROM users WHERE id = %s",
                      (u["id"],))["email_verified"] is True
+
+
+# ── Public PO PDF: signed per order AND supplier ────────────────────────────
+
+def test_po_pdf_needs_a_signature_for_that_exact_supplier(client, test_tenant):
+    """Every supplier holds the order id (it is printed in its PDF); a slug is
+    a name. Before the signature, supplier A fetched supplier B's lines,
+    prices and confirmation link by guessing names."""
+    from backend.inventory.po_pdf import signed_pdf_path
+    from backend.storage import paths
+    tid = test_tenant["id"]
+    po = f"po_{uuid4().hex[:12]}"
+    for slug in ("acme", "rival"):
+        f = paths.po_pdf_file(tid, po, slug)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"%PDF-1.4 test")
+    try:
+        assert client.get(f"/api/v1/inventory/po/{po}/pdf/rival").status_code == 404
+        acme = signed_pdf_path(po, "acme")
+        # Acme's signature does not open Rival's document.
+        assert client.get(acme.replace("/pdf/acme?", "/pdf/rival?")).status_code == 404
+        assert client.get(acme).status_code == 200
+        expired = signed_pdf_path(po, "acme", ttl_days=-1)
+        assert client.get(expired).status_code == 404
+    finally:
+        for slug in ("acme", "rival"):
+            paths.po_pdf_file(tid, po, slug).unlink(missing_ok=True)

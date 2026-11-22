@@ -2272,7 +2272,9 @@ _PO_PDF_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 
 
 @router.get("/po/{po_log_id}/pdf/{supplier_slug}")
-def download_po_pdf(po_log_id: str, supplier_slug: str):
+def download_po_pdf(po_log_id: str, supplier_slug: str,
+                    exp: Optional[str] = Query(default=None),
+                    sig: Optional[str] = Query(default=None)):
     """
     Serves a generated PO PDF by (po_log_id, supplier_slug) — INTENTIONALLY
     unauthenticated. Twilio's WhatsApp MediaUrl fetch cannot carry this app's
@@ -2289,6 +2291,12 @@ def download_po_pdf(po_log_id: str, supplier_slug: str):
     # the only credential this route has, so it must match exactly or not at all.
     if not (_PO_PDF_ID.fullmatch(po_log_id or "") and _PO_PDF_ID.fullmatch(supplier_slug or "")):
         raise AppError("po_pdf_not_found", "Purchase order PDF not found", status_code=404)
+    # The link is signed for ONE supplier of ONE order and expires
+    # (po_pdf.signed_pdf_path): the order id is printed in every supplier's
+    # PDF, so id + a guessable name was no credential at all. A bad, missing
+    # or expired signature is the same 404 as a missing file.
+    if not po_pdf.pdf_signature_valid(po_log_id, supplier_slug, exp, sig):
+        raise AppError("po_pdf_not_found", "Purchase order PDF not found", status_code=404)
 
     # po_log_id is not tenant-scoped here on purpose (see docstring) — we
     # don't have a tenant to scope by without auth, so we search every
@@ -2304,6 +2312,14 @@ def download_po_pdf(po_log_id: str, supplier_slug: str):
         # one and has not got it.
         from backend.inventory import po_approval_service as approval_svc
         approval_svc.assert_sendable(candidate.parent.name, po_log_id)
+        # A cancelled order's document is not served any more.
+        from backend.db.connection import query_one
+        row = query_one(
+            "SELECT cancelled_at FROM inventory_po_log WHERE tenant_id = %s AND id = %s",
+            (candidate.parent.name, po_log_id),
+        )
+        if row and row.get("cancelled_at"):
+            raise AppError("po_pdf_not_found", "Purchase order PDF not found", status_code=404)
         return FileResponse(candidate, media_type="application/pdf", filename=candidate.name)
     raise AppError("po_pdf_not_found", "Purchase order PDF not found", status_code=404)
 
@@ -2448,7 +2464,7 @@ def send_po_to_suppliers(
 
         whatsapp_ok = False
         if supplier.get("whatsapp"):
-            media_url = f"{settings.frontend_url}/api/v1/inventory/po/{po_log_id}/pdf/{slug}"
+            media_url = f"{settings.frontend_url}{po_pdf.signed_pdf_path(po_log_id, slug)}"
             text = wa_mod.build_po_supplier_text(
                 supplier_name, po_log_id, supplier_items,
                 confirm_url=confirm_url if link_in_whatsapp else None,

@@ -121,7 +121,8 @@ class TestSendPOEndpoint:
         slug = slugify_supplier_name(supplier_name)
         # No Authorization header — this route must be publicly reachable
         # (Twilio's MediaUrl fetch can't carry our Bearer token).
-        pdf_resp = client.get(f"/api/v1/inventory/po/{po['id']}/pdf/{slug}")
+        from backend.inventory.po_pdf import signed_pdf_path
+        pdf_resp = client.get(signed_pdf_path(po["id"], slug))
         assert pdf_resp.status_code == 200
         assert pdf_resp.headers["content-type"] == "application/pdf"
 

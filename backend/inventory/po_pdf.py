@@ -209,3 +209,38 @@ def generate_po_pdf(
         return path.with_suffix(".txt")
 
     return path
+
+
+# ── The public link to one supplier's PDF ────────────────────────────────────
+# The download route is unauthenticated (Twilio's MediaUrl fetch cannot carry a
+# Bearer token). It used to take only (order id, supplier slug) — but every
+# supplier holds the order id (printed in its own PDF) and a slug is a name, so
+# supplier A could read supplier B's lines and prices, and B's confirmation
+# link printed in them, by guessing names. The link now carries an HMAC over
+# (order, slug, expiry) with the deployment's secret key.
+
+PDF_LINK_TTL_DAYS = 14
+
+
+def _pdf_sig(po_log_id: str, slug: str, exp: int) -> str:
+    import hashlib
+    import hmac
+    from backend.config import settings
+    msg = f"po-pdf:{po_log_id}:{slug}:{exp}".encode()
+    return hmac.new(settings.secret_key.encode(), msg, hashlib.sha256).hexdigest()[:32]
+
+
+def signed_pdf_path(po_log_id: str, slug: str, *, ttl_days: int = PDF_LINK_TTL_DAYS) -> str:
+    """`/api/v1/inventory/po/<id>/pdf/<slug>?exp=..&sig=..` for one supplier."""
+    import time
+    exp = int(time.time()) + ttl_days * 86400
+    return (f"/api/v1/inventory/po/{po_log_id}/pdf/{slug}"
+            f"?exp={exp}&sig={_pdf_sig(po_log_id, slug, exp)}")
+
+
+def pdf_signature_valid(po_log_id: str, slug: str, exp: str | None, sig: str | None) -> bool:
+    import hmac
+    import time
+    if not exp or not sig or not exp.isdigit() or int(exp) < time.time():
+        return False
+    return hmac.compare_digest(_pdf_sig(po_log_id, slug, int(exp)), sig)
