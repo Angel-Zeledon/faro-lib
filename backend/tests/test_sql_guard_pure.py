@@ -122,6 +122,81 @@ class TestOnlyReads:
         assert err.params == {"function": function}
 
 
+class TestQuotedFunctionNamesAreSeen:
+    """A quoted identifier is still a NAME to the database: `"pg_sleep"(1)`
+    calls pg_sleep. The function scan used to run on text whose quoted
+    identifiers had been blanked, so every one of these was accepted."""
+
+    @pytest.mark.parametrize("sql, function, engine", [
+        ('SELECT "pg_read_file"(\'/etc/passwd\')', "pg_read_file", "postgresql"),
+        ('SELECT pg_catalog."pg_terminate_backend"(pid) FROM pg_stat_activity',
+         "pg_terminate_backend", "postgresql"),
+        ('SELECT * FROM "dblink_exec"(\'dbname=erp\', \'DROP TABLE orders\')', "dblink_exec", "postgresql"),
+        ('SELECT "set_config"(\'statement_timeout\',\'0\',false)', "set_config", "postgresql"),
+        ('SELECT "pg_sleep"(3600)', "pg_sleep", "postgresql"),
+        ('SELECT "pg_catalog"."pg_sleep" (1)', "pg_sleep", "postgresql"),
+        ('SELECT "PG_SLEEP"(1)', "pg_sleep", "postgresql"),
+        ('SELECT "pg_sleep" /* gap */ (1)', "pg_sleep", "postgresql"),
+        ('SELECT "DBMS_XMLGEN"."GETXML"(\'select 1 from dual\') FROM dual', "dbms_xmlgen", "oracle"),
+        ('SELECT "UTL_HTTP"."REQUEST"(\'http://10.0.0.1/\') FROM dual', "utl_http", "oracle"),
+        ("SELECT `sleep`(10)", "sleep", "mysql"),
+        ("SELECT `load_file`('/etc/passwd')", "load_file", "mysql"),
+        ("SELECT * FROM [master].[sys].[fn_xe_file_target_read_file]('x', NULL, NULL, NULL)",
+         "fn_xe_file_target_read_file", "mssql"),
+    ])
+    def test_quoted_function_call_refused(self, sql, function, engine):
+        err = _refused(sql, engine)
+        assert err.code == "sql_forbidden_function"
+        assert err.params == {"function": function}
+
+    @pytest.mark.parametrize("sql, function, engine", [
+        ("SELECT * FROM ts_stat('SELECT 1')", "ts_stat", "postgresql"),
+        ("SELECT ts_rewrite('a & b'::tsquery, 'SELECT t, s FROM aliases')", "ts_rewrite", "postgresql"),
+        ("SELECT pg_notify('ch', 'x')", "pg_notify", "postgresql"),
+        ("SELECT pg_try_advisory_lock(1)", "pg_try_advisory_lock", "postgresql"),
+        ("SELECT pg_stat_reset()", "pg_stat_reset", "postgresql"),
+        ("SELECT pg_ls_dir('.')", "pg_ls_dir", "postgresql"),
+        ("SELECT pg_stat_file('postgresql.conf')", "pg_stat_file", "postgresql"),
+        ("SELECT lo_import('/etc/passwd')", "lo_import", "postgresql"),
+        ("SELECT sys_exec('id')", "sys_exec", "mysql"),
+        ("SELECT HTTPURITYPE('http://10.0.0.1/').getclob() FROM dual", "httpuritype", "oracle"),
+    ])
+    def test_newly_listed_function_refused(self, sql, function, engine):
+        err = _refused(sql, engine)
+        assert err.code == "sql_forbidden_function"
+        assert err.params == {"function": function}
+
+    def test_a_quoted_package_reference_without_parentheses_is_refused(self):
+        err = _refused('SELECT "DBMS_RANDOM"."VALUE" FROM dual', "oracle")
+        assert err.code == "sql_forbidden_function"
+        assert err.params == {"function": "dbms_random"}
+
+    def test_unicode_escaped_identifier_is_refused(self):
+        """U&"pg\\005fsleep" spells pg_sleep without the letters; with
+        UESCAPE any character can be the escape, so the prefix is refused."""
+        for sql in ('SELECT U&"pg\\005fsleep"(1)', "SELECT U&\"pg!005fsleep\" UESCAPE '!' (1)",
+                    'SELECT u&"x" FROM t'):
+            err = _refused(sql)
+            assert err.code == "sql_unsupported_syntax", sql
+            assert err.params == {"construct": 'U&"'}
+
+    @pytest.mark.parametrize("sql, engine", [
+        ('SELECT "Fecha", "Ventas" FROM "Pedidos"', "postgresql"),
+        ('SELECT "pg_sleep", "dblink" FROM "t"', "postgresql"),
+        ('SELECT "p"."Fecha", SUM("p"."Ventas") FROM "public"."Pedidos" AS "p" GROUP BY 1', "postgresql"),
+        ('SELECT lower("Nombre") FROM "Clientes"', "postgresql"),
+        ('WITH "m"("a", "b") AS (SELECT 1, 2) SELECT * FROM "m"', "postgresql"),
+        ('SELECT * FROM (VALUES (1)) AS "v"("x")', "postgresql"),
+        ('SELECT "Order ""Date""" FROM t', "postgresql"),
+        ("SELECT [Order Date], SUM([Qty]) FROM [dbo].[Sales] GROUP BY [Order Date]", "mssql"),
+        ("SELECT `Fecha`, COUNT(`sku`) FROM `ventas` GROUP BY `Fecha`", "mysql"),
+        ('SELECT "FECHA", "VENTAS" FROM "PEDIDOS"', "oracle"),
+        ("SELECT nombre FROM t WHERE nombre = 'U&x'", "postgresql"),
+    ])
+    def test_legitimate_quoted_identifiers_still_pass(self, sql, engine):
+        assert validate_read_only_sql(sql, engine) == sql
+
+
 class TestAmbiguousSyntaxIsRefused:
     """Where engines disagree about where a string ends, guessing is how a
     string on one engine becomes code on another."""

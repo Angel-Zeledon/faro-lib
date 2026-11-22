@@ -26,6 +26,7 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from backend.auth.social import flow, providers
+from backend.auth.social.providers import SocialAuthError
 from backend.auth.sso import oidc
 from backend.db.connection import execute, query, query_one
 
@@ -387,6 +388,39 @@ class TestConfiguration:
         monkeypatch.setattr(oidc, "_resolve_host", lambda host: ["10.1.2.3"])
         r = company.save()
         assert r.status_code == 422 and r.json()["error_code"] == "sso_url_not_allowed"
+
+    def test_a_hostname_resolving_to_carrier_grade_nat_is_refused(
+        self, company, monkeypatch,
+    ):
+        """100.64/10 is neither `is_private` nor `is_reserved` to Python, so the
+        old hand-written check let it through."""
+        monkeypatch.setattr(oidc, "_resolve_host", lambda host: ["100.64.0.5"])
+        r = company.save()
+        assert r.status_code == 422 and r.json()["error_code"] == "sso_url_not_allowed"
+        assert query_one("SELECT 1 AS x FROM sso_providers WHERE tenant_id = %s", (company.tid,)) is None
+
+    @pytest.mark.parametrize("addr", [
+        "100.64.0.5", "100.127.255.254",          # carrier-grade NAT
+        "100.100.100.200",                         # Alibaba Cloud metadata
+        "168.63.129.16",                           # Azure WireServer
+        "fd00:ec2::254",                           # AWS IMDS over IPv6
+        "fec0::1",                                 # deprecated IPv6 site-local
+        "::ffff:10.0.0.1", "64:ff9b::a9fe:a9fe",   # IPv4 smuggled in IPv6
+        "192.0.2.10",                              # documentation range
+    ])
+    def test_every_non_public_range_is_refused_by_the_shared_classifier(self, monkeypatch, addr):
+        monkeypatch.setattr(oidc, "_resolve_host", lambda host: ["93.184.216.34", addr])
+        with pytest.raises(SocialAuthError) as exc:
+            oidc.assert_public_https("https://idp.example-sso.test/", what="issuer")
+        assert exc.value.code == "sso_url_not_allowed"
+        literal = f"[{addr}]" if ":" in addr else addr
+        with pytest.raises(SocialAuthError):
+            oidc.assert_public_https(f"https://{literal}/", what="issuer")
+
+    def test_a_public_address_still_passes(self, monkeypatch):
+        monkeypatch.setattr(oidc, "_resolve_host", lambda host: ["93.184.216.34", "2606:4700:4700::1111"])
+        oidc.assert_public_https("https://idp.example-sso.test/", what="issuer")
+        oidc.assert_public_https("https://93.184.216.34/", what="issuer")
 
     def test_discovery_whose_issuer_differs_is_refused(self, company, idp):
         idp.discovery_overrides = {"issuer": "https://evil.example-sso.test"}

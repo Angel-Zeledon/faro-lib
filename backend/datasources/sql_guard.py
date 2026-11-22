@@ -28,6 +28,14 @@ Words inside string literals, quoted identifiers and comments are not
 keywords, so ``WHERE note = 'delete me'`` and a column named ``"update"`` pass.
 An unquoted column that collides with a refused word (``set``) must be quoted;
 the error names the word so the user knows which.
+
+A quoted identifier is still a NAME, though: ``"pg_sleep"(1)`` calls
+pg_sleep, and ``"DBMS_XMLGEN"."GETXML"(...)`` calls the Oracle package. So the
+function deny-list (rule 4) is checked against names as written inside double
+quotes, backticks (MySQL) and brackets (SQL Server), case-insensitively —
+quoting a refused function does not un-refuse it. Postgres ``U&"..."``
+identifiers spell a name with escapes (``U&"pg\\005fsleep"``) and are refused
+outright, like every other construct this check would have to decode.
 """
 
 from __future__ import annotations
@@ -82,11 +90,17 @@ FORBIDDEN_FUNCTIONS = frozenset({
     "QUERY_TO_XML_AND_XMLSCHEMA", "CURSOR_TO_XML", "CURSOR_TO_XMLSCHEMA",
     "LO_IMPORT", "LO_EXPORT", "LO_UNLINK", "LO_CREATE", "LO_FROM_BYTEA", "LO_PUT",
     "TXID_CURRENT", "PG_CURRENT_XACT_ID",
-    # MySQL
+    # Postgres: ts_stat and ts_rewrite(tsquery, text) run their text argument
+    # as a query; pg_notify writes to every listener.
+    "TS_STAT", "TS_REWRITE", "PG_NOTIFY",
+    # MySQL (sys_exec / sys_eval: the lib_mysqludf_sys shell UDFs)
     "LOAD_FILE", "GET_LOCK", "RELEASE_LOCK", "RELEASE_ALL_LOCKS", "BENCHMARK",
-    "SLEEP", "MASTER_POS_WAIT", "SOURCE_POS_WAIT",
-    # SQL Server
-    "XP_CMDSHELL",
+    "SLEEP", "MASTER_POS_WAIT", "SOURCE_POS_WAIT", "WAIT_FOR_EXECUTED_GTID_SET",
+    "SYS_EXEC", "SYS_EVAL",
+    # SQL Server: functions that read files on the server
+    "XP_CMDSHELL", "FN_XE_FILE_TARGET_READ_FILE", "FN_GET_AUDIT_FILE", "FN_TRACE_GETTABLE",
+    # Oracle: URI types fetch an arbitrary URL from the database server
+    "HTTPURITYPE", "DBURITYPE", "XDBURITYPE", "URIFACTORY",
 })
 
 # Function-name PREFIXES refused (exact names would miss the family).
@@ -97,6 +111,7 @@ FORBIDDEN_FUNCTION_PREFIXES = (
     "PG_READ_", "PG_LS_", "PG_STAT_FILE", "PG_FILE_", "PG_ADVISORY",
     "PG_START_BACKUP", "PG_STOP_BACKUP", "PG_BACKUP_", "PG_SLEEP",
     "PG_WAL_REPLAY_", "PG_IMPORT_", "PG_EXPORT_",
+    "PG_TRY_ADVISORY", "PG_STAT_RESET", "PG_LOG_",
     "LO_",                    # Postgres large objects
     "DBMS_", "UTL_",          # Oracle packages (dbms_xmlgen runs a string as SQL)
     "XP_", "SP_",             # SQL Server extended / system procedures
@@ -105,7 +120,12 @@ FORBIDDEN_FUNCTION_PREFIXES = (
 ALLOWED_FIRST_KEYWORDS = ("SELECT", "WITH")
 
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_$#@]*")
-_FUNCTION_CALL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_$#@]*(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_$#@]*)*)\s*\(")
+# One part of a (possibly dotted) name: a bare word, or the placeholder that
+# `_names_view` puts where a quoted identifier was. NUL never reaches here (it
+# is refused up front), so it cannot collide with user text.
+_NAME_PART = r"(?:(?<![A-Za-z0-9_$#@])[A-Za-z_][A-Za-z0-9_$#@]*|\x00\d+\x00)"
+_FUNCTION_CALL = re.compile(rf"({_NAME_PART}(?:\s*\.\s*{_NAME_PART})*)\s*\(")
+_PLACEHOLDER = re.compile(r"\x00(\d+)\x00")
 
 
 def _reject(code: str, message: str, **params) -> AppError:
@@ -121,13 +141,17 @@ def _unsupported(construct: str) -> AppError:
     )
 
 
-def _mask(sql: str, engine: str) -> str:
+def _mask(sql: str, engine: str, idents: list[tuple[int, int, str]] | None = None) -> str:
     """Return `sql` with every literal, quoted identifier and comment replaced
     by spaces, so what remains is only code. Raises on anything ambiguous.
 
     Lengths are preserved (a masked span becomes spaces), so a comment can
     never glue two halves of a word together: ``DEL/**/ETE`` stays two words,
     exactly as the database reads it.
+
+    When `idents` is given, every quoted identifier is appended to it as
+    ``(start, end, name)`` — the span it occupied and the name it spells,
+    doubled closing quotes undone — so the function scan can see it.
     """
     out: list[str] = []
     i, n = 0, len(sql)
@@ -214,6 +238,12 @@ def _mask(sql: str, engine: str) -> str:
             closing = "]"
         elif ch == "`" and backtick_quotes:
             closing = "`"
+        if closing == '"' and i >= 2 and sql[i - 1] == "&" and sql[i - 2] in "uU":
+            before = sql[i - 3] if i >= 3 else ""
+            if not (before.isalnum() or before in "_$#@"):
+                # Postgres U&"..." spells the name with escapes (and UESCAPE
+                # picks any escape character): refuse rather than decode.
+                raise _unsupported('U&"')
         if closing:
             j = i + 1
             while True:
@@ -227,6 +257,8 @@ def _mask(sql: str, engine: str) -> str:
                         continue
                     break
                 j += 1
+            if idents is not None:
+                idents.append((i, j + 1, sql[i + 1:j].replace(closing * 2, closing)))
             out.append(" " * (j + 1 - i))
             i = j + 1
             continue
@@ -258,7 +290,8 @@ def validate_read_only_sql(sql: str, engine: str = "postgresql") -> str:
         )
 
     statement = sql.strip()
-    masked = _mask(statement, engine)
+    idents: list[tuple[int, int, str]] = []
+    masked = _mask(statement, engine, idents)
 
     # One trailing semicolon (plus whitespace) is the usual way to end a query;
     # anything after it, or any semicolon before it, is a second statement.
@@ -308,11 +341,14 @@ def validate_read_only_sql(sql: str, engine: str = "postgresql") -> str:
             keyword=clause,
         )
 
-    for match in _FUNCTION_CALL.finditer(code):
-        dotted = re.sub(r"\s+", "", match.group(1)).upper()
+    # Function names are judged on a view of the code where every quoted
+    # identifier is a placeholder for the name it spells: `"pg_sleep"(1)` is a
+    # call to pg_sleep, and blanking it (as `code` does) would hide the call.
+    names_view, quoted_names = _names_view(code, idents)
+    for match in _FUNCTION_CALL.finditer(names_view):
         # Check every dotted part: schema.function and package.function
         # (Oracle dbms_xmlgen.getxml) both have to be caught.
-        for part in dotted.split("."):
+        for part in _name_parts(match.group(1), quoted_names):
             if part in FORBIDDEN_FUNCTIONS or part.startswith(FORBIDDEN_FUNCTION_PREFIXES):
                 raise _reject(
                     "sql_forbidden_function",
@@ -322,18 +358,54 @@ def validate_read_only_sql(sql: str, engine: str = "postgresql") -> str:
                 )
 
     # Package-qualified references without parentheses (Oracle allows a
-    # parameterless call with no "()") still name a refused family.
-    for word in words:
-        upper = word.upper()
+    # parameterless call with no "()") still name a refused family. A quoted
+    # name counts when it qualifies something (`"DBMS_RANDOM"."VALUE"`); a
+    # quoted column that merely shares the name (`"dblink"`) stays a column.
+    qualifiers = [quoted_names[int(m.group(1))]
+                  for m in re.finditer(r"\x00(\d+)\x00(?=\s*\.)", names_view)]
+    for word in [*words, *qualifiers]:
+        upper = word.strip().upper()
         if upper.startswith(("DBMS_", "UTL_", "DBLINK")):
             raise _reject(
                 "sql_forbidden_function",
-                f"The query references {word.lower()}, which is not allowed on "
+                f"The query references {upper.lower()}, which is not allowed on "
                 "a data-source query.",
-                function=word.lower(),
+                function=upper.lower(),
             )
 
     return statement
+
+
+def _names_view(code: str, idents: list[tuple[int, int, str]]) -> tuple[str, list[str]]:
+    """`code` with each quoted identifier inside it replaced by a placeholder
+    ``\\x00<n>\\x00``, plus the list of names the placeholders stand for.
+
+    `code` is the masked statement, possibly cut short by the trailing-``;``
+    removal, so identifiers past its end are dropped."""
+    parts: list[str] = []
+    names: list[str] = []
+    pos = 0
+    for start, end, name in idents:
+        if end > len(code):
+            break
+        parts.append(code[pos:start])
+        parts.append(f"\x00{len(names)}\x00")
+        names.append(name)
+        pos = end
+    parts.append(code[pos:])
+    return "".join(parts), names
+
+
+def _name_parts(dotted: str, quoted_names: list[str]) -> list[str]:
+    """The upper-cased parts of a matched (possibly dotted) name, each
+    placeholder replaced by the quoted name it stands for. A quoted name that
+    itself holds a dot is split too — refusing more is the safe direction."""
+    out: list[str] = []
+    for raw in re.sub(r"\s+", "", dotted).split("."):
+        m = _PLACEHOLDER.fullmatch(raw)
+        text = quoted_names[int(m.group(1))] if m else raw
+        out.extend(piece.strip().upper() for piece in text.split("."))
+    return out
 
 
 def statement_hash(sql: str) -> str:

@@ -15,8 +15,8 @@ one we hit):
   cloud metadata endpoint), well-known metadata addresses outside that range,
   multicast, unspecified (0.0.0.0, ::), broadcast and reserved ranges;
 * refused unless the installation allows private hosts — loopback, RFC 1918,
-  carrier-grade NAT (100.64/10), IPv6 unique-local (fc00::/7) and the other
-  "not globally reachable" ranges.
+  carrier-grade NAT (100.64/10), IPv6 unique-local (fc00::/7), deprecated
+  IPv6 site-local (fec0::/10) and the other "not globally reachable" ranges.
 
 ``SQL_SOURCES_ALLOW_PRIVATE_HOSTS`` is the switch. Off by default: the hosted
 product must never reach its own network. A self-hosted installation whose ERP
@@ -55,6 +55,9 @@ _METADATA = {
     ipaddress.ip_address("fd00:ec2::254"),      # AWS IMDS over IPv6
 }
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
+# Deprecated IPv6 site-local (RFC 3879). Python reports it `is_global`, but
+# routers still treat it as internal wherever it was ever deployed.
+_SITE_LOCAL_V6 = ipaddress.ip_network("fec0::/10")
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _SIXTOFOUR = ipaddress.ip_network("2002::/16")
 
@@ -96,6 +99,8 @@ def classify(ip: IPAddress, *, allow_private: bool) -> Verdict:
     if inner.is_loopback:
         return Verdict(allow_private, "loopback")
     if isinstance(inner, ipaddress.IPv4Address) and inner in _CGNAT:
+        return Verdict(allow_private, "private")
+    if isinstance(inner, ipaddress.IPv6Address) and inner in _SITE_LOCAL_V6:
         return Verdict(allow_private, "private")
     if inner.is_private:
         return Verdict(allow_private, "private")

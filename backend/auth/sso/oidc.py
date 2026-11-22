@@ -37,6 +37,7 @@ import httpx
 
 from backend.auth.social import providers
 from backend.auth.social.providers import SocialAuthError
+from backend.datasources import network
 
 log = logging.getLogger(__name__)
 
@@ -58,14 +59,19 @@ def _resolve_host(host: str) -> list[str]:
 
 
 def _is_internal(addr: str) -> bool:
+    """Whether the server must not fetch from `addr`.
+
+    The same classifier every other outbound connection uses
+    (`datasources.network.classify`, private hosts never allowed here): a
+    hand-written list of `is_*` flags missed carrier-grade NAT (100.64/10),
+    the Alibaba and Azure metadata addresses, IPv6 site-local and IPv4
+    addresses wrapped in NAT64/6to4.
+    """
     try:
         ip = ipaddress.ip_address(addr.split("%", 1)[0])
     except ValueError:
         return True  # not an address we can reason about: treat as unsafe
-    return (
-        ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast
-        or ip.is_reserved or ip.is_unspecified
-    )
+    return not network.classify(ip, allow_private=False).allowed
 
 
 def assert_public_https(url: str, *, what: str = "url") -> None:
