@@ -6,7 +6,7 @@
       "module": "start",
       "q": "Your system exports sales to an .xlsx file. Can you upload it as it is in My sales?",
       "options": [
-        "Yes: My sales accepts Excel (.xlsx) and CSV",
+        "Yes: My sales accepts Excel (.xlsx and .xls) and CSV",
         "No: it must be converted to PDF first",
         "No: it only accepts .csv",
         "Only if you email it to support"

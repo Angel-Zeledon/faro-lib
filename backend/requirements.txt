@@ -21,6 +21,9 @@ idna==3.16
 iniconfig==2.3.0
 jiter==0.15.0
 openpyxl==3.1.5
+# Legacy Excel (.xls, Excel 97-2003): "Mis ventas" accepts it and pandas reads
+# it only through xlrd. Missing, every .xls upload failed (found 2026-11-22).
+xlrd==2.0.1
 reportlab==5.0.0
 pinecone>=3.2.2
 voyageai>=0.3.2

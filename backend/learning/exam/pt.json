@@ -6,7 +6,7 @@
       "module": "start",
       "q": "Seu sistema exporta as vendas para um arquivo .xlsx. Você pode enviá-lo assim mesmo em Minhas vendas?",
       "options": [
-        "Sim: Minhas vendas aceita Excel (.xlsx) e CSV",
+        "Sim: Minhas vendas aceita Excel (.xlsx e .xls) e CSV",
         "Não: primeiro é preciso convertê-lo para PDF",
         "Não: só aceita .csv",
         "Só se você enviá-lo por e-mail ao suporte"

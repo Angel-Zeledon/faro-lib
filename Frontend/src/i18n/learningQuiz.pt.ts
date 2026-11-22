@@ -152,7 +152,7 @@ export const pt: QuizCopy = {
       label: 'Primeiros passos: suas vendas',
       summary: 'Enviar o histórico de vendas, confirmar as colunas e treinar a primeira previsão.',
       lesson: [
-        'O histórico de vendas é enviado em **Minhas vendas** (dentro de Configurações). Aceita arquivos CSV e Excel (.xlsx).',
+        'O histórico de vendas é enviado em **Minhas vendas** (dentro de Configurações). Aceita arquivos CSV e Excel (.xlsx e o antigo .xls).',
         'O mínimo que cada linha precisa: a **data**, o **produto** (código ou SKU) e a **quantidade vendida**. Preços, custos e estoque não são necessários para prever.',
         'Ao confirmar as colunas, escolha sempre a coluna de produto. "Não, é um único produto" junta o arquivo inteiro em uma única série.',
         'Enquanto treina, você verá "Aprendendo com seu histórico": pode levar alguns minutos e a aba precisa ficar aberta. Ao terminar, leva você para o semáforo.',
@@ -178,8 +178,8 @@ export const pt: QuizCopy = {
         },
         {
           q: 'Quais tipos de arquivo o Minhas vendas aceita?',
-          options: ['CSV e Excel (.xlsx)', 'Só PDF', 'Só um link do Google Sheets', 'Só arquivos .txt'],
-          why: 'O carregador aceita .csv e .xlsx. Se seu sistema exporta outro formato (também o .xls antigo), abra no Excel e salve como .xlsx ou .csv.',
+          options: ['CSV e Excel (.xlsx e .xls)', 'Só PDF', 'Só um link do Google Sheets', 'Só arquivos .txt'],
+          why: 'O carregador aceita .csv, .xlsx e o .xls das versões antigas do Excel. Se seu sistema exporta outro formato, abra no Excel e salve como um desses.',
           more: '/docs/solucion-de-problemas/archivo-rechazado',
         },
         {

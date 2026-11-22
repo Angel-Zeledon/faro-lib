@@ -366,7 +366,7 @@ const es: QuizCopy = {
       label: 'Primeros pasos: tus ventas',
       summary: 'Subir el historial de ventas, confirmar las columnas y entrenar el primer pronóstico.',
       lesson: [
-        'El historial de ventas se sube en **Mis ventas** (dentro de Configuración). Acepta archivos CSV y Excel (.xlsx).',
+        'El historial de ventas se sube en **Mis ventas** (dentro de Configuración). Acepta archivos CSV y Excel (.xlsx y el antiguo .xls).',
         'Lo mínimo que necesita cada fila: la **fecha**, el **producto** (código o SKU) y la **cantidad vendida**. Precios, costos y stock no hacen falta para pronosticar.',
         'Al confirmar las columnas, elige siempre la columna de producto. "No, es un solo producto" junta todo el archivo en una sola serie.',
         'Mientras entrena verás "Aprendiendo de tu historial": puede tardar unos minutos y la pestaña debe quedar abierta. Al terminar te lleva al semáforo.',
@@ -392,8 +392,8 @@ const es: QuizCopy = {
         },
         {
           q: '¿Qué tipos de archivo acepta Mis ventas?',
-          options: ['CSV y Excel (.xlsx)', 'Solo PDF', 'Solo un enlace de Google Sheets', 'Solo archivos .txt'],
-          why: 'El cargador acepta .csv y .xlsx. Si tu sistema exporta otro formato (también el .xls antiguo), ábrelo en Excel y guárdalo como .xlsx o .csv.',
+          options: ['CSV y Excel (.xlsx y .xls)', 'Solo PDF', 'Solo un enlace de Google Sheets', 'Solo archivos .txt'],
+          why: 'El cargador acepta .csv, .xlsx y el .xls de las versiones antiguas de Excel. Si tu sistema exporta otro formato, ábrelo en Excel y guárdalo como uno de esos.',
           more: '/docs/solucion-de-problemas/archivo-rechazado',
         },
         {

@@ -151,7 +151,7 @@ export const en: QuizCopy = {
       label: 'First steps: your sales',
       summary: 'Uploading the sales history, confirming the columns and training the first forecast.',
       lesson: [
-        'The sales history is uploaded in **My sales** (inside Settings). It accepts CSV and Excel files (.xlsx).',
+        'The sales history is uploaded in **My sales** (inside Settings). It accepts CSV and Excel files (.xlsx and the old .xls).',
         'The minimum each row needs: the **date**, the **product** (code or SKU) and the **quantity sold**. Prices, costs and stock are not needed to forecast.',
         'When you confirm the columns, always choose the product column. "No, it is a single product" puts the whole file into one single series.',
         'While it trains you will see "Learning from your history": it can take a few minutes and the tab must stay open. When it finishes, it takes you to the traffic light.',
@@ -177,8 +177,8 @@ export const en: QuizCopy = {
         },
         {
           q: 'What file types does My sales accept?',
-          options: ['CSV and Excel (.xlsx)', 'PDF only', 'A Google Sheets link only', '.txt files only'],
-          why: 'The uploader accepts .csv and .xlsx. If your system exports another format (the old .xls too), open it in Excel and save it as .xlsx or .csv.',
+          options: ['CSV and Excel (.xlsx and .xls)', 'PDF only', 'A Google Sheets link only', '.txt files only'],
+          why: 'The uploader accepts .csv, .xlsx and the .xls of older Excel versions. If your system exports another format, open it in Excel and save it as one of those.',
           more: '/docs/solucion-de-problemas/archivo-rechazado',
         },
         {
