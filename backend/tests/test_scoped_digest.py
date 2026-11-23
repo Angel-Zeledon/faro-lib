@@ -207,7 +207,8 @@ class TestDailyAlert:
         assert p["admin"]["email"] in mails
         failed = _log(p["tid"], p["scoped_norte"]["id"], "inventory_alert_email")
         assert len(failed) == 1 and failed[0]["status"] == "failed"
-        assert "status broke" in failed[0]["context"]["reason"]
+        # A code, not the exception (713f9cca): this row is shown to the person.
+        assert failed[0]["context"]["reason"] == "scoped_digest_failed"
 
 
 class TestFreshnessReminder:
