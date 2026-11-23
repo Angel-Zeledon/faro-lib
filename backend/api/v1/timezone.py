@@ -80,8 +80,12 @@ def timezone_of(tenant_id: str) -> str:
 def zoneinfo_of(tenant_id: str) -> ZoneInfo:
     """`timezone_of` as a tzinfo, never raising: a bad zone must not take a
     scheduled job down, it must fall back to the default and say so."""
+    return to_zoneinfo(timezone_of(tenant_id), tenant_id)
+
+
+def to_zoneinfo(name: str, tenant_id: str) -> ZoneInfo:
     try:
-        return ZoneInfo(timezone_of(tenant_id))
+        return ZoneInfo(name)
     except ZoneInfoNotFoundError:
         log.warning("[timezone] tzdata missing for tenant %s — using UTC", tenant_id)
         return ZoneInfo("UTC")
@@ -119,7 +123,13 @@ def set_timezone(
             params={"timezone": tz, "supported": sorted(SUPPORTED)},
         )
     previous = timezone_of(user.tenant_id)
-    update_settings(user.tenant_id, {"timezone": tz})
+    patch = {"timezone": tz}
+    if tz != previous:
+        # The training day in progress ends where it started: moving the clock
+        # must not hand back today's trainings.
+        from backend.training import daily_cap
+        patch.update(daily_cap.hold_after_zone_change(user.tenant_id, previous))
+    update_settings(user.tenant_id, patch)
     audit.note(request, target_id="timezone", label="timezone",
                before={"timezone": previous}, after={"timezone": tz})
     log.info("[timezone] tenant %s -> %s (by %s)", user.tenant_id, tz, user.user_id)

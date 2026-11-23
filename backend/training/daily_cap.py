@@ -19,7 +19,9 @@ Not counted, on purpose:
 A queued job counts from the moment it is created.
 
 The day is the TENANT's calendar day (`api/v1/timezone.py`), so "today" is the
-day its users see, not UTC's.
+day its users see, not UTC's. An administrator can change that timezone, and a
+change must not open a new day early: the day in progress finishes in the zone
+it started in (`hold_after_zone_change`), and the new zone rules from there.
 """
 
 from __future__ import annotations
@@ -34,12 +36,41 @@ log = logging.getLogger(__name__)
 
 LIMIT_KEY = "max_trainings_per_day"
 
+# tenants.settings: {"timezone": <zone the day in progress is counted in>,
+# "until": <UTC instant it ends>}. Ignored once `until` has passed.
+HOLD_KEY = "training_day_hold"
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _active_hold(tenant_id: str, now: datetime) -> Optional[dict]:
+    from backend.tenants.service import get_settings
+    hold = get_settings(tenant_id).get(HOLD_KEY)
+    if hold and now < datetime.fromisoformat(hold["until"]):
+        return hold
+    return None
+
+
+def hold_after_zone_change(tenant_id: str, previous_zone: str) -> dict:
+    """The settings patch to store TOGETHER with a new timezone: today keeps
+    being counted in `previous_zone` until it ends there. Empty while an earlier
+    change is still held: a second hop does not end the first day sooner."""
+    now = _utcnow()
+    if _active_hold(tenant_id, now):
+        return {}
+    _, end = day_bounds_utc(tenant_id, now)
+    return {HOLD_KEY: {"timezone": previous_zone, "until": end.isoformat()}}
+
 
 def day_bounds_utc(tenant_id: str, now: Optional[datetime] = None) -> tuple[datetime, datetime]:
     """[start, end) of the tenant's current calendar day, as UTC instants."""
-    from backend.api.v1.timezone import zoneinfo_of
-    tz = zoneinfo_of(tenant_id)
-    local_now = (now or datetime.now(timezone.utc)).astimezone(tz)
+    from backend.api.v1.timezone import to_zoneinfo, zoneinfo_of
+    now = now or _utcnow()
+    hold = _active_hold(tenant_id, now)
+    tz = to_zoneinfo(hold["timezone"], tenant_id) if hold else zoneinfo_of(tenant_id)
+    local_now = now.astimezone(tz)
     start_local = datetime.combine(local_now.date(), time.min, tzinfo=tz)
     # Next local midnight, built from the calendar date so a 23h/25h DST day
     # still ends at midnight.
