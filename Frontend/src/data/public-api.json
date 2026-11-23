@@ -9054,6 +9054,13 @@
          "required": false,
          "type": "string",
          "nullable": true
+        },
+        {
+         "name": "budget_override_reason",
+         "required": false,
+         "type": "string",
+         "max_length": 500,
+         "nullable": true
         }
        ]
       },
@@ -9068,7 +9075,8 @@
          "display_name": "Example name"
         }
        ],
-       "destination_warehouse": "principal"
+       "destination_warehouse": "principal",
+       "budget_override_reason": "budget_override_reason"
       }
      },
      "success_status": 201,
