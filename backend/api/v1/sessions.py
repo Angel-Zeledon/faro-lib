@@ -38,7 +38,7 @@ def create_session(
     # forecast at the same moment must not both pass the same stale count.
     with limit_guard(user.tenant_id) as conn:
         enforce_limit(user.tenant_id, "max_sessions",
-                      session_svc.count_sessions(user.tenant_id), conn=conn)
+                      session_svc.count_saved_forecasts(user.tenant_id), conn=conn)
         session = session_svc.create_session(
             user.tenant_id, user.user_id, body.name, body.description, body.tags
         )
@@ -161,7 +161,8 @@ def restore_session(
 ):
     """Bring an archived session back into the working list. Counts against the
     plan's saved-forecast ceiling like a new one: at the ceiling it is refused
-    with the same message, and the session stays archived and intact."""
+    with the same message, and the session stays archived and intact. A
+    granularity of a run that is still active takes no new slot."""
     from backend.entitlements.service import enforce_limit, limit_guard
     s = session_svc.get_session(user.tenant_id, session_id)
     if not s:
@@ -169,8 +170,11 @@ def restore_session(
     if s.get("archived_at") is None:
         return ok(s)
     with limit_guard(user.tenant_id) as conn:
+        takes_slot = not session_svc.run_has_other_active_members(
+            user.tenant_id, s, conn=conn)
         enforce_limit(user.tenant_id, "max_sessions",
-                      session_svc.count_sessions(user.tenant_id, conn=conn), conn=conn)
+                      session_svc.count_saved_forecasts(user.tenant_id, conn=conn),
+                      adding=1 if takes_slot else 0, conn=conn)
         restored = session_svc.restore_session(user.tenant_id, session_id)
     log_action(
         user.tenant_id, user.user_id, "session.restore", resource=session_id,

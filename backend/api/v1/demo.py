@@ -117,8 +117,11 @@ def demo_quickstart(
     # so it must be gated by the same max_sessions cap — otherwise a tenant
     # could walk past its plan limit by repeatedly clicking "try the demo"
     # instead of creating sessions directly.
-    from backend.entitlements.service import enforce_limit
-    enforce_limit(user.tenant_id, "max_sessions", session_svc.count_sessions(user.tenant_id))
+    # A pre-check, good for refusing early; the one that holds against a second
+    # simultaneous quickstart is taken with the session's insert below.
+    from backend.entitlements.service import enforce_limit, limit_guard
+    enforce_limit(user.tenant_id, "max_sessions",
+                  session_svc.count_saved_forecasts(user.tenant_id))
 
     # The daily training ceiling, refused BEFORE the dataset, session and stock
     # writes below: the launch at the end checks it too, but by then a refusal
@@ -151,6 +154,15 @@ def demo_quickstart(
                 adding=len(new_warehouses),
             )
 
+    # The session first, counted and created under the tenant's lock like
+    # POST /sessions: a quickstart that loses the last slot writes nothing.
+    session_name = ((body.name if body else None) or "").strip() or "Demo StockAI"
+    with limit_guard(user.tenant_id) as conn:
+        enforce_limit(user.tenant_id, "max_sessions",
+                      session_svc.count_saved_forecasts(user.tenant_id, conn=conn), conn=conn)
+        s = session_svc.create_session(user.tenant_id, user.user_id, session_name)
+    session_id = s["session_id"] if "session_id" in s else s["id"]
+
     # 1. Dataset: copy the bundled CSV into the tenant's storage + DB row
     dataset_id = generate_id("ds")
     dst_dir = paths.dataset_dir(user.tenant_id, dataset_id)
@@ -166,10 +178,7 @@ def demo_quickstart(
          str(file_path), _DEMO_CSV.stat().st_size, user.user_id),
     )
 
-    # 2. Session with dataset attached and the quick-start configs pre-seeded
-    session_name = ((body.name if body else None) or "").strip() or "Demo StockAI"
-    s = session_svc.create_session(user.tenant_id, user.user_id, session_name)
-    session_id = s["session_id"] if "session_id" in s else s["id"]
+    # 2. Attach it to the session, with the quick-start configs pre-seeded
     session_svc.attach_dataset(user.tenant_id, session_id, dataset_id)
     for field, cfg in _DEMO_CONFIGS.items():
         session_store.set_field(user.tenant_id, session_id, field, cfg)

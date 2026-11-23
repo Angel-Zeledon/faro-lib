@@ -520,7 +520,7 @@ def _launch(
 
     with limit_guard(tenant_id) as conn:
         enforce_limit(tenant_id, "max_sessions",
-                      session_svc.count_sessions(tenant_id, conn=conn), conn=conn)
+                      session_svc.count_saved_forecasts(tenant_id, conn=conn), conn=conn)
         run = session_svc.create_session(
             tenant_id, user_id, template["name"],
             description=template.get("description"),

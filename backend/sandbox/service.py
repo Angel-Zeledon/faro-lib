@@ -15,8 +15,10 @@ Why it is safe, in order of how much it matters:
   `@stockai.demo` login that is never verified, which the email transport refuses.
 * **It ends.** The `trial-reaper` loop erases it when `trial_ends_at` passes
   (SANDBOX_DAYS), like any trial; an administrator can erase it sooner.
-* **It cannot pile up.** At most MAX_LIVE_PER_COMPANY live sandboxes per company,
-  and it counts toward the installation's trial ceilings.
+* **It cannot pile up.** At most MAX_LIVE_PER_COMPANY live sandboxes per company and
+  MAX_CREATED_PER_DAY creations (each one trains the demo, so deleting and asking
+  again must end somewhere). It does not use up the places the landing's trial
+  visitors have (`trial/service.py::_enforce_capacity`).
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ log = logging.getLogger(__name__)
 
 SANDBOX_DAYS = 7
 MAX_LIVE_PER_COMPANY = 2
+MAX_CREATED_PER_DAY = 6
 KEY_NAME = "sandbox"
 
 
@@ -82,6 +85,20 @@ def _seed(tenant_id: str, user_id: str) -> bool:
         return False
 
 
+def _enforce_daily_creations(parent_tenant_id: str) -> None:
+    """A deleted sandbox leaves no row to count, so the creations of the last 24
+    hours are counted as rate events, like the trials' per-address limit."""
+    from backend.api.v1.auth import _check_rate
+    try:
+        _check_rate(f"sandbox:{parent_tenant_id}",
+                    max_attempts=MAX_CREATED_PER_DAY, window_secs=24 * 3600)
+    except AppError:
+        raise AppError(
+            "sandbox_daily_limit_reached",
+            "This company created too many sandboxes today",
+            status_code=429, params={"max": MAX_CREATED_PER_DAY}) from None
+
+
 def create_sandbox(parent_tenant_id: str) -> dict:
     from backend.trial import service as trial
 
@@ -90,15 +107,21 @@ def create_sandbox(parent_tenant_id: str) -> dict:
         # A trial (and a sandbox is one) cannot mint more throwaway tenants.
         raise AppError("sandbox_not_for_trial", "A trial account cannot create a sandbox",
                        status_code=403)
-    if len(list_sandboxes(parent_tenant_id)) >= MAX_LIVE_PER_COMPANY:
-        raise AppError(
-            "sandbox_limit_reached",
-            "This company already has the maximum number of live sandboxes",
-            status_code=409, params={"max": MAX_LIVE_PER_COMPANY})
-    account = trial.create_trial_account(
-        hours=SANDBOX_DAYS * 24, tenant_name="Sandbox", include_ids=True)
-    tenant_id, user_id = account["tenant_id"], account["user_id"]
-    execute("UPDATE tenants SET sandbox_of = %s WHERE id = %s", (parent_tenant_id, tenant_id))
+    # Counted and created under the company's lock: two simultaneous requests
+    # must not both read the same number of live sandboxes.
+    from backend.entitlements.service import limit_guard
+    with limit_guard(parent_tenant_id):
+        if len(list_sandboxes(parent_tenant_id)) >= MAX_LIVE_PER_COMPANY:
+            raise AppError(
+                "sandbox_limit_reached",
+                "This company already has the maximum number of live sandboxes",
+                status_code=409, params={"max": MAX_LIVE_PER_COMPANY})
+        _enforce_daily_creations(parent_tenant_id)
+        account = trial.create_trial_account(
+            hours=SANDBOX_DAYS * 24, tenant_name="Sandbox", include_ids=True)
+        tenant_id, user_id = account["tenant_id"], account["user_id"]
+        execute("UPDATE tenants SET sandbox_of = %s WHERE id = %s",
+                (parent_tenant_id, tenant_id))
     key = _mint_key(tenant_id, user_id)
     seeded = _seed(tenant_id, user_id)
     log.info("[sandbox] created tenant=%s for company=%s seeded=%s",

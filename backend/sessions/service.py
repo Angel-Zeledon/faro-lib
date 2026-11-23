@@ -227,19 +227,52 @@ def list_session_summaries(
 
 
 def count_sessions(tenant_id: str, conn=None, archived: str = "active") -> int:
-    """`conn` lets a caller count inside a `limit_guard` transaction, which is
-    what makes a ceiling hold against two writers at once.
-
-    By default this counts ACTIVE sessions only: it is what the `max_sessions`
-    plan ceiling compares against. An archived session is kept forever but is
-    out of the working list, exactly as a deleted one used to be — so archiving
-    frees a slot, and the ceiling only ever blocks creating a new session; it
-    never removes one."""
+    """Session ROWS (the active ones by default), for the list and its paging.
+    The `max_sessions` plan ceiling does not compare against this: one launch
+    makes a row per granularity. See `count_saved_forecasts`."""
     row = query_one(
         f"SELECT COUNT(*) AS cnt FROM sessions WHERE tenant_id = %s{_archived_clause(archived)}",
         (tenant_id,), conn=conn,
     )
     return row["cnt"] if row else 0
+
+
+def count_saved_forecasts(tenant_id: str, conn=None) -> int:
+    """What the `max_sessions` plan ceiling ("saved forecasts") counts. `conn`
+    lets a caller count inside a `limit_guard` transaction, which is what makes
+    a ceiling hold against two writers at once.
+
+    The unit is a RUN, as in `daily_cap`: one launch fans out into a session
+    per granularity and the plans are sized in runs ("twenty saved runs is a
+    year of monthly retrains", "the seeded run plus one upload of their own").
+    So a family counts once, and for as long as ANY of its members is active —
+    archiving the daily head while keeping the weekly one does not free the
+    slot. A re-forecast joins its parent's family but is a saved forecast of
+    its own.
+
+    ACTIVE sessions only: an archived session is kept forever but is out of the
+    working list, so archiving frees a slot, and the ceiling only ever blocks
+    creating or restoring; it never removes one."""
+    row = query_one(
+        """SELECT COUNT(DISTINCT CASE WHEN is_reforecast OR family_id IS NULL
+                                     THEN id ELSE family_id END) AS cnt
+             FROM sessions WHERE tenant_id = %s AND archived_at IS NULL""",
+        (tenant_id,), conn=conn,
+    )
+    return row["cnt"] if row else 0
+
+
+def run_has_other_active_members(tenant_id: str, session: dict, conn=None) -> bool:
+    """Whether another active session already holds this session's slot (a
+    granularity sibling of the same run)."""
+    if not session.get("family_id") or session.get("is_reforecast"):
+        return False
+    return query_one(
+        """SELECT 1 AS hit FROM sessions
+            WHERE tenant_id = %s AND family_id = %s AND id <> %s
+              AND NOT is_reforecast AND archived_at IS NULL LIMIT 1""",
+        (tenant_id, session["family_id"], session["id"]), conn=conn,
+    ) is not None
 
 
 def transition(

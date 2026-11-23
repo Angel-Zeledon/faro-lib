@@ -390,7 +390,7 @@ def get_current_user(
 
 
 def require_role(*roles: str):
-    def guard(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    def guard(request: Request, user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
         if user.role not in roles and user.is_machine:
             # Normally unreachable: `_authenticate_api_key` already refused a
             # read key on a write route. Kept so a key that slips past that
@@ -413,6 +413,11 @@ def require_role(*roles: str):
                 status_code=status.HTTP_403_FORBIDDEN,
                 params={"role": user.role, "required": sorted(roles)},
             )
+        if "analyst" not in roles:
+            # Admin-only: the analyst routes get this from
+            # `require_analyst_or_above`. Lazy for the same circular import.
+            from backend.entitlements.guards import refuse_suspended_admin_write
+            refuse_suspended_admin_write(request, user.tenant_id)
         return user
 
     # Read by `backend/api/public_surface.py` to work out which key scope a

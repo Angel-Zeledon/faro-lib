@@ -106,12 +106,18 @@ def check_rate(key_id: str, tenant_id: str | None = None) -> bool:
 
     - **Per minute**, the same for everybody. It exists to stop a loop, not to
       sell anything.
-    - **Per day**, only when the tenant's plan sets `max_api_calls_per_day` —
-      which is the free tier. A nightly ERP push and the polling around it fit
-      inside it; an integration that reads all day does not, and that is the
-      difference the tiers are actually selling. Pass `tenant_id` to have it
-      checked; without it only the per-minute window applies (the callers that
-      exercise the limiter directly do not know a tenant).
+    - **Per day**, only when the tenant's plan sets `max_api_calls_per_day`.
+      A nightly ERP push and the polling around it fit inside it; an
+      integration that reads all day does not, and that is the difference the
+      tiers are actually selling. Pass `tenant_id` to have it checked; without
+      it only the per-minute window applies (the callers that exercise the
+      limiter directly do not know a tenant).
+
+    The number is sold PER KEY ("2,000 calls a day per key, 3 keys"), so the
+    daily window is per credential — and the tenant as a whole may not make
+    more than its keys add up to (`_tenant_day_spent`). Without that second
+    bound a revoked key freed its slot and the next one started the day at
+    zero, and every OAuth grant (which takes no key slot) brought its own day.
 
     Reuses `auth_rate_events`, the same table the login endpoints use, keyed by
     `apikey:<id>` and `apikeyday:<id>`. A second table would have been a second
@@ -124,7 +130,7 @@ def check_rate(key_id: str, tenant_id: str | None = None) -> bool:
     """
     from backend.db.connection import query_one as _query_one, transaction
     try:
-        daily = _daily_ceiling(tenant_id)
+        daily, tenant_daily = _daily_ceilings(tenant_id)
         # Counting and then inserting in two steps is how a limiter admits more
         # than its ceiling: twenty simultaneous calls against a ceiling of five
         # let SIXTEEN through, because each read a counter none of the others
@@ -143,6 +149,9 @@ def check_rate(key_id: str, tenant_id: str | None = None) -> bool:
                 return False
             if daily is not None and not _within(f"apikeyday:{key_id}", daily,
                                                  DAY_WINDOW_SECONDS, conn=conn):
+                return False
+            if tenant_daily is not None and _tenant_day_spent(
+                    tenant_id, tenant_daily, conn=conn):
                 return False
             # Recorded once both windows agreed: a call refused by the daily
             # ceiling must not also consume a slot in the minute it was refused
@@ -177,18 +186,45 @@ def _within(bucket: str, ceiling: int, window_secs: int, conn=None) -> bool:
     return used < ceiling
 
 
-def _daily_ceiling(tenant_id: str | None) -> int | None:
-    """The tenant's daily call ceiling, or None when it has none (paid tier, or
-    a per-tenant quota override that says so)."""
+def _tenant_day_spent(tenant_id: str, ceiling: int, conn=None) -> bool:
+    """Whether the tenant, over every credential it has or had, already made
+    `ceiling` calls today (UTC).
+
+    Read from the billing meter (`api_usage_daily`): it keeps the calls of a
+    revoked key and those of OAuth grants, and it is the same total the usage
+    screen shows. A handful of rows per day, so it costs no extra event per
+    call. Written just after this check (`meter`), so calls already in flight
+    when the day runs out are admitted; the next one is not.
+    """
+    row = query_one(
+        """SELECT COALESCE(SUM(calls), 0) AS n FROM api_usage_daily
+            WHERE tenant_id = %s AND day = (NOW() AT TIME ZONE 'UTC')::date""",
+        (tenant_id,), conn=conn)
+    return int(row["n"]) >= ceiling if row else False
+
+
+def _daily_ceilings(tenant_id: str | None) -> tuple[int | None, int | None]:
+    """(calls a day per credential, calls a day for the whole tenant); None is
+    no ceiling. The tenant's is what its keys add up to, so it exists only when
+    both the calls and the keys are bounded."""
     if not tenant_id:
-        return None
+        return None, None
     from backend.entitlements.service import tenant_limits
     tenant = query_one(
         "SELECT tier, quota FROM tenants WHERE id = %s", (tenant_id,)
     )
     if tenant is None:
-        return None
-    return tenant_limits(dict(tenant))["max_api_calls_per_day"]
+        return None, None
+    limits = tenant_limits(dict(tenant))
+    daily, keys = limits["max_api_calls_per_day"], limits["max_api_keys"]
+    if daily is None or keys is None:
+        return daily, None
+    return daily, daily * max(int(keys), 1)
+
+
+def _daily_ceiling(tenant_id: str | None) -> int | None:
+    """The daily ceiling of ONE credential: the number the usage screen shows."""
+    return _daily_ceilings(tenant_id)[0]
 
 
 def meter(key_id: str, tenant_id: str, key_name: str) -> bool:

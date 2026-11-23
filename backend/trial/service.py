@@ -74,12 +74,15 @@ def _new_password() -> str:
 def _enforce_capacity() -> None:
     if settings.testing_mode:
         return
+    # Sandboxes ride the same tier but belong to a company, which has its own
+    # caps: they must not take the places of the landing's visitors.
     live = query_one(
-        "SELECT COUNT(*) AS n FROM tenants WHERE tier = %s", (DEMO,),
+        "SELECT COUNT(*) AS n FROM tenants WHERE tier = %s AND sandbox_of IS NULL", (DEMO,),
     )
     recent = query_one(
         """SELECT COUNT(*) AS n FROM tenants
-           WHERE tier = %s AND created_at > NOW() - INTERVAL '1 hour'""",
+           WHERE tier = %s AND sandbox_of IS NULL
+             AND created_at > NOW() - INTERVAL '1 hour'""",
         (DEMO,),
     )
     if (live and live["n"] >= MAX_LIVE_TRIALS) or (
@@ -100,7 +103,8 @@ def create_trial_account(*, hours: int = TRIAL_HOURS, tenant_name: str = "Demo",
     page that shows it is the only place it exists.
 
     `hours` and `tenant_name` let the sandbox (backend/sandbox/) ride the same
-    ceilings, tier and reaper with a longer life. `include_ids` adds the new
+    tier and reaper with a longer life (it is refused while the trials are full,
+    but takes none of their places). `include_ids` adds the new
     tenant and user ids to the answer; the public `POST /trial` never asks for
     them.
     """

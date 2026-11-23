@@ -236,7 +236,7 @@ def launch_reforecast(
 
     with limit_guard(tenant_id) as conn:
         enforce_limit(tenant_id, "max_sessions",
-                      session_svc.count_sessions(tenant_id, conn=conn), conn=conn)
+                      session_svc.count_saved_forecasts(tenant_id, conn=conn), conn=conn)
         child = session_svc.create_session(
             tenant_id, user_id, parent["name"],
             description=parent.get("description"), tags=parent.get("tags") or [])

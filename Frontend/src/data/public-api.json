@@ -18460,7 +18460,7 @@
      "tag": "sessions",
      "scope": "write",
      "summary": "Restore Session",
-     "description": "Bring an archived session back into the working list. Counts against the plan's saved-forecast ceiling like a new one: at the ceiling it is refused with the same message, and the session stays archived and intact.",
+     "description": "Bring an archived session back into the working list. Counts against the plan's saved-forecast ceiling like a new one: at the ceiling it is refused with the same message, and the session stays archived and intact. A granularity of a run that is still active takes no new slot.",
      "parameters": [
       {
        "name": "session_id",
