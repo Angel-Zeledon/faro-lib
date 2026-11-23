@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import logging
 from typing import Annotated, List
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -16,6 +17,15 @@ OTP_EXPIRE_MINUTES = 15
 # window (users.py mints it with expires_minutes=60 * 30) — an invite has to
 # survive a weekend in a spam folder.
 SETUP_LINK_EXPIRE_HOURS = 30
+
+# Values this repository has shipped or that anybody would try first, lower case.
+_PLACEHOLDER_SECRET_KEYS = frozenset({
+    "ci-secret-not-used-in-production", "secret", "secret-key", "secret_key",
+    "your-secret-key", "your_secret_key", "replace-me", "placeholder",
+})
+_PLACEHOLDER_SECRET_PREFIXES = ("change-me", "change_me", "changeme")
+_SECRET_KEY_REFUSE_BELOW = 16
+_SECRET_KEY_WARN_BELOW = 32
 
 
 class Settings(BaseSettings):
@@ -347,6 +357,32 @@ class Settings(BaseSettings):
             raise RuntimeError(
                 "TESTING_MODE=true is not allowed when ENVIRONMENT=production. "
                 "Unset TESTING_MODE (or change ENVIRONMENT) and restart."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _refuse_a_guessable_secret_key_in_production(self):
+        # SECRET_KEY signs every token and is the key every stored data-source
+        # and file-drop password is encrypted with: whoever guesses it is every
+        # user of the installation. A placeholder is published in the repository.
+        # The value itself never goes into the message or the log.
+        if self.environment.strip().lower() not in ("production", "prod"):
+            return self
+        key = self.secret_key.strip()
+        guessable = (key.lower() in _PLACEHOLDER_SECRET_KEYS
+                     or key.lower().startswith(_PLACEHOLDER_SECRET_PREFIXES))
+        if guessable or len(key) < _SECRET_KEY_REFUSE_BELOW:
+            raise RuntimeError(
+                "SECRET_KEY is empty, too short or still the example value, which is not "
+                "allowed when ENVIRONMENT=production. Set a long random one (for example "
+                "`python -c 'import secrets; print(secrets.token_hex(32))'`) and restart."
+            )
+        if len(key) < _SECRET_KEY_WARN_BELOW:
+            logging.getLogger("backend.config").warning(
+                "SECRET_KEY IS WEAK: it has fewer than %d characters. It signs every session "
+                "and encrypts stored credentials; plan a change to a long random value "
+                "(changing it signs everyone out and asks for stored passwords again).",
+                _SECRET_KEY_WARN_BELOW,
             )
         return self
 
