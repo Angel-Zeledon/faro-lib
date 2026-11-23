@@ -270,7 +270,10 @@ def _generate_background(
         _finish_report_run(run_id, RUN_COMPLETED)
     except Exception as e:
         log.error(f"Report generation failed for {session_id}: {e}", exc_info=True)
-        _finish_report_run(run_id, RUN_FAILED, "generation_error", str(e))
+        # The run row is shown by /reports/status and the download: the cause is
+        # in the log line above, not in it.
+        _finish_report_run(run_id, RUN_FAILED, "generation_error",
+                           "The report could not be written.")
 
 
 def _export_excel(report_data: dict, path: Path) -> None:

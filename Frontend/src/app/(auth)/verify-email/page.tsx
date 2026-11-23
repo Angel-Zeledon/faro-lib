@@ -12,7 +12,12 @@ function VerifyEmailContent() {
   const { t } = useLanguage()
   const authErrorText = useAuthErrorText()
   const params = useSearchParams()
-  const token  = params.get('token')
+  // Kept in state, then taken out of the address bar and the history: the link
+  // is a credential until it is used, and `useSearchParams` follows the URL.
+  const [token] = useState(() => params.get('token'))
+  useEffect(() => {
+    window.history.replaceState(null, '', window.location.pathname)
+  }, [])
   const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading')
   // What happened, not its sentence: translated at render time, so the text
   // follows the language. Translating once in the effect froze it in the

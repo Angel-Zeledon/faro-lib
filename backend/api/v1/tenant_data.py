@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, require_admin
+from backend.errors import AppError, internal_error
 from backend.schemas.common import ok
 from backend.tenants import data_export
 from backend.tenants.service import get_tenant
@@ -33,8 +34,10 @@ def export_tenant_data(user: CurrentUser = Depends(require_admin)):
     wscope.require_company_wide(user)  # company totals: not for a warehouse-scoped user
     try:
         zip_bytes = data_export.build_export_zip(user.tenant_id)
+    except AppError:
+        raise  # a missing company already carries its 404 and its code
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise internal_error(exc, "tenant export")
 
     filename = f"stockai_export_{user.tenant_id}_{date.today().isoformat()}.zip"
     return StreamingResponse(

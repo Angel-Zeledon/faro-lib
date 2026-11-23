@@ -99,6 +99,13 @@ async def upload_dataset(
     return get_dataset(tenant_id, dataset_id)
 
 
+def for_client(row: dict) -> dict:
+    """A dataset row as a response shows it: without where its file lives on the
+    server, which no client can use and an attacker can. The routes apply it;
+    everything inside the backend keeps reading `file_path`."""
+    return {k: v for k, v in row.items() if k != "file_path"} if row else row
+
+
 def get_dataset(tenant_id: str, dataset_id: str) -> Optional[dict]:
     return query_one(
         "SELECT * FROM datasets WHERE id = %s AND tenant_id = %s",

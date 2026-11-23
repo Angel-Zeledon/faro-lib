@@ -17,6 +17,16 @@ use crate::state::AppState;
 /// `backend/workers/loop_state.py::LOOPS`, in order.
 const LOOPS: [&str; 5] = ["inventory_alerts", "monthly_overstock", "operator_digest", "recurring_deliveries", "scheduled_reports"];
 
+/// `loop_state.public_error`: this endpoint needs no credential, so a loop's
+/// error is a code (or an exception's class name), never an exception's text.
+fn public_error(text: Option<String>) -> Option<String> {
+    let text = text.filter(|t| !t.is_empty())?;
+    let code = text.len() <= 64
+        && text.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '/'));
+    Some(if code { text } else { "unexpected_error".into() })
+}
+
 type LoopRow = (String, Option<DateTime<Utc>>, Option<DateTime<Utc>>, Option<String>, Option<String>);
 
 pub async fn health(State(state): State<AppState>) -> Json<Value> {
@@ -52,7 +62,7 @@ pub async fn health(State(state): State<AppState>) -> Json<Value> {
                         "last_boundary": row.and_then(|r| r.1.as_ref()).map(isoformat_utc),
                         "last_run_at": row.and_then(|r| r.2.as_ref()).map(isoformat_utc),
                         "last_status": row.and_then(|r| r.3.clone()),
-                        "last_error": row.and_then(|r| r.4.clone()),
+                        "last_error": public_error(row.and_then(|r| r.4.clone())),
                     }));
                 }
             }
@@ -68,4 +78,19 @@ pub async fn health(State(state): State<AppState>) -> Json<Value> {
         "services": services,
         "loops": loops,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::public_error;
+
+    #[test]
+    fn a_loop_error_is_a_code() {
+        let of = |t: &str| public_error(Some(t.to_string()));
+        assert_eq!(of("send_failed:1/2").as_deref(), Some("send_failed:1/2"));
+        assert_eq!(of("RuntimeError").as_deref(), Some("RuntimeError"));
+        assert_eq!(of("OperationalError: server at 10.0.0.5").as_deref(), Some("unexpected_error"));
+        assert_eq!(of(""), None);
+        assert_eq!(public_error(None), None);
+    }
 }

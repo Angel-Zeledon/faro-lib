@@ -193,7 +193,7 @@ class TestApply:
     def test_analyst_applies_fixes_into_a_new_dataset_and_the_original_is_untouched(
             self, client, analyst_headers, analyst_user, auth_headers, test_tenant, tmp_path):
         sid, ds, _ = _setup(client, auth_headers, tmp_path, "title_rows_merged_xlsx")
-        original_hash = _sha(ds["file_path"])
+        original_hash = _sha(query_one("SELECT file_path FROM datasets WHERE id=%s", (ds["id"],))["file_path"])
 
         r = _apply(client, analyst_headers, sid)
         assert r.status_code == 200, r.text

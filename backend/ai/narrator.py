@@ -36,6 +36,11 @@ Rules:
 """ + MONEY_WORDING_RULE + "\n"
 
 
+# What a failure is called outside this module. The exception's text stays in the
+# log: a provider's error page is not a narrative.
+FAILED = "ai_generation_failed"
+
+
 def narrate(
     data: Any,
     context: str,
@@ -57,7 +62,7 @@ def narrate(
             "narrative":   str,
             "source":      "llm" | "error",
             "tokens_used": int | None,
-            "error":       str | None,
+            "error":       str | None,   # a stable code, never an exception's text
         }
     """
     try:
@@ -65,8 +70,7 @@ def narrate(
         client = get_llm_client(tenant_id, timeout=60.0)
     except Exception as exc:
         log.error("Narrator: client init failed: %s", exc)
-        return {"narrative": "Could not connect to AI service.", "source": "error",
-                "tokens_used": None, "error": str(exc)}
+        return {"narrative": "", "source": "error", "tokens_used": None, "error": FAILED}
 
     # Serialize + truncate
     try:
@@ -114,5 +118,4 @@ def narrate(
                     "error": exc.code, "provider_error": {
                         "code": exc.code, "provider": getattr(client, "provider", None)}}
         log.error("Narrator: LLM call failed: %s", exc)
-        return {"narrative": f"AI generation failed: {exc}", "source": "error",
-                "tokens_used": None, "error": str(exc)}
+        return {"narrative": "", "source": "error", "tokens_used": None, "error": FAILED}

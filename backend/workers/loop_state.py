@@ -28,6 +28,7 @@ scoped by tenant.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -135,6 +136,18 @@ def missed_boundary(
     return boundary
 
 
+# A stored code (`first_boot`, `send_failed:1/2`) or an exception's class name.
+_PUBLIC_ERROR = re.compile(r"[A-Za-z][A-Za-z0-9_:/]{0,63}")
+
+
+def public_error(text: Optional[str]) -> Optional[str]:
+    """A loop's error as /health shows it. That endpoint needs no credential, so
+    an exception's text (hosts, SQL, paths) is replaced; the log keeps it."""
+    if not text:
+        return None
+    return text if _PUBLIC_ERROR.fullmatch(text) else "unexpected_error"
+
+
 def status() -> list[dict]:
     """Every loop's marker, for /health. A loop that has not fired in days is a
     fact the operator should be able to read without a log file."""
@@ -150,7 +163,7 @@ def status() -> list[dict]:
         "last_run_at":   (by_loop[name]["last_run_at"].isoformat()
                           if by_loop.get(name) and by_loop[name].get("last_run_at") else None),
         "last_status":   by_loop[name]["last_status"] if by_loop.get(name) else None,
-        "last_error":    by_loop[name]["last_error"] if by_loop.get(name) else None,
+        "last_error":    public_error(by_loop[name]["last_error"]) if by_loop.get(name) else None,
     } for name in LOOPS]
 
 

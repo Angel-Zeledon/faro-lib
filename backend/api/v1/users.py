@@ -125,13 +125,15 @@ def link_whatsapp(body: WhatsAppLinkRequest, user: CurrentUser = Depends(require
     from backend.notifications import whatsapp as wa_notify
     from backend.whatsapp import identity
 
-    is_production = settings.environment.strip().lower() in ("production", "prod")
+    # An allowlist: a sold installation calling itself "staging" is somebody's
+    # real one, and the code in the response would verify anybody's number.
+    is_development = settings.environment.strip().lower() in ("development", "dev", "test", "testing")
     twilio_configured = wa_notify.is_configured()
 
-    # In production the code MUST reach the user's phone. Without a transport we
+    # Anywhere else the code MUST reach the user's phone. Without a transport we
     # fail loudly up front (before touching any state) instead of pretending
     # the code was sent.
-    if is_production and not twilio_configured:
+    if not is_development and not twilio_configured:
         raise AppError(
             "whatsapp_delivery_unavailable",
             "WhatsApp delivery is not configured on this server",
@@ -180,7 +182,7 @@ def link_whatsapp(body: WhatsAppLinkRequest, user: CurrentUser = Depends(require
             )
         return ok({"sent": True})
 
-    # No transport and not production: surface the code so the in-app
+    # No transport, in development or test: surface the code so the in-app
     # "type the code" flow (and tests) can complete without a live round-trip.
     return ok({"sent": False, "debug_code": code})
 

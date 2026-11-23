@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { authResetPassword } from '@/lib/api'
@@ -13,7 +13,12 @@ function ResetPasswordForm() {
   const authErrorText = useAuthErrorText()
   const params   = useSearchParams()
   const router   = useRouter()
-  const token    = params.get('token') ?? ''
+  // Kept in state, then taken out of the address bar and the history: the link
+  // is a credential until it is used, and `useSearchParams` follows the URL.
+  const [token]  = useState(() => params.get('token') ?? '')
+  useEffect(() => {
+    window.history.replaceState(null, '', window.location.pathname)
+  }, [])
   const [pw,     setPw]     = useState('')
   const [pw2,    setPw2]    = useState('')
   const [showPw, setShowPw] = useState(false)

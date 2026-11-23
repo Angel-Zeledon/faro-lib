@@ -120,14 +120,36 @@ fn scope_of(row: &PgRow) -> Result<Option<Vec<String>>, sqlx::Error> {
     Ok(parse_scope(raw.as_ref()))
 }
 
-/// `_present`: what the API shows of a webhook. Never the secret.
-fn present(row: &PgRow) -> Result<Value, sqlx::Error> {
+/// `backend/utils/url_mask.py::mask_url`: scheme and host only. Webhook
+/// destinations carry their credential in the path or the query (Slack, Teams,
+/// `?sig=`), so a caller who cannot manage hooks sees where, not with what.
+pub fn mask_url(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else { return "***".into() };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, tail) = rest.split_at(end);
+    let (userinfo, host) = match authority.rsplit_once('@') {
+        Some((_, h)) => (true, h),
+        None => (false, authority),
+    };
+    if host.is_empty() {
+        return "***".into();
+    }
+    if !userinfo && matches!(tail, "" | "/") {
+        return format!("{scheme}://{host}");
+    }
+    format!("{scheme}://{host}/***")
+}
+
+/// `_present`: what the API shows of a webhook. Never the secret, and the whole
+/// URL only to a caller who may manage webhooks (analyst or above, a write key).
+fn present(row: &PgRow, whole_url: bool) -> Result<Value, sqlx::Error> {
+    let url: String = row.try_get("url")?;
     let events: Vec<String> = row.try_get("events")?;
     let failure_days: Option<i32> = row.try_get("failure_days")?;
     let reason: Option<String> = row.try_get("disabled_reason")?;
     Ok(json!({
         "id": row.try_get::<String, _>("id")?,
-        "url": row.try_get::<String, _>("url")?,
+        "url": if whole_url { url } else { mask_url(&url) },
         "events": events,
         "created_at": ts(row, "created_at")?,
         "warehouse_ids": scope_of(row)?,
@@ -197,10 +219,11 @@ pub async fn list(
     .fetch_all(&state.pool)
     .await?;
     let mine = wscope::scope_ids(&state.pool, &user).await?;
+    let whole_url = matches!(user.role.as_str(), "admin" | "analyst");
     let mut out = Vec::new();
     for r in &rows {
         if manageable_by(mine.as_deref(), scope_of(r)?.as_deref()) {
-            out.push(present(r)?);
+            out.push(present(r, whole_url)?);
         }
     }
     Ok(ok(Value::Array(out)))
@@ -369,6 +392,17 @@ mod tests {
         assert_eq!(approved, &vec!["po_log_id", "po_number", "warehouse", "warehouse_id", "sku_count",
             "total_units", "total_value", "approved_amount", "decided_by"]);
         assert!(!ev.iter().find(|e| e.0 == "webhook.test").unwrap().3);
+    }
+
+    #[test]
+    fn mask_url_matches_url_mask_py() {
+        assert_eq!(mask_url("https://hooks.slack.com/services/T0/B0/x"), "https://hooks.slack.com/***");
+        assert_eq!(mask_url("https://h.example:8443/a?sig=1"), "https://h.example:8443/***");
+        assert_eq!(mask_url("https://h.example?sig=1"), "https://h.example/***");
+        assert_eq!(mask_url("https://u:p@h.example"), "https://h.example/***");
+        assert_eq!(mask_url("https://[2001:db8::1]:9/x"), "https://[2001:db8::1]:9/***");
+        assert_eq!(mask_url("https://h.example/"), "https://h.example");
+        assert_eq!(mask_url("nonsense"), "***");
     }
 
     #[test]

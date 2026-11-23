@@ -242,7 +242,7 @@ def test_a_secret_write_is_refused_when_it_cannot_be_encrypted(
     monkeypatch.setattr("backend.config.settings.storage_path", tmp_path)
     crypto.reset_cache()
     monkeypatch.setattr(
-        crypto.Path, "write_text",
+        crypto, "_create_key_file",
         lambda *a, **k: (_ for _ in ()).throw(OSError("read-only file system")),
     )
 
@@ -566,7 +566,7 @@ def test_writing_a_secret_that_cannot_be_encrypted_is_a_stated_refusal(
     monkeypatch.setattr("backend.config.settings.storage_path", tmp_path)
     crypto.reset_cache()
     monkeypatch.setattr(
-        crypto.Path, "write_text",
+        crypto, "_create_key_file",
         lambda *a, **k: (_ for _ in ()).throw(OSError("read-only file system")),
     )
     resp = client.put(

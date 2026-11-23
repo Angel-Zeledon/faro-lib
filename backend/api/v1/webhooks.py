@@ -27,6 +27,7 @@ from backend.auth.guards import (
 from backend.db.connection import execute, query, query_one
 from backend.errors import AppError
 from backend.schemas.common import ok
+from backend.utils.url_mask import mask_url
 from backend.webhooks import catalog, policy
 from backend.webhooks import service as hook_service
 # Kept importable from here: workers/runner.py and the event allowlist test
@@ -70,11 +71,14 @@ def _not_found() -> AppError:
     return AppError("webhook_not_found", "Webhook not found", status_code=404)
 
 
-def _present(row: dict) -> dict:
-    """What the API shows of a webhook. The secret is never in this."""
+def _present(row: dict, *, whole_url: bool) -> dict:
+    """What the API shows of a webhook. The secret is never in this, and the
+    whole URL only for whoever may manage webhooks: a Slack or Teams hook, or a
+    `?sig=` link, carries its credential in the path or the query, and a viewer
+    (or a read key) only needs to know where it goes."""
     scope = policy.parse_scope(row.get("warehouse_scope"))
     return {
-        "id": row["id"], "url": row["url"], "events": row["events"],
+        "id": row["id"], "url": row["url"] if whole_url else mask_url(row["url"]), "events": row["events"],
         "created_at": row["created_at"],
         "warehouse_ids": scope,
         "disabled_at": row.get("disabled_at"),
@@ -138,7 +142,7 @@ def create_webhook(body: CreateWebhookRequest, user: CurrentUser = Depends(requi
         (user.tenant_id, body.url, body.events, secret, user.user_id,
          None if stored is None else json.dumps(stored)),
     )
-    log.info("[webhooks] created url=%s tenant=%s", body.url, user.tenant_id)
+    log.info("[webhooks] created url=%s tenant=%s", mask_url(body.url), user.tenant_id)
     # The signing secret is returned exactly once; nothing shows it again.
     return ok({"id": created["id"], "url": body.url, "events": body.events,
                "warehouse_ids": stored, "secret": secret})
@@ -151,7 +155,9 @@ def list_webhooks(user: CurrentUser = Depends(get_current_user)):
         (user.tenant_id,),
     )
     mine = wscope.scope_ids(user)
-    return ok([_present(dict(r)) for r in rows
+    # A read key acts as a viewer, a write key as an analyst.
+    whole_url = user.role in ("admin", "analyst")
+    return ok([_present(dict(r), whole_url=whole_url) for r in rows
                if policy.manageable_by(mine, policy.parse_scope(r.get("warehouse_scope")))])
 
 

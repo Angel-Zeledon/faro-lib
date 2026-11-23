@@ -109,7 +109,7 @@ async def analyst_narrate(
                        "The company's AI provider could not answer.", status_code=502,
                        params={"code": pe.get("code"), "provider": pe.get("provider")})
     if result["source"] == "error":
-        raise HTTPException(status_code=502, detail=result.get("error") or "AI generation failed")
+        raise AppError("ai_generation_failed", "AI generation failed", status_code=502)
 
     return ok({
         "narrative":   result["narrative"],

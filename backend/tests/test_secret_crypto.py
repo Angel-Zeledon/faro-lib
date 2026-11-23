@@ -62,7 +62,7 @@ def test_a_key_that_cannot_be_written_turns_the_feature_off(monkeypatch, tmp_pat
     monkeypatch.setattr("backend.config.settings.storage_path", tmp_path)
     crypto.reset_cache()
     monkeypatch.setattr(
-        crypto.Path, "write_text",
+        crypto, "_create_key_file",
         lambda *a, **k: (_ for _ in ()).throw(OSError("read-only file system")),
     )
 

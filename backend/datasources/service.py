@@ -255,7 +255,7 @@ async def replace_file_source(
 ) -> dict:
     existing = get_source(tenant_id, source_id)
     if not existing:
-        raise ValueError(f"Data source {source_id} not found")
+        raise _not_found(source_id)
     if existing.get("source_type") != "file":
         raise AppError(
             "data_source_not_replaceable",
@@ -388,7 +388,7 @@ async def append_file_source(
 
     existing = get_source(tenant_id, source_id)
     if not existing:
-        raise ValueError(f"Data source {source_id} not found")
+        raise _not_found(source_id)
     if existing.get("source_type") != "file" or not existing.get("file_path"):
         raise AppError(
             "data_source_not_replaceable",
@@ -1263,7 +1263,7 @@ def get_table_columns(tenant_id: str, source_id: str, schema: str, table: str, *
 def get_preview(tenant_id: str, source_id: str, rows: int = 100, sheet: Optional[str] = None) -> dict:
     src = get_source(tenant_id, source_id)
     if not src:
-        raise ValueError(f"Data source {source_id} not found")
+        raise _not_found(source_id)
 
     if src.get("source_type") == "sql":
         saved_q = src.get("saved_query")
@@ -1360,7 +1360,7 @@ def load_editable_table(tenant_id: str, source_id: str) -> dict:
     an over-threshold dataset is never read into memory. SQL sources rejected."""
     src = get_source(tenant_id, source_id)
     if not src:
-        raise ValueError(f"Data source {source_id} not found")
+        raise _not_found(source_id)
     if src.get("source_type") == "sql":
         raise _not_editable()
 
@@ -1411,7 +1411,7 @@ def save_edited_as_new(
     is passed through the CSV formula-injection guard before it is written."""
     src = get_source(tenant_id, source_id)
     if not src:
-        raise ValueError(f"Data source {source_id} not found")
+        raise _not_found(source_id)
     if src.get("source_type") == "sql":
         raise _not_editable()
     if not columns or not isinstance(columns, list):
@@ -1578,7 +1578,7 @@ def load_dataframe(tenant_id: str, source_id: str, sheet: Optional[str] = None, 
 
     src = get_source(tenant_id, source_id)
     if not src:
-        raise ValueError(f"Data source {source_id} not found")
+        raise _not_found(source_id)
 
     if src.get("source_type") == "sql":
         saved_q = src.get("saved_query")

@@ -35,6 +35,7 @@ rather than discovered later:
 """
 import logging
 import os
+import time
 from pathlib import Path
 
 from cryptography.fernet import Fernet
@@ -54,6 +55,34 @@ def _key_path() -> Path:
     return Path(settings.storage_path) / KEY_FILENAME
 
 
+def _read_key(path: Path) -> str:
+    """The key in the file; empty when it stays empty. An empty file is usually
+    another process that has created it and is about to write."""
+    for _ in range(20):
+        value = path.read_text(encoding="utf-8").strip()
+        if value:
+            return value
+        time.sleep(0.05)
+    return ""
+
+
+def _create_key_file(path: Path, value: str) -> str:
+    """Write the key to a file nobody else can read at any moment, and return
+    the key that is now in it: another process that got there first wins."""
+    try:
+        # 0600 from the first byte (on Windows the mode is advisory, which is why
+        # the warning below matters more than the bits), and exclusively.
+        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        existing = _read_key(path)
+        if existing:
+            return existing
+        raise
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(value)
+    return value
+
+
 def _read_or_create_key() -> str | None:
     """The generated key, creating it on first use. None if that is impossible.
 
@@ -68,21 +97,19 @@ def _read_or_create_key() -> str | None:
     path = _key_path()
     try:
         if path.exists():
-            value = path.read_text(encoding="utf-8").strip()
+            value = _read_key(path)
             if value:
                 _cached_key = value
                 return value
             log.warning("%s is empty — generating a new key.", path)
+            path.unlink()
 
         path.parent.mkdir(parents=True, exist_ok=True)
-        value = Fernet.generate_key().decode()
-        # Written 0600 where the OS honours it. On Windows the mode is advisory,
-        # which is why the warning below matters more than the bits.
-        path.write_text(value, encoding="utf-8")
-        try:
-            os.chmod(path, 0o600)
-        except OSError:  # pragma: no cover - platform dependent
-            pass
+        mine = Fernet.generate_key().decode()
+        value = _create_key_file(path, mine)
+        if value != mine:
+            _cached_key = value
+            return value
 
         log.warning(
             "No INTEGRATIONS_SECRET_KEY was set, so one was generated at %s. "

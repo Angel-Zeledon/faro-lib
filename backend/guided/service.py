@@ -90,9 +90,10 @@ def preview(tenant_id: str, session: dict, decisions: Optional[dict],
     try:
         return analyze_file(path, decisions or {}, mapping=mapping)
     except GuidedReadError as exc:
-        raise AppError("guided_reading_unreadable",
-                       f"The file could not be read as a table: {exc}",
-                       status_code=422, params={"reason": str(exc)})
+        # The reader's text names the server's path or a library's internals.
+        log.warning("guided reading failed session=%s: %s", session.get("id"), exc)
+        raise AppError("guided_reading_unreadable", "The file could not be read as a table.",
+                       status_code=422)
 
 
 def _slim(findings: list[dict]) -> list[dict]:
@@ -148,9 +149,9 @@ def apply(tenant_id: str, user_id: str, session: dict, decisions: Optional[dict]
     try:
         counts = write_cleaned(path, report["fixes"], str(dst))
     except GuidedReadError as exc:
-        raise AppError("guided_reading_unreadable",
-                       f"The file could not be cleaned: {exc}", status_code=422,
-                       params={"reason": str(exc)})
+        log.warning("guided cleaning failed session=%s: %s", session_id, exc)
+        raise AppError("guided_reading_unreadable", "The file could not be cleaned.",
+                       status_code=422)
 
     name = f"{src.get('name')} (guided)"
     execute(

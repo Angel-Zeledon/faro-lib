@@ -238,7 +238,8 @@ def inspect_dataset(
         except Exception as e:  # noqa: BLE001 - reported, never swallowed
             log.warning("guided reading failed session=%s: %s", session_id, e)
             inspection["guidance"] = None
-            inspection["guidance_error"] = str(e)[:300]
+            # A code: the screen says the guide could not run; the cause is in the log.
+            inspection["guidance_error"] = "guided_reading_failed"
         inspection["guided_reading"] = guided_svc.applied(user.tenant_id, session_id)
         session_store.set_field(user.tenant_id, session_id, "inspection", inspection)
 
@@ -285,12 +286,13 @@ def inspect_dataset(
                 params={"session": s["name"]},
             )
         if kind == "parser":
+            log.warning("unreadable file session=%s: %s", session_id, e)
             raise AppError(
                 "dataset_file_unreadable",
-                f"Could not read the file for session '{s['name']}': invalid CSV format ({e}). "
+                f"Could not read the file for session '{s['name']}': invalid CSV format. "
                 "Make sure the file is not corrupted and try again.",
                 status_code=422,
-                params={"session": s["name"], "reason": str(e)},
+                params={"session": s["name"]},
             )
         raise internal_error(e, "Inspection failed")
 
@@ -469,13 +471,18 @@ def configure_columns(
 
     if is_canonical:
         # The wizard's column-mapping step is where a user lands here, so both
-        # failures share one code and carry the schema's English as `reason`.
+        # failures share one code and carry what is wrong as `reason`: each field
+        # and its problem for a body of the wrong shape (not `str(exc)`, which
+        # echoes the values and the library's links); our own sentence for a
+        # mapping that does not fit the file.
         try:
             req = CanonicalColumnsRequest(**body)
-        except Exception as e:
+        except ValidationError as exc:
+            reason = "; ".join(f"{'.'.join(str(p) for p in err['loc']) or 'body'}: {err['msg']}"
+                               for err in exc.errors())
             raise AppError(
-                "columns_config_invalid", str(e), status_code=422,
-                params={"reason": str(e)},
+                "columns_config_invalid", f"The column mapping is not valid: {reason}",
+                status_code=422, params={"reason": reason},
             )
         try:
             req.validate_required(real_columns)
@@ -678,7 +685,7 @@ async def upload_and_attach(
         except ValueError:
             pass
 
-    return ok(meta)
+    return ok(ds_svc.for_client(meta))
 
 
 # ── Frontend alias routes ─────────────────────────────────────────────────

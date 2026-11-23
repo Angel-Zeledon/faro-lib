@@ -866,7 +866,7 @@ class RAGService:
                         "degraded": True, "reason": exc.code}
             log.error("Fallback LLM call failed: %s", exc)
             return {
-                "answer":    f"LLM call failed: {exc}. Context available: {list(context.keys())}",
+                "answer":    "The assistant could not generate an answer.",
                 "retrieved": [],
                 "source":    "error",
             }

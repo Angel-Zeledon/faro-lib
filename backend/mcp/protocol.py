@@ -189,8 +189,6 @@ async def _handle_tools_call(params: dict, ctx: CallContext) -> dict:
         return _tool_failure(exc.message, exc.code)
     except HTTPException as exc:
         return _tool_failure(str(exc.detail))
-    except ValueError as exc:
-        return _tool_failure(str(exc))
     except Exception:
         # Anything unforeseen is logged with its traceback and reported as a
         # tool failure rather than a 500: a broken tool must not take the
