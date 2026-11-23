@@ -116,7 +116,7 @@ def issue_links(tenant_id: str, po_log_id: str, approval_id: str, approvers: lis
     return out
 
 
-def queue_whatsapp_links(tenant_id: str, po_log_id: str, amount: float, issued: list[dict],
+def queue_whatsapp_links(tenant_id: str, po_log_id: str, amount: Optional[float], issued: list[dict],
                          *, created_by: str) -> int:
     """Hand the WhatsApp links to the outbox: ONLY the link message, no
     free-text commands. Returns how many were queued."""

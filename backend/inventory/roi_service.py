@@ -148,6 +148,12 @@ def _normalize_decisions(items: list[dict]) -> list[dict]:
     return norm
 
 
+def ordered_lines(items: list[dict]) -> list[tuple[dict, float]]:
+    """(line, units) for the lines that will be part of the order, read by the
+    same rules that write it."""
+    return [(i, _ordered_qty(i)) for i in _normalize_decisions(items) if i["status"] in _ORDERED]
+
+
 def _insert_lines(
     tenant_id: str, header: dict, items: list[dict],
     destination_warehouse: str | None, conn,

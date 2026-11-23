@@ -475,18 +475,21 @@ def _write_orders(tenant_id: str, groups: list[dict], user: CurrentUser | None =
             # was a way around a hard cap. A refusal becomes this group's error.
             # A replay (same file again) is skipped, as POST /po skips it: the
             # order already exists and already counts against the budget.
-            if user is not None and not find_by_idempotency_key(tenant_id, g["key"]):
-                from backend.api.v1 import purchase_budget as _budget_api
-                _budget_api.enforce_on_order(
-                    user,
-                    [{"sku": l["sku"], "qty": l["qty"], "unit_cost": l["unit_cost"],
-                      "supplier": g["supplier"].get("name"), "supplier_id": g["supplier"].get("id"),
-                      "warehouse": None, "currency": None} for l in lines],
-                    g["warehouse"], None, None)
-            record = create_manual_po(
-                tenant_id, g["supplier"], lines,
-                destination_warehouse=g["warehouse"], idempotency_key=g["key"],
-                external_ref=g["order_ref"])
+            from backend.inventory import purchase_budget_service as _budget_svc
+            with _budget_svc.order_lock(tenant_id):
+                if user is not None and not find_by_idempotency_key(tenant_id, g["key"]):
+                    from backend.api.v1 import purchase_budget as _budget_api
+                    _budget_api.enforce_on_order(
+                        user,
+                        [{"sku": l["sku"], "qty": l["qty"], "unit_cost": l["unit_cost"],
+                          "supplier": g["supplier"].get("name"),
+                          "supplier_id": g["supplier"].get("id"),
+                          "warehouse": None, "currency": None} for l in lines],
+                        g["warehouse"], None, None)
+                record = create_manual_po(
+                    tenant_id, g["supplier"], lines,
+                    destination_warehouse=g["warehouse"], idempotency_key=g["key"],
+                    external_ref=g["order_ref"])
         except AppError as exc:
             errors.append(bi.row_error(
                 g["rows"][0], g["order_ref"][:60], "po_import_group_conflict",

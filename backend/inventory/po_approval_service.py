@@ -23,18 +23,23 @@ The model, deliberately small:
 * Self-approval: the requester may approve their own order only while it is worth
   LESS than the rule's `self_approve_below`; above it somebody else must.
 
-An order whose value cannot be computed (no line carries a unit cost) matches no
-threshold: there is no number to compare. The check says so (`amount_known`)
-instead of pretending it passed.
+A line with no price (or a price of zero) is valued at the cost on file for the
+product (`order_valuation`). When a line still cannot be valued the order's total
+is unknown, and unknown is not small: every active rule whose warehouse and
+supplier match applies, whatever its threshold (`amount_known` is False and
+nobody may approve their own order). Leaving prices out must never be a way past
+a threshold.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any, Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory import order_valuation
 
 log = logging.getLogger(__name__)
 
@@ -200,23 +205,32 @@ def set_approver(tenant_id: str, user_id: str, can_approve: bool) -> dict:
 
 def _order_facts(tenant_id: str, po: dict) -> dict:
     """Value, warehouses and suppliers of the ordered lines."""
-    lines = query(
-        """SELECT i.supplier, i.supplier_id, i.warehouse, i.final_qty, i.unit_cost,
-                  i.currency, i.value_base
+    return _facts_of(po, query(
+        f"""SELECT {_LINE_COLUMNS}
              FROM inventory_po_items i
             WHERE i.po_log_id = %s AND i.tenant_id = %s
               AND i.status IN ('approved', 'modified')""",
         (po["id"], tenant_id),
-    )
-    # In the tenant's own currency; a foreign line counts for the value recorded
-    # when the order was written, and not at all when it had no rate.
-    from backend.fx.service import line_base_value
-    priced = [v for v in (line_base_value(l) for l in lines) if v is not None]
+    ))
+
+
+_LINE_COLUMNS = ("i.po_log_id, i.supplier, i.supplier_id, i.warehouse, i.final_qty, "
+                 "i.unit_cost, i.currency, i.value_base, "
+                 f"{order_valuation.CATALOGUE_COST_SQL} AS catalogue_cost")
+
+
+def _facts_of(po: dict, lines: list[dict]) -> dict:
+    """`amount`: what the lines that can be valued are worth, in the tenant's own
+    currency (None when there is none). `unvalued_lines`: how many cannot, so a
+    total that is only part of the truth never reads as the whole."""
+    values = [order_valuation.line_value(l) for l in lines]
+    priced = [v for v in values if v is not None]
     warehouses = {(l.get("warehouse") or "").strip().lower() for l in lines}
     if po.get("destination_warehouse"):
         warehouses.add(str(po["destination_warehouse"]).strip().lower())
     return {
         "amount": sum(priced) if priced else None,
+        "unvalued_lines": len(values) - len(priced),
         "warehouses": {w for w in warehouses if w},
         "supplier_ids": {l["supplier_id"] for l in lines if l.get("supplier_id")},
         "supplier_names": {(l.get("supplier") or "").strip().lower()
@@ -261,13 +275,15 @@ def _rule_requirement(tenant_id: str, po: dict, rules: Optional[list[dict]] = No
                 "amount_known": None, "rule_id": None, "self_approve_below": None}
     facts = _order_facts(tenant_id, po) if facts is None else facts
     amount = facts["amount"]
-    if amount is None:
+    known = not facts["unvalued_lines"]
+    if amount is None and known:             # no ordered line at all: nothing to approve
         return {"required": False, "status": "not_required", "amount": None,
                 "amount_known": False, "rule_id": None, "self_approve_below": None}
-    matching = [r for r in rules if _rule_matches(r, amount, facts)]
+    # A total that cannot be known may be any size: no threshold keeps it out.
+    matching = [r for r in rules if _rule_matches(r, amount if known else math.inf, facts)]
     if not matching:
         return {"required": False, "status": "not_required", "amount": amount,
-                "amount_known": True, "rule_id": None, "self_approve_below": None}
+                "amount_known": known, "rule_id": None, "self_approve_below": None}
     # The strictest matching rule decides: highest threshold, and a missing
     # self-approval limit (never) beats a present one.
     rule = sorted(matching, key=lambda r: (
@@ -275,7 +291,7 @@ def _rule_requirement(tenant_id: str, po: dict, rules: Optional[list[dict]] = No
     state = po.get("approval_status")
     approved_amount = po.get("approved_amount")
     if state == APPROVED and approved_amount is not None \
-            and amount <= float(approved_amount) + _EPS:
+            and (amount or 0.0) <= float(approved_amount) + _EPS:
         status, required = APPROVED, False
     elif state == PENDING:
         status, required = PENDING, True
@@ -285,8 +301,24 @@ def _rule_requirement(tenant_id: str, po: dict, rules: Optional[list[dict]] = No
         # Never asked — or approved for a smaller amount than the order is now.
         status, required = "approval_needed", True
     return {"required": required, "status": status, "amount": amount,
-            "amount_known": True, "rule_id": rule["id"],
-            "self_approve_below": rule["self_approve_below"]}
+            "amount_known": known, "rule_id": rule["id"],
+            "self_approve_below": rule["self_approve_below"] if known else None}
+
+
+def may_self_approve(request_amount: Any, req: dict) -> bool:
+    """May the person who asked decide it? Only under the rule's self-approval
+    limit, both by what the request said and by what the order is worth now (an
+    unpriced line may have got a cost on file since), and never while the value
+    is unknown."""
+    below = req.get("self_approve_below")
+    return below is not None and float(request_amount) < float(below) \
+        and float(req.get("amount") or 0) < float(below)
+
+
+def shown_amount(amount: Any, req: dict) -> Optional[float]:
+    """The request's amount as a person may be told it: None when part of the
+    order could not be valued (the stored figure is only the part that could)."""
+    return None if req.get("amount_known") is False else float(amount)
 
 
 def assert_sendable(tenant_id: str, po_log_id: Optional[str] = None,
@@ -397,8 +429,7 @@ def _may_decide(tenant_id: str, user_id: str, request_row: dict, req: dict,
             return False
     if request_row["requested_by"] != user_id:
         return True
-    below = req.get("self_approve_below")
-    return below is not None and float(request_row["amount"]) < float(below)
+    return may_self_approve(request_row["amount"], req)
 
 
 def request_approval(tenant_id: str, po_log_id: str, user_id: str,
@@ -424,10 +455,9 @@ def request_approval(tenant_id: str, po_log_id: str, user_id: str,
         raise AppError("po_approval_not_required",
                        "This order does not need approval", status_code=409)
 
-    below = req.get("self_approve_below")
-    amount = float(req["amount"])
+    amount = float(req["amount"] or 0)      # unknown: the part that could be valued
     eligible = [a for a in list_approvers(tenant_id)
-                if a["id"] != user_id or (below is not None and amount < float(below))]
+                if a["id"] != user_id or may_self_approve(amount, req)]
     if not eligible:
         raise AppError(
             "po_approval_no_approver",
@@ -457,7 +487,7 @@ def request_approval(tenant_id: str, po_log_id: str, user_id: str,
 
     log.info("[po-approval] REQUEST tenant=%s po=%s by=%s amount=%s",
              tenant_id, po_log_id, user_id, amount)
-    notified = _notify_approvers(tenant_id, po, amount, user_id, eligible,
+    notified = _notify_approvers(tenant_id, po, shown_amount(amount, req), user_id, eligible,
                                  approval_id=created["id"])
     return {**describe(tenant_id, po_log_id, user_id), "changed": True, "notified": notified}
 
@@ -516,9 +546,7 @@ def decide(tenant_id: str, po_log_id: str, user_id: str, decision: str,
             raise AppError("po_approval_not_approver",
                            "You are not allowed to approve orders", status_code=403)
     own = latest["requested_by"] == user_id
-    below = req.get("self_approve_below")
-    if own and decision == "approved" and not (
-            below is not None and float(latest["amount"]) < float(below)):
+    if own and decision == "approved" and not may_self_approve(latest["amount"], req):
         raise AppError(
             "po_approval_self_approval",
             "You cannot approve your own order at this value",
@@ -563,10 +591,11 @@ def decide(tenant_id: str, po_log_id: str, user_id: str, decision: str,
     # event, however many times the call is repeated.
     from backend.webhooks.service import emit_po_event
     emit_po_event(tenant_id, f"purchase_order.{decision}", po_log_id, decided_by=user_id)
+    shown = shown_amount(latest["amount"], req)
     _notify_requester(tenant_id, po, latest["requested_by"], decision, clean_comment,
-                      float(latest["amount"]), user_id)
+                      shown, user_id)
     return {**describe(tenant_id, po_log_id, user_id), "changed": True,
-            "po_number": po.get("po_number"), "amount": float(latest["amount"]),
+            "po_number": po.get("po_number"), "amount": shown,
             "comment": clean_comment, "channel": channel,
             "on_behalf_of_name": via["delegator_name"] if via else None}
 
@@ -605,7 +634,7 @@ def list_pending(tenant_id: str, user_id: str) -> dict:
         items.append({
             "approval_id": r["approval_id"], "po_log_id": r["po_log_id"],
             "reference": format_po_number(r["po_number"], r["po_log_id"]),
-            "amount": float(r["amount"]), "sku_count": r["sku_count"],
+            "amount": shown_amount(r["amount"], req), "sku_count": r["sku_count"],
             "suppliers": r["suppliers"], "warehouse": r["destination_warehouse"],
             "requested_by_name": _name_of({"full_name": r["requested_by_name"],
                                            "email": r["requested_by_email"]}),
@@ -637,30 +666,17 @@ def annotate_orders(tenant_id: str, rows: list[dict]) -> list[dict]:
             "SELECT id, cost_center_id, chain_escalate FROM inventory_po_log "
             "WHERE tenant_id = %s AND id = ANY(%s)", (tenant_id, ids))}
     lines = query(
-        """SELECT po_log_id, supplier, supplier_id, warehouse, final_qty, unit_cost,
-                  currency, value_base
-             FROM inventory_po_items
-            WHERE tenant_id = %s AND po_log_id = ANY(%s)
-              AND status IN ('approved', 'modified')""",
+        f"""SELECT {_LINE_COLUMNS}
+             FROM inventory_po_items i
+            WHERE i.tenant_id = %s AND i.po_log_id = ANY(%s)
+              AND i.status IN ('approved', 'modified')""",
         (tenant_id, ids))
     by_po: dict[str, list[dict]] = {}
     for l in lines:
         by_po.setdefault(l["po_log_id"], []).append(l)
     out = []
     for r in rows:
-        po_lines = by_po.get(r["id"], [])
-        from backend.fx.service import line_base_value
-        priced = [v for v in (line_base_value(l) for l in po_lines) if v is not None]
-        whs = {(l.get("warehouse") or "").strip().lower() for l in po_lines}
-        if r.get("destination_warehouse"):
-            whs.add(str(r["destination_warehouse"]).strip().lower())
-        facts = {
-            "amount": sum(priced) if priced else None,
-            "warehouses": {w for w in whs if w},
-            "supplier_ids": {l["supplier_id"] for l in po_lines if l.get("supplier_id")},
-            "supplier_names": {(l.get("supplier") or "").strip().lower()
-                               for l in po_lines if (l.get("supplier") or "").strip()},
-        }
+        facts = _facts_of(r, by_po.get(r["id"], []))
         po_view = {**r, **{k: centers[r["id"]][k] for k in ("cost_center_id", "chain_escalate")}}             if r["id"] in centers else r
         req = requirement(tenant_id, po_view, rules=rules, facts=facts, chain_ctx=chain_ctx)
         out.append({**r, "approval": {"required": req["required"], "status": req["status"]}})
@@ -674,13 +690,16 @@ def _order_link(po_log_id: str) -> str:
     return f"{settings.frontend_url}/pedidos?view=approvals&po={po_log_id}"
 
 
-def _amount_text(tenant_id: str, amount: float) -> str:
+def _amount_text(tenant_id: str, amount: Optional[float]) -> str:
     from backend.api.v1.currency import currency_of
     from backend.formatting import money
+    if amount is None:
+        from backend.notifications.locale import render_es
+        return render_es("po_approval_amount_unknown")
     return money(amount, currency=currency_of(tenant_id))
 
 
-def _notify_approvers(tenant_id: str, po: dict, amount: float, requester_id: str,
+def _notify_approvers(tenant_id: str, po: dict, amount: Optional[float], requester_id: str,
                       eligible: list[dict], approval_id: Optional[str] = None) -> int:
     """Email every approver who can decide this order, through the existing
     transport. The bell reaches them through the attention rows (the pending
@@ -725,7 +744,7 @@ def _notify_approvers(tenant_id: str, po: dict, amount: float, requester_id: str
 
 
 def _notify_requester(tenant_id: str, po: dict, requester_id: str, decision: str,
-                      comment: Optional[str], amount: float, decider_id: str) -> None:
+                      comment: Optional[str], amount: Optional[float], decider_id: str) -> None:
     if requester_id == decider_id:
         return
     from backend.inventory.roi_service import format_po_number

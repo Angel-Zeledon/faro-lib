@@ -29,7 +29,8 @@ export interface ApprovalLinkCurrency {
 export interface ApprovalLinkView {
   reference: string
   buyer: string | null
-  amount: number
+  /** null when part of the order could not be valued (no price, no cost on file). */
+  amount: number | null
   currency: ApprovalLinkCurrency
   requested_by_name: string | null
   requested_at: string | null

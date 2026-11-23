@@ -6,7 +6,9 @@ What this module does NOT do (owner's rule, 2026-10-05):
   * it creates no order and changes no recommended quantity anywhere. The
     purchase screens only ANNOTATE each line "funded within budget" or
     "deferred: budget"; the quantity on the line stays the engine's;
-  * it never treats a missing cost as zero: such lines are listed apart.
+  * it never treats a missing cost (or a price of zero) as zero: such a line
+    counts at the cost on file for the product (`order_valuation`), and when
+    there is none it is listed apart, and a hard cap does not wave it through.
 
 The ledger is append-only (see `purchase_budget_migrations.py`): every change is
 a new revision of the same lineage (`root_id`), the replaced row is only stamped
@@ -20,12 +22,15 @@ warehouses they cannot see, so they do not exist for them (404, not 403).
 """
 from __future__ import annotations
 
+import threading
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Any, Optional
 
 from backend.db.connection import query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory import order_valuation
 from backend.inventory import purchase_budget_math as bm
 
 MAX_AMOUNT = 1e12
@@ -292,6 +297,34 @@ def _lock_tenant(conn, tenant_id: str) -> None:
     query("SELECT pg_advisory_xact_lock(hashtext(%s))", ("purchase_budgets:" + tenant_id,), conn=conn)
 
 
+# The lock below sits on one pooled connection while the order inside it uses
+# others, so this process never lets more than a few orders hold (or wait for)
+# it at once: a burst queues here, holding nothing, instead of emptying the pool.
+_ORDER_SLOTS = threading.BoundedSemaphore(4)
+
+
+@contextmanager
+def order_lock(tenant_id: str):
+    """Serialize "does this order fit?" and the write of the order.
+
+    Checked and written apart, two orders sent at once both see the same money
+    free and both go through a hard cap. Wrap `enforce_on_order` AND the write:
+    the order is committed before the next one is measured. Only a tenant with a
+    hard cap in force pays for it; for everybody else this is one indexed read.
+    """
+    today = date.today()
+    if not query_one(
+            """SELECT 1 AS x FROM purchase_budgets
+                WHERE tenant_id = %s AND superseded_by IS NULL AND active AND hard_cap
+                  AND period_start <= %s AND period_end >= %s LIMIT 1""",
+            (tenant_id, today, today)):
+        yield
+        return
+    with _ORDER_SLOTS, transaction() as conn:
+        _lock_tenant(conn, tenant_id)
+        yield
+
+
 def create(tenant_id: str, user_id: str, scope: Optional[frozenset], raw: dict) -> dict:
     t = clean_terms(raw)
     require_writable(scope, t, tenant_id)
@@ -353,9 +386,10 @@ def _po_item_rows(tenant_id: str, start: date, end: date) -> list[dict]:
     from backend.auth.warehouse_scope import _tenant_default
     default = _tenant_default(tenant_id)
     rows = query(
-        """SELECT l.destination_warehouse, l.reception_status, l.cost_center_id,
+        f"""SELECT l.destination_warehouse, l.reception_status, l.cost_center_id,
                   i.sku, i.supplier, i.supplier_id, i.final_qty, i.unit_cost,
-                  i.currency, i.fx_base_currency, i.value_base
+                  i.currency, i.fx_base_currency, i.value_base,
+                  {order_valuation.CATALOGUE_COST_SQL} AS catalogue_cost
              FROM inventory_po_log l
              JOIN inventory_po_items i ON i.po_log_id = l.id
             WHERE l.tenant_id = %s AND l.cancelled_at IS NULL
@@ -367,23 +401,23 @@ def _po_item_rows(tenant_id: str, start: date, end: date) -> list[dict]:
         "WHERE tenant_id = %s AND category IS NOT NULL ORDER BY sku", (tenant_id,))}
     out = []
     for r in rows:
-        cost = r["unit_cost"]
+        priced = order_valuation.is_priced(r["unit_cost"])
         entry = {
             "warehouse": (r["destination_warehouse"] or "").strip() or default,
             "supplier": r["supplier"], "supplier_id": r["supplier_id"],
             "category": cats.get(r["sku"]), "cost_center_id": r["cost_center_id"],
-            "value": None if cost is None else float(r["final_qty"] or 0) * float(cost),
+            "value": (float(r["final_qty"] or 0) * float(r["unit_cost"]) if priced
+                      else order_valuation.catalogue_value(r["final_qty"], r["catalogue_cost"])),
             "open": (r["reception_status"] or "pending") in bm.OPEN_RECEPTION,
         }
-        if r.get("currency"):
+        if priced and r.get("currency"):
             # A line priced in another currency counts for the value recorded
             # when the order was written (in the currency it was converted
             # into), or not at all when it had no rate: never qty x cost in a
             # currency that is not the budget's.
             entry["value_currency"] = r.get("fx_base_currency")
-            entry["value"] = (None if cost is None or r.get("value_base") is None
-                              else float(r["value_base"]))
-            entry["unconverted"] = cost is not None and r.get("value_base") is None
+            entry["value"] = None if r.get("value_base") is None else float(r["value_base"])
+            entry["unconverted"] = r.get("value_base") is None
         out.append(entry)
     return out
 
@@ -644,22 +678,28 @@ def check_order(user, scope: Optional[frozenset], lines: list[dict], destination
     from backend.fx import service as fx_service
     priced = [dict(ln) for ln in lines]
     fx_service.price_lines(tenant_id, priced, as_of=today)
+    # A line with no price (or a price of zero) counts at the cost on file.
+    on_file = order_valuation.catalogue_costs(
+        tenant_id, {ln["sku"] for ln in lines
+                    if ln.get("sku") and not order_valuation.is_priced(ln.get("unit_cost"))})
     shaped = []
     for ln, pl in zip(lines, priced):
         cost = ln.get("unit_cost")
+        has_price = order_valuation.is_priced(cost)
         qty = float(ln.get("qty") or 0)
         entry = {
             "warehouse": (ln.get("warehouse") or destination or "").strip() or default,
             "supplier": ln.get("supplier"), "supplier_id": ln.get("supplier_id"),
             "category": ln.get("category") or cats.get(ln.get("sku")),
             "cost_center_id": cost_center_id,
-            "value": None if cost is None else qty * float(cost), "open": True,
+            "value": (qty * float(cost) if has_price
+                      else order_valuation.catalogue_value(qty, on_file.get(ln.get("sku")))),
+            "open": True,
         }
-        if pl.get("currency"):
+        if has_price and pl.get("currency"):
             entry["value_currency"] = pl.get("fx_base_currency")
-            entry["value"] = (None if cost is None or pl.get("value_base") is None
-                              else float(pl["value_base"]))
-            entry["unconverted"] = cost is not None and pl.get("value_base") is None
+            entry["value"] = None if pl.get("value_base") is None else float(pl["value_base"])
+            entry["unconverted"] = pl.get("value_base") is None
         shaped.append(entry)
     out = []
     for row in live:
@@ -673,7 +713,8 @@ def check_order(user, scope: Optional[frozenset], lines: list[dict], destination
         fx_missing = mine.get("unconverted_lines", 0)
         # An order whose value cannot be fully known is flagged even when the
         # part that can be valued fits: a hard cap must not wave it through.
-        if not chk["exceeds"] and not fx_missing:
+        unknown_cost = chk["unknown_cost_lines"] if row["hard_cap"] else 0
+        if not chk["exceeds"] and not fx_missing and not unknown_cost:
             continue
         shown = visible(scope, row)
         entry = {"root_id": row["root_id"] if shown else None,
@@ -685,5 +726,7 @@ def check_order(user, scope: Optional[frozenset], lines: list[dict], destination
                                               "unknown_cost_lines")})
         if fx_missing:
             entry["unconverted_lines"] = fx_missing
+        if unknown_cost:
+            entry["unknown_cost_lines"] = unknown_cost
         out.append(entry)
     return out

@@ -193,7 +193,7 @@ export function ApprovalInbox({ onChanged, alwaysShow = false, focusId }: {
           }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
               <strong style={{ fontSize: 13, color: C.text }}>{it.reference}</strong>
-              <strong style={{ fontSize: 13, color: C.text, fontVariantNumeric: 'tabular-nums' }}>{formatMoney(it.amount)}</strong>
+              <strong style={{ fontSize: 13, color: C.text, fontVariantNumeric: 'tabular-nums' }}>{it.amount == null ? t('po_approval.amount_unknown') : formatMoney(it.amount)}</strong>
             </div>
             <div style={{ fontSize: 12, color: C.muted, marginTop: 4, overflowWrap: 'anywhere' }}>
               {t('po_approval.inbox_by', { name: it.requested_by_name ?? '—' })}

@@ -2605,8 +2605,9 @@ export interface BudgetExceeded {
   remaining?: number
   over_by?: number
   unknown_cost_lines?: number
-  /** False when the entry is only flagged because part of the order is priced in
-   *  a currency with no exchange rate (so its value cannot be fully known). */
+  /** False when the entry is only flagged because part of the order could not be
+   *  valued: a currency with no exchange rate (`unconverted_lines`), or, under a
+   *  hard cap, no price and no cost on file (`unknown_cost_lines`). */
   exceeds?: boolean
   /** Lines priced in another currency that could not be converted (no rate). */
   unconverted_lines?: number
@@ -2760,7 +2761,8 @@ export interface POApprovalPendingItem {
   approval_id: string
   po_log_id: string
   reference: string
-  amount: number
+  /** null when part of the order could not be valued (no price, no cost on file). */
+  amount: number | null
   sku_count: number
   suppliers: string | null
   warehouse: string | null

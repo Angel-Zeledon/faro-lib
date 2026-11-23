@@ -99,10 +99,13 @@ def context(tenant_id: str) -> Optional[dict]:
 
 
 def resolve_order(tenant_id: str, po: dict, amount: Optional[float],
-                  ctx: Optional[dict] = None) -> dict:
+                  ctx: Optional[dict] = None, unvalued_lines: int = 0) -> dict:
+    """An order only part of which can be valued needs the top band, like one
+    past its budget: its real value may be any size, and the part that is known
+    must not pick a lower band. (Nothing known at all is `amount_unknown`.)"""
     ctx = ctx or {"chains": load_chains(tenant_id), "centers": load_centers(tenant_id)}
     return core.resolve(ctx["chains"], ctx["centers"], po.get("cost_center_id"), amount,
-                        bool(po.get("chain_escalate")))
+                        bool(po.get("chain_escalate")) or unvalued_lines > 0)
 
 
 def _chain_view(res: dict) -> dict:
@@ -136,11 +139,12 @@ def overlay(tenant_id: str, po: dict, base: dict, facts: Optional[dict] = None,
         po = {**po, **(full or {})}
     facts = approvals._order_facts(tenant_id, po) if facts is None else facts
     amount = facts["amount"]
-    res = resolve_order(tenant_id, po, amount, ctx)
+    res = resolve_order(tenant_id, po, amount, ctx, facts["unvalued_lines"])
     chain = _chain_view(res)
     if res["state"] == core.NOT_REQUIRED:
         return base
-    shell = {"amount": amount, "amount_known": amount is not None, "rule_id": None,
+    shell = {"amount": amount, "amount_known": amount is not None and not facts["unvalued_lines"],
+             "rule_id": None,
              "self_approve_below": None, "chain": chain}
     if res["state"] == core.UNRESOLVED:
         return {**shell, "required": True, "status": STATUS_UNRESOLVED}
@@ -257,7 +261,8 @@ def on_request(tenant_id: str, po_log_id: str, po: dict, req: dict, user_id: str
     log.info("[po-chain] REQUEST tenant=%s po=%s by=%s amount=%s levels=%d",
              tenant_id, po_log_id, user_id, amount, len(levels))
     first = [p for p in people if core.level_eligible(levels[0], p) and p["id"] != user_id]
-    notified = approvals._notify_approvers(tenant_id, po, amount, user_id, first)
+    notified = approvals._notify_approvers(
+        tenant_id, po, approvals.shown_amount(amount, req), user_id, first)
     return {**approvals.describe(tenant_id, po_log_id, user_id), "changed": True,
             "notified": notified}
 
@@ -387,7 +392,7 @@ def _decide_chained(tenant_id: str, po: dict, latest: dict, user_id: str, decisi
 
     log.info("[po-chain] %s tenant=%s po=%s by=%s level=%s final=%s",
              decision.upper(), tenant_id, po_log_id, user_id, decided_level, final)
-    amount = float(latest["amount"])
+    amount = approvals.shown_amount(latest["amount"], req)
     if final:
         from backend.webhooks.service import emit_po_event
         emit_po_event(tenant_id, f"purchase_order.{decision}", po_log_id, decided_by=user_id)
@@ -515,7 +520,8 @@ def merge_inbox(tenant_id: str, user_id: str, inbox: dict) -> dict:
         steps = steps_view(tenant_id, [r["approval_id"] for r in rows])
         for r in rows:
             po = approvals._get_po(tenant_id, r["po_log_id"])
-            chain = approvals.requirement(tenant_id, po).get("chain")
+            req = approvals.requirement(tenant_id, po)
+            chain = req.get("chain")
             if not chain or chain["state"] != core.REQUIRED \
                     or chain["fingerprint"] != r["chain_fingerprint"]:
                 continue
@@ -526,7 +532,7 @@ def merge_inbox(tenant_id: str, user_id: str, inbox: dict) -> dict:
             mine.append({
                 "approval_id": r["approval_id"], "po_log_id": r["po_log_id"],
                 "reference": format_po_number(r["po_number"], r["po_log_id"]),
-                "amount": float(r["amount"]), "sku_count": r["sku_count"],
+                "amount": approvals.shown_amount(r["amount"], req), "sku_count": r["sku_count"],
                 "suppliers": r["suppliers"], "warehouse": r["destination_warehouse"],
                 "requested_by_name": approvals._name_of(
                     {"full_name": r["requested_by_name"], "email": r["requested_by_email"]}),
