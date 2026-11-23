@@ -61,7 +61,6 @@ export interface DatasetMeta {
   name:              string
   original_filename: string
   file_type:         string
-  file_path:         string
   size_bytes:        number
   row_count:         number | null
   column_count:      number | null
@@ -776,7 +775,6 @@ export interface DataSource {
   connection_status: ConnectionStatus
   original_filename: string | null
   file_type:         string | null
-  file_path:         string | null
   size_bytes:        number | null
   row_count:         number | null
   column_count:      number | null

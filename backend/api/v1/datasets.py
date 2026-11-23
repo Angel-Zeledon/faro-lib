@@ -25,7 +25,7 @@ async def upload_dataset(
         raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return ok(meta)
+    return ok(ds_svc.for_client(meta))
 
 
 @router.get("")
@@ -35,7 +35,8 @@ def list_datasets(
     limit: int = Query(50, ge=1, le=500),
 ):
     from backend.db.connection import query_one
-    items = ds_svc.list_datasets(user.tenant_id, skip=skip, limit=limit)
+    items = [ds_svc.for_client(r)
+             for r in ds_svc.list_datasets(user.tenant_id, skip=skip, limit=limit)]
     row = query_one(
         "SELECT COUNT(*) AS cnt FROM datasets WHERE tenant_id = %s "
         "AND COALESCE(source_type, 'file') != 'sql'",
@@ -54,6 +55,6 @@ def get_dataset(dataset_id: str, user: CurrentUser = Depends(get_current_user)):
             status_code=404, params={"dataset_id": dataset_id},
         )
     # Never let SQL connection credentials (even encrypted) reach the client.
-    ds = dict(ds)
+    ds = ds_svc.for_client(ds)
     ds.pop("sql_config", None)
     return ok(ds)
