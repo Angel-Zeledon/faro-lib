@@ -170,9 +170,8 @@ export function useEventReason() {
       // The engine's own text is never shown: a known failure code reads as its
       // sentence, anything else as the generic one.
       const detail = a.reason_params?.detail
-      return `${t('events.reason.engine_error')} ${trainingFailureText(typeof detail === 'string' ? detail : '', t)}`
+      return `${t('events.reason.engine_error')} ${trainingFailureText(typeof detail === 'string' ? detail : '', t, true)}`
     }
-    if (a.source === 'system') {
     if (a.source === 'system') {
       // A `code` param is a machine code (file_drop_stock_braked...): it is
       // shown as its own sentence from the catalogue that owns it, never raw.

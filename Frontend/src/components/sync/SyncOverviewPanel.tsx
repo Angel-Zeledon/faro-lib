@@ -74,6 +74,11 @@ export default function SyncOverviewPanel({ refreshKey, onOpenFile, onOpenProfil
     return t('errors.unknown_issue')
   }
 
+  // This summary carries only the codes, not each row's values, so a label's
+  // trailing "({value})" has nothing to be filled with: it is dropped.
+  const rejectLabels = (codes?: string[] | null): string => Array.from(new Set((codes || [])
+    .map(c => codeOr(t, 'isync.reject.', c, 'errors.unknown_issue').replace(/\s*\([^()]*\{[^()]*\)/g, '')))).join(', ')
+
   // A failed read is said out loud, never shown as "all good".
   if (error && !ov) return <Card padding={14}><p role="alert" style={{ ...small, color: C.red }}>{t('isync.ov_error')} {error}</p></Card>
   if (!ov || ov.state === 'none') return null
@@ -84,7 +89,7 @@ export default function SyncOverviewPanel({ refreshKey, onOpenFile, onOpenProfil
       case 'sync_blocked': return t('isync.ov_blocked', { name: a.name || '', reason: codeText(a.code) })
       case 'source_error': return t('isync.ov_source_error', { name: a.name || '', reason: codeText(a.code) })
       case 'stale': return t('isync.ov_stale', { name: a.name || '', when: when(a.data_as_of) })
-      case 'rows_rejected': return t('isync.ov_rejected', { name: a.name || '', n: a.count ?? 0, codes: Array.from(new Set((a.codes || []).map(c => codeOr(t, 'isync.reject.', c, 'errors.unknown_issue')))).join(', ') })
+      case 'rows_rejected': return t('isync.ov_rejected', { name: a.name || '', n: a.count ?? 0, codes: rejectLabels(a.codes) })
     }
   }
   const action = (a: SyncAttention) => {

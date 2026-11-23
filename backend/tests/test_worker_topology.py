@@ -94,7 +94,8 @@ class TestOrphanRecoveryScope:
 
         mine = query_one("SELECT status, error, completed_at FROM jobs WHERE id = %s", (mine_job,))
         assert mine["status"] == "FAILED"
-        assert "aborted" in mine["error"]
+        # A code, not a sentence: the screens render `errors.training.worker_restarted`.
+        assert mine["error"] == "worker_restarted"
         assert mine["completed_at"] is not None
 
         legacy = query_one("SELECT status FROM jobs WHERE id = %s", (legacy_job,))

@@ -439,10 +439,6 @@ export default function SessionsHistoryPage() {
                         {/* A bare "Fallida" left the buyer with nothing to act on:
                             the reason was in the job all along. */}
                         {s.status === 'FAILED' && s.failure_reason && (
-                          // Labelled, because the engine's reason is free text in
-                          // English: without a frame a Spanish-speaking buyer
-                          // cannot tell whether they are reading an instruction
-                          // for them or a detail for whoever they ask for help.
                           <div style={{ marginTop: 4, fontSize: 11, color: C.dim, maxWidth: 280,
                                         whiteSpace: 'normal', lineHeight: 1.35 }}>
                             <span style={{ color: C.muted }}>

@@ -143,7 +143,7 @@ export default function RunLineagePanel({ sessionId }: { sessionId: string | nul
         <div style={{ marginTop: 10 }}>
           {m.outcome === 'FAILED' && (
             <div role="alert" style={{ fontSize: 12.5, color: '#B94A4A', marginBottom: 6 }}>
-              {`${t('lineage.failed')} ${trainingFailureText(m.error, t)}`}
+              {`${t('lineage.failed')} ${trainingFailureText(m.error, t, true)}`}
             </div>
           )}
           <Row label={t('lineage.started_by')}>{trigger}</Row>

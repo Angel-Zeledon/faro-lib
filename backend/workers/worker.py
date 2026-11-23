@@ -58,7 +58,7 @@ def recover_orphaned_jobs() -> int:
     for job in stuck:
         execute(
             "UPDATE jobs SET status = 'FAILED', completed_at = NOW(), error = %s WHERE id = %s",
-            ("Worker restarted — job aborted", job["id"]),
+            ("worker_restarted", job["id"]),
         )
         # The job row is FAILED at this point either way. If the SESSION cannot
         # follow, the user is left with a session that says it is still training

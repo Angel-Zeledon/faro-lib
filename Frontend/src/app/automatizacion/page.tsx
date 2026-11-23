@@ -656,9 +656,9 @@ function SchedulesTab() {
     if (run.reason) {
       const key = `schedule.run_reason.${run.reason}`
       const text = t(key, run.reason_params ?? {})
-      return text === key ? t('errors.training.unexpected') : text
+      return text === key ? trainingFailureText('', t, true) : text
     }
-    return run.error ? trainingFailureText(run.error, t) : ''
+    return run.error ? trainingFailureText(run.error, t, true) : ''
   }
 
   const reloadAll = useCallback(() => {
