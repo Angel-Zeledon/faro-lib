@@ -33,7 +33,7 @@ function initialLang(): Lang {
   try { return navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'es' } catch { return 'es' }
 }
 
-function money(v: ApprovalLinkView, lang: Lang): string {
+function money(v: ApprovalLinkView & { amount: number }, lang: Lang): string {
   try {
     return new Intl.NumberFormat(v.currency.locale || (lang === 'en' ? 'en-US' : 'es-CR'), {
       style: 'currency', currency: v.currency.code,
@@ -195,7 +195,7 @@ export default function ApprovalLinkPage({ params }: { params: { token: string }
 
       <section style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: '14px 16px', marginBottom: 14 }}>
         <div style={{ fontSize: 13, color: C.dim }}>{t('approval_link.amount_label')}</div>
-        <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.01em' }}>{money(view, lang)}</div>
+        <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.01em' }}>{view.amount == null ? t('po_approval.amount_unknown') : money({ ...view, amount: view.amount }, lang)}</div>
         <dl style={{ margin: '10px 0 0', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 14 }}>
           {view.suppliers.length > 0 && (<><dt style={{ color: C.dim }}>{t('approval_link.suppliers')}</dt><dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{view.suppliers.join(', ')}</dd></>)}
           {view.warehouse && (<><dt style={{ color: C.dim }}>{t('approval_link.warehouse')}</dt><dd style={{ margin: 0 }}>{view.warehouse}</dd></>)}

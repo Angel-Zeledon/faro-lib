@@ -537,7 +537,7 @@ class TestScopedRules:
         with pytest.raises(AppError):
             svc.assert_sendable(tid, po_log_id=_po(tid, supplier="Costoso SA"))
 
-    def test_an_order_with_no_known_value_is_reported_not_silently_passed(
+    def test_an_order_with_no_known_value_needs_approval(
             self, client, auth_headers, test_tenant):
         tid = test_tenant["id"]
         _person(client, tid, "analyst", approver=True)
@@ -546,7 +546,9 @@ class TestScopedRules:
             "sku": "NOCOST", "final_qty": 5, "status": "approved", "supplier": "Acme"}])["id"]
         data = client.get(f"/api/v1/inventory/po/{po}/approval", headers=auth_headers
                           ).json()["data"]
-        assert data["required"] is False and data["amount_known"] is False
+        # It used to pass: leaving the prices out was a way past the rule.
+        assert data["required"] is True and data["amount_known"] is False
+        assert data["status"] == "approval_needed" and data["amount"] is None
 
 
 class TestInboxAndHistoryView:

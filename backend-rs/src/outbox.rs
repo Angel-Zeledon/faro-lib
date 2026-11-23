@@ -59,22 +59,23 @@ pub const KINDS: &[Kind] = &[
     Kind {
         channel: Channel::Email,
         name: "po_approval_request",
-        required: &["po_log_id", "amount"],
-        optional: &["approver_id", "requester_id", "decision_token"],
+        // `amount` is null when part of the order could not be valued.
+        required: &["po_log_id"],
+        optional: &["amount", "approver_id", "requester_id", "decision_token"],
     },
     Kind {
         channel: Channel::Email,
         name: "po_approval_decision",
-        required: &["po_log_id", "amount", "approved"],
-        optional: &["requester_id", "decider_id", "comment"],
+        required: &["po_log_id", "approved"],
+        optional: &["amount", "requester_id", "decider_id", "comment"],
     },
     Kind { channel: Channel::Email, name: "scheduled_report", required: &["run_id", "recipient_id"], optional: &[] },
     Kind { channel: Channel::Whatsapp, name: "verification_code", required: &["code"], optional: &[] },
     Kind {
         channel: Channel::Whatsapp,
         name: "po_approval_link",
-        required: &["po_log_id", "amount", "decision_token"],
-        optional: &["approver_id"],
+        required: &["po_log_id", "decision_token"],
+        optional: &["amount", "approver_id"],
     },
 ];
 

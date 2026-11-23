@@ -1845,7 +1845,7 @@ def log_po(
     as stock on its way twice). A key reused for a DIFFERENT order is a 409.
     """
     from backend.inventory.roi_service import (
-        find_by_idempotency_key, log_po_generation, validate_idempotency_key,
+        find_by_idempotency_key, log_po_generation, ordered_lines, validate_idempotency_key,
     )
 
     idempotency_key = validate_idempotency_key(idempotency_key)
@@ -1918,38 +1918,41 @@ def log_po(
     # overrides with a reason) BEFORE the order is written. With no budget set this
     # returns ([], False) and nothing about the order changes. A keyed replay is
     # resolved first (the order already exists and counts against the budget).
+    # Check and write sit in one `order_lock`: two orders at once cannot both be
+    # measured against the same free money.
     from backend.api.v1 import purchase_budget as _budget_api
+    from backend.inventory import purchase_budget_service as _budget_svc
     budget_warnings: list[dict] = []
     budget_overridden = False
-    if not (idempotency_key and find_by_idempotency_key(user.tenant_id, idempotency_key)):
-        budget_lines = [
-            {"sku": i.get("sku"),
-             "qty": ((i.get("final_qty") if i.get("final_qty") is not None else i.get("recommended_qty")) or 0)
-                    if (i.get("status") or "approved") in ("approved", "modified") else 0,
-             "unit_cost": i.get("unit_cost"), "supplier": i.get("supplier"),
-             "supplier_id": i.get("supplier_id"), "warehouse": i.get("warehouse"),
-             "currency": i.get("currency")}
-            for i in po_items]
-        budget_lines = [ln for ln in budget_lines if (ln["qty"] or 0) > 0]
-        if budget_lines:
-            budget_warnings, budget_overridden = _budget_api.enforce_on_order(
-                user, budget_lines, po_destination,
-                body.budget_override_reason if body else None, cost_center_id)
+    with _budget_svc.order_lock(user.tenant_id):
+        if not (idempotency_key and find_by_idempotency_key(user.tenant_id, idempotency_key)):
+            # The lines exactly as the writer will read them (`ordered_lines`):
+            # a status only one of the two understood was a way past the check.
+            budget_lines = [
+                {"sku": i.get("sku"), "qty": qty,
+                 "unit_cost": i.get("unit_cost"), "supplier": i.get("supplier"),
+                 "supplier_id": i.get("supplier_id"), "warehouse": i.get("warehouse"),
+                 "currency": i.get("currency")}
+                for i, qty in ordered_lines(po_items)]
+            if budget_lines:
+                budget_warnings, budget_overridden = _budget_api.enforce_on_order(
+                    user, budget_lines, po_destination,
+                    body.budget_override_reason if body else None, cost_center_id)
 
-    record = log_po_generation(
-        user.tenant_id, session_id, po_items,
-        destination_warehouse=po_destination,
-        # The order is recorded either way; only the ADOPTION reading is
-        # withheld. Nobody told us what the buyer decided here — the server
-        # re-derived the list — so counting all of it as "followed" was the
-        # product marking its own homework. See log_po_generation.
-        decisions_recorded=decisions_recorded,
-        idempotency_key=idempotency_key,
-        cost_center_id=cost_center_id,
-        # An order that went past a budget needs the top band of its approval
-        # chain, whatever its value (po_chain_service).
-        chain_escalate=bool(budget_warnings),
-    )
+        record = log_po_generation(
+            user.tenant_id, session_id, po_items,
+            destination_warehouse=po_destination,
+            # The order is recorded either way; only the ADOPTION reading is
+            # withheld. Nobody told us what the buyer decided here — the server
+            # re-derived the list — so counting all of it as "followed" was the
+            # product marking its own homework. See log_po_generation.
+            decisions_recorded=decisions_recorded,
+            idempotency_key=idempotency_key,
+            cost_center_id=cost_center_id,
+            # An order that went past a budget needs the top band of its approval
+            # chain, whatever its value (po_chain_service).
+            chain_escalate=bool(budget_warnings),
+        )
     if record.get("replayed"):
         # Nothing was written, so nothing is recorded: the activity log must
         # not show the same order generated twice.
@@ -2028,23 +2031,25 @@ def create_manual_po(
     # to skip them entirely: refused there by a hard cap, the same lines typed
     # here went through unchecked (and unaudited) and could then be sent.
     from backend.api.v1 import purchase_budget as _budget_api
+    from backend.inventory import purchase_budget_service as _budget_svc
     from backend.inventory.roi_service import find_by_idempotency_key, format_po_number
     budget_warnings: list[dict] = []
     budget_overridden = False
-    if not (idempotency_key and find_by_idempotency_key(user.tenant_id, idempotency_key)):
-        budget_warnings, budget_overridden = _budget_api.enforce_on_order(
-            user,
-            [{"sku": l.sku, "qty": l.qty, "unit_cost": l.unit_cost,
-              "supplier": supplier.get("name"), "supplier_id": supplier.get("id"),
-              "warehouse": None, "currency": l.currency} for l in body.lines],
-            manual_destination, body.budget_override_reason, None)
+    with _budget_svc.order_lock(user.tenant_id):
+        if not (idempotency_key and find_by_idempotency_key(user.tenant_id, idempotency_key)):
+            budget_warnings, budget_overridden = _budget_api.enforce_on_order(
+                user,
+                [{"sku": l.sku, "qty": l.qty, "unit_cost": l.unit_cost,
+                  "supplier": supplier.get("name"), "supplier_id": supplier.get("id"),
+                  "warehouse": None, "currency": l.currency} for l in body.lines],
+                manual_destination, body.budget_override_reason, None)
 
-    record = create_po_svc(
-        user.tenant_id, supplier,
-        [l.model_dump() for l in body.lines],
-        destination_warehouse=manual_destination,
-        idempotency_key=idempotency_key,
-    )
+        record = create_po_svc(
+            user.tenant_id, supplier,
+            [l.model_dump() for l in body.lines],
+            destination_warehouse=manual_destination,
+            idempotency_key=idempotency_key,
+        )
     if budget_warnings and not record.get("replayed"):
         _budget_api.record_order_budget_events(
             user, budget_warnings, budget_overridden,

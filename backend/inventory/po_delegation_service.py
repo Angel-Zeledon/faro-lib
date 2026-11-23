@@ -132,8 +132,7 @@ def authority_for(tenant_id: str, delegate_id: str, po: dict, request_row: dict,
         if not _scope_allows(tenant_id, delegator, po.get("destination_warehouse")):
             continue
         if decision == "approved" and request_row["requested_by"] == delegator:
-            below = req.get("self_approve_below")
-            if not (below is not None and float(request_row["amount"]) < float(below)):
+            if not approvals.may_self_approve(request_row["amount"], req):
                 continue
         return d, True
     return None, bool(candidates)

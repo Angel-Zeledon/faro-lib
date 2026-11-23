@@ -150,7 +150,7 @@ def request_approval(po_log_id: str, body: Optional[RequestBody] = None,
             user.tenant_id, user.user_id, "purchase.approval_requested",
             resource=po_log_id,
             details={"reference": _reference(user.tenant_id, po_log_id),
-                     "value": po_row.get("amount")},
+                     "value": svc.shown_amount(po_row.get("amount") or 0, result)},
         )
     return ok(result)
 

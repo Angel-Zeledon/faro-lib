@@ -118,6 +118,7 @@ _ES: dict[str, str] = {
     "wa_po_needs_approval": "Esta orden necesita aprobación antes de enviarse. Pídela desde la app.",
     # Purchase-order approval (opt-in workflow): mail to the approver and back
     # to the person who asked.
+    "po_approval_amount_unknown":  "un valor que no se puede calcular (faltan costos)",
     "po_approval_request_title":   "Una orden espera tu aprobación",
     "po_approval_request_subject": "Aprobación pendiente: {ref} por {amount}",
     "po_approval_request_heading":  "Orden {ref} pendiente de aprobación",

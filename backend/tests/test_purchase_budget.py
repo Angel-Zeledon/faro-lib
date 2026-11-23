@@ -254,14 +254,19 @@ class TestOrderHook:
         client.post(BUDGETS, json=_body(amount=1000, hard_cap=True), headers=analyst_headers)
         assert _order(client, analyst_headers, qty=20, cost=10.0).status_code == 201
 
-    def test_unknown_cost_order_never_trips_the_cap(self, client, test_tenant, analyst_headers):
+    def test_unknown_cost_order_is_not_waved_through_a_hard_cap(self, client, test_tenant,
+                                                                analyst_headers):
         client.post(BUDGETS, json=_body(amount=1, hard_cap=True), headers=analyst_headers)
         body = {"items": [{"sku": "NC", "signal": "PEDIR_YA", "recommended_qty": 50,
                            "final_qty": 50, "status": "approved"}]}
         r = client.post(LOG_PO, params={"session_id": completed_session(test_tenant["id"])},
                         json=body, headers=analyst_headers)
-        # nothing measurable to compare: the order is not blocked by a made-up zero
-        assert r.status_code == 201
+        # It used to pass: leaving the prices out was a way past the cap. The
+        # refusal says what is missing, not a made-up excess.
+        assert r.status_code == 409
+        assert r.json()["error_code"] == "purchase_budget_cost_unknown"
+        assert query_one("SELECT COUNT(*) AS n FROM inventory_po_log WHERE tenant_id = %s",
+                         (test_tenant["id"],))["n"] == 0
 
     def test_check_preview_matches_without_writing(self, client, test_tenant, analyst_headers,
                                                    viewer_headers):
