@@ -112,6 +112,18 @@ UNAUTHENTICATED = {
     "GET /api/v1/oauth/authorize": "parks the request and sends the browser to /autorizar, where the person signs in",
     "POST /api/v1/oauth/token": "the one-time code + PKCE verifier, or the refresh token, is the credential",
     "POST /api/v1/oauth/revoke": "the token being revoked is the credential (RFC 7009)",
+    # Public certification (learning.stockai.es): no StockAI account. An emailed
+    # code is traded for a learning token, and only that person's own exam is
+    # reachable with it. A certificate is public by its code, on purpose.
+    "POST /api/v1/learning/certification/code": "emails a code to the address typed, rate limited per address and IP",
+    "POST /api/v1/learning/certification/verify": "the emailed code is the credential",
+    "GET /api/v1/learning/certification/me": "the learning token is the credential",
+    "POST /api/v1/learning/certification/exams": "the learning token is the credential",
+    "PUT /api/v1/learning/certification/exams/{exam_id}/answers": "the learning token is the credential",
+    "POST /api/v1/learning/certification/exams/{exam_id}/submit": "the learning token is the credential",
+    "DELETE /api/v1/learning/certification/me": "the learning token is the credential",
+    "GET /api/v1/learning/certificates/{code}": "a certificate is verifiable by anyone who has its code",
+    "GET /api/v1/learning/certificates/{code}/pdf": "a certificate is verifiable by anyone who has its code",
     # Static catalogues and liveness — no tenant data.
     "GET /api/v1/models": "static catalogue of available model types",
     "GET /health": "liveness probe",
