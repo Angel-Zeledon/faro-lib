@@ -162,7 +162,7 @@ async def suppliers_import_preview(
     """Dry run of POST /suppliers/import: what was detected and what would be
     written. Touches no row."""
     from backend.utils.uploads import read_capped
-    content = await read_capped(file)
+    content = await read_capped(file, refuse=lambda n: bi.check_file_size(user.tenant_id, n))
     (fmt, sep, columns, raw_rows, used, detected, suppliers, errors,
      blank, duplicates) = await asyncio.to_thread(
         _parse_suppliers, file.filename, content, mapping, user.tenant_id)
@@ -294,7 +294,7 @@ async def suppliers_import(
     reported, and the user restores it on purpose.
     """
     from backend.utils.uploads import read_capped
-    content = await read_capped(file)
+    content = await read_capped(file, refuse=lambda n: bi.check_file_size(user.tenant_id, n))
     (fmt, _sep, columns, raw_rows, used, detected, suppliers, errors,
      blank, duplicates) = await asyncio.to_thread(
         _parse_suppliers, file.filename, content, mapping, user.tenant_id)
@@ -421,7 +421,7 @@ async def po_import_preview(
     """Dry run of POST /po/import: the orders the file would create, and every
     row whose supplier / product / warehouse did not resolve. Writes nothing."""
     from backend.utils.uploads import read_capped
-    content = await read_capped(file)
+    content = await read_capped(file, refuse=lambda n: bi.check_file_size(user.tenant_id, n))
     (fmt, sep, columns, raw_rows, used, detected, groups, folded, errors,
      blank, parsed_lines) = await asyncio.to_thread(
         _parse_orders, file.filename, content, mapping, user.tenant_id)
@@ -456,11 +456,13 @@ async def po_import_preview(
     })
 
 
-def _write_orders(tenant_id: str, groups: list[dict]):
+def _write_orders(tenant_id: str, groups: list[dict], user: CurrentUser | None = None):
     """One purchase order per group, each through the same writer as
     `POST /inventory/po` (header + lines in one transaction, OC number MAX+1
     with its retry). Returns (created orders, replayed orders, group errors)."""
-    from backend.inventory.roi_service import create_manual_po, format_po_number
+    from backend.inventory.roi_service import (
+        create_manual_po, find_by_idempotency_key, format_po_number,
+    )
 
     created: list[dict] = []
     replayed: list[dict] = []
@@ -469,6 +471,18 @@ def _write_orders(tenant_id: str, groups: list[dict]):
         lines = [{"sku": l["sku"], "qty": l["qty"], "unit_cost": l["unit_cost"],
                   "display_name": l["display_name"]} for l in g["lines"]]
         try:
+            # Purchasing budgets, as /log-po and POST /po apply them: an import
+            # was a way around a hard cap. A refusal becomes this group's error.
+            # A replay (same file again) is skipped, as POST /po skips it: the
+            # order already exists and already counts against the budget.
+            if user is not None and not find_by_idempotency_key(tenant_id, g["key"]):
+                from backend.api.v1 import purchase_budget as _budget_api
+                _budget_api.enforce_on_order(
+                    user,
+                    [{"sku": l["sku"], "qty": l["qty"], "unit_cost": l["unit_cost"],
+                      "supplier": g["supplier"].get("name"), "supplier_id": g["supplier"].get("id"),
+                      "warehouse": None, "currency": None} for l in lines],
+                    g["warehouse"], None, None)
             record = create_manual_po(
                 tenant_id, g["supplier"], lines,
                 destination_warehouse=g["warehouse"], idempotency_key=g["key"],
@@ -515,7 +529,7 @@ async def po_import(
     orders it already made instead of duplicating them.
     """
     from backend.utils.uploads import read_capped
-    content = await read_capped(file)
+    content = await read_capped(file, refuse=lambda n: bi.check_file_size(user.tenant_id, n))
     (fmt, _sep, columns, raw_rows, used, detected, groups, folded, errors,
      blank, parsed_lines) = await asyncio.to_thread(
         _parse_orders, file.filename, content, mapping, user.tenant_id)
@@ -533,7 +547,7 @@ async def po_import(
         wscope.require_destination_in_scope(user, g["warehouse"])
 
     created, replayed, write_errors = await asyncio.to_thread(
-        _write_orders, user.tenant_id, groups)
+        _write_orders, user.tenant_id, groups, user)
 
     all_errors = errors + write_errors
     result = {

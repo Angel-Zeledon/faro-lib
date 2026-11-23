@@ -301,9 +301,14 @@ async fn resolve(state: &AppState, token: &str) -> Result<Resolved, ApiError> {
     let approver_id: String = row.try_get("approver_id")?;
 
     // The request must still be open, and be the one this link was made for.
+    // A chained request (cost-center approval chain) is decided level by level
+    // in the app (Python `po_chain_service.route_decision`); this module has no
+    // notion of levels, and deciding one here flipped the WHOLE chain to
+    // approved in one click. Such a request is not decidable from a link.
     let approval = sqlx::query(
         "SELECT amount, requested_by, requested_at, request_note FROM po_approvals \
-          WHERE id = $1 AND tenant_id = $2 AND po_log_id = $3 AND status = 'requested'",
+          WHERE id = $1 AND tenant_id = $2 AND po_log_id = $3 AND status = 'requested' \
+            AND chain_levels IS NULL",
     )
     .bind(&approval_id)
     .bind(&tenant)
@@ -506,7 +511,8 @@ struct OpenRequest {
 
 async fn open_request(pool: &PgPool, tenant: &str, po_log_id: &str) -> Result<OpenRequest, ApiError> {
     let row = sqlx::query(
-        "SELECT id, amount, requested_by FROM po_approvals WHERE po_log_id = $1 AND tenant_id = $2 AND status = 'requested'",
+        "SELECT id, amount, requested_by, chain_levels IS NOT NULL AS chained \
+           FROM po_approvals WHERE po_log_id = $1 AND tenant_id = $2 AND status = 'requested'",
     )
     .bind(po_log_id)
     .bind(tenant)
@@ -515,6 +521,16 @@ async fn open_request(pool: &PgPool, tenant: &str, po_log_id: &str) -> Result<Op
     let Some(row) = row else {
         return Err(ApiError::app("po_approval_not_requested", "Nobody has asked for approval on this order", 409, json!({})));
     };
+    // No links for a chained request: see `resolve`. Python never issued them;
+    // this route did, to every flagged approver, whatever level they fit.
+    if row.try_get::<bool, _>("chained")? {
+        return Err(ApiError::app(
+            "approval_links_chain_unsupported",
+            "An order on an approval chain is decided level by level in the app",
+            409,
+            json!({}),
+        ));
+    }
     Ok(OpenRequest { id: row.try_get("id")?, amount: row.try_get("amount")?, requested_by: row.try_get("requested_by")? })
 }
 

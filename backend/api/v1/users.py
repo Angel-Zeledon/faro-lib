@@ -16,6 +16,7 @@ from backend.api.v1.auth import _reject_weak_password
 from backend.auth import warehouse_scope as wscope
 from backend.auth.permissions import ensure_may_manage_user
 from backend.auth.guards import (
+    require_verified_email,
     CurrentUser, get_current_user, require_admin, require_verified_admin,
 )
 from backend.config import settings
@@ -116,7 +117,10 @@ _WHATSAPP_RESEND_COOLDOWN_SECS = 60
 
 
 @router.post("/me/whatsapp/link")
-def link_whatsapp(body: WhatsAppLinkRequest, user: CurrentUser = Depends(get_current_user)):
+# Verified email: this sends a WhatsApp message from the deployment's number
+# to whatever number is typed. Open to any signed-in user, it let a trial
+# account (never verified) message strangers on our account, in a loop.
+def link_whatsapp(body: WhatsAppLinkRequest, user: CurrentUser = Depends(require_verified_email)):
     """Start linking a WhatsApp number: stores it unverified and issues a code."""
     from backend.notifications import whatsapp as wa_notify
     from backend.whatsapp import identity

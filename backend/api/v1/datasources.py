@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from backend import audit
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.datasources import service as svc
-from backend.errors import AppError
+from backend.errors import AppError, internal_error
 from backend.schemas.common import ok
 
 router = APIRouter(prefix="/data-sources", tags=["data-sources"])
@@ -640,7 +640,7 @@ def analyze_source(
         # target, numbers as the date): the caller's mapping, not a server fault.
         raise AppError("analysis_failed", f"Analysis failed: {e}", status_code=422)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {e}")
+        raise internal_error(e, "Analysis failed")
 
     import math
 
@@ -707,7 +707,7 @@ def analyze_sku(
         # target, numbers as the date): the caller's mapping, not a server fault.
         raise AppError("analysis_failed", f"Analysis failed: {e}", status_code=422)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {e}")
+        raise internal_error(e, "Analysis failed")
 
     from backend.dataframes.series import dataframe_series, detect_outliers
     series = dataframe_series(df, date_col, target_col, sku_col, sku_id)

@@ -37,6 +37,15 @@ MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 # ── Deliberate exceptions ─────────────────────────────────────────────────────
 # Keyed by "METHOD /path" exactly as FastAPI reports it. The value is why.
 PUBLIC = {
+    # Public certification (learning.stockai.es): anyone may certify, no StockAI
+    # account. Identity is an email proven by a 6-digit code; the exam calls
+    # carry the X-Learning-Token that code issues, checked in the handler.
+    "POST /api/v1/learning/certification/code": "anonymous: emails a code to the address typed (rate-limited per address and IP)",
+    "POST /api/v1/learning/certification/verify": "anonymous: trades the emailed code for a learning token",
+    "POST /api/v1/learning/certification/exams": "authenticated by the learning token, never a user JWT",
+    "PUT /api/v1/learning/certification/exams/{exam_id}/answers": "authenticated by the learning token, never a user JWT",
+    "POST /api/v1/learning/certification/exams/{exam_id}/submit": "authenticated by the learning token, never a user JWT",
+    "DELETE /api/v1/learning/certification/me": "the candidate erasing their own record, by learning token",
     "POST /api/v1/scim/v2/Users": "authenticated by the per-tenant SCIM bearer token, never a user JWT",
     "PUT /api/v1/scim/v2/Users/{user_id}": "authenticated by the per-tenant SCIM bearer token, never a user JWT",
     "PATCH /api/v1/scim/v2/Users/{user_id}": "authenticated by the per-tenant SCIM bearer token, never a user JWT",
@@ -101,6 +110,9 @@ SELF = {
     # re-capped by your current role on every call.
     "POST /api/v1/oauth/authorize/decision": "approving an AI app to act as yourself",
     "DELETE /api/v1/oauth/grants/{grant_id}": "disconnecting your own AI app (an admin: anyone's, checked in the handler)",
+    # Training (learning.stockai.es): practice is recorded to the person who did
+    # it, viewers included -- a viewer is exactly the employee being trained.
+    "POST /api/v1/learning/attempts": "recording your own practice answer",
 }
 
 INFRA = {

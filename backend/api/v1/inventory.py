@@ -33,7 +33,7 @@ from backend.auth.guards import (
 )
 from backend.auth import warehouse_scope as wscope
 from backend.config import settings
-from backend.errors import AppError
+from backend.errors import AppError, internal_error
 from backend.sessions import planning_service
 from backend.sessions.planning_scope import refuse_non_planning_session
 from backend.inventory import service as svc
@@ -1746,7 +1746,7 @@ def download_pdf_report(
     try:
         pdf_bytes = svc.generate_inventory_pdf(user.tenant_id, session_id, service_level, period)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"PDF generation failed: {e}")
+        raise internal_error(e, "PDF generation failed")
 
     from datetime import date
     filename = f"inventory_{date.today().isoformat()}.pdf"
@@ -1994,6 +1994,9 @@ class ManualPORequest(BaseModel):
     supplier_id: str
     lines: list[ManualPOLine] = Field(min_length=1)
     destination_warehouse: Optional[str] = None
+    # Same contract as POLogRequest.budget_override_reason: an administrator's
+    # reason to go past a HARD purchasing budget.
+    budget_override_reason: Optional[str] = Field(default=None, max_length=500)
 
 
 @router.post("/po", status_code=201)
@@ -2021,13 +2024,36 @@ def create_manual_po(
         raise AppError("supplier_not_found", "Supplier not found", status_code=404)
     manual_destination = wscope.scoped_destination(user, body.destination_warehouse)
 
+    # Purchasing budgets, exactly as /log-po applies them. A manual order used
+    # to skip them entirely: refused there by a hard cap, the same lines typed
+    # here went through unchecked (and unaudited) and could then be sent.
+    from backend.api.v1 import purchase_budget as _budget_api
+    from backend.inventory.roi_service import find_by_idempotency_key, format_po_number
+    budget_warnings: list[dict] = []
+    budget_overridden = False
+    if not (idempotency_key and find_by_idempotency_key(user.tenant_id, idempotency_key)):
+        budget_warnings, budget_overridden = _budget_api.enforce_on_order(
+            user,
+            [{"sku": l.sku, "qty": l.qty, "unit_cost": l.unit_cost,
+              "supplier": supplier.get("name"), "supplier_id": supplier.get("id"),
+              "warehouse": None, "currency": l.currency} for l in body.lines],
+            manual_destination, body.budget_override_reason, None)
+
     record = create_po_svc(
         user.tenant_id, supplier,
         [l.model_dump() for l in body.lines],
         destination_warehouse=manual_destination,
         idempotency_key=idempotency_key,
     )
-    return ok(_po_response(record, response))
+    if budget_warnings and not record.get("replayed"):
+        _budget_api.record_order_budget_events(
+            user, budget_warnings, budget_overridden,
+            format_po_number(record.get("po_number"), str(record.get("id") or "")),
+            body.budget_override_reason)
+    out = _po_response(record, response)
+    if budget_warnings:
+        out["budget_warnings"] = budget_warnings
+    return ok(out)
 
 
 @router.get("/roi")

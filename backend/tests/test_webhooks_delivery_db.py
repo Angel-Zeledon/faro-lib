@@ -9,7 +9,7 @@ network seam, `backend.webhooks.service._send`, is replaced.
 """
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -413,7 +413,10 @@ class TestTransitions:
         hooks.stockout_transitions(tid, self._rows("A"), default_warehouse="principal")
         assert skus() == ["A", "B", "A"]                         # re-entered: new transition
         data = json.loads(_deliveries(hid)[0]["payload"])["data"]
-        assert data["signal"] == "PEDIR_YA" and data["detected_on"] == date.today().isoformat()
+        # The service dates the transition in UTC; a local date.today() made this
+        # fail every evening once UTC had rolled over to the next day.
+        utc_today = datetime.now(timezone.utc).date().isoformat()
+        assert data["signal"] == "PEDIR_YA" and data["detected_on"] == utc_today
 
     def test_no_subscriber_means_no_events_and_no_remembered_state(self, test_tenant):
         tid = test_tenant["id"]

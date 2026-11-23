@@ -29,8 +29,13 @@ class RequestLoggerMiddleware(BaseHTTPMiddleware):
         if machine:
             tenant = machine[0]
             key_part = f" key={machine[1].removeprefix('api_key:')}"
+        # The route TEMPLATE, not the raw path: a supplier-portal token, a
+        # signed PDF link or an OAuth code travels in the path or the query,
+        # and the database keeps only hashes of those for a reason.
+        route = request.scope.get("route")
+        shown = getattr(route, "path", None) or request.url.path
         log.info(
-            f"{request.method} {request.url.path} "
+            f"{request.method} {shown} "
             f"→ {response.status_code} [{elapsed_ms}ms] tenant={tenant}{key_part}"
         )
         return response

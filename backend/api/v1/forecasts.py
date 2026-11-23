@@ -10,7 +10,7 @@ from backend.auth.guards import (
 from backend.db import session_store
 from backend.db.connection import execute, query
 from backend.datasets.service import get_dataset
-from backend.errors import AppError
+from backend.errors import AppError, internal_error
 from backend.schemas.common import ok
 from backend.schemas.forecast import PredictRequest
 from backend.sessions import service as session_svc
@@ -471,7 +471,7 @@ def get_config_schema(session_id: str, user: CurrentUser = Depends(get_current_u
         from forecasting_core.config.config import SessionConfig
         return ok(SessionConfig.schema())
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error(e, "forecasts")
 
 
 @router.get("/sessions/{session_id}/available-models")
@@ -480,7 +480,7 @@ def get_available_models(session_id: str, user: CurrentUser = Depends(get_curren
         from forecasting_core.models.factory import ModelFactory
         return ok({"models": ModelFactory.available_models()})
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error(e, "forecasts")
 
 
 @router.get("/sessions/{session_id}/forecast-series/{sku}")
@@ -991,7 +991,7 @@ def get_global_config_schema(user: CurrentUser = Depends(get_current_user)):
         from forecasting_core.config.config import SessionConfig
         return ok(SessionConfig.schema())
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error(e, "forecasts")
 
 
 @router.get("/models/available")
@@ -1000,7 +1000,7 @@ def get_global_available_models(user: CurrentUser = Depends(get_current_user)):
         from forecasting_core.models.factory import ModelFactory
         return ok({"models": ModelFactory.available_models()})
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error(e, "forecasts")
 
 
 @router.post("/sessions/{session_id}/drift")
@@ -1033,7 +1033,7 @@ async def detect_drift(
     try:
         ref_df = read_dataframe(ref_path)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Could not load reference dataset: {e}")
+        raise internal_error(e, "Could not load reference dataset")
 
     from backend.utils.uploads import read_capped
     content = await read_capped(file)
@@ -1054,7 +1054,7 @@ async def detect_drift(
         has_drift = any(v.get("drift") for v in feature_drift.values())
     except Exception as e:
         log.exception("Drift detection failed")
-        raise HTTPException(status_code=500, detail=f"Drift detection error: {e}")
+        raise internal_error(e, "Drift detection error")
 
     return ok({
         "session_id": session_id,

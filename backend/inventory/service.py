@@ -5353,7 +5353,7 @@ def run_daily_inventory_alerts() -> None:
                     record_notification_delivery(
                         tid, r["id"], "inventory_alert_email", False,
                         context={"channel": "email", "recipient": r.get("email"),
-                                 "reason": f"scoped digest failed: {scoped_error}"},
+                                 "reason": "scoped_digest_failed"},
                     )
             elif scoped_recipients:
                 from backend.notifications.scoped_digest import send_scoped_inventory_alerts
@@ -5376,7 +5376,7 @@ def run_daily_inventory_alerts() -> None:
                     record_notification_delivery(
                         tid, r["id"], "inventory_alert_email", False,
                         context={"channel": "email", "recipient": r.get("email"),
-                                 "reason": f"digest failed: {e}"},
+                                 "reason": "digest_failed"},
                     )
             except Exception as inner:  # the recipient lookup itself may be what broke
                 log.error("inventory_alert: tenant=%s could not record failure: %s",

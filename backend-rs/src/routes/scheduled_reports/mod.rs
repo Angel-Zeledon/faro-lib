@@ -861,6 +861,9 @@ pub async fn preview(
 ) -> Result<Json<Value>, ApiError> {
     // Reads company figures and writes nothing: no trial guard, like a GET.
     let user = staff(&state, &actors, &headers, false).await?;
+    // The report is company-wide: a caller limited to some warehouses may not
+    // receive one (see the recipient check), so may not preview one either.
+    crate::auth::warehouse_scope::require_company_wide(&state.pool, &user).await?;
     let body = validation::read_body(content_type(&headers), &bytes)?;
     let obj = validation::body_object(&body)?;
     let p = [json!("body")];

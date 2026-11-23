@@ -26,7 +26,7 @@ from backend.auth.guards import CurrentUser, get_current_user, require_analyst_o
 from backend.datasets import service as ds_svc
 from backend.datasets.service import get_dataset, update_stats
 from backend.db import session_store
-from backend.errors import AppError
+from backend.errors import AppError, internal_error
 from backend.schemas.common import ok
 from backend.schemas.configuration import (
     AttachDatasetRequest, BusinessConfigRequest, CanonicalColumnsRequest,
@@ -292,7 +292,7 @@ def inspect_dataset(
                 status_code=422,
                 params={"session": s["name"], "reason": str(e)},
             )
-        raise HTTPException(status_code=500, detail=f"Inspection failed: {e}")
+        raise internal_error(e, "Inspection failed")
 
 
 # ── Pre-training gate ──────────────────────────────────────────────────────
@@ -834,7 +834,7 @@ def get_data_health(
         fp = ds_meta["file_path"]
         df = read_dataframe(fp)
     except Exception as exc:
-        raise HTTPException(500, f"Could not load dataset: {exc}")
+        raise internal_error(exc, "Could not load dataset")
 
     try:
         from forecasting_core.data.quality import DataQualityChecker
@@ -849,7 +849,7 @@ def get_data_health(
     except ImportError:
         raise HTTPException(503, "forecasting_core not available")
     except Exception as exc:
-        raise HTTPException(500, f"Quality check failed: {exc}")
+        raise internal_error(exc, "Quality check failed")
 
     sku_reports = {sku: r.to_dict() for sku, r in reports.items()}
 
@@ -919,7 +919,7 @@ def get_dataset_analysis(
         raise
     except Exception as exc:
         log.exception(f"Unhandled error in analysis for session {session_id}")
-        raise HTTPException(500, f"Analysis failed: {type(exc).__name__}: {exc}") from exc
+        raise internal_error(exc, "Analysis failed") from exc
 
 
 def _get_dataset_analysis_impl(session_id: str, user):
@@ -971,7 +971,7 @@ def _get_dataset_analysis_impl(session_id: str, user):
             "analyzed_at": _now(),
         }
     except Exception as exc:
-        raise HTTPException(500, f"Could not load dataset: {exc}")
+        raise internal_error(exc, "Could not load dataset")
 
     try:
         session_store.set_field(user.tenant_id, session_id, "inspection", {**inspection, "analysis": result})

@@ -48,4 +48,7 @@ EXPOSE 8010
 
 # Single process by default: with the in-process worker enabled (all-in-one
 # mode), multiple uvicorn workers would run the cron loops once EACH.
-CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8010"]
+# --no-access-log: uvicorn's access line carries the raw path and query (supplier
+# portal tokens, signed PDF links); the app's request logger already records
+# every request, by route template.
+CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8010", "--no-access-log"]

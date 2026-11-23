@@ -5,6 +5,7 @@ Generates natural language narratives from structured business data.
 
 import logging
 
+from backend.errors import internal_error
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
@@ -85,7 +86,7 @@ def morning_narrative(
         return ok(result)
     except Exception as e:
         log.error("Morning narrative error: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error(e, "ai_insights")
 
 
 @router.post("/narrative/inventory")
@@ -112,7 +113,7 @@ def inventory_insight(
         return ok(result)
     except Exception as e:
         log.error("Inventory insight error: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error(e, "ai_insights")
 
 
 @router.post("/narrative/forecast-explanation")
@@ -157,7 +158,7 @@ def forecast_explanation(
         raise
     except Exception as e:
         log.error("Forecast explanation error: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error(e, "ai_insights")
 
 
 @router.get("/advice")

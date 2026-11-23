@@ -21,6 +21,12 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s — %(message)s",
 )
+
+# httpx logs every request at INFO with its full URL. Webhook, audit-stream and
+# file-drop destinations often carry their credential IN the URL (Slack/Teams
+# hooks, `?dd-api-key=`, presigned `sig=`): at INFO they landed in the logs.
+for _noisy in ("httpx", "httpcore"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 log = logging.getLogger("backend.workers")
 
 _DB_WAIT_SECONDS = 2.0

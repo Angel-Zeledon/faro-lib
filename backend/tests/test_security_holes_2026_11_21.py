@@ -378,3 +378,112 @@ def test_po_pdf_needs_a_signature_for_that_exact_supplier(client, test_tenant):
     finally:
         for slug in ("acme", "rival"):
             paths.po_pdf_file(tid, po, slug).unlink(missing_ok=True)
+
+
+# ── Second sweep: business rules (2026-11-22) ───────────────────────────────
+
+def test_a_manual_order_cannot_go_round_a_hard_budget(client, test_tenant, analyst_headers):
+    """Refused on /log-po by a hard cap, the same lines typed into POST /po
+    used to be written unchecked and then sent."""
+    from datetime import date
+    from backend.inventory import supplier_service as sup_svc
+    tid = test_tenant["id"]
+    made = client.post("/api/v1/inventory/budgets", headers=analyst_headers, json={
+        "period_type": "month", "period_start": date.today().isoformat(),
+        "amount": 100.0, "hard_cap": True})
+    assert made.status_code == 201, made.text
+    sup = sup_svc.create_supplier(tid, {"name": f"Acme {uuid4().hex[:4]}"})
+    r = client.post("/api/v1/inventory/po", headers=analyst_headers, json={
+        "supplier_id": sup["id"], "lines": [{"sku": "BIG", "qty": 50, "unit_cost": 10.0}]})
+    assert r.status_code == 409, r.text
+    assert r.json()["error_code"] == "purchase_budget_hard_cap"
+    assert query_one("SELECT COUNT(*) AS n FROM inventory_po_log WHERE tenant_id = %s",
+                     (tid,))["n"] == 0
+
+
+def _hard_budget(client, headers, amount):
+    from datetime import date
+    made = client.post("/api/v1/inventory/budgets", headers=headers, json={
+        "period_type": "month", "period_start": date.today().isoformat(),
+        "amount": amount, "hard_cap": True})
+    assert made.status_code == 201, made.text
+
+
+def _po_count(tid):
+    return query_one("SELECT COUNT(*) AS n FROM inventory_po_log WHERE tenant_id = %s",
+                     (tid,))["n"]
+
+
+def test_an_order_import_cannot_go_round_a_hard_budget(client, test_tenant, analyst_headers):
+    """The bulk order import was the third way past a hard cap."""
+    from backend.inventory import service as inv_svc
+    from backend.inventory import supplier_service as sup_svc
+    tid = test_tenant["id"]
+    _hard_budget(client, analyst_headers, 100.0)
+    sup_svc.create_supplier(tid, {"name": "Acme Import"})
+    inv_svc.upsert_stock(tid, "BIG", {"display_name": "Big", "unit_cost": 10.0})
+    text = "order_ref,supplier,sku,qty,unit_cost\nA,Acme Import,BIG,50,10\n"
+    r = client.post("/api/v1/inventory/po/import", headers=analyst_headers,
+                    files={"file": ("o.csv", text.encode(), "text/csv")})
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert d["created_orders"] == 0 and d["error_count"] == 1, d
+    assert d["errors"][0]["params"]["reason"] == "purchase_budget_hard_cap", d
+    assert _po_count(tid) == 0
+
+
+def test_reimporting_the_same_orders_replays_instead_of_hitting_the_budget(
+        client, test_tenant, analyst_headers):
+    """The order already counts against the budget; the same file again is a
+    replay, not a second order that would overrun the cap."""
+    from backend.inventory import service as inv_svc
+    from backend.inventory import supplier_service as sup_svc
+    tid = test_tenant["id"]
+    _hard_budget(client, analyst_headers, 600.0)
+    sup_svc.create_supplier(tid, {"name": "Acme Again"})
+    inv_svc.upsert_stock(tid, "MID", {"display_name": "Mid", "unit_cost": 10.0})
+    text = "order_ref,supplier,sku,qty,unit_cost\nA,Acme Again,MID,50,10\n".encode()
+    first = client.post("/api/v1/inventory/po/import", headers=analyst_headers,
+                        files={"file": ("o.csv", text, "text/csv")})
+    assert first.status_code == 200, first.text
+    assert first.json()["data"]["created_orders"] == 1
+    again = client.post("/api/v1/inventory/po/import", headers=analyst_headers,
+                        files={"file": ("o.csv", text, "text/csv")})
+    assert again.status_code == 200, again.text
+    d = again.json()["data"]
+    assert d["already_imported_orders"] == 1 and d["error_count"] == 0, d
+    assert _po_count(tid) == 1
+
+
+def test_restoring_a_cleared_inventory_respects_the_sku_ceiling(client, test_tenant, monkeypatch):
+    """clear → import a fresh catalogue → restore the old one used to double a
+    free tenant's SKU ceiling."""
+    from fastapi import HTTPException
+    from backend.inventory import bulk_clear
+    from backend.inventory import service as inv_svc
+    monkeypatch.setattr(settings, "testing_mode", False)
+    tid = test_tenant["id"]
+    execute("UPDATE tenants SET quota = %s::jsonb WHERE id = %s", ('{"max_skus": 2}', tid))
+    owner, _ = _person(tid, "admin")
+    for sku in ("OLD1", "OLD2"):
+        inv_svc.upsert_stock(tid, sku, {"current_stock": 5, "warehouse": "principal"})
+    cleanup = bulk_clear.clear_inventory(tid, owner["id"])
+    for sku in ("NEW1", "NEW2"):
+        inv_svc.upsert_stock(tid, sku, {"current_stock": 5, "warehouse": "principal"})
+    with pytest.raises(HTTPException) as exc:
+        bulk_clear.restore(tid, cleanup["id"], owner["id"])
+    assert exc.value.status_code == 403
+    assert inv_svc.count_stock(tid) == 2
+    assert query_one("SELECT restored_at FROM data_cleanups WHERE id = %s",
+                     (cleanup["id"],))["restored_at"] is None
+
+
+def test_an_unverified_account_cannot_send_whatsapp_codes(client, test_tenant):
+    """A trial (never verified) used to be able to message any number from the
+    deployment's WhatsApp account, in a loop."""
+    u, h = _person(test_tenant["id"], "admin", verified=False)
+    with mock.patch("backend.notifications.whatsapp.send_whatsapp", return_value=True) as send:
+        r = client.post("/api/v1/users/me/whatsapp/link", headers=h,
+                        json={"whatsapp_number": "+50688880000"})
+    assert r.status_code == 403, r.text
+    assert send.call_count == 0

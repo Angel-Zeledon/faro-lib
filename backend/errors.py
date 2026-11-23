@@ -43,3 +43,17 @@ class AppError(ValueError):
         self.message = message
         self.status_code = status_code
         self.params: dict[str, Any] = dict(params or {})
+
+
+def internal_error(exc: BaseException, what: str) -> AppError:
+    """An unexpected failure inside a route, answered the way the global 500
+    handler answers one: a stable code and nothing about the internals.
+
+    `raise HTTPException(500, detail=str(e))` used to hand the exception text
+    (SQL fragments, file paths, a library's English) to whoever called — an
+    API key, the MCP connector, the person behind it. The text belongs in the
+    log, with its traceback; the caller gets `internal_error`, which every
+    screen already translates."""
+    import logging
+    logging.getLogger("backend.errors").error("%s failed: %s", what, exc, exc_info=exc)
+    return AppError("internal_error", "An unexpected error occurred.", status_code=500)

@@ -21,6 +21,7 @@ from pydantic import BaseModel, field_validator
 
 from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import (
+    require_verified_analyst_or_above,
     CurrentUser, get_current_user, require_analyst_or_above,
 )
 from backend.db.connection import execute, query, query_one
@@ -114,7 +115,10 @@ def list_event_types(user: CurrentUser = Depends(get_current_user)):
 
 
 @router.post("")
-def create_webhook(body: CreateWebhookRequest, user: CurrentUser = Depends(require_analyst_or_above)):
+# Verified email: a webhook is outward traffic to a host of the caller's choosing,
+# the same bar every other outward action clears (and one a trial account,
+# whose made-up address is never verified, cannot).
+def create_webhook(body: CreateWebhookRequest, user: CurrentUser = Depends(require_verified_analyst_or_above)):
     from backend.entitlements.service import ensure_feature
     ensure_feature(user.tenant_id, "api")
     hook_service.validate_target(body.url)
@@ -174,7 +178,7 @@ def rotate_secret(webhook_id: str, user: CurrentUser = Depends(require_analyst_o
 
 
 @router.post("/{webhook_id}/test")
-def send_test_event(webhook_id: str, user: CurrentUser = Depends(require_analyst_or_above)):
+def send_test_event(webhook_id: str, user: CurrentUser = Depends(require_verified_analyst_or_above)):
     """Queue a `webhook.test` delivery to this webhook. It is delivered like any
     other (signed, logged) and answers with the delivery id to look up under
     `GET /webhooks/{id}/deliveries`."""

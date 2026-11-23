@@ -99,6 +99,22 @@ def restore(tenant_id: str, cleanup_id: str, user_id: str) -> dict:
             raise AppError("cleanup_already_restored", "That cleanup was already undone.",
                            status_code=409)
         if row["kind"] == "inventory":
+            # The plan's SKU ceiling, like every other stock write. Without it,
+            # "clear → import a fresh 100 → restore the old 100" doubled a free
+            # catalogue, and the cycle could repeat. Counted under the tenant
+            # lock, on this transaction, for the rows that would be NEW.
+            from backend.entitlements.service import enforce_limit, take_tenant_lock
+            from backend.inventory import service as inv_svc
+            take_tenant_lock(tenant_id, conn)
+            existing = {(r["sku"], r["warehouse"]) for r in query(
+                "SELECT sku, warehouse FROM inventory_stock WHERE tenant_id = %s",
+                (tenant_id,), conn=conn)}
+            incoming = {(r.get("sku"), r.get("warehouse")) for r in (row["payload"] or [])
+                        if isinstance(r, dict)}
+            adding = len(incoming - existing)
+            if adding:
+                enforce_limit(tenant_id, "max_skus",
+                              inv_svc.count_stock(tenant_id, conn=conn), adding=adding, conn=conn)
             back = query(
                 """INSERT INTO inventory_stock
                    SELECT * FROM jsonb_populate_recordset(NULL::inventory_stock, %s)
