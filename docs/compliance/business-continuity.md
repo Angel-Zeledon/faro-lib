@@ -70,7 +70,7 @@ corrida de desarrollo con una base casi vacía tomó segundos y **no es represen
 | Despliegue defectuoso | Volver a la imagen previa; las migraciones son aditivas (`deploy/UPGRADE.md`) | Documentado |
 | Un job de entrenamiento queda colgado tras un reinicio | Recuperación de huérfanos por `WORKER_ID` (`backend/workers/worker.py:41 · def recover_orphaned_jobs`) | Implementado |
 | Se pierde la llave Fernet | Reingresar secretos del panel | Documentado |
-| Cae DeepSeek, Resend o Twilio | La función afectada se apaga o degrada a texto por reglas; forecasting, semáforo y órdenes siguen (`backend/ai/local_llm.py:199 · class LLMNotConfigured`) | Implementado |
+| Cae DeepSeek, Resend o Twilio | La función afectada se apaga o degrada a texto por reglas; forecasting, semáforo y órdenes siguen (`backend/ai/local_llm.py:210 · class LLMNotConfigured`) | Implementado |
 | Cae Postgres | `/health` responde con `database: false` en vez de morir; el pool devuelve 503 con `Retry-After` cuando se satura (`backend/db/connection.py:130 · class PoolExhausted`) | Implementado |
 | Cae Hostinger/el VPS entero | No hay segundo sitio ni conmutación | **BRECHA** (punto único de falla) |
 

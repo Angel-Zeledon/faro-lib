@@ -37,8 +37,8 @@ worker (contenedor propio): cola de jobs en la tabla `jobs`, entrenamiento y loo
   o SMTP (correo), Twilio (WhatsApp/SMS). No hay telemetría ni analítica
   (`docs/data-that-leaves.md`). Detalle en `data-processing-and-subprocessors.md`.
 - Un deploy a producción rechaza arrancar si `TESTING_MODE` está activo
-  (`backend/config.py:316 · def _refuse_testing_mode_in_production`) y si las migraciones fallan
-  (`backend/main.py:112 · refusing to boot`).
+  (`backend/config.py:353 · def _refuse_testing_mode_in_production`) y si las migraciones fallan
+  (`backend/main.py:117 · refusing to boot`).
 - Los contenedores de API y frontend corren como usuario no root
   (`backend/Dockerfile:42 · USER faro`; `Frontend/Dockerfile` hace lo mismo).
 
@@ -56,9 +56,9 @@ worker (contenedor propio): cola de jobs en la tabla `jobs`, entrenamiento y loo
 | Dato | Cómo se guarda | Estado |
 |---|---|---|
 | Contraseñas de usuario | bcrypt con sal por contraseña (`backend/auth/password.py:6 · bcrypt.hashpw`) | Implementado |
-| Refresh tokens | solo su SHA-256 (`backend/auth/jwt_handler.py:73 · def create_refresh_token`) | Implementado |
+| Refresh tokens | solo su SHA-256 (`backend/auth/jwt_handler.py:82 · def create_refresh_token`) | Implementado |
 | API keys `sk_live_*` | solo su SHA-256 (`backend/auth/api_key_auth.py:32 · def hash_key`) | Implementado |
-| Credenciales de servicios (DeepSeek, Twilio, SMTP...) guardadas desde `/instalacion` | Fernet con `INTEGRATIONS_SECRET_KEY` o `storage/instance_secret.key` (`backend/service_config/crypto.py:40 · from cryptography.fernet import Fernet`); sin llave el panel **rechaza** guardar, no guarda en claro | Implementado |
+| Credenciales de servicios (DeepSeek, Twilio, SMTP...) guardadas desde `/instalacion` | Fernet con `INTEGRATIONS_SECRET_KEY` o `storage/instance_secret.key` (`backend/service_config/crypto.py:41 · from cryptography.fernet import Fernet`); sin llave el panel **rechaza** guardar, no guarda en claro | Implementado |
 | Contraseñas de conexiones SQL del cliente (fuentes de datos) | Fernet con llave derivada de `SECRET_KEY` (`backend/datasources/secrets.py:25 · def _fernet`) | Implementado, con riesgo: la misma `SECRET_KEY` firma los JWT; rotarla invalida esas contraseñas |
 | Datasets, artefactos de modelos, documentos | Archivos en `storage/` **sin cifrado a nivel de aplicación** | **BRECHA** |
 | Filas de negocio en Postgres | **Sin cifrado a nivel de aplicación** | **BRECHA** |
@@ -74,14 +74,14 @@ volumen).
 ## 4. Manejo de secretos
 
 - Un único registro declara cada variable, si es secreta y qué deja de funcionar sin ella
-  (`backend/service_config/registry.py:1064 · OPERATIONS = Service(` es la última entrada; el registro
+  (`backend/service_config/registry.py:1158 · OPERATIONS = Service(` es la última entrada; el registro
   completo genera `backend/.env.example` y `docs/configuration.md`, y un test falla si algo queda
   sin declarar).
 - Un secreto guardado desde el panel nunca se devuelve: la API da a lo sumo los 4 últimos
   caracteres (`backend/api/v1/service_config.py`, docstring del módulo).
 - Quién puede editar configuración de la instalación: solo los operadores nombrados en
   `INSTANCE_ADMIN_EMAILS`, **no** el rol `admin` de un tenant
-  (`backend/service_config/access.py:137 · def require_instance_operator`).
+  (`backend/service_config/access.py:145 · def require_instance_operator`).
 - Los secretos de entorno (`SECRET_KEY`, `DATABASE_URL`, `POSTGRES_PASSWORD`) viven en `deploy/.env`
   en el servidor; el repo solo trae `.env.example`.
 - **BRECHA:** no hay procedimiento automático de rotación. Rotar `SECRET_KEY` cierra todas las
@@ -93,17 +93,17 @@ volumen).
 
 - Email + contraseña. Política: mínimo 8 caracteres, al menos una letra y un dígito, máximo 72
   bytes (`backend/auth/password.py:16 · def validate_strength`).
-- Access token JWT HS256 de 15 minutos (`backend/auth/jwt_handler.py:17 · _ACCESS_EXPIRE_MIN = 15`);
-  refresh token opaco de 7 días (`backend/auth/jwt_handler.py:18 · _REFRESH_EXPIRE_DAYS = 7`) guardado
+- Access token JWT HS256 de 15 minutos (`backend/auth/jwt_handler.py:21 · ACCESS_TOKEN_EXPIRE_MINUTES (default 15)`);
+  refresh token opaco de 7 días (`backend/auth/jwt_handler.py:17 · _REFRESH_EXPIRE_DAYS = 7`) guardado
   como hash.
 - `POST /auth/refresh` emite un access token nuevo pero **no rota** el refresh token
-  (`backend/api/v1/auth.py:496 · async def refresh`). **BRECHA:** un refresh token robado sirve hasta su
+  (`backend/api/v1/auth.py:532 · async def refresh`). **BRECHA:** un refresh token robado sirve hasta su
   vencimiento o hasta un logout/cambio de contraseña.
 - Logout: revoca el `jti` del access token en la lista `revoked_tokens`
   (`backend/auth/blocklist.py:13 · CREATE TABLE IF NOT EXISTS revoked_tokens`) y borra los refresh
-  tokens del usuario (`backend/api/v1/auth.py:636 · async def logout`).
+  tokens del usuario (`backend/api/v1/auth.py:693 · async def logout`).
 - Cambiar o restablecer la contraseña invalida los tokens emitidos antes
-  (`backend/auth/guards.py:213 · "SELECT sessions_invalid_before FROM users`).
+  (`backend/auth/guards.py:322 · _reject_if_predates_password_change`).
 - Suspender o desactivar un usuario borra sus refresh tokens y le impide iniciar sesión
   (`backend/users/service.py:281 · def update_status`); un access token ya emitido sigue valiendo hasta
   15 minutos.
@@ -114,25 +114,25 @@ volumen).
 - **BRECHA:** no hay segundo factor (MFA/TOTP) ni SSO/SAML/OIDC. Login social (Google/Apple/Facebook)
   existe pero viene **apagado por defecto** (`backend/auth/social/`, `SOCIAL_LOGIN_ENABLED`).
 - **BRECHA:** el access token se guarda en `localStorage` y el refresh en `sessionStorage`
-  (`Frontend/src/lib/auth.ts:13 · export function getToken()`); un XSS los leería. La CSP lo agrava:
+  (`Frontend/src/lib/auth.ts:27 · export function getToken()`); un XSS los leería. La CSP lo agrava:
   permite `'unsafe-inline'` y `'unsafe-eval'` en scripts
-  (`Frontend/next.config.mjs:28 · script-src 'self' 'unsafe-inline' 'unsafe-eval'`).
+  (`Frontend/next.config.mjs:35 · script-src 'self' 'unsafe-inline' 'unsafe-eval'`).
 - Cabeceras que sí se envían: CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
-  `Referrer-Policy` y `Permissions-Policy` (`Frontend/next.config.mjs:40 · X-Frame-Options`).
+  `Referrer-Policy` y `Permissions-Policy` (`Frontend/next.config.mjs:48 · X-Frame-Options`).
 - CORS limitado a `FRONTEND_URL` y dos orígenes de desarrollo
-  (`backend/main.py:158 · allow_origins=[settings.frontend_url`). Swagger/ReDoc/OpenAPI se desactivan en
-  producción (`backend/main.py:151 · openapi_url=None if settings.environment == "production"`).
+  (`backend/main.py:166 · allow_origins=[settings.frontend_url`). Swagger/ReDoc/OpenAPI se desactivan en
+  producción (`backend/main.py:156 · openapi_url=None if settings.environment == "production"`).
 
 ## 6. Control de acceso por rol (RBAC)
 
 - Tres roles por tenant: `admin`, `analyst`, `viewer`. Toda ruta que modifica datos exige analista
-  o superior (`backend/auth/guards.py:326 · def require_analyst_or_above`); exportar o borrar el tenant
+  o superior (`backend/auth/guards.py:432 · def require_analyst_or_above`); exportar o borrar el tenant
   completo, leer la auditoría y gestionar usuarios exigen `admin`
-  (`backend/auth/guards.py:323 · require_admin = require_role("admin")`).
+  (`backend/auth/guards.py:429 · require_admin = require_role("admin")`).
 - Operador de la instalación (rol distinto del `admin`): ve cifras de todos los tenants
   (`GET /service-config/ops`, `backend/api/v1/service_config.py:116 · @router.get("/ops")`) y edita la
   configuración global. Una API key **nunca** es operador
-  (`backend/service_config/access.py:113 · def is_instance_operator`).
+  (`backend/service_config/access.py:121 · def is_instance_operator`).
 - Cada ruta que escribe tiene un test de par de permisos (viewer rechazado y estado sin cambios,
   analyst exitoso): estándar obligatorio del repo (`CLAUDE.md`, "Testing Standards"); ejemplo:
   `backend/tests/test_permission_audit.py:2 · Permission-pair + cross-tenant audit`.
@@ -161,7 +161,7 @@ volumen).
 ## 8. Límites de uso y protección contra abuso
 
 - Login: 5 intentos por correo cada 5 minutos; reenvío de verificación 3 cada 15; código OTP 10 cada
-  10 (`backend/api/v1/auth.py:302 · _check_rate(f"login:`). Se guarda en Postgres (`auth_rate_events`),
+  10 (`backend/api/v1/auth.py:338 · _check_rate(f"login:`). Se guarda en Postgres (`auth_rate_events`),
   así que sobrevive a reinicios.
 - **BRECHA:** el límite de login es **por correo, no por IP**, y no hay límite global por IP en
   Caddy ni en la app para rutas autenticadas. Sin WAF/anti-DDoS propio (puede ofrecerlo el
@@ -208,7 +208,7 @@ volumen).
 ## 11. Operación y monitoreo
 
 - `/health` informa base de datos, estado por servicio y último pase de cada loop cron
-  (`backend/main.py:463 · @app.get("/health"`).
+  (`backend/main.py:506 · @app.get("/health"`).
 - Superficie para operadores `GET /service-config/ops` y panel "Estado de la instalación" en
   `/instalacion`: cola, jobs corriendo, latido del worker, fallos 24 h por clase de error, pool de
   conexiones, consultas lentas, disco, último backup y latencia por familia de rutas, con umbrales
