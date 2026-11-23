@@ -135,7 +135,7 @@ def launch_backtest(
     # the ceiling this is refused (nothing is deleted to make room).
     with limit_guard(tenant_id) as conn:
         enforce_limit(tenant_id, "max_sessions",
-                      session_svc.count_sessions(tenant_id, conn=conn), conn=conn)
+                      session_svc.count_saved_forecasts(tenant_id, conn=conn), conn=conn)
         title = name or f"Back-test: {source['name']} (last {holdout_periods} held out)"
         run = session_svc.create_session(
             tenant_id, user_id, title,

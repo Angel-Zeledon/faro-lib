@@ -89,7 +89,7 @@ def check_session_quota(tenant_id: str) -> bool:
     max_sessions = get_quota(tenant_id)["max_sessions"]
     if max_sessions is None:
         return True  # unlimited, which is the shipped default
-    return session_svc.count_sessions(tenant_id) < max_sessions
+    return session_svc.count_saved_forecasts(tenant_id) < max_sessions
 
 
 def get_settings(tenant_id: str) -> dict:

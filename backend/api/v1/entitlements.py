@@ -59,7 +59,7 @@ def _usage(tenant_id: str) -> dict:
         "max_skus": inv_svc.count_stock(tenant_id),
         "max_users": user_svc.count_users(tenant_id),
         "max_locations": wh_svc.count_warehouses(tenant_id),
-        "max_sessions": session_svc.count_sessions(tenant_id),
+        "max_sessions": session_svc.count_saved_forecasts(tenant_id),
         "max_api_keys": int(keys["n"]) if keys else 0,
     }
 

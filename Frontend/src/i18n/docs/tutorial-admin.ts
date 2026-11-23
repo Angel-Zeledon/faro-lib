@@ -196,7 +196,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         { t: 'p', text: 'Cuánto espacio te queda en tu plan. Arriba va la etiqueta del plan y una frase sobre lo que incluye; debajo, una barra por cada tope con el uso actual y el máximo («198 de 1000»). Una barra en rojo indica que estás en el tope o por encima de él.' },
         { t: 'dl', items: [
           ['Productos, Usuarios, Bodegas', 'Cuántos tienes frente a cuántos admite el plan.'],
-          ['Pronósticos guardados', 'Sesiones activas (las archivadas no cuentan).'],
+          ['Pronósticos guardados', 'Pronósticos activos (los archivados no cuentan). Las vistas diaria, semanal y mensual de un mismo entrenamiento cuentan como uno.'],
           ['Entrenamientos hoy', 'Cuántos entrenamientos lanzaste hoy frente al máximo diario.'],
           ['Llaves de API', 'Cuántas llaves activas tienes (solo en planes con API).'],
           ['Necesito más espacio', 'Abre el diálogo para escribirnos (ver [Facturación](/docs/tutorial-administracion/facturacion#write-to-us)).'],
@@ -822,7 +822,7 @@ export const TUTORIAL_ADMIN: DocSectionContent<DocPageIdOf<'tutorial-administrac
         { t: 'p', text: 'How much room your plan has left. At the top go the plan label and a sentence on what it includes; below, one bar per ceiling with current use and the maximum ("198 of 1000"). A red bar means you are at or over that ceiling.' },
         { t: 'dl', items: [
           ['Products, Users, Warehouses', 'How many you have against how many the plan allows.'],
-          ['Saved forecasts', 'Active sessions (archived ones do not count).'],
+          ['Saved forecasts', 'Active forecasts (archived ones do not count). The daily, weekly and monthly views of one training count as one.'],
           ['Trainings today', 'How many trainings you started today against the daily maximum.'],
           ['API keys', 'How many active keys you have (only on plans with the API).'],
           ['I need more room', 'Opens the dialog to write to us (see [Billing](/docs/tutorial-administracion/facturacion#write-to-us)).'],

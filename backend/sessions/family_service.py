@@ -210,6 +210,15 @@ def launch_training_family(
     from backend.sessions import data_gate
     from backend.sessions import service as session_svc
 
+    # An archived session is out of the working list and off the plan ceiling.
+    # Training it would fan out fresh ACTIVE siblings around a hidden head.
+    base = session_svc.get_session(tenant_id, base_session_id) or {}
+    if base.get("archived_at"):
+        raise AppError(
+            "session_archived",
+            "This session is archived. Restore it before training it.",
+            status_code=409)
+
     # THE gate, and it lives here on purpose. Every launch path goes through
     # this function — POST /sessions/{id}/train, POST /demo/quickstart, the
     # scheduled retrain and the seed script — so a caller cannot start a run on
@@ -265,11 +274,20 @@ def launch_training_family(
     base_spec = specs[0]
     family_id = base_session_id
 
-    # Tag + finalize the base session.
-    execute(
-        "UPDATE sessions SET family_id=%s, granularity=%s, updated_at=NOW() "
-        "WHERE id=%s AND tenant_id=%s",
-        (family_id, base_spec["granularity"], base_session_id, tenant_id))
+    # Tag + finalize the base session. A family is ONE saved forecast whatever
+    # its number of grains (`count_saved_forecasts`), so the siblings below take
+    # no slot. Launching a sibling on its own does: it leaves its run and becomes
+    # the head of a new one, so the ceiling is checked with that write.
+    from backend.entitlements.service import enforce_limit, limit_guard
+    with limit_guard(tenant_id) as conn:
+        if base.get("family_id") not in (None, base_session_id) and \
+                session_svc.run_has_other_active_members(tenant_id, base, conn=conn):
+            enforce_limit(tenant_id, "max_sessions",
+                          session_svc.count_saved_forecasts(tenant_id, conn=conn), conn=conn)
+        execute(
+            "UPDATE sessions SET family_id=%s, granularity=%s, updated_at=NOW() "
+            "WHERE id=%s AND tenant_id=%s",
+            (family_id, base_spec["granularity"], base_session_id, tenant_id), conn=conn)
     base_fcfg = dict(session_store.get_field(tenant_id, base_session_id, "forecast_cfg") or {})
     base_fcfg["horizon"] = base_spec["horizon"]
     # Always rewritten, so a relaunch never inherits the previous run's note.
@@ -332,7 +350,7 @@ def launch_training_family(
                                count_as_training=counts_as_training)
     except Exception:
         # Lost the race for the last training of the day (or the insert failed):
-        # the siblings made above would hold saved-forecast slots for a run
+        # the siblings made above would sit in the working list for a run
         # that will never start. Archived, never deleted (sessions are permanent).
         for m in members[1:]:
             try:
