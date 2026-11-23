@@ -43,6 +43,7 @@ from backend.db.connection import _json, execute, query, query_one
 from backend.errors import AppError
 from backend.file_drop import core
 from backend.file_drop.transports import S3Transport, SftpTransport, Transport, UrlTransport
+from backend.utils.url_mask import MASKED_PATH, mask_url
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +104,14 @@ def _clean_config(kind: str, cfg: dict) -> dict:
         parts = urlsplit(url)
         if len(url) > 2000 or parts.scheme not in ("http", "https") or not parts.hostname:
             raise _bad("file_drop_config_invalid", "The link must be an http(s) address", field="url")
+        # A user or password inside the link is never sent (the request goes to a
+        # resolved address) and would only sit readable in the stored config.
+        if "@" in parts.netloc:
+            raise _bad("file_drop_config_invalid",
+                       "Give the user and password apart, not inside the link", field="url")
+        # What `public` shows of SOME link, sent back as if it were one.
+        if parts.path == MASKED_PATH:
+            raise _bad("file_drop_config_invalid", "Give the whole link", field="url")
         network.check_literal(parts.hostname, allow_private=network.allow_private_hosts())
         name = str(cfg.get("file_name") or "").strip()
         if name and ("/" in name or "\\" in name or len(name) > 200
@@ -120,6 +129,9 @@ def _clean_config(kind: str, cfg: dict) -> dict:
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise _bad("file_drop_config_invalid", "The endpoint must be an http(s) address",
                        field="endpoint")
+        if "@" in parts.netloc:
+            raise _bad("file_drop_config_invalid",
+                       "Give the keys apart, not inside the endpoint", field="endpoint")
         network.check_literal(parts.hostname, allow_private=network.allow_private_hosts())
     return {
         "bucket": bucket, "endpoint": endpoint or None,
@@ -180,6 +192,9 @@ def _check_target(tenant_id: str, dataset_id: Optional[str]) -> Optional[str]:
 
 def public(row: dict) -> dict:
     cfg = row.get("config") or {}
+    if row["kind"] == "url":
+        # A share or export link is its own credential, and every role lists these.
+        cfg = {**cfg, "url": mask_url(str(cfg.get("url") or ""))}
     return {
         "id": row["id"], "name": row["name"], "kind": row["kind"], "config": cfg,
         "has_secret": bool(row.get("secrets")),
@@ -270,8 +285,12 @@ def update_source(tenant_id: str, source_id: str, body: dict) -> dict:
             raise _bad("file_drop_name_taken", "A source with that name already exists", 409)
         sets["name"] = name
     if "config" in body:
-        new_cfg = _clean_config(row["kind"], {**(row["config"] or {}), **(body["config"] or {})})
         old = row["config"] or {}
+        given = dict(body["config"] or {})
+        # The link came back as this API shows it: it was not changed.
+        if row["kind"] == "url" and old.get("url") and given.get("url") == mask_url(old["url"]):
+            del given["url"]
+        new_cfg = _clean_config(row["kind"], {**old, **given})
         # Pointing the source at another server forgets the pinned key: trusting
         # the old server's key for a new host would defeat the pin.
         if row["kind"] == "sftp" and (new_cfg["host"], new_cfg["port"]) != (
