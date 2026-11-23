@@ -399,7 +399,7 @@ async fn view_data(state: &AppState, r: &Resolved) -> Result<Value, ApiError> {
     Ok(json!({
         "reference": format_po_number(r.po.po_number, &r.po.id),
         "buyer": buyer.map(|(n,)| n),
-        "amount": r.amount,
+        "amount": po_approvals::shown_amount(r.amount, &req),
         "currency": currency,
         "requested_by_name": requested_by_name,
         "requested_at": r.requested_at.map(|d| isoformat_utc(&d)),
@@ -585,6 +585,7 @@ pub(crate) async fn issue_core(state: &AppState, user: &CurrentUser, po_log_id: 
     }
     let po = po_approvals::get_po(pool, tenant, &po_log_id).await?;
     let open = open_request(pool, tenant, &po_log_id).await?;
+    let amount = po_approvals::shown_amount(open.amount, &po_approvals::requirement_of(pool, tenant, &po).await?);
     if !state.settings.testing_mode
         && !rate_allows(pool, &format!("approval_link:issue:{po_log_id}"), ISSUE_PER_ORDER.0, ISSUE_PER_ORDER.1).await?
     {
@@ -639,11 +640,11 @@ pub(crate) async fn issue_core(state: &AppState, user: &CurrentUser, po_log_id: 
             let key = format!("po_approval_link:{link_id}:{}", &hash[..12]);
             let (kind, params) = match channel {
                 Channel::Email => ("po_approval_request", json!({
-                    "po_log_id": po_log_id, "amount": open.amount, "approver_id": a.id,
+                    "po_log_id": po_log_id, "amount": amount, "approver_id": a.id,
                     "requester_id": open.requested_by, "decision_token": token,
                 })),
                 Channel::Whatsapp => ("po_approval_link", json!({
-                    "po_log_id": po_log_id, "amount": open.amount, "decision_token": token, "approver_id": a.id,
+                    "po_log_id": po_log_id, "amount": amount, "decision_token": token, "approver_id": a.id,
                 })),
             };
             let mut m = Message::new(tenant, channel, kind, &recipient, params);

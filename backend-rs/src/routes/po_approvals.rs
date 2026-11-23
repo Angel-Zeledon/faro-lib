@@ -290,7 +290,10 @@ pub(crate) async fn get_po(pool: &PgPool, tenant_id: &str, po_log_id: &str) -> R
 }
 
 struct Facts {
+    /// What the lines that can be valued are worth; `None` when there is none.
     amount: Option<f64>,
+    /// Lines that cannot be valued: `amount` is then only part of the truth.
+    unvalued_lines: usize,
     warehouses: HashSet<String>,
     supplier_ids: HashSet<String>,
     supplier_names: HashSet<String>,
@@ -304,7 +307,10 @@ fn lower_stripped(s: &str) -> String {
 async fn order_facts(pool: &PgPool, tenant_id: &str, po: &Po) -> Result<Facts, ApiError> {
     let lines = sqlx::query(
         "SELECT i.supplier, i.supplier_id, i.warehouse, i.final_qty, i.unit_cost, \
-                i.currency, i.value_base::float8 AS value_base \
+                i.currency, i.value_base::float8 AS value_base, \
+                (CASE WHEN i.unit_cost > 0 THEN NULL ELSE \
+                  (SELECT MAX(s.unit_cost) FROM inventory_stock s \
+                    WHERE s.tenant_id = i.tenant_id AND s.sku = i.sku AND s.unit_cost > 0) END) AS catalogue_cost \
            FROM inventory_po_items i \
           WHERE i.po_log_id = $1 AND i.tenant_id = $2 AND i.status IN ('approved', 'modified')",
     )
@@ -313,6 +319,7 @@ async fn order_facts(pool: &PgPool, tenant_id: &str, po: &Po) -> Result<Facts, A
     .fetch_all(pool)
     .await?;
     let mut priced: Vec<f64> = Vec::new();
+    let mut unvalued_lines = 0usize;
     let mut warehouses: HashSet<String> = HashSet::new();
     let mut supplier_ids = HashSet::new();
     let mut supplier_names = HashSet::new();
@@ -324,8 +331,10 @@ async fn order_facts(pool: &PgPool, tenant_id: &str, po: &Po) -> Result<Facts, A
         let unit_cost: Option<f64> = l.try_get("unit_cost")?;
         let currency: Option<String> = l.try_get("currency")?;
         let value_base: Option<f64> = l.try_get("value_base")?;
-        if let Some(v) = line_base_value(final_qty, unit_cost, currency.as_deref(), value_base) {
-            priced.push(v);
+        let catalogue_cost: Option<f64> = l.try_get("catalogue_cost")?;
+        match line_value(final_qty, unit_cost, currency.as_deref(), value_base, catalogue_cost) {
+            Some(v) => priced.push(v),
+            None => unvalued_lines += 1,
         }
         warehouses.insert(lower_stripped(warehouse.as_deref().unwrap_or("")));
         if let Some(s) = supplier_id.filter(|s| !s.is_empty()) {
@@ -342,7 +351,22 @@ async fn order_facts(pool: &PgPool, tenant_id: &str, po: &Po) -> Result<Facts, A
     // `sum(priced)`: CPython 3.12 compensates a float sum, so a plain fold can
     // differ from Python in the last bits (and so right at a threshold).
     let amount = if priced.is_empty() { None } else { Some(crate::inventory::calc::py_sum(&priced)) };
-    Ok(Facts { amount, warehouses, supplier_ids, supplier_names })
+    Ok(Facts { amount, unvalued_lines, warehouses, supplier_ids, supplier_names })
+}
+
+/// `backend/inventory/order_valuation.py::line_value`: a line with no price (or
+/// a price of zero) is worth the cost on file for the product, and is unknown
+/// (`None`) when there is none. Leaving the price out must not read as zero.
+fn line_value(final_qty: Option<f64>, unit_cost: Option<f64>, currency: Option<&str>,
+              value_base: Option<f64>, catalogue_cost: Option<f64>) -> Option<f64> {
+    if unit_cost.is_some_and(|c| c > 0.0) {
+        return line_base_value(final_qty, unit_cost, currency, value_base);
+    }
+    let qty = final_qty.unwrap_or(0.0);
+    if qty <= 0.0 {
+        return Some(0.0);
+    }
+    catalogue_cost.map(|c| qty * c)
 }
 
 /// `backend/fx/service.py::line_base_value`: a line's value in the tenant's
@@ -405,10 +429,16 @@ fn requirement(rules: &[Rule], po: &Po, facts: &Facts) -> Req {
     if !rules.iter().any(|r| r.active) {
         return Req::none(None, None);
     }
-    let Some(amount) = facts.amount else { return Req::none(None, Some(false)) };
-    let matching: Vec<&Rule> = rules.iter().filter(|r| rule_matches(r, amount, facts)).collect();
+    let known = facts.unvalued_lines == 0;
+    if facts.amount.is_none() && known {
+        return Req::none(None, Some(false)); // no ordered line at all: nothing to approve
+    }
+    let amount = facts.amount.unwrap_or(0.0);
+    // A total that cannot be known may be any size: no threshold keeps it out.
+    let size = if known { amount } else { f64::INFINITY };
+    let matching: Vec<&Rule> = rules.iter().filter(|r| rule_matches(r, size, facts)).collect();
     if matching.is_empty() {
-        return Req::none(Some(amount), Some(true));
+        return Req::none(facts.amount, Some(known));
     }
     // Strictest: a missing self-approval limit beats a present one, then the
     // highest threshold; the first of equals wins (stable sort).
@@ -429,11 +459,25 @@ fn requirement(rules: &[Rule], po: &Po, facts: &Facts) -> Req {
     Req {
         required,
         status: status.to_string(),
-        amount: Some(amount),
-        amount_known: Some(true),
+        amount: facts.amount,
+        amount_known: Some(known),
         rule_id: Some(rule.id.clone()),
-        self_approve_below: rule.self_approve_below,
+        self_approve_below: if known { rule.self_approve_below } else { None },
     }
+}
+
+/// `may_self_approve`: under the rule's limit both by what the request said and
+/// by what the order is worth now (an unpriced line may have got a cost on file
+/// since), and never while the value is unknown.
+fn may_self_approve(request_amount: f64, req: &Req) -> bool {
+    req.self_approve_below
+        .is_some_and(|below| request_amount < below && req.amount.unwrap_or(0.0) < below)
+}
+
+/// `shown_amount`: the request's amount as a person may be told it; null when
+/// part of the order could not be valued.
+pub(crate) fn shown_amount(amount: f64, req: &Req) -> Value {
+    if req.amount_known == Some(false) { Value::Null } else { json!(amount) }
 }
 
 pub(crate) async fn requirement_of(pool: &PgPool, tenant_id: &str, po: &Po) -> Result<Req, ApiError> {
@@ -599,7 +643,7 @@ async fn authority_for(
             continue;
         }
         if decision == "approved" && requested_by == d.delegator_id
-            && !req.self_approve_below.is_some_and(|below| amount < below)
+            && !may_self_approve(amount, req)
         {
             continue;
         }
@@ -630,14 +674,14 @@ async fn may_decide(
     if requested_by != user_id {
         return Ok(true);
     }
-    Ok(req.self_approve_below.is_some_and(|below| amount < below))
+    Ok(may_self_approve(amount, req))
 }
 
 /// `_may_decide` for a caller already known to be a current approver (the
 /// decision-link page: a link is only ever sent to an approver). Same
 /// self-approval rule as `may_decide`, with no database read.
 pub(crate) fn may_decide_as_approver(user_id: &str, requested_by: &str, amount: f64, req: &Req) -> bool {
-    requested_by != user_id || req.self_approve_below.is_some_and(|below| amount < below)
+    requested_by != user_id || may_self_approve(amount, req)
 }
 
 pub(crate) async fn is_approver(pool: &PgPool, tenant_id: &str, user_id: &str) -> Result<bool, ApiError> {
@@ -762,7 +806,7 @@ pub async fn pending(
             "approval_id": r.try_get::<String, _>("approval_id")?,
             "po_log_id": po_log_id,
             "reference": format_po_number(po_number, &po_log_id),
-            "amount": amount,
+            "amount": shown_amount(amount, &req),
             "sku_count": r.try_get::<Option<i32>, _>("sku_count")?,
             "suppliers": r.try_get::<Option<String>, _>("suppliers")?,
             "warehouse": r.try_get::<Option<String>, _>("destination_warehouse")?,
@@ -1218,7 +1262,7 @@ pub(crate) async fn decide_core(
         via = found;
     }
     let own = last.requested_by == user_id;
-    if own && decision == "approved" && !req.self_approve_below.is_some_and(|b| last.amount < b) {
+    if own && decision == "approved" && !may_self_approve(last.amount, &req) {
         return Err(app_err("po_approval_self_approval", "You cannot approve your own order at this value", 403,
             json!({})));
     }
@@ -1295,12 +1339,13 @@ pub(crate) async fn decide_core(
     // Only the decision that won the race gets here: one decision, one event.
     crate::webhook_events::emit_po_event(pool, tenant, &format!("purchase_order.{decision}"), po_log_id,
         Some(user_id)).await;
-    notify_requester(pool, tenant, &po, &last, decision, clean.as_deref(), user_id).await;
+    let shown = shown_amount(last.amount, &req);
+    notify_requester(pool, tenant, &po, &last, &shown, decision, clean.as_deref(), user_id).await;
 
     let mut m = describe(pool, tenant, po_log_id, user_id).await?;
     m.insert("changed".into(), json!(true));
     m.insert("po_number".into(), json!(po.po_number));
-    m.insert("amount".into(), json!(last.amount));
+    m.insert("amount".into(), shown.clone());
     m.insert("comment".into(), json!(clean));
     let on_behalf_of = via.as_ref().and_then(|d| d.delegator_name.clone());
     m.insert("on_behalf_of_name".into(), json!(on_behalf_of));
@@ -1308,7 +1353,7 @@ pub(crate) async fn decide_core(
 
     let mut details = Map::new();
     details.insert("reference".into(), json!(format_po_number(po.po_number, po_log_id)));
-    details.insert("value".into(), json!(last.amount));
+    details.insert("value".into(), shown);
     details.insert("decision_comment".into(), json!(clean));
     details.insert("on_behalf_of".into(), json!(on_behalf_of));
     if let Some(c) = channel {
@@ -1322,7 +1367,8 @@ pub(crate) async fn decide_core(
 /// `_notify_requester`: the person who asked hears the decision, through the
 /// outbox (the Python worker renders and sends it). One mail per approval
 /// request, however many times a decision is repeated.
-async fn notify_requester(pool: &PgPool, tenant_id: &str, po: &Po, last: &Latest, decision: &str,
+#[allow(clippy::too_many_arguments)]
+async fn notify_requester(pool: &PgPool, tenant_id: &str, po: &Po, last: &Latest, amount: &Value, decision: &str,
     comment: Option<&str>, decider_id: &str)
 {
     if last.requested_by == decider_id {
@@ -1343,7 +1389,7 @@ async fn notify_requester(pool: &PgPool, tenant_id: &str, po: &Po, last: &Latest
         }
     };
     let mut params = json!({
-        "po_log_id": po.id, "amount": last.amount, "approved": decision == "approved",
+        "po_log_id": po.id, "amount": amount, "approved": decision == "approved",
         "requester_id": last.requested_by, "decider_id": decider_id,
     });
     if let Some(c) = comment {
@@ -1358,7 +1404,44 @@ async fn notify_requester(pool: &PgPool, tenant_id: &str, po: &Po, last: &Latest
 
 #[cfg(test)]
 mod tests {
-    use super::line_base_value;
+    use super::{line_base_value, line_value, may_self_approve, requirement, Facts, Po, Req, Rule};
+    use std::collections::HashSet;
+
+    #[test]
+    fn a_line_with_no_price_is_worth_the_cost_on_file() {
+        for unpriced in [None, Some(0.0)] {
+            assert_eq!(line_value(Some(10.0), unpriced, None, None, Some(6.0)), Some(60.0));
+            // Whatever currency it names: there is no price to convert.
+            assert_eq!(line_value(Some(10.0), unpriced, Some("USD"), Some(0.0), Some(6.0)), Some(60.0));
+            assert_eq!(line_value(Some(10.0), unpriced, None, None, None), None);
+            assert_eq!(line_value(Some(0.0), unpriced, None, None, None), Some(0.0));
+        }
+        assert_eq!(line_value(Some(10.0), Some(2.5), None, None, None), Some(25.0));
+        assert_eq!(line_value(Some(10.0), Some(2.5), Some("USD"), None, None), None);
+    }
+
+    #[test]
+    fn an_unknown_value_is_not_a_small_one() {
+        let rule = Rule {
+            id: "r".into(), threshold: 5000.0, warehouse: None, supplier_id: None, supplier_name: None,
+            self_approve_below: Some(9000.0), active: true, created_by: "t".into(), created_at: None,
+            updated_at: None,
+        };
+        let rules = [rule];
+        let po = Po { id: "p".into(), po_number: None, destination_warehouse: None, approval_status: None,
+            approved_amount: None };
+        let facts = |amount, unvalued_lines| Facts { amount, unvalued_lines, warehouses: HashSet::new(),
+            supplier_ids: HashSet::new(), supplier_names: HashSet::new() };
+        let asked: Req = requirement(&rules, &po, &facts(Some(10.0), 1));
+        assert!(asked.required && asked.status == "approval_needed" && asked.amount_known == Some(false));
+        assert!(!may_self_approve(10.0, &asked));
+        assert!(requirement(&rules, &po, &facts(None, 1)).required);
+        assert!(!requirement(&rules, &po, &facts(Some(10.0), 0)).required);
+        assert!(!requirement(&rules, &po, &facts(None, 0)).required);
+        // A request made while unknown (amount 0) and known by now to be large.
+        assert!(!may_self_approve(0.0, &requirement(&rules, &po, &facts(Some(9500.0), 0))));
+        assert!(may_self_approve(0.0, &requirement(&rules, &po, &facts(Some(6000.0), 0))));
+    }
 
     #[test]
     fn a_line_is_valued_as_backend_fx_values_it() {
