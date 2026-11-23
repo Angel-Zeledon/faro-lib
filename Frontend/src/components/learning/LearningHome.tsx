@@ -1,6 +1,7 @@
 'use client'
-// The training site's home: the seven lessons with their practice tests, and
-// the way to the certification exam. A lesson opens in place (#<key>).
+// The training site's home: the lessons with their practice tests, the role
+// paths, the use cases, the glossary and the way to the certification exam.
+// A lesson opens in place (#<key>), and so do #cases and #glossary.
 //
 // Practice is saved where the visitor can be recognised: to their StockAI
 // account when signed in (the administrator sees it), otherwise only as a best
@@ -8,14 +9,20 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { QUIZ_ORDER, type QuizKey } from '@/i18n/learningQuiz'
+import { EXTRAS } from '@/i18n/learning/extras'
+import { DEPTH_QUESTIONS } from '@/i18n/learning/types'
 import { getLearningMe, recordLearningAttempt, type LearningMe } from '@/lib/api'
 import {
   LEARN_EXAM, LEARN_TEAM, LearningShell, RichText, fill, useAccount, useSiteCopy,
 } from '@/components/learning/LearningShell'
+import { DEPTH_CSS, LessonDepthView, useDepth } from '@/components/learning/LessonDepthView'
+import { CasesView, GlossaryView, LIBRARY_CSS } from '@/components/learning/LearningLibrary'
 import { QUIZ_CSS, QuizRunner, helpHref, neededToPass } from '@/components/learning/QuizRunner'
 
-const BEST_KEY = 'stockai.learnQuiz.v1'
+// v2: the tests grew, so a best score of the shorter ones does not compare.
+const BEST_KEY = 'stockai.learnQuiz.v2'
 type Best = Partial<Record<QuizKey, number>>
+type Library = 'cases' | 'glossary'
 
 function readBest(): Best {
   try {
@@ -39,6 +46,8 @@ const HOME_CSS = `
 .lh-lesson ul { margin: 0 0 18px; padding-left: 20px; display: grid; gap: 8px; color: var(--lp-body); font-size: 15.5px; line-height: 1.65; max-width: 72ch; }
 .lh-guides { display: flex; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 22px; font-size: 14px; }
 .lh-guides a { color: var(--lp-accent); font-weight: 600; }
+.lh-path { font-family: var(--font-brand), system-ui, sans-serif; font-size: 17px; color: var(--lp-text); margin: 0 0 4px; }
+.lh-steps { margin: 0; padding-left: 20px; display: grid; gap: 5px; font-size: 14.5px; color: var(--lp-muted); }
 .lh-note { font-size: 13.5px; color: var(--lp-muted); margin: 14px 0 0; }
 @media (max-width: 760px) { .lh-grid, .lh-two { grid-template-columns: minmax(0, 1fr); } }
 `
@@ -47,11 +56,14 @@ export function LearningHome() {
   const { Q, S, lang } = useSiteCopy()
   const { ready, user } = useAccount()
   const [open, setOpen] = useState<QuizKey | null>(null)
+  const [library, setLibrary] = useState<Library | null>(null)
   const [practising, setPractising] = useState(false)
   const [run, setRun] = useState(0)
   const [best, setBest] = useState<Best>({})
   const [me, setMe] = useState<LearningMe | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
+  const { depth, reload } = useDepth(open)
+  const E = EXTRAS[lang]
 
   const loadMe = useCallback(() => {
     getLearningMe().then(setMe).catch(() => setMe(null))
@@ -62,6 +74,7 @@ export function LearningHome() {
     const fromHash = () => {
       const h = window.location.hash.slice(1)
       setOpen(isQuizKey(h) ? h : null)
+      setLibrary(h === 'cases' || h === 'glossary' ? h : null)
       setPractising(false)
     }
     fromHash()
@@ -72,11 +85,22 @@ export function LearningHome() {
 
   const go = (k: QuizKey | null, practice = false) => {
     setOpen(k)
+    setLibrary(null)
     setPractising(practice)
     setRun(r => r + 1)
     window.history.replaceState(null, '', `${window.location.pathname}${k ? `#${k}` : ''}`)
     if (!practice) window.scrollTo({ top: 0 })
   }
+
+  const openLibrary = (which: Library) => {
+    setOpen(null)
+    setPractising(false)
+    setLibrary(which)
+    window.history.replaceState(null, '', `${window.location.pathname}#${which}`)
+    window.scrollTo({ top: 0 })
+  }
+
+  const totalOf = (k: QuizKey) => Q.modules[k].questions.length + DEPTH_QUESTIONS
 
   const finish = (k: QuizKey, picks: number[]) => {
     const score = picks.filter(p => p === 0).length
@@ -95,7 +119,7 @@ export function LearningHome() {
 
   const passed = (k: QuizKey) => {
     const b = best[k]
-    const local = b !== undefined && b >= neededToPass(Q.modules[k].questions.length)
+    const local = b !== undefined && b >= neededToPass(totalOf(k))
     return Boolean(me?.modules[k]?.passed_at) || local
   }
   const forRole = (k: QuizKey) => Boolean(me?.track.includes(k))
@@ -105,13 +129,19 @@ export function LearningHome() {
 
   return (
     <LearningShell active="home">
-      <style dangerouslySetInnerHTML={{ __html: QUIZ_CSS + HOME_CSS }} />
-      {open ? (
+      <style dangerouslySetInnerHTML={{ __html: QUIZ_CSS + HOME_CSS + DEPTH_CSS + LIBRARY_CSS }} />
+      {library ? (
+        <>
+          <button type="button" className="qz-back" onClick={() => go(null)}>← {S.backToLessons}</button>
+          {library === 'cases' ? <CasesView onOpenLesson={k => go(k)} /> : <GlossaryView />}
+        </>
+      ) : open ? (
         <section aria-labelledby="lesson-title">
-          {practising ? (
+          {practising && depth && depth !== 'failed' ? (
             <QuizRunner
               key={`${open}:${run}`}
               quizKey={open}
+              extra={depth.questions}
               onExit={() => go(open)}
               onFinish={picks => finish(open, picks)}
               notice={saveFailed ? S.saveFailed : undefined}
@@ -124,16 +154,26 @@ export function LearningHome() {
               <p className="lh-num" style={{ marginTop: 18 }}>{S.lessonWord} {at + 1}</p>
               <h1 className="ln-h1" id="lesson-title">{Q.modules[open].label}</h1>
               <p className="ln-lead">{Q.modules[open].summary}</p>
-              <h2 className="ln-h2">{S.lessonPointsTitle}</h2>
+              <h2 className="ln-h2">{E.essentials}</h2>
               <ul>{Q.modules[open].lesson.map(line => <li key={line}><RichText text={line} /></li>)}</ul>
-              <h2 className="ln-h2">{S.guidesTitle}</h2>
+              {depth === null && <p className="lh-note" aria-live="polite">{E.loadingLesson}</p>}
+              {depth === 'failed' && (
+                <div role="alert">
+                  <p className="ln-error">{E.loadFailed}</p>
+                  <button type="button" className="btn-ghost" onClick={reload}>{E.retry}</button>
+                </div>
+              )}
+              {depth && depth !== 'failed' && <LessonDepthView lessonKey={open} depth={depth} />}
+              <h2 className="ln-h2" id="ld-practice" style={{ marginTop: 38 }}>{E.practiceTitle}</h2>
+              <p className="ln-p">{fill(E.practiceLead, { n: totalOf(open) })}</p>
+              <button type="button" className="btn-primary" disabled={!depth || depth === 'failed'} onClick={() => go(open, true)}>{S.startPractice} →</button>
+              <p className="lh-note">{user ? S.savedAccount : S.savedBrowser}</p>
+              <h2 className="ln-h2" style={{ marginTop: 38 }}>{S.guidesTitle}</h2>
               <div className="lh-guides">
                 {Q.modules[open].guides.map(g => (
                   <a key={g.href} href={helpHref(g.href, lang)} target="_blank" rel="noopener">{g.label} ↗</a>
                 ))}
               </div>
-              <button type="button" className="btn-primary" onClick={() => go(open, true)}>{S.startPractice} →</button>
-              <p className="lh-note">{user ? S.savedAccount : S.savedBrowser}</p>
             </div>
           )}
         </section>
@@ -145,7 +185,27 @@ export function LearningHome() {
             <div className="ln-row">
               <button type="button" className="btn-primary" onClick={() => go(QUIZ_ORDER[0])}>{S.heroStudy} →</button>
               <Link href={LEARN_EXAM} className="btn-ghost">{S.heroExam}</Link>
+              <button type="button" className="btn-ghost" onClick={() => openLibrary('cases')}>{E.navCases}</button>
+              <button type="button" className="btn-ghost" onClick={() => openLibrary('glossary')}>{E.navGlossary}</button>
             </div>
+          </section>
+
+          <section className="lh-sec" aria-labelledby="paths" style={{ marginTop: 8 }}>
+            <h2 className="ln-h2" id="paths">{E.pathsTitle}</h2>
+            <p className="ln-p" style={{ maxWidth: '72ch' }}>{E.pathsLead}</p>
+            <ul className="lh-grid">
+              {E.paths.map(p => (
+                <li key={p.role} className="ln-card">
+                  <h3 className="lh-path">{p.role}</h3>
+                  <p className="ln-p">{p.who}</p>
+                  <ol className="lh-steps">
+                    {p.keys.map(k => (
+                      <li key={k}><button type="button" className="qz-back" onClick={() => go(k)}>{Q.modules[k].label}</button>{passed(k) ? ' ✓' : ''}</li>
+                    ))}
+                  </ol>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <section className="lh-sec" aria-labelledby="lessons">
@@ -161,10 +221,10 @@ export function LearningHome() {
                       <span className="lp-card-title">{M.label}</span>
                       <span className="lp-card-body">{M.summary}</span>
                       <span className="lh-meta">
-                        <span>{M.questions.length} {Q.ui.questionsWord}</span>
+                        <span>{totalOf(k)} {Q.ui.questionsWord}</span>
                         {forRole(k) && <span className="ln-badge">{S.forYourRole}</span>}
                         {passed(k) && <span className="ln-badge is-pass">{S.passedBadge}</span>}
-                        {!me && best[k] !== undefined && <span>{fill(Q.ui.best, { n: best[k]!, total: M.questions.length })}</span>}
+                        {!me && best[k] !== undefined && <span>{fill(Q.ui.best, { n: best[k]!, total: totalOf(k) })}</span>}
                       </span>
                     </button>
                   </li>

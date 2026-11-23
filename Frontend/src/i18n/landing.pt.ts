@@ -21,7 +21,7 @@ export const pt: LandingCopy = {
   training: {
     tag: 'Capacitação e certificação',
     title: 'Sua equipe aprende o StockAI sozinha, e se certifica.',
-    lead: 'Sete lições curtas sobre o trabalho do dia a dia, cada uma com seu teste prático. No final, um exame e um certificado que qualquer pessoa pode verificar. Grátis, em espanhol, inglês e português.',
+    lead: 'Onze lições sobre o trabalho do dia a dia, cada uma com exemplos resolvidos, casos de uso e teste prático. No final, um exame e um certificado que qualquer pessoa pode verificar. Grátis, em espanhol, inglês e português.',
     points: [
       'Lições na ordem em que o app é usado: enviar vendas, ler o semáforo, estoque, pedidos, previsões e equipe.',
       'Testes práticos que explicam cada resposta e levam à ajuda.',

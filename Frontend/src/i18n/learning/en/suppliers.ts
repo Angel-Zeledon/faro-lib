@@ -1,0 +1,345 @@
+import type { LessonDepth } from '../types'
+
+export const depth: LessonDepth = {
+  minutes: 38,
+  goals: [
+    'Fill in a supplier card knowing which decision each field moves.',
+    'Explain where a product’s lead time comes from: the one you typed, the one StockAI learned, or the one it assumed.',
+    'Tell the minimum per product from the supplier’s minimum order, and use price breaks when they pay off.',
+    'Assign suppliers to your products, import a list, and recover a deactivated supplier.',
+    'Read every column of the Scorecard without drawing conclusions from too few deliveries.',
+  ],
+  sections: [
+    {
+      title: 'What a supplier card decides',
+      body: [
+        'A supplier is whoever sells to you. Their card, in **Suppliers**, decides three things: how your orders reach them (email and WhatsApp), when to order from them (delivery days, variability and frequency) and when what you owe falls due (payment terms). Only the **Name** is required.',
+        'The name is the key. StockAI links the card to your products, orders and deliveries by comparing the name, ignoring upper and lower case. "Andina" and "andina" are the same; "Andina" and "Dist. Andina" are two. Write it the same way everywhere.',
+        'Analysts and administrators create, edit and delete. A read-only user consults the list and the Scorecard. The **Email or WhatsApp missing** mark on a row warns that sending orders will skip them: the phone does not count, because it is not used to send.',
+      ],
+      steps: [
+        'In **Suppliers** press **Add supplier**.',
+        'Type the **Name** and, if you have them, **Email (to send PO)** and **WhatsApp** with the country code.',
+        'Choose the **Payment terms**: they feed the payments calendar of the Purchasing Panel.',
+        'Fill in the delivery days, the variability and the frequency if you know them. Leave empty what you do not know.',
+        'Press **Create supplier**.',
+      ],
+      tip: '**ERP code** is the number your accounting system knows the supplier by. If you fill it in, it goes in the **Export to ERP** files instead of the name.',
+    },
+    {
+      title: 'Lead time: typed, learned or assumed',
+      body: [
+        'The lead time is the number of days from when you place the order until the goods are in your warehouse. StockAI uses the first one that exists, in this order: the one learned from that supplier’s deliveries (with 3 or more), the one you typed on the product card, the one on the supplier card, and if there is none, 15 days marked as **estimated**.',
+        'What it learns always wins, even over what you typed on the product. The reason is simple: if the supplier says 7 days and delivers in 12, planning with 7 leaves you without goods.',
+        'Every order that becomes **Received** leaves one recorded delivery per supplier: the days from when the order was created to the arrival of the last units. With the third one, the average, rounded to whole days, replaces the number on all their products. A partial order does not teach. **Undo reception** deletes what that order taught.',
+        'The **Learning** column says where each one stands: how many deliveries you have of those needed, or the learned average and in how many days 8 in 10 and 19 in 20 arrive. If all of them arrived on the day of the order, the average is zero and StockAI does not use it.',
+      ],
+      tip: 'Leaving **Lead time (days)** empty is honest: planning uses 15 and the Scorecard will not tell you the supplier promised something. When you edit a card, look at that number before saving: what you save is kept as declared by the supplier.',
+    },
+    {
+      title: 'Variability and order frequency',
+      body: [
+        '**Variability (days)** says how much the delivery can move. If it usually arrives in 15 but sometimes in 18, put 3. A new card comes with 3. Until there are 3 complete deliveries, the one you typed is used; after that, StockAI uses the real variation of the recorded deliveries.',
+        'More variability means more safety stock, which is the cushion of units for high sales or late suppliers. The cushion joins two doubts: how much you will sell and how long it will take. With an irregular supplier, the second usually weighs more than the first.',
+        '**Order frequency (days)** is how often you buy from them. If you order once a week, put 7. Then the suggested quantity lasts for the delivery days plus those 7, because you will not order again until next week. Empty means you order when needed. This figure is not learned: only you know it.',
+      ],
+      warn: 'A variability of 0 tells StockAI that this supplier is never late. If that is not true, your cushion falls short exactly on the day they are late.',
+    },
+    {
+      title: 'Minimums: per product and per supplier',
+      body: [
+        'They are two different rules. The minimum per product, or MOQ (minimum order quantity), is on the product card as **Minimum per order**. It is a floor: if you need to buy 60 and the minimum is 100, 100 are suggested; if you need 130, 130 are suggested. It is not a multiple. For closed cases there is **Units per case**.',
+        'The supplier’s minimum is about the whole order, and it is on their card, under **Minimum order and shipping**: **Minimum order (amount)** and **Minimum order (units)**. **Capacity per shipment (m³)**, **Capacity per shipment (kg)** and **Cost per shipment** go there too, for those who fill trucks or containers.',
+        'The Purchasing Panel calculates product by product and only knows the MOQ. The supplier data is used by the **Constrained plan**, on the same Panel: it fits all the quantities together to the budget, the cases, the price breaks and the minimums, and says why each one changed. It is a proposal: it creates no orders.',
+      ],
+      steps: [
+        'On the supplier card fill in **Minimum order and shipping**.',
+        'On the Purchasing Panel open **Constrained plan** and press **Compute plan**.',
+        'Compare the **Panel** column with the **Plan** column and read **Why**.',
+        'If it works for you, press **Use these quantities in the cart**.',
+      ],
+      tip: 'If no product from the supplier has a cost, their minimum order amount cannot be applied, and the plan tells you so.',
+    },
+    {
+      title: 'Price breaks',
+      body: [
+        'A price break says: from this quantity on, each unit costs less, and the price applies to every unit in the order. They are recorded per product and supplier, with the tag icon on the row.',
+        'With approved products in the cart, the Panel says **Worth increasing the quantity** only if five conditions hold: the price really goes down, there are forecast sales, the resulting stock does not exceed the coverage limit, what you save is more than what it costs to hold the extra, and the saving is at least 1% of that purchase. The coverage limit is the smaller of 90 days and three times the lead time, with the factory rules.',
+        'Holding has a cost: it is calculated at 20% a year of the value, if you did not configure another. **Increase quantity** changes the quantity and also the price of the line. If a discount does not pay off, the panel says why.',
+      ],
+      steps: [
+        'On the supplier’s row press the tag icon, **Price breaks**.',
+        'Type **Product**, **Min. quantity** and **Unit price**. Both numbers have to be greater than 0.',
+        'Press **Add tier**. Repeat for each step.',
+        'To correct a price, type the same product and minimum quantity again: it is replaced.',
+      ],
+    },
+    {
+      title: 'Assigning, importing and deactivating',
+      body: [
+        'A product with no supplier cannot be sent to anyone or learn its lead time. Each product has one supplier on its card. To buy from another one this time, change it on the Panel card or make a manual order; that does not change the product card.',
+        'With **Import suppliers** you upload your list in CSV or Excel. Only the name is required. For the ones that already exist you choose **Leave them as they are** or **Update them with the data in the file**; an empty cell never erases what you have.',
+        'The trash icon deactivates the supplier: they leave the lists, their orders are kept and their name stays reserved. If you try to create them again with the same name, the notice carries the **Reactivate** button. Deactivating does not delete the time it learned: the products that name them keep being planned with it.',
+      ],
+      steps: [
+        'In **Inventory**, **All products** tab, press the **Edit** pencil on the row.',
+        'Choose the **Provider** from the list and, if you want, **Minimum per order**.',
+        'Press **Save**.',
+        'If there are many, use **Update stock** to type them in a table, or upload a stock file with a supplier column.',
+      ],
+    },
+    {
+      title: 'The Scorecard, column by column',
+      body: [
+        'The **Scorecard** compares what each supplier promises with what they do. A supplier appears when you record an arrival from them. **Receptions** are their orders received complete. **Real lead time** goes from the fastest to the slowest. **Declared** is the one on their card, or a dash if nobody typed it.',
+        '**% On time** is the share of their deliveries that took the declared time or less: green from 70%, amber from 40%, red below. It counts hours: an order from 9 in the morning that arrives 10 days later at 3 in the afternoon took 10.25 days, more than 10. **Promises kept** measures the dates the supplier promised on their link and you accepted.',
+        '**% Fill rate** is what share of what you ordered arrived. An incomplete order does not count against them until the supplier’s delivery days plus 2 have passed; if all their orders are still inside that window, it says how many are on the way. **Purchased value** adds what was ordered at its cost on the orders whose arrival you already recorded; with "≥" it is a floor because costs are missing.',
+        '**Trend** says **+N d** if their recent deliveries left their own normal range. At least 6 deliveries are needed: the last 2 or 3 against the previous ones, by medians. **Stable** means they did not leave it, and **Not yet** that there is only one. "(provisional)" warns that the figure comes from a single delivery or order.',
+      ],
+      tip: 'When a supplier drifts, their row in Suppliers shows **Takes N d (usually M)** and administrators and analysts receive an email in the daily check.',
+    },
+    {
+      title: 'Portal, other currencies and contracts',
+      body: [
+        'The supplier portal is the page they open from the link of an order. They see their products, the quantity and the requested date (the order date plus their delivery days), and reply line by line. They create no account and see no prices or stock. The link lasts 21 days, or until 7 days after the expected arrival if that is later, and each new send replaces the previous one.',
+        'If a supplier charges in another currency, the manual order has a **Currency** column per line. An administrator enters the rates in **My account**, under **Exchange rates**: how much one unit of that currency is worth in yours and from which date. The order uses the rate in force on the day it is created and keeps it; a new rate does not change orders already made. With no rate, the line stays unconverted; it is never taken as 1.',
+        'The **Blanket contracts** in StockAI are with large customers, not with suppliers: a volume you committed to deliver in parts. They are in **Inventory**, **Analysis** menu, **Committed demand**. What you agree with a supplier is recorded with price breaks, minimums and **Notes**.',
+        'To see who raised your prices there is **Rising costs**, in the same **Analysis** menu. It only compares costs from orders that already had arrivals, and it needs at least two of the same product.',
+      ],
+    },
+  ],
+  examples: [
+    {
+      title: 'How five deliveries change the lead time',
+      situation: 'On the supplier card you typed 7 days. The product sells 20 units a day. Five complete orders arrive.',
+      table: {
+        head: ['Delivery', 'Days it took', 'Average', 'What StockAI plans with'],
+        rows: [
+          ['1', '10', '10', '7 (typed)'],
+          ['2', '14', '12', '7 (typed)'],
+          ['3', '8', '32 ÷ 3 = 10.67', '11 (learned)'],
+          ['4', '16', '48 ÷ 4 = 12', '12 (learned)'],
+          ['5', '12', '60 ÷ 5 = 12', '12 (learned)'],
+        ],
+      },
+      steps: [
+        'With one or two deliveries nothing changes: a single odd delivery must not move the whole catalog.',
+        'With the third, the average 10.67 is rounded to 11 and replaces the 7.',
+        'Sales while the order arrives go from 7 × 20 = 140 to 12 × 20 = 240 units.',
+        'Sorted, the deliveries are 8, 10, 12, 14 and 16. Eight in ten arrive in 14.4 days or less, and 19 in 20 in 15.6. Those two figures are only to look at.',
+        'In the Scorecard, with 7 declared, none arrived on time: 0%.',
+      ],
+      result: 'The reorder point goes up by at least 100 units. You are not selling more: before, you were ordering late.',
+    },
+    {
+      title: 'What an irregular supplier costs',
+      situation: 'You sell 20 a day, with a daily variation of 6. The supplier takes 9 days. Service level 95%, which uses the factor 1.645. Empty frequency.',
+      table: {
+        head: ['Variability', 'Doubt from sales', 'Doubt from delivery', 'Cushion', 'Reorder point'],
+        rows: [
+          ['0 days', '1.645 × 6 × 3 = 29.61', '0', '≈ 30', '180 + 30 = 210'],
+          ['3 days', '29.61', '1.645 × 20 × 3 = 98.70', '≈ 103', '180 + 103 = 283'],
+        ],
+      },
+      steps: [
+        'Sales during delivery are 9 × 20 = 180 in both cases.',
+        'The doubt from sales grows with the square root of the days: the root of 9 is 3.',
+        'The two doubts are not added directly. They are squared, added and the root is taken: 29.61² + 98.70² = 876.75 + 9,741.69 = 10,618.44, whose root is 103.05.',
+        'When the forecast measured its own error against your history, StockAI uses that measure instead of the 29.61. The delivery part is calculated the same way.',
+      ],
+      result: 'Three days of irregularity cost about 73 more units in the warehouse. It is a concrete argument to negotiate punctuality.',
+    },
+    {
+      title: 'Two price breaks, and why the smaller one is proposed',
+      situation: 'A product at 10.00. You are going to order 150. It sells 10 a day, you have 60 and the supplier takes 15 days. Cost of holding: 20% a year. Coverage limit: the smaller of 90 and 3 × 15, that is 45 days.',
+      table: {
+        head: ['', 'Break of 300 at 9.40', 'Break of 600 at 9.10'],
+        rows: [
+          ['Saving on price', '300 × 0.60 = 180.00', '600 × 0.90 = 540.00'],
+          ['Cost of holding the extra', '11.59', '67.32'],
+          ['Net saving', '168.41', '472.68'],
+          ['Coverage when buying', '(60 + 300) ÷ 10 = 36 days', '(60 + 600) ÷ 10 = 66 days'],
+          ['Over the limit of 45?', 'No', 'Yes'],
+        ],
+      },
+      steps: [
+        'When the order arrives there will be no stock left: 60 − 10 × 15 is below 0, so it is taken as 0.',
+        'Break of 300: the extra is 150. Units held by day: 150 × 300 ÷ 20 = 2,250. Cost: 2,250 × 9.40 × 0.20 ÷ 365 = 11.59. Net: 180 − 11.59 = 168.41.',
+        'Break of 600: the extra is 450. 450 × 600 ÷ 20 = 13,500. Cost: 13,500 × 9.10 × 0.20 ÷ 365 = 67.32. Net: 540 − 67.32 = 472.68.',
+        'The one of 600 saves more, but 66 days exceed 45: you would be overstocked. It is discarded.',
+        'The one of 300 passes everything: 168.41 is more than 1% of 300 × 9.40 = 2,820, which is 28.20.',
+      ],
+      result: 'The Panel proposes going up to 300, with a net saving of 168.41 and 2,820 − 1,500 = 1,320 more cash out today.',
+    },
+    {
+      title: 'Reading one row of the Scorecard',
+      situation: 'A supplier declared 8 days. They delivered six complete orders of 100 units, in this order: 7, 8, 8, 9, 13 and 13 days. There is also an order for 100 created 20 days ago, with 40 received, and another for 50 created 5 days ago, with 10 received.',
+      steps: [
+        '**Receptions**: 6. The two partial ones do not count. **Real lead time**: 7–13d.',
+        '**% On time**: 7, 8 and 8 comply. 3 of 6 = 50%, in amber.',
+        'Learned average: 58 ÷ 6 = 9.67. Planning uses 10 days.',
+        '**% Fill rate**: the order from 20 days ago is past its window (9.67 + 2 = 11.67) and counts; the one from 5 days ago does not yet. (600 + 40) ÷ (600 + 100) = 640 ÷ 700 = 91%.',
+        '**Trend**: the last two have a median of 13 and the previous four, 8. The difference is 5 and the normal variation it is allowed is 1 day: it exceeds three times that variation, so it says +5 d.',
+      ],
+      result: 'This is not a bad supplier: it is one that changed. They used to meet 8 days and now take 13. The question for the call is what happened in the last two deliveries.',
+    },
+  ],
+  cases: [
+    {
+      title: 'The flour that always comes late',
+      business: 'Bakery with wholesale sales',
+      situation: 'The mill says it delivers in 3 days. They use 20 bags per day of sales and run out of flour every two weeks.',
+      steps: [
+        'In **Suppliers** they create the mill’s card with 3 days, and in **Inventory** they assign the flour to that supplier.',
+        'During the month they record each arrival in **Orders** on the same day the truck comes in.',
+        'In the **Learning** column they see "2 of 3 deliveries recorded". With the third delivery it says it learned: 6, 5 and 7 days, average 6.',
+        'On the Panel, **Why?** for the flour says the lead time is 6 and that it was learned from their deliveries.',
+        'In the **Scorecard** they see 0% on time against the 3 declared, and they call the mill with that figure.',
+      ],
+      outcome: 'Sales during the wait went from 3 × 20 = 60 to 6 × 20 = 120 bags, and the signal to order comes earlier. They did not have to change the card for that to happen.',
+    },
+    {
+      title: 'One order a week and a truck that does not leave empty',
+      business: 'Beverage distributor',
+      situation: 'The bottler delivers in 2 days, takes orders on Mondays and does not ship less than 5,000. The Panel suggests small purchases almost every day.',
+      steps: [
+        'On the card they put **Lead time (days)** 2, **Order frequency (days)** 7 and **Minimum order (amount)** 5,000.',
+        'A soft drink that sells 30 boxes a day goes on to cover (2 + 7) × 30 = 270 boxes, instead of 2 × 30 = 60, plus its cushion.',
+        'On Monday the Panel adds up to 4,200 for that supplier. They open **Constrained plan** and press **Compute plan**.',
+        'The plan raises some quantities until it reaches at least 5,000, and under **Why** it says "Supplier’s minimum order".',
+        'They press **Use these quantities in the cart**, review and generate the order.',
+      ],
+      outcome: 'One order a week, which the bottler accepts, with at least 800 more of goods that sell anyway. Before, orders were refused or the buyer added products by eye.',
+    },
+    {
+      title: 'Spare parts bought in dollars',
+      business: 'Spare parts importer in Colombia',
+      situation: 'The company works in pesos and one supplier charges in dollars. They order 40 shock absorbers at 25.50 dollars.',
+      steps: [
+        'In **New order** they type the cost 25.50 and choose dollars in **Currency**. Since there is no rate, the order says "Unconverted lines (no rate): 1" and has no total value.',
+        'They cancel it. An administrator opens **My account**, **Exchange rates**, and with **Add rate** enters 4,000 pesos per dollar from today.',
+        'They create the order again. Value: 40 × 25.50 = 1,020 dollars × 4,000 = 4,080,000 pesos.',
+        'Two days later they enter 4,100. The order stays at 4,080,000: it kept the rate it was made with.',
+        'On the card they put 45 delivery days and 10 of variability, because it comes by ship.',
+      ],
+      outcome: 'The budgets and the **Purchased value** in the Scorecard add the purchase in pesos. New orders use 4,100.',
+    },
+    {
+      title: 'The same discount, in two different months',
+      business: 'Stationery wholesaler',
+      situation: 'The notebook supplier charges 2.00, and 1.90 from 600. They take 10 days and there are 100 in the warehouse. The buyer wants to order 400.',
+      steps: [
+        'They record the break: **Price breaks**, product, 600 and 1.90, **Add tier**.',
+        'In October the forecast is 20 a day. When 400 are approved, the panel says it does not pay off: (100 + 600) ÷ 20 = 35 days of coverage against a maximum of 30.',
+        'In January, with back to school, the forecast is 40 a day. Now it is (100 + 600) ÷ 40 = 17.5 days.',
+        'The saving on price is 600 × 0.10 = 60. Holding the 200 extra costs 1.56. Net 58.44, more than 1% of 1,140.',
+        'They press **Increase quantity**: the line becomes 600 at 1.90.',
+      ],
+      outcome: 'In October they did not overbuy, and in January they did step up. The break was the same; what changed was the expected sales.',
+    },
+    {
+      title: 'Choosing between two vaccine suppliers',
+      business: 'Veterinary distributor',
+      situation: 'Two laboratories sell the same vaccine. Somebody proposes switching to the new one because "they are 100% on time".',
+      steps: [
+        'They open **Suppliers** and press **Scorecard**.',
+        'The new one shows **% On time** 100% "(provisional)" and **Trend** **Not yet**: it has a single reception.',
+        'The usual one shows 10 receptions, 60% on time in amber and **% Fill rate** 95%. **Trend**: **Stable**.',
+        'In **Inventory**, **Analysis**, **Rising costs**, they see that the usual one raised the cost twice this year.',
+        'They decide to test: on the Panel they change the supplier only on that line, to give three orders to the new one without changing the product card.',
+      ],
+      outcome: 'With three complete deliveries from the new one they will have its real time and can compare. A single on-time delivery was not evidence of anything.',
+    },
+  ],
+  mistakes: [
+    { wrong: 'Writing the same supplier in two ways, such as "Andina" and "Dist. Andina".', instead: 'Use a single name on the card, on the products and in the files. With two names, neither gathers the three deliveries to learn, and one of the two gets no orders.' },
+    { wrong: 'Filling **Lead time (days)** with an invented number so as not to leave it empty.', instead: 'Leave it empty. Planning uses 15 days marked as estimated, and the Scorecard will not grade the supplier against a promise they did not make.' },
+    { wrong: 'Typing the supplier’s minimum order as **Minimum per order** on each product.', instead: 'They are different rules. The product’s is in units of that product; the supplier’s goes on their card and is used by the **Constrained plan**.' },
+    { wrong: 'Entering only the phone and assuming orders will reach them.', instead: 'Sending uses email and WhatsApp. With only a phone, the row says **Email or WhatsApp missing** and the supplier is skipped.' },
+    { wrong: 'Switching suppliers over a 100% "(provisional)".', instead: 'That mark says the sample is one delivery. Wait for more receptions and look at **Trend** and **% Fill rate** together.' },
+    { wrong: 'Entering an exchange rate of 1 so the order shows a total.', instead: 'Ask an administrator for the real rate. An invented rate makes the budgets and the purchased value false, and the order keeps it forever.' },
+  ],
+  tryIt: [
+    { task: 'With the sample data, create Distribuidora Andina with an email of yours, 12 delivery days and 30-day terms.', check: 'It appears in the list with 12d, ±3d, and **Learning** says there are no deliveries yet and how many are needed (3). It does not have the **Email or WhatsApp missing** mark.' },
+    { task: 'On Distribuidora Andina open **Price breaks** and add SKU-001, quantity 200, price 8.10. Add it again with price 8.00.', check: 'The table has a single break of 200 for SKU-001, at 8.00: the second one replaced the first.' },
+    { task: 'Try to add a break with **Min. quantity** at 0.', check: 'The form says the minimum quantity has to be greater than 0 and does not let you add it.' },
+    { task: 'Create a supplier called Prueba Uno, delete it with the trash icon and try to create it again with the same name.', check: 'The notice says it exists but is deactivated and carries the **Reactivate** button with its name. When you press it, it returns to the list.' },
+    { task: 'Make a **New order** to Distribuidora Andina for 10 units of SKU-005 and, at the same moment, **Log arrival** and **Everything arrived**. Then look at **Learning** and the **Scorecard**.', check: 'Learning says 1 of 3. In the Scorecard there is 1 reception, **Real lead time** says **Inconclusive** because it arrived the same day, the percentages say "(provisional)" and **Trend** says **Not yet**.' },
+  ],
+  faq: [
+    { q: 'I typed 10 days on the product card and StockAI uses 12. Why?', a: 'Because that supplier already has three or more complete deliveries and their average is 12. What is learned wins over what is typed. If the deliveries were recorded wrong, correct those receptions with **Undo reception**.' },
+    { q: 'Can a product have several suppliers?', a: 'The product card in the application keeps one. You can buy from another by changing it on the Panel card or with a manual order. The interface for programs (API) does allow linking several and marking one as primary.' },
+    { q: 'Which payment terms does StockAI understand?', a: 'On the card the options are in Spanish: Contado (cash) is 0 days, and 15, 30, 60 or 90 días are those days. Otro (other) has no days, so its invoices appear with no terms. In an imported file it also understands texts such as "2 meses" (60) or "quincenal" (15). Instalments, such as 30/60/90, are left with no terms.' },
+    { q: 'Does deleting a supplier delete their orders?', a: 'No. They are deactivated: they leave the lists, their orders and what you owe them are kept, and you can reactivate them. An administrator can also use **Deactivate all suppliers** if the wrong list was imported.' },
+    { q: 'Is there a supplier limit per plan?', a: 'No. Plans limit products, users, warehouses and other resources, but not the number of suppliers.' },
+    { q: 'Why is my supplier not in the Scorecard?', a: 'Because you have not recorded any arrival from them yet, or because the products received had no supplier. Assign it on each product card and it will fill up with the next arrivals.' },
+  ],
+  questions: [
+    {
+      q: 'You pick up orders at a supplier’s counter on the same day you place them. You already recorded three complete deliveries. Which lead time does StockAI plan with?',
+      options: [
+        'The one you configured: an average of zero days is not used',
+        '0 days, because there are already three deliveries',
+        '1 day, which is the least that can be learned',
+        '15 days, even if you have another one on the card',
+      ],
+      why: 'If all of them arrived the same day, they do not say how long the supplier takes. The Learning column explains it and the configured time is still used.',
+      more: '/docs/conceptos/tiempo-de-entrega-aprendido',
+    },
+    {
+      q: 'The Scorecard shows a supplier with 100% "(provisional)" on time. What do you conclude?',
+      options: [
+        'That their only delivery was on time, and the sample is too small to call it a habit',
+        'That they are the most reliable on the list',
+        'That StockAI estimated that percentage with no deliveries',
+        'That the percentage will change to 50% next month',
+      ],
+      why: 'The figure is real, but it comes from a single delivery. From two on it is no longer provisional, and a trend needs six.',
+      more: '/docs/tutorial-compras/scorecard',
+    },
+    {
+      q: 'You ordered 100 and the supplier replied 80 units, one week later. You pressed Accept change. How does the order stand?',
+      options: [
+        'For 100 units, with the date they promised',
+        'For 80 units, with the date they promised',
+        'For 80 units, with the original date',
+        'Cancelled, with a new order for 80',
+      ],
+      why: 'Accepting moves the arrival date of that line and nothing else. The proposed quantity is a warning: if needed, the order is cancelled and another is made.',
+      more: '/docs/tutorial-acceso-y-portales/portal-del-proveedor',
+    },
+    {
+      q: 'The card says "Distribuidora Andina" and five products say "Dist. Andina". What happens when you send an order with those products?',
+      options: [
+        'Those lines are not sent: no registered supplier has that name',
+        'They are sent, because StockAI recognizes the abbreviation',
+        'They are sent to the supplier with the closest name',
+        'The whole order is cancelled',
+      ],
+      why: 'The comparison ignores upper and lower case, but not abbreviations. Lines with no valid supplier are reported when sending. Fix the name on the products.',
+      more: '/docs/tutorial-compras/proveedores',
+    },
+    {
+      q: 'In the Scorecard, the value purchased from a supplier says "≥ 3,400". How is it read?',
+      options: [
+        'At least 3,400: some lines have no cost or rate and were not added',
+        'More than 3,400 a month, on average',
+        'Exactly 3,400, rounded up',
+        '3,400 is the supplier’s minimum order',
+      ],
+      why: 'The sum only includes what could be valued. Complete the costs or the exchange rate to see the total. A dash, on the other hand, means no line has a cost.',
+      more: '/docs/tutorial-compras/scorecard',
+    },
+    {
+      q: 'An order has one line in dollars and your company has not entered any rate. What value does StockAI give it?',
+      options: [
+        'None: it stays unconverted and out of the totals, until you make the order with a rate on file',
+        'The same number, as if one dollar were worth one of your currency',
+        'The one from the official rate of the day, which it looks up by itself',
+        'Zero, and the line is removed from the order',
+      ],
+      why: 'With no rate there is no conversion. The order keeps the rate of the day it is created, so entering it later does not change an order already made.',
+      more: '/docs/tutorial-administracion/mi-cuenta',
+    },
+  ],
+}

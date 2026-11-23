@@ -1,4 +1,8 @@
 import type { QuizCopy } from './learningQuiz'
+import { base as warehouses } from './learning/en/warehouses.base'
+import { base as suppliers } from './learning/en/suppliers.base'
+import { base as control } from './learning/en/control.base'
+import { base as assistant } from './learning/en/assistant.base'
 
 // English training-test copy (translated from es in landingQuiz.ts).
 export const en: QuizCopy = {
@@ -14,9 +18,9 @@ export const en: QuizCopy = {
     footer: "The official training for using StockAI. Every answer describes what the app does today.",
     loading: "Loading…",
     metaTitle: "StockAI training and certification",
-    metaDesc: "Learn to use StockAI with short lessons and practice tests, and earn the StockAI user certification.",
+    metaDesc: "Learn to use StockAI with lessons, worked examples, use cases and practice tests, and earn the StockAI user certification.",
     heroTitle: "Learn to use StockAI and get certified.",
-    heroLead: "Seven short lessons on the everyday work: from uploading your sales to receiving an order. Each one comes with a practice test with explanations. When you are ready, take the exam and get your certificate, which anyone can verify.",
+    heroLead: "Eleven lessons on the everyday work, from uploading your sales to receiving an order, with worked examples, use cases, exercises and an explained practice test. When you are ready, take the exam and get your certificate, which anyone can verify.",
     heroStudy: "Start studying",
     heroExam: "Take the exam",
     lessonsTitle: "The lessons",
@@ -146,6 +150,7 @@ export const en: QuizCopy = {
     srWrong: "(your answer, wrong)",
   },
   modules: {
+    warehouses, suppliers, control, assistant,
     // ── 1. First steps ───────────────────────────────────────────────────────
     start: {
       label: 'First steps: your sales',

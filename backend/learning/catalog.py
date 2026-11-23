@@ -11,11 +11,13 @@ track only decides what counts toward the certificate.
 """
 from __future__ import annotations
 
-MODULES: tuple[str, ...] = ("start", "today", "inventory", "orders", "forecast", "team", "concepts")
+MODULES: tuple[str, ...] = ("start", "today", "inventory", "warehouses", "suppliers", "orders", "control",
+                            "forecast", "assistant", "team", "concepts")
 
 TRACKS: dict[str, tuple[str, ...]] = {
-    "viewer": ("today", "forecast", "concepts"),
-    "analyst": ("start", "today", "inventory", "orders", "forecast", "concepts"),
+    "viewer": ("today", "forecast", "assistant", "concepts"),
+    "analyst": ("start", "today", "inventory", "warehouses", "suppliers", "orders", "control",
+                "forecast", "assistant", "concepts"),
     "admin": MODULES,
 }
 

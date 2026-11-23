@@ -1,7 +1,8 @@
 /**
  * Copy for the training site, learning.stockai.es (routes under /capacitacion,
- * components/learning/): seven lessons with a practice test each, and the
- * site's own strings (`site`). Owner's request, 2026-11-22. The CERTIFICATION
+ * components/learning/): the lessons with a practice test each, and the
+ * site's own strings (`site`). The long form of each lesson (examples, use
+ * cases, exercises, scenario questions) is in ./learning/. Owner's request, 2026-11-22. The CERTIFICATION
  * exam is not here: its questions live on the server (backend/learning/exam/),
  * because everything in this file ships to the browser, answers included.
  *
@@ -22,11 +23,16 @@
 import type { Lang } from './translations'
 import { en } from './learningQuiz.en'
 import { pt } from './learningQuiz.pt'
+import { base as warehouses } from './learning/es/warehouses.base'
+import { base as suppliers } from './learning/es/suppliers.base'
+import { base as control } from './learning/es/control.base'
+import { base as assistant } from './learning/es/assistant.base'
 
-export type QuizKey = 'start' | 'today' | 'inventory' | 'orders' | 'forecast' | 'team' | 'concepts'
+export type QuizKey = 'start' | 'today' | 'inventory' | 'warehouses' | 'suppliers' | 'orders' | 'control'
+  | 'forecast' | 'assistant' | 'team' | 'concepts'
 
 /** The order of the tests on the page: the order someone meets things in the app. */
-export const QUIZ_ORDER: QuizKey[] = ['start', 'today', 'inventory', 'orders', 'forecast', 'team', 'concepts']
+export const QUIZ_ORDER: QuizKey[] = ['start', 'today', 'inventory', 'warehouses', 'suppliers', 'orders', 'control', 'forecast', 'assistant', 'team', 'concepts']
 
 export interface QuizQuestion {
   q: string
@@ -229,9 +235,9 @@ const es: QuizCopy = {
     footer: "La capacitación oficial para usar StockAI. Las respuestas describen lo que hace la app hoy.",
     loading: "Cargando…",
     metaTitle: "Capacitación y certificación de StockAI",
-    metaDesc: "Aprende a usar StockAI con lecciones cortas y tests de práctica, y obtén la certificación de usuario de StockAI.",
+    metaDesc: "Aprende a usar StockAI con lecciones, ejemplos resueltos, casos de uso y tests de práctica, y obtén la certificación de usuario de StockAI.",
     heroTitle: "Aprende a usar StockAI y certifícate.",
-    heroLead: "Siete lecciones cortas sobre el trabajo de todos los días: de subir tus ventas a recibir un pedido. Cada una trae un test de práctica con explicaciones. Cuando estés listo, rinde el examen y obtén tu certificado, verificable por cualquiera.",
+    heroLead: "Once lecciones sobre el trabajo de todos los días, de subir tus ventas a recibir un pedido, con ejemplos resueltos, casos de uso, ejercicios y un test de práctica explicado. Cuando estés listo, rinde el examen y obtén tu certificado, verificable por cualquiera.",
     heroStudy: "Empezar a estudiar",
     heroExam: "Rendir el examen",
     lessonsTitle: "Las lecciones",
@@ -361,6 +367,7 @@ const es: QuizCopy = {
     srWrong: "(tu respuesta, incorrecta)",
   },
   modules: {
+    warehouses, suppliers, control, assistant,
     // ── 1. First steps ───────────────────────────────────────────────────────
     start: {
       label: 'Primeros pasos: tus ventas',
@@ -466,7 +473,7 @@ const es: QuizCopy = {
         {
           q: '"Sobra mercadería" en un producto quiere decir…',
           options: ['Que el stock dura mucho más de lo necesario: tienes dinero quieto y no conviene comprar', 'Que hay que comprar más porque se vende mucho', 'Que el proveedor mandó de más', 'Que el producto no tiene pronóstico'],
-          why: 'Se marca cuando el stock alcanza para al menos el triple del tiempo de entrega (y el doble del punto de reorden). Es plata inmovilizada y riesgo de vencimiento o de que el producto pase de moda.',
+          why: 'Se marca cuando el stock alcanza para al menos el triple del tiempo de entrega (y el doble del punto de reorden). Es dinero inmovilizado y riesgo de vencimiento o de que el producto pase de moda.',
           more: '/docs/conceptos/semaforo',
         },
         {
@@ -663,7 +670,7 @@ const es: QuizCopy = {
         {
           q: '¿Cómo elige StockAI el modelo ganador de cada producto?',
           options: ['Por menor costo, donde quedarse corto cuenta el triple que pasarse', 'Por el modelo más nuevo', 'Por el que tiene el menor error, sin importar hacia qué lado', 'Lo elige el usuario al azar'],
-          why: 'Un faltante cuesta una venta y un cliente; un sobrante, plata quieta. Por eso el ganador ("MEJOR") puede no ser el de menor error: es el que menos te cuesta equivocarse.',
+          why: 'Un faltante cuesta una venta y un cliente; un sobrante, dinero quieto. Por eso el ganador ("MEJOR") puede no ser el de menor error: es el que menos te cuesta equivocarse.',
           more: '/docs/conceptos/como-compiten-los-modelos',
         },
         {

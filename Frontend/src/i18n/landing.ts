@@ -257,7 +257,7 @@ const es: LandingCopy = {
   training: {
     tag: 'Capacitación y certificación',
     title: 'Tu equipo aprende StockAI solo, y se certifica.',
-    lead: 'Siete lecciones cortas sobre el trabajo de todos los días, cada una con su test de práctica. Al final, un examen y un certificado que cualquiera puede verificar. Gratis, en español, inglés y portugués.',
+    lead: 'Once lecciones sobre el trabajo de todos los días, con ejemplos resueltos, casos de uso y test de práctica en cada una. Al final, un examen y un certificado que cualquiera puede verificar. Gratis, en español, inglés y portugués.',
     points: [
       'Lecciones en el orden en que se usa la app: subir ventas, leer el semáforo, inventario, pedidos, pronósticos y equipo.',
       'Tests de práctica que explican cada respuesta y enlazan a la ayuda.',
@@ -868,7 +868,7 @@ const en: LandingCopy = {
   training: {
     tag: 'Training and certification',
     title: 'Your team learns StockAI on its own, and gets certified.',
-    lead: 'Seven short lessons on the everyday work, each with its practice test. At the end, an exam and a certificate anyone can verify. Free, in Spanish, English and Portuguese.',
+    lead: 'Eleven lessons on the everyday work, with worked examples, use cases and a practice test each. At the end, an exam and a certificate anyone can verify. Free, in Spanish, English and Portuguese.',
     points: [
       'Lessons in the order the app is used: uploading sales, reading the traffic light, inventory, orders, forecasts and the team.',
       'Practice tests that explain every answer and link to the help center.',

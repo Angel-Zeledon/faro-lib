@@ -8,7 +8,7 @@ What keeps the certificate honest:
 - the bank lives on the server; the browser receives each question with its
   options already shuffled and never learns which one is right, not even after
   submitting (the result says how many were right per module, not which);
-- the draw is random per exam (four per module plus two), so two exams differ;
+- the draw is random per exam (two per module, the rest from anywhere), so two exams differ;
 - one exam per RETAKE_HOURS per EMAIL: the start is reserved atomically in
   `learning_exam_starts` (keyed by a hash of the email, outside the
   candidate's cascade), so erasing yourself, racing two starts or abandoning
@@ -41,7 +41,7 @@ from backend.errors import AppError
 from backend.learning.catalog import MODULES, needed_to_pass
 
 EXAM_SIZE = 30
-PER_MODULE = 4                 # 7 modules x 4 = 28, plus 2 drawn from the rest
+PER_MODULE = 2                 # 11 modules x 2 = 22, plus 8 drawn from the rest
 EXAM_MINUTES = 60
 RETAKE_HOURS = 24
 TOKEN_HOURS = 12

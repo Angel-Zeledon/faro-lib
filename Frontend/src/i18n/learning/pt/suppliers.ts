@@ -1,0 +1,345 @@
+import type { LessonDepth } from '../types'
+
+export const depth: LessonDepth = {
+  minutes: 38,
+  goals: [
+    'Preencher o cadastro de um fornecedor sabendo que decisão cada campo move.',
+    'Explicar de onde sai o prazo de entrega de um produto: o que você escreveu, o que o StockAI aprendeu ou o que ele supôs.',
+    'Distinguir o mínimo por produto do pedido mínimo do fornecedor, e usar as faixas de preço quando compensam.',
+    'Atribuir fornecedores aos seus produtos, importar uma lista e recuperar um fornecedor desativado.',
+    'Ler cada coluna do Scorecard sem tirar conclusões de poucas entregas.',
+  ],
+  sections: [
+    {
+      title: 'O que o cadastro de um fornecedor decide',
+      body: [
+        'Um fornecedor é quem vende para você. O cadastro dele, em **Fornecedores**, decide três coisas: como os pedidos chegam a ele (e-mail e WhatsApp), quando é preciso pedir (dias de entrega, variabilidade e frequência) e quando vence o que você deve (condições de pagamento). Só o **Nome** é obrigatório.',
+        'O nome é a chave. O StockAI une o cadastro com seus produtos, pedidos e entregas comparando o nome, sem diferenciar maiúsculas. «Andina» e «andina» são o mesmo; «Andina» e «Dist. Andina» são dois. Escreva igual em todo lugar.',
+        'Analistas e administradores criam, editam e excluem. Um usuário somente leitura consulta a lista e o Scorecard. A marca **Falta e-mail ou WhatsApp** em uma linha avisa que o envio de pedidos o ignorará: o telefone não conta, porque não é usado para enviar.',
+      ],
+      steps: [
+        'Em **Fornecedores** toque em **Adicionar fornecedor**.',
+        'Escreva o **Nome** e, se tiver, **E-mail (para enviar PC)** e **WhatsApp** com código do país.',
+        'Escolha as **Condições de pagamento**: alimentam o calendário de pagamentos do Painel de compras.',
+        'Preencha os dias de entrega, a variabilidade e a frequência se os conhece. Deixe vazio o que não souber.',
+        'Toque em **Criar fornecedor**.',
+      ],
+      tip: '**Código no ERP** é o número com que o seu sistema contábil identifica o fornecedor. Se o preencher, ele vai nos arquivos de **Exportar para o ERP** no lugar do nome.',
+    },
+    {
+      title: 'Prazo de entrega: escrito, aprendido ou suposto',
+      body: [
+        'O prazo de entrega são os dias desde que você faz o pedido até a mercadoria estar no seu depósito. O StockAI usa o primeiro que existir, nesta ordem: o aprendido das entregas desse fornecedor (com 3 ou mais), o que você escreveu na ficha do produto, o do cadastro do fornecedor, e se não há nenhum, 15 dias marcados como **estimado**.',
+        'O que ele aprende ganha sempre, inclusive do que você escreveu no produto. A razão é simples: se o fornecedor diz 7 dias e entrega em 12, planejar com 7 deixa você sem mercadoria.',
+        'Cada pedido que fica **Recebido** deixa uma entrega registrada por fornecedor: os dias desde que o pedido foi criado até a chegada das últimas unidades. Com a terceira, a média, arredondada para dias inteiros, substitui o número em todos os produtos dele. Um pedido parcial não ensina. **Desfazer recebimento** apaga o que esse pedido ensinou.',
+        'A coluna **Aprendizado** diz em que ponto está cada um: quantas entregas você tem das que fazem falta, ou a média aprendida e em quantos dias chegam 8 em cada 10 e 19 em cada 20. Se todas chegaram no mesmo dia do pedido, a média é zero e o StockAI não a usa.',
+      ],
+      tip: 'Deixar vazio **Prazo de entrega (dias)** é honesto: planeja-se com 15 e o Scorecard não vai dizer que o fornecedor prometeu algo. Ao editar um cadastro, olhe esse número antes de salvar: o que você salva fica como declarado pelo fornecedor.',
+    },
+    {
+      title: 'Variabilidade e frequência de pedido',
+      body: [
+        'A **Variabilidade (dias)** diz quanto a entrega pode se mover. Se costuma chegar em 15 mas às vezes em 18, ponha 3. Um cadastro novo vem com 3. Enquanto não houver 3 entregas completas usa-se a que você escreveu; depois, o StockAI usa a variação real das entregas registradas.',
+        'Com mais variabilidade, mais estoque de segurança, que é a margem de unidades para vendas altas ou fornecedores atrasados. A margem junta duas dúvidas: quanto você vai vender e quanto vai demorar. Com um fornecedor irregular, a segunda costuma pesar mais que a primeira.',
+        'A **Frequência de pedido (dias)** é de quanto em quanto tempo você compra dele. Se pede uma vez por semana, ponha 7. Então a quantidade sugerida dá para os dias de entrega mais esses 7, porque até a próxima semana você não vai pedir de novo. Vazia quer dizer que você pede quando faz falta. Esse número não se aprende: só você o sabe.',
+      ],
+      warn: 'Uma variabilidade de 0 diz ao StockAI que esse fornecedor nunca se atrasa. Se não é verdade, a margem fica curta justo no dia em que ele se atrasa.',
+    },
+    {
+      title: 'Mínimos: por produto e por fornecedor',
+      body: [
+        'São duas regras diferentes. O mínimo por produto, ou MOQ (quantidade mínima de pedido), está na ficha do produto como **Mínimo por pedido**. É um piso: se faz falta comprar 60 e o mínimo é 100, sugerem-se 100; se fazem falta 130, sugerem-se 130. Não é um múltiplo. Para pedir caixas fechadas existe **Unidades por caixa**.',
+        'O mínimo do fornecedor é sobre o pedido inteiro, e está no cadastro dele, em **Pedido mínimo e envio**: **Pedido mínimo (valor)** e **Pedido mínimo (unidades)**. Ali também vão **Capacidade por envio (m³)**, **Capacidade por envio (kg)** e **Custo por envio**, para quem enche caminhões ou contêineres.',
+        'O Painel de compras calcula produto por produto e só conhece o MOQ. Os dados do fornecedor são usados pelo **Plano com restrições**, no mesmo Painel: ele ajusta todas as quantidades juntas ao orçamento, às caixas, às faixas de preço e aos mínimos, e diz por que cada uma mudou. É uma proposta: não cria pedidos.',
+      ],
+      steps: [
+        'No cadastro do fornecedor preencha **Pedido mínimo e envio**.',
+        'No Painel de compras abra **Plano com restrições** e toque em **Calcular plano**.',
+        'Compare a coluna **Painel** com a coluna **Plano** e leia **Por quê**.',
+        'Se servir, toque em **Usar estas quantidades no carrinho**.',
+      ],
+      tip: 'Se nenhum produto do fornecedor tem custo, o pedido mínimo em valor dele não pode ser aplicado, e o plano avisa.',
+    },
+    {
+      title: 'Faixas de preço',
+      body: [
+        'Uma faixa de preço diz: a partir desta quantidade, cada unidade custa menos, e o preço vale para todas as unidades do pedido. Registram-se por produto e fornecedor, com o ícone de etiqueta da linha.',
+        'Com produtos aprovados no carrinho, o Painel diz **Vale a pena aumentar a quantidade** só se cinco condições se cumprem: o preço baixa de verdade, há venda prevista, o estoque resultante não passa do limite de cobertura, o que você economiza é mais do que custa guardar o extra, e a economia é de pelo menos 1% dessa compra. O limite de cobertura é o menor entre 90 dias e três vezes o prazo de entrega, com as regras de fábrica.',
+        'Guardar custa: calcula-se com 20% ao ano do valor, se você não configurou outro. **Aumentar quantidade** muda a quantidade e também o preço do item. Se um desconto não compensa, o painel diz por quê.',
+      ],
+      steps: [
+        'Na linha do fornecedor toque no ícone de etiqueta, **Faixas de preço**.',
+        'Escreva **Produto**, **Quantidade mínima** e **Preço unitário**. Os dois números precisam ser maiores que 0.',
+        'Toque em **Adicionar faixa**. Repita para cada degrau.',
+        'Para corrigir um preço, escreva de novo o mesmo produto e quantidade mínima: ele é substituído.',
+      ],
+    },
+    {
+      title: 'Atribuir, importar e desativar',
+      body: [
+        'Um produto sem fornecedor não pode ser enviado a ninguém nem aprender o prazo de entrega. Cada produto tem um fornecedor na ficha. Para comprar de outro uma vez, troque-o no cartão do Painel ou faça um pedido manual; isso não muda a ficha do produto.',
+        'Com **Importar fornecedores** você sobe a sua lista em CSV ou Excel. Só o nome é obrigatório. Para os que já existem você escolhe **Deixá-los como estão** ou **Atualizá-los com os dados do arquivo**; uma célula vazia nunca apaga o que você tem.',
+        'A lixeira desativa o fornecedor: ele sai das listas, os pedidos dele se conservam e o nome fica reservado. Se você tenta criá-lo de novo com o mesmo nome, o aviso traz o botão **Reativar**. Desativá-lo não apaga o prazo que aprendeu: os produtos que o nomeiam continuam sendo planejados com ele.',
+      ],
+      steps: [
+        'Em **Estoque**, aba **Todos os produtos**, toque no lápis **Editar** da linha.',
+        'Escolha o **Fornecedor** da lista e, se quiser, **Mínimo por pedido**.',
+        'Toque em **Salvar**.',
+        'Se são muitos, use **Atualizar estoque** para escrevê-los em uma tabela, ou suba um arquivo de estoque com uma coluna de fornecedor.',
+      ],
+    },
+    {
+      title: 'O Scorecard, coluna por coluna',
+      body: [
+        'O **Scorecard** compara o que cada fornecedor promete com o que faz. Um fornecedor aparece quando você registra alguma chegada dele. **Recepções** são os pedidos dele recebidos completos. **Prazo de entrega real** vai do mais rápido ao mais lento. **Declarado** é o do cadastro, ou um traço se ninguém o escreveu.',
+        '**% No prazo** é a parte das entregas dele que levou o declarado ou menos: verde a partir de 70%, âmbar a partir de 40%, vermelho abaixo. Conta horas: um pedido das 9 da manhã que chega 10 dias depois às 3 da tarde levou 10,25 dias, mais de 10. **Promessas cumpridas** mede as datas que o fornecedor prometeu no link e você aceitou.',
+        '**% Fill rate** é que parte do pedido chegou. Um pedido incompleto não conta contra ele até passarem os dias de entrega do fornecedor mais 2; se todos os pedidos dele seguem nesse prazo, diz quantos estão a caminho. **Valor comprado** soma o pedido ao seu custo nos pedidos cuja chegada você já registrou; com «≥» é um mínimo porque faltam custos.',
+        '**Tendência** diz **+N d** se as entregas recentes saíram da própria faixa normal dele. São necessárias pelo menos 6 entregas: as últimas 2 ou 3 contra as anteriores, por medianas. **Estável** quer dizer que não saiu, e **Ainda não** que há uma só. «(provisório)» avisa que o número sai de uma única entrega ou pedido.',
+      ],
+      tip: 'Quando um fornecedor se desvia, a linha dele em Fornecedores mostra **Leva N d (costuma levar M)** e os administradores e analistas recebem um e-mail na revisão diária.',
+    },
+    {
+      title: 'Portal, outras moedas e contratos',
+      body: [
+        'O portal do fornecedor é a página que ele abre pelo link de um pedido. Vê os produtos dele, a quantidade e a data solicitada (a do pedido mais os dias de entrega dele), e responde item por item. Não cria conta e não vê preços nem estoque. O link dura 21 dias, ou até 7 dias depois da chegada esperada se isso for mais tarde, e cada envio novo substitui o anterior.',
+        'Se um fornecedor cobra em outra moeda, o pedido manual tem uma coluna **Moeda** por item. Um administrador cadastra as taxas em **Minha conta**, em **Taxas de câmbio**: quanto vale uma unidade dessa moeda na sua e desde que data. O pedido usa a taxa vigente no dia em que é criado e a guarda; uma taxa nova não muda pedidos feitos. Sem taxa, o item fica sem conversão, nunca se toma como 1.',
+        'Os **Contratos-quadro** do StockAI são com clientes grandes, não com fornecedores: um volume que você se comprometeu a entregar por partes. Estão em **Estoque**, menu **Análise**, **Demanda comprometida**. O combinado com um fornecedor se registra com as faixas de preço, os mínimos e **Observações**.',
+        'Para ver quem aumentou seus preços existe **Custos em alta**, no mesmo menu **Análise**. Só compara custos de pedidos que já tiveram chegadas, e precisa de pelo menos dois do mesmo produto.',
+      ],
+    },
+  ],
+  examples: [
+    {
+      title: 'Como cinco entregas mudam o prazo de entrega',
+      situation: 'No cadastro do fornecedor você escreveu 7 dias. O produto vende 20 unidades por dia. Chegam cinco pedidos completos.',
+      table: {
+        head: ['Entrega', 'Dias que levou', 'Média', 'Com que o StockAI planeja'],
+        rows: [
+          ['1', '10', '10', '7 (escrito)'],
+          ['2', '14', '12', '7 (escrito)'],
+          ['3', '8', '32 ÷ 3 = 10,67', '11 (aprendido)'],
+          ['4', '16', '48 ÷ 4 = 12', '12 (aprendido)'],
+          ['5', '12', '60 ÷ 5 = 12', '12 (aprendido)'],
+        ],
+      },
+      steps: [
+        'Com uma ou duas entregas nada muda: uma única entrega estranha não deve mover todo o catálogo.',
+        'Com a terceira, a média 10,67 se arredonda para 11 e substitui o 7.',
+        'A venda enquanto o pedido chega passa de 7 × 20 = 140 para 12 × 20 = 240 unidades.',
+        'Ordenadas, as entregas são 8, 10, 12, 14 e 16. Oito em cada dez chegam em 14,4 dias ou menos, e 19 em cada 20 em 15,6. Esses dois números são só para olhar.',
+        'No Scorecard, com 7 declarados, nenhuma chegou no prazo: 0%.',
+      ],
+      result: 'O ponto de pedido sobe pelo menos 100 unidades. Não é que você venda mais: é que antes pedia tarde.',
+    },
+    {
+      title: 'O que custa um fornecedor irregular',
+      situation: 'Você vende 20 por dia, com uma variação diária de 6. O fornecedor leva 9 dias. Nível de serviço 95%, que usa o fator 1,645. Frequência vazia.',
+      table: {
+        head: ['Variabilidade', 'Dúvida pela venda', 'Dúvida pela entrega', 'Margem', 'Ponto de pedido'],
+        rows: [
+          ['0 dias', '1,645 × 6 × 3 = 29,61', '0', '≈ 30', '180 + 30 = 210'],
+          ['3 dias', '29,61', '1,645 × 20 × 3 = 98,70', '≈ 103', '180 + 103 = 283'],
+        ],
+      },
+      steps: [
+        'A venda durante a entrega é 9 × 20 = 180 nos dois casos.',
+        'A dúvida pela venda cresce com a raiz dos dias: a raiz de 9 é 3.',
+        'As duas dúvidas não se somam direto. Elevam-se ao quadrado, somam-se e tira-se a raiz: 29,61² + 98,70² = 876,75 + 9.741,69 = 10.618,44, cuja raiz é 103,05.',
+        'Quando a previsão mediu o próprio erro contra a sua história, o StockAI usa essa medida no lugar do 29,61. A parte da entrega se calcula igual.',
+      ],
+      result: 'Três dias de irregularidade custam umas 73 unidades a mais no depósito. É um argumento concreto para negociar pontualidade.',
+    },
+    {
+      title: 'Duas faixas de preço, e por que se propõe a menor',
+      situation: 'Produto a 10,00. Você vai pedir 150. Vendem-se 10 por dia, você tem 60 e o fornecedor leva 15 dias. Custo de guardar: 20% ao ano. Limite de cobertura: o menor entre 90 e 3 × 15, ou seja 45 dias.',
+      table: {
+        head: ['', 'Faixa de 300 a 9,40', 'Faixa de 600 a 9,10'],
+        rows: [
+          ['Economia no preço', '300 × 0,60 = 180,00', '600 × 0,90 = 540,00'],
+          ['Custo de guardar o extra', '11,59', '67,32'],
+          ['Economia líquida', '168,41', '472,68'],
+          ['Cobertura ao comprar', '(60 + 300) ÷ 10 = 36 dias', '(60 + 600) ÷ 10 = 66 dias'],
+          ['Passa do limite de 45?', 'Não', 'Sim'],
+        ],
+      },
+      steps: [
+        'Quando o pedido chegar não restará estoque: 60 − 10 × 15 dá menos de 0, toma-se 0.',
+        'Faixa de 300: o extra é 150. Unidades por dia guardadas: 150 × 300 ÷ 20 = 2.250. Custo: 2.250 × 9,40 × 0,20 ÷ 365 = 11,59. Líquido: 180 − 11,59 = 168,41.',
+        'Faixa de 600: o extra é 450. 450 × 600 ÷ 20 = 13.500. Custo: 13.500 × 9,10 × 0,20 ÷ 365 = 67,32. Líquido: 540 − 67,32 = 472,68.',
+        'A de 600 economiza mais, mas 66 dias passam de 45: você ficaria com excesso de estoque. Descarta-se.',
+        'A de 300 passa em tudo: 168,41 é mais que 1% de 300 × 9,40 = 2.820, que é 28,20.',
+      ],
+      result: 'O Painel propõe subir para 300, com 168,41 de economia líquida e 2.820 − 1.500 = 1.320 a mais de desembolso hoje.',
+    },
+    {
+      title: 'Ler uma linha do Scorecard',
+      situation: 'Um fornecedor declarou 8 dias. Entregou seis pedidos completos de 100 unidades, nesta ordem: 7, 8, 8, 9, 13 e 13 dias. Além disso há um pedido de 100 criado há 20 dias, com 40 recebidas, e outro de 50 criado há 5 dias, com 10 recebidas.',
+      steps: [
+        '**Recepções**: 6. Os dois parciais não contam. **Prazo de entrega real**: 7–13d.',
+        '**% No prazo**: 7, 8 e 8 cumprem. 3 de 6 = 50%, em âmbar.',
+        'Média aprendida: 58 ÷ 6 = 9,67. Planeja-se com 10 dias.',
+        '**% Fill rate**: o pedido de há 20 dias já passou do prazo (9,67 + 2 = 11,67) e conta; o de há 5 dias ainda não. (600 + 40) ÷ (600 + 100) = 640 ÷ 700 = 91%.',
+        '**Tendência**: as duas últimas têm mediana 13 e as quatro anteriores, 8. A diferença é 5 e a variação normal que se reconhece é de 1 dia: passa de três vezes essa variação, então diz +5 d.',
+      ],
+      result: 'Não é um fornecedor ruim: é um que mudou. Antes cumpria 8 dias e agora leva 13. A pergunta para a ligação é o que aconteceu nas duas últimas entregas.',
+    },
+  ],
+  cases: [
+    {
+      title: 'A farinha que sempre chega tarde',
+      business: 'Padaria com venda no atacado',
+      situation: 'O moinho diz que entrega em 3 dias. Usam 20 sacos por dia de venda e ficam sem farinha a cada duas semanas.',
+      steps: [
+        'Em **Fornecedores** criam o cadastro do moinho com 3 dias, e em **Estoque** atribuem a farinha a esse fornecedor.',
+        'Durante o mês registram cada chegada em **Pedidos** no mesmo dia em que o caminhão entra.',
+        'Na coluna **Aprendizado** veem «Já tenho 2 de 3 entregas registradas». Com a terceira entrega diz que aprendeu: 6, 5 e 7 dias, média 6.',
+        'No Painel, **Ver por quê** da farinha diz que o prazo de entrega é 6 e que foi aprendido das entregas dele.',
+        'No **Scorecard** veem 0% no prazo contra os 3 declarados e ligam para o moinho com esse dado.',
+      ],
+      outcome: 'A venda durante a espera passou de 3 × 20 = 60 para 6 × 20 = 120 sacos, e o sinal de pedir chega antes. Não tiveram que mudar o cadastro para isso acontecer.',
+    },
+    {
+      title: 'Um pedido por semana e um caminhão que não sai vazio',
+      business: 'Distribuidora de bebidas',
+      situation: 'O engarrafador entrega em 2 dias, recebe pedidos às segundas e não despacha menos de 5.000. O Painel sugere compras pequenas quase todos os dias.',
+      steps: [
+        'No cadastro põem **Prazo de entrega (dias)** 2, **Frequência de pedido (dias)** 7 e **Pedido mínimo (valor)** 5.000.',
+        'Um refrigerante que vende 30 caixas por dia passa a cobrir (2 + 7) × 30 = 270 caixas, em vez de 2 × 30 = 60, mais a margem.',
+        'Na segunda o Painel soma 4.200 para esse fornecedor. Abrem **Plano com restrições** e tocam em **Calcular plano**.',
+        'O plano sobe algumas quantidades até chegar pelo menos a 5.000 e em **Por quê** diz «Pedido mínimo do fornecedor».',
+        'Tocam em **Usar estas quantidades no carrinho**, revisam e geram o pedido.',
+      ],
+      outcome: 'Um pedido por semana, que o engarrafador aceita, com pelo menos 800 a mais de mercadoria que se vende de qualquer forma. Antes os pedidos eram recusados ou o comprador acrescentava produtos no olho.',
+    },
+    {
+      title: 'Autopeças compradas em dólares',
+      business: 'Importadora de autopeças na Colômbia',
+      situation: 'A empresa trabalha em pesos e um fornecedor cobra em dólares. Pedem 40 amortecedores a 25,50 dólares.',
+      steps: [
+        'Em **Novo pedido** escrevem o custo 25,50 e em **Moeda** escolhem dólares. Como não há taxa, o pedido diz «Linhas sem conversão (falta taxa): 1» e não tem valor total.',
+        'Cancelam o pedido. Um administrador abre **Minha conta**, **Taxas de câmbio**, e com **Adicionar taxa** cadastra 4.000 pesos por dólar a partir de hoje.',
+        'Criam o pedido outra vez. Valor: 40 × 25,50 = 1.020 dólares × 4.000 = 4.080.000 pesos.',
+        'Dois dias depois cadastram 4.100. O pedido continua em 4.080.000: guardou a taxa com que foi feito.',
+        'No cadastro põem 45 dias de entrega e 10 de variabilidade, porque vem de navio.',
+      ],
+      outcome: 'Os orçamentos e o **Valor comprado** do Scorecard somam a compra em pesos. Os pedidos novos usam 4.100.',
+    },
+    {
+      title: 'O mesmo desconto, em dois meses diferentes',
+      business: 'Papelaria atacadista',
+      situation: 'O fornecedor de cadernos cobra 2,00, e 1,90 a partir de 600. Leva 10 dias e há 100 no depósito. O comprador quer pedir 400.',
+      steps: [
+        'Registra a faixa: **Faixas de preço**, produto, 600 e 1,90, **Adicionar faixa**.',
+        'Em outubro a previsão é de 20 por dia. Ao aprovar 400, o painel diz que não compensa: (100 + 600) ÷ 20 = 35 dias de cobertura contra um máximo de 30.',
+        'Em janeiro, pela volta às aulas, a previsão é de 40 por dia. Agora são (100 + 600) ÷ 40 = 17,5 dias.',
+        'A economia no preço é 600 × 0,10 = 60. Guardar as 200 a mais custa 1,56. Líquido 58,44, mais que 1% de 1.140.',
+        'Toca em **Aumentar quantidade**: o item fica em 600 a 1,90.',
+      ],
+      outcome: 'Em outubro não comprou a mais e em janeiro sim. A faixa era a mesma; o que mudou foi a venda esperada.',
+    },
+    {
+      title: 'Escolher entre dois fornecedores de vacinas',
+      business: 'Distribuidora veterinária',
+      situation: 'Dois laboratórios vendem a mesma vacina. Alguém propõe mudar para o novo porque «cumpre 100%».',
+      steps: [
+        'Abrem **Fornecedores** e tocam em **Scorecard**.',
+        'O novo mostra **% No prazo** 100% «(provisório)» e **Tendência** **Ainda não**: tem uma única recepção.',
+        'O habitual mostra 10 recepções, 60% no prazo em âmbar e **% Fill rate** 95%. **Tendência**: **Estável**.',
+        'Em **Estoque**, **Análise**, **Custos em alta**, veem que o habitual aumentou o custo duas vezes este ano.',
+        'Decidem testar: no Painel trocam o fornecedor só nesse item, para dar três pedidos ao novo sem mudar a ficha do produto.',
+      ],
+      outcome: 'Com três entregas completas do novo terão o prazo real e poderão comparar. Uma única entrega no prazo não era evidência de nada.',
+    },
+  ],
+  mistakes: [
+    { wrong: 'Escrever o mesmo fornecedor de duas formas, como «Andina» e «Dist. Andina».', instead: 'Use um único nome no cadastro, nos produtos e nos arquivos. Com dois nomes, nenhum junta as três entregas para aprender e um dos dois não recebe pedidos.' },
+    { wrong: 'Preencher **Prazo de entrega (dias)** com um número inventado para não deixá-lo vazio.', instead: 'Deixe vazio. Planeja-se com 15 dias marcados como estimado, e o Scorecard não vai avaliar o fornecedor contra uma promessa que ele não fez.' },
+    { wrong: 'Escrever o pedido mínimo do fornecedor como **Mínimo por pedido** de cada produto.', instead: 'São regras diferentes. O do produto é em unidades desse produto; o do fornecedor vai no cadastro dele e é usado pelo **Plano com restrições**.' },
+    { wrong: 'Cadastrar só o telefone e supor que os pedidos vão chegar.', instead: 'O envio usa e-mail e WhatsApp. Só com telefone, a linha diz **Falta e-mail ou WhatsApp** e o fornecedor é ignorado.' },
+    { wrong: 'Trocar de fornecedor por um 100% «(provisório)».', instead: 'Essa marca diz que a amostra é de uma entrega. Espere mais recepções e olhe **Tendência** e **% Fill rate** juntos.' },
+    { wrong: 'Cadastrar uma taxa de câmbio de 1 para o pedido mostrar um total.', instead: 'Peça a um administrador a taxa real. Uma taxa inventada torna falsos os orçamentos e o valor comprado, e o pedido a guarda para sempre.' },
+  ],
+  tryIt: [
+    { task: 'Com os dados de exemplo, crie a Distribuidora Andina com um e-mail seu, 12 dias de entrega e condições de 30 dias.', check: 'Aparece na lista com 12d, ±3d e **Aprendizado** diz que ainda não há entregas e quantas fazem falta (3). Não tem a marca **Falta e-mail ou WhatsApp**.' },
+    { task: 'Na Distribuidora Andina abra **Faixas de preço** e adicione SKU-001, quantidade 200, preço 8,10. Adicione outra vez com preço 8,00.', check: 'A tabela tem uma única faixa de 200 para SKU-001, a 8,00: a segunda substituiu a primeira.' },
+    { task: 'Tente adicionar uma faixa com **Quantidade mínima** em 0.', check: 'O formulário diz que a quantidade mínima precisa ser maior que 0 e não deixa adicioná-la.' },
+    { task: 'Crie um fornecedor chamado Prueba Uno, exclua-o com a lixeira e tente criá-lo outra vez com o mesmo nome.', check: 'O aviso diz que existe mas está desativado e traz o botão **Reativar** com o nome dele. Ao tocá-lo, ele volta à lista.' },
+    { task: 'Faça um **Novo pedido** para a Distribuidora Andina de 10 unidades de SKU-005 e, no mesmo momento, **Registrar chegada** e **Chegou tudo completo**. Depois olhe **Aprendizado** e o **Scorecard**.', check: 'Aprendizado diz 1 de 3. No Scorecard há 1 recepção, **Prazo de entrega real** diz **Inconclusivo** porque chegou no mesmo dia, as porcentagens dizem «(provisório)» e **Tendência** diz **Ainda não**.' },
+  ],
+  faq: [
+    { q: 'Escrevi 10 dias na ficha do produto e o StockAI usa 12. Por quê?', a: 'Porque esse fornecedor já tem três ou mais entregas completas e a média dele é 12. O aprendido ganha do escrito. Se as entregas foram mal registradas, corrija esses recebimentos com **Desfazer recebimento**.' },
+    { q: 'Um produto pode ter vários fornecedores?', a: 'A ficha do produto no aplicativo guarda um. Você pode comprar de outro trocando-o no cartão do Painel ou com um pedido manual. A interface para programas (API) permite, sim, associar vários e marcar um como principal.' },
+    { q: 'Que condições de pagamento o StockAI entende?', a: 'No cadastro as opções estão em espanhol: Contado (à vista) são 0 dias, e 15, 30, 60 ou 90 días são esses dias. Otro (outro) não tem dias, então as faturas aparecem sem prazo. Em um arquivo importado também entende textos como «2 meses» (60) ou «quincenal» (15). Os pagamentos parcelados, como 30/60/90, ficam sem prazo.' },
+    { q: 'Excluir um fornecedor apaga os pedidos dele?', a: 'Não. Fica desativado: sai das listas, conservam-se os pedidos e o que você deve a ele, e você pode reativá-lo. Um administrador também pode usar **Desativar todos os fornecedores** se importou uma lista errada.' },
+    { q: 'Há um limite de fornecedores por plano?', a: 'Não. Os planos limitam produtos, usuários, depósitos e outros recursos, mas não a quantidade de fornecedores.' },
+    { q: 'Por que meu fornecedor não aparece no Scorecard?', a: 'Porque você ainda não registrou nenhuma chegada dele, ou porque os produtos recebidos não tinham fornecedor. Defina-o na ficha de cada produto e ele se preencherá com as próximas chegadas.' },
+  ],
+  questions: [
+    {
+      q: 'Você retira pedidos no balcão de um fornecedor no mesmo dia em que os faz. Já registrou três entregas completas. Com que prazo de entrega o StockAI planeja?',
+      options: [
+        'Com o que você configurou: uma média de zero dias não se usa',
+        'Com 0 dias, porque já há três entregas',
+        'Com 1 dia, que é o mínimo que se pode aprender',
+        'Com 15 dias, mesmo que haja outro escrito no cadastro',
+      ],
+      why: 'Se todas chegaram no mesmo dia, não dizem quanto o fornecedor demora. A coluna Aprendizado explica isso e continua-se usando o prazo configurado.',
+      more: '/docs/conceptos/tiempo-de-entrega-aprendido',
+    },
+    {
+      q: 'O Scorecard mostra um fornecedor com 100% «(provisório)» no prazo. O que você conclui?',
+      options: [
+        'Que a única entrega dele foi pontual, e que falta amostra para falar de um hábito',
+        'Que é o mais confiável da lista',
+        'Que o StockAI estimou essa porcentagem sem entregas',
+        'Que a porcentagem mudará para 50% no mês seguinte',
+      ],
+      why: 'O número é real, mas sai de uma única entrega. A partir de duas deixa de ser provisório, e para uma tendência são necessárias seis.',
+      more: '/docs/tutorial-compras/scorecard',
+    },
+    {
+      q: 'Você pediu 100 e o fornecedor respondeu 80 unidades, uma semana depois. Você tocou em Aceitar mudança. Como fica o pedido?',
+      options: [
+        'De 100 unidades, com a data que ele prometeu',
+        'De 80 unidades, com a data que ele prometeu',
+        'De 80 unidades, com a data original',
+        'Cancelado, com um pedido novo de 80',
+      ],
+      why: 'Aceitar move a data de chegada desse item e nada mais. A quantidade proposta é um aviso: se for preciso, cancela-se e faz-se outro pedido.',
+      more: '/docs/tutorial-acceso-y-portales/portal-del-proveedor',
+    },
+    {
+      q: 'O cadastro diz «Distribuidora Andina» e cinco produtos dizem «Dist. Andina». O que acontece ao enviar um pedido desses produtos?',
+      options: [
+        'Esses itens não são enviados: nenhum fornecedor cadastrado tem esse nome',
+        'São enviados, porque o StockAI reconhece a abreviatura',
+        'São enviados ao fornecedor com o nome mais parecido',
+        'O pedido inteiro é cancelado',
+      ],
+      why: 'A comparação ignora maiúsculas, mas não abreviaturas. Os itens sem fornecedor válido são informados ao enviar. Corrija o nome nos produtos.',
+      more: '/docs/tutorial-compras/proveedores',
+    },
+    {
+      q: 'No Scorecard, o valor comprado de um fornecedor diz «≥ 3.400». Como se lê?',
+      options: [
+        'Pelo menos 3.400: alguns itens não têm custo ou taxa e não se somaram',
+        'Mais de 3.400 por mês, em média',
+        'Exatamente 3.400, arredondado para cima',
+        '3.400 é o pedido mínimo do fornecedor',
+      ],
+      why: 'A soma só inclui o que pôde ser valorizado. Complete os custos ou a taxa de câmbio para ver o total. Um traço, por outro lado, quer dizer que nenhum item tem custo.',
+      more: '/docs/tutorial-compras/scorecard',
+    },
+    {
+      q: 'Um pedido tem um item em dólares e a sua empresa não cadastrou nenhuma taxa. Que valor o StockAI dá a ele?',
+      options: [
+        'Nenhum: fica sem conversão e fora dos totais, até você fazer o pedido com uma taxa cadastrada',
+        'O mesmo número, como se um dólar valesse um da sua moeda',
+        'O da taxa oficial do dia, que ele consulta sozinho',
+        'Zero, e o item é removido do pedido',
+      ],
+      why: 'Sem taxa não há conversão. O pedido guarda a taxa do dia em que é criado, então cadastrá-la depois não muda o pedido já feito.',
+      more: '/docs/tutorial-administracion/mi-cuenta',
+    },
+  ],
+}

@@ -104,8 +104,10 @@ function Options({ quizKey, qi, q, picked, onPick, srRight, srWrong }: {
   )
 }
 
-export function QuizRunner({ quizKey, onExit, onFinish, nextLabel, onNext, notice }: {
+export function QuizRunner({ quizKey, extra, onExit, onFinish, nextLabel, onNext, notice }: {
   quizKey: QuizKey
+  /** The lesson's scenario questions, after its own. */
+  extra: QuizQuestion[]
   onExit: () => void
   /** Called once, with the option picked per question (0 = right). */
   onFinish: (picks: number[]) => void
@@ -117,9 +119,10 @@ export function QuizRunner({ quizKey, onExit, onFinish, nextLabel, onNext, notic
   const { Q, lang } = useSiteCopy()
   const T = Q.ui
   const M = Q.modules[quizKey]
-  const total = M.questions.length
+  const questions = [...M.questions, ...extra]
+  const total = questions.length
   const [qi, setQi] = useState(0)
-  const [picks, setPicks] = useState<(number | null)[]>(() => M.questions.map(() => null))
+  const [picks, setPicks] = useState<(number | null)[]>(() => questions.map(() => null))
   const [done, setDone] = useState(false)
   const headRef = useRef<HTMLHeadingElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -127,7 +130,7 @@ export function QuizRunner({ quizKey, onExit, onFinish, nextLabel, onNext, notic
   useEffect(() => { panelRef.current?.scrollIntoView({ block: 'start' }) }, [])
   useEffect(() => { headRef.current?.focus({ preventScroll: true }) }, [qi, done])
 
-  const q = M.questions[qi]
+  const q = questions[qi]
   const picked = picks[qi]
   const score = picks.filter(p => p === 0).length
   const need = neededToPass(total)
@@ -137,10 +140,10 @@ export function QuizRunner({ quizKey, onExit, onFinish, nextLabel, onNext, notic
     onFinish(picks.map(p => p ?? 1))
     setDone(true)
   }
-  const restart = () => { setPicks(M.questions.map(() => null)); setQi(0); setDone(false) }
+  const restart = () => { setPicks(questions.map(() => null)); setQi(0); setDone(false) }
 
   if (done) {
-    const missed = M.questions.map((qq, i) => ({ qq, i })).filter(({ i }) => picks[i] !== 0)
+    const missed = questions.map((qq, i) => ({ qq, i })).filter(({ i }) => picks[i] !== 0)
     return (
       <div className="qz-panel" ref={panelRef}>
         <div className="qz-top">
