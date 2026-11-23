@@ -180,7 +180,7 @@ volumen).
 
 - Prefijo `sk_live_`, 32 bytes aleatorios, solo se guarda el hash; alcance `read` (actúa como viewer)
   o `write` (como analyst); vencimiento opcional; revocación con `DELETE /api-keys/{id}`; cada
-  llamada se mide por día (`backend/auth/api_key_auth.py:194 · def meter`).
+  llamada se mide por día (`backend/auth/api_key_auth.py:230 · def meter`).
 - Una key solo alcanza rutas cuyo tag esté en `EXPOSED_TAGS`; nunca rutas de auth, usuarios, keys,
   configuración o admin (`backend/api/public_surface.py`; test
   `backend/tests/test_public_api_surface.py:13 · EXPOSED_TAGS`).

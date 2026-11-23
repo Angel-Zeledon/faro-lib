@@ -222,6 +222,11 @@ def _daily_ceilings(tenant_id: str | None) -> tuple[int | None, int | None]:
     return daily, daily * max(int(keys), 1)
 
 
+def _daily_ceiling(tenant_id: str | None) -> int | None:
+    """The daily ceiling of ONE credential: the number the usage screen shows."""
+    return _daily_ceilings(tenant_id)[0]
+
+
 def meter(key_id: str, tenant_id: str, key_name: str) -> bool:
     """Count one API-key call against its tenant, its key and today (UTC).
 
