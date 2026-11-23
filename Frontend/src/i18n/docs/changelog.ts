@@ -11,6 +11,58 @@ export const CHANGELOG: DocSectionContent<'novedades'> = {
         'Lo que cambió en StockAI, de lo más reciente a lo más antiguo, contado desde lo que ves en pantalla.',
       blocks: [
         { t: 'p', text: 'Aquí anotamos los cambios que notas al usar StockAI: pantallas nuevas, reglas que cambiaron y errores corregidos que movían tus números. Cada bloque lleva la fecha en que el cambio entró al producto.' },
+        { t: 'release', date: '2026-11-15', title: 'Cada cosa en un solo lugar', items: [
+          '**La orden de compra se arma en el carrito del [Panel de compras](/docs/tutorial-compras/panel-de-compras).** Inventario ya no tiene «Exportar OC» ni «Exportar OC (editada)», y su columna de cantidad a pedir es solo de lectura; donde estaban, el menú ofrece «Ir al Panel de Compras». El botón «Crear pedido» de cada producto sigue igual.',
+          '**Un solo importador de stock:** «Importar stock (CSV)» e «Importar CSV →» en Inventario abren el asistente de importación de [Configurar inventario](/docs/tutorial-inventario/configurar-inventario), con mapeo de columnas, Excel y el aviso de sincronización.',
+          '**«¿Y si…?» vive en [Escenarios](/docs/tutorial-datos-y-analisis/escenarios).** El ícono «Simular escenarios» de cada producto (y su botón en la hoja del producto en el celular) lleva allí, en lugar de abrir unos deslizadores que solo aproximaban la cantidad.',
+          '**Tu plan y su pago están en [Mi cuenta](/docs/tutorial-administracion/mi-cuenta#plan-and-payment)**, tarjeta «Plan y pago». La pantalla Facturación ya no aparece en Configuración; solo queda como la página a la que vuelves después de pagar.',
+        ] },
+        { t: 'release', date: '2026-11-11', title: 'StockAI dentro de Claude y ChatGPT', items: [
+          '**Agrega StockAI como conector** en claude.ai, Claude Desktop o ChatGPT con su dirección, inicia sesión y aprueba el acceso en la página de autorización: consultar, o consultar y modificar. Ver [Claude y ChatGPT](/docs/integraciones/claude-y-chatgpt).',
+          '**El asistente conectado alcanza toda la API**, con candados: con acceso de consulta no cambia nada, y lo que no se deshace (enviar una orden, sobrescribir stock, eliminar) solo ocurre después de que confirmas.',
+          '**«Aplicaciones conectadas»** en Automatización → API Keys muestra cada asistente conectado y permite desconectarlo.',
+          '**Modo de voz sin palabra de activación:** el micrófono enciende la escucha y todo lo que dices es una orden; nunca se apaga solo por silencio.',
+        ] },
+        { t: 'release', date: '2026-11-10', title: 'Modo de voz', items: [
+          '**Usa StockAI hablando:** abre pantallas, pulsa botones, llena campos, cambia tema o idioma y pregunta por tus datos; las respuestas se leen en voz alta con un enlace para ir ahí. Lo que cambia datos espera tu «sí», y lo que no se deshace nunca se confirma por voz. En español, inglés y portugués. Ver [Modo de voz](/docs/asistente/modo-de-voz).',
+          'Si tu empresa usa su propia cuenta de OpenAI, la voz se transcribe con esa llave y entiende mejor los nombres de tus productos. Cada plan tiene un tope diario de uso de voz con IA.',
+          '**El menú cambia de orden:** Panel de compras, Asistente IA, Pronósticos, Pedidos, Inventario y Proveedores. Mensajes y «Qué ha pasado» se ocultan en una empresa de una sola persona.',
+          'Inicio de sesión y registro ofrecen **ES | EN | PT**, y solo muestran los accesos con Google, Microsoft o Apple que la instalación tiene activos.',
+        ] },
+        { t: 'release', date: '2026-11-09', title: 'Ventas al día solas, plan con restricciones y consejos', items: [
+          '**Ventas conectadas a tu base de datos:** en [Fuentes de datos](/docs/tutorial-datos-y-analisis/archivos#sales-sync), «Mantener las ventas al día» relee los últimos días cada 1 a 24 horas y puede actualizar el pronóstico solo. Entran ventas nuevas, correcciones y anulaciones sin subir archivos.',
+          '**[Plan con restricciones](/docs/tutorial-compras/panel-de-compras#constrained-plan)** en el Panel de compras: ajusta todas las recomendaciones juntas a tu presupuesto, mínimos, cajas, escalas de precio, pedido mínimo del proveedor, contenedores y envíos compartidos. Los datos nuevos del proveedor (pedido mínimo, capacidad y costo por envío) y del producto (unidades por caja, volumen, peso) se cargan en sus fichas.',
+          '**[Consejos para hoy](/docs/tutorial-compras/panel-de-compras#advice)** en el Panel y en la alerta de la mañana: lo que tus datos dicen además de qué pedir, con las cifras verificadas.',
+          '**Decisiones de compra calificadas** en [Precisión](/docs/tutorial-datos-y-analisis/precision#decisions): si el stock aguantó hasta que llegó cada orden, con cuánta cobertura llegó y si el proveedor cumplió.',
+          '**[¿Y si hubieras comprado con StockAI?](/docs/tutorial-datos-y-analisis/impacto#what-if)** en Impacto: una simulación con tus propias ventas de los últimos meses, rotulada como tal.',
+        ] },
+        { t: 'release', date: '2026-11-03', title: 'Mis ventas y Fuentes de datos, y la app en portugués', items: [
+          '**Mis ventas y Fuentes de datos son dos pantallas**, cada una con su lugar en el menú. Mis ventas pone primero la zona para soltar el archivo, ofrece **velocidad del entrenamiento** (Rápido, Equilibrado, Más preciso) y deja seguir usando la app mientras entrena, con la opción de subir tu inventario en ese rato.',
+          '**Agregar ventas a un archivo** en lugar de reemplazarlo: los días nuevos se suman, un día que ya estaba se actualiza y nada se borra.',
+          '**Programaciones más libres:** cualquier día y hora, modo rápido para cada día y una rutina que primero actualiza el stock y trae las ventas nuevas. Una carpeta de archivos también puede ser un enlace (Google Drive, OneDrive, Dropbox).',
+          '**Vaciar el inventario o desactivar todos los proveedores** después de una carga equivocada, con una sola posibilidad de deshacer.',
+          '**La app en portugués (Brasil)**, elegible en Mi cuenta y en el inicio de sesión.',
+          '**Escenarios** muestra la demanda periodo a periodo y explica en una frase por qué el pedido cambia; producto, categoría y proveedor se eligen de una lista. **Impacto** pasa a ser una pestaña junto a Pedidos. El buscador de **Configuración** encuentra cualquier pantalla por palabras.',
+        ] },
+        { t: 'release', date: '2026-11-02', title: 'Planes Gratis, Pro y Max, y pago con ONVO', items: [
+          '**Tres planes públicos** — Gratis, Pro y Max — más el corporativo cotizado. La API, el MCP y las alertas por WhatsApp empiezan en Pro. Ver [Planes y límites](/docs/administracion/limites-del-plan).',
+          'Donde la instalación tiene pagos en línea, Pro y Max se contratan con tarjeta (Stripe), Link, PayPal o **tarjeta (ONVO)**, cuyo recuadro de pago se abre dentro de StockAI. Ver [Plan y pago](/docs/tutorial-administracion/mi-cuenta#plan-and-payment).',
+        ] },
+        { t: 'release', date: '2026-10-22', title: 'Stock desde una carpeta y órdenes hacia tu ERP', items: [
+          '**Stock por carpeta:** el archivo que tu ERP deja en una carpeta SFTP o S3 se convierte en stock con vista previa y freno de seguridad. Ver [Sincronización](/docs/tutorial-inventario/sincronizacion).',
+          '**Exportar al ERP** en [Pedidos](/docs/tutorial-compras/pedidos#erp): las órdenes aprobadas salen como archivo o como feed para tu sistema, y guardan la referencia que les dé el ERP.',
+          '**Sandbox para desarrolladores**, clientes generados para la API y plantillas para automatizaciones sin código. Ver [API paso a paso](/docs/api-paso-a-paso/empezar).',
+        ] },
+        { t: 'release', date: '2026-10-13', title: 'Tu propio modelo de IA', items: [
+          'Una empresa puede usar su propia cuenta de OpenAI, Claude, Gemini, Groq, OpenRouter, DeepSeek o un servidor compatible para el asistente y las demás funciones de IA, con el costo estimado de su uso. Ver [Modelo de IA](/docs/tutorial-administracion/modelo-ia).',
+        ] },
+        { t: 'release', date: '2026-10-12', title: 'Existencias al día desde tu base de datos', items: [
+          '**[Sincronización de inventario](/docs/tutorial-inventario/sincronizacion):** StockAI lee el stock de tu base de datos (incluida MongoDB) o lo recibe de tu sistema, con vista previa, freno de seguridad, recetas para ERP conocidos y un indicador de frescura en Inventario.',
+        ] },
+        { t: 'release', date: '2026-10-06', title: 'Funciones para empresas con varias áreas', items: [
+          'Centros de costo y cadenas de aprobación ([Aprobaciones](/docs/tutorial-compras/aprobaciones)), aprobar o rechazar desde un enlace ([Aprobar por enlace](/docs/tutorial-acceso-y-portales/aprobar-por-enlace)), filiales con vistas consolidadas ([Organización](/docs/tutorial-administracion/organizacion)), [Consenso](/docs/tutorial-datos-y-analisis/consenso) de la demanda entre áreas, [Reportes programados](/docs/tutorial-administracion/reportes-programados) por correo y el [Portal del cliente](/docs/tutorial-acceso-y-portales/portal-del-cliente).',
+          'Seguridad de la cuenta: verificación en dos pasos, roles a medida, políticas de sesión y contraseña, y tasas de cambio para órdenes en otra moneda. Ver [Usuarios](/docs/tutorial-administracion/usuarios) y [Mi cuenta](/docs/tutorial-administracion/mi-cuenta).',
+        ] },
         { t: 'release', date: '2026-10-02', title: 'Ingreso con Google, Apple y Facebook, y documentos legales', items: [
           '**Ingreso con Google, Apple o Facebook**, opcional: aparece solo en las instalaciones que lo activan. Si ya tienes cuenta con el mismo correo, se vincula a ella. Ver [Crear tu cuenta](/docs/primeros-pasos/crear-tu-cuenta#screen).',
           '**Términos del servicio, Política de privacidad, Cookies y Aviso legal**, publicados y enlazados desde la página principal y la app. Al crear una cuenta ahora hay que aceptar los términos y la privacidad.',
@@ -55,6 +107,58 @@ export const CHANGELOG: DocSectionContent<'novedades'> = {
         'What changed in StockAI, newest first, described from what you see on screen.',
       blocks: [
         { t: 'p', text: 'Here we note the changes you notice when using StockAI: new screens, rules that changed and fixed defects that moved your numbers. Each block carries the date the change reached the product.' },
+        { t: 'release', date: '2026-11-15', title: 'Each thing in one place', items: [
+          '**The purchase order is made in the [Purchasing Panel](/docs/tutorial-compras/panel-de-compras) cart.** Inventory no longer has "Export PO" or "Export PO (edited)", and its quantity-to-order column is read-only; in their place the menu offers "Go to the Purchasing Panel". Each product\'s "Create order" button stays.',
+          '**One stock importer:** "Import stock (CSV)" and "Import CSV →" in Inventory open the import wizard of [Set up inventory](/docs/tutorial-inventario/configurar-inventario), with column mapping, Excel and the sync notice.',
+          '**"What if" lives in [Scenarios](/docs/tutorial-datos-y-analisis/escenarios).** Each product\'s "Simulate scenarios" icon (and its button in the phone\'s product sheet) goes there, instead of opening sliders that only approximated the quantity.',
+          '**Your plan and its payment are in [My account](/docs/tutorial-administracion/mi-cuenta#plan-and-payment)**, "Plan and payment" card. The Billing screen no longer shows in Settings; it remains only as the page you come back to after paying.',
+        ] },
+        { t: 'release', date: '2026-11-11', title: 'StockAI inside Claude and ChatGPT', items: [
+          '**Add StockAI as a connector** in claude.ai, Claude Desktop or ChatGPT with its address, sign in and approve the access on the authorization page: read only, or read and change. See [Claude and ChatGPT](/docs/integraciones/claude-y-chatgpt).',
+          '**The connected assistant reaches the whole API**, with locks: with read access it changes nothing, and what cannot be undone (sending an order, overwriting stock, deleting) only happens after you confirm.',
+          '**"Connected apps"** in Automation → API Keys shows each connected assistant and lets you disconnect it.',
+          '**Voice mode without a wake word:** the microphone starts listening and everything you say is a command; it never turns itself off for silence.',
+        ] },
+        { t: 'release', date: '2026-11-10', title: 'Voice mode', items: [
+          '**Use StockAI by talking:** open screens, press buttons, fill in fields, change theme or language and ask about your data; answers are read out loud with a link to go there. What changes data waits for your "yes", and what cannot be undone is never confirmed by voice. In Spanish, English and Portuguese. See [Voice mode](/docs/asistente/modo-de-voz).',
+          'If your company uses its own OpenAI account, voice is transcribed with that key and understands your product names better. Each plan has a daily ceiling for voice use with AI.',
+          '**The menu changes order:** Purchasing Panel, AI assistant, Forecasts, Orders, Inventory and Suppliers. Messages and "What happened" are hidden in a one-person company.',
+          'Sign-in and sign-up offer **ES | EN | PT**, and show only the Google, Microsoft or Apple sign-ins the installation has turned on.',
+        ] },
+        { t: 'release', date: '2026-11-09', title: 'Sales up to date on their own, a constrained plan and advice', items: [
+          '**Sales connected to your database:** in [Data sources](/docs/tutorial-datos-y-analisis/archivos#sales-sync), "Keep sales up to date" re-reads the last days every 1 to 24 hours and can update the forecast by itself. New sales, corrections and cancellations come in without uploading files.',
+          '**[Constrained plan](/docs/tutorial-compras/panel-de-compras#constrained-plan)** on the Purchasing Panel: fits all the recommendations together to your budget, minimums, cases, price breaks, supplier minimum order, containers and shared shipments. The new supplier data (minimum order, capacity and cost per shipment) and product data (units per case, volume, weight) are entered on their records.',
+          '**[Advice for today](/docs/tutorial-compras/panel-de-compras#advice)** on the Panel and in the morning alert: what your data says besides what to order, with the figures checked.',
+          '**Purchase decisions graded** in [Accuracy](/docs/tutorial-datos-y-analisis/precision#decisions): whether stock lasted until each order arrived, how much cover it landed with and whether the supplier was on time.',
+          '**[What if you had bought with StockAI?](/docs/tutorial-datos-y-analisis/impacto#what-if)** in Impact: a simulation with your own sales of the last months, labelled as such.',
+        ] },
+        { t: 'release', date: '2026-11-03', title: 'My sales and Data sources, and the app in Portuguese', items: [
+          '**My sales and Data sources are two screens**, each with its own place in the menu. My sales puts the drop zone first, offers a **training speed** (Fast, Balanced, More accurate) and lets you keep using the app while it trains, with the option to upload your inventory meanwhile.',
+          '**Add sales to a file** instead of replacing it: new days are added, a day already loaded is updated and nothing is deleted.',
+          '**Freer schedules:** any day and time, a fast daily mode and a routine that first updates stock and brings in new sales. A file drop can also be a link (Google Drive, OneDrive, Dropbox).',
+          '**Clear the stock or deactivate all suppliers** after a wrong upload, with one chance to undo.',
+          '**The app in Portuguese (Brazil)**, chosen in My account and on the sign-in page.',
+          '**Scenarios** shows demand period by period and explains in one sentence why the order changes; product, category and supplier are picked from a list. **Impact** becomes a tab next to Orders. The **Settings** search finds any screen by words.',
+        ] },
+        { t: 'release', date: '2026-11-02', title: 'Free, Pro and Max plans, and paying with ONVO', items: [
+          '**Three public plans** — Free, Pro and Max — plus quoted Corporate. The API, MCP and WhatsApp alerts start on Pro. See [Plans and limits](/docs/administracion/limites-del-plan).',
+          'Where the installation has online payments, Pro and Max are bought by card (Stripe), Link, PayPal or **card (ONVO)**, whose payment frame opens inside StockAI. See [Plan and payment](/docs/tutorial-administracion/mi-cuenta#plan-and-payment).',
+        ] },
+        { t: 'release', date: '2026-10-22', title: 'Stock from a folder and orders out to your ERP', items: [
+          '**Stock by file drop:** the file your ERP leaves in an SFTP or S3 folder becomes stock, with a preview and a safety brake. See [Stock sync](/docs/tutorial-inventario/sincronizacion).',
+          '**Export to ERP** in [Orders](/docs/tutorial-compras/pedidos#erp): approved orders go out as a file or a feed for your system, and keep the reference your ERP gives them.',
+          '**Developer sandbox**, generated API clients and templates for no-code automations. See [API step by step](/docs/api-paso-a-paso/empezar).',
+        ] },
+        { t: 'release', date: '2026-10-13', title: 'Your own AI model', items: [
+          'A company can use its own OpenAI, Claude, Gemini, Groq, OpenRouter, DeepSeek account or a compatible server for the assistant and the other AI features, with the estimated cost of its use. See [AI model](/docs/tutorial-administracion/modelo-ia).',
+        ] },
+        { t: 'release', date: '2026-10-12', title: 'Stock kept up to date from your database', items: [
+          '**[Stock sync](/docs/tutorial-inventario/sincronizacion):** StockAI reads stock from your database (MongoDB included) or receives it from your system, with a preview, a safety brake, recipes for known ERPs and a freshness indicator in Inventory.',
+        ] },
+        { t: 'release', date: '2026-10-06', title: 'Features for companies with several areas', items: [
+          'Cost centers and approval chains ([Approvals](/docs/tutorial-compras/aprobaciones)), approving or rejecting from a link ([Approve by link](/docs/tutorial-acceso-y-portales/aprobar-por-enlace)), subsidiaries with consolidated views ([Organization](/docs/tutorial-administracion/organizacion)), demand [Consensus](/docs/tutorial-datos-y-analisis/consenso) across areas, [Scheduled reports](/docs/tutorial-administracion/reportes-programados) by email and the [Customer portal](/docs/tutorial-acceso-y-portales/portal-del-cliente).',
+          'Account security: two-step verification, custom roles, session and password policies, and exchange rates for orders in another currency. See [Users](/docs/tutorial-administracion/usuarios) and [My account](/docs/tutorial-administracion/mi-cuenta).',
+        ] },
         { t: 'release', date: '2026-10-02', title: 'Sign-in with Google, Apple and Facebook, and legal documents', items: [
           '**Sign-in with Google, Apple or Facebook**, optional: it only appears on installations that switch it on. If you already have an account with the same email, it is linked to it. See [Create your account](/docs/primeros-pasos/crear-tu-cuenta#screen).',
           '**Terms of Service, Privacy Policy, Cookies and Legal notice**, published and linked from the home page and the app. Creating an account now requires accepting the terms and the privacy policy.',

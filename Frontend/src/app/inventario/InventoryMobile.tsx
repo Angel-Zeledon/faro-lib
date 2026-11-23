@@ -16,7 +16,8 @@
  * in as a slot (`calc`) instead of being imported.
  */
 import { useState } from 'react'
-import { ChevronDown, Edit2, Trash2 } from 'lucide-react'
+import Link from 'next/link'
+import { ChevronDown, Edit2, Sliders, Trash2 } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { BottomSheet, MobileList, MobileCard, StatusBadge, signalTone } from '@/components/mobile'
 import SharedSignalBadge from '@/components/ui/SignalBadge'
@@ -314,6 +315,16 @@ export function MobileSkuSheet({
               </button>
               {showCalc && <div className="page-enter" style={{ marginTop: 10, minWidth: 0 }}>{calc}</div>}
             </div>
+          )}
+
+          {/* "What if" lives in one place, /escenarios, which runs the real
+              semáforo for a product's demand or a supplier's delay — the same
+              link the desktop row's sliders icon is. */}
+          {it.calc_explanation && it.daily_demand && (
+            <Link href="/escenarios" className="mobile-btn mobile-btn-secondary"
+              style={{ width: '100%', textDecoration: 'none' }}>
+              <Sliders size={16} aria-hidden="true" /> {t('inventory.title_simulate_scenarios')}
+            </Link>
           )}
         </div>
       )}

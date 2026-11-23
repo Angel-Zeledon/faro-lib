@@ -110,7 +110,7 @@ async function adminRun(lang) {
   // The "write to us" dialog, opened by hand from the usage panel.
   await page.getByRole('button', { name: L(lang, 'Necesito más espacio', 'I need more room') }).first().click()
   await page.waitForTimeout(700)
-  await shot(page, lang, 'facturacion-02-escribenos')
+  await shot(page, lang, 'mi-cuenta-11-escribenos')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
 
@@ -230,7 +230,7 @@ async function adminTail(app, lang) {
   await app.go('/instalacion', { wait: 2500 })
   await shot(page, lang, 'instalacion-01-estado')
   await shot(page, lang, 'instalacion-02-servicio', { selector: await markCard(page, L(lang, 'Correo transaccional — Resend primero, SMTP como respaldo.', 'Transactional email — Resend first, SMTP as the fallback.'), 'svcmail', { exact: false }) })
-  await shot(page, lang, 'instalacion-03-apagado', { selector: await markCard(page, L(lang, 'Pago en línea (Stripe y PayPal)', 'Online payment (Stripe and PayPal)'), 'svcpay') })
+  await shot(page, lang, 'instalacion-03-apagado', { selector: await markCard(page, L(lang, 'SMS por Twilio — aviso de los mensajes del equipo.', 'SMS through Twilio — a heads-up for team messages.'), 'svcsms', { exact: false }) })
   await page.getByRole('button', { name: L(lang, 'Mis canales', 'My channels') }).click()
   await settle(page)
   await fitHeight(page)

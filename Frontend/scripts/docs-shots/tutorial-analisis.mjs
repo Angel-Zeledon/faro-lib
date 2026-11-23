@@ -319,6 +319,16 @@ async function shoot_impacto(app, lang, capture, settle) {
   await p.locator(target).evaluate(el => el.scrollIntoView({ block: 'start' })).catch(() => {})
   await settle(p, 400)
   out['impacto-02-adopcion'] = await capture(p, lang, 'impacto-02-adopcion')
+  // The what-if replay card (2026-11-09): computed on demand, so wait for its table.
+  const whatIf = p.locator('[data-tour="roi.what_if"]')
+  if (await whatIf.count()) {
+    await whatIf.locator('table').first().waitFor({ timeout: 120_000 }).catch(() => {})
+    // The card is taller than the screen and sits in a scroll container that
+    // clips an element capture: bring its top to the top and take the viewport.
+    await whatIf.evaluate(el => el.scrollIntoView({ block: 'start' })).catch(() => {})
+    await settle(p, 800)
+    out['impacto-03-simulacion'] = await capture(p, lang, 'impacto-03-simulacion')
+  }
   return out
 }
 

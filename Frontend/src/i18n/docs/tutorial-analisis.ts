@@ -10,12 +10,12 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
       nav: 'Mis ventas',
       description: 'El asistente de tres pasos que convierte tu historial de ventas en pronósticos: subes el archivo (o reutilizas uno), confirmas qué columna es cada cosa y StockAI entrena los modelos y te lleva al resultado.',
       blocks: [
-        { t: 'p', text: '[Cargar ventas](app:/ventas) es donde nace cada pronóstico. Comparte pestaña con [Fuentes de datos](/docs/tutorial-datos-y-analisis/archivos). Arriba, la barra de pasos: **1. Sube tus ventas**, **2. Confirma columnas** y **3. El sistema aprende**. Al terminar, la app abre [Pronósticos](/docs/tutorial-datos-y-analisis/pronosticos) con la corrida nueva, que pasa a ser la que usa la app para planificar.' },
+        { t: 'p', text: '[Cargar ventas](app:/ventas) es donde nace cada pronóstico (en el menú, **Mis ventas**). Tus archivos y conexiones viven en otra pantalla, [Fuentes de datos](/docs/tutorial-datos-y-analisis/archivos): el enlace **«Ver mis archivos y conexiones →»** lleva allí. Arriba, la barra de pasos: **1. Sube tus ventas**, **2. Confirma columnas** y **3. El sistema aprende**. Al terminar, la app abre [Pronósticos](/docs/tutorial-datos-y-analisis/pronosticos) con la corrida nueva, que pasa a ser la que usa la app para planificar.' },
         { t: 'note', tone: 'info', title: 'Quién puede usarla', text: 'Subir ventas y entrenar es para **analistas** y **administradores**; un usuario de solo lectura recibe un aviso de que su rol no puede hacerlo. Tu plan fija cuántos entrenamientos puedes hacer por día: la pantalla lo dice junto al botón («Te quedan N de M entrenamientos de hoy.»).' },
         { t: 'img', src: 'mis-ventas-01-subir', size: [2880, 1800], alt: 'Paso 1 Sube tus ventas con las pestañas Subir archivo nuevo, Usar un archivo ya subido y Repetir una carga anterior, la guía del archivo y la zona para soltarlo', caption: 'Paso 1: elige de dónde salen las ventas.' },
 
         { t: 'h2', id: 'file', text: 'Qué archivo necesitas' },
-        { t: 'p', text: 'Un CSV o Excel (.xlsx, .xls) con al menos **fecha, producto y cantidad vendida**, una fila por producto y fecha. La guía de la pantalla muestra las columnas **Obligatorias** y **Opcionales**, «Así se ve un archivo correcto», la lista «Antes de subirlo, revisa que…» y los botones **Descargar plantilla CSV** y **Descargar plantilla Excel (.xlsx)**. Al pie hay un ejemplo de cómo debe verse.' },
+        { t: 'p', text: 'Un CSV o Excel (.xlsx, .xls) con al menos **fecha, producto y cantidad vendida**, una fila por producto y fecha. La zona para soltar el archivo va primero; debajo, una guía plegable muestra las columnas **Obligatorias** y **Opcionales**, «Así se ve un archivo correcto», unos consejos («Para que salga bien a la primera») y los botones **Descargar plantilla CSV** y **Descargar plantilla Excel (.xlsx)**.' },
         { t: 'p', text: 'Antes de subirlo, el navegador revisa el CSV y te dice fila por fila lo que encuentre («fila 214: fecha inválida…»), con la plantilla a mano para corregirlo.' },
 
         { t: 'h2', id: 'step-1', text: 'Paso 1: Sube tus ventas' },
@@ -32,6 +32,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['¿Hasta cuándo quieres planificar?', '**4 semanas**, **8 semanas**, **6 meses** u **Otro plazo** (un número en días, semanas o meses; máximo 365 días). Como guía, planifica hasta un tercio del historial que tengas. Cada detalle tiene un alcance: el diario llega a 90 días, el semanal a 26 semanas y el mensual a 12 meses; si pides más, la pantalla dice hasta dónde llegará. Si el tiempo de entrega de un proveedor o producto lo exige, StockAI amplía el horizonte y lo avisa; nunca lo acorta.'],
           ['Resumir tus ventas por', '**Auto (recomendado)**, **Diario**, **Semanal** o **Mensual**.'],
           ['¿En qué país vendes?', 'Costa Rica, Colombia, México, Perú, Chile, Argentina, Ecuador, Guatemala, Panamá, República Dominicana, España o Estados Unidos. Se usa para los feriados, que son de los días que más mueven las ventas.'],
+          ['Velocidad del entrenamiento', '**Rápido** (3 modelos en vez de 5, sin Prophet, el que más tarda en catálogos grandes: tarda una fracción del tiempo y puede ser algo menos exacto en productos con temporadas marcadas), **Equilibrado** (lo de siempre: 5 modelos compiten por cada producto) o **Más preciso** (suma ETS, 6 modelos; puede tardar algo más). Las tres prueban el pronóstico contra tus ventas pasadas y calculan el colchón de seguridad igual.'],
         ] },
         { t: 'p', text: 'Al subir el archivo (o elegir uno), StockAI lo lee. Si reconoce con certeza las tres columnas obligatorias, salta directo al paso 3 y te dice cuáles usó («Reconocimos las columnas de tu archivo: producto…, fecha… y cantidad vendida…») con el enlace **«Cambiar columnas»** para volver atrás. Si no, te lleva al paso 2.' },
         { t: 'note', tone: 'warn', title: 'El botón de datos de ejemplo', text: '**«▶ Probar con datos de ejemplo»** carga ventas ficticias de 14 productos y entrena con ellas para mostrarte el semáforo. Usa uno de tus entrenamientos del día y la corrida queda en tu cuenta. Úsalo solo para conocer la app.' },
@@ -61,13 +62,14 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'note', tone: 'warn', title: 'Cuando el archivo no sirve', text: 'Si al archivo le falta algo que no se puede corregir, verás «Todavía no podemos usar este archivo» y el botón **«Subir otro archivo»**, con la pista «¿Leímos mal una columna? Corrígela arriba y volvemos a revisar el archivo.». No hay un «continuar de todos modos»: entrenar con columnas mal leídas aprendería una historia que no pasó. Si pides un horizonte mayor a un tercio de tu historial, un aviso lo dice, pero puedes seguir.' },
 
         { t: 'h2', id: 'step-3', text: 'Paso 3: El sistema aprende' },
-        { t: 'p', text: 'StockAI configura solo el resto del cálculo y entrena. La barra de avance va nombrando cada etapa: cargar el archivo, completar días sin registro, revisar ventas atípicas y la calidad de los datos, elegir el mejor método por producto, entrenar, medir la precisión, calcular la demanda de los próximos días y cuánto conviene pedir, y guardar. Si el archivo trae inventario, también actualiza tu stock. **No cierres la pestaña** mientras dice «Esto puede tomar algunos minutos…».' },
+        { t: 'p', text: 'StockAI configura solo el resto del cálculo y entrena. La barra de avance va nombrando cada etapa: cargar el archivo, completar días sin registro, revisar ventas atípicas y la calidad de los datos, elegir el mejor método por producto, entrenar, medir la precisión, calcular la demanda de los próximos días y cuánto conviene pedir, y guardar. Si el archivo trae inventario, también actualiza tu stock. Arriba, una sola barra con el porcentaje y tres etapas: **Leer y revisar tus ventas**, **Entrenar los modelos de pronóstico** y **Calcular qué y cuánto pedir**.' },
+        { t: 'p', text: 'No hace falta esperar en la pantalla: «Puedes seguir usando la app: el entrenamiento sigue en el servidor y la barra de arriba te avisa cuando termine.» Mientras entrena, si tu empresa todavía no tiene stock cargado, aparece **«Mientras entrena: sube tu inventario»** (sin stock el pronóstico sale, pero no se puede decir qué ni cuánto pedir); si ya tienes, **«¿Cambió tu inventario? Actualízalo aquí»**. Ambos abren el mismo asistente de importación de stock de [Configurar inventario](/docs/tutorial-inventario/configurar-inventario).' },
         { t: 'p', text: 'Lo que se configura automáticamente:' },
         { t: 'table', head: ['Parte', 'Qué se usa'], rows: [
           ['Columnas', 'Las que confirmaste en el paso 2.'],
           ['Variables', 'Ventas de 1, 7, 14 y 28 periodos atrás, promedios móviles de 7, 14 y 28, promedios exponenciales de 7 y 14, el cambio respecto al periodo anterior, calendario y los feriados del país elegido.'],
-          ['Modelos', 'Un modelo global que aprende de todos tus productos, LightGBM, Prophet, Croston (para venta intermitente) y XGBoost. El sistema elige por producto los que convienen.'],
-          ['Validación', 'Prueba en el tiempo (walk-forward) con 3 cortes, 80 % para entrenar y al menos 20 registros de historia.'],
+          ['Modelos', 'Según la velocidad elegida: un modelo global que aprende de todos tus productos, LightGBM, Prophet, Croston (para venta intermitente) y XGBoost en **Equilibrado**; sin Prophet ni XGBoost en **Rápido**; más ETS en **Más preciso**. El sistema elige por producto los que convienen.'],
+          ['Validación', 'Prueba en el tiempo (walk-forward) con 8 cortes en las tres velocidades, 80 % para entrenar y al menos 20 registros de historia.'],
           ['Pronóstico', 'El horizonte y el detalle de Opciones. Se calculan las vistas por periodo (por ejemplo diaria y semanal); te llevamos al resultado en cuanto la primera está lista y el resto sigue en segundo plano.'],
           ['Negocio', 'Nivel de servicio 95 %, tiempo de entrega 15 días, costo de mantener inventario 20 % y quedarse sin stock cuesta 3 veces más que sobrar. Ajusta luego los valores reales por producto y proveedor en Inventario y Proveedores.'],
         ] },
@@ -87,7 +89,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
       nav: 'Archivos',
       description: 'Todos tus archivos y conexiones a bases de datos en un lugar: súbelos, revisa sus filas, analiza cada producto, edita columnas y filas en una copia, reemplaza un archivo o consulta tu base con SQL de solo lectura.',
       blocks: [
-        { t: 'p', text: '[Fuentes de datos](app:/archivos) es la biblioteca de tus datos. Comparte pestaña con **Cargar ventas** ([Mis ventas](/docs/tutorial-datos-y-analisis/mis-ventas)): allí entrenas un pronóstico; aquí guardas, revisas y preparas los datos. A la izquierda está la lista de fuentes; a la derecha, la fuente abierta.' },
+        { t: 'p', text: '[Fuentes de datos](app:/archivos) es la biblioteca de tus datos, con su propia entrada en el menú. Para entrenar un pronóstico nuevo, el botón **«Ir a Mis ventas →»** te lleva a [Mis ventas](/docs/tutorial-datos-y-analisis/mis-ventas); aquí guardas, revisas y preparas los datos. A la izquierda está la lista de fuentes; a la derecha, la fuente abierta.' },
         { t: 'img', src: 'archivos-01-pantalla', size: [2880, 1800], alt: 'Fuentes de datos con la lista de fuentes a la izquierda y la vista previa de un archivo a la derecha', caption: 'La lista de fuentes y un archivo abierto en Vista previa.' },
         { t: 'note', tone: 'info', title: 'Quién puede hacer qué', text: 'Todos los roles ven las fuentes, su vista previa y su análisis. Subir, renombrar, reemplazar, editar, eliminar, probar conexiones y escribir consultas SQL es para analistas y administradores; un usuario de solo lectura que abre el editor SQL ve «Escribir y ejecutar consultas sobre la base de datos de la empresa es para analistas y administradores…».' },
 
@@ -143,7 +145,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
 
         { t: 'h3', id: 'replace-delete', text: 'Reemplazar y eliminar' },
         { t: 'steps', items: [
-          'Para reemplazar, abre **«Reemplazar archivo»** y suelta el archivo nuevo. Mientras sube dice «Reemplazando archivo…» y luego recarga la vista previa.',
+          'Abre **«Reemplazar archivo»**, elige en **«Cómo usar el archivo nuevo»** y suelta el archivo. **Agregar ventas** (la opción de siempre) es para un archivo con los días nuevos o un producto nuevo: los días nuevos se suman, un día que ya estaba se actualiza y nada se borra; al terminar dice cuántas filas entraron, cuántas se actualizaron y cuántos productos son nuevos. **Reemplazar todo** es para un archivo corregido con todo el historial: reemplaza los datos actuales.',
           'Para eliminar, pulsa la **papelera** y confirma «Eliminar "…"? Esto no se puede deshacer.».',
         ] },
         { t: 'note', tone: 'warn', title: 'Un archivo usado por un pronóstico no se borra', text: 'Si alguna corrida (aunque esté archivada) se entrenó con esa fuente, eliminarla se rechaza con «No se puede eliminar: esta fuente de datos la usan N sesiones…»: las corridas se guardan para siempre con sus datos. Al reemplazar un archivo, el anterior no se borra: se guarda aparte.' },
@@ -154,6 +156,16 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['Editor de consultas', 'Escribe un `SELECT` y pulsa **Ejecutar**: ves las filas por páginas, el tiempo que tardó y si hay más. **Guardar consulta** la deja como la consulta de la fuente. **Descargar Excel** y **Exportar CSV** bajan el resultado completo. **Usar como dataset** guarda el resultado completo como un archivo para entrenar, que aparece en Mis ventas. El botón del esquema muestra u oculta tablas y columnas. Mientras la conexión no esté establecida, la pestaña pide probarla primero.'],
           ['Conexión', 'Cambia los datos de conexión (deja la contraseña en blanco para conservarla) y pulsa **Guardar cambios**: se prueba de inmediato. Desde aquí también se enlaza la sincronización de inventario.'],
         ] },
+        { t: 'h3', id: 'sales-sync', text: 'Mantener las ventas al día' },
+        { t: 'p', text: 'En una base SQL con la consulta de ventas ya guardada (**«Guardar consulta»**), la tarjeta **«Mantener las ventas al día»** conecta esas ventas para siempre: StockAI lee la consulta completa una vez y después, cada cierto tiempo, vuelve a leer solo los últimos días. Entran las ventas nuevas, las correcciones y las anulaciones, sin que nadie suba archivos. ¿No sabes qué consulta escribir? El **«Asistente de ventas»** (**«Buscar mis ventas»**) revisa tus tablas sin modificar nada y te propone una (ver [Fuentes SQL](/docs/integraciones/fuentes-sql#query)).' },
+        { t: 'dl', items: [
+          ['Columna de fecha', 'La que dice de qué día es cada venta; **«Detectarla sola»** la busca por ti.'],
+          ['Revisar la base', 'Cada cuánto vuelve a leer: de cada hora a una vez al día.'],
+          ['Volver a leer', 'Cuántos días hacia atrás relee cada vez (de 3 a 90): cubren las correcciones y las ventas registradas tarde. Lo anterior a esa ventana no se toca.'],
+          ['Actualizar el pronóstico cuando lleguen ventas nuevas', 'Recalcula con los modelos ya entrenados (minutos, no horas). Si todavía no entrenaste con estos datos, empieza con el primer entrenamiento.'],
+        ] },
+        { t: 'p', text: '**«Conectar y cargar ventas»** hace la primera carga (con millones de filas puede tardar unos minutos) y crea el archivo **«{nombre} (en vivo)»**, que entrenas en [Mis ventas](/docs/tutorial-datos-y-analisis/mis-ventas) como cualquier otro. Desde ahí la tarjeta muestra el estado («Al día: ventas hasta el …», «La última lectura falló», «Detenida: necesita que alguien la revise»), la última lectura correcta, el último cambio recibido, la próxima lectura y las filas guardadas, con **«Sincronizar ahora»**, **«Pausar»** / **«Reanudar»** y **«Dejar de sincronizar»** (los datos ya cargados y los pronósticos hechos con ellos se quedan; solo dejan de actualizarse). Si una lectura trae de pronto muchas menos filas, se rechaza y se conserva el historial.' },
+        { t: 'p', text: 'Activarla es para analistas y administradores; un usuario de solo lectura ve la tarjeta con ese aviso.' },
         { t: 'note', tone: 'info', title: 'Solo lectura', text: 'StockAI se conecta a tu base solo para leer: nunca crea, cambia ni borra nada en ella. Las columnas de la fuente son las que pongas en el `SELECT`; para editar a mano, hazlo sobre un archivo cargado.' },
 
         { t: 'p', text: 'Cuando la fuente está lista, entrénala desde [Mis ventas](/docs/tutorial-datos-y-analisis/mis-ventas). Si un archivo se rechaza, revisa [Archivo rechazado](/docs/solucion-de-problemas/archivo-rechazado).' },
@@ -182,7 +194,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'dl', items: [
           ['Buscar productos…', 'Por código o nombre. Arriba dice «N de M productos».'],
           ['Ordenar productos por', '**Urgencia** (primero lo que hay que pedir), **Impacto** (cantidad a pedir por costo) o **Precisión**.'],
-          ['Cada fila', 'Código y nombre, el semáforo, la cantidad «a pedir» (o «Nada que pedir»), cuánto acierta el modelo («Acierta N%») y una mini curva del stock reciente.'],
+          ['Cada fila', 'Código y nombre, el semáforo, la cantidad «a pedir» (o «Nada que pedir»), cuánto acierta el modelo («Acierta N%») y una mini curva del stock reciente. Un producto con pronóstico pero sin stock cargado dice «Falta cargar su stock».'],
         ] },
 
         { t: 'h2', id: 'buyer-view', text: 'Vista comprador' },
@@ -353,7 +365,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'p', text: 'Cada aviso trae dos botones: **«Subir ventas»** (te lleva a [Archivos](/docs/tutorial-datos-y-analisis/archivos)) y **«Hacer una prueba histórica»** (baja hasta la tarjeta de la prueba).' },
 
         { t: 'h2', id: 'backtest', text: 'Prueba histórica: medir sin esperar al futuro' },
-        { t: 'img', src: 'precision-04-prueba-historica', size: [2356, 282], alt: 'Tarjeta Prueba histórica con el campo Ocultar los últimos y el botón Hacer la prueba', caption: 'La prueba histórica crea una corrida nueva; no toca tus archivos ni la corrida elegida.' },
+        { t: 'img', src: 'precision-04-prueba-historica', size: [2356, 338], alt: 'Tarjeta Prueba histórica con el campo Ocultar los últimos y el botón Hacer la prueba', caption: 'La prueba histórica crea una corrida nueva; no toca tus archivos ni la corrida elegida.' },
         { t: 'p', text: 'Si no quieres esperar a que lleguen ventas nuevas, la prueba histórica oculta los últimos periodos de tus datos, pronostica con lo anterior y compara con lo que de verdad se vendió en esos periodos.' },
         { t: 'steps', items: [
           'Elige arriba la **Corrida** que quieres probar.',
@@ -365,6 +377,15 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'note', tone: 'warn', title: 'Lo que se rechaza', text: 'La prueba se rechaza si el archivo con el que se entrenó la corrida ya no existe, si a la corrida le falta configuración, si pides ocultar más periodos de los que el pronóstico de esa granularidad alcanza, o si al ocultarlos quedaría muy poco historial. Cuenta como una corrida más en el límite de tu plan: si ya estás en el tope, se rechaza (nunca se borra nada para hacer espacio). Además guarda una copia recortada del archivo como un archivo más, con el nombre «… (until fecha)».' },
         { t: 'note', tone: 'info', title: 'No afecta tus compras', text: 'Las corridas de prueba histórica nunca se usan para planificar ni para el semáforo.' },
 
+        { t: 'h2', id: 'decisions', text: 'Decisiones de compra' },
+        { t: 'p', text: 'La pestaña **«Decisiones de compra»**, junto a **«Pronóstico»**, califica lo que compraste en vez de lo que se pronosticó. Cada producto que pediste en una orden es una decisión, y se califica cuando la orden llega completa (las abiertas no se califican). Arriba eliges **«Órdenes hechas en»** los últimos N días.' },
+        { t: 'dl', items: [
+          ['El stock aguantó hasta la llegada', 'En qué parte de las órdenes completas ninguna lectura de stock llegó a cero entre el pedido y la llegada, frente al nivel de servicio que prometía la recomendación de ese día («Prometido … ; logrado …»). Una orden sin ninguna lectura de stock durante la espera no cuenta ni como acierto ni como quiebre.'],
+          ['Cobertura al llegar (mediana)', 'Con cuántas semanas de demanda quedó el stock justo después de completar la orden, y cuántas llegaron a zona de sobrestock según tu semáforo.'],
+          ['Llegó en el plazo planificado', 'Cuántas órdenes se completaron dentro del plazo de entrega que usaba el plan el día del pedido (con unos días de gracia), y cuánto tardaron en promedio las tardías.'],
+          ['Por grupo', 'La misma calificación por clase ABC, por proveedor, por producto y por mes de la orden: Decisiones, Quiebres, Servicio logrado, Prometido, Cobertura al llegar, Sobrestock al llegar y A tiempo.'],
+        ] },
+        { t: 'note', tone: 'info', title: 'Se mide desde que se guarda', text: 'Nada se reconstruye hacia atrás: el recuadro **«Desde cuándo se mide»** dice desde qué fecha se guarda cada dato (la demanda y el plazo del plan, la promesa de servicio y la clase, el stock al llegar cada orden). Para que haya cifras, registra las llegadas en [Pedidos](/docs/tutorial-compras/pedidos).' },
         { t: 'h2', id: 'related', text: 'Relacionado' },
         { t: 'ul', items: [
           '[Pronósticos](/docs/tutorial-datos-y-analisis/pronosticos): el pronóstico que aquí se evalúa, con un enlace directo a esta pantalla.',
@@ -590,8 +611,10 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['Valor de la compra, Unidades a pedir, Productos para pedir ya, Productos con sobrestock', 'Cuatro indicadores con la cifra del escenario, dos barras en la misma escala (gris el plan actual, color el escenario) y la diferencia, o «Sin cambio».'],
           ['Ver todas las cifras', 'Despliega la tabla completa con Plan actual, Escenario y Diferencia para cada métrica.'],
         ] },
-        { t: 'img', src: 'escenarios-03-productos', size: [1408, 4254], alt: 'Tabla Productos más afectados con el semáforo, la cantidad a pedir, la diferencia, la demanda diaria y la entrega', caption: 'Qué productos cambian más con el escenario.' },
+        { t: 'img', src: 'escenarios-03-productos', size: [1408, 4704], alt: 'Tabla Productos más afectados con el semáforo, la cantidad a pedir, la diferencia, la demanda diaria y la entrega', caption: 'Qué productos cambian más con el escenario.' },
         { t: 'p', text: '**«Productos más afectados»** lista, por producto: **Semáforo** en el escenario, **Cantidad a pedir**, **Diferencia** contra el plan, **Demanda diaria** y **Entrega (días)**. Si el escenario no cambia ninguna compra: «Este escenario no cambia ninguna decisión de compra.».' },
+        { t: 'h3', id: 'per-period', text: 'Cómo cambia la demanda, periodo a periodo' },
+        { t: 'p', text: 'Para los productos que nombra una regla (o, si la regla es general, los cinco que más cambian), un gráfico muestra la demanda **Normal** frente a **Con el escenario**, periodo a periodo. La franja sombreada, **«Mientras llega el pedido»**, es lo que tarda tu proveedor: la demanda que el pedido tiene que cubrir. Debajo, una frase dice por qué el pedido sube, baja o no cambia: por ejemplo, que en los días que tarda el proveedor ese producto vendería más unidades y lo que tienes entre stock y en camino no alcanza, o que todavía lo cubre y no hace falta pedir más.' },
 
         { t: 'h2', id: 'save-load', text: 'Guardar, cargar y eliminar escenarios' },
         { t: 'steps', items: [
@@ -616,8 +639,8 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
       nav: 'Impacto',
       description: 'El historial de lo que hiciste con StockAI: órdenes generadas, líneas urgentes pedidas, valor de compra gestionado, cuánto seguiste las recomendaciones y cómo cambió tu sobrestock mes a mes.',
       blocks: [
-        { t: 'p', text: '[Impacto & ROI](app:/impacto) suma registros que la app ya escribió: las órdenes que generaste, las decisiones que tomaste sobre cada recomendación y las mediciones mensuales de tu inventario. Es una pantalla de solo lectura y la ven todos los roles.' },
-        { t: 'note', tone: 'info', title: 'Registros, no promesas', text: 'StockAI no estima ahorros ni cuenta quiebres evitados: para eso habría que saber qué habría pasado si no hubieras comprado, y eso no está en tus datos. Cada cifra dice lo que quedó registrado, y cuando no hay datos lo escribe en vez de mostrar un cero.' },
+        { t: 'p', text: '[Impacto & ROI](app:/impacto) suma registros que la app ya escribió: las órdenes que generaste, las decisiones que tomaste sobre cada recomendación y las mediciones mensuales de tu inventario. Es una pantalla de solo lectura y la ven todos los roles. Se abre desde la pestaña **Impacto**, junto a [Pedidos](/docs/tutorial-compras/pedidos), porque cuenta las órdenes.' },
+        { t: 'note', tone: 'info', title: 'Registros, no promesas', text: 'StockAI no estima ahorros ni cuenta quiebres evitados: para eso habría que saber qué habría pasado si no hubieras comprado, y eso no está en tus datos. Cada cifra dice lo que quedó registrado, y cuando no hay datos lo escribe en vez de mostrar un cero. La única excepción es la [simulación](#what-if), rotulada como tal.' },
         { t: 'img', src: 'impacto-01-pantalla', size: [2880, 1800], alt: 'Pantalla Impacto y ROI con el resumen del último mes cerrado y los contadores de tu historial con StockAI', caption: 'Arriba, el resumen del último mes cerrado; debajo, tu historial acumulado.' },
 
         { t: 'h2', id: 'monthly-recap', text: 'Resumen del mes' },
@@ -653,6 +676,16 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'p', text: 'En el celular cada mes es una tarjeta; al tocarla se abre una hoja con las cinco cifras.' },
 
+        { t: 'h2', id: 'what-if', text: '¿Y si hubieras comprado con StockAI?' },
+        { t: 'p', text: 'Esta tarjeta es la única cifra estimada de la pantalla, y lo dice: es una **simulación**, no un registro. Repite tu propio historial de ventas de los últimos 3, 6 o 12 meses (**«Periodo simulado»**) dos veces, desde el mismo stock inicial: una con la regla de compra de StockAI y otra con una regla simple («cada mes, pedir lo vendido el mes anterior»). En cada día simulado StockAI decide solo con lo vendido antes: nunca ve una venta futura.' },
+        { t: 'img', src: 'impacto-03-simulacion', size: [2880, 1800], alt: 'Tarjeta ¿Y si hubieras comprado con StockAI? con el periodo simulado y las columnas StockAI (simulado), Regla simple (simulada) y Lo que hiciste (registrado)', caption: 'La simulación, rotulada como tal, con tus propias ventas.' },
+        { t: 'dl', items: [
+          ['Columnas', '**StockAI (simulado)**, **Regla simple (simulada)** y **Lo que hiciste (registrado)**, esta última solo donde tu registro de stock alcanza para verlo.'],
+          ['Filas', 'Con ventas perdidas, Unidades sin vender por falta de stock, Ventas perdidas (a precio de venta), Demanda atendida, Cerraron sin existencias, Stock promedio, Capital inmovilizado promedio y Líneas de pedido.'],
+          ['Productos con más venta en el periodo', 'Por producto, cuánto quedó sin vender y el stock promedio con cada regla.'],
+          ['Cómo se calculó', 'De dónde sale cada número: el archivo de ventas, el tiempo de entrega y el nivel de servicio de hoy de cada producto, el stock inicial (el registrado o, si no hay registro, el que StockAI habría pedido), la frecuencia de pedido de cada proveedor y cuántos productos tienen costo y precio (los totales en dinero llevan «≥» cuando faltan).'],
+        ] },
+        { t: 'p', text: 'Necesita un pronóstico entrenado y, además del periodo, un mes de ventas anterior para aprender; si no alcanza, la tarjeta dice cuántos meses se pueden simular.' },
         { t: 'h2', id: 'bottom', text: 'Al final de la pantalla' },
         { t: 'ul', items: [
           '**«Ver pedidos y registrar llegadas →»** te lleva a [Pedidos](/docs/tutorial-compras/pedidos).',
@@ -697,7 +730,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
 
         { t: 'h2', id: 'row-actions', text: 'Acciones de cada fila' },
-        { t: 'img', src: 'historial-02-renombrar', size: [2352, 296], alt: 'Fila del historial con el campo para renombrar y los botones Guardar nombre y Cancelar edición', caption: 'Renombrar se hace en la misma fila.' },
+        { t: 'img', src: 'historial-02-renombrar', size: [2386, 398], alt: 'Fila del historial con el campo para renombrar y los botones Guardar nombre y Cancelar edición', caption: 'Renombrar se hace en la misma fila.' },
         { t: 'dl', items: [
           ['Clic en la fila', 'Si la corrida está Completada, abre sus resultados en [Pronósticos](/docs/tutorial-datos-y-analisis/pronosticos).'],
           ['Diana · Comparar con lo que pasó', 'Abre [Pronóstico vs. realidad](/docs/tutorial-datos-y-analisis/precision) con esa corrida. Aparece en corridas completadas cuando tienes al menos dos.'],
@@ -810,6 +843,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
 
         { t: 'h2', id: 'dictation', text: 'Dictar con el micrófono' },
         { t: 'p', text: 'El botón del micrófono (**Dictar con el micrófono**) transcribe lo que dices en el cuadro de texto mientras hablas («Te escucho… habla y verás el texto aquí»). Púlsalo otra vez para **Detener el dictado**. Lo hace el navegador: si no lo permite, el botón lo dice («Prueba con Chrome, Edge o Safari»).' },
+        { t: 'p', text: 'El dictado solo escribe en este cuadro. Para usar toda la app hablando — abrir pantallas, pulsar botones y escuchar la respuesta en voz alta con un enlace para ir ahí — usa el [modo de voz](/docs/asistente/modo-de-voz), el micrófono de la barra de arriba.' },
 
         { t: 'note', tone: 'info', text: 'El asistente responde siempre sobre la cuenta completa y la actualización activa. Ya no hay que elegir una sesión ni filtrar «fuentes de datos» para preguntar.' },
         { t: 'h2', id: 'limits', text: 'Límites' },
@@ -834,12 +868,12 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
       nav: 'My sales',
       description: 'The three-step wizard that turns your sales history into forecasts: upload the file (or reuse one), confirm which column is which, and StockAI trains the models and takes you to the result.',
       blocks: [
-        { t: 'p', text: '[Upload sales](app:/ventas) is where every forecast starts. It shares a tab strip with [Data sources](/docs/tutorial-datos-y-analisis/archivos). At the top, the step bar: **1. Upload your sales**, **2. Confirm columns** and **3. The system learns**. When it finishes, the app opens [Forecasts](/docs/tutorial-datos-y-analisis/pronosticos) on the new run, which becomes the one the app plans from.' },
+        { t: 'p', text: '[Upload sales](app:/ventas) is where every forecast starts (**My sales** in the menu). Your files and connections live on another screen, [Data sources](/docs/tutorial-datos-y-analisis/archivos): the **"See my files and connections →"** link goes there. At the top, the step bar: **1. Upload your sales**, **2. Confirm columns** and **3. The system learns**. When it finishes, the app opens [Forecasts](/docs/tutorial-datos-y-analisis/pronosticos) on the new run, which becomes the one the app plans from.' },
         { t: 'note', tone: 'info', title: 'Who can use it', text: 'Uploading sales and training are for **analysts** and **admins**; a read-only user is told their role cannot do it. Your plan sets how many trainings you can run per day: the screen says so next to the button (“You have N of M trainings left today.”).' },
         { t: 'img', src: 'mis-ventas-01-subir', size: [2880, 1800], alt: 'Step 1 Upload your sales with the Upload a new file, Use a file you already uploaded and Repeat a previous upload tabs, the file guide and the drop zone', caption: 'Step 1: choose where the sales come from.' },
 
         { t: 'h2', id: 'file', text: 'The file you need' },
-        { t: 'p', text: 'A CSV or Excel file (.xlsx, .xls) with at least **date, product and quantity sold**, one row per product and date. The screen’s guide shows the **Required** and **Optional** columns, “What a correct file looks like”, the “Before uploading, check that…” list and the **Download CSV template** and **Download Excel template (.xlsx)** buttons. An example of how it should look sits at the bottom.' },
+        { t: 'p', text: 'A CSV or Excel file (.xlsx, .xls) with at least **date, product and quantity sold**, one row per product and date. The drop zone comes first; below it, a folding guide shows the **Required** and **Optional** columns, “What a correct file looks like”, a few tips (“To get it right the first time”) and the **Download CSV template** and **Download Excel template (.xlsx)** buttons.' },
         { t: 'p', text: 'Before uploading, the browser checks the CSV and tells you row by row what it finds (“row 214: invalid date…”), with the template at hand to fix it.' },
 
         { t: 'h2', id: 'step-1', text: 'Step 1: Upload your sales' },
@@ -856,6 +890,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['How far ahead do you want to plan?', '**4 weeks**, **8 weeks**, **6 months** or **Another period** (a number of days, weeks or months; 365 days at most). As a guide, plan up to a third of the history you have. Each detail level has a reach: daily goes to 90 days, weekly to 26 weeks and monthly to 12 months; if you ask for more, the screen says how far it will go. If a supplier’s or product’s lead time requires it, StockAI extends the horizon and says so; it never shortens it.'],
           ['Sum up your sales by', '**Auto (recommended)**, **Daily**, **Weekly** or **Monthly**.'],
           ['Which country do you sell in?', 'Costa Rica, Colombia, Mexico, Peru, Chile, Argentina, Ecuador, Guatemala, Panama, Dominican Republic, Spain or United States. It is used for public holidays, which are among the days that move sales the most.'],
+          ['Training speed', '**Fast** (3 models instead of 5, without Prophet, the slowest on large catalogues: it takes a fraction of the time and can be slightly less accurate on strongly seasonal products), **Balanced** (the usual: 5 models compete for each product) or **More accurate** (adds ETS, 6 models; it can take a little longer). All three test the forecast against your past sales and size the safety cushion the same way.'],
         ] },
         { t: 'p', text: 'When you upload (or pick) a file, StockAI reads it. If it recognises the three required columns with certainty, it jumps straight to step 3 and tells you which ones it used (“We recognised the columns of your file: product…, date… and quantity sold…”) with the **“Change columns”** link to go back. Otherwise it takes you to step 2.' },
         { t: 'note', tone: 'warn', title: 'The sample data button', text: '**“▶ Try with sample data”** loads fictional sales for 14 products and trains on them to show you the stock signals. It uses one of your daily trainings and the run stays in your account. Use it only to get to know the app.' },
@@ -885,13 +920,14 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'note', tone: 'warn', title: 'When the file cannot be used', text: 'If the file lacks something that cannot be fixed, you see “We cannot use this file yet” and the **“Upload another file”** button, with the hint “Did we read a column wrong? Fix it above and we will check the file again.” There is no “continue anyway”: training on misread columns would learn a history that never happened. If you ask for a horizon longer than a third of your history, a notice says so, but you can carry on.' },
 
         { t: 'h2', id: 'step-3', text: 'Step 3: The system learns' },
-        { t: 'p', text: 'StockAI sets up the rest of the calculation on its own and trains. The progress bar names each stage: loading the file, filling in days with no records, reviewing unusual sales and data quality, picking the best method per product, training, measuring accuracy, working out demand for the coming days and how much to order, and saving. If the file carries inventory, it also updates your stock. **Do not close the tab** while it says “This may take a few minutes…”.' },
+        { t: 'p', text: 'StockAI sets up the rest of the calculation on its own and trains. The progress bar names each stage: loading the file, filling in days with no records, reviewing unusual sales and data quality, picking the best method per product, training, measuring accuracy, working out demand for the coming days and how much to order, and saving. If the file carries inventory, it also updates your stock. At the top, a single bar with the percentage and three stages: **Read and check your sales**, **Train the forecast models** and **Work out what and how much to order**.' },
+        { t: 'p', text: 'There is no need to wait on the screen: “You can keep using the app: training continues on the server and the bar at the top tells you when it finishes.” While it trains, if your company has no stock loaded yet, **“While it trains: upload your inventory”** appears (without stock the forecast comes out, but nobody can tell you what or how much to order); if you already have some, **“Did your inventory change? Update it here”**. Both open the same stock import wizard as [Set up inventory](/docs/tutorial-inventario/configurar-inventario).' },
         { t: 'p', text: 'What is configured automatically:' },
         { t: 'table', head: ['Part', 'What is used'], rows: [
           ['Columns', 'The ones you confirmed in step 2.'],
           ['Features', 'Sales 1, 7, 14 and 28 periods back, moving averages over 7, 14 and 28, exponential averages over 7 and 14, the change from the previous period, calendar and the chosen country’s holidays.'],
-          ['Models', 'A global model that learns from all your products, LightGBM, Prophet, Croston (for intermittent sales) and XGBoost. The system picks the right ones per product.'],
-          ['Validation', 'Testing over time (walk-forward) with 3 splits, 80% for training and at least 20 records of history.'],
+          ['Models', 'Depending on the speed chosen: a global model that learns from all your products, LightGBM, Prophet, Croston (for intermittent sales) and XGBoost on **Balanced**; without Prophet or XGBoost on **Fast**; plus ETS on **More accurate**. The system picks the right ones per product.'],
+          ['Validation', 'Testing over time (walk-forward) with 8 splits at all three speeds, 80% for training and at least 20 records of history.'],
           ['Forecast', 'The horizon and detail from Options. The period views are computed (for example daily and weekly); you are taken to the result as soon as the first one is ready and the rest continues in the background.'],
           ['Business', 'Service level 95%, lead time 15 days, holding cost 20%, and running out costs 3 times more than having spare. Later, set the real values per product and supplier in Inventory and Suppliers.'],
         ] },
@@ -911,7 +947,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
       nav: 'Files',
       description: 'All your files and database connections in one place: upload them, review their rows, analyse each product, edit columns and rows in a copy, replace a file, or query your database with read-only SQL.',
       blocks: [
-        { t: 'p', text: '[Data sources](app:/archivos) is the library of your data. It shares a tab strip with **Upload sales** ([My sales](/docs/tutorial-datos-y-analisis/mis-ventas)): there you train a forecast; here you keep, review and prepare the data. The list of sources is on the left; the open source on the right.' },
+        { t: 'p', text: '[Data sources](app:/archivos) is the library of your data, with its own menu entry. To train a new forecast, the **"Go to My sales →"** button takes you to [My sales](/docs/tutorial-datos-y-analisis/mis-ventas); here you keep, review and prepare the data. The list of sources is on the left; the open source on the right.' },
         { t: 'img', src: 'archivos-01-pantalla', size: [2880, 1800], alt: 'Data sources with the list of sources on the left and a file’s preview on the right', caption: 'The list of sources and a file open on Data Preview.' },
         { t: 'note', tone: 'info', title: 'Who can do what', text: 'Every role sees the sources, their preview and their analysis. Uploading, renaming, replacing, editing, deleting, testing connections and writing SQL queries are for analysts and admins; a read-only user who opens the SQL editor sees “Writing and running queries on the company database is for analysts and administrators…”.' },
 
@@ -967,7 +1003,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
 
         { t: 'h3', id: 'replace-delete', text: 'Replace and delete' },
         { t: 'steps', items: [
-          'To replace, open **“Replace File”** and drop the new file. While it uploads it says “Replacing file…”, then the preview reloads.',
+          'Open **“Replace File”**, choose under **“How to use the new file”** and drop the file. **Add sales** (the default) is for a file with the new days or a new product: new days are added, a day already loaded is updated and nothing is deleted; when it ends it says how many rows came in, how many were updated and how many products are new. **Replace everything** is for a corrected file with the whole history: it replaces the current data.',
           'To delete, click the **trash can** and confirm “Delete "…"? This cannot be undone.”',
         ] },
         { t: 'note', tone: 'warn', title: 'A file a forecast used is not deleted', text: 'If any run (even an archived one) was trained on that source, deleting it is refused with “Cannot delete: this data source is used by N session(s)…”: runs are kept permanently with their data. When you replace a file, the previous one is not erased: it is kept aside.' },
@@ -978,6 +1014,16 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['Query Editor', 'Write a `SELECT` and click **Run**: you see the rows page by page, how long it took and whether there are more. **Save Query** keeps it as the source’s query. **Download Excel** and **Export CSV** download the full result. **Use as dataset** stores the full result as a file to train on, which appears in My sales. The schema button shows or hides tables and columns. Until the connection is established, the tab asks you to test it first.'],
           ['Connection', 'Change the connection details (leave the password blank to keep it) and click **Save Changes**: it is tested immediately. Inventory sync is also linked from here.'],
         ] },
+        { t: 'h3', id: 'sales-sync', text: 'Keeping sales up to date' },
+        { t: 'p', text: 'On a SQL database whose sales query is saved (**“Save Query”**), the **“Keep sales up to date”** card connects those sales for good: StockAI reads the full query once and then, every so often, re-reads only the last days. New sales, corrections and cancellations come in with nobody uploading files. Not sure what query to write? The **“Sales assistant”** (**“Find my sales”**) looks through your tables without changing anything and proposes one (see [SQL sources](/docs/integraciones/fuentes-sql#query)).' },
+        { t: 'dl', items: [
+          ['Date column', 'The one that says which day each sale belongs to; **“Detect it”** looks for it.'],
+          ['Check the database', 'How often it re-reads: from every hour to once a day.'],
+          ['Re-read', 'How many days back it re-reads each time (3 to 90): they cover corrections and sales recorded late. Anything before that window is left alone.'],
+          ['Update the forecast when new sales arrive', 'Recalculates with the models already trained (minutes, not hours). If you have not trained on this data yet, it starts with the first training.'],
+        ] },
+        { t: 'p', text: '**“Connect and load sales”** does the first load (with millions of rows it can take a few minutes) and creates the file **“{name} (live)”**, which you train in [My sales](/docs/tutorial-datos-y-analisis/mis-ventas) like any other. From then on the card shows the state (“Up to date: sales through …”, “The last read failed”, “Stopped: someone needs to look at it.”), the last successful read, the last change received, the next read and the rows stored, with **“Sync now”**, **“Pause”** / **“Resume”** and **“Stop syncing”** (the data already loaded and the forecasts made with it stay; they just stop updating). If a read suddenly brings far fewer rows, it is refused and the history is kept.' },
+        { t: 'p', text: 'Turning it on is for analysts and administrators; a read-only user sees the card with that note.' },
         { t: 'note', tone: 'info', title: 'Read-only', text: 'StockAI connects to your database only to read: it never creates, changes or deletes anything in it. The source’s columns are the ones you put in the `SELECT`; to edit by hand, work on an uploaded file.' },
 
         { t: 'p', text: 'When the source is ready, train it from [My sales](/docs/tutorial-datos-y-analisis/mis-ventas). If a file is rejected, see [File rejected](/docs/solucion-de-problemas/archivo-rechazado).' },
@@ -1006,7 +1052,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'dl', items: [
           ['Search products…', 'By code or name. The header says “N of M products”.'],
           ['Sort products by', '**Urgency** (what needs ordering first), **Impact** (quantity to order times cost) or **Accuracy**.'],
-          ['Each row', 'Code and name, the signal, the quantity “to order” (or “Nothing to order”), how often the model is right (“Right N% of the time”) and a mini curve of recent stock.'],
+          ['Each row', 'Code and name, the signal, the quantity “to order” (or “Nothing to order”), how often the model is right (“Right N% of the time”) and a mini curve of recent stock. A product with a forecast but no stock loaded says “Stock not loaded yet”.'],
         ] },
 
         { t: 'h2', id: 'buyer-view', text: 'Buyer view' },
@@ -1177,7 +1223,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'p', text: 'Each notice carries two buttons: **“Upload sales”** (takes you to [Files](/docs/tutorial-datos-y-analisis/archivos)) and **“Run a back-test”** (scrolls down to the back-test card).' },
 
         { t: 'h2', id: 'backtest', text: 'Back-test: measure without waiting for the future' },
-        { t: 'img', src: 'precision-04-prueba-historica', size: [2356, 282], alt: 'Back-test card with the Hold out the last field and the Run the back-test button', caption: 'A back-test creates a new run; it does not touch your files or the chosen run.' },
+        { t: 'img', src: 'precision-04-prueba-historica', size: [2356, 338], alt: 'Back-test card with the Hold out the last field and the Run the back-test button', caption: 'A back-test creates a new run; it does not touch your files or the chosen run.' },
         { t: 'p', text: 'If you do not want to wait for new sales, a back-test hides the last periods of your data, forecasts from what came before, and compares it with what really sold in those periods.' },
         { t: 'steps', items: [
           'Pick the **Run** you want to test at the top.',
@@ -1189,6 +1235,15 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         { t: 'note', tone: 'warn', title: 'What is refused', text: 'A back-test is refused if the file the run was trained on no longer exists, if the run is missing configuration, if you ask to hide more periods than that granularity’s forecast reaches, or if hiding them would leave too little history. It counts as one more run against your plan’s ceiling: at the ceiling it is refused (nothing is ever deleted to make room). It also stores a trimmed copy of the file as one more file, named “… (until date)”.' },
         { t: 'note', tone: 'info', title: 'It does not affect your purchasing', text: 'Back-test runs are never used for planning or for the stock signals.' },
 
+        { t: 'h2', id: 'decisions', text: 'Purchase decisions' },
+        { t: 'p', text: 'The **“Purchase decisions”** tab, next to **“Forecast”**, grades what you bought instead of what was forecast. Each product you ordered on a purchase order is one decision, graded once the order has fully arrived (open orders are not graded). At the top you pick **“Orders placed in”** the last N days.' },
+        { t: 'dl', items: [
+          ['Stock lasted until arrival', 'The share of complete orders where no stock reading reached zero between ordering and arrival, against the service level the recommendation of that day promised. An order with no stock reading during the wait counts neither as a hit nor as a stock-out.'],
+          ['Cover on arrival (median)', 'How many weeks of demand the stock held right after the order was completed, and how many landed in overstock according to your stock signal.'],
+          ['Arrived within the planned lead time', 'How many orders were completed within the lead time the plan used on the day of the order (with a few days of grace), and how late the late ones were on average.'],
+          ['By group', 'The same grading by ABC class, supplier, product and order month: decisions, stock-outs, service achieved, promised, cover on arrival, overstocked on arrival and on time.'],
+        ] },
+        { t: 'note', tone: 'info', title: 'Measured from when it is stored', text: 'Nothing is rebuilt backwards: the **“Measuring since”** box says from which date each piece of data is stored (the plan\'s demand and lead time, the service promise and class, the stock as each order arrived). For figures to show, record arrivals in [Orders](/docs/tutorial-compras/pedidos).' },
         { t: 'h2', id: 'related', text: 'Related' },
         { t: 'ul', items: [
           '[Forecasts](/docs/tutorial-datos-y-analisis/pronosticos): the forecast evaluated here, with a direct link to this screen.',
@@ -1414,8 +1469,10 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
           ['Purchase value, Units to order, Products to order now, Products with overstock', 'Four indicators with the scenario figure, two bars on the same scale (grey the current plan, colour the scenario) and the difference, or “No change”.'],
           ['Show every figure', 'Expands the full table with Current plan, Scenario and Difference for each metric.'],
         ] },
-        { t: 'img', src: 'escenarios-03-productos', size: [1408, 4254], alt: 'Most affected products table with the signal, quantity to order, difference, daily demand and lead time', caption: 'Which products change most under the scenario.' },
+        { t: 'img', src: 'escenarios-03-productos', size: [1408, 4704], alt: 'Most affected products table with the signal, quantity to order, difference, daily demand and lead time', caption: 'Which products change most under the scenario.' },
         { t: 'p', text: '**“Most affected products”** lists, per product: the **Signal** under the scenario, **Quantity to order**, **Difference** against the plan, **Daily demand** and **Lead time (days)**. If the scenario changes no purchase: “This scenario changes no purchasing decision.”' },
+        { t: 'h3', id: 'per-period', text: 'How demand changes, period by period' },
+        { t: 'p', text: 'For the products a rule names (or, for a general rule, the five that change most), a chart shows demand **Normal** against **With the scenario**, period by period. The shaded band, **“While the order arrives”**, is your supplier\'s lead time: the demand the order has to cover. Below it, one sentence says why the order grows, shrinks or stays the same: for example, that during the supplier\'s lead time the product would sell more units and what you have in stock and on the way is not enough, or that it still covers it and nothing more needs ordering.' },
 
         { t: 'h2', id: 'save-load', text: 'Save, load and delete scenarios' },
         { t: 'steps', items: [
@@ -1440,8 +1497,8 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
       nav: 'Impact',
       description: 'The record of what you did with StockAI: orders generated, urgent lines ordered, purchase value managed, how often you followed the recommendations, and how your overstock changed month by month.',
       blocks: [
-        { t: 'p', text: '[Impact & ROI](app:/impacto) adds up records the app already wrote: the orders you generated, the decisions you made on each recommendation, and the monthly measurements of your inventory. It is read-only and every role can see it.' },
-        { t: 'note', tone: 'info', title: 'Records, not promises', text: 'StockAI does not estimate savings or count stockouts avoided: that would require knowing what would have happened had you not bought, and that is not in your data. Each figure says what was recorded, and when there is no data it says so instead of showing a zero.' },
+        { t: 'p', text: '[Impact & ROI](app:/impacto) adds up records the app already wrote: the orders you generated, the decisions you made on each recommendation, and the monthly measurements of your inventory. It is read-only and every role can see it. You open it from the **Impact** tab next to [Orders](/docs/tutorial-compras/pedidos), because it counts orders.' },
+        { t: 'note', tone: 'info', title: 'Records, not promises', text: 'StockAI does not estimate savings or count stockouts avoided: that would require knowing what would have happened had you not bought, and that is not in your data. Each figure says what was recorded, and when there is no data it says so instead of showing a zero. The one exception is the [simulation](#what-if), labelled as such.' },
         { t: 'img', src: 'impacto-01-pantalla', size: [2880, 1800], alt: 'Impact and ROI screen with the recap of the last closed month and the counters of your history with StockAI', caption: 'At the top, the recap of the last closed month; below, your cumulative history.' },
 
         { t: 'h2', id: 'monthly-recap', text: 'Monthly recap' },
@@ -1477,6 +1534,16 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
         { t: 'p', text: 'On a phone each month is a card; tapping it opens a sheet with the five figures.' },
 
+        { t: 'h2', id: 'what-if', text: 'What if you had bought with StockAI?' },
+        { t: 'p', text: 'This card is the only estimated figure on the screen, and it says so: it is a **simulation**, not a record. It replays your own sales history of the last 3, 6 or 12 months (**“Simulated period”**) twice, from the same starting stock: once with StockAI\'s purchasing rule and once with a simple rule (“every month, order what sold the month before”). On each simulated day StockAI decides only with what sold before: it never sees a future sale.' },
+        { t: 'img', src: 'impacto-03-simulacion', size: [2880, 1800], alt: 'What if you had bought with StockAI? card with the simulated period and the StockAI (simulated), Simple rule (simulated) and What you did (recorded) columns', caption: 'The simulation, labelled as such, on your own sales.' },
+        { t: 'dl', items: [
+          ['Columns', '**StockAI (simulated)**, **Simple rule (simulated)** and **What you did (recorded)**, the last only where your stock record is enough to see it.'],
+          ['Rows', 'With lost sales, Units not sold for lack of stock, Lost sales (at sale price), Demand served, Closed with an empty shelf, Average stock, Average capital tied up and Order lines.'],
+          ['Best-selling products in the period', 'Per product, how much went unsold and the average stock under each rule.'],
+          ['How it was computed', 'Where each number comes from: the sales file, each product\'s lead time and service level as of today, the starting stock (the recorded one or, with no record, the level StockAI would have ordered), each supplier\'s order cadence and how many products have a cost and a price (money totals carry “≥” when some are missing).'],
+        ] },
+        { t: 'p', text: 'It needs a trained forecast and, besides the period, one earlier month of sales to learn from; when there is not enough, the card says how many months can be simulated.' },
         { t: 'h2', id: 'bottom', text: 'At the bottom of the screen' },
         { t: 'ul', items: [
           '**“View orders and record receptions →”** takes you to [Orders](/docs/tutorial-compras/pedidos).',
@@ -1521,7 +1588,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
         ] },
 
         { t: 'h2', id: 'row-actions', text: 'Row actions' },
-        { t: 'img', src: 'historial-02-renombrar', size: [2352, 296], alt: 'History row with the rename field and the Save name and Cancel editing buttons', caption: 'Renaming happens in the row itself.' },
+        { t: 'img', src: 'historial-02-renombrar', size: [2352, 488], alt: 'History row with the rename field and the Save name and Cancel editing buttons', caption: 'Renaming happens in the row itself.' },
         { t: 'dl', items: [
           ['Click the row', 'If the run is Completed, it opens its results in [Forecasts](/docs/tutorial-datos-y-analisis/pronosticos).'],
           ['Target · Compare with what happened', 'Opens [Forecast vs. reality](/docs/tutorial-datos-y-analisis/precision) on that run. Shown on completed runs once you have at least two.'],
@@ -1634,6 +1701,7 @@ export const TUTORIAL_ANALISIS: DocSectionContent<DocPageIdOf<'tutorial-datos-y-
 
         { t: 'h2', id: 'dictation', text: 'Dictate with the microphone' },
         { t: 'p', text: 'The microphone button (**Dictate with the microphone**) types what you say into the box as you speak (“Listening… speak and the text will appear here”). Click it again to **Stop dictation**. The browser does the transcription: if it cannot, the button says so (“Try Chrome, Edge or Safari”).' },
+        { t: 'p', text: 'Dictation only types into this box. To use the whole app by talking — open screens, press buttons, and hear the answer read out loud with a "take me there" link — use [voice mode](/docs/asistente/modo-de-voz), the microphone in the top bar.' },
 
         { t: 'note', tone: 'info', text: 'The assistant always answers about the whole account and the active update. There is no longer a session to pick or a "data sources" filter to set before asking.' },
         { t: 'h2', id: 'limits', text: 'Limits' },

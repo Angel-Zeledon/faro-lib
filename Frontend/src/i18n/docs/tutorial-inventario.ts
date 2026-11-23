@@ -70,7 +70,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['MOQ', "La compra mínima del proveedor. Nunca recomendamos menos."],
           ['ABC-XYZ', "A/B/C es cuánto dinero mueve; X/Y/Z qué tan predecible es la venta. AZ es el más delicado."],
           ['Valor bodega', "Stock por costo unitario. Solo si registraste el costo."],
-          ['Acciones', "**Simular escenarios** (el ícono de deslizadores, abre [Escenarios](/docs/tutorial-datos-y-analisis/escenarios), donde corres el semáforo real con otra demanda o un retraso del proveedor), **Editar** (lápiz) y **Eliminar** (papelera, solo si el producto tiene stock registrado)."],
+          ['Acciones', "**Simular escenarios** (el ícono de deslizadores, abre [Escenarios](/docs/tutorial-datos-y-analisis/escenarios), donde corres el semáforo real con otra demanda o un retraso del proveedor; en el celular, el botón «Simular escenarios» de la hoja del producto), **Editar** (lápiz) y **Eliminar** (papelera, solo si el producto tiene stock registrado)."],
         ] },
 
         { t: 'h3', id: 'calc', text: 'El desglose de una fila' },
@@ -101,6 +101,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
         { t: 'note', tone: 'warn', title: 'Con varias bodegas, elige una', text: "Con dos o más bodegas y la pestaña «Todas» seleccionada, las cifras suman todas las bodegas y los campos quedan bloqueados («Estas cifras suman todas tus bodegas. Elige una arriba para editar su stock»). Editar una suma no tiene destino correcto: elige la bodega en el selector y edita ahí." },
         { t: 'h3', id: 'import-csv', text: 'Importar stock desde un CSV' },
         { t: 'p', text: "«Importar stock (CSV)» (en el menú …) e «Importar CSV →» abren, sobre esta pantalla, el mismo asistente de importación de [Configurar inventario](/docs/tutorial-inventario/configurar-inventario#import): CSV o Excel tal como lo exporta tu sistema, con la vista previa y la corrección de columnas antes de escribir nada. El archivo necesita la columna `sku` (descarga la **Plantilla** del menú Descargar para empezar con las columnas ya puestas). Las filas sin columna de bodega entran en la bodega que tengas seleccionada, o en la principal si estás en «Todas». Si una sincronización es dueña de algunos de esos valores, la vista previa te lo avisa antes de importar." },
+        { t: 'note', tone: 'warn', title: '¿Subiste un archivo equivocado?', text: "Debajo, **«Vaciar inventario»** (solo administradores) borra las existencias, costos, tiempos de entrega y demás datos de producto que subiste, en todas las bodegas, después de escribir el nombre de tu empresa para confirmar. No toca tus ventas, pronósticos ni órdenes. Se puede **Deshacer** una vez desde esta misma pantalla («Vaciaste el inventario (N filas) el …»); si después subiste datos nuevos, al deshacer se conservan los nuevos." },
 
         { t: 'h2', id: 'shrinkage', text: 'Registrar una salida (merma)' },
         { t: 'p', text: "Para unidades que salieron sin venderse: rotura, vencimiento, consumo propio, obsequio o muestra. El stock se descuenta de inmediato y el costo se acumula en el resumen de mermas." },
@@ -310,7 +311,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           "Marca **«No sobrescribir lo que corregí a mano»** si quieres que solo se llene lo vacío o lo que vino de una importación anterior.",
           "Pulsa **«Importar (N)»**. Verás «Productos importados: N.» y, si alguna fila no se pudo guardar, cuáles.",
         ] },
-        { t: 'img', src: 'configurar-inventario-03-mapeo', size: [2308, 1838], alt: "Importador con el mapeo de columnas, el resumen de filas, la pregunta sobre los números y la vista previa", caption: "Después de elegir el archivo: el mapeo, la pregunta de los números y la vista previa." },
+        { t: 'img', src: 'configurar-inventario-03-mapeo', size: [2308, 1922], alt: "Importador con el mapeo de columnas, el resumen de filas, la pregunta sobre los números y la vista previa", caption: "Después de elegir el archivo: el mapeo, la pregunta de los números y la vista previa." },
         { t: 'note', tone: 'warn', title: 'Si una sincronización es dueña del dato', text: "Si alguna fila cambia un valor que una [sincronización](/docs/tutorial-inventario/sincronizacion) trae de tu sistema, el importador lo dice antes de importar: se importa igual, pero la próxima sincronización lo reemplazará." },
 
         { t: 'h2', id: 'gaps', text: 'Empieza por estos' },
@@ -563,7 +564,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['MOQ', "The supplier's minimum order. We never recommend less."],
           ['ABC-XYZ', "A/B/C is how much money it moves; X/Y/Z how predictable its sales are. AZ is the trickiest."],
           ['Warehouse value', "Stock times unit cost. Only when you recorded the cost."],
-          ['Actions', "**Simulate scenarios** (the sliders icon, opens [Scenarios](/docs/tutorial-datos-y-analisis/escenarios), where you run the real stock signal with a different demand or a supplier delay), **Edit** (pencil) and **Delete** (bin, only when the product has a stock record)."],
+          ['Actions', "**Simulate scenarios** (the sliders icon, opens [Scenarios](/docs/tutorial-datos-y-analisis/escenarios), where you run the real stock signal with a different demand or a supplier delay; on a phone, the “Simulate scenarios” button in the product sheet), **Edit** (pencil) and **Delete** (bin, only when the product has a stock record)."],
         ] },
 
         { t: 'h3', id: 'calc', text: "A row's breakdown" },
@@ -594,6 +595,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
         { t: 'note', tone: 'warn', title: 'With several warehouses, pick one', text: "With two or more warehouses and the “All” tab selected, the figures add up every warehouse and the fields are locked (“These figures add up every warehouse. Pick one above to edit its stock”). Editing a sum has no correct destination: pick the warehouse in the selector and edit there." },
         { t: 'h3', id: 'import-csv', text: 'Importing stock from a CSV' },
         { t: 'p', text: "“Import stock (CSV)” (in the … menu) and “Import CSV →” open, over this screen, the same import wizard as [Set up inventory](/docs/tutorial-inventario/configurar-inventario#import): CSV or Excel exactly as your system exports it, with the preview and the column mapping before anything is written. The file needs the `sku` column (download the **Template** from the Download menu to start with the columns in place). Rows with no warehouse column land in the warehouse you have selected, or in the main one on “All”. If a sync owns some of those values, the preview tells you before importing." },
+        { t: 'note', tone: 'warn', title: 'Uploaded the wrong file?', text: "Below it, **“Clear stock”** (administrators only) deletes the stock, costs, lead times and other product data you uploaded, in every warehouse, after you type your company’s name to confirm. It does not touch your sales, forecasts or orders. It can be **Undone** once from this same screen; if you uploaded new data afterwards, undoing keeps the new data." },
 
         { t: 'h2', id: 'shrinkage', text: 'Logging a stock-out (shrinkage)' },
         { t: 'p', text: "For units that left without being sold: breakage, expiry, self-consumption, gift or sample. Stock is decremented immediately and the cost accumulates in the shrinkage summary." },
@@ -616,7 +618,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['Legal entities', "Administrator only. “Legal entity of each warehouse (empty = not set)”. Type each warehouse's legal entity and press **Save**. A transfer between warehouses of **different** entities waits for an administrator to approve it; if either warehouse has no entity, the transfer is sent at once as always."],
         ] },
         { t: 'img', src: 'inventario-11-entidades', size: [2396, 322], alt: "Legal entities editor with one field per warehouse", caption: "“Legal entities”: one legal entity per warehouse." },
-        { t: 'img', src: 'inventario-12-rutas', size: [2396, 246], alt: "Transfer lanes editor with From, To, Days, Cost per unit and Fixed cost", caption: "“Transfer lanes”." },
+        { t: 'img', src: 'inventario-12-rutas', size: [2396, 296], alt: "Transfer lanes editor with From, To, Days, Cost per unit and Fixed cost", caption: "“Transfer lanes”." },
         { t: 'img', src: 'inventario-13-reparto', size: [2396, 250], alt: "Demand split editor with each warehouse's percentage and the Will apply as line", caption: "“Demand split” showing how it will apply." },
 
         { t: 'h3', id: 'warehouse-view', text: "One warehouse's view" },
@@ -803,7 +805,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           "Tick **“Do not overwrite what I corrected by hand”** if only empty values, or values from an earlier import, should be filled.",
           "Press **“Import (N)”**. You see “Products imported: N.” and, if some rows could not be saved, which ones.",
         ] },
-        { t: 'img', src: 'configurar-inventario-03-mapeo', size: [2308, 458], alt: "Importer with the column mapping, the row summary, the number question and the preview", caption: "After choosing the file: the mapping, the number question and the preview." },
+        { t: 'img', src: 'configurar-inventario-03-mapeo', size: [2308, 1924], alt: "Importer with the column mapping, the row summary, the number question and the preview", caption: "After choosing the file: the mapping, the number question and the preview." },
         { t: 'note', tone: 'warn', title: 'When a sync owns the value', text: "If some row changes a value a [sync](/docs/tutorial-inventario/sincronizacion) brings from your system, the importer says so before importing: it is imported anyway, but the next sync replaces it." },
 
         { t: 'h2', id: 'gaps', text: 'Start with these' },

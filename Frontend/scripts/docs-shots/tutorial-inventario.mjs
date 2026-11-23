@@ -211,7 +211,9 @@ async function inventario(app, lang) {
   await settle(page, 1200)
   await shot(app, lang, 'inventario-01-que-pedir')
 
-  const menus = [[l.download, 'inventario-02-descargar'], [l.more, 'inventario-03-mas-acciones'], [l.analysis, 'inventario-04-analisis-menu']]
+  // The Download menu (templates, export, "Go to the Purchasing Panel") is not
+  // pictured since its PO exports moved to the /compras cart (2026-11-15).
+  const menus = [[l.more, 'inventario-03-mas-acciones'], [l.analysis, 'inventario-04-analisis-menu']]
   for (const [label, name] of menus) {
     await page.getByRole('button', { name: label }).first().click()
     await page.waitForTimeout(400)
@@ -225,18 +227,6 @@ async function inventario(app, lang) {
   await page.getByRole('tab', { name: l.tabAll, exact: true }).click()
   await settle(page, 1200)
   await shot(app, lang, 'inventario-05-todos')
-
-  // A row's calculation breakdown.
-  const expand = page.getByTitle(l.seeCalc).first()
-  if (await expand.isVisible().catch(() => false)) {
-    await expand.click()
-    await settle(page, 1500)
-    const row = page.locator('tbody tr').nth(1)
-    await row.evaluate(n => n.scrollIntoView({ block: 'start' })).catch(() => {})
-    await page.waitForTimeout(500)
-    await shot(app, lang, 'inventario-06-calculo')
-    await expand.click().catch(() => {})
-  }
 
   // Edit a row in place, then cancel.
   const editBtn = page.locator('table').getByTitle(l.edit, { exact: true }).first()

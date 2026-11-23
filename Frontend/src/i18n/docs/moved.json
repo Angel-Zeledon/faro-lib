@@ -40,5 +40,7 @@
   ["/en/docs/integrations/mcp", "/en/docs/api-step-by-step/mcp"],
   ["/en/docs/assistant/ai-assistant", "/en/docs/tutorial-data-and-analysis/assistant"],
   ["/docs/asistente/asistente-por-whatsapp", "/docs/tutorial-datos-y-analisis/asistente"],
-  ["/en/docs/assistant/whatsapp-assistant", "/en/docs/tutorial-data-and-analysis/assistant"]
+  ["/en/docs/assistant/whatsapp-assistant", "/en/docs/tutorial-data-and-analysis/assistant"],
+  ["/docs/tutorial-administracion/facturacion", "/docs/tutorial-administracion/mi-cuenta"],
+  ["/en/docs/tutorial-administration/billing", "/en/docs/tutorial-administration/my-account"]
 ]
