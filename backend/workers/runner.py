@@ -8,6 +8,7 @@ Everything else in the backend is pure orchestration.
 import logging
 import os
 import random
+import re
 import time as _time
 from datetime import datetime, timezone
 
@@ -35,6 +36,15 @@ class TrainingDataError(RuntimeError):
     not recognize. Keeps CLAUDE.md's "no Spanish in backend logic" intact while
     still giving the user an actionable message.
     """
+
+
+def public_failure_code(exc: BaseException) -> str:
+    """A failed training as it leaves this process (webhook, progress socket): a
+    stable code. The engine's own text stays on the job row and in the log; a
+    customer's receiver must not be sent a path, a query or a library's message."""
+    from backend.errors import AppError
+    code = exc.code if isinstance(exc, AppError) else str(exc) if isinstance(exc, TrainingDataError) else ""
+    return code if re.fullmatch(r"[a-z][a-z0-9_]{0,79}", code) else "training_failed"
 
 
 def _training_max_workers() -> int:
@@ -2172,9 +2182,10 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
             tenant_id, session_id, job_id, outcome="FAILED", error=error_msg,
             stage_timings=prog.stage_timings() if prog is not None else {},
         )
-        fire_webhooks(tenant_id, "job.failed", {"job_id": job_id, "session_id": session_id, "error": error_msg})
+        code = public_failure_code(exc)
+        fire_webhooks(tenant_id, "job.failed", {"job_id": job_id, "session_id": session_id, "error": code})
         broadcaster.broadcast_sync(job_id, {
             "type": "failed",
             "job_id": job_id,
-            "error": error_msg,
+            "error": code,
         })

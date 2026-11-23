@@ -177,7 +177,7 @@ def send_scoped_inventory_alerts(
             log.error("scoped alert failed tenant=%s user=%s: %s", tenant_id, r.get("id"), e)
             try:
                 _record_failure(tenant_id, r, "inventory_alert_email", "email",
-                                f"scoped digest failed: {e}")
+                                "scoped_digest_failed")
             except Exception as inner:  # pragma: no cover - audit write must never break alerting
                 log.error("scoped alert: could not record failure: %s", inner)
     return reached
@@ -260,7 +260,7 @@ def send_scoped_freshness_reminders(
                       tenant_id, r.get("id"), e)
             try:
                 _record_failure(tenant_id, r, email_action, "email",
-                                f"scoped digest failed: {e}")
+                                "scoped_digest_failed")
             except Exception as inner:  # pragma: no cover
                 log.error("scoped freshness: could not record failure: %s", inner)
     return reached

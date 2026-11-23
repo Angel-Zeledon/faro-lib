@@ -24,6 +24,7 @@ mid-row with nobody told.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 import unicodedata
@@ -31,6 +32,8 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from backend.assistant.account import AccountData
+
+log = logging.getLogger(__name__)
 
 MAX_RESULT_CHARS = 5000
 
@@ -1080,15 +1083,21 @@ def call_tool(data: AccountData, name: str, raw_args: str | dict | None) -> Tool
                            "the account; point the user to the screen that does it."}
         return ToolRun(json.dumps(result), False, result)
     try:
-        args = raw_args if isinstance(raw_args, dict) else json.loads(raw_args or "{}")
+        try:
+            args = raw_args if isinstance(raw_args, dict) else json.loads(raw_args or "{}")
+        except json.JSONDecodeError:
+            args = None
         if not isinstance(args, dict):
             raise ToolInputError("arguments must be a JSON object")
         result = tool.handler(data, args)
         ok = True
-    except (ToolInputError, json.JSONDecodeError) as exc:
+    except ToolInputError as exc:
+        # Our own sentence about the arguments. Nothing else an exception says is
+        # for the model: it would repeat it to the person.
         result, ok = {"error": str(exc)}, False
     except Exception as exc:  # noqa: BLE001 — a read failed; the model must not invent around it
-        result, ok = {"error": f"The data could not be read ({type(exc).__name__}). "
+        log.warning("assistant tool %s failed: %s", name, exc, exc_info=exc)
+        result, ok = {"error": "The data could not be read. "
                                "Tell the user it is unavailable right now."}, False
     text = json.dumps(result, default=str, ensure_ascii=False)
     if len(text) > MAX_RESULT_CHARS:

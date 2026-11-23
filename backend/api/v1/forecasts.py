@@ -315,10 +315,8 @@ async def reconcile_actuals(
     try:
         actual_rows = read_rows(content, fmt="csv")
     except Exception as e:
-        raise AppError(
-            "upload_parse_failed", f"Could not parse CSV: {e}",
-            status_code=400, params={"reason": str(e)},
-        )
+        log.info("uploaded actuals could not be parsed: %s", e)
+        raise AppError("upload_parse_failed", "Could not parse the uploaded CSV.", status_code=400)
 
     columns = list(actual_rows[0].keys()) if actual_rows else []
     for col in [date_col, target_col]:
@@ -872,7 +870,7 @@ def get_series_decomposition(
             "decomposition_failed",
             f"Could not decompose the series for SKU '{sku}'",
             status_code=422,
-            params={"sku": sku, "reason": str(exc)},
+            params={"sku": sku},
         )
 
     # One row per bucket: aligned by construction, so a three-panel chart can
@@ -1041,10 +1039,8 @@ async def detect_drift(
         cur_fmt = "excel" if (file.filename and file.filename.endswith((".xlsx", ".xls"))) else "csv"
         cur_df = read_dataframe(content, fmt=cur_fmt)
     except Exception as e:
-        raise AppError(
-            "upload_parse_failed", f"Could not parse uploaded file: {e}",
-            status_code=422, params={"reason": str(e)},
-        )
+        log.info("uploaded drift file could not be parsed: %s", e)
+        raise AppError("upload_parse_failed", "Could not parse the uploaded file.", status_code=422)
 
     try:
         from forecasting_core.monitoring.drift import DriftDetector

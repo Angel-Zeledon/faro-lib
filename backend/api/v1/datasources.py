@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from backend import audit
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
+from backend.datasets.service import for_client
 from backend.datasources import service as svc
 from backend.errors import AppError, internal_error
 from backend.schemas.common import ok
@@ -123,10 +124,14 @@ def _service_error(e: ValueError) -> Exception:
     and params; hand it straight back so migrating a service message to a code
     is enough — otherwise this wrapper would flatten it to English prose and
     the user would keep reading English.
+
+    Any OTHER ValueError is a reader's (pandas, the codecs): its text can name a
+    path of this server and says nothing a person can act on. The log keeps it.
     """
     if isinstance(e, AppError):
         return e
-    return HTTPException(status_code=400, detail=str(e))
+    log.warning("data source request failed: %s", e, exc_info=e)
+    return AppError("dataset_load_failed", "The data file could not be read.", status_code=400)
 
 
 def _ds_or_404(tenant_id: str, source_id: str) -> dict:
@@ -149,7 +154,7 @@ def list_sources(
 ):
     sources = svc.list_sources(user.tenant_id, skip=skip, limit=limit)
     total = svc.count_sources(user.tenant_id)
-    return ok({"items": sources, "total": total, "skip": skip, "limit": limit})
+    return ok({"items": [for_client(s) for s in sources], "total": total, "skip": skip, "limit": limit})
 
 
 @router.get("/{source_id}")
@@ -158,7 +163,7 @@ def get_source(
     user: CurrentUser = Depends(get_current_user),
 ):
     src = _ds_or_404(user.tenant_id, source_id)
-    return ok(src)
+    return ok(for_client(src))
 
 
 # ── Create file source ─────────────────────────────────────────────────────────
@@ -177,7 +182,7 @@ async def create_file_source(
         )
         audit.note(request, target_id=src.get("id"), label=src.get("name"),
                    after={"rows": src.get("row_count"), "size_bytes": src.get("size_bytes")})
-        return ok(src)
+        return ok(for_client(src))
     except ValueError as e:
         raise _service_error(e)
 
@@ -227,7 +232,7 @@ def create_sql_source(
         stored = svc.get_source(user.tenant_id, src["id"]) or {}
         audit.note(request, target_id=src.get("id"), label=body.name,
                    after=svc.connection_summary(stored.get("sql_config") or {}))
-        return ok(src)
+        return ok(for_client(src))
     except ValueError as e:
         raise _service_error(e)
 
@@ -243,7 +248,7 @@ async def replace_file(
     _ds_or_404(user.tenant_id, source_id)
     try:
         src = await svc.replace_file_source(user.tenant_id, user.user_id, source_id, file)
-        return ok(src)
+        return ok(for_client(src))
     except ValueError as e:
         raise _service_error(e)
 
@@ -284,7 +289,7 @@ async def append_file(
     except ValueError as e:
         raise _service_error(e)
     audit.note(request, target_id=source_id, label=src.get("name"), after=src.get("append"))
-    return ok(src)
+    return ok(for_client(src))
 
 
 # ── Update SQL config ──────────────────────────────────────────────────────────
@@ -325,7 +330,7 @@ def update_sql_config(
                       # Whether a secret changed — never the secret.
                       "password_changed": after.get("password_enc") != old.get("password_enc"),
                       "ssl_ca_changed": after.get("ssl_ca_enc") != old.get("ssl_ca_enc")})
-    return ok(src)
+    return ok(for_client(src))
 
 
 # ── Test SQL connection ────────────────────────────────────────────────────────
@@ -435,7 +440,7 @@ def materialize_source(
     audit.note(request, label=src.get("name"),
                after={"statement_sha256": statement_hash(ran),
                       "rows": dataset.get("row_count"), "dataset_id": dataset.get("id")})
-    return ok(dataset)
+    return ok(for_client(dataset))
 
 
 # ── Export SQL query result as Excel ───────────────────────────────────────────
@@ -484,7 +489,7 @@ def save_query(
         src = svc.save_sql_query(user.tenant_id, source_id, body.sql)
     except ValueError as e:
         raise _service_error(e)
-    return ok(src)
+    return ok(for_client(src))
 
 
 # ── Preview ────────────────────────────────────────────────────────────────────
@@ -530,7 +535,7 @@ def save_as_new(
         new_ds = svc.save_edited_as_new(
             user.tenant_id, user.user_id, source_id, body.name, body.columns, body.rows
         )
-        return ok(new_ds)
+        return ok(for_client(new_ds))
     except ValueError as e:
         raise _service_error(e)
 
@@ -549,7 +554,7 @@ def rename_source(
     audit.note(request, label=src.get("name"),
                before={"name": before.get("name"), "description": before.get("description")},
                after={"name": src.get("name"), "description": src.get("description")})
-    return ok(src)
+    return ok(for_client(src))
 
 
 # ── Delete ─────────────────────────────────────────────────────────────────────
@@ -638,7 +643,9 @@ def analyze_source(
     except (ValueError, TypeError) as e:
         # A column that exists but holds the wrong kind of data (text as the
         # target, numbers as the date): the caller's mapping, not a server fault.
-        raise AppError("analysis_failed", f"Analysis failed: {e}", status_code=422)
+        log.info("analysis refused the mapping: %s", e)
+        raise AppError("analysis_failed", "The data could not be analyzed with these columns.",
+                       status_code=422)
     except Exception as e:
         raise internal_error(e, "Analysis failed")
 
@@ -705,7 +712,9 @@ def analyze_sku(
     except (ValueError, TypeError) as e:
         # A column that exists but holds the wrong kind of data (text as the
         # target, numbers as the date): the caller's mapping, not a server fault.
-        raise AppError("analysis_failed", f"Analysis failed: {e}", status_code=422)
+        log.info("analysis refused the mapping: %s", e)
+        raise AppError("analysis_failed", "The data could not be analyzed with these columns.",
+                       status_code=422)
     except Exception as e:
         raise internal_error(e, "Analysis failed")
 

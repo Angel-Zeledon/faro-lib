@@ -33,6 +33,7 @@ from typing import Any
 
 from backend.config import settings
 from backend.db.connection import get_conn, query, query_one
+from backend.errors import AppError
 
 log = logging.getLogger(__name__)
 
@@ -249,7 +250,7 @@ def build_export_zip(tenant_id: str) -> bytes:
     """
     tenant = query_one("SELECT * FROM tenants WHERE id = %s", (tenant_id,))
     if tenant is None:
-        raise ValueError(f"Tenant not found: {tenant_id}")
+        raise AppError("tenant_not_found", "Tenant not found", status_code=404)
 
     buf = io.BytesIO()
     manifest: dict[str, Any] = {
