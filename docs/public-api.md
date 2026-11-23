@@ -165,7 +165,8 @@ Three things worth knowing before you integrate:
 
 The ceilings are **per key**. Every key: **120 calls per minute**. On the Full
 plan there is also a daily one, **2,000 calls per day per key** (3 keys per
-tenant); the Corporate plan has no daily cap.
+tenant, so 6,000 a day for the company over every key and connected AI client,
+revoked ones included); the Corporate plan has no daily cap.
 
 Over it: `429` with `Retry-After: 60`, and the message names the ceiling. The
 120 are sized for an integration's real work — a nightly push and the polling
