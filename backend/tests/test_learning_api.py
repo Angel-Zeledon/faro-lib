@@ -79,7 +79,7 @@ class TestRecordAttempt:
 
 class TestMyProgress:
     def test_track_best_score_and_completion(self, client, viewer_headers, viewer_user):
-        # Viewer track: today, forecast, concepts.
+        # Viewer track: today, forecast, assistant, concepts.
         _post(client, viewer_headers, module="today", picks=[1] * 8)      # 0/8
         _post(client, viewer_headers, module="today", picks=[0] * 8)      # 8/8
         _post(client, viewer_headers, module="forecast", picks=[0] * 8)
@@ -92,6 +92,7 @@ class TestMyProgress:
         assert me["completed_at"] is None
         assert me["company"] == viewer_user["tenant"]["name"]
 
+        _post(client, viewer_headers, module="assistant", picks=[0] * 8)
         _post(client, viewer_headers, module="concepts", picks=[0] * 8)
         me = client.get(f"{URL}/me", headers=viewer_headers).json()["data"]
         last = query_one(

@@ -66,11 +66,27 @@ export const LABS_CSS = `
 .lb-item select { font: inherit; font-size: 14px; color: var(--lp-text); background: var(--lp-bg2); border: 1px solid var(--lp-border-strong); border-radius: 9px; padding: 6px 9px; max-width: 46%; }
 .lb-item small { display: block; font-size: 13.5px; color: var(--lp-muted); margin-top: 3px; }
 .lb-q { font-size: 16px; font-weight: 600; color: var(--lp-text); margin: 0 0 10px; line-height: 1.5; }
+/* The unit's text styles (.ld p, .ld ol) must not reach inside a lab. */
+.ld ol.lb-list, .ld ul.lb-list, .ld ul.lb-points { list-style: none; padding: 0; margin: 0; }
+.ld ul.lb-points { margin-top: 12px; }
+.ld p.lb-title { font-size: 17px; line-height: 1.4; margin: 0 0 4px; color: var(--lp-text); }
+.ld p.lb-hint { font-size: 14.5px; line-height: 1.6; margin: 0 0 10px; color: var(--lp-muted); }
+.ld p.lb-cap { font-size: 13.5px; line-height: 1.55; margin: 8px 0 0; color: var(--lp-muted); }
+.ld p.lb-ask, .ld p.lb-q { font-size: 16px; line-height: 1.5; margin: 0 0 10px; color: var(--lp-text); }
+.ld p.sm-msg { font-size: 14.5px; line-height: 1.6; margin: 12px 0 0; }
+.ld p.sm-signal { font-size: 18px; margin: 0; color: var(--lp-text); }
+.ld p.ln-sim-lead { font-size: 14.5px; line-height: 1.6; margin: 0 0 14px; }
+.ld p.ln-sim-note { font-size: 13px; line-height: 1.6; margin: 14px 0 0; color: var(--lp-muted); }
+.ld .ln-sim h3.ln-sim-title { margin: 0; font-size: 17px; }
+.ld ol.sm-log { list-style: none; padding: 0; }
+.ld .sm-tries ul { list-style: disc; }
+.ld .ln-sim { margin-top: 10px; }
 @media (max-width: 640px) { .lb-card { padding: 15px 14px; } .lb-two { grid-template-columns: minmax(0, 1fr); } .lb-pin { width: 24px; height: 24px; line-height: 24px; margin: -12px 0 0 -12px; font-size: 12.5px; } }
 `
 
 const pos = (r: Rect) => ({ left: `${r[0]}%`, top: `${r[1]}%`, width: `${r[2]}%`, height: `${r[3]}%` })
-const mid = (r: Rect) => ({ left: `${r[0] + r[2] / 2}%`, top: `${r[1] + r[3] / 2}%` })
+/** The pin sits on the control's corner, so it does not cover what it points at. */
+const corner = (r: Rect) => ({ left: `${Math.max(1.6, r[0])}%`, top: `${Math.max(2.4, r[1])}%` })
 
 /** A fixed shuffle that is never the original order (for two items or more). */
 function shuffled(key: string, n: number): number[] {
@@ -114,7 +130,7 @@ function Tour({ lab }: { lab: Extract<Lab, { t: 'tour' }> }) {
       <Picture shot={lab.shot}>
         {at !== null && <div className="lb-box" style={pos(lab.points[at].rect)} />}
         {lab.points.map((p, i) => (
-          <button key={i} type="button" className="lb-pin" style={mid(p.rect)} aria-pressed={at === i} aria-label={`${i + 1}. ${p.label.replace(/\*\*/g, '')}`}
+          <button key={i} type="button" className="lb-pin" style={corner(p.rect)} aria-pressed={at === i} aria-label={`${i + 1}. ${p.label.replace(/\*\*/g, '')}`}
             onClick={() => setAt(at === i ? null : i)}>{i + 1}</button>
         ))}
       </Picture>

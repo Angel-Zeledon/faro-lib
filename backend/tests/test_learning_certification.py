@@ -85,8 +85,8 @@ class TestBank:
             text = f.read_text(encoding="utf-8")
             # `q:` strings of the practice, scenario and check questions (the
             # first of a language triple included), single or double quoted.
-            for m in re.finditer(r"""q: \[?\s*(?:'((?:[^'\]|\.)*)'|"((?:[^"\]|\.)*)")""", text):
-                practice.add((m[1] or m[2] or "").replace("\'", "'"))
+            for m in re.finditer(r"""q: \[?\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")""", text):
+                practice.add((m[1] or m[2] or "").replace("\\'", "'"))
         assert len(practice) > 200
         exam = {q["q"] for q in json.loads((BANK / "es.json").read_text(encoding="utf-8"))["questions"]}
         assert not practice & exam

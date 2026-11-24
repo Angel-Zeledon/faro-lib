@@ -14,6 +14,9 @@ export const DEPTH_CSS = `
 .ld h3 { font-family: var(--font-brand), system-ui, sans-serif; font-size: 18px; line-height: 1.35; color: var(--lp-text); margin: 26px 0 8px; }
 .ld p { font-size: 15.5px; line-height: 1.7; color: var(--lp-body); margin: 0 0 12px; }
 .ld ol, .ld ul.ld-list { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 7px; color: var(--lp-body); font-size: 15.5px; line-height: 1.6; }
+.ld ol { list-style: decimal; }
+.ld ul.ld-list { list-style: disc; }
+.ld li::marker { color: var(--lp-accent); font-weight: 600; }
 .ld-note { border-left: 3px solid var(--lp-accent); background: var(--lp-accent-bg); border-radius: 0 10px 10px 0; padding: 10px 14px; margin: 0 0 14px; font-size: 14.5px; line-height: 1.6; color: var(--lp-body); }
 .ld-note.is-warn { border-left-color: var(--lp-red); background: var(--lp-bg2); }
 .ld-note b { color: var(--lp-text); }

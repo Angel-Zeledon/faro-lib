@@ -24,7 +24,7 @@ export const MODULE_CSS = `
 .lm-side-head { padding: 16px 16px 12px; border-bottom: 1px solid var(--lp-border); }
 .lm-side-head b { display: block; font-size: 15px; line-height: 1.35; color: var(--lp-text); }
 .lm-side-head small { font-size: 12.5px; color: var(--lp-muted); }
-.lm-bar { height: 6px; border-radius: 6px; background: var(--lp-bg2); overflow: hidden; margin: 9px 0 5px; }
+.lm-bar { height: 6px; border-radius: 6px; background: var(--lp-border); overflow: hidden; margin: 9px 0 5px; }
 .lm-bar span { display: block; height: 100%; background: var(--lp-green); transition: width 0.3s; }
 .lm-list { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
 .lm-list button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; gap: 9px; align-items: flex-start; padding: 8px 10px; border-radius: 9px; font-size: 13.8px; line-height: 1.4; color: var(--lp-body); }
@@ -39,6 +39,7 @@ export const MODULE_CSS = `
 .lm-meta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 13.5px; color: var(--lp-muted); margin: 0 0 18px; }
 .lm-meta .ln-badge { display: inline-flex; gap: 5px; align-items: center; }
 .lm-nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--lp-border); margin-top: 36px; padding-top: 18px; }
+.lh-lesson ul { list-style: disc; }
 .lm-unitlist { list-style: none; margin: 0 0 22px; padding: 0; border: 1px solid var(--lp-border); border-radius: 14px; overflow: hidden; }
 .lm-unitlist li + li { border-top: 1px solid var(--lp-border); }
 .lm-unitlist button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; gap: 14px; align-items: center; padding: 13px 18px; color: var(--lp-text); font-size: 15px; }

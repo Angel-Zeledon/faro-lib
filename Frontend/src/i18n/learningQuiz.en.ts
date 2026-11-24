@@ -20,7 +20,7 @@ export const en: QuizCopy = {
     metaTitle: "StockAI training and certification",
     metaDesc: "Learn to use StockAI with lessons, worked examples, use cases and practice tests, and earn the StockAI user certification.",
     heroTitle: "Learn to use StockAI and get certified.",
-    heroLead: "Eleven lessons on the everyday work, from uploading your sales to receiving an order, with worked examples, use cases, exercises and an explained practice test. When you are ready, take the exam and get your certificate, which anyone can verify.",
+    heroLead: "Eleven modules on the everyday work, from uploading your sales to receiving an order: screenshots of the app you can tap, interactive guides, simulators, worked examples, use cases and an explained check. When you are ready, take the exam and get your certificate, which anyone can verify.",
     heroStudy: "Start studying",
     heroExam: "Take the exam",
     lessonsTitle: "The lessons",

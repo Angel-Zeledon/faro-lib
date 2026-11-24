@@ -237,7 +237,7 @@ const es: QuizCopy = {
     metaTitle: "Capacitación y certificación de StockAI",
     metaDesc: "Aprende a usar StockAI con lecciones, ejemplos resueltos, casos de uso y tests de práctica, y obtén la certificación de usuario de StockAI.",
     heroTitle: "Aprende a usar StockAI y certifícate.",
-    heroLead: "Once lecciones sobre el trabajo de todos los días, de subir tus ventas a recibir un pedido, con ejemplos resueltos, casos de uso, ejercicios y un test de práctica explicado. Cuando estés listo, rinde el examen y obtén tu certificado, verificable por cualquiera.",
+    heroLead: "Once módulos sobre el trabajo de todos los días, de subir tus ventas a recibir un pedido: capturas de la app que puedes tocar, guías interactivas, simuladores, ejemplos resueltos, casos de uso y una prueba explicada. Cuando estés listo, rinde el examen y obtén tu certificado, verificable por cualquiera.",
     heroStudy: "Empezar a estudiar",
     heroExam: "Rendir el examen",
     lessonsTitle: "Las lecciones",

@@ -21,7 +21,7 @@ export const pt: QuizCopy = {
     metaTitle: "Capacitação e certificação StockAI",
     metaDesc: "Aprenda a usar o StockAI com lições, exemplos resolvidos, casos de uso e testes práticos, e obtenha a certificação de usuário StockAI.",
     heroTitle: "Aprenda a usar o StockAI e certifique-se.",
-    heroLead: "Onze lições sobre o trabalho do dia a dia, de enviar suas vendas a receber um pedido, com exemplos resolvidos, casos de uso, exercícios e um teste prático explicado. Quando estiver pronto, faça o exame e receba seu certificado, verificável por qualquer pessoa.",
+    heroLead: "Onze módulos sobre o trabalho do dia a dia, de enviar suas vendas a receber um pedido: telas do app que você pode tocar, guias interativos, simuladores, exemplos resolvidos, casos de uso e um teste explicado. Quando estiver pronto, faça o exame e receba seu certificado, verificável por qualquer pessoa.",
     heroStudy: "Começar a estudar",
     heroExam: "Fazer o exame",
     lessonsTitle: "As lições",
