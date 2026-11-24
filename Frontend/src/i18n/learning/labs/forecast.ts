@@ -17,30 +17,30 @@ export const labs: RawLabs = {
       ],
       points: [
         {
-          at: { es: [41.0, 56.0, 19.0, 13.0], en: [41.0, 56.0, 19.0, 13.0] },
+          at: { es: [41.0, 56.0, 19.0, 13.0], en: [41.0, 56.0, 19.0, 13.0], pt: [41.3, 56.5, 18.3, 12] },
           label: ['Qué se espera vender', 'What is expected to sell', 'O que se espera vender'],
           text: [
             'Suma los próximos periodos del pronóstico. En esta captura son 88 unidades para los próximos 4 días.',
             'It adds up the next periods of the forecast. In this capture it is 88 units for the next 4 days.',
-            'Soma os próximos períodos da previsão. Nesta captura são 88 unidades para os próximos 4 dias.',
+            'Soma os próximos períodos da previsão. Nesta captura são 92 unidades para os próximos 4 dias.',
           ],
         },
         {
-          at: { es: [60.0, 56.0, 18.5, 13.0], en: [60.0, 56.0, 18.5, 13.0] },
+          at: { es: [60.0, 56.0, 18.5, 13.0], en: [60.0, 56.0, 18.5, 13.0], pt: [60.2, 56.5, 18.2, 12] },
           label: ['Hasta cuándo alcanza tu stock', 'How long your stock lasts', 'Até quando seu estoque dura'],
           text: [
             'Da la fecha en que se acaba el producto y cuántos días quedarías sin stock si el proveedor tarda más. Aquí: el 17 de noviembre, con 3 días sin producto.',
             'It gives the date the product runs out and how many days you would be without stock if the supplier takes longer. Here: November 17, with 3 days out of stock.',
-            'Mostra a data em que o produto acaba e quantos dias você ficaria sem estoque se o fornecedor demorar mais. Aqui: 17 de novembro, com 3 dias sem produto.',
+            'Mostra a data em que o produto acaba e quantos dias você ficaria sem estoque se o fornecedor demorar mais. Aqui: 25 de novembro, com 3 dias sem produto.',
           ],
         },
         {
-          at: { es: [78.5, 56.0, 19.2, 13.0], en: [78.5, 56.0, 19.2, 13.0] },
+          at: { es: [78.5, 56.0, 19.2, 13.0], en: [78.5, 56.0, 19.2, 13.0], pt: [79.1, 56.5, 18.2, 12] },
           label: ['Qué pedir', 'What to order', 'O que pedir'],
           text: [
             'Repite la cantidad sugerida y dice cuánto ya viene en camino. Aquí no hace falta pedir ahora, porque ya hay 310 en camino.',
             'It repeats the suggested quantity and says how much is already on the way. Here there is no need to order now, because 310 are already on the way.',
-            'Repete a quantidade sugerida e diz quanto já está a caminho. Aqui não precisa pedir agora, porque já há 310 a caminho.',
+            'Repete a quantidade sugerida e diz quanto já está a caminho. Aqui não precisa pedir agora, porque já há 358 a caminho.',
           ],
         },
         {
@@ -152,7 +152,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [44.0, 59.0, 51.0, 4.8], en: [44.0, 59.0, 47.0, 4.8] },
+            at: { es: [44.0, 59.0, 51.0, 4.8], en: [44.0, 59.0, 47.0, 4.8], pt: [44, 59.4, 49.4, 4] },
             label: ['Modelo', 'Model', 'Modelo'],
             text: [
               'Aquí eliges la curva de qué modelo ver en el gráfico. Ver otra curva no cambia de dónde sale tu compra: la compra sale del modelo elegido por costo.',
@@ -161,16 +161,16 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [85.0, 37.5, 7.0, 3.3], en: [83.5, 37.5, 6.5, 3.3] },
-            label: ['Precisión: 89%', 'Accuracy: 89%', 'Precisão: 89%'],
+            at: { es: [85.0, 37.5, 7.0, 3.3], en: [83.5, 37.5, 6.5, 3.3], pt: [85.6, 38.6, 5.2, 2.3] },
+            label: ['Precisión: 89%', 'Accuracy: 89%', 'Precisão: 88%'],
             text: [
               'Es 100 % menos el error medido sobre la historia del producto. Un 89 % de precisión es un error de 11 %.',
               'It is 100% minus the error measured on the product\'s history. An accuracy of 89% is an error of 11%.',
-              'É 100% menos o erro medido sobre o histórico do produto. Uma precisão de 89% é um erro de 11%.',
+              'É 100% menos o erro medido sobre o histórico do produto. Uma precisão de 88% é um erro de 12%.',
             ],
           },
           {
-            at: { es: [55.0, 49.5, 5.5, 3.8], en: [53.0, 49.5, 4.5, 3.8] },
+            at: { es: [55.0, 49.5, 5.5, 3.8], en: [53.0, 49.5, 4.5, 3.8], pt: [53.2, 50.2, 3.6, 2.9] },
             label: ['Métricas', 'Metrics', 'Métricas'],
             text: [
               'Lista todos los modelos con su error, su sesgo y su costo. También están las referencias, que se usan de vara y nunca ganan.',
@@ -265,7 +265,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [19.5, 49.0, 45.0, 4.8], en: [18.5, 49.0, 45.5, 4.8] },
+            at: { es: [19.5, 49.0, 45.0, 4.8], en: [18.5, 49.0, 45.5, 4.8], pt: [20.4, 49.1, 47, 4.4] },
             label: ['Corrida y Comparar con', 'Run and Compare with', 'Execução e Comparar com'],
             text: [
               'Eliges qué cálculo revisar y contra qué archivo de ventas compararlo. Con la opción automática se usa el archivo que más coincide.',
@@ -283,7 +283,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [24.5, 74.5, 12.0, 4.5], en: [24.8, 74.5, 8.5, 4.5] },
+            at: { es: [24.5, 74.5, 12.0, 4.5], en: [24.8, 74.5, 8.5, 4.5], pt: [25.3, 75, 10.6, 3.8] },
             label: ['Hacer una prueba histórica', 'Run a back-test', 'Fazer um teste histórico'],
             text: [
               'Es la salida cuando no hay ventas nuevas: oculta los últimos periodos de tus datos, pronostica con lo anterior y compara.',
@@ -375,7 +375,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [84.6, 28.6, 3.5, 3.6], en: [84.2, 26.2, 3.8, 3.6] },
+            at: { es: [84.6, 28.6, 3.5, 3.6], en: [84.2, 26.2, 3.8, 3.6], pt: [84.5, 21.6, 3.6, 3.6] },
             label: ['El multiplicador ×2.2', 'The multiplier ×2.2', 'O multiplicador ×2.2'],
             text: [
               'Dice cuánto más alta que lo normal suele ser la demanda en esas fechas. Black Friday aparece con ×2.2.',
@@ -384,7 +384,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [88.4, 28.2, 5.8, 3.9], en: [88.2, 26.6, 6.0, 3.8] },
+            at: { es: [88.4, 28.2, 5.8, 3.9], en: [88.2, 26.6, 6.0, 3.8], pt: [88.4, 21.4, 5.8, 3.9] },
             label: ['Simular', 'Simulate', 'Simular'],
             text: [
               'Muestra qué productos no llegarían a cubrir ese evento y antes de qué fecha tendrías que pedir. Es una simulación, no cambia nada.',
@@ -534,7 +534,7 @@ export const labs: RawLabs = {
             'The screen says there are no sales for the forecast dates. Pick the way out that measures accuracy without waiting.',
             'A tela diz que não há vendas das datas previstas. Escolha a saída que mede o acerto sem esperar.',
           ],
-          at: { es: [24.5, 74.5, 12.0, 4.5], en: [24.8, 74.5, 8.5, 4.5] },
+          at: { es: [24.5, 74.5, 12.0, 4.5], en: [24.8, 74.5, 8.5, 4.5], pt: [25.3, 75, 10.6, 3.8] },
           hint: [
             'Está dentro del aviso, junto a Subir ventas. Es el botón que habla de una prueba.',
             'It is inside the notice, next to Upload sales. It is the button that mentions a test.',
@@ -558,7 +558,7 @@ export const labs: RawLabs = {
             'With 28 days held out, start the test.',
             'Com 28 dias ocultos, inicie o teste.',
           ],
-          at: { es: [18.8, 53.0, 9.6, 21.0], en: [18.2, 53.0, 10.5, 21.0] },
+          at: { es: [18.8, 53.0, 9.6, 21.0], en: [18.2, 53.0, 10.5, 21.0], pt: [18.8, 54.5, 7.8, 19] },
           hint: [
             'Es el botón verde a la derecha del número de días.',
             'It is the green button to the right of the number of days.',
@@ -567,7 +567,7 @@ export const labs: RawLabs = {
           done: [
             'La línea de abajo explica el corte: el pronóstico se calcula con ventas hasta el 18 de octubre y se compara con lo vendido del 19 de octubre al 15 de noviembre. Se crea una corrida nueva marcada como prueba histórica y no se usa para tus compras.',
             'The line below explains the cut: the forecast is computed from sales up to October 18 and compared with what sold from October 19 to November 15. A new run is created, marked as a back-test, and it is not used for your purchasing.',
-            'A linha abaixo explica o corte: a previsão é calculada com vendas até 18 de outubro e comparada com o que foi vendido de 19 de outubro a 15 de novembro. Cria-se uma execução nova marcada como teste histórico, que não é usada nas suas compras.',
+            'A linha abaixo explica o corte: a previsão é calculada com vendas até 27 de outubro e comparada com o que foi vendido de 28 de outubro a 24 de novembro. Cria-se uma execução nova marcada como teste histórico, que não é usada nas suas compras.',
           ],
         },
         {
@@ -582,7 +582,7 @@ export const labs: RawLabs = {
             'You want to open the comparison for the daily run Demo StockAI from the list of runs.',
             'Você quer abrir a comparação da execução diária Demo StockAI a partir da lista de execuções.',
           ],
-          at: { es: [92.0, 42.4, 2.8, 3.8], en: [92.0, 47.4, 2.8, 3.8] },
+          at: { es: [92.0, 42.4, 2.8, 3.8], en: [92.0, 47.4, 2.8, 3.8], pt: [92, 52.4, 2.8, 3.8] },
           hint: [
             'Es el icono con forma de diana, a la izquierda del lápiz, en la fila de Demo StockAI con detalle Diaria.',
             'It is the bullseye icon, to the left of the pencil, on the Demo StockAI row with Daily detail.',
@@ -626,7 +626,7 @@ export const labs: RawLabs = {
             'See which products would not cover Black Friday and by what date you would have to order.',
             'Veja quais produtos não cobririam a Black Friday e antes de que data você teria que pedir.',
           ],
-          at: { es: [88.4, 28.2, 5.8, 3.9], en: [88.2, 26.6, 6.0, 3.8] },
+          at: { es: [88.4, 28.2, 5.8, 3.9], en: [88.2, 26.6, 6.0, 3.8], pt: [88.4, 21.4, 5.8, 3.9] },
           hint: [
             'Es el botón con borde dorado en la fila de Black Friday, a la derecha del multiplicador.',
             'It is the gold-outlined button on the Black Friday row, to the right of the multiplier.',
@@ -643,14 +643,14 @@ export const labs: RawLabs = {
           alt: [
             'Escenarios con los ejemplos Demanda +40 %, Proveedor 7 días tarde y Servicio al 99 %',
             'Scenarios with the examples Demand +40%, Supplier 7 days late and Service level 99%',
-            'Cenários com os exemplos Demanda +40%, Fornecedor 7 dias atrasado e Nível de serviço 99%',
+            'Cenários com os exemplos Demanda +40%, Fornecedor 7 dias atrasado e Serviço a 99%',
           ],
           ask: [
             'Prueba qué pasaría si tu proveedor se atrasa una semana.',
             'Try what would happen if your supplier is a week late.',
             'Teste o que aconteceria se seu fornecedor atrasasse uma semana.',
           ],
-          at: { es: [66.7, 79.5, 11.3, 4.3], en: [66.7, 81.9, 9.8, 4.3] },
+          at: { es: [66.7, 79.5, 11.3, 4.3], en: [66.7, 81.9, 9.8, 4.3], pt: [65.9, 81.8, 13.3, 4.1] },
           hint: [
             'Está en el panel de la derecha, en la fila de ejemplos bajo Define tus supuestos y simula.',
             'It is in the right panel, in the row of examples under Set your assumptions and simulate.',
@@ -674,7 +674,7 @@ export const labs: RawLabs = {
             'Freeze the current plan as a dated version for someone to approve.',
             'Congele o plano atual como uma versão com data para que alguém o aprove.',
           ],
-          at: { es: [18.0, 80.5, 9.2, 3.8], en: [18.0, 76.8, 8.0, 3.7] },
+          at: { es: [18.0, 80.5, 9.2, 3.8], en: [18.0, 76.8, 8.0, 3.7], pt: [18, 78.9, 8.2, 3.6] },
           hint: [
             'Es el botón al final del formulario Guardar el plan actual como versión.',
             'It is the button at the end of the form Save current plan as version.',

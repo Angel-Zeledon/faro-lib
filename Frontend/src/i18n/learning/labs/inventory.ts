@@ -1,6 +1,6 @@
 import type { RawLab, RawLabs, Rect, Spot, Tri } from '../labs'
 
-const at = (es: Rect, en: Rect): Spot => ({ es, en })
+const at = (es: Rect, en: Rect, pt?: Rect): Spot => ({ es, en, pt })
 const ch = (q: Tri, options: Tri[], why: Tri): RawLab => ({ t: 'check', question: { q, options, why } })
 
 export const labs: RawLabs = {
@@ -16,7 +16,7 @@ export const labs: RawLabs = {
       ],
       points: [
         {
-          at: at([16.8, 12.7, 24.1, 3.8], [16.8, 12.7, 21.3, 3.8]),
+          at: at([16.8, 12.7, 24.1, 3.8], [16.8, 12.7, 21.3, 3.8], [16.8, 12.7, 24.7, 3.8]),
           label: ['Tres vistas', 'Three views', 'Três visões'],
           text: [
             '**Qué pedir**, **Todos los productos** y **Por proveedor**. Para cargar y corregir datos trabajas en **Todos los productos**.',
@@ -25,7 +25,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: at([77.7, 7.3, 9.3, 3.4], [78.6, 7.3, 8.2, 3.4]),
+          at: at([77.7, 7.3, 9.3, 3.4], [78.6, 7.3, 8.2, 3.4], [78, 7.4, 10.4, 3.3]),
           label: ['Actualizar stock', 'Update stock', 'Atualizar estoque'],
           text: [
             'El botón verde abre la tabla para escribir el stock de muchos productos a la vez.',
@@ -190,7 +190,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([3.0, 89.2, 50.0, 3.8], [3.0, 89.2, 44.9, 3.8]),
+            at: at([3.0, 89.2, 50.0, 3.8], [3.0, 89.2, 44.9, 3.8], [3, 88.4, 50, 4.6]),
             label: ['No sobrescribir', 'Do not overwrite', 'Não sobrescrever'],
             text: [
               'Marcada, solo llena lo que está vacío o vino de una importación anterior. Lo que editaste tú se queda como está.',
@@ -363,7 +363,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: at([23.6, 8.6, 68.1, 14.6], [23.6, 8.6, 68.1, 14.6]),
+            at: at([23.6, 8.6, 68.1, 14.6], [23.6, 8.6, 68.1, 14.6], [23.6, 14.5, 68, 24.1]),
             label: ['Requiere tu atención', 'Needs your attention', 'Requer sua atenção'],
             text: [
               'Algo solo una persona puede decidirlo. Mientras tanto tus existencias no cambian. Aquí hay un archivo en espera: el primero necesita que confirmes qué columna es cada dato.',
@@ -372,7 +372,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([23.6, 34.4, 68.1, 20.8], [23.6, 34.4, 68.1, 19.6]),
+            at: at([23.6, 34.4, 68.1, 20.8], [23.6, 34.4, 68.1, 19.6], [23.6, 57.1, 68, 39.5]),
             label: ['Carpetas de archivos', 'File drops', 'Pastas de arquivos'],
             text: [
               'Tu equipo deja un archivo en una carpeta SFTP o un bucket S3 y StockAI lo lee solo. Si el archivo viene vacío, cambió de columnas o trae muchas menos filas, lo deja en espera para que decidas.',
@@ -381,7 +381,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([74.8, 51.4, 14.3, 2.3], [75.4, 50.2, 13.2, 2.2]),
+            at: at([74.8, 51.4, 14.3, 2.3], [75.4, 50.2, 13.2, 2.2], [75.8, 90.1, 13.9, 3.7]),
             label: ['Revisar y confirmar', 'Review and confirm', 'Revisar e confirmar'],
             text: [
               '**Revisar y confirmar** abre la vista previa del primer archivo. **Rechazar** lo descarta sin tocar tu inventario.',
@@ -432,7 +432,7 @@ export const labs: RawLabs = {
           img: 'configurar-inventario-03-mapeo',
           alt: ['La casilla No sobrescribir lo que corregí a mano, debajo de la vista previa.', 'The Do not overwrite what I corrected by hand tick box, under the preview.', 'A caixa Não sobrescrever o que corrigi à mão, abaixo da prévia.'],
           ask: ['Protege los datos que ya escribiste a mano.', 'Protect the data you already typed by hand.', 'Proteja os dados que você já digitou à mão.'],
-          at: at([3.0, 89.2, 50.0, 3.8], [3.0, 89.2, 44.9, 3.8]),
+          at: at([3.0, 89.2, 50.0, 3.8], [3.0, 89.2, 44.9, 3.8], [3, 88.4, 50, 4.6]),
           hint: ['Es una casilla de verificación con una explicación pequeña debajo.', 'It is a tick box with a small explanation below.', 'É uma caixa de seleção com uma pequena explicação embaixo.'],
           done: ['Con la casilla marcada, tus días de entrega, costo y compra mínima escritos a mano se quedan como están. El stock siempre se actualiza.', 'With the box ticked, your hand-typed delivery days, cost and minimum order stay as they are. Stock is always updated.', 'Com a caixa marcada, seus dias de entrega, custo e compra mínima digitados à mão ficam como estão. O estoque sempre é atualizado.'],
         },
@@ -440,7 +440,7 @@ export const labs: RawLabs = {
           img: 'configurar-inventario-03-mapeo',
           alt: ['El botón Importar con el número de filas listas.', 'The Import button with the number of rows ready.', 'O botão Importar com o número de linhas prontas.'],
           ask: ['Escribe las existencias en tu inventario.', 'Write the stock into your inventory.', 'Grave o estoque no seu inventário.'],
-          at: at([3.0, 94.4, 9.2, 3.8], [3.0, 94.4, 8.2, 3.8]),
+          at: at([3.0, 94.4, 9.2, 3.8], [3.0, 94.4, 8.2, 3.8], [3, 93.7, 9, 4.1]),
           hint: ['Es el botón al final de la pantalla, con un número entre paréntesis.', 'It is the button at the end of the screen, with a number in brackets.', 'É o botão no fim da tela, com um número entre parênteses.'],
           done: ['El número entre paréntesis es cuántas filas están listas. Solo se agrega y actualiza: un producto que no viene en el archivo se queda como estaba.', 'The number in brackets is how many rows are ready. It only adds and updates: a product that is not in the file stays as it was.', 'O número entre parênteses é quantas linhas estão prontas. Só adiciona e atualiza: um produto que não vem no arquivo fica como estava.'],
         },

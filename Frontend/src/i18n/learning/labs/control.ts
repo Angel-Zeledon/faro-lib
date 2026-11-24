@@ -22,7 +22,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [32.7, 14.8, 49.9, 15.0], en: [32.7, 14.8, 49.9, 15.0] },
+          at: { es: [32.7, 14.8, 49.9, 15.0], en: [32.7, 14.8, 49.9, 15.0], pt: [32.7, 14.8, 49.9, 17.1] },
           label: ['Quién puede aprobar', 'Who can approve', 'Quem pode aprovar'],
           text: [
             'Solo administradores y analistas. Se marcan primero las personas, porque sin ellas no se puede crear una regla.',
@@ -31,7 +31,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [33.8, 43.3, 47.6, 10.7], en: [33.8, 43.3, 47.6, 10.7] },
+          at: { es: [33.8, 43.3, 47.6, 10.7], en: [33.8, 43.3, 47.6, 10.7], pt: [33.8, 45.1, 47.7, 10.8] },
           label: ['Valor y límite de autoaprobación', 'Value and self-approval limit', 'Valor e limite de autoaprovação'],
           text: [
             'El valor desde el que se pide aprobación y, si quieres, el límite por debajo del cual quien pidió puede aprobar.',
@@ -40,7 +40,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [33.8, 62.9, 7.0, 3.5], en: [33.8, 62.9, 5.0, 3.5] },
+          at: { es: [33.8, 62.9, 7.0, 3.5], en: [33.8, 62.9, 5.0, 3.5], pt: [33.9, 65, 7.7, 3.4] },
           label: ['Agregar regla', 'Add rule', 'Adicionar regra'],
           text: [
             'Guarda la regla. Está apagado hasta que escribes un valor.',
@@ -89,7 +89,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [2.3, 31.4, 31.0, 17.2], en: [2.3, 31.4, 31.0, 17.2] },
+            at: { es: [2.3, 31.4, 31.0, 17.2], en: [2.3, 31.4, 31.0, 17.2], pt: [2.3, 31.2, 31, 23.8] },
             label: ['Valor desde el que se pide aprobación', 'Value from which approval is needed', 'Valor a partir do qual se pede aprovação'],
             text: [
               'Aquí hay 2.000.000: toda orden de ese valor o más espera aprobación.',
@@ -252,7 +252,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [3.5, 43.8, 93.0, 40.0], en: [3.5, 42.3, 93.0, 38.0] },
+            at: { es: [3.5, 43.8, 93.0, 40.0], en: [3.5, 42.3, 93.0, 38.0], pt: [3.5, 43.8, 93, 44.4] },
             label: ['Niveles', 'Levels', 'Níveis'],
             text: [
               'Nivel 1 es un rol analista o superior y nivel 2 un rol administrador. Se firman en orden, y se agregan más con Agregar nivel.',
@@ -314,7 +314,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [2.1, 76.0, 54.0, 9.0], en: [2.1, 76.0, 50.0, 9.0] },
+            at: { es: [2.1, 76.0, 54.0, 9.0], en: [2.1, 76.0, 50.0, 9.0], pt: [2.1, 76, 58, 9] },
             label: ['Tope duro', 'Hard cap', 'Teto rígido'],
             text: [
               'Sin marcar, el presupuesto avisa y registra. Marcado, un pedido que no cabe se rechaza salvo autorización de un administrador con motivo.',
@@ -376,7 +376,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [27.9, 27.7, 13.8, 35.0], en: [27.4, 27.7, 13.8, 35.0] },
+            at: { es: [27.9, 27.7, 13.8, 35.0], en: [27.4, 27.7, 13.8, 35.0], pt: [26.9, 27.7, 14, 35] },
             label: ['Quién', 'Who', 'Quem'],
             text: [
               'La persona que hizo cada cambio, con la hora exacta en la columna de la izquierda.',
@@ -423,7 +423,7 @@ export const labs: RawLabs = {
           img: 'aprobaciones-01-pantalla',
           alt: ['Pantalla de aprobación de órdenes', 'Order approval screen', 'Tela de aprovação de pedidos'],
           ask: ['Primero, elige a una persona que pueda aprobar.', 'First, choose a person who can approve.', 'Primeiro, escolha uma pessoa que possa aprovar.'],
-          at: { es: [33.7, 22.7, 12.0, 3.2], en: [33.7, 22.7, 12.0, 3.2] },
+          at: { es: [33.7, 22.7, 12.0, 3.2], en: [33.7, 22.7, 12.0, 3.2], pt: [33.7, 24.6, 14.8, 2.9] },
           hint: ['Son las casillas de la tarjeta de arriba, junto a cada nombre.', 'They are the boxes of the top card, next to each name.', 'São as caixas do cartão de cima, ao lado de cada nome.'],
           done: ['Sin aprobadores marcados, StockAI no te dejaría crear la regla.', 'With no approvers ticked, StockAI would not let you create the rule.', 'Sem aprovadores marcados, o StockAI não deixaria criar a regra.'],
         },
@@ -431,7 +431,7 @@ export const labs: RawLabs = {
           img: 'aprobaciones-01-pantalla',
           alt: ['Pantalla de aprobación de órdenes', 'Order approval screen', 'Tela de aprovação de pedidos'],
           ask: ['Escribe desde qué valor se pide aprobación.', 'Type from what value approval is requested.', 'Digite a partir de que valor se pede aprovação.'],
-          at: { es: [33.8, 43.3, 15.5, 6.0], en: [33.8, 43.3, 15.5, 6.0] },
+          at: { es: [33.8, 43.3, 15.5, 6.0], en: [33.8, 43.3, 15.5, 6.0], pt: [33.7, 45.1, 15.6, 8.9] },
           hint: ['Es el primer campo de la tarjeta Reglas, a la izquierda.', 'It is the first field of the Rules card, on the left.', 'É o primeiro campo do cartão Regras, à esquerda.'],
           done: ['Toda orden de ese valor o más esperará aprobación.', 'Any order of that value or more will wait for approval.', 'Todo pedido desse valor ou mais esperará aprovação.'],
         },
@@ -447,7 +447,7 @@ export const labs: RawLabs = {
           img: 'aprobaciones-02-regla',
           alt: ['Formulario de regla con valores escritos', 'Rule form with values typed', 'Formulário de regra com valores digitados'],
           ask: ['Guarda la regla.', 'Save the rule.', 'Salve a regra.'],
-          at: { es: [2.4, 85.0, 13.9, 9.3], en: [2.4, 85.0, 10.2, 9.3] },
+          at: { es: [2.4, 85.0, 13.9, 9.3], en: [2.4, 85.0, 10.2, 9.3], pt: [2.4, 85, 15.5, 10] },
           hint: ['Es el botón blanco al pie de la tarjeta.', 'It is the white button at the foot of the card.', 'É o botão branco no pé do cartão.'],
           done: ['La pantalla pasa a decir que las aprobaciones están activas.', 'The screen now says approvals are active.', 'A tela passa a dizer que as aprovações estão ativas.'],
         },
@@ -487,7 +487,7 @@ export const labs: RawLabs = {
           img: 'panel-de-compras-05-presupuesto',
           alt: ['Formulario del presupuesto', 'Budget form', 'Formulário do orçamento'],
           ask: ['Haz que el límite sea firme y no solo un aviso.', 'Make the limit firm, not just a warning.', 'Faça com que o limite seja firme e não só um aviso.'],
-          at: { es: [2.1, 76.0, 54.0, 9.0], en: [2.1, 76.0, 50.0, 9.0] },
+          at: { es: [2.1, 76.0, 54.0, 9.0], en: [2.1, 76.0, 50.0, 9.0], pt: [2.1, 76, 58, 9] },
           hint: ['Es la casilla con la explicación sobre un administrador y un motivo.', 'It is the checkbox with the note about an administrator and a reason.', 'É a caixa com a explicação sobre um administrador e um motivo.'],
           done: ['Con tope duro, un pedido que no cabe se rechaza salvo autorización con motivo.', 'With a hard cap, an order that does not fit is refused unless overridden with a reason.', 'Com teto rígido, um pedido que não cabe é recusado, salvo autorização com motivo.'],
         },
@@ -495,7 +495,7 @@ export const labs: RawLabs = {
           img: 'panel-de-compras-05-presupuesto',
           alt: ['Formulario del presupuesto', 'Budget form', 'Formulário do orçamento'],
           ask: ['Guarda el presupuesto.', 'Save the budget.', 'Salve o orçamento.'],
-          at: { es: [2.2, 87.2, 6.9, 7.9], en: [2.2, 87.2, 5.0, 7.9] },
+          at: { es: [2.2, 87.2, 6.9, 7.9], en: [2.2, 87.2, 5.0, 7.9], pt: [2.2, 87.4, 6, 7.9] },
           hint: ['Es el botón verde abajo a la izquierda, junto a Cancelar.', 'It is the green button at the bottom left, next to Cancel.', 'É o botão verde embaixo à esquerda, ao lado de Cancelar.'],
           done: ['Queda un presupuesto vigente y los pedidos nuevos se miden contra él.', 'A budget is now in force and new orders are measured against it.', 'Fica um orçamento vigente e os pedidos novos são medidos contra ele.'],
         },

@@ -1,6 +1,6 @@
 import type { RawLab, RawLabs, Rect, Spot, Tri } from '../labs'
 
-const at = (es: Rect, en: Rect): Spot => ({ es, en })
+const at = (es: Rect, en: Rect, pt?: Rect): Spot => ({ es, en, pt })
 const ch = (q: Tri, options: Tri[], why: Tri): RawLab => ({ t: 'check', question: { q, options, why } })
 
 export const labs: RawLabs = {
@@ -16,16 +16,16 @@ export const labs: RawLabs = {
       ],
       points: [
         {
-          at: at([22.9, 25.1, 41.3, 5.9], [22.9, 25.1, 41.7, 5.9]),
+          at: at([22.9, 25.1, 41.3, 5.9], [22.9, 25.1, 41.7, 5.9], [22.6, 27, 42.3, 5.9]),
           label: ['Las cuatro cifras', 'The four figures', 'Os quatro números'],
           text: [
             '**Productos vigilados**, **Riesgo hoy**, **Esta semana** y **Valor en bodega**. Aquí hay 4 productos en riesgo hoy y 17 para esta semana.',
             '**Products watched**, **Risk today**, **This week** and **Warehouse value**. Here there are 4 products at risk today and 17 for this week.',
-            '**Produtos monitorados**, **Risco hoje**, **Esta semana** e **Valor em depósito**. Aqui há 4 produtos em risco hoje e 17 para esta semana.',
+            '**Produtos monitorados**, **Risco hoje**, **Esta semana** e **Valor em depósito**. Aqui há 4 produtos em risco hoje e 31 para esta semana.',
           ],
         },
         {
-          at: at([53.9, 16.9, 15.0, 2.0], [50.6, 16.9, 16.6, 2.0]),
+          at: at([53.9, 16.9, 15.0, 2.0], [50.6, 16.9, 16.6, 2.0], [54.9, 16.9, 10.9, 2]),
           label: ['Pedidos en camino', 'Orders on the way', 'Pedidos a caminho'],
           text: [
             'Este enlace te pregunta si ya llegaron los pedidos en camino. Confirmarlos antes de decidir mantiene el stock al día.',
@@ -34,25 +34,25 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: at([22.9, 36.5, 69.4, 21.5], [22.9, 36.5, 69.4, 21.5]),
+          at: at([22.9, 36.5, 69.4, 21.5], [22.9, 36.5, 69.4, 21.5], [22.9, 38.7, 69.4, 19.4]),
           label: ['Resumen ejecutivo del día', 'Executive summary of the day', 'Resumo executivo do dia'],
           text: [
             'En pocas líneas: cuántos productos están por quebrarse, cuántos necesitan pedido esta semana y cuánto dinero hay en sobrestock. Dice si es un análisis basado en reglas.',
             'In a few lines: how many products are about to run out, how many need an order this week and how much money sits in overstock. It says whether it is rule-based analysis.',
-            'Em poucas linhas: quantos produtos estão para acabar, quantos precisam de pedido esta semana e quanto dinheiro há em excesso. Diz se é uma análise baseada em regras.',
+            'Em poucas linhas: quantos produtos estão para acabar, quantos precisam de pedido esta semana e, quando há, quanto dinheiro está parado em excesso. Diz se é uma análise baseada em regras.',
           ],
         },
         {
-          at: at([22.9, 61.7, 69.4, 19.9], [22.9, 61.7, 69.4, 17.9]),
+          at: at([22.9, 61.7, 69.4, 19.9], [22.9, 61.7, 69.4, 17.9], [22.9, 61.7, 69.4, 12]),
           label: ['Consejos para hoy', 'Advice for today', 'Conselhos para hoje'],
           text: [
             'Lo que tus datos dicen además de los productos por pedir. Aquí: pausar los próximos pedidos de lo que sobra. Trae un enlace para revisar el sobrestock.',
             'What your data says besides the products to order. Here: pause the next orders of what is in excess. It brings a link to review the overstock.',
-            'O que seus dados dizem além dos produtos a pedir. Aqui: pausar os próximos pedidos do que sobra. Traz um link para revisar o excesso.',
+            'O que seus dados dizem além dos produtos a pedir. Hoje diz **Nada a apontar hoje**; quando há algo, como excesso de estoque, aparece aqui com um link para revisá-lo.',
           ],
         },
         {
-          at: at([22.9, 85.3, 69.4, 14.7], [22.9, 83.2, 69.4, 15.5]),
+          at: at([22.9, 85.3, 69.4, 14.7], [22.9, 83.2, 69.4, 15.5], [22.9, 77.3, 69.4, 16.5]),
           label: ['Resolver sin comprar', 'Solve without buying', 'Resolver sem comprar'],
           text: [
             'Cuando otra bodega tiene de sobra, el Panel propone mover stock antes que comprar. El botón **Crear transferencia** deja el movimiento listo.',
@@ -90,11 +90,11 @@ export const labs: RawLabs = {
         points: [
           {
             at: at([3.2, 25.2, 46.2, 13.6], [3.2, 25.2, 46.2, 13.6]),
-            label: ['El límite de Pedir YA', 'The Order NOW limit', 'O limite de Pedir YA'],
+            label: ['El límite de Pedir YA', 'The Order NOW limit', 'O limite de Pedir JÁ'],
             text: [
               'De fábrica es 0,5: Pedir YA cuando el stock alcanza para menos de la mitad de lo que tarda el proveedor. Se permite entre 0,1 y 0,95.',
               'The factory value is 0.5: Order NOW when stock covers less than half of what the supplier takes. It is allowed between 0.1 and 0.95.',
-              'De fábrica é 0,5: Pedir YA quando o estoque cobre menos da metade do que o fornecedor demora. Permitido entre 0,1 e 0,95.',
+              'De fábrica é 0,5: Pedir JÁ quando o estoque cobre menos da metade do que o fornecedor demora. Permitido entre 0,1 e 0,95.',
             ],
           },
           {
@@ -107,21 +107,21 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([3.0, 40.4, 68.7, 5.0], [3.0, 40.4, 68.7, 5.0]),
-            label: ['Pedir pronto no es un múltiplo', 'Order soon is not a multiple', 'Pedir logo não é um múltiplo'],
+            at: at([3.0, 40.4, 68.7, 5.0], [3.0, 40.4, 68.7, 5.0], [3, 39.4, 71, 7.3]),
+            label: ['Pedir pronto no es un múltiplo', 'Order soon is not a multiple', 'Pedir em breve não é um múltiplo'],
             text: [
               'Pedir pronto se enciende cuando el stock baja de tu punto de pedido: lo que vendes mientras llega el pedido más tu colchón de seguridad.',
               'Order soon lights up when stock falls below your reorder point: what you sell while the order travels plus your safety buffer.',
-              'Pedir logo acende quando o estoque cai abaixo do seu ponto de pedido: o que você vende enquanto o pedido chega mais sua folga de segurança.',
+              'Pedir em breve acende quando o estoque cai abaixo do seu ponto de pedido: o que você vende enquanto o pedido chega mais sua folga de segurança.',
             ],
           },
           {
-            at: at([3.1, 47.4, 94.2, 20.9], [3.1, 47.4, 94.2, 20.9]),
+            at: at([3.1, 47.4, 94.2, 20.9], [3.1, 47.4, 94.2, 20.9], [3.1, 47.5, 94.2, 21.6]),
             label: ['Un ejemplo con 10 días', 'An example with 10 days', 'Um exemplo com 10 dias'],
             text: [
               'Con un proveedor que tarda 10 días: Pedir YA con menos de 5 días de venta, OK hasta antes de 30 días y sobra mercadería desde 30 días de venta o el doble del punto de pedido, si es mayor.',
               'With a supplier who takes 10 days: Order NOW under 5 days of sales left, OK up to just under 30 days, and overstock from 30 days of sales or twice the reorder point, if larger.',
-              'Com um fornecedor que demora 10 dias: Pedir YA com menos de 5 dias de venda, OK até pouco menos de 30 dias e excesso a partir de 30 dias de venda ou o dobro do ponto de pedido, se for maior.',
+              'Com um fornecedor que demora 10 dias: Pedir JÁ com menos de 5 dias de venda, OK até pouco menos de 30 dias e Excesso de estoque a partir de 30 dias de venda ou o dobro do ponto de pedido, se for maior.',
             ],
           },
         ],
@@ -149,25 +149,25 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: at([3.2, 40.2, 93.7, 9.9], [3.2, 40.2, 93.7, 9.9]),
+            at: at([3.2, 40.2, 93.7, 9.9], [3.2, 40.2, 93.7, 9.9], [3.2, 39.4, 93.7, 9.8]),
             label: ['La cuenta en palabras', 'The sum in words', 'A conta em palavras'],
             text: [
               'La tarjeta cuenta la historia: 279 unidades alcanzan para 2 días, el punto de pedido es 2.548 y, como se le pide a este proveedor cada 7 días, el pedido tiene que alcanzar 14 días.',
               'The card tells the story: 279 units last 2 days, the reorder point is 2,548 and, since this supplier is ordered from every 7 days, the order has to last 14 days.',
-              'O cartão conta a história: 279 unidades duram 2 dias, o ponto de pedido é 2.548 e, como se pede a este fornecedor a cada 7 dias, o pedido precisa durar 14 dias.',
+              'O cartão conta a história: 261 unidades duram 1 dia, o ponto de pedido é 4.058 e, como se pede a este fornecedor a cada 7 dias, o pedido precisa durar 14 dias.',
             ],
           },
           {
-            at: at([2.0, 23.3, 23.2, 3.9], [2.0, 23.3, 23.2, 3.9]),
+            at: at([2.0, 23.3, 23.2, 3.9], [2.0, 23.3, 23.2, 3.9], [2, 22.9, 19.5, 3.8]),
             label: ['Lo que ya viene', 'What is already coming', 'O que já está vindo'],
             text: [
               'Aquí dice que 2.270 unidades ya vienen en camino (OC-000005). Esas unidades se restan de la cantidad.',
               'Here it says 2,270 units are already on the way (OC-000005). Those units are subtracted from the quantity.',
-              'Aqui diz que 2.270 unidades já estão a caminho (OC-000005). Essas unidades são subtraídas da quantidade.',
+              'Aqui diz que 3.797 unidades já estão a caminho (OC-000005). Essas unidades são subtraídas da quantidade.',
             ],
           },
           {
-            at: at([3.2, 51.5, 95.1, 15.5], [3.2, 51.5, 95.1, 15.5]),
+            at: at([3.2, 51.5, 95.1, 15.5], [3.2, 51.5, 95.1, 15.5], [3.2, 51, 95.1, 16]),
             label: ['Las seis cifras', 'The six figures', 'Os seis números'],
             text: [
               'Cobertura, demanda diaria pronosticada, tiempo de entrega, seguridad de no quedarte sin producto, costo unitario y MOQ. Debajo de cada una dice de dónde salió: "tú lo configuraste" o estimado.',
@@ -181,7 +181,7 @@ export const labs: RawLabs = {
             text: [
               'La señal es Pedir YA pero la cantidad es 0: la nota de la derecha dice que está cubierto por lo que ya viene en camino.',
               'The signal is Order NOW but the quantity is 0: the note on the right says it is covered by what is already on the way.',
-              'O sinal é Pedir YA mas a quantidade é 0: a nota à direita diz que está coberto pelo que já está a caminho.',
+              'O sinal é Pedir JÁ mas a quantidade é 0: a nota à direita diz que está coberto pelo que já está a caminho.',
             ],
           },
         ],
@@ -226,11 +226,11 @@ export const labs: RawLabs = {
             text: [
               'Eliges el período (aquí **Mes**), un día cualquiera de ese período, el **Monto** y a qué se aplica: aquí **Toda la empresa**.',
               'You choose the period (here **Month**), any day in that period, the **Amount** and what it applies to: here **Whole company**.',
-              'Você escolhe o período (aqui **Mês**), um dia qualquer desse período, o **Valor** e a quem se aplica: aqui **Toda a empresa**.',
+              'Você escolhe o período (aqui **Mês**), um dia qualquer desse período, o **Valor** e a quem se aplica: aqui **Empresa toda**.',
             ],
           },
           {
-            at: at([2.1, 76.0, 54.6, 8.8], [2.1, 76.0, 50.0, 8.8]),
+            at: at([2.1, 76.0, 54.6, 8.8], [2.1, 76.0, 50.0, 8.8], [2.1, 76, 58, 8.8]),
             label: ['Tope duro', 'Hard cap', 'Teto rígido'],
             text: [
               'Marcado, un pedido que supera lo que queda se rechaza, salvo que un administrador lo autorice con un motivo. Sin marcar, solo avisa.',
@@ -239,7 +239,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([2.1, 87.2, 7.1, 8.1], [2.1, 87.2, 5.2, 8.1]),
+            at: at([2.1, 87.2, 7.1, 8.1], [2.1, 87.2, 5.2, 8.1], [2.1, 87.4, 6.2, 7.9]),
             label: ['Guardar', 'Save', 'Salvar'],
             text: [
               'El botón sigue apagado mientras falte el monto. Con un presupuesto vigente, cada tarjeta mostrará si va dentro del presupuesto, parcial o aplazada.',
@@ -323,7 +323,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: at([2.1, 40.8, 60.0, 11.9], [2.1, 40.8, 53.9, 11.9]),
+            at: at([2.1, 40.8, 60.0, 11.9], [2.1, 40.8, 53.9, 11.9], [2.1, 47.2, 62.3, 11.2]),
             label: ['Pedir confirmación', 'Ask for confirmation', 'Pedir confirmação'],
             text: [
               'Con la casilla marcada, cada proveedor recibe un enlace seguro para confirmar cantidades y fechas de entrega, sin crear cuenta.',
@@ -332,7 +332,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([2.1, 55.8, 30.0, 11.9], [2.1, 55.8, 27.5, 11.9]),
+            at: at([2.1, 55.8, 30.0, 11.9], [2.1, 55.8, 27.5, 11.9], [2.1, 60.5, 33.8, 12]),
             label: ['Enviar ahora o después', 'Send now or later', 'Enviar agora ou depois'],
             text: [
               '**Enviar a proveedores ahora** manda a cada uno solo sus líneas. **Ir a Pedidos** guarda la orden para enviarla después desde allí.',
@@ -341,7 +341,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([2.1, 86.4, 41.7, 7.5], [2.1, 86.4, 40.3, 7.5]),
+            at: at([2.1, 86.4, 41.7, 7.5], [2.1, 86.4, 40.3, 7.5], [2.1, 87.2, 45.2, 7.7]),
             label: ['Por WhatsApp', 'By WhatsApp', 'Por WhatsApp'],
             text: [
               'También puedes mandártelo a tu WhatsApp, abrirlo en WhatsApp o copiar el mensaje, y reenviarlo tú al proveedor.',
@@ -427,9 +427,9 @@ export const labs: RawLabs = {
           img: 'panel-de-compras-01-pantalla',
           alt: ['El Panel con las cuatro cifras de arriba.', 'The Panel with the four figures on top.', 'O Painel com os quatro números no alto.'],
           ask: ['Encuentra la cifra que cuenta los productos en urgencia máxima.', 'Find the figure that counts the products in maximum urgency.', 'Encontre o número que conta os produtos em urgência máxima.'],
-          at: at([34.4, 25.1, 5.4, 5.9], [34.4, 25.1, 5.6, 5.9]),
+          at: at([34.4, 25.1, 5.4, 5.9], [34.4, 25.1, 5.6, 5.9], [34.4, 27, 5.2, 5.9]),
           hint: ['Lleva un punto rojo y es la segunda cifra.', 'It has a red dot and is the second figure.', 'Tem um ponto vermelho e é o segundo número.'],
-          done: ['**Riesgo hoy** son los productos en Pedir YA: aquí 4. Debajo de ellos están las tarjetas.', '**Risk today** are the products in Order NOW: here 4. Their cards are below.', '**Risco hoje** são os produtos em Pedir YA: aqui 4. Os cartões estão abaixo.'],
+          done: ['**Riesgo hoy** son los productos en Pedir YA: aquí 4. Debajo de ellos están las tarjetas.', '**Risk today** are the products in Order NOW: here 4. Their cards are below.', '**Risco hoje** são os produtos em Pedir JÁ: aqui 4. Os cartões estão abaixo.'],
         },
         {
           img: 'panel-de-compras-02-por-que',
@@ -443,7 +443,7 @@ export const labs: RawLabs = {
           img: 'panel-de-compras-02-por-que',
           alt: ['La misma tarjeta con la explicación en palabras.', 'The same card with the explanation in words.', 'O mesmo cartão com a explicação em palavras.'],
           ask: ['Averigua cuántos días tiene que alcanzar el pedido de este proveedor.', 'Find out how many days this supplier order has to last.', 'Descubra quantos dias o pedido deste fornecedor precisa durar.'],
-          at: at([3.2, 40.2, 93.7, 9.9], [3.2, 40.2, 93.7, 9.9]),
+          at: at([3.2, 40.2, 93.7, 9.9], [3.2, 40.2, 93.7, 9.9], [3.2, 39.4, 93.7, 9.8]),
           hint: ['Es el párrafo dentro del recuadro gris, con la cuenta contada en frases.', 'It is the paragraph inside the grey box, with the sum told in sentences.', 'É o parágrafo dentro da caixa cinza, com a conta contada em frases.'],
           done: ['Dice 14 días: el tiempo de entrega de 7 más la frecuencia de pedido de 7. El pedido debe durar hasta que llegue el siguiente.', 'It says 14 days: the lead time of 7 plus the order frequency of 7. The order must last until the next one arrives.', 'Diz 14 dias: o prazo de entrega de 7 mais a frequência de pedido de 7. O pedido precisa durar até chegar o próximo.'],
         },
@@ -475,7 +475,7 @@ export const labs: RawLabs = {
           img: 'panel-de-compras-03-carrito',
           alt: ['La barra del carrito abajo con el total y el botón verde.', 'The cart bar at the bottom with the total and the green button.', 'A barra do carrinho embaixo com o total e o botão verde.'],
           ask: ['Convierte lo aprobado en una orden de compra.', 'Turn what is approved into a purchase order.', 'Transforme o aprovado em uma ordem de compra.'],
-          at: at([75.8, 88.4, 15.1, 4.7], [76.8, 88.4, 14.2, 4.7]),
+          at: at([75.8, 88.4, 15.1, 4.7], [76.8, 88.4, 14.2, 4.7], [76.8, 88.4, 14.2, 4.7]),
           hint: ['Es el botón verde grande de la barra, a la derecha.', 'It is the big green button of the bar, on the right.', 'É o botão verde grande da barra, à direita.'],
           done: ['Se guarda una sola orden con todas las líneas y esas unidades pasan a contar como en camino.', 'One order with all the lines is saved and those units now count as on the way.', 'Uma única ordem com todas as linhas é salva e essas unidades passam a contar como a caminho.'],
         },
@@ -483,7 +483,7 @@ export const labs: RawLabs = {
           img: 'panel-de-compras-06-orden-generada',
           alt: ['El aviso de orden generada con botones para enviar.', 'The generated order notice with send buttons.', 'O aviso de ordem gerada com botões para enviar.'],
           ask: ['Haz que cada proveedor reciba su parte ahora mismo.', 'Make each supplier receive its part right now.', 'Faça cada fornecedor receber a sua parte agora mesmo.'],
-          at: at([2.1, 55.8, 21.7, 11.9], [2.1, 55.8, 19.2, 11.9]),
+          at: at([2.1, 55.8, 21.7, 11.9], [2.1, 55.8, 19.2, 11.9], [2.1, 60.5, 23.7, 12]),
           hint: ['Es el botón verde con un avión de papel.', 'It is the green button with a paper plane.', 'É o botão verde com um avião de papel.'],
           done: ['Cada proveedor recibe solo sus líneas. Si hubieras dejado marcada la confirmación, recibe además un enlace para confirmar.', 'Each supplier gets only its lines. If you had left the confirmation ticked, it also gets a link to confirm.', 'Cada fornecedor recebe só as suas linhas. Se você tivesse deixado a confirmação marcada, também recebe um link para confirmar.'],
         },

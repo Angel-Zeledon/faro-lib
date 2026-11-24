@@ -31,8 +31,8 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [55.0, 27.6, 6.0, 31.1], en: [55.0, 27.6, 6.0, 31.1] },
-          label: ['Rol', 'Role', 'Função'],
+          at: { es: [55.0, 27.6, 6.0, 31.1], en: [55.0, 27.6, 6.0, 31.1], pt: [54.9, 27.6, 9.2, 31.1] },
+          label: ['Rol', 'Role', 'Papel'],
           text: [
             'Solo lectura, analista o administrador. Define qué puede hacer cada persona.',
             'Read only, analyst or administrator. It sets what each person can do.',
@@ -40,7 +40,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [22.8, 37.0, 6.5, 2.0], en: [22.8, 37.0, 6.5, 2.0] },
+          at: { es: [22.8, 37.0, 6.5, 2.0], en: [22.8, 37.0, 6.5, 2.0], pt: [22.8, 37, 7, 2] },
           label: ['Bodegas', 'Warehouses', 'Depósitos'],
           text: [
             'Debajo del correo dice a qué bodegas llega cada persona. Aquí todas ven todas.',
@@ -108,7 +108,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [35.3, 50.3, 29.1, 6.8], en: [35.3, 51.3, 29.1, 6.8] },
-            label: ['Rol', 'Role', 'Função'],
+            label: ['Rol', 'Role', 'Papel'],
             text: [
               'Viene marcado Analista. Cámbialo si corresponde: empieza por el rol más bajo que le permita trabajar.',
               'It comes set to Analyst. Change it if needed: start from the lowest role that lets the person work.',
@@ -222,7 +222,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [23.8, 40.9, 10.0, 2.6], en: [23.8, 40.9, 8.5, 2.6] },
+            at: { es: [23.8, 40.9, 10.0, 2.6], en: [23.8, 40.9, 8.5, 2.6], pt: [23.8, 40.9, 8.8, 2.6] },
             label: ['Todas las bodegas', 'All warehouses', 'Todos os depósitos'],
             text: [
               'Está marcada, por eso la lista de abajo aparece gris. Desmárcala para elegir bodegas una a una.',
@@ -294,7 +294,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [21.7, 57.5, 71.9, 7.5], en: [21.7, 57.5, 71.9, 7.5] },
-            label: ['Inicio de sesión de la empresa', 'Company sign-in', 'Login da empresa'],
+            label: ['Inicio de sesión de la empresa', 'Company sign-in', 'Login corporativo'],
             text: [
               'Para que el equipo entre con la cuenta de la empresa. Quien entra así sigue las reglas de ese proveedor.',
               'So the team signs in with the company account. Those who sign in this way follow that provider\'s rules.',
@@ -470,7 +470,7 @@ export const labs: RawLabs = {
         alt: [
           'Pestaña Actividad de Qué ha pasado con avisos de llaves de API creadas y revocadas, planes guardados y conteos aplicados',
           'Activity tab of What happened with notices of API keys created and revoked, saved plans and stock counts applied',
-          'Aba Atividade de O que aconteceu com avisos de chaves de API criadas e revogadas, planos salvos e contagens aplicadas',
+          'Aba Atividade de O que aconteceu com avisos de chaves de API criadas e revogadas, pedidos gerados e contagens aplicadas',
         ],
         caption: [
           'La pestaña Actividad cuenta lo que pasó y la lee cualquier rol. Los cambios de accesos llevan un aviso naranja para que reconozcas si fueron tuyos. Quién cambió qué, con antes y después, está en Auditoría.',
@@ -563,7 +563,7 @@ export const labs: RawLabs = {
           img: 'usuarios-01-lista',
           alt: ['Lista de usuarios', 'User list', 'Lista de usuários'],
           ask: ['Abre las bodegas de Diego, la primera persona de la lista.', 'Open the warehouses of Diego, the first person on the list.', 'Abra os depósitos de Diego, a primeira pessoa da lista.'],
-          at: { es: [22.8, 37.0, 6.5, 2.0], en: [22.8, 37.0, 6.5, 2.0] },
+          at: { es: [22.8, 37.0, 6.5, 2.0], en: [22.8, 37.0, 6.5, 2.0], pt: [22.8, 37, 7, 2] },
           hint: ['Es la línea con un pin, bajo su correo.', 'It is the line with a pin icon, under his email.', 'É a linha com um alfinete, abaixo do e-mail dele.'],
           done: ['Se abre un cuadro con las bodegas de la empresa.', 'A box opens with the company warehouses.', 'Abre uma caixa com os depósitos da empresa.'],
         },
@@ -571,7 +571,7 @@ export const labs: RawLabs = {
           img: 'usuarios-05-bodegas',
           alt: ['Cuadro de bodegas', 'Warehouse box', 'Caixa de depósitos'],
           ask: ['Deja de darle todas las bodegas.', 'Stop giving him every warehouse.', 'Deixe de dar a ele todos os depósitos.'],
-          at: { es: [23.8, 40.9, 10.0, 2.6], en: [23.8, 40.9, 8.5, 2.6] },
+          at: { es: [23.8, 40.9, 10.0, 2.6], en: [23.8, 40.9, 8.5, 2.6], pt: [23.8, 40.9, 8.8, 2.6] },
           hint: ['Es la casilla que está marcada arriba de la lista.', 'It is the ticked box above the list.', 'É a caixa marcada acima da lista.'],
           done: ['Ahora puedes marcar bodegas una por una. Marca solo Norte.', 'Now you can tick warehouses one by one. Tick only Norte.', 'Agora você pode marcar depósitos um por um. Marque só Norte.'],
         },

@@ -1,6 +1,6 @@
 import type { RawLab, RawLabs, Rect, Spot, Tri } from '../labs'
 
-const at = (es: Rect, en: Rect): Spot => ({ es, en })
+const at = (es: Rect, en: Rect, pt?: Rect): Spot => ({ es, en, pt })
 const ch = (q: Tri, options: Tri[], why: Tri): RawLab => ({ t: 'check', question: { q, options, why } })
 
 export const labs: RawLabs = {
@@ -25,7 +25,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: at([41.7, 42.7, 14.6, 14.9], [40.7, 42.7, 14.5, 14.9]),
+          at: at([41.7, 42.7, 14.6, 14.9], [40.7, 42.7, 14.5, 14.9], [42, 42.7, 14.7, 14.7]),
           label: ['El menú de bodegas', 'The warehouse menu', 'O menu de depósitos'],
           text: [
             'El ícono junto a las pestañas abre cuatro opciones: reparto de demanda, rutas de traslado, agregar bodega y entidades legales.',
@@ -162,11 +162,11 @@ export const labs: RawLabs = {
         alt: [
           'La línea de reparto con un porcentaje por bodega y la línea Va a aplicar así.',
           'The split row with a percentage per warehouse and the Will apply as line.',
-          'A linha de divisão com uma porcentagem por depósito e a linha Vai aplicar assim.',
+          'A linha de divisão com uma porcentagem por depósito e a linha Será aplicado assim.',
         ],
         points: [
           {
-            at: at([19.3, 41.6, 45.7, 27.2], [21.0, 41.6, 45.5, 27.2]),
+            at: at([19.3, 41.6, 45.7, 27.2], [21.0, 41.6, 45.5, 27.2], [18.5, 41.6, 46.5, 27.2]),
             label: ['Un porcentaje por bodega', 'One percentage per warehouse', 'Uma porcentagem por depósito'],
             text: [
               'La pregunta es qué porcentaje de la venta sale de cada bodega. Escribes un número por cada una; no tienen que sumar 100.',
@@ -175,8 +175,8 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([1.8, 72.8, 30.8, 11.2], [1.8, 72.8, 29.7, 11.2]),
-            label: ['Va a aplicar así', 'Will apply as', 'Vai aplicar assim'],
+            at: at([1.8, 72.8, 30.8, 11.2], [1.8, 72.8, 29.7, 11.2], [1.8, 72.4, 33, 11.4]),
+            label: ['Va a aplicar así', 'Will apply as', 'Será aplicado assim'],
             text: [
               'Antes de guardar, esta línea muestra el resultado real, con los números repartidos en proporción. Léela siempre.',
               'Before saving, this line shows the real result, with the numbers shared in proportion. Always read it.',
@@ -184,7 +184,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([66.7, 47.2, 3.9, 14.4], [68.2, 47.2, 2.3, 14.4]),
+            at: at([66.7, 47.2, 3.9, 14.4], [68.2, 47.2, 2.3, 14.4], [65.5, 46.2, 3.4, 14.4]),
             label: ['Guardar', 'Save', 'Salvar'],
             text: [
               'Guarda el reparto para todos los productos. Una bodega que dejes en blanco recibe cero demanda y sale de la planificación.',
@@ -217,7 +217,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: at([1.8, 37.2, 30.3, 25.0], [1.8, 37.2, 35.4, 25.0]),
+            at: at([1.8, 37.2, 30.3, 25.0], [1.8, 37.2, 35.4, 25.0], [1.8, 37, 33.2, 28.5]),
             label: ['Lo que supone sin ruta', 'What it assumes without a lane', 'O que supõe sem rota'],
             text: [
               'Dice que sin rutas configuradas StockAI asume 1 día y costo cero entre bodegas. Ese supuesto siempre favorece el traslado.',
@@ -226,7 +226,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([1.8, 70.9, 19.4, 16.9], [1.8, 70.9, 17.8, 16.9]),
+            at: at([1.8, 70.9, 19.4, 16.9], [1.8, 70.9, 17.8, 16.9], [1.7, 70.9, 17.9, 16.9]),
             label: ['Desde y hacia', 'From and to', 'De e para'],
             text: [
               'Cada sentido es una ruta distinta: de Este a Norte no es lo mismo que de Norte a Este.',
@@ -235,7 +235,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([21.8, 70.9, 31.5, 16.9], [20.4, 70.9, 29.6, 16.9]),
+            at: at([21.8, 70.9, 31.5, 16.9], [20.4, 70.9, 29.6, 16.9], [20, 70, 37.9, 17.5]),
             label: ['Días y costos', 'Days and costs', 'Dias e custos'],
             text: [
               '**Días**, **Costo por unidad** y **Costo fijo** por viaje. Se guardan con **Guardar ruta**.',
@@ -354,7 +354,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([23.8, 41.1, 8.3, 2.3], [23.8, 41.1, 7.3, 2.3]),
+            at: at([23.8, 41.1, 8.3, 2.3], [23.8, 41.1, 7.3, 2.3], [23.8, 41.1, 8.8, 2.3]),
             label: ['Todas las bodegas', 'All warehouses', 'Todos os depósitos'],
             text: [
               'Mientras esté marcada, las bodegas de abajo quedan en gris. Desmárcala para elegir solo algunas. Ninguna marcada significa ninguna, nunca todas.',
@@ -412,9 +412,9 @@ export const labs: RawLabs = {
         },
         {
           img: 'inventario-13-reparto',
-          alt: ['La línea de reparto con los porcentajes y el resultado Va a aplicar así.', 'The split row with the percentages and the Will apply as result.', 'A linha de divisão com as porcentagens e o resultado Vai aplicar assim.'],
+          alt: ['La línea de reparto con los porcentajes y el resultado Va a aplicar así.', 'The split row with the percentages and the Will apply as result.', 'A linha de divisão com as porcentagens e o resultado Será aplicado assim.'],
           ask: ['Revisa cómo se va a aplicar el reparto antes de guardarlo.', 'Check how the split will apply before saving it.', 'Confira como a divisão será aplicada antes de salvá-la.'],
-          at: at([1.8, 72.8, 30.8, 11.2], [1.8, 72.8, 29.7, 11.2]),
+          at: at([1.8, 72.8, 30.8, 11.2], [1.8, 72.8, 29.7, 11.2], [1.8, 72.4, 33, 11.4]),
           hint: ['Es el texto pequeño debajo de los campos, que lista las bodegas con su porcentaje.', 'It is the small text under the fields, listing the warehouses with their percentage.', 'É o texto pequeno embaixo dos campos, que lista os depósitos com sua porcentagem.'],
           done: ['Ahí ves el resultado real. Una bodega sin porcentaje saldría en rojo, porque recibiría cero demanda.', 'There you see the real result. A warehouse with no percentage would show in red, because it would get zero demand.', 'Ali você vê o resultado real. Um depósito sem porcentagem apareceria em vermelho, porque receberia demanda zero.'],
         },
@@ -422,7 +422,7 @@ export const labs: RawLabs = {
           img: 'inventario-13-reparto',
           alt: ['La línea de reparto con el botón Guardar.', 'The split row with the Save button.', 'A linha de divisão com o botão Salvar.'],
           ask: ['Deja el reparto guardado para todos los productos.', 'Leave the split saved for all products.', 'Deixe a divisão salva para todos os produtos.'],
-          at: at([66.7, 47.2, 3.9, 14.4], [68.2, 47.2, 2.3, 14.4]),
+          at: at([66.7, 47.2, 3.9, 14.4], [68.2, 47.2, 2.3, 14.4], [65.5, 46.2, 3.4, 14.4]),
           hint: ['Es el enlace verde a la derecha de las casillas de porcentaje.', 'It is the green link to the right of the percentage boxes.', 'É o link verde à direita das caixas de porcentagem.'],
           done: ['El reparto vale para todos los productos. Cada bodega ya tiene su parte de la venta para decidir cuánto pedir.', 'The split applies to all products. Each warehouse now has its share of sales to decide how much to order.', 'A divisão vale para todos os produtos. Cada depósito já tem sua parte da venda para decidir quanto pedir.'],
         },
@@ -454,7 +454,7 @@ export const labs: RawLabs = {
           img: 'usuarios-05-bodegas',
           alt: ['El control abierto con Todas las bodegas marcada y las demás en gris.', 'The control open with All warehouses ticked and the others greyed out.', 'O controle aberto com Todos os depósitos marcado e os demais em cinza.'],
           ask: ['Quita el acceso general para poder elegir bodegas una por una.', 'Remove the general access so you can choose warehouses one by one.', 'Tire o acesso geral para poder escolher depósitos um por um.'],
-          at: at([23.8, 41.1, 8.3, 2.3], [23.8, 41.1, 7.3, 2.3]),
+          at: at([23.8, 41.1, 8.3, 2.3], [23.8, 41.1, 7.3, 2.3], [23.8, 41.1, 8.8, 2.3]),
           hint: ['Es la casilla marcada en azul, la primera de la lista.', 'It is the box ticked in blue, the first in the list.', 'É a caixa marcada em azul, a primeira da lista.'],
           done: ['Ahora puedes marcar solo Este. Recuerda: si no marcas ninguna, la persona no ve ninguna.', 'Now you can tick only Este. Remember: if you tick none, the person sees none.', 'Agora você pode marcar só Este. Lembre: se não marcar nenhum, a pessoa não vê nenhum.'],
         },

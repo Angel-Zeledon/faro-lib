@@ -13,7 +13,7 @@ export const labs: RawLabs = {
       ],
       points: [
         {
-          at: { es: [87.0, 8.0, 11.7, 4.3], en: [89.6, 8.0, 9.0, 4.3] },
+          at: { es: [87.0, 8.0, 11.7, 4.3], en: [89.6, 8.0, 9.0, 4.3], pt: [86.1, 8, 12.5, 4.2] },
           label: ['Agregar proveedor', 'Add supplier', 'Adicionar fornecedor'],
           text: [
             'Abre la ficha de un proveedor nuevo. Solo el nombre es obligatorio.',
@@ -22,7 +22,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [67.5, 8.0, 11.7, 4.3], en: [72.0, 8.0, 9.6, 4.3] },
+          at: { es: [67.5, 8.0, 11.7, 4.3], en: [72.0, 8.0, 9.6, 4.3], pt: [66.3, 8, 11.7, 4.2] },
           label: ['Importar proveedores', 'Import suppliers', 'Importar fornecedores'],
           text: [
             'Sube tu lista en CSV o Excel para no escribirlos uno por uno.',
@@ -31,7 +31,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [79.6, 8.0, 6.8, 4.3], en: [82.0, 8.0, 7.0, 4.3] },
+          at: { es: [79.6, 8.0, 6.8, 4.3], en: [82.0, 8.0, 7.0, 4.3], pt: [78.8, 8, 6.6, 4.2] },
           label: ['Scorecard', 'Scorecard', 'Scorecard'],
           text: [
             'Compara lo que cada proveedor promete con lo que entrega de verdad.',
@@ -49,7 +49,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [48.0, 20.7, 21.5, 43.0], en: [45.0, 20.7, 24.5, 43.0] },
+          at: { es: [48.0, 20.7, 21.5, 43.0], en: [45.0, 20.7, 24.5, 43.0], pt: [46.8, 20.7, 19.7, 43] },
           label: ['Aprendizaje', 'Learning', 'Aprendizado'],
           text: [
             'Dice cuántas entregas te faltan para que StockAI ajuste solo el tiempo de entrega.',
@@ -116,7 +116,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [48.0, 20.7, 21.5, 43.0], en: [45.0, 20.7, 24.5, 43.0] },
+            at: { es: [48.0, 20.7, 21.5, 43.0], en: [45.0, 20.7, 24.5, 43.0], pt: [46.8, 20.7, 19.7, 43] },
             label: ['Aprendizaje', 'Learning', 'Aprendizado'],
             text: [
               'En la captura casi todos dicen que aún no hay entregas. Granos del Valle lleva 1 de 3.',
@@ -293,7 +293,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [26.6, 69.3, 34.5, 20.5], en: [27.2, 68.3, 34.0, 20.5] },
+            at: { es: [26.6, 69.3, 34.5, 20.5], en: [27.2, 68.3, 34.0, 20.5], pt: [26.6, 69.3, 32.2, 20.5] },
             label: ['Cantidad mínima y precio unitario', 'Minimum quantity and unit price', 'Quantidade mínima e preço unitário'],
             text: [
               'Desde cuántas unidades baja el precio y a cuánto queda. Los dos tienen que ser mayores que 0.',
@@ -346,7 +346,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [67.5, 8.0, 11.7, 4.3], en: [72.0, 8.0, 9.6, 4.3] },
+            at: { es: [67.5, 8.0, 11.7, 4.3], en: [72.0, 8.0, 9.6, 4.3], pt: [66.3, 8, 11.7, 4.2] },
             label: ['Importar proveedores', 'Import suppliers', 'Importar fornecedores'],
             text: [
               'Para los que ya existen eliges dejarlos como están o actualizarlos. Una celda vacía nunca borra lo que tienes.',
@@ -544,7 +544,7 @@ export const labs: RawLabs = {
           img: 'proveedores-01-lista',
           alt: ['Lista de proveedores', 'Supplier list', 'Lista de fornecedores'],
           ask: ['Empieza una ficha nueva.', 'Start a new record.', 'Comece uma ficha nova.'],
-          at: { es: [87.0, 8.0, 11.7, 4.3], en: [89.6, 8.0, 9.0, 4.3] },
+          at: { es: [87.0, 8.0, 11.7, 4.3], en: [89.6, 8.0, 9.0, 4.3], pt: [86.1, 8, 12.5, 4.2] },
           hint: ['Es el botón verde de arriba a la derecha.', 'It is the green button at the top right.', 'É o botão verde no alto à direita.'],
           done: ['Se abre la ficha con los campos del proveedor.', 'The form opens with the supplier fields.', 'A ficha abre com os campos do fornecedor.'],
         },

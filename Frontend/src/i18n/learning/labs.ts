@@ -36,7 +36,7 @@ export type SimKey =
 
 export type RawLab =
   /** A screenshot with numbered points; each opens its explanation. */
-  | { t: 'tour'; title: Tri; img: string; alt: Tri; points: { at: Spot; label: Tri; text: Tri }[] }
+  | { t: 'tour'; title: Tri; img: string; ptShot?: false; alt: Tri; points: { at: Spot; label: Tri; text: Tri }[] }
   /** A plain screenshot with a caption. */
   | { t: 'shot'; img: string; alt: Tri; caption: Tri }
   /** A walkthrough: on each screenshot the reader clicks where they would click. */
@@ -101,8 +101,10 @@ function resolve(raw: RawLab, lang: Lang): Lab {
   const i = INDEX[lang]
   const s = (x: Tri) => x[i]
   // The language of one capture: Portuguese only where it was taken.
+  // A tour opts out (`ptShot: false`) when its point is not on that capture.
+  const own = !(raw.t === 'tour' && raw.ptShot === false)
   const side = (img: string): 'es' | 'en' | 'pt' =>
-    (lang === 'en' ? 'en' : lang === 'pt' && SHOT_SIZES[`pt/${img}`] ? 'pt' : 'es')
+    (lang === 'en' ? 'en' : lang === 'pt' && own && SHOT_SIZES[`pt/${img}`] ? 'pt' : 'es')
   const shot = (img: string, alt: Tri): Shot => {
     const l = side(img)
     const [width, height] = SHOT_SIZES[`${l}/${img}`] ?? [1440, 900]

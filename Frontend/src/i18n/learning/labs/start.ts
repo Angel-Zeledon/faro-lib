@@ -1,6 +1,6 @@
 import type { RawLab, RawLabs, Rect, Spot, Tri } from '../labs'
 
-const at = (es: Rect, en: Rect): Spot => ({ es, en })
+const at = (es: Rect, en: Rect, pt?: Rect): Spot => ({ es, en, pt })
 const ch = (q: Tri, options: Tri[], why: Tri): RawLab => ({ t: 'check', question: { q, options, why } })
 
 export const labs: RawLabs = {
@@ -43,7 +43,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: at([39.8, 78.7, 26.2, 3.0], [39.8, 80.9, 24.0, 3.0]),
+          at: at([39.8, 78.7, 26.2, 3.0], [39.8, 80.9, 24.0, 3.0], [39.8, 78.7, 28, 3]),
           label: ['Opciones en una línea', 'Options in one line', 'Opções em uma linha'],
           text: [
             'Esta línea resume tus **Opciones**: plazo, detalle, país y velocidad. Si haces clic se abren y las puedes cambiar antes de subir.',
@@ -247,7 +247,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([39.8, 36.4, 35.8, 5.5], [39.8, 36.4, 35.8, 4.0]),
+            at: at([39.8, 36.4, 35.8, 5.5], [39.8, 36.4, 35.8, 4.0], [39.8, 36.4, 35.8, 6.1]),
             label: ['La app lo alarga', 'The app extends it', 'O app o amplia'],
             text: [
               'El texto en naranja avisa que ampliará el horizonte porque un proveedor tarda en entregar. Nunca lo acorta si elegiste un plazo mayor.',
@@ -310,7 +310,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: at([56.4, 20.3, 11.9, 3.9], [55.2, 20.3, 12.0, 3.9]),
+            at: at([56.4, 20.3, 11.9, 3.9], [55.2, 20.3, 12.0, 3.9], [56.8, 20.3, 12.8, 3.9]),
             label: ['Activas', 'Active', 'Ativas'],
             text: [
               'Por defecto ves las activas, que son las que cuentan para el tope de pronósticos guardados. Cambia este filtro para ver las archivadas.',
@@ -319,7 +319,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([55.0, 34.9, 26.7, 12.4], [55.0, 39.9, 26.7, 12.5]),
+            at: at([55.0, 34.9, 26.7, 12.4], [55.0, 39.9, 26.7, 12.5], [57.5, 45, 23, 12.5]),
             label: ['Dos vistas del mismo entrenamiento', 'Two views of one training', 'Duas visões do mesmo treinamento'],
             text: [
               'Las columnas **Planifica hasta**, **Detalle** y **Productos** cuentan cada corrida. Aquí hay una diaria y otra semanal del mismo archivo: son vistas de un mismo entrenamiento.',
@@ -328,7 +328,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: at([94.2, 30.9, 3.5, 15.1], [94.2, 30.9, 3.5, 19.5]),
+            at: at([94.2, 30.9, 3.5, 15.1], [94.2, 30.9, 3.5, 19.5], [94, 30.8, 3.8, 25.8]),
             label: ['Renombrar y archivar', 'Rename and archive', 'Renomear e arquivar'],
             text: [
               'El lápiz renombra y la caja archiva. Archivar no borra nada y libera cupo.',
@@ -371,7 +371,7 @@ export const labs: RawLabs = {
           img: 'mis-ventas-02-opciones',
           alt: ['Las Opciones abiertas con los botones de plazo.', 'The Options opened with the period buttons.', 'As Opções abertas com os botões de prazo.'],
           ask: ['Pide que el pronóstico mire 8 semanas hacia adelante.', 'Ask for the forecast to look 8 weeks ahead.', 'Peça que a previsão olhe 8 semanas à frente.'],
-          at: at([46.8, 22.3, 5.3, 3.7], [45.8, 22.3, 5.3, 3.7]),
+          at: at([46.8, 22.3, 5.3, 3.7], [45.8, 22.3, 5.3, 3.7], [46.8, 22.3, 6.3, 3.6]),
           hint: ['Está en la fila de plazos, entre los otros dos.', 'It is in the row of periods, between the other two.', 'Está na fila de prazos, entre os outros dois.'],
           done: ['El plazo queda marcado. Recuerda que la app puede alargarlo si un proveedor tarda mucho, pero nunca lo acorta.', 'The period is set. Remember the app may extend it if a supplier is slow, but it never shortens it.', 'O prazo fica marcado. Lembre que o app pode ampliá-lo se um fornecedor demora, mas nunca o encurta.'],
         },
@@ -411,7 +411,7 @@ export const labs: RawLabs = {
           img: 'archivos-03-editar',
           alt: ['Fuentes de datos con un archivo abierto y cuatro pestañas.', 'Data sources with a file open and four tabs.', 'Fontes de dados com um arquivo aberto e quatro abas.'],
           ask: ['Entra a la opción para traer ventas nuevas a este archivo.', 'Go to the option to bring new sales into this file.', 'Entre na opção para trazer vendas novas a este arquivo.'],
-          at: at([60.7, 28.7, 7.7, 3.3], [61.5, 28.7, 5.2, 3.3]),
+          at: at([60.7, 28.7, 7.7, 3.3], [61.5, 28.7, 5.2, 3.3], [62.3, 28.7, 7.7, 3.3]),
           hint: ['Es la última pestaña, a la derecha de Análisis.', 'It is the last tab, to the right of Analysis.', 'É a última aba, à direita de Análise.'],
           done: ['Ahí eliges **Agregar ventas** para sumar los días nuevos sin borrar nada.', 'There you choose **Add sales** to add the new days without deleting anything.', 'Ali você escolhe **Adicionar vendas** para somar os dias novos sem apagar nada.'],
         },
@@ -419,7 +419,7 @@ export const labs: RawLabs = {
           img: 'historial-01-lista',
           alt: ['La lista del Historial con iconos de lápiz y caja al final de cada fila.', 'The History list with pencil and box icons at the end of each row.', 'A lista do Histórico com ícones de lápis e caixa no fim de cada linha.'],
           ask: ['Elige la actualización vieja que ya no usas para archivarla.', 'Pick the old update you no longer use in order to archive it.', 'Escolha a atualização velha que você não usa mais para arquivá-la.'],
-          at: at([96.0, 30.9, 1.7, 2.7], [96.0, 30.9, 1.7, 2.7]),
+          at: at([96.0, 30.9, 1.7, 2.7], [96.0, 30.9, 1.7, 2.7], [96, 31, 1.8, 2.6]),
           hint: ['Busca el icono de caja a la derecha de la primera fila.', 'Look for the box icon on the right of the first row.', 'Procure o ícone de caixa à direita da primeira linha.'],
           done: ['La app te pedirá confirmar. Archivar no es borrar.', 'The app will ask you to confirm. Archiving is not deleting.', 'O app vai pedir confirmação. Arquivar não é apagar.'],
         },
@@ -427,7 +427,7 @@ export const labs: RawLabs = {
           img: 'historial-03-archivar',
           alt: ['Un diálogo que pregunta si quieres archivar esta actualización.', 'A dialog asking whether you want to archive this update.', 'Um diálogo perguntando se você quer arquivar esta atualização.'],
           ask: ['Confirma que la actualización salga de la lista activa.', 'Confirm that the update leaves the active list.', 'Confirme que a atualização saia da lista ativa.'],
-          at: at([57.3, 54.3, 5.5, 4.3], [57.6, 54.3, 5.3, 4.3]),
+          at: at([57.3, 54.3, 5.5, 4.3], [57.6, 54.3, 5.3, 4.3], [57, 54.2, 5.9, 4.3]),
           hint: ['Es el botón verde del diálogo.', 'It is the green button of the dialog.', 'É o botão verde do diálogo.'],
           done: ['La actualización sale de la lista activa, pero sus pronósticos y resultados quedan guardados y puedes restaurarla desde las archivadas.', 'The update leaves the active list, but its forecasts and results stay saved and you can restore it from the archived ones.', 'A atualização sai da lista ativa, mas suas previsões e resultados ficam salvos e você pode restaurá-la nas arquivadas.'],
         },

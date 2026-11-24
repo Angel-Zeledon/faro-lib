@@ -13,7 +13,7 @@ export const labs: RawLabs = {
       ],
       points: [
         {
-          at: { es: [62.5, 15.4, 6.9, 2.9], en: [62.2, 15.4, 9.7, 2.9] },
+          at: { es: [62.5, 15.4, 6.9, 2.9], en: [62.2, 15.4, 9.7, 2.9], pt: [61.1, 15.3, 6.2, 3] },
           label: ['Por recibir', 'Awaiting reception', 'A receber'],
           text: [
             'Cuenta todas las órdenes abiertas de la empresa, aunque filtres la tabla.',
@@ -22,7 +22,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [69.7, 14.9, 29.0, 3.7], en: [72.6, 14.9, 26.0, 3.7] },
+          at: { es: [69.7, 14.9, 29.0, 3.7], en: [72.6, 14.9, 26.0, 3.7], pt: [67.9, 15, 30.6, 3.8] },
           label: ['Importar, exportar y crear', 'Import, export and create', 'Importar, exportar e criar'],
           text: [
             'Tres formas de que nazca una orden o de llevarla a tu sistema: importar desde un archivo, exportar al ERP y crear una a mano.',
@@ -31,7 +31,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [16.7, 26.0, 22.0, 3.3], en: [16.7, 26.0, 19.6, 3.3] },
+          at: { es: [16.7, 26.0, 22.0, 3.3], en: [16.7, 26.0, 19.6, 3.3], pt: [16.7, 26, 24.4, 3.3] },
           label: ['Filtros de pago', 'Payment filters', 'Filtros de pagamento'],
           text: [
             'Todas, sin pagar, pagadas y canceladas. Sin pagar muestra solo las órdenes enviadas que debes.',
@@ -40,7 +40,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [60.5, 32.0, 6.5, 52.0], en: [58.5, 32.0, 6.0, 52.0] },
+          at: { es: [60.5, 32.0, 6.5, 52.0], en: [58.5, 32.0, 6.0, 52.0], pt: [63.8, 31.5, 4.2, 66] },
           label: ['Valor total', 'Total value', 'Valor total'],
           text: [
             'Suma lo que se pudo valorar de cada orden. Esta pantalla muestra órdenes de ejemplo.',
@@ -49,7 +49,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [67.0, 37.5, 29.0, 3.5], en: [64.0, 36.8, 33.0, 3.5] },
+          at: { es: [67.0, 37.5, 29.0, 3.5], en: [64.0, 36.8, 33.0, 3.5], pt: [70.3, 37.5, 23.3, 6.6] },
           label: ['Recepción y acciones de la fila', 'Reception and row actions', 'Recebimento e ações da linha'],
           text: [
             'El estado dice qué llegó. A su lado están registrar la llegada, enviar y más acciones.',
@@ -91,6 +91,8 @@ export const labs: RawLabs = {
         t: 'tour',
         title: ['Marcas de una fila', 'Marks on a row', 'Marcas de uma linha'],
         img: 'pedidos-01-lista',
+        // No order of the Portuguese capture has a proposed change.
+        ptShot: false,
         alt: [
           'Tabla de órdenes con las columnas Urgentes, Próximos y Valor total y una orden con cambio propuesto',
           'Orders table with the Urgent, Upcoming and Total value columns and an order with a proposed change',
@@ -222,12 +224,12 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [37.1, 43.0, 17.0, 2.3], en: [37.1, 43.0, 17.0, 2.3] },
+            at: { es: [37.1, 43.0, 17.0, 2.3], en: [37.1, 43.0, 17.0, 2.3], pt: [37.1, 43.2, 24, 2.2] },
             label: ['A quién se envía', 'Who it goes to', 'Para quem vai'],
             text: [
               'Aquí el aviso nombra al proveedor que recibirá la orden. Si hay otros sin datos de contacto, también los nombra.',
               'The notice names the supplier that will receive the order. If others have no contact data, it names them too.',
-              'O aviso nomeia o fornecedor que receberá o pedido. Se outros não tiverem contato, também os nomeia.',
+              'O aviso nomeia os fornecedores que receberão o pedido (aqui ImportMax LatAm e Proveedora Global). Se outros não tiverem contato, também os nomeia.',
             ],
           },
           {
@@ -284,7 +286,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [49.2, 43.5, 8.6, 15.8], en: [49.0, 42.3, 8.0, 16.5] },
+            at: { es: [49.2, 43.5, 8.6, 15.8], en: [49.0, 42.3, 8.0, 16.5], pt: [49.4, 42, 8.1, 17.2] },
             label: ['Pedido y recibido antes', 'Ordered and received before', 'Pedido e recebido antes'],
             text: [
               'Lo que pediste y lo que ya entró en llegadas anteriores. Aquí todavía es 0.',
@@ -293,7 +295,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [59.5, 43.9, 7.0, 15.4], en: [59.5, 42.3, 7.0, 16.7] },
+            at: { es: [59.5, 43.9, 7.0, 15.4], en: [59.5, 42.3, 7.0, 16.7], pt: [59.6, 42.9, 6.4, 16.4] },
             label: ['Llega ahora', 'Arriving now', 'Chega agora'],
             text: [
               'Viene lleno con lo que falta. Corrígelo si llegó menos y pon 0 en lo que no vino.',
@@ -302,7 +304,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [43.6, 62.1, 22.8, 4.8], en: [46.3, 63.0, 20.0, 4.7] },
+            at: { es: [43.6, 62.1, 22.8, 4.8], en: [46.3, 63.0, 20.0, 4.7], pt: [42.9, 62.9, 23.5, 4.7] },
             label: ['Guardar o llegó todo', 'Save or everything arrived', 'Salvar ou chegou tudo'],
             text: [
               'Guardar cantidades es para llegadas por partes. El botón verde da todo por recibido.',
@@ -420,7 +422,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [32.3, 24.1, 16.8, 3.4], en: [33.7, 24.1, 17.6, 3.4] },
+            at: { es: [32.3, 24.1, 16.8, 3.4], en: [33.7, 24.1, 17.6, 3.4], pt: [30.5, 23, 16.5, 3.6] },
             label: ['Plantillas', 'Templates', 'Modelos'],
             text: [
               'Baja la plantilla CSV o la de Excel si no tienes un archivo propio.',
@@ -429,7 +431,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [23.3, 34.9, 53.5, 21.6], en: [23.3, 34.9, 53.5, 21.6] },
+            at: { es: [23.3, 34.9, 53.5, 21.6], en: [23.3, 34.9, 53.5, 21.6], pt: [23.2, 35.1, 53.4, 22.3] },
             label: ['Columnas', 'Columns', 'Colunas'],
             text: [
               'Proveedor, producto y cantidad son obligatorios, y deben existir ya en StockAI.',
@@ -438,7 +440,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [23.3, 60.2, 28.2, 12.2], en: [23.3, 60.2, 28.2, 12.2] },
+            at: { es: [23.3, 60.2, 28.2, 12.2], en: [23.3, 60.2, 28.2, 12.2], pt: [23.3, 61.8, 27.4, 10.9] },
             label: ['Ejemplo', 'Example', 'Exemplo'],
             text: [
               'Dos filas con la misma referencia y proveedor forman una sola orden.',
@@ -499,7 +501,7 @@ export const labs: RawLabs = {
           img: 'pedidos-01-lista',
           alt: ['Lista de órdenes', 'Order list', 'Lista de pedidos'],
           ask: ['Empieza una orden nueva.', 'Start a new order.', 'Comece um pedido novo.'],
-          at: { es: [90.2, 14.9, 8.3, 3.7], en: [91.1, 14.9, 7.4, 3.7] },
+          at: { es: [90.2, 14.9, 8.3, 3.7], en: [91.1, 14.9, 7.4, 3.7], pt: [90.3, 15, 8.2, 3.8] },
           hint: ['Es el botón verde arriba a la derecha.', 'It is the green button at the top right.', 'É o botão verde no alto à direita.'],
           done: ['Se abre el formulario de orden manual.', 'The manual order form opens.', 'O formulário de pedido manual abre.'],
         },
@@ -547,7 +549,7 @@ export const labs: RawLabs = {
           img: 'pedidos-01-lista',
           alt: ['Lista de órdenes', 'Order list', 'Lista de pedidos'],
           ask: ['Abre el registro de llegada de la primera orden de la lista.', 'Open the arrival log of the first order on the list.', 'Abra o registro de chegada do primeiro pedido da lista.'],
-          at: { es: [72.3, 37.5, 8.6, 3.3], en: [70.2, 37.5, 6.3, 3.3] },
+          at: { es: [72.3, 37.5, 8.6, 3.3], en: [70.2, 37.5, 6.3, 3.3], pt: [76.2, 37.6, 9.1, 3] },
           hint: ['Es el botón con un camión, junto a «Enviar pedido».', 'It is the button with a truck, next to "Send order".', 'É o botão com um caminhão, junto de «Enviar pedido».'],
           done: ['Se abre la ventana con lo pedido y lo recibido antes.', 'The window opens with what was ordered and received before.', 'A janela abre com o pedido e o recebido antes.'],
         },
@@ -563,7 +565,7 @@ export const labs: RawLabs = {
           img: 'pedidos-03-recibir',
           alt: ['Ventana de registrar llegada', 'Log arrival window', 'Janela de registrar chegada'],
           ask: ['Guarda lo recibido sin dar todo por completo.', 'Save what arrived without marking everything complete.', 'Salve o recebido sem dar tudo como completo.'],
-          at: { es: [43.6, 62.1, 10.7, 4.8], en: [46.3, 63.0, 8.8, 4.7] },
+          at: { es: [43.6, 62.1, 10.7, 4.8], en: [46.3, 63.0, 8.8, 4.7], pt: [42.9, 62.9, 10.5, 4.7] },
           hint: ['Es el botón blanco, no el verde.', 'It is the white button, not the green one.', 'É o botão branco, não o verde.'],
           done: ['La orden queda Parcial, el stock sube lo que llegó y el resto sigue en camino.', 'The order becomes Partial, stock rises by what arrived and the rest stays on the way.', 'O pedido fica Parcial, o estoque sobe o que chegou e o resto continua a caminho.'],
         },

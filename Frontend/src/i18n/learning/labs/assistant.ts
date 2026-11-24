@@ -17,16 +17,16 @@ export const labs: RawLabs = {
       ],
       points: [
         {
-          at: { es: [49.5, 44.5, 35.5, 5.0], en: [51.5, 44.5, 31.5, 5.0] },
+          at: { es: [49.5, 44.5, 35.5, 5.0], en: [51.5, 44.5, 31.5, 5.0], pt: [51, 45.7, 32.7, 2.9] },
           label: ['El resumen del día', 'The day summary', 'O resumo do dia'],
           text: [
             'Te saluda con lo que ve hoy en tus datos: aquí, 4 para pedir ya, 17 para pedir pronto y 6 con sobrestock.',
             'It greets you with what it sees today in your data: here, 4 to order now, 17 to order soon and 6 overstocked.',
-            'Cumprimenta você com o que vê hoje nos seus dados: aqui, 4 para pedir já, 17 para pedir logo e 6 com excesso de estoque.',
+            'Cumprimenta você com o que vê hoje nos seus dados: aqui, 4 para pedir já e 31 para pedir em breve.',
           ],
         },
         {
-          at: { es: [49.5, 54.0, 36.0, 13.8], en: [51.4, 54.0, 32.0, 13.8] },
+          at: { es: [49.5, 54.0, 36.0, 13.8], en: [51.4, 54.0, 32.0, 13.8], pt: [52.9, 52.8, 29, 14] },
           label: ['Preguntas sugeridas', 'Suggested questions', 'Perguntas sugeridas'],
           text: [
             'Están hechas con tus propios productos y proveedores. Pulsa una y la envía como pregunta.',
@@ -44,7 +44,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [61.0, 69.0, 12.5, 4.7], en: [63.5, 69.0, 8.0, 4.7] },
+          at: { es: [61.0, 69.0, 12.5, 4.7], en: [63.5, 69.0, 8.0, 4.7], pt: [62.3, 67.8, 10.2, 4.7] },
           label: ['Nueva conversación', 'New chat', 'Nova conversa'],
           text: [
             'Empieza un tema desde cero. Conviene una conversación por tema, para que no se mezclen los productos.',
@@ -100,7 +100,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [54.3, 59.8, 1.8, 2.6], en: [54.0, 52.0, 1.8, 2.8] },
+            at: { es: [54.3, 59.8, 1.8, 2.6], en: [54.0, 52.0, 1.8, 2.8], pt: [53.2, 60.1, 1.6, 2.5] },
             label: ['La estrella', 'The star', 'A estrela'],
             text: [
               'Guarda la respuesta en Favoritos para encontrarla otro día.',
@@ -421,7 +421,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [2.8, 20.8, 31.5, 4.6], en: [2.8, 20.8, 31.5, 4.6] },
+            at: { es: [2.8, 20.8, 31.5, 4.6], en: [2.8, 20.8, 31.5, 4.6], pt: [2.8, 22.7, 31.9, 4.6] },
             label: ['URL del servidor', 'Server URL', 'URL do servidor'],
             text: [
               'Es la dirección que pegas como conector en claude.ai o ChatGPT, o con una llave en otras herramientas.',
@@ -430,7 +430,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [2.8, 29.5, 94.0, 21.0], en: [2.8, 29.5, 94.0, 21.0] },
+            at: { es: [2.8, 29.5, 94.0, 21.0], en: [2.8, 29.5, 94.0, 21.0], pt: [2.8, 30.8, 91.1, 21.6] },
             label: ['Las herramientas', 'The tools', 'As ferramentas'],
             text: [
               'Son las 29 herramientas que el asistente puede usar, y entre todas alcanzan las 307 operaciones de la API.',
@@ -439,7 +439,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [2.8, 55.2, 94.5, 10.4], en: [2.8, 55.2, 94.5, 10.4] },
+            at: { es: [2.8, 55.2, 94.5, 10.4], en: [2.8, 55.2, 94.5, 10.4], pt: [2.8, 56.7, 94.3, 9.9] },
             label: ['Los cambios los apruebas tú', 'You approve the changes', 'Você aprova as mudanças'],
             text: [
               'Con una llave de solo lectura el asistente solo consulta. Lo que no se deshace se rechaza sin una confirmación explícita, y el asistente te pregunta antes.',
@@ -679,7 +679,7 @@ export const labs: RawLabs = {
             'Find the address you will paste as a connector in the assistant.',
             'Localize o endereço que você vai colar como conector no assistente.',
           ],
-          at: { es: [2.8, 20.8, 31.5, 4.6], en: [2.8, 20.8, 31.5, 4.6] },
+          at: { es: [2.8, 20.8, 31.5, 4.6], en: [2.8, 20.8, 31.5, 4.6], pt: [2.8, 22.7, 31.9, 4.6] },
           hint: [
             'Está bajo el rótulo URL del servidor, en un recuadro gris con letra de máquina.',
             'It is under the label Server URL, in a grey box with monospaced type.',
@@ -703,7 +703,7 @@ export const labs: RawLabs = {
             'Find where it explains what happens with what cannot be undone.',
             'Encontre onde se explica o que acontece com o que não se desfaz.',
           ],
-          at: { es: [2.8, 55.2, 94.5, 10.4], en: [2.8, 55.2, 94.5, 10.4] },
+          at: { es: [2.8, 55.2, 94.5, 10.4], en: [2.8, 55.2, 94.5, 10.4], pt: [2.8, 56.7, 94.3, 9.9] },
           hint: [
             'Es el recuadro azul claro que empieza con una frase en negrita sobre los cambios.',
             'It is the light blue box that starts with a bold sentence about changes.',
@@ -727,7 +727,7 @@ export const labs: RawLabs = {
             'For a tool that is not claude.ai or ChatGPT, create the key it will need.',
             'Para uma ferramenta que não é o claude.ai nem o ChatGPT, crie a chave de que ela precisará.',
           ],
-          at: { es: [58.0, 4.0, 16.7, 4.2], en: [67.8, 4.0, 14.5, 4.0] },
+          at: { es: [58.0, 4.0, 16.7, 4.2], en: [67.8, 4.0, 14.5, 4.0], pt: [60.8, 4.1, 15.7, 3.4] },
           hint: [
             'Es el botón con un icono de llave, arriba, junto a Referencia completa de la API.',
             'It is the button with a key icon, at the top, next to Full API reference.',

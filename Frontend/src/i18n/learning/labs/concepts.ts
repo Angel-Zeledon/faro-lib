@@ -26,7 +26,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [54.5, 64.8, 8.5, 19.5], en: [51.0, 65.0, 8.5, 21.5] },
+          at: { es: [54.5, 64.8, 8.5, 19.5], en: [51.0, 65.0, 8.5, 21.5], pt: [52.4, 64.5, 5.5, 22.5] },
           label: ['Cobertura (D)', 'Coverage (D)', 'Cobertura (D)'],
           text: [
             'Son los días que dura el stock actual con la venta esperada. La señal compara este número con el tiempo de entrega.',
@@ -35,7 +35,7 @@ export const labs: RawLabs = {
           ],
         },
         {
-          at: { es: [76.5, 87.0, 9.5, 11.0], en: [72.0, 88.0, 9.5, 11.0] },
+          at: { es: [76.5, 87.0, 9.5, 11.0], en: [72.0, 88.0, 9.5, 11.0], pt: [75.3, 94.6, 5, 5] },
           label: ['Cantidad a pedir', 'Quantity to order', 'Quantidade a pedir'],
           text: [
             'Sale del punto de reorden menos el stock y lo que viene en camino. Solo los productos en Pedir YA y Pedir pronto la llevan.',
@@ -82,7 +82,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [48.0, 75.0, 20.5, 22.0], en: [45.0, 75.0, 24.0, 22.0] },
+            at: { es: [48.0, 75.0, 20.5, 22.0], en: [45.0, 75.0, 24.0, 22.0], pt: [46.8, 75, 19.6, 22] },
             label: ['Aprendizaje', 'Learning', 'Aprendizado'],
             text: [
               'Dice cuántas entregas lleva registradas el proveedor. Con 3 órdenes recibidas, StockAI ajusta el tiempo de entrega por su cuenta.',
@@ -130,21 +130,21 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [54.5, 64.8, 8.5, 19.5], en: [51.0, 65.0, 8.5, 21.5] },
+            at: { es: [54.5, 64.8, 8.5, 19.5], en: [51.0, 65.0, 8.5, 21.5], pt: [52.4, 64.5, 5.5, 22.5] },
             label: ['Cobertura (D)', 'Coverage (D)', 'Cobertura (D)'],
             text: [
               'Stock actual dividido entre la venta esperada por día. Un 2 d significa que el stock dura dos días.',
               'Current stock divided by expected sales per day. A 2 d means the stock lasts two days.',
-              'Estoque atual dividido pela venda esperada por dia. Um 2 d significa que o estoque dura dois dias.',
+              'Estoque atual dividido pela venda esperada por dia. Um 1 d significa que o estoque dura um dia.',
             ],
           },
           {
-            at: { es: [76.5, 87.0, 9.5, 11.0], en: [72.0, 88.0, 9.5, 11.0] },
+            at: { es: [76.5, 87.0, 9.5, 11.0], en: [72.0, 88.0, 9.5, 11.0], pt: [75.3, 94.6, 5, 5] },
             label: ['Cantidad a pedir', 'Quantity to order', 'Quantidade a pedir'],
             text: [
               'Punto de reorden menos stock menos lo que viene en camino, nunca menos de cero. Aquí aparecen 503 y 262 unidades.',
               'Reorder point minus stock minus what is on the way, never below zero. Here 503 and 262 units appear.',
-              'Ponto de reposição menos estoque menos o que está a caminho, nunca menos que zero. Aqui aparecem 503 e 262 unidades.',
+              'Ponto de reposição menos estoque menos o que está a caminho, nunca menos que zero. Aqui aparecem 565 unidades.',
             ],
           },
         ],
@@ -240,7 +240,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [3.0, 40.6, 69.0, 5.2], en: [3.0, 40.6, 69.0, 5.2] },
+            at: { es: [3.0, 40.6, 69.0, 5.2], en: [3.0, 40.6, 69.0, 5.2], pt: [3, 39.4, 71, 7.3] },
             label: ['Pedir pronto no es un múltiplo', 'Order soon is not a multiple', 'Pedir em breve não é um múltiplo'],
             text: [
               'Se enciende cuando el stock baja del punto de reorden. No se configura aquí: para que avise antes, sube el nivel de servicio del producto.',
@@ -311,7 +311,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [31.5, 32.6, 8.5, 45.7], en: [26.0, 34.3, 8.5, 48.1] },
+            at: { es: [31.5, 32.6, 8.5, 45.7], en: [26.0, 34.3, 8.5, 48.1], pt: [28.9, 32.6, 11.3, 45.7] },
             label: ['Valor de la demanda', 'Demand value', 'Valor da demanda'],
             text: [
               'La clase A son los productos que juntos suman el 80 % del valor, la B llega hasta el 95 % y la C es el resto. Aquí A pesa 81,3 %.',
@@ -320,7 +320,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [63.7, 32.6, 7.2, 45.7], en: [60.4, 34.3, 7.0, 48.1] },
+            at: { es: [63.7, 32.6, 7.2, 45.7], en: [60.4, 34.3, 7.0, 48.1], pt: [61.8, 32.6, 9.3, 45.7] },
             label: ['Sugerido', 'Suggested', 'Sugerido'],
             text: [
               'StockAI sugiere 98 % para A, 95 % para B y 90 % para C. Es una sugerencia: no cambia nada hasta que la apliques.',
@@ -329,7 +329,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [90.3, 42.0, 6.2, 8.8], en: [91.0, 44.2, 5.5, 9.2] },
+            at: { es: [90.3, 42.0, 6.2, 8.8], en: [91.0, 44.2, 5.5, 9.2], pt: [90.6, 44.3, 5.5, 9] },
             label: ['Aplicar', 'Apply', 'Aplicar'],
             text: [
               'Aplica el nivel sugerido a esa clase y solo toca los productos que usan el valor de fábrica. Si la clase ya está en lo sugerido, el botón dice Sin cambios.',
@@ -389,7 +389,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [2.8, 47.0, 43.0, 6.0], en: [2.8, 44.7, 40.0, 7.0] },
+            at: { es: [2.8, 47.0, 43.0, 6.0], en: [2.8, 44.7, 40.0, 7.0], pt: [2.7, 47, 46.7, 6] },
             label: ['Para qué sirven', 'What they are for', 'Para que servem'],
             text: [
               'A partir de cierta cantidad, cada unidad cuesta menos. Se usan para sugerir cuándo conviene pedir más.',
@@ -481,7 +481,7 @@ export const labs: RawLabs = {
         ],
         points: [
           {
-            at: { es: [17.9, 36.8, 38.5, 3.8], en: [63.5, 33.0, 34.0, 3.2] },
+            at: { es: [17.9, 36.8, 38.5, 3.8], en: [63.5, 33.0, 34.0, 3.2], pt: [17.9, 36.7, 36.6, 3.8] },
             label: ['Fechas y días de margen', 'Dates and days of margin', 'Datas e dias de margem'],
             text: [
               'Eliges el periodo y cuántos días de margen tienes para pedir. De fábrica son 14.',
@@ -499,7 +499,7 @@ export const labs: RawLabs = {
             ],
           },
           {
-            at: { es: [55.0, 62.8, 9.5, 36.0], en: [56.0, 59.2, 11.0, 40.0] },
+            at: { es: [55.0, 62.8, 9.5, 36.0], en: [56.0, 59.2, 11.0, 40.0], pt: [54.3, 62.8, 8.6, 36] },
             label: ['Resultado', 'Outcome', 'Resultado'],
             text: [
               'Dice, producto por producto, si pediste a tiempo o no se puede saber. Solo habla de quiebre cuando de verdad se vio el stock en cero.',
@@ -661,7 +661,7 @@ export const labs: RawLabs = {
             'Apply the suggested level to class A products only.',
             'Aplique o nível sugerido só aos produtos da classe A.',
           ],
-          at: { es: [90.3, 42.0, 6.2, 8.8], en: [91.0, 44.2, 5.5, 9.2] },
+          at: { es: [90.3, 42.0, 6.2, 8.8], en: [91.0, 44.2, 5.5, 9.2], pt: [90.6, 44.3, 5.5, 9] },
           hint: [
             'Es el botón verde de la primera fila de la tabla, la de la clase A, en el borde derecho.',
             'It is the green button on the first row of the table, the class A one, at the right edge.',
@@ -709,7 +709,7 @@ export const labs: RawLabs = {
             'Save the rule once you have seen how many products would change signal.',
             'Salve a regra depois de ver quantos produtos mudariam de sinal.',
           ],
-          at: { es: [3.0, 75.0, 11.0, 4.4], en: [3.0, 75.0, 8.8, 4.4] },
+          at: { es: [3.0, 75.0, 11.0, 4.4], en: [3.0, 75.0, 8.8, 4.4], pt: [3, 75.5, 9.9, 4.2] },
           hint: [
             'Es el botón de la izquierda, debajo del cuadro de ejemplo.',
             'It is the button on the left, below the example box.',
