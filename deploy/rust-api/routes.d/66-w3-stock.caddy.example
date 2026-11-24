@@ -1,0 +1,63 @@
+# DISABLED EXAMPLE. Rename to 66-w3-stock.caddy inside the
+# gateway's /etc/caddy/routes.d/ to send this group to Rust; move it to off/
+# and `caddy reload` to send it back to Python. The first upstream is api-rs,
+# the second is the Python API (failover: with api-rs down the paths are served
+# by Python, which owns the same tables).
+#
+# backend-rs/src/routes/w3/stock.rs (wave 3, contract-verified against Python):
+#   GET    /api/v1/inventory/stock
+#   GET    /api/v1/inventory/stock/page
+#   GET    /api/v1/inventory/stock/lookup
+#   GET    /api/v1/inventory/stock/{sku}
+#   PUT    /api/v1/inventory/stock/{sku}
+#   PATCH  /api/v1/inventory/stock/{sku}
+#   DELETE /api/v1/inventory/stock/{sku}
+#
+# Stays on Python, so the matchers are exact and never a `/stock/*` prefix:
+#   /stock/{sku}/suppliers (+ /suppliers/{id}), /stock/{sku}/history,
+#   /stock/{sku}/product-type, /stock/bulk*, /status and the rest of /inventory.
+# PUT / PATCH / DELETE on the two literal names `page` and `lookup` are a SKU
+# called that in Python (a PUT on /stock/page); Rust has only the GET routes
+# there, so those three methods on those two names are left to Python.
+
+@rs_stock_reads {
+	method GET
+	path /api/v1/inventory/stock /api/v1/inventory/stock/page /api/v1/inventory/stock/lookup
+}
+@rs_stock_one_read {
+	method GET
+	path_regexp ^/api/v1/inventory/stock/[^/]+$
+}
+@rs_stock_one_write {
+	method PUT PATCH DELETE
+	path_regexp ^/api/v1/inventory/stock/[^/]+$
+	not path /api/v1/inventory/stock/page /api/v1/inventory/stock/lookup
+}
+
+handle @rs_stock_reads {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_stock_one_read {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_stock_one_write {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}

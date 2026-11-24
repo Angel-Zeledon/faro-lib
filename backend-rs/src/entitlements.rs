@@ -37,6 +37,9 @@ pub struct PlanDef {
     pub max_dataset_size_mb: Option<i64>,
     /// Training launches per calendar day in the tenant's timezone.
     pub max_trainings_per_day: Option<i64>,
+    /// Voice mode's two daily ceilings, per UTC day (`backend/voice/quota.py`).
+    pub max_voice_ai_calls_per_day: Option<i64>,
+    pub max_voice_transcription_seconds_per_day: Option<i64>,
     pub api_access: bool,
     pub mcp_access: bool,
     pub whatsapp_bot: bool,
@@ -56,6 +59,8 @@ pub fn plan(tier: &str) -> Option<PlanDef> {
             max_concurrent_jobs: Some(MAX_CONCURRENT_JOBS),
             max_dataset_size_mb: Some(25),
             max_trainings_per_day: Some(1),
+            max_voice_ai_calls_per_day: Some(50),
+            max_voice_transcription_seconds_per_day: Some(900),
             api_access: false,
             mcp_access: false,
             whatsapp_bot: false,
@@ -70,6 +75,8 @@ pub fn plan(tier: &str) -> Option<PlanDef> {
             max_concurrent_jobs: Some(MAX_CONCURRENT_JOBS),
             max_dataset_size_mb: Some(100),
             max_trainings_per_day: Some(10),
+            max_voice_ai_calls_per_day: Some(300),
+            max_voice_transcription_seconds_per_day: Some(3600),
             api_access: true,
             mcp_access: true,
             whatsapp_bot: true,
@@ -84,6 +91,8 @@ pub fn plan(tier: &str) -> Option<PlanDef> {
             max_concurrent_jobs: Some(MAX_CONCURRENT_JOBS),
             max_dataset_size_mb: Some(500),
             max_trainings_per_day: Some(40),
+            max_voice_ai_calls_per_day: Some(1000),
+            max_voice_transcription_seconds_per_day: Some(10800),
             api_access: true,
             mcp_access: true,
             whatsapp_bot: true,
@@ -98,6 +107,8 @@ pub fn plan(tier: &str) -> Option<PlanDef> {
             max_concurrent_jobs: Some(MAX_CONCURRENT_JOBS),
             max_dataset_size_mb: Some(2000),
             max_trainings_per_day: None,
+            max_voice_ai_calls_per_day: None,
+            max_voice_transcription_seconds_per_day: None,
             api_access: true,
             mcp_access: true,
             whatsapp_bot: true,
@@ -112,6 +123,8 @@ pub fn plan(tier: &str) -> Option<PlanDef> {
             max_concurrent_jobs: Some(2),
             max_dataset_size_mb: Some(100),
             max_trainings_per_day: Some(1),
+            max_voice_ai_calls_per_day: Some(20),
+            max_voice_transcription_seconds_per_day: Some(300),
             api_access: true,
             mcp_access: true,
             whatsapp_bot: false,
@@ -122,7 +135,7 @@ pub fn plan(tier: &str) -> Option<PlanDef> {
 
 impl PlanDef {
     /// `_LIMIT_FIELDS` in declaration order, with their values.
-    fn limit_fields(&self) -> [(&'static str, Option<i64>); 9] {
+    fn limit_fields(&self) -> [(&'static str, Option<i64>); 11] {
         [
             ("max_skus", self.max_skus),
             ("max_users", self.max_users),
@@ -133,6 +146,8 @@ impl PlanDef {
             ("max_concurrent_jobs", self.max_concurrent_jobs),
             ("max_dataset_size_mb", self.max_dataset_size_mb),
             ("max_trainings_per_day", self.max_trainings_per_day),
+            ("max_voice_ai_calls_per_day", self.max_voice_ai_calls_per_day),
+            ("max_voice_transcription_seconds_per_day", self.max_voice_transcription_seconds_per_day),
         ]
     }
 
@@ -286,7 +301,8 @@ mod tests {
         assert_eq!(Value::Object(free), json!({
             "max_skus": 100, "max_users": 2, "max_locations": 1, "max_sessions": 3,
             "max_api_keys": 0, "max_api_calls_per_day": 0, "max_concurrent_jobs": 8,
-            "max_dataset_size_mb": 25, "max_trainings_per_day": 1}));
+            "max_dataset_size_mb": 25, "max_trainings_per_day": 1,
+            "max_voice_ai_calls_per_day": 50, "max_voice_transcription_seconds_per_day": 900}));
         let pro = tenant_limits(&tenant("pro", json!({})));
         // A row the rename migration has not reached yet still says `paid`.
         assert_eq!(tenant_limits(&tenant("paid", json!({}))), pro);
@@ -294,21 +310,25 @@ mod tests {
         assert_eq!(Value::Object(max), json!({
             "max_skus": 10000, "max_users": 20, "max_locations": 10, "max_sessions": 100,
             "max_api_keys": 10, "max_api_calls_per_day": 20000, "max_concurrent_jobs": 8,
-            "max_dataset_size_mb": 500, "max_trainings_per_day": 40}));
+            "max_dataset_size_mb": 500, "max_trainings_per_day": 40,
+            "max_voice_ai_calls_per_day": 1000, "max_voice_transcription_seconds_per_day": 10800}));
         assert_eq!(Value::Object(pro), json!({
             "max_skus": 1000, "max_users": 5, "max_locations": 3, "max_sessions": 20,
             "max_api_keys": 3, "max_api_calls_per_day": 2000, "max_concurrent_jobs": 8,
-            "max_dataset_size_mb": 100, "max_trainings_per_day": 10}));
+            "max_dataset_size_mb": 100, "max_trainings_per_day": 10,
+            "max_voice_ai_calls_per_day": 300, "max_voice_transcription_seconds_per_day": 3600}));
         let corp = tenant_limits(&tenant("corporate", json!({})));
         assert_eq!(Value::Object(corp), json!({
             "max_skus": null, "max_users": null, "max_locations": null, "max_sessions": null,
             "max_api_keys": null, "max_api_calls_per_day": null, "max_concurrent_jobs": 8,
-            "max_dataset_size_mb": 2000, "max_trainings_per_day": null}));
+            "max_dataset_size_mb": 2000, "max_trainings_per_day": null,
+            "max_voice_ai_calls_per_day": null, "max_voice_transcription_seconds_per_day": null}));
         let demo = tenant_limits(&tenant("demo", json!({})));
         assert_eq!(Value::Object(demo), json!({
             "max_skus": 30, "max_users": 5, "max_locations": 2, "max_sessions": 2,
             "max_api_keys": 1, "max_api_calls_per_day": 200, "max_concurrent_jobs": 2,
-            "max_dataset_size_mb": 100, "max_trainings_per_day": 1}));
+            "max_dataset_size_mb": 100, "max_trainings_per_day": 1,
+            "max_voice_ai_calls_per_day": 20, "max_voice_transcription_seconds_per_day": 300}));
     }
 
     /// Every `PlanDef(...)` number in plans.py, re-read from the source.
@@ -332,7 +352,7 @@ mod tests {
                 assert_eq!(py, value, "{tier}.{field}");
                 seen += 1;
             }
-            assert_eq!(seen, 9);
+            assert_eq!(seen, 11);
         }
     }
 

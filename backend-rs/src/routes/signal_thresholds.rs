@@ -332,6 +332,7 @@ pub async fn put_thresholds(
     let order_now = float_field(&mut errs, &obj, &p, "order_now_factor", false, true, None, None);
     let overstock = float_field(&mut errs, &obj, &p, "overstock_factor", false, true, None, None);
     errs.into_result()?;
+    auth::warehouse_scope::require_company_setting(&state.pool, &user).await?; // governs every warehouse
     let scope_type = scope_type.ok_or_else(ApiError::internal)?;
     let val = |f: Field<f64>| match f { Field::Value(v) => Some(v), _ => None };
     let scope_value = match scope_value { Field::Value(v) => Some(v), _ => None };
@@ -383,6 +384,7 @@ pub async fn reset_thresholds(
     };
     let scope_value = query_param(raw_query.as_deref(), "scope_value");
     errs.into_result()?;
+    auth::warehouse_scope::require_company_setting(&state.pool, &user).await?; // governs every warehouse
     let scope_type = scope_type.ok_or_else(ApiError::internal)?;
 
     let cleared = clear_signal_thresholds(&state.pool, &user.tenant_id, &scope_type, scope_value.as_deref()).await?;

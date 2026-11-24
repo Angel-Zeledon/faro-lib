@@ -95,20 +95,45 @@ pub async fn meter(pool: &PgPool, key_id: &str, tenant_id: &str, key_name: &str)
     }
 }
 
-/// `_daily_ceiling`. `Err(())` stands for "Python would have raised", which
-/// `check_rate` turns into fail-open exactly like its `except Exception`.
-async fn daily_ceiling(pool: &PgPool, tenant_id: &str) -> Result<Option<i64>, ()> {
+/// `_daily_ceilings`: (calls a day per credential, calls a day for the whole
+/// tenant). The tenant's is what its keys add up to, so it exists only when both
+/// the calls and the keys are bounded. `Err(())` stands for "Python would have
+/// raised", which `check_rate` turns into fail-open like its `except Exception`.
+async fn daily_ceilings(pool: &PgPool, tenant_id: &str) -> Result<(Option<i64>, Option<i64>), ()> {
     let row: Option<(String, Value)> = sqlx::query_as("SELECT tier, quota FROM tenants WHERE id = $1")
         .bind(tenant_id)
         .fetch_optional(pool)
         .await
         .map_err(|_| ())?;
-    let Some((tier, quota)) = row else { return Ok(None) };
+    let Some((tier, quota)) = row else { return Ok((None, None)) };
     let t = TenantRow { tier: Some(tier), quota, ..Default::default() };
-    match tenant_limits(&t).get("max_api_calls_per_day") {
-        None | Some(Value::Null) => Ok(None),
-        Some(v) => v.as_f64().map(|f| Some(f.ceil() as i64)).ok_or(()),
-    }
+    let limits = tenant_limits(&t);
+    let daily = match limits.get("max_api_calls_per_day") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().map(|f| f.ceil() as i64).ok_or(())?),
+    };
+    let keys = match limits.get("max_api_keys") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().map(|f| f.trunc() as i64).ok_or(())?),
+    };
+    Ok(match (daily, keys) {
+        (Some(d), Some(k)) => (Some(d), Some(d.saturating_mul(k.max(1)))),
+        (d, _) => (d, None),
+    })
+}
+
+/// `_tenant_day_spent`: whether the tenant, over every credential it has or
+/// had, already made `ceiling` calls today (UTC), read from the billing meter.
+async fn tenant_day_spent(conn: &mut sqlx::PgConnection, tenant_id: &str, ceiling: i64) -> Result<bool, ()> {
+    let (n,): (i64,) = sqlx::query_as(
+        "SELECT COALESCE(SUM(calls), 0)::bigint FROM api_usage_daily
+          WHERE tenant_id = $1 AND day = (NOW() AT TIME ZONE 'UTC')::date",
+    )
+    .bind(tenant_id)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(|_| ())?;
+    Ok(n >= ceiling)
 }
 
 /// `check_rate`: both windows decided under a per-key advisory lock, the call
@@ -141,7 +166,7 @@ async fn within(
 }
 
 async fn check_rate_inner(pool: &PgPool, key_id: &str, tenant_id: &str) -> Result<bool, ()> {
-    let daily = daily_ceiling(pool, tenant_id).await?;
+    let (daily, tenant_daily) = daily_ceilings(pool, tenant_id).await?;
     let mut tx = pool.begin().await.map_err(|_| ())?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
         .bind(format!("ratelimit:{key_id}"))
@@ -158,6 +183,14 @@ async fn check_rate_inner(pool: &PgPool, key_id: &str, tenant_id: &str) -> Resul
     }
     if let Some(d) = daily {
         if !within(&mut tx, &day_bucket, d, DAY_WINDOW_SECONDS).await? {
+            tx.commit().await.map_err(|_| ())?;
+            return Ok(false);
+        }
+    }
+    if let Some(ceiling) = tenant_daily {
+        // The number is sold PER KEY, so the tenant as a whole may not make more
+        // than its keys add up to (a revoked key freed its slot otherwise).
+        if tenant_day_spent(&mut tx, tenant_id, ceiling).await? {
             tx.commit().await.map_err(|_| ())?;
             return Ok(false);
         }

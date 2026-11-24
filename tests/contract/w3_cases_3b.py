@@ -230,3 +230,208 @@ def build_cases_3b(C) -> list:
     add(C("shrinkage reasons viewer", "GET", f"{H}/reasons", who="viewer", route=rr))
     add(C("shrinkage reasons no auth", "GET", f"{H}/reasons", who="none", route=rr))
     return cs
+
+
+# ── 2026-11 additions: what Python gained after the first port ──────────────
+
+def _entity(**by_name):
+    """A `prepare` hook: set (or clear) the legal entity of warehouses on this side."""
+    def run(side, db):
+        cur = db.cursor()
+        for name, entity in by_name.items():
+            cur.execute("UPDATE warehouses SET legal_entity = %s WHERE tenant_id = %s AND name = %s",
+                        (entity, side.fx.tenant_id, name))
+    return run
+
+
+def _account(who="analyst", status=None, role=None):
+    """A `prepare` hook: change the stored status / role of this side's analyst (or viewer).
+    The analyst is also put back to `analyst` when the viewer is the subject, so each case starts clean."""
+    def run(side, db):
+        cur = db.cursor()
+        uid = side.fx.analyst_id if who == "analyst" else side.fx.viewer_id
+        if status is not None:
+            cur.execute("UPDATE users SET status = %s WHERE id = %s", (status, uid))
+        if role is not None:
+            cur.execute("UPDATE users SET role = %s WHERE id = %s", (role, uid))
+        if who == "viewer":
+            cur.execute("UPDATE users SET status = 'active', role = 'analyst' WHERE id = %s", (side.fx.analyst_id,))
+    return run
+
+
+def _sql(statement, *params):
+    """A `prepare` hook running one statement scoped to this side's tenant (`%(t)s`)."""
+    def run(side, db):
+        db.cursor().execute(statement, {"t": side.fx.tenant_id, **dict(enumerate(params))})
+    return run
+
+
+def build_cases_r4(C) -> list:
+    cs: list = []
+    add = cs.append
+    S = f"{API}/inventory/stock"
+    P = f"{API}/inventory/po"
+    T = f"{API}/inventory/transfers"
+
+    # ── stock: new fields and the PUT target warehouse ──────────────────────
+    r = "PUT /inventory/stock/{sku}"
+    add(C("put service level", "PUT", f"{S}/A2", who="analyst", route=r,
+          body={"current_stock": 11, "service_level": 0.99}))
+    for bad in (0, 1, 1.5, -0.1, "abc", [0.5]):
+        add(C(f"put service level out of range {bad!r}", "PUT", f"{S}/A2", route=r,
+              body={"current_stock": 11, "service_level": bad}))
+    add(C("put case pack and unit dimensions", "PUT", f"{S}/A2", route=r,
+          body={"current_stock": 12, "case_pack": 24, "unit_volume_m3": 0.002, "unit_weight_kg": 1.5}))
+    add(C("put case pack negative", "PUT", f"{S}/A2", route=r,
+          body={"current_stock": 12, "case_pack": -1, "unit_volume_m3": -0.1, "unit_weight_kg": 2e9}))
+    add(C("put no warehouse, sku in two", "PUT", f"{S}/A1", route=r, body={"current_stock": 90}))
+    add(C("put no warehouse, sku in two (no principal)", "PUT", f"{S}/M1", route=r, body={"current_stock": 5}))
+    add(C("put no warehouse, blank name", "PUT", f"{S}/M1", route=r, body={"current_stock": 5, "warehouse": "  "}))
+    add(C("put no warehouse, sku only in another warehouse", "PUT", f"{S}/SUR1", route=r,
+          body={"current_stock": 13, "notes": "sur only"}))
+    add(C("put no warehouse, new sku goes to the default", "PUT", f"{S}/BRAND-NEW", who="analyst", route=r,
+          body={"current_stock": 4, "supplier": "Zeta"}))
+    add(C("put no warehouse, scoped to the one row it has", "PUT", f"{S}/A1", who="analyst", scope=["Norte"],
+          route=r, body={"current_stock": 41}))
+    add(C("put no warehouse, scoped with no row in scope", "PUT", f"{S}/A2", who="analyst", scope=["Norte"],
+          route=r, body={"current_stock": 3}))
+    add(C("put named warehouse is used as sent", "PUT", f"{S}/A1", route=r,
+          body={"current_stock": 99, "warehouse": "norte"}))
+    r = "PATCH /inventory/stock/{sku}"
+    add(C("patch service level", "PATCH", f"{S}/A2", who="analyst", route=r, body={"service_level": 0.9}))
+    add(C("patch service level one", "PATCH", f"{S}/A2", route=r, body={"service_level": 1}))
+    add(C("patch case pack and dimensions", "PATCH", f"{S}/SUR1", route=r,
+          body={"case_pack": 6, "unit_volume_m3": 0.5, "unit_weight_kg": 0}))
+    add(C("patch dimensions invalid", "PATCH", f"{S}/SUR1", route=r,
+          body={"case_pack": "x", "unit_volume_m3": -1}))
+
+    # ── reception leaves its stock outcome; undoing it removes it ───────────
+    r = "POST /inventory/po/{id}/unreceive"
+    add(C("unreceive an order received here (drops its stock events)", "POST", f"{P}/{{po_part}}/unreceive",
+          route=r))
+    add(C("receive again after the undo", "POST", f"{P}/{{po_part}}/receive", route="POST /inventory/po/{id}/receive",
+          body={"lines": [{"sku": "A1", "received_qty": 20}], "received_at": "2026-10-06"}))
+
+    # ── transfers between legal entities ────────────────────────────────────
+    rc = "POST /inventory/transfers"
+    ent = _entity(principal="Acme SA", Norte="Beta SRL", Sur=None)
+    add(C("transfer between entities waits for approval", "POST", T, route=rc, save={"tp1": "data.id"},
+          prepare=ent, who="analyst",
+          body={"from_warehouse": "principal", "to_warehouse": "Norte",
+                "items": [{"sku": "A1", "qty": 5}, {"sku": "A2", "qty": 2}], "notes": "r4 pending"}))
+    add(C("transfer between entities, insufficient stock is refused up front", "POST", T, route=rc,
+          body={"from_warehouse": "principal", "to_warehouse": "Norte", "items": [{"sku": "A2", "qty": 1234567}]}))
+    add(C("transfer to a warehouse with no entity sends at once", "POST", T, route=rc, save={"tp_now": "data.id"},
+          body={"from_warehouse": "principal", "to_warehouse": "Sur", "items": [{"sku": "A1", "qty": 1}],
+                "notes": "r4 no entity"}))
+    add(C("transfer between warehouses of the same entity (case-insensitive) sends at once", "POST", T,
+          route=rc, prepare=_entity(Sur="beta srl"), save={"tp_same": "data.id"},
+          body={"from_warehouse": "Norte", "to_warehouse": "Sur", "items": [{"sku": "M1", "qty": 1}],
+                "notes": "r4 same entity"}))
+    add(C("transfer list pending", "GET", f"{T}?status=pending_approval", route="GET /inventory/transfers"))
+    add(C("transfer receive a pending one", "POST", f"{T}/{{tp1}}/receive", body={},
+          route="POST /inventory/transfers/{id}/receive"))
+    add(C("transfer close a pending one", "POST", f"{T}/{{tp1}}/close", route="POST /inventory/transfers/{id}/close"))
+
+    ra = "POST /inventory/transfers/{id}/approve"
+    add(C("approve analyst denied", "POST", f"{T}/{{tp1}}/approve", who="analyst", body={}, route=ra))
+    add(C("approve viewer denied", "POST", f"{T}/{{tp1}}/approve", who="viewer", body={}, route=ra))
+    add(C("approve no auth", "POST", f"{T}/{{tp1}}/approve", who="none", route=ra))
+    add(C("approve read key refused", "POST", f"{T}/{{tp1}}/approve", who="key_read", route=ra))
+    add(C("approve not found", "POST", f"{T}/nope/approve", route=ra))
+    add(C("approve comment too long", "POST", f"{T}/{{tp1}}/approve", body={"comment": "c" * 501}, route=ra))
+    add(C("approve comment wrong type", "POST", f"{T}/{{tp1}}/approve", body={"comment": 5}, route=ra))
+    add(C("approve body not an object", "POST", f"{T}/{{tp1}}/approve", body=[1], route=ra))
+    add(C("approve invalid json", "POST", f"{T}/{{tp1}}/approve", raw=b"{nope", route=ra, vol={"ctx", "loc"}))
+    add(C("approve an in-transit one", "POST", f"{T}/{{tp_now}}/approve", route=ra))
+    add(C("approve with a comment", "POST", f"{T}/{{tp1}}/approve", body={"comment": "ok, go"}, route=ra))
+    add(C("approve again", "POST", f"{T}/{{tp1}}/approve", route=ra))
+    add(C("transfer create to approve without stock", "POST", T, route=rc, save={"tp2": "data.id"},
+          body={"from_warehouse": "principal", "to_warehouse": "Norte", "items": [{"sku": "A2", "qty": 6}],
+                "notes": "r4 starved"}))
+    add(C("sell the stock meanwhile", "PATCH", f"{S}/A2", route="PATCH /inventory/stock/{sku}",
+          body={"current_stock": 1, "warehouse": "principal"}))
+    add(C("approve refuses when the stock is gone", "POST", f"{T}/{{tp2}}/approve", route=ra))
+    add(C("transfer create to reject", "POST", T, route=rc, save={"tp3": "data.id"},
+          body={"from_warehouse": "principal", "to_warehouse": "Norte", "items": [{"sku": "A1", "qty": 2}],
+                "notes": "r4 rejected"}))
+
+    rr = "POST /inventory/transfers/{id}/reject"
+    add(C("reject analyst denied", "POST", f"{T}/{{tp3}}/reject", who="analyst", body={}, route=rr))
+    add(C("reject viewer denied", "POST", f"{T}/{{tp3}}/reject", who="viewer", body={}, route=rr))
+    add(C("reject not found", "POST", f"{T}/nope/reject", route=rr))
+    add(C("reject comment too long", "POST", f"{T}/{{tp3}}/reject", body={"comment": "c" * 501}, route=rr))
+    add(C("reject with a comment", "POST", f"{T}/{{tp3}}/reject", body={"comment": "not this month"}, route=rr))
+    add(C("reject again", "POST", f"{T}/{{tp3}}/reject", route=rr))
+    add(C("approve a rejected one", "POST", f"{T}/{{tp3}}/approve", route=ra))
+    add(C("cancel a rejected one", "POST", f"{T}/{{tp3}}/cancel", route="POST /inventory/transfers/{id}/cancel"))
+    add(C("transfer create to cancel while pending", "POST", T, route=rc, save={"tp4": "data.id"},
+          body={"from_warehouse": "principal", "to_warehouse": "Norte", "items": [{"sku": "A1", "qty": 3}],
+                "notes": "r4 cancelled"}))
+    add(C("cancel a pending one (nothing is credited back)", "POST", f"{T}/{{tp4}}/cancel", who="analyst",
+          route="POST /inventory/transfers/{id}/cancel"))
+    add(C("cancel it again", "POST", f"{T}/{{tp4}}/cancel", route="POST /inventory/transfers/{id}/cancel"))
+    add(C("approve a cancelled one", "POST", f"{T}/{{tp4}}/approve", route=ra))
+
+    # ── reversal ────────────────────────────────────────────────────────────
+    rv = "POST /inventory/transfers/{id}/reverse"
+    add(C("reverse analyst denied", "POST", f"{T}/{{tp1}}/reverse", who="analyst", body={"reason": "x"}, route=rv))
+    add(C("reverse viewer denied", "POST", f"{T}/{{tp1}}/reverse", who="viewer", body={"reason": "x"}, route=rv))
+    add(C("reverse no auth", "POST", f"{T}/{{tp1}}/reverse", who="none", route=rv))
+    add(C("reverse without a body", "POST", f"{T}/{{tp1}}/reverse", route=rv))
+    add(C("reverse without a reason", "POST", f"{T}/{{tp1}}/reverse", body={}, route=rv))
+    add(C("reverse reason too long", "POST", f"{T}/{{tp1}}/reverse", body={"reason": "r" * 501}, route=rv))
+    add(C("reverse reason empty", "POST", f"{T}/{{tp1}}/reverse", body={"reason": ""}, route=rv))
+    add(C("reverse reason blank", "POST", f"{T}/{{tp1}}/reverse", body={"reason": "   \t "}, route=rv))
+    add(C("reverse not found", "POST", f"{T}/nope/reverse", body={"reason": "x"}, route=rv))
+    add(C("reverse one still in transit", "POST", f"{T}/{{tp1}}/reverse", body={"reason": "too early"}, route=rv))
+    add(C("receive the approved transfer", "POST", f"{T}/{{tp1}}/receive", body={},
+          route="POST /inventory/transfers/{id}/receive"))
+    add(C("reverse a received transfer, spaces in the reason are collapsed", "POST", f"{T}/{{tp1}}/reverse", who="admin",
+          body={"reason": "  spaced   out  reason "}, route=rv))
+    add(C("reverse a reversed one", "POST", f"{T}/{{tp1}}/reverse", body={"reason": "again"}, route=rv))
+    add(C("cancel a reversed one", "POST", f"{T}/{{tp1}}/cancel", route="POST /inventory/transfers/{id}/cancel"))
+    add(C("transfer create to reverse partly", "POST", T, route=rc, save={"tp5": "data.id"},
+          body={"from_warehouse": "principal", "to_warehouse": "Norte",
+                "items": [{"sku": "A1", "qty": 4}, {"sku": "P-003", "qty": 2}], "notes": "r4 partial"}))
+    add(C("approve it", "POST", f"{T}/{{tp5}}/approve", route=ra))
+    add(C("receive part of it", "POST", f"{T}/{{tp5}}/receive", body={"lines": [{"sku": "A1", "received_qty": 1}]},
+          route="POST /inventory/transfers/{id}/receive"))
+    add(C("reverse a partly received transfer", "POST", f"{T}/{{tp5}}/reverse", body={"reason": "wrong lane"},
+          route=rv))
+    add(C("transfer create to lose the destination stock", "POST", T, route=rc, save={"tp6": "data.id"},
+          body={"from_warehouse": "principal", "to_warehouse": "Norte", "items": [{"sku": "A1", "qty": 2}],
+                "notes": "r4 gone"}))
+    add(C("approve the last one", "POST", f"{T}/{{tp6}}/approve", route=ra))
+    add(C("receive the last one", "POST", f"{T}/{{tp6}}/receive", body={},
+          route="POST /inventory/transfers/{id}/receive"))
+    add(C("destination stock is sold", "PATCH", f"{S}/A1", route="PATCH /inventory/stock/{sku}",
+          body={"current_stock": 0, "warehouse": "Norte"}))
+    add(C("reverse refuses when the destination no longer has the units", "POST", f"{T}/{{tp6}}/reverse",
+          body={"reason": "late"}, route=rv))
+    add(C("destination restocked", "PATCH", f"{S}/A1", route="PATCH /inventory/stock/{sku}",
+          body={"current_stock": 50, "warehouse": "Norte"}))
+    add(C("origin row removed before the reversal", "POST", f"{T}/{{tp6}}/reverse", route=rv,
+          prepare=_sql("DELETE FROM inventory_stock WHERE tenant_id = %(t)s AND sku = 'A1' AND warehouse = 'principal'"),
+          body={"reason": "origin gone"}))
+    add(C("list after the reversals", "GET", T, route="GET /inventory/transfers"))
+    add(C("legal entities cleared", "GET", f"{T}?status=reversed", route="GET /inventory/transfers",
+          prepare=_entity(principal=None, Norte=None, Sur=None)))
+
+    # ── the account behind a token is read on every request ─────────────────
+    ra_ = "GET /inventory/stock"
+    add(C("a deactivated account is refused at once", "GET", S, who="analyst", route=ra_,
+          prepare=_account(status="inactive")))
+    add(C("a deactivated account cannot write either", "PATCH", f"{S}/A2", who="analyst",
+          route="PATCH /inventory/stock/{sku}", body={"notes": "x"}))
+    add(C("a pending account is refused", "GET", S, who="viewer", route=ra_,
+          prepare=_account(who="viewer", status="pending_confirmation")))
+    add(C("a demoted analyst writes as the viewer it now is", "PATCH", f"{S}/A2", who="analyst",
+          route="PATCH /inventory/stock/{sku}", body={"notes": "x"},
+          prepare=_account(status="active", role="viewer")))
+    add(C("a promoted viewer writes as the analyst it now is", "PATCH", f"{S}/A2", who="viewer",
+          route="PATCH /inventory/stock/{sku}", body={"notes": "promoted"},
+          prepare=_account(who="viewer", status="active", role="analyst")))
+    add(C("accounts back to normal", "GET", S, who="analyst", route=ra_,
+          prepare=_account(who="viewer", status="active", role="viewer")))
+    return cs

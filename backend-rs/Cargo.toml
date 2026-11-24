@@ -35,6 +35,7 @@ tracing = "0.1"
 getrandom = "0.2"
 futures-util = { version = "0.3", default-features = false }
 # Wave 2b: the tenant export ZIP (Python: zipfile, ZIP_DEFLATED).
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # SAML (docs/rust-migration.md): the IdP metadata import reads untrusted XML
 # with a namespace-aware pull parser. It validates nothing cryptographic.

@@ -309,8 +309,17 @@ pub async fn save_schedule(
     let obj = validation::body_object(&body)?;
     let body = validate_body(&obj)?;
 
-    if get_session(&state.pool, &user.tenant_id, &session_id).await?.is_none() {
-        return Err(session_not_found());
+    let session = get_session(&state.pool, &user.tenant_id, &session_id).await?.ok_or_else(session_not_found)?;
+    // A back-test was trained on deliberately truncated history; a schedule
+    // armed on one would turn that file into the active plan. Refused on update
+    // too; an existing one can still be deleted.
+    if session.get("is_backtest").and_then(Value::as_bool).unwrap_or(false) {
+        return Err(ApiError::app(
+            "schedule_session_is_backtest",
+            "A back-test is a measurement on truncated history; it cannot be retrained on a schedule.",
+            409,
+            json!({"reason": "backtest"}),
+        ));
     }
     let zone = tenant_zone(&state, &user.tenant_id).await?;
     let next = next_run(&body.cron_expr, &zone, Utc::now(), &user.tenant_id);

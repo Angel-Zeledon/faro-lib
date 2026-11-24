@@ -856,6 +856,7 @@ async fn company_admin(
 ) -> Result<CurrentUser, ApiError> {
     let user = auth::current_user(state, headers, ROUTE, actors).await?;
     auth::require_role(&user, &["admin"])?;
+    auth::refuse_if_suspended(state, &user).await?;
     Ok(user)
 }
 

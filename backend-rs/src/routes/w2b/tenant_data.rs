@@ -430,7 +430,11 @@ async fn select_list(pool: &PgPool, table: &str, cols: &str) -> Result<(String, 
     let mut kinds = Vec::new();
     for name in wanted {
         let udt = found.iter().find(|(n, _)| *n == name).map(|(_, u)| u.clone()).unwrap_or_default();
-        if native(&udt) {
+        if table == "session_results" && name == "forecasts_z" {
+            // The compressed copy is decoded in `load_export`; read it raw.
+            exprs.push(format!("\"{name}\""));
+            kinds.push((name, "zlib_json".to_string()));
+        } else if native(&udt) {
             exprs.push(format!("\"{name}\""));
             kinds.push((name, udt));
         } else {
@@ -482,6 +486,19 @@ fn cell_of(row: &PgRow, idx: usize, kind: &str) -> Result<Cell, sqlx::Error> {
                 Some(t) => Cell::Json(
                     parse_pj(&t).ok_or_else(|| sqlx::Error::Decode("unparseable JSON text from Postgres".into()))?,
                 ),
+            }
+        }
+        "zlib_json" => {
+            // `decode_forecasts`: zlib(JSON text) -> the parsed forecasts.
+            let blob: Option<Vec<u8>> = row.try_get(idx)?;
+            match blob {
+                None => Cell::Val(Value::Null),
+                Some(b) => {
+                    let mut text = String::new();
+                    std::io::Read::read_to_string(&mut flate2::read::ZlibDecoder::new(&b[..]), &mut text)
+                        .map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+                    Cell::Json(parse_pj(&text).ok_or_else(|| sqlx::Error::Decode("unparseable forecasts JSON".into()))?)
+                }
             }
         }
         "timestamptz" => opt!(DateTime<Utc>, |x: DateTime<Utc>| Cell::Val(Value::String(isoformat_utc(&x)))),
@@ -547,7 +564,23 @@ async fn load_export(state: &AppState, tenant_id: &str) -> Result<Option<Export>
             .bind(tenant_id)
             .fetch_all(pool)
             .await?;
-        tables.push((*stem, rows_to_cells(&rows, &kinds)?));
+        let mut cells = rows_to_cells(&rows, &kinds)?;
+        if *table == "session_results" {
+            // The compressed forecasts leave as readable JSON, never as bytes:
+            // `forecasts` takes the decoded copy when there is one and
+            // `forecasts_z` is dropped.
+            for row in cells.iter_mut() {
+                if let Some(at) = row.iter().position(|(k, _)| k == "forecasts_z") {
+                    let (_, z) = row.remove(at);
+                    if !matches!(&z, Cell::Val(Value::Null)) {
+                        if let Some(slot) = row.iter_mut().find(|(k, _)| k == "forecasts") {
+                            slot.1 = z;
+                        }
+                    }
+                }
+            }
+        }
+        tables.push((*stem, cells));
     }
 
     // The tenant's side of the organization hierarchy, as
@@ -660,7 +693,7 @@ pub async fn export(
     let user = admin(&state, &actors, &headers).await?;
     wscope::require_company_wide(&state.pool, &user).await?;
     let Some(ex) = load_export(&state, &user.tenant_id).await? else {
-        return Err(ApiError::http(404, format!("Tenant not found: {}", user.tenant_id)));
+        return Err(ApiError::app("tenant_not_found", "Tenant not found", 404, json!({})));
     };
     let tenant_id = user.tenant_id.clone();
     let zip_bytes = tokio::task::spawn_blocking(move || build_zip(&tenant_id, &ex))

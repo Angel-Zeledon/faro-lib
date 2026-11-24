@@ -25,7 +25,7 @@ pub const ROUTE: RouteAuth = RouteAuth {
 };
 
 /// `_VALID_LANG` / `_VALID_THEME`, already sorted the way the 400 prints them.
-const VALID_LANG: [&str; 2] = ["en", "es"];
+const VALID_LANG: [&str; 3] = ["en", "es", "pt"];
 const VALID_THEME: [&str; 2] = ["dark", "light"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -96,7 +96,7 @@ fn validate(obj: &serde_json::Map<String, Value>) -> Result<Update, ApiError> {
 fn check_choices(u: &Update) -> Result<(), ApiError> {
     if let Some(l) = &u.language {
         if !VALID_LANG.contains(&l.as_str()) {
-            return Err(ApiError::http(400, "Invalid language. Options: ['en', 'es']"));
+            return Err(ApiError::http(400, "Invalid language. Options: ['en', 'es', 'pt']"));
         }
     }
     if let Some(t) = &u.theme {

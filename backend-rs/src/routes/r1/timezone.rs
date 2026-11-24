@@ -18,7 +18,7 @@ use crate::routes::schedule::{next_run, tenant_zone};
 use crate::validation::{self, body_object, str_field, Errors, Field, NO_STR_RULES};
 use chrono::Utc;
 use crate::error::ApiError;
-use crate::routes::r1::currency::{get_settings, supported_or_default, update_settings};
+use crate::routes::r1::currency::{get_settings, supported_or_default, update_settings_many};
 use crate::routes::ok;
 use crate::state::AppState;
 
@@ -50,6 +50,23 @@ fn entry(tz: &str) -> Option<Value> {
         m.insert("label".into(), json!(label));
         m.insert("country".into(), country.map(|c| json!(c)).unwrap_or(Value::Null));
         Value::Object(m)
+    })
+}
+
+/// `daily_cap.HOLD_KEY`: `{"timezone": zone the day in progress is counted in,
+/// "until": UTC instant it ends}`, stored in `tenants.settings`.
+const TRAINING_DAY_HOLD_KEY: &str = "training_day_hold";
+
+/// `daily_cap._active_hold`: the zone the training day in progress is still
+/// counted in after an administrator moved the clock, or None.
+pub async fn active_training_day_zone(pool: &sqlx::PgPool, tenant_id: &str) -> Result<Option<String>, ApiError> {
+    let settings = get_settings(pool, tenant_id).await?;
+    let Some(hold) = settings.get(TRAINING_DAY_HOLD_KEY).and_then(Value::as_object) else { return Ok(None) };
+    let until = hold.get("until").and_then(Value::as_str).and_then(|u| chrono::DateTime::parse_from_rfc3339(u).ok());
+    let zone = hold.get("timezone").and_then(Value::as_str);
+    Ok(match (until, zone) {
+        (Some(u), Some(z)) if Utc::now() < u => Some(z.to_string()),
+        _ => None,
     })
 }
 
@@ -88,6 +105,8 @@ pub async fn set_timezone(
     let body = validation::read_body(content_type, &bytes)?;
     let user = auth::current_user(&state, &headers, ADMIN_WRITE, &actors).await?;
     auth::require_role(&user, &["admin"])?;
+    auth::refuse_if_suspended(&state, &user).await?;
+    crate::auth::warehouse_scope::require_company_setting(&state.pool, &user).await?; // governs every warehouse
     let obj = body_object(&body)?;
     let mut errs = Errors::default();
     let tz = str_field(&mut errs, &obj, &[Value::String("body".into())], "timezone", true, false, &NO_STR_RULES);
@@ -106,7 +125,20 @@ pub async fn set_timezone(
         ));
     }
     let previous = timezone_of(&state.pool, &user.tenant_id).await?;
-    update_settings(&state.pool, &user.tenant_id, "timezone", Value::String(tz.clone())).await?;
+    let mut patch = vec![("timezone", Value::String(tz.clone()))];
+    if tz != previous && active_training_day_zone(&state.pool, &user.tenant_id).await?.is_none() {
+        // The training day in progress ends where it started: moving the clock
+        // must not hand back today's trainings (`daily_cap.hold_after_zone_change`;
+        // empty while an earlier change is still held).
+        let (end,): (chrono::DateTime<Utc>,) = sqlx::query_as(
+            "SELECT ((date_trunc('day', NOW() AT TIME ZONE $1) + INTERVAL '1 day') AT TIME ZONE $1)",
+        )
+        .bind(&previous)
+        .fetch_one(&state.pool)
+        .await?;
+        patch.push((TRAINING_DAY_HOLD_KEY, json!({"timezone": previous, "until": crate::pycompat::isoformat_utc(&end)})));
+    }
+    update_settings_many(&state.pool, &user.tenant_id, patch).await?;
     let note = Note {
         target_id: Some("timezone".into()),
         label: Some("timezone".into()),

@@ -1,0 +1,42 @@
+# DISABLED EXAMPLE. Rename to 69-w3-transfers.caddy inside the
+# gateway's /etc/caddy/routes.d/ to send this group to Rust; move it to off/
+# and `caddy reload` to send it back to Python. The first upstream is api-rs,
+# the second is the Python API (failover: with api-rs down the paths are served
+# by Python, which owns the same tables).
+#
+# backend-rs/src/routes/w3/transfers.rs (wave 3b, contract-verified):
+#   POST /api/v1/inventory/transfers
+#   GET  /api/v1/inventory/transfers
+#   POST /api/v1/inventory/transfers/{id}/receive | cancel | close
+#   POST /api/v1/inventory/transfers/{id}/approve | reject | reverse   (admin;
+#        a transfer between two legal entities waits as `pending_approval`)
+# Stays on Python: /inventory/transfer-lanes and PUT /inventory/warehouses/{name}/legal-entity
+# (the only way to set an entity). Money moves here: keep the Python failover.
+
+@rs_transfers_collection {
+	method GET POST
+	path /api/v1/inventory/transfers
+}
+@rs_transfers_actions {
+	method POST
+	path_regexp ^/api/v1/inventory/transfers/[^/]+/(receive|cancel|close|approve|reject|reverse)$
+}
+
+handle @rs_transfers_collection {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_transfers_actions {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}

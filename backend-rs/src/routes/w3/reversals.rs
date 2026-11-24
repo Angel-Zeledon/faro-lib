@@ -166,6 +166,12 @@ pub async fn unreceive(
         .bind(&po_log_id)
         .execute(&mut *tx)
         .await?;
+    // The stock outcome of a reception that is being undone did not happen.
+    sqlx::query("DELETE FROM po_reception_stock_events WHERE tenant_id = $1 AND po_log_id = $2")
+        .bind(&user.tenant_id)
+        .bind(&po_log_id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
 
     // `sum(to_remove.values())`: the int 0 when nothing was removed.

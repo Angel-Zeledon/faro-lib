@@ -108,6 +108,11 @@ def http(base: str, method: str, path: str, *, token: Optional[str] = None,
     except urllib.error.HTTPError as e:
         raw = e.read()
         status, hdrs = e.code, dict(e.headers)
+    if VERIFY_DB is not None and method == "POST" and status == 201 and path.split("?")[0].endswith("/users"):
+        # An invited person waits for their own confirmation and the guard refuses their token until
+        # then; no mailbox exists here, so the harness confirms them the moment they are created.
+        VERIFY_DB.cursor().execute(
+            "UPDATE users SET status = 'active', email_verified = TRUE WHERE status = 'pending_confirmation'")
     try:
         parsed = json.loads(raw) if raw else None
     except ValueError:
@@ -213,6 +218,11 @@ class Fixture:
         return self.tokens.get(who)
 
 
+# A database connection (autocommit) the runners set, so the invited users of a
+# fixture can be activated without an inbox (see make_fixture).
+VERIFY_DB = None
+
+
 def make_fixture(py: str, secret: str) -> Fixture:
     tag = secrets.token_hex(4)
     email = f"contract-{tag}@stockai.demo"
@@ -227,11 +237,16 @@ def make_fixture(py: str, secret: str) -> Fixture:
     data = r.body["data"]
     tenant_id, admin_id = data["tenant"]["id"], data["user"]["id"]
     verify_url = data.get("verify_url")
-    if verify_url:
-        token = verify_url.split("token=", 1)[1]
-        v = http(py, "POST", f"{API}/auth/verify-email", body={"token": token})
-        if v.status != 200:
-            raise SystemExit(f"verify failed: {v.status} {v.body}")
+    # Since the 2026-11 security rounds the link is handed back only when the
+    # installation has NO mail transport at all; a `stockai.demo` address is
+    # refused by the transport and gets none. The harness then mints the very
+    # token the link carries (purpose + the address it is bound to).
+    token = (verify_url.split("token=", 1)[1] if verify_url else
+             mint_access_token(secret, data["user"]["id"], tenant_id, "admin", exp_minutes=60,
+                               extra={"purpose": "email_verify", "email": email}))
+    v = http(py, "POST", f"{API}/auth/verify-email", body={"token": token})
+    if v.status != 200:
+        raise SystemExit(f"verify failed: {v.status} {v.body}")
     r = http(py, "POST", f"{API}/auth/login", body={"email": email, "password": password})
     if r.status != 200:
         raise SystemExit(f"login failed: {r.status} {r.body}")
@@ -246,6 +261,11 @@ def make_fixture(py: str, secret: str) -> Fixture:
             http(py, "DELETE", f"{API}/tenant", token=admin_token, body={"confirm": "DELETE"})
             raise SystemExit(f"creating the {role} failed: {r.status} {r.body}")
         ids[role] = r.body["data"]["user"]["id"]
+    if VERIFY_DB is not None:
+        # Invited people wait for their own confirmation; the harness mints their
+        # tokens, and the guard refuses a token whose account is not active.
+        VERIFY_DB.cursor().execute(
+            "UPDATE users SET status = 'active', email_verified = TRUE WHERE tenant_id = %s", (tenant_id,))
 
     fx = Fixture(tenant_id, admin_id, admin_token, ids["analyst"], ids["viewer"], secret,
                  admin_email=email, admin_password=password)
@@ -2632,9 +2652,10 @@ def _r4_signup(py: str, secret: str) -> Fixture:
     if r.status != 201:
         raise SystemExit(f"second signup failed: {r.status} {r.body}")
     data = r.body["data"]
-    if data.get("verify_url"):
-        http(py, "POST", f"{API}/auth/verify-email",
-             body={"token": data["verify_url"].split("token=", 1)[1]})
+    http(py, "POST", f"{API}/auth/verify-email",
+         body={"token": (data["verify_url"].split("token=", 1)[1] if data.get("verify_url") else
+                         mint_access_token(secret, data["user"]["id"], data["tenant"]["id"], "admin",
+                                           exp_minutes=60, extra={"purpose": "email_verify", "email": email}))})
     r = http(py, "POST", f"{API}/auth/login", body={"email": email, "password": password})
     if r.status != 200:
         raise SystemExit(f"second login failed: {r.status} {r.body}")
@@ -7667,6 +7688,10 @@ def run(args) -> int:
         import psycopg2  # noqa: PLC0415 - optional dependency
         db = psycopg2.connect(args.db)
         db.autocommit = True
+        globals()['VERIFY_DB'] = db
+        if __name__ == "__main__":  # the sections import this file by name: a second copy of it
+            import contract_test as _twin  # noqa: PLC0415
+            _twin.VERIFY_DB = db
     if args.erase_orphans:
         if db is None:
             raise SystemExit("--erase-orphans needs --db")
@@ -7759,6 +7784,8 @@ def run(args) -> int:
                                                      erase_fixture=erase_fixture))
         results += _guarded("run_rd", run_rd, args, fx, db)
         results += _guarded("run_cr", run_cr, args, fx, db)
+        import resync_cases  # noqa: PLC0415  (behaviour re-synced after 2026-10-11)
+        results += _guarded("resync_cases.run_resync", resync_cases.run_resync, args, fx, db, sys.modules[__name__])
         # S&OP consensus: Rust-only routes, asserted against the database (consensus_cases.py).
         from consensus_cases import run_consensus  # noqa: PLC0415
         results += _guarded("run_consensus", run_consensus, args, fx, db, sys.modules[__name__])

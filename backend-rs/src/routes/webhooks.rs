@@ -387,7 +387,8 @@ mod tests {
         let names: Vec<&str> = ev.iter().filter(|e| e.3).map(|e| e.0).collect();
         assert_eq!(names, ["job.completed", "job.failed", "purchase_order.approved", "purchase_order.rejected",
             "purchase_order.sent", "purchase_order.cancelled", "stockout.imminent", "commitment.at_risk",
-            "commitment.fulfilled"]);
+            "commitment.fulfilled", "inventory_sync.run_finished", "inventory_sync.blocked",
+            "inventory_sync.recovered"]);
         let approved = &ev[2].1;
         assert_eq!(approved, &vec!["po_log_id", "po_number", "warehouse", "warehouse_id", "sku_count",
             "total_units", "total_value", "approved_amount", "decided_by"]);

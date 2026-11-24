@@ -1727,6 +1727,7 @@ dependencies = [
  "chrono",
  "dotenvy",
  "fernet",
+ "flate2",
  "futures-util",
  "getrandom 0.2.17",
  "hex",

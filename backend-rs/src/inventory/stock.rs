@@ -24,7 +24,7 @@ enum Kind {
 }
 
 /// Fields `upsert_stock` accepts.
-const ALLOWED: [(&str, Kind); 15] = [
+const ALLOWED: [(&str, Kind); 18] = [
     ("display_name", Kind::Text),
     ("current_stock", Kind::Float),
     ("min_stock", Kind::Float),
@@ -40,6 +40,9 @@ const ALLOWED: [(&str, Kind); 15] = [
     ("brand", Kind::Text),
     ("unit_of_measure", Kind::Text),
     ("barcode", Kind::Text),
+    ("case_pack", Kind::Float),
+    ("unit_volume_m3", Kind::Float),
+    ("unit_weight_kg", Kind::Float),
 ];
 
 /// `PROVENANCE_FIELDS` and their `<field>_set_by` columns.
