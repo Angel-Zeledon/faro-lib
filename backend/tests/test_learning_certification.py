@@ -80,8 +80,14 @@ class TestBank:
     def test_no_exam_question_is_a_practice_question(self):
         """Practice answers ship to the browser; an exam question copied from
         them would come with its key."""
-        practice = set(re.findall(r"^\s*q: '([^']+)'", PRACTICE.read_text(encoding="utf-8"), re.M))
-        assert len(practice) > 40
+        practice = set()
+        for f in [PRACTICE, *sorted((PRACTICE.parent / "learning").rglob("*.ts"))]:
+            text = f.read_text(encoding="utf-8")
+            # `q:` strings of the practice, scenario and check questions (the
+            # first of a language triple included), single or double quoted.
+            for m in re.finditer(r"""q: \[?\s*(?:'((?:[^'\]|\.)*)'|"((?:[^"\]|\.)*)")""", text):
+                practice.add((m[1] or m[2] or "").replace("\'", "'"))
+        assert len(practice) > 200
         exam = {q["q"] for q in json.loads((BANK / "es.json").read_text(encoding="utf-8"))["questions"]}
         assert not practice & exam
 

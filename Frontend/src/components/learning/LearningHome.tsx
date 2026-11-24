@@ -1,7 +1,8 @@
 'use client'
 // The training site's home: the lessons with their practice tests, the role
 // paths, the use cases, the glossary and the way to the certification exam.
-// A lesson opens in place (#<key>), and so do #cases and #glossary.
+// A lesson is a module of units that opens in place (#<key>, #<key>/<unit>),
+// and so do #cases and #glossary.
 //
 // Practice is saved where the visitor can be recognised: to their StockAI
 // account when signed in (the administrator sees it), otherwise only as a best
@@ -10,14 +11,18 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { QUIZ_ORDER, type QuizKey } from '@/i18n/learningQuiz'
 import { EXTRAS } from '@/i18n/learning/extras'
-import { DEPTH_QUESTIONS } from '@/i18n/learning/types'
+import { LAB } from '@/i18n/learning/simsCopy'
+import { DEPTH_QUESTIONS, type LessonDepth } from '@/i18n/learning/types'
 import { getLearningMe, recordLearningAttempt, type LearningMe } from '@/lib/api'
 import {
-  LEARN_EXAM, LEARN_TEAM, LearningShell, RichText, fill, useAccount, useSiteCopy,
+  LEARN_EXAM, LEARN_TEAM, LearningShell, fill, useAccount, useSiteCopy,
 } from '@/components/learning/LearningShell'
-import { DEPTH_CSS, LessonDepthView, useDepth } from '@/components/learning/LessonDepthView'
+import { DEPTH_CSS } from '@/components/learning/LessonDepthView'
+import { LABS_CSS, useTri } from '@/components/learning/LearningLabs'
+import { SIMS_CSS } from '@/components/learning/LearningSims'
+import { LessonModule, MODULE_CSS, readDone, type Done } from '@/components/learning/LessonModule'
 import { CasesView, GlossaryView, LIBRARY_CSS } from '@/components/learning/LearningLibrary'
-import { QUIZ_CSS, QuizRunner, helpHref, neededToPass } from '@/components/learning/QuizRunner'
+import { QUIZ_CSS, QuizRunner, neededToPass } from '@/components/learning/QuizRunner'
 
 // v2: the tests grew, so a best score of the shorter ones does not compare.
 const BEST_KEY = 'stockai.learnQuiz.v2'
@@ -57,13 +62,15 @@ export function LearningHome() {
   const { ready, user } = useAccount()
   const [open, setOpen] = useState<QuizKey | null>(null)
   const [library, setLibrary] = useState<Library | null>(null)
-  const [practising, setPractising] = useState(false)
+  const [unit, setUnit] = useState(0)
+  const [test, setTest] = useState<LessonDepth | null>(null)
   const [run, setRun] = useState(0)
   const [best, setBest] = useState<Best>({})
+  const [doneUnits, setDoneUnits] = useState<Done>({})
   const [me, setMe] = useState<LearningMe | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
-  const { depth, reload } = useDepth(open)
   const E = EXTRAS[lang]
+  const tr = useTri()
 
   const loadMe = useCallback(() => {
     getLearningMe().then(setMe).catch(() => setMe(null))
@@ -72,33 +79,32 @@ export function LearningHome() {
   useEffect(() => {
     setBest(readBest())
     const fromHash = () => {
-      const h = window.location.hash.slice(1)
+      const [h, n] = window.location.hash.slice(1).split('/')
       setOpen(isQuizKey(h) ? h : null)
+      setUnit(isQuizKey(h) ? Math.max(0, Math.floor(Number(n) || 0)) : 0)
       setLibrary(h === 'cases' || h === 'glossary' ? h : null)
-      setPractising(false)
+      setTest(null)
+      setDoneUnits(readDone())
+      window.scrollTo({ top: 0 })
     }
     fromHash()
     window.addEventListener('hashchange', fromHash)
-    return () => window.removeEventListener('hashchange', fromHash)
+    window.addEventListener('popstate', fromHash)
+    return () => {
+      window.removeEventListener('hashchange', fromHash)
+      window.removeEventListener('popstate', fromHash)
+    }
   }, [])
   useEffect(() => { if (ready && user) loadMe() }, [ready, user, loadMe])
 
-  const go = (k: QuizKey | null, practice = false) => {
-    setOpen(k)
-    setLibrary(null)
-    setPractising(practice)
-    setRun(r => r + 1)
-    window.history.replaceState(null, '', `${window.location.pathname}${k ? `#${k}` : ''}`)
-    if (!practice) window.scrollTo({ top: 0 })
+  // The hash is the address of what is open, so the browser's back button walks
+  // the units and a link to one can be shared.
+  const go = (hash: string) => {
+    if (hash) { window.location.hash = hash; return }
+    window.history.pushState(null, '', window.location.pathname)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
-
-  const openLibrary = (which: Library) => {
-    setOpen(null)
-    setPractising(false)
-    setLibrary(which)
-    window.history.replaceState(null, '', `${window.location.pathname}#${which}`)
-    window.scrollTo({ top: 0 })
-  }
+  const openTest = (depth: LessonDepth) => { setTest(depth); setRun(r => r + 1); window.scrollTo({ top: 0 }) }
 
   const totalOf = (k: QuizKey) => Q.modules[k].questions.length + DEPTH_QUESTIONS
 
@@ -123,59 +129,39 @@ export function LearningHome() {
     return Boolean(me?.modules[k]?.passed_at) || local
   }
   const forRole = (k: QuizKey) => Boolean(me?.track.includes(k))
-  const at = open ? QUIZ_ORDER.indexOf(open) : -1
-  const nextKey = at >= 0 && at < QUIZ_ORDER.length - 1 ? QUIZ_ORDER[at + 1] : null
   const examVars = { size: 30, minutes: 60, needed: 24, hours: 24 }
 
   return (
     <LearningShell active="home">
-      <style dangerouslySetInnerHTML={{ __html: QUIZ_CSS + HOME_CSS + DEPTH_CSS + LIBRARY_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: QUIZ_CSS + HOME_CSS + DEPTH_CSS + LIBRARY_CSS + SIMS_CSS + LABS_CSS + MODULE_CSS }} />
       {library ? (
         <>
-          <button type="button" className="qz-back" onClick={() => go(null)}>← {S.backToLessons}</button>
+          <button type="button" className="qz-back" onClick={() => go('')}>← {S.backToLessons}</button>
           {library === 'cases' ? <CasesView onOpenLesson={k => go(k)} /> : <GlossaryView />}
         </>
+      ) : open && test ? (
+        <QuizRunner
+          key={`${open}:${run}`}
+          quizKey={open}
+          extra={test.questions}
+          onExit={() => setTest(null)}
+          onFinish={picks => finish(open, picks)}
+          notice={saveFailed ? S.saveFailed : undefined}
+          nextLabel={tr(LAB.uSummary)}
+          onNext={() => go(`${open}/${unit + 1}`)}
+        />
       ) : open ? (
         <section aria-labelledby="lesson-title">
-          {practising && depth && depth !== 'failed' ? (
-            <QuizRunner
-              key={`${open}:${run}`}
-              quizKey={open}
-              extra={depth.questions}
-              onExit={() => go(open)}
-              onFinish={picks => finish(open, picks)}
-              notice={saveFailed ? S.saveFailed : undefined}
-              nextLabel={nextKey ? `${S.lessonWord} ${at + 2}: ${Q.modules[nextKey].label}` : S.heroExam}
-              onNext={nextKey ? () => go(nextKey) : () => window.location.assign(LEARN_EXAM)}
-            />
-          ) : (
-            <div className="lh-lesson">
-              <button type="button" className="qz-back" onClick={() => go(null)}>← {S.backToLessons}</button>
-              <p className="lh-num" style={{ marginTop: 18 }}>{S.lessonWord} {at + 1}</p>
-              <h1 className="ln-h1" id="lesson-title">{Q.modules[open].label}</h1>
-              <p className="ln-lead">{Q.modules[open].summary}</p>
-              <h2 className="ln-h2">{E.essentials}</h2>
-              <ul>{Q.modules[open].lesson.map(line => <li key={line}><RichText text={line} /></li>)}</ul>
-              {depth === null && <p className="lh-note" aria-live="polite">{E.loadingLesson}</p>}
-              {depth === 'failed' && (
-                <div role="alert">
-                  <p className="ln-error">{E.loadFailed}</p>
-                  <button type="button" className="btn-ghost" onClick={reload}>{E.retry}</button>
-                </div>
-              )}
-              {depth && depth !== 'failed' && <LessonDepthView lessonKey={open} depth={depth} />}
-              <h2 className="ln-h2" id="ld-practice" style={{ marginTop: 38 }}>{E.practiceTitle}</h2>
-              <p className="ln-p">{fill(E.practiceLead, { n: totalOf(open) })}</p>
-              <button type="button" className="btn-primary" disabled={!depth || depth === 'failed'} onClick={() => go(open, true)}>{S.startPractice} →</button>
-              <p className="lh-note">{user ? S.savedAccount : S.savedBrowser}</p>
-              <h2 className="ln-h2" style={{ marginTop: 38 }}>{S.guidesTitle}</h2>
-              <div className="lh-guides">
-                {Q.modules[open].guides.map(g => (
-                  <a key={g.href} href={helpHref(g.href, lang)} target="_blank" rel="noopener">{g.label} ↗</a>
-                ))}
-              </div>
-            </div>
-          )}
+          <LessonModule
+            key={open}
+            lessonKey={open}
+            unit={unit}
+            onUnit={n => go(n ? `${open}/${n}` : open)}
+            onHome={() => go('')}
+            onTest={openTest}
+            onLesson={k => go(k)}
+            passed={passed(open)}
+          />
         </section>
       ) : (
         <>
@@ -185,8 +171,8 @@ export function LearningHome() {
             <div className="ln-row">
               <button type="button" className="btn-primary" onClick={() => go(QUIZ_ORDER[0])}>{S.heroStudy} →</button>
               <Link href={LEARN_EXAM} className="btn-ghost">{S.heroExam}</Link>
-              <button type="button" className="btn-ghost" onClick={() => openLibrary('cases')}>{E.navCases}</button>
-              <button type="button" className="btn-ghost" onClick={() => openLibrary('glossary')}>{E.navGlossary}</button>
+              <button type="button" className="btn-ghost" onClick={() => go('cases')}>{E.navCases}</button>
+              <button type="button" className="btn-ghost" onClick={() => go('glossary')}>{E.navGlossary}</button>
             </div>
           </section>
 
@@ -217,11 +203,12 @@ export function LearningHome() {
                 return (
                   <li key={k}>
                     <button type="button" className="lp-card" onClick={() => go(k)}>
-                      <span className="lh-num">{S.lessonWord} {i + 1}</span>
+                      <span className="lh-num">{tr(LAB.module)} {i + 1}</span>
                       <span className="lp-card-title">{M.label}</span>
                       <span className="lp-card-body">{M.summary}</span>
                       <span className="lh-meta">
                         <span>{totalOf(k)} {Q.ui.questionsWord}</span>
+                        {(doneUnits[k]?.length ?? 0) > 0 && <span>{doneUnits[k]!.length} {tr(LAB.units)} ✓</span>}
                         {forRole(k) && <span className="ln-badge">{S.forYourRole}</span>}
                         {passed(k) && <span className="ln-badge is-pass">{S.passedBadge}</span>}
                         {!me && best[k] !== undefined && <span>{fill(Q.ui.best, { n: best[k]!, total: totalOf(k) })}</span>}

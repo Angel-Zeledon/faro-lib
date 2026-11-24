@@ -1,8 +1,9 @@
 /**
  * The hands-on half of a lesson: real screenshots of the app to explore, guided
  * walkthroughs where the reader clicks on the screenshot as they would in the
- * app, simulators and exercises. One file per lesson and language
- * (./labs/<lang>/<key>.ts), loaded with the lesson.
+ * app, simulators and exercises. One file per lesson (./labs/<key>.ts), loaded
+ * with the lesson; each text is written once per language side by side, so the
+ * three languages cannot drift in structure.
  *
  * Screenshots are the help center's (Frontend/public/docs-img/<es|en>/<img>.png,
  * taken from the real app by scripts/docs-shots). Portuguese readers get the
@@ -11,153 +12,151 @@
  */
 import type { Lang } from '../translations'
 import type { QuizKey, QuizQuestion } from '../learningQuiz'
+import { SHOT_SIZES } from './shotSizes'
 
-export type Rect = [number, number, number, number]
+// ── What a lesson file writes ───────────────────────────────────────────────
 
-export interface Shot {
-  /** File name without extension. */
-  img: string
-  /** Pixels of the file, so the page does not jump while it loads. */
-  size: [number, number]
-  alt: string
-}
+/** The same text in es, en, pt. */
+export type Tri = readonly [string, string, string]
+export type Rect = readonly [number, number, number, number]
+export interface Spot { es: Rect; en: Rect }
 
-/** A screenshot with numbered points; each opens its explanation. */
-export interface TourLab {
-  t: 'tour'
-  title: string
-  shot: Shot
-  caption?: string
-  points: { rect: Rect; label: string; text: string }[]
-}
-
-/** A plain screenshot with a caption. */
-export interface ShotLab {
-  t: 'shot'
-  shot: Shot
-  caption: string
-}
-
-/** A walkthrough: on each screenshot the reader clicks where they would click. */
-export interface GuideLab {
-  t: 'guide'
-  title: string
-  /** The situation and the goal, in one or two sentences. */
-  goal: string
-  steps: {
-    shot: Shot
-    /** What to do, without giving the spot away ("Open the reason of the first card"). */
-    ask: string
-    rect: Rect
-    /** Shown after two misses. */
-    hint: string
-    /** What just happened and why it matters. */
-    done: string
-  }[]
-  /** Shown at the end. */
-  outcome: string
-}
-
-/** Put the steps in order. Written in the right order; shown shuffled. */
-export interface OrderLab {
-  t: 'order'
-  title: string
-  prompt: string
-  items: string[]
-  why: string
-}
-
-/** Pair each left item with its right one. Written paired; shown shuffled. */
-export interface MatchLab {
-  t: 'match'
-  title: string
-  prompt: string
-  pairs: [string, string][]
-  why: string
-}
-
-/** Put each item in its bucket. */
-export interface SortLab {
-  t: 'sort'
-  title: string
-  prompt: string
-  buckets: string[]
-  items: { text: string; bucket: number; why: string }[]
+export interface RawQuestion {
+  q: Tri
+  /** Three or four; the FIRST is the right one. */
+  options: Tri[]
+  why: Tri
 }
 
 export type SimKey =
   | 'columns' | 'signal' | 'quantity' | 'stockLedger' | 'transfer' | 'suppliers' | 'reception'
   | 'approval' | 'roles' | 'assistant' | 'series' | 'intermittent' | 'uncertainty' | 'buying'
 
-/** A simulator (components/learning/sims). `intro` says what to try. */
-export interface SimLab {
-  t: 'sim'
-  sim: SimKey
-  intro: string
-  /** Things to try and what to notice. */
-  tries: string[]
-}
+export type RawLab =
+  /** A screenshot with numbered points; each opens its explanation. */
+  | { t: 'tour'; title: Tri; img: string; alt: Tri; points: { at: Spot; label: Tri; text: Tri }[] }
+  /** A plain screenshot with a caption. */
+  | { t: 'shot'; img: string; alt: Tri; caption: Tri }
+  /** A walkthrough: on each screenshot the reader clicks where they would click. */
+  | {
+      t: 'guide'; title: Tri
+      /** The situation and the goal. */
+      goal: Tri
+      steps: {
+        img: string; alt: Tri
+        /** What to do, without giving the spot away. */
+        ask: Tri
+        at: Spot
+        /** Shown after two misses. */
+        hint: Tri
+        /** What just happened and why it matters. */
+        done: Tri
+      }[]
+      outcome: Tri
+    }
+  /** Put the steps in order. Written in the right order; shown shuffled. */
+  | { t: 'order'; title: Tri; prompt: Tri; items: Tri[]; why: Tri }
+  /** Pair each left item with its right one. Written paired; shown shuffled. */
+  | { t: 'match'; title: Tri; prompt: Tri; pairs: [Tri, Tri][]; why: Tri }
+  /** Put each item in its bucket (index into `buckets`). */
+  | { t: 'sort'; title: Tri; prompt: Tri; buckets: Tri[]; items: { text: Tri; bucket: number; why: Tri }[] }
+  /** A simulator (components/learning/LearningSims). `intro` says what to try. */
+  | { t: 'sim'; sim: SimKey; intro: Tri; tries: Tri[] }
+  /** One question in the middle of a unit. */
+  | { t: 'check'; question: RawQuestion }
 
-/** One question in the middle of a unit. First option = right. */
-export interface CheckLab {
-  t: 'check'
-  question: QuizQuestion
-}
-
-export type Lab = TourLab | ShotLab | GuideLab | OrderLab | MatchLab | SortLab | SimLab | CheckLab
-
-export interface LessonLabs {
+export interface RawLabs {
   /** After the introduction: the screen the lesson is about. */
-  intro: Lab[]
+  intro: RawLab[]
   /** Parallel to the lesson's `sections`: what goes under each one. */
-  sections: Lab[][]
+  sections: RawLab[][]
   /** The practice unit: guides, simulators and exercises. */
-  practice: Lab[]
+  practice: RawLab[]
 }
 
-type Loader = () => Promise<{ labs: LessonLabs }>
+// ── What the page renders: one language ─────────────────────────────────────
 
-const LOADERS: Record<Lang, Record<QuizKey, Loader>> = {
-  es: {
-    start: () => import('./labs/es/start'),
-    today: () => import('./labs/es/today'),
-    inventory: () => import('./labs/es/inventory'),
-    warehouses: () => import('./labs/es/warehouses'),
-    suppliers: () => import('./labs/es/suppliers'),
-    orders: () => import('./labs/es/orders'),
-    control: () => import('./labs/es/control'),
-    forecast: () => import('./labs/es/forecast'),
-    assistant: () => import('./labs/es/assistant'),
-    team: () => import('./labs/es/team'),
-    concepts: () => import('./labs/es/concepts'),
-  },
-  en: {
-    start: () => import('./labs/en/start'),
-    today: () => import('./labs/en/today'),
-    inventory: () => import('./labs/en/inventory'),
-    warehouses: () => import('./labs/en/warehouses'),
-    suppliers: () => import('./labs/en/suppliers'),
-    orders: () => import('./labs/en/orders'),
-    control: () => import('./labs/en/control'),
-    forecast: () => import('./labs/en/forecast'),
-    assistant: () => import('./labs/en/assistant'),
-    team: () => import('./labs/en/team'),
-    concepts: () => import('./labs/en/concepts'),
-  },
-  pt: {
-    start: () => import('./labs/pt/start'),
-    today: () => import('./labs/pt/today'),
-    inventory: () => import('./labs/pt/inventory'),
-    warehouses: () => import('./labs/pt/warehouses'),
-    suppliers: () => import('./labs/pt/suppliers'),
-    orders: () => import('./labs/pt/orders'),
-    control: () => import('./labs/pt/control'),
-    forecast: () => import('./labs/pt/forecast'),
-    assistant: () => import('./labs/pt/assistant'),
-    team: () => import('./labs/pt/team'),
-    concepts: () => import('./labs/pt/concepts'),
-  },
+export interface Shot { src: string; width: number; height: number; alt: string; foreign: boolean }
+
+export type Lab =
+  | { t: 'tour'; title: string; shot: Shot; points: { rect: Rect; label: string; text: string }[] }
+  | { t: 'shot'; shot: Shot; caption: string }
+  | {
+      t: 'guide'; title: string; goal: string; outcome: string
+      steps: { shot: Shot; ask: string; rect: Rect; hint: string; done: string }[]
+    }
+  | { t: 'order'; title: string; prompt: string; items: string[]; why: string }
+  | { t: 'match'; title: string; prompt: string; pairs: [string, string][]; why: string }
+  | { t: 'sort'; title: string; prompt: string; buckets: string[]; items: { text: string; bucket: number; why: string }[] }
+  | { t: 'sim'; sim: SimKey; intro: string; tries: string[] }
+  | { t: 'check'; question: QuizQuestion }
+
+export interface LessonLabs { intro: Lab[]; sections: Lab[][]; practice: Lab[] }
+
+const INDEX: Record<Lang, 0 | 1 | 2> = { es: 0, en: 1, pt: 2 }
+
+function resolve(raw: RawLab, lang: Lang): Lab {
+  const i = INDEX[lang]
+  const s = (x: Tri) => x[i]
+  const side = lang === 'en' ? 'en' : 'es'
+  const shot = (img: string, alt: Tri): Shot => {
+    const [width, height] = SHOT_SIZES[`${side}/${img}`] ?? [1440, 900]
+    return { src: `/docs-img/${side}/${img}.png`, width, height, alt: s(alt), foreign: lang === 'pt' }
+  }
+  switch (raw.t) {
+    case 'tour':
+      return {
+        t: 'tour', title: s(raw.title), shot: shot(raw.img, raw.alt),
+        points: raw.points.map(p => ({ rect: p.at[side], label: s(p.label), text: s(p.text) })),
+      }
+    case 'shot':
+      return { t: 'shot', shot: shot(raw.img, raw.alt), caption: s(raw.caption) }
+    case 'guide':
+      return {
+        t: 'guide', title: s(raw.title), goal: s(raw.goal), outcome: s(raw.outcome),
+        steps: raw.steps.map(x => ({
+          shot: shot(x.img, x.alt), ask: s(x.ask), rect: x.at[side], hint: s(x.hint), done: s(x.done),
+        })),
+      }
+    case 'order':
+      return { t: 'order', title: s(raw.title), prompt: s(raw.prompt), items: raw.items.map(s), why: s(raw.why) }
+    case 'match':
+      return {
+        t: 'match', title: s(raw.title), prompt: s(raw.prompt), why: s(raw.why),
+        pairs: raw.pairs.map(([a, b]): [string, string] => [s(a), s(b)]),
+      }
+    case 'sort':
+      return {
+        t: 'sort', title: s(raw.title), prompt: s(raw.prompt), buckets: raw.buckets.map(s),
+        items: raw.items.map(x => ({ text: s(x.text), bucket: x.bucket, why: s(x.why) })),
+      }
+    case 'sim':
+      return { t: 'sim', sim: raw.sim, intro: s(raw.intro), tries: raw.tries.map(s) }
+    case 'check':
+      return {
+        t: 'check',
+        question: { q: s(raw.question.q), options: raw.question.options.map(s), why: s(raw.question.why) },
+      }
+  }
+}
+
+const LOADERS: Record<QuizKey, () => Promise<{ labs: RawLabs }>> = {
+  start: () => import('./labs/start'),
+  today: () => import('./labs/today'),
+  inventory: () => import('./labs/inventory'),
+  warehouses: () => import('./labs/warehouses'),
+  suppliers: () => import('./labs/suppliers'),
+  orders: () => import('./labs/orders'),
+  control: () => import('./labs/control'),
+  forecast: () => import('./labs/forecast'),
+  assistant: () => import('./labs/assistant'),
+  team: () => import('./labs/team'),
+  concepts: () => import('./labs/concepts'),
 }
 
 export const loadLabs = (lang: Lang, key: QuizKey): Promise<LessonLabs> =>
-  LOADERS[lang][key]().then(m => m.labs)
+  LOADERS[key]().then(({ labs }) => ({
+    intro: labs.intro.map(l => resolve(l, lang)),
+    sections: labs.sections.map(ls => ls.map(l => resolve(l, lang))),
+    practice: labs.practice.map(l => resolve(l, lang)),
+  }))
