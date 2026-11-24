@@ -28,13 +28,41 @@ const field: React.CSSProperties = {
   border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)',
 }
 
-/** `{a: 1, b: 'x'}` as `a: 1 · b: x`. Values are machine values (a role, a cron
- *  expression), never prose, so they are shown as they are. */
-function summary(v: Record<string, unknown> | null): string {
+/** Machine values that mean nothing to a reader: ids, hashes. A name sits
+ *  beside them in the same payload or in the row's target column. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const HIDDEN_KEYS = new Set(['statement_sha256', 'config_hash', 'run_id', 'batch_id'])
+const ROLE_KEYS = new Set(['role', 'previous_role'])
+
+type Translate = (key: string, params?: Record<string, string | number>) => string
+
+/** `{a: 1, b: 'x'}` as `Label: 1 · Label: x`, in the reader's language. A key
+ *  with no label falls back to its words (`key_name` -> `key name`), never the
+ *  raw identifier. */
+function summary(v: Record<string, unknown> | null, t: Translate): string {
   if (!v) return ''
+  const label = (k: string) => {
+    const key = `audit.field.${k}`
+    const text = t(key)
+    return text === key ? k.replace(/_/g, ' ') : text
+  }
+  const scalar = (k: string, x: unknown): string => {
+    if (typeof x === 'boolean') return t(x ? 'common.yes' : 'common.no')
+    if (ROLE_KEYS.has(k) && typeof x === 'string') {
+      const key = `enum.role_${x}`
+      const text = t(key)
+      return text === key ? x : text
+    }
+    // A sum carries float noise (128905.79999999999); two decimals are enough.
+    if (typeof x === 'number') return String(Math.round(x * 100) / 100)
+    return String(x)
+  }
   return Object.entries(v)
-    .filter(([, x]) => x !== null && x !== undefined && x !== '')
-    .map(([k, x]) => `${k}: ${Array.isArray(x) ? (x.length ? x.join(', ') : '—') : typeof x === 'object' ? JSON.stringify(x) : String(x)}`)
+    .filter(([k, x]) => x !== null && x !== undefined && x !== '' && !HIDDEN_KEYS.has(k)
+      && !(typeof x === 'string' && UUID.test(x)))
+    .map(([k, x]) => `${label(k)}: ${Array.isArray(x)
+      ? (x.length ? x.map(i => scalar(k, i)).join(', ') : '—')
+      : typeof x === 'object' ? JSON.stringify(x) : scalar(k, x)}`)
     .join(' · ')
 }
 
@@ -186,10 +214,10 @@ export default function AuditTrail() {
                       </td>
                       <td style={{ padding: '8px 12px', overflowWrap: 'anywhere', minWidth: 180 }}>
                         {e.before && (
-                          <div><span style={{ color: 'var(--dim)' }}>{t('audit.before')}: </span>{summary(e.before)}</div>
+                          <div><span style={{ color: 'var(--dim)' }}>{t('audit.before')}: </span>{summary(e.before, t)}</div>
                         )}
                         {e.after && (
-                          <div><span style={{ color: 'var(--dim)' }}>{t('audit.after')}: </span>{summary(e.after)}</div>
+                          <div><span style={{ color: 'var(--dim)' }}>{t('audit.after')}: </span>{summary(e.after, t)}</div>
                         )}
                       </td>
                     </tr>
