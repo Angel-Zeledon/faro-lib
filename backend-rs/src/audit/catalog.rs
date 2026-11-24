@@ -50,6 +50,7 @@ pub const ROUTES: &[AuditRoute] = &[
     r("PUT", "/users/{user_id}/custom-role", "user.role_assigned", "user", Some("user_id")),
     r("POST", "/inventory/warehouses", "warehouse.created", "warehouse", None),
     r("PATCH", "/inventory/warehouses/{name}", "warehouse.updated", "warehouse", Some("name")),
+    r("PUT", "/inventory/warehouses/{name}/legal-entity", "warehouse.legal_entity_changed", "warehouse", Some("name")),
     r("PUT", "/inventory/warehouses/lanes", "warehouse.lanes_changed", "warehouse", None),
     r("DELETE", "/inventory/warehouses/lanes", "warehouse.lanes_changed", "warehouse", None),
     r("PUT", "/planning", "config.changed", "setting", None),
