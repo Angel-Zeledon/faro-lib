@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { JetBrains_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import DevelopersPage from '@/app/desarrolladores/DevelopersPage'
 import { JsonLd } from '@/components/landing/StructuredData'
 import { subpageMetadata } from '@/components/landing/subpageMetadata'
@@ -13,13 +13,13 @@ import { SITE_URL } from '@/lib/siteUrls'
 // (Spanish) and /en/developers (English). The page body is a client component
 // that follows the language of the URL.
 
-/** The code face for every sample on the page — self-hosted by Next at build
- *  time like the brand face in app/layout.tsx, loaded only on these routes. */
-const codeFont = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
+/** The code face for every sample on the page — a file of ours
+ *  (src/fonts) like the brand face in app/layout.tsx, loaded only on these routes. */
+const codeFont = localFont({
+  src: [{ path: '../../fonts/jetbrains-mono-latin.woff2', weight: '400 700', style: 'normal' }],
   variable: '--font-code',
   display: 'swap',
+  declarations: [{ prop: 'unicode-range', value: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' }],
 })
 
 const pathOf = (lang: Lang) => (lang === 'en' ? DEVELOPERS_PATH_EN : lang === 'pt' ? DEVELOPERS_PATH_PT : DEVELOPERS_PATH)

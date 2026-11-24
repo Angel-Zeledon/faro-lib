@@ -1426,6 +1426,10 @@ mod tests {
         }
         assert_eq!(line_value(Some(10.0), Some(2.5), None, None, None), Some(25.0));
         assert_eq!(line_value(Some(10.0), Some(2.5), Some("USD"), None, None), None);
+        // A token price counts at the cost on file; an ordinary discount is its own price.
+        assert_eq!(line_value(Some(10.0), Some(0.01), None, None, Some(6.0)), Some(60.0));
+        assert_eq!(line_value(Some(10.0), Some(4.0), None, None, Some(6.0)), Some(40.0));
+        assert_eq!(line_value(Some(10.0), Some(0.01), None, None, None), Some(0.1));
     }
 
     #[test]

@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Each face is two files (Latin and Latin Extended, which has the ₡): the second
+   first, because it only answers for its own characters. See app/layout.tsx. */
+html {
+  --font-brand: var(--font-brand-ext), var(--font-brand-base);
+  --font-text: var(--font-text-ext), var(--font-text-base);
+}
+
 @layer base {
   /* Brand constants — identical in both themes. The sidebar is the brand
      carrier (the Slack move): it stays Petróleo whether the content area is

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
-import { Inter, Space_Grotesk } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 import ConditionalShell from '@/components/layout/ConditionalShell'
 import { ThemeProvider } from '@/contexts/ThemeContext'
@@ -96,24 +96,43 @@ export const viewport: Viewport = {
  * Silently falls back to the light default if localStorage throws, which it
  * does in some privacy modes.
  */
-/** The wordmark's face (`components/brand/Wordmark.tsx`) — self-hosted by
- *  Next at build time, so no request leaves for Google at runtime. */
-const brandFont = Space_Grotesk({
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-brand',
+/** The wordmark's face (`components/brand/Wordmark.tsx`) — a file of
+ *  ours, so neither a build nor a visit asks Google for it. */
+const brandFont = localFont({
+  src: [{ path: '../fonts/space-grotesk-latin.woff2', weight: '600 700', style: 'normal' }],
+  variable: '--font-brand-base',
   display: 'swap',
+  declarations: [{ prop: 'unicode-range', value: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' }],
+})
+// The colon sign (₡) and other Latin Extended letters. Its own family: a local font
+// takes one character range. globals.css puts the two together as --font-brand.
+const brandFontExt = localFont({
+  src: [{ path: '../fonts/space-grotesk-latin-ext.woff2', weight: '600 700', style: 'normal' }],
+  variable: '--font-brand-ext',
+  display: 'swap',
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF' }],
 })
 
 /** The reading face of message text (`.msg-prose` in globals.css) — AI replies,
  *  narrative cards, the inbox. Variable, so one file covers every weight, with
- *  latin-ext for Spanish accents. Self-hosted by Next at build time like the
+ *  latin-ext for Spanish accents. A file of ours (src/fonts), like the
  *  wordmark face. Scoped to messages on purpose: the rest of the app still
  *  renders in the system face (see the report on a global switch). */
-const textFont = Inter({
-  subsets: ['latin', 'latin-ext'],
-  variable: '--font-text',
+const textFont = localFont({
+  src: [{ path: '../fonts/inter-latin.woff2', weight: '100 900', style: 'normal' }],
+  variable: '--font-text-base',
   display: 'swap',
+  declarations: [{ prop: 'unicode-range', value: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' }],
+})
+const textFontExt = localFont({
+  src: [{ path: '../fonts/inter-latin-ext.woff2', weight: '100 900', style: 'normal' }],
+  variable: '--font-text-ext',
+  display: 'swap',
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF' }],
 })
 
 const NO_FLASH =`try{document.documentElement.setAttribute('data-theme',localStorage.getItem('theme')||'light')}catch(e){}`
@@ -125,7 +144,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const siteLang = headers().get('x-site-lang')
   const lang = siteLang === 'en' || siteLang === 'pt' ? siteLang : 'es'
   return (
-    <html lang={lang} className={`${brandFont.variable} ${textFont.variable}`}>
+    <html lang={lang} className={`${brandFont.variable} ${brandFontExt.variable} ${textFont.variable} ${textFontExt.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: NO_FLASH }} />
       </head>
