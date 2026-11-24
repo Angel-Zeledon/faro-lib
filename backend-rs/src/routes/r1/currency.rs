@@ -101,6 +101,20 @@ pub(crate) async fn update_settings(pool: &PgPool, tenant_id: &str, key: &str, v
     Ok(())
 }
 
+/// `update_settings(patch)` with several keys: ONE shallow merge, ONE UPDATE.
+pub(crate) async fn update_settings_many(pool: &PgPool, tenant_id: &str, patch: Vec<(&str, Value)>) -> Result<(), sqlx::Error> {
+    let mut merged = get_settings(pool, tenant_id).await?;
+    for (k, v) in patch {
+        merged.insert(k.to_string(), v);
+    }
+    sqlx::query("UPDATE tenants SET settings = $1 WHERE id = $2")
+        .bind(Value::Object(merged))
+        .bind(tenant_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// `settings.get(key) or DEFAULT`, then `x not in SUPPORTED`. A list or dict
 /// stored there is unhashable in Python: the membership test raises, i.e. a
 /// 500. Any other non-string value is simply not supported.
@@ -174,6 +188,7 @@ pub async fn set_currency(
     let body = validation::read_body(content_type, &bytes)?;
     let user = auth::current_user(&state, &headers, ADMIN_WRITE, &actors).await?;
     auth::require_role(&user, &["admin"])?;
+    auth::refuse_if_suspended(&state, &user).await?;
     let obj = body_object(&body)?;
     let mut errs = Errors::default();
     let code = str_field(&mut errs, &obj, &[Value::String("body".into())], "code", true, false, &NO_STR_RULES);

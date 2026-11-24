@@ -173,6 +173,20 @@ pub async fn user_scope_covers(
     Ok(names.iter().any(|(n,)| fold(n) == target))
 }
 
+/// `require_company_setting`: configuration that governs EVERY warehouse is
+/// refused to a user limited to some.
+pub async fn require_company_setting(pool: &PgPool, user: &CurrentUser) -> Result<(), ApiError> {
+    if is_scoped(pool, user).await? {
+        return Err(ApiError::app(
+            "warehouse_scope_company_setting",
+            "Only a user with access to every warehouse can change this setting.",
+            403,
+            json!({}),
+        ));
+    }
+    Ok(())
+}
+
 /// `require_company_wide`.
 pub async fn require_company_wide(pool: &PgPool, user: &CurrentUser) -> Result<(), ApiError> {
     if is_scoped(pool, user).await? {

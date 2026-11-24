@@ -186,7 +186,7 @@ pub async fn current_user(
         }
     }
 
-    reject_if_predates_password_change(state, &payload).await?;
+    let account = current_account(state, &payload).await?;
 
     // The tenant's session policy (maximum lifetime, idle timeout), in the
     // order backend/auth/guards.py runs it: after the password-change cut.
@@ -206,7 +206,8 @@ pub async fn current_user(
     };
     let user_id = field("sub")?;
     let tenant_id = field("tenant_id")?;
-    let role = field("role")?;
+    // The role in the database, never the claim (`_current_account`).
+    let role = account.role;
     // The tenant's IP allowlist, after the token proved who this is and before
     // the actor is published: a refused request has no actor to record.
     crate::ip_allowlist::enforce(state, actors, headers, &tenant_id, &user_id).await?;
@@ -223,20 +224,54 @@ pub async fn current_user(
     })
 }
 
-/// `_reject_if_predates_password_change`.
-async fn reject_if_predates_password_change(
+/// The columns of `users` an access token is judged against.
+struct Account {
+    role: String,
+}
+
+/// `_current_account`: the account behind an access token as it is NOW, not as
+/// it was at login. A deleted account, or one moved out of the token's tenant,
+/// is refused (401); so is a non-active one (401 `account_not_active`); then the
+/// password-change cut. One primary-key lookup, no cache: any TTL would be a
+/// window in which a demotion or a deactivation has not happened yet.
+async fn current_account(
     state: &AppState,
     payload: &serde_json::Map<String, serde_json::Value>,
-) -> Result<(), ApiError> {
-    let Some(user_id) = payload.get("sub").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) else {
-        return Ok(());
+) -> Result<Account, ApiError> {
+    let user_id = payload.get("sub").and_then(|v| v.as_str()).filter(|s| !s.is_empty());
+    let row: Option<(Option<String>, Option<String>, Option<String>, Option<DateTime<Utc>>)> = match user_id {
+        Some(id) => {
+            sqlx::query_as("SELECT tenant_id, role, status, sessions_invalid_before FROM users WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&state.pool)
+                .await?
+        }
+        None => None,
     };
-    let row: Option<(Option<DateTime<Utc>>,)> =
-        sqlx::query_as("SELECT sessions_invalid_before FROM users WHERE id = $1")
-            .bind(user_id)
-            .fetch_optional(&state.pool)
-            .await?;
-    let Some(cut) = row.and_then(|r| r.0) else { return Ok(()) };
+    let token_tenant = payload.get("tenant_id").and_then(|v| v.as_str());
+    let Some((tenant_id, role, status, cut)) = row.filter(|r| r.0.as_deref() == token_tenant && token_tenant.is_some()) else {
+        return Err(ApiError::http(401, "Account no longer exists"));
+    };
+    let status = status.filter(|s| !s.is_empty()).unwrap_or_else(|| "active".to_string());
+    if status != "active" {
+        return Err(ApiError::app(
+            "account_not_active",
+            "Account is not active. Contact your administrator.",
+            401,
+            json!({"status": status}),
+        ));
+    }
+    reject_if_predates_password_change(payload, cut)?;
+    let _ = tenant_id;
+    Ok(Account { role: role.unwrap_or_default() })
+}
+
+/// `_reject_if_predates_password_change`: `cut` is `users.sessions_invalid_before`.
+fn reject_if_predates_password_change(
+    payload: &serde_json::Map<String, serde_json::Value>,
+    cut: Option<DateTime<Utc>>,
+) -> Result<(), ApiError> {
+    let Some(cut) = cut else { return Ok(()) };
     if let Some(iat) = payload.get("iat").and_then(|v| v.as_f64()) {
         if iat >= timestamp_f64(&cut) {
             return Ok(());
@@ -349,6 +384,15 @@ pub fn require_role(user: &CurrentUser, roles: &[&str]) -> Result<(), ApiError> 
 /// (skipped in testing mode, like Python).
 pub async fn require_analyst_or_above(state: &AppState, user: &CurrentUser) -> Result<(), ApiError> {
     require_role(user, &["admin", "analyst"])?;
+    refuse_if_suspended(state, user).await
+}
+
+/// `refuse_suspended_admin_write` (Python `entitlements/guards.py`, 2026-11-23):
+/// an admin-only WRITE of a suspended tenant (expired trial) is refused like an
+/// analyst one. Call it right after `require_role(.., ["admin"])` on a write
+/// route that is not one of the Python exemptions (billing, auth, user
+/// management, DELETE /tenant, credential revocations).
+pub async fn refuse_if_suspended(state: &AppState, user: &CurrentUser) -> Result<(), ApiError> {
     if state.settings.testing_mode {
         return Ok(());
     }

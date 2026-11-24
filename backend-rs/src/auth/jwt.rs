@@ -120,7 +120,11 @@ pub fn decode_token(token: &str, secret: &[u8], now: f64) -> Result<Map<String, 
         .cloned()
         .ok_or_else(|| invalid("Invalid payload string: must be a json object"))?;
 
-    // api_jwt._validate_claims, in PyJWT's order, leeway 0.
+    // api_jwt._validate_claims, in PyJWT's order, leeway 0. `options={"require":
+    // ["exp"]}` (jwt_handler.decode_token) is checked first.
+    if !payload.contains_key("exp") {
+        return Err(invalid("Token is missing the \"exp\" claim"));
+    }
     if let Some(iat) = payload.get("iat") {
         let iat = py_int(iat).ok_or_else(|| invalid("Issued At claim (iat) must be an integer."))?;
         if iat > now {
