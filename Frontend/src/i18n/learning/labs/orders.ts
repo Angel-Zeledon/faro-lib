@@ -574,32 +574,7 @@ export const labs: RawLabs = {
         'Estoque exato hoje e o pendente continua sendo descontado das sugestões. O StockAI não aprende prazo de entrega até o pedido ser completado.',
       ],
     },
-    {
-      t: 'sim',
-      sim: 'reception',
-      intro: [
-        'Tres líneas con lo pedido. Escribe lo que llega en cada entrega y mira cómo se suma, qué estado queda y cuánto sigue en camino.',
-        'Three lines with what was ordered. Type what arrives in each delivery and watch how it adds up, what status results and how much stays on the way.',
-        'Três linhas com o que foi pedido. Digite o que chega em cada entrega e veja como soma, que estado resulta e quanto continua a caminho.',
-      ],
-      tries: [
-        [
-          'Registra una entrega con las tres líneas completas y mira el estado.',
-          'Log one delivery with all three lines complete and check the status.',
-          'Registre uma entrega com as três linhas completas e veja o estado.',
-        ],
-        [
-          'Registra solo una parte de una línea y luego prueba escribir más de lo que falta.',
-          'Log only part of one line, then try typing more than what is missing.',
-          'Registre só uma parte de uma linha e depois tente digitar mais do que falta.',
-        ],
-        [
-          'Guarda una entrega con todo en 0. ¿Qué estado queda y cuánto sigue en camino?',
-          'Save a delivery with everything at 0. What status results and how much stays on the way?',
-          'Salve uma entrega com tudo em 0. Que estado resulta e quanto continua a caminho?',
-        ],
-      ],
-    },
+    { t: 'sim', sim: 'reception' },
     {
       t: 'order',
       title: ['El camino de una orden', 'The path of an order', 'O caminho de um pedido'],

@@ -65,3 +65,13 @@ def test_no_lesson_uses_the_forbidden_word():
     hits = [str(f.relative_to(SRC)) for f in SRC.rglob("*.ts")
             if re.search(r"\bplata\b", f.read_text(encoding="utf-8"), re.I)]
     assert not hits, hits
+
+
+def test_every_stock_import_field_has_a_label_in_the_three_languages():
+    """The import wizard builds `setupStock.import.field.<field>` from the
+    backend's list: a field without copy showed its raw key on screen."""
+    from backend.utils.stock_import import CANONICAL_FIELDS
+    text = (SRC.parent / "translations.ts").read_text(encoding="utf-8")
+    missing = [f for f in CANONICAL_FIELDS
+               if len(re.findall(rf"""['"]setupStock\.import\.field\.{f}['"]:""", text)) != 3]
+    assert not missing, missing

@@ -438,20 +438,7 @@ export const labs: RawLabs = {
         'Você somou as vendas novas e liberou vaga sem perder nada. O próximo passo é **Atualizar com as vendas novas** (**Actualizar con las ventas nuevas**) em Previsões.',
       ],
     },
-    {
-      t: 'sim',
-      sim: 'columns',
-      intro: [
-        'Aquí tienes un archivo de ventas desordenado. Asigna cuál columna es la fecha, el producto y la cantidad, y busca las filas que estarían mal.',
-        'Here is a messy sales file. Assign which column is the date, the product and the quantity, and spot the rows that would be wrong.',
-        'Aqui está um arquivo de vendas bagunçado. Atribua qual coluna é a data, o produto e a quantidade, e ache as linhas que estariam erradas.',
-      ],
-      tries: [
-        ['Elige como producto una columna que cambia en cada fila, como un número de factura, y mira por qué no sirve.', 'Choose as product a column that changes on every row, like an invoice number, and see why it does not work.', 'Escolha como produto uma coluna que muda em cada linha, como um número de nota, e veja por que não serve.'],
-        ['Pon el dinero como cantidad y observa qué cifras absurdas pediría la app.', 'Put the money column as quantity and see what absurd figures the app would ask for.', 'Coloque o dinheiro como quantidade e veja que números absurdos o app pediria.'],
-        ['Busca las filas con cantidad no numérica o con fecha imposible y piensa qué harías con cada una.', 'Find the rows with a non-numeric quantity or an impossible date and think what you would do with each.', 'Ache as linhas com quantidade não numérica ou data impossível e pense no que faria com cada uma.'],
-      ],
-    },
+    { t: 'sim', sim: 'columns' },
     {
       t: 'order',
       title: ['De cero a un pronóstico', 'From zero to a forecast', 'Do zero a uma previsão'],

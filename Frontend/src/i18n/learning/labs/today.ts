@@ -494,34 +494,8 @@ export const labs: RawLabs = {
         'A compra ficou registrada e enviada. Se quisesse enviá-la depois, a ordem também fica em Pedidos.',
       ],
     },
-    {
-      t: 'sim',
-      sim: 'signal',
-      intro: [
-        'Mueve los controles de stock, venta por día, días de entrega y colchón de seguridad. Mira cómo cambia la señal del semáforo.',
-        'Move the controls for stock, sales per day, delivery days and safety days. Watch how the traffic-light signal changes.',
-        'Mexa nos controles de estoque, venda por dia, dias de entrega e folga de segurança. Veja como o sinal do semáforo muda.',
-      ],
-      tries: [
-        ['Baja el stock hasta que la señal pase a Pedir YA y anota el valor justo en el que cambia.', 'Lower the stock until the signal turns to Order NOW and note the exact value where it changes.', 'Baixe o estoque até o sinal virar Pedir YA e anote o valor exato em que muda.'],
-        ['Duplica los días de entrega sin tocar el stock y mira qué señal aparece.', 'Double the delivery days without touching the stock and see which signal appears.', 'Dobre os dias de entrega sem mexer no estoque e veja que sinal aparece.'],
-        ['Sube el stock hasta que aparezca Sobra mercadería y comprueba si coincide con 3 veces el tiempo de entrega.', 'Raise the stock until Overstock appears and check whether it matches 3 times the lead time.', 'Suba o estoque até aparecer Excesso e confira se coincide com 3 vezes o prazo de entrega.'],
-      ],
-    },
-    {
-      t: 'sim',
-      sim: 'quantity',
-      intro: [
-        'Cambia el punto de reorden, el stock, lo que va en camino y el mínimo de compra. Mira cuántas unidades sugiere la cuenta.',
-        'Change the reorder point, the stock, what is on the way and the purchase minimum. See how many units the sum suggests.',
-        'Mude o ponto de pedido, o estoque, o que está a caminho e o mínimo de compra. Veja quantas unidades a conta sugere.',
-      ],
-      tries: [
-        ['Pon unidades en camino hasta que la cantidad llegue a 0 y comprueba que el producto sigue en Pedir YA.', 'Put units on the way until the quantity reaches 0 and check that the product is still Order NOW.', 'Coloque unidades a caminho até a quantidade chegar a 0 e confira que o produto segue em Pedir YA.'],
-        ['Sube el mínimo de compra por encima de la cantidad calculada y mira que se sube hasta el mínimo.', 'Raise the purchase minimum above the calculated quantity and see it rise to the minimum.', 'Suba o mínimo de compra acima da quantidade calculada e veja que ela sobe até o mínimo.'],
-        ['Pon un mínimo menor que la cantidad calculada y confirma que no cambia nada: el mínimo es un piso, no un múltiplo.', 'Set a minimum lower than the calculated quantity and confirm nothing changes: the minimum is a floor, not a multiple.', 'Ponha um mínimo menor que a quantidade calculada e confirme que nada muda: o mínimo é um piso, não um múltiplo.'],
-      ],
-    },
+    { t: 'sim', sim: 'signal' },
+    { t: 'sim', sim: 'quantity' },
     {
       t: 'order',
       title: ['Un lunes en el Panel', 'A Monday in the Panel', 'Uma segunda no Painel'],

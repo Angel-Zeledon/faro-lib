@@ -693,84 +693,9 @@ export const labs: RawLabs = {
         'Você viu o efeito do evento, testou um atraso sem tocar em nada e deixou um registro. Para o evento mover suas compras, ele precisa estar registrado como evento em Estoque (Inventario).',
       ],
     },
-    {
-      t: 'sim',
-      sim: 'series',
-      intro: [
-        'Mira cómo un pronóstico se apoya en la historia de un producto. Mueve la serie y observa qué línea esperada sale.',
-        'See how a forecast leans on a product\'s history. Move the series and watch which expected line comes out.',
-        'Veja como uma previsão se apoia no histórico de um produto. Mova a série e observe qual linha esperada sai.',
-      ],
-      tries: [
-        [
-          'Pon un pico único enorme en una semana y mira cuánto sube la línea esperada.',
-          'Put one huge single spike in a week and see how much the expected line rises.',
-          'Coloque um pico único enorme em uma semana e veja quanto a linha esperada sobe.',
-        ],
-        [
-          'Repite el pico en la misma semana de todos los años. Compara: ¿es temporada o es un hecho aislado?',
-          'Repeat the spike in the same week every year. Compare: is it a season or an isolated event?',
-          'Repita o pico na mesma semana de todos os anos. Compare: é temporada ou um fato isolado?',
-        ],
-        [
-          'Excluye el periodo del pico único y observa que la línea vuelve al nivel de las semanas normales.',
-          'Exclude the one-off spike period and notice the line goes back to the level of normal weeks.',
-          'Exclua o período do pico único e observe que a linha volta ao nível das semanas normais.',
-        ],
-      ],
-    },
-    {
-      t: 'sim',
-      sim: 'uncertainty',
-      intro: [
-        'Compara dos productos que venden lo mismo, uno estable y uno difícil de anticipar, y mira cómo se ensancha el rango.',
-        'Compare two products that sell the same, one steady and one hard to anticipate, and see how the range widens.',
-        'Compare dois produtos que vendem o mesmo, um estável e outro difícil de antecipar, e veja como a faixa se alarga.',
-      ],
-      tries: [
-        [
-          'Aumenta la irregularidad de las ventas y mira cómo crece el rango.',
-          'Increase how irregular the sales are and watch the range grow.',
-          'Aumente a irregularidade das vendas e veja a faixa crescer.',
-        ],
-        [
-          'Fíjate en cuánto colchón pide el producto con el rango más ancho para dar la misma seguridad.',
-          'Notice how much cushion the product with the wider range needs to give the same safety.',
-          'Observe quanto colchão o produto com a faixa mais larga pede para dar a mesma segurança.',
-        ],
-        [
-          'Añade historia y comprueba que el rango se angosta y el colchón baja.',
-          'Add history and check that the range narrows and the cushion goes down.',
-          'Acrescente histórico e confirme que a faixa se estreita e o colchão diminui.',
-        ],
-      ],
-    },
-    {
-      t: 'sim',
-      sim: 'intermittent',
-      intro: [
-        'Prueba un producto que vende de vez en cuando. Con 40 % o más de los periodos en cero se considera intermitente.',
-        'Try a product that sells only now and then. With 40% or more of periods at zero it counts as intermittent.',
-        'Teste um produto que vende só de vez em quando. Com 40% ou mais dos períodos em zero ele é considerado intermitente.',
-      ],
-      tries: [
-        [
-          'Sube la cantidad de periodos en cero hasta pasar de 40 % y mira qué cambia en el tipo de producto.',
-          'Raise the number of zero periods past 40% and see what changes in the product type.',
-          'Aumente a quantidade de períodos em zero até passar de 40% e veja o que muda no tipo de produto.',
-        ],
-        [
-          'Mira por qué un promedio de ventas diario engaña en estos productos: muchos días en cero y pocos días con venta.',
-          'See why a daily sales average misleads on these products: many days at zero and few days with a sale.',
-          'Veja por que uma média diária de vendas engana nesses produtos: muitos dias em zero e poucos dias com venda.',
-        ],
-        [
-          'Compara el tamaño del pedido sugerido antes y después de que aparezca un compromiso de un cliente.',
-          'Compare the size of the suggested order before and after a customer commitment appears.',
-          'Compare o tamanho do pedido sugerido antes e depois de aparecer um compromisso de um cliente.',
-        ],
-      ],
-    },
+    { t: 'sim', sim: 'series' },
+    { t: 'sim', sim: 'uncertainty' },
+    { t: 'sim', sim: 'intermittent' },
     {
       t: 'order',
       title: [

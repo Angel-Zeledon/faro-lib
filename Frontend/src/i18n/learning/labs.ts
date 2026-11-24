@@ -13,6 +13,7 @@
 import type { Lang } from '../translations'
 import type { QuizKey, QuizQuestion } from '../learningQuiz'
 import { SHOT_SIZES } from './shotSizes'
+import { SIM_TASKS } from './simTasks'
 
 // ── What a lesson file writes ───────────────────────────────────────────────
 
@@ -60,8 +61,8 @@ export type RawLab =
   | { t: 'match'; title: Tri; prompt: Tri; pairs: [Tri, Tri][]; why: Tri }
   /** Put each item in its bucket (index into `buckets`). */
   | { t: 'sort'; title: Tri; prompt: Tri; buckets: Tri[]; items: { text: Tri; bucket: number; why: Tri }[] }
-  /** A simulator (components/learning/LearningSims). `intro` says what to try. */
-  | { t: 'sim'; sim: SimKey; intro: Tri; tries: Tri[] }
+  /** A simulator (components/learning/LearningSims); what to try is in simTasks.ts. */
+  | { t: 'sim'; sim: SimKey }
   /** One question in the middle of a unit. */
   | { t: 'check'; question: RawQuestion }
 
@@ -131,7 +132,7 @@ function resolve(raw: RawLab, lang: Lang): Lab {
         items: raw.items.map(x => ({ text: s(x.text), bucket: x.bucket, why: s(x.why) })),
       }
     case 'sim':
-      return { t: 'sim', sim: raw.sim, intro: s(raw.intro), tries: raw.tries.map(s) }
+      return { t: 'sim', sim: raw.sim, intro: s(SIM_TASKS[raw.sim].intro), tries: SIM_TASKS[raw.sim].tries.map(s) }
     case 'check':
       return {
         t: 'check',

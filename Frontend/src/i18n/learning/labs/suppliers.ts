@@ -619,32 +619,7 @@ export const labs: RawLabs = {
         'Você respondeu linha por linha sem criar conta nem ver preços ou estoque.',
       ],
     },
-    {
-      t: 'sim',
-      sim: 'suppliers',
-      intro: [
-        'Tres proveedores ofrecen el mismo producto con precio, días de entrega, mínimo y escala distintos. Elige el que conviene para una cantidad dada.',
-        'Three suppliers offer the same product with different price, delivery days, minimum and price break. Pick the one that suits a given quantity.',
-        'Três fornecedores oferecem o mesmo produto com preço, dias de entrega, mínimo e faixa diferentes. Escolha o que convém para uma quantidade dada.',
-      ],
-      tries: [
-        [
-          'Sube la cantidad hasta que pase la escala de un proveedor y mira cuánto cambia el costo total.',
-          'Raise the quantity until it passes one supplier\'s price break and watch how the total cost changes.',
-          'Aumente a quantidade até passar da faixa de um fornecedor e veja como o custo total muda.',
-        ],
-        [
-          'Pide menos que el mínimo de uno de ellos. ¿Sigue siendo la mejor opción?',
-          'Order less than one supplier\'s minimum. Is it still the best option?',
-          'Peça menos que o mínimo de um deles. Ainda é a melhor opção?',
-        ],
-        [
-          'Busca un caso en que el más barato no sea el mejor porque tarda más.',
-          'Find a case where the cheapest is not the best because it takes longer.',
-          'Procure um caso em que o mais barato não é o melhor porque demora mais.',
-        ],
-      ],
-    },
+    { t: 'sim', sim: 'suppliers' },
     {
       t: 'order',
       title: ['Cómo aprende StockAI un tiempo de entrega', 'How StockAI learns a lead time', 'Como o StockAI aprende um prazo de entrega'],
