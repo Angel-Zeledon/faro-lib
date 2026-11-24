@@ -50,6 +50,27 @@ pub const TRANSFER_CREATED: Spec = Spec {
     keys: &["sku_count", "units", "from_warehouse", "to_warehouse"],
 };
 
+/// `data.transfer_requested`.
+pub const TRANSFER_REQUESTED: Spec = Spec {
+    action: "data.transfer_requested", kind: "data", severity: "info",
+    keys: &["sku_count", "units", "from_warehouse", "to_warehouse", "decision_comment"],
+};
+/// `data.transfer_approved`.
+pub const TRANSFER_APPROVED: Spec = Spec {
+    action: "data.transfer_approved", kind: "data", severity: "info",
+    keys: &["sku_count", "units", "from_warehouse", "to_warehouse", "decision_comment"],
+};
+/// `data.transfer_rejected`.
+pub const TRANSFER_REJECTED: Spec = Spec {
+    action: "data.transfer_rejected", kind: "data", severity: "info",
+    keys: &["sku_count", "units", "from_warehouse", "to_warehouse", "decision_comment"],
+};
+/// `data.transfer_reversed`.
+pub const TRANSFER_REVERSED: Spec = Spec {
+    action: "data.transfer_reversed", kind: "data", severity: "info",
+    keys: &["sku_count", "units", "from_warehouse", "to_warehouse", "decision_comment"],
+};
+
 /// The stored context.
 pub fn context(spec: &Spec, details: &Map<String, Value>, reason: Option<&str>) -> Value {
     let mut ctx = Map::new();

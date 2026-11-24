@@ -213,6 +213,11 @@ class Fixture:
         return self.tokens.get(who)
 
 
+# A database connection (autocommit) the runners set, so the invited users of a
+# fixture can be activated without an inbox (see make_fixture).
+VERIFY_DB = None
+
+
 def make_fixture(py: str, secret: str) -> Fixture:
     tag = secrets.token_hex(4)
     email = f"contract-{tag}@stockai.demo"
@@ -251,6 +256,11 @@ def make_fixture(py: str, secret: str) -> Fixture:
             http(py, "DELETE", f"{API}/tenant", token=admin_token, body={"confirm": "DELETE"})
             raise SystemExit(f"creating the {role} failed: {r.status} {r.body}")
         ids[role] = r.body["data"]["user"]["id"]
+    if VERIFY_DB is not None:
+        # Invited people wait for their own confirmation; the harness mints their
+        # tokens, and the guard refuses a token whose account is not active.
+        VERIFY_DB.cursor().execute(
+            "UPDATE users SET status = 'active', email_verified = TRUE WHERE tenant_id = %s", (tenant_id,))
 
     fx = Fixture(tenant_id, admin_id, admin_token, ids["analyst"], ids["viewer"], secret,
                  admin_email=email, admin_password=password)

@@ -26,7 +26,7 @@ use crate::auth::warehouse_scope::{self, in_scope, Scope};
 use crate::auth::{self, CurrentUser, Exposure, RequestActors, RouteAuth};
 use crate::error::ApiError;
 use crate::inventory::calc::{py_round, py_sum};
-use crate::inventory::events::{self, TRANSFER_CREATED};
+use crate::inventory::events::{self, Spec, TRANSFER_APPROVED, TRANSFER_CREATED, TRANSFER_REJECTED, TRANSFER_REQUESTED, TRANSFER_REVERSED};
 use crate::inventory::pydt::fmt_g;
 use crate::inventory::scope::{self, reject_slash, require_in_scope};
 use crate::inventory::stock::{self, record_snapshot, StockData, Val};
@@ -91,6 +91,30 @@ async fn adjust_stock(
     warehouse: &str,
     delta: f64,
 ) -> Result<f64, ApiError> {
+    match adjust_stock_opt(conn, tenant_id, sku, warehouse, delta).await? {
+        Some(v) => Ok(v),
+        None if delta < 0.0 => Err(svc_error(format!(
+            "Insufficient stock of '{sku}' in '{warehouse}' (it may have changed from another operation)"
+        ))),
+        // A credit to a row that no longer exists (`transfer_stock_row_missing`).
+        None => Err(ApiError::app(
+            "transfer_stock_row_missing",
+            format!("'{sku}' has no stock row in '{warehouse}' to move units into"),
+            409,
+            json!({"sku": sku, "warehouse": warehouse}),
+        )),
+    }
+}
+
+/// The UPDATE and the snapshot of `_adjust_stock`; `None` when no row matched
+/// (a debit below zero, or a credit to a row that is gone).
+async fn adjust_stock_opt(
+    conn: &mut PgConnection,
+    tenant_id: &str,
+    sku: &str,
+    warehouse: &str,
+    delta: f64,
+) -> Result<Option<f64>, ApiError> {
     let row: Option<(f64,)> = if delta < 0.0 {
         sqlx::query_as(
             "UPDATE inventory_stock SET current_stock = current_stock + $1, updated_at = NOW()
@@ -117,17 +141,9 @@ async fn adjust_stock(
         .fetch_optional(&mut *conn)
         .await?
     };
-    let Some((new_stock,)) = row else {
-        if delta < 0.0 {
-            return Err(svc_error(format!(
-                "Insufficient stock of '{sku}' in '{warehouse}' (it may have changed from another operation)"
-            )));
-        }
-        // `row["current_stock"]` on None: an unhandled TypeError in Python.
-        return Err(ApiError::internal());
-    };
+    let Some((new_stock,)) = row else { return Ok(None) };
     record_snapshot(conn, tenant_id, sku, new_stock, warehouse).await?;
-    Ok(new_stock)
+    Ok(Some(new_stock))
 }
 
 async fn guard(
@@ -266,6 +282,41 @@ pub async fn create(
             )));
         }
     }
+    // Two different legal entities: only the request is stored, no stock moves
+    // and no lead time is promised until an administrator approves.
+    if warehouses::needs_approval(&mut conn, tenant, &from_wh, &to_wh).await? {
+        drop(conn);
+        let mut tx = state.pool.begin().await?;
+        let header = sqlx::query(
+            "INSERT INTO inventory_transfer_log (tenant_id, from_warehouse, to_warehouse, status, notes, created_by)
+             VALUES ($1, $2, $3, 'pending_approval', $4, $5) RETURNING *",
+        )
+        .bind(tenant)
+        .bind(&from_wh)
+        .bind(&to_wh)
+        .bind(&notes)
+        .bind(&user.user_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        let header = row_json(&header)?;
+        let transfer_id = s(&header, "id");
+        let mut sorted = qty_by_sku.clone();
+        sorted.sort_by(|a, b| a.0.cmp(&b.0));
+        for (sku, qty) in &sorted {
+            sqlx::query("INSERT INTO inventory_transfer_items (tenant_id, transfer_id, sku, qty_sent) VALUES ($1, $2, $3, $4)")
+                .bind(tenant)
+                .bind(&transfer_id)
+                .bind(sku)
+                .bind(qty)
+                .execute(&mut *tx)
+                .await?;
+        }
+        let result = get_transfer(&mut tx, tenant, &transfer_id).await?.ok_or_else(ApiError::internal)?;
+        tx.commit().await?;
+        tracing::info!("[transfer] awaiting approval tenant={tenant} id={transfer_id} {from_wh}->{to_wh}");
+        record_create_event(&state, &user, &TRANSFER_REQUESTED, &lines, &result, &from, &to).await;
+        return Ok((StatusCode::CREATED, ok(Value::Object(result))));
+    }
     let lane: Option<(i32,)> = sqlx::query_as(
         "SELECT lead_time_days FROM transfer_lanes WHERE tenant_id = $1 AND from_warehouse = $2 AND to_warehouse = $3",
     )
@@ -312,6 +363,21 @@ pub async fn create(
     tx.commit().await?;
     tracing::info!("[transfer] sent tenant={tenant} id={transfer_id} {from_wh}->{to_wh} skus={}", qty_by_sku.len());
 
+    record_create_event(&state, &user, &TRANSFER_CREATED, &lines, &result, &from, &to).await;
+    Ok((StatusCode::CREATED, ok(Value::Object(result))))
+}
+
+/// The activity row `create_transfer` writes: `data.transfer_created`, or
+/// `data.transfer_requested` when the transfer waits for an administrator.
+async fn record_create_event(
+    state: &AppState,
+    user: &CurrentUser,
+    spec: &Spec,
+    lines: &[Line],
+    result: &Map<String, Value>,
+    from: &str,
+    to: &str,
+) {
     let units: Vec<f64> = lines.iter().map(|l| l.qty).collect();
     let mut details = Map::new();
     details.insert("sku_count".into(), json!(lines.len()));
@@ -320,10 +386,10 @@ pub async fn create(
         Some(v) => json!(v),
         None => json!(fallback),
     };
-    details.insert("from_warehouse".into(), or_body("from_warehouse", &from));
-    details.insert("to_warehouse".into(), or_body("to_warehouse", &to));
-    events::record(&state.pool, tenant, &user.user_id, &TRANSFER_CREATED, Some(&transfer_id), details, None).await;
-    Ok((StatusCode::CREATED, ok(Value::Object(result))))
+    details.insert("from_warehouse".into(), or_body("from_warehouse", from));
+    details.insert("to_warehouse".into(), or_body("to_warehouse", to));
+    let id = s(result, "id");
+    events::record(&state.pool, &user.tenant_id, &user.user_id, spec, Some(&id), details, None).await;
 }
 
 // ── GET /inventory/transfers ─────────────────────────────────────────────────
@@ -584,6 +650,26 @@ pub async fn cancel(
     let t = get_transfer(&mut conn, tenant, &transfer_id).await?.ok_or_else(|| svc_error("Transfer not found".into()))?;
     let items: Vec<Map<String, Value>> = t["items"].as_array().cloned().unwrap_or_default().into_iter()
         .filter_map(|v| if let Value::Object(m) = v { Some(m) } else { None }).collect();
+    if s(&t, "status") == "pending_approval" {
+        // Waiting for approval: nothing left the origin, so nothing is credited back.
+        drop(conn);
+        let mut tx = state.pool.begin().await?;
+        let claimed: Option<(String,)> = sqlx::query_as(
+            "UPDATE inventory_transfer_log SET status = 'cancelled'
+              WHERE id = $1 AND tenant_id = $2 AND status = 'pending_approval' RETURNING id",
+        )
+        .bind(&transfer_id)
+        .bind(tenant)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if claimed.is_none() {
+            return Err(not_pending());
+        }
+        let result = get_transfer(&mut tx, tenant, &transfer_id).await?.ok_or_else(ApiError::internal)?;
+        tx.commit().await?;
+        tracing::info!("[transfer] pending cancelled tenant={tenant} id={transfer_id}");
+        return Ok(ok(Value::Object(result)));
+    }
     if s(&t, "status") != "in_transit" || items.iter().any(|i| f(i, "qty_received") > 0.0) {
         return Err(svc_error("Only in-transit transfers with nothing received can be cancelled".into()));
     }
@@ -682,5 +768,247 @@ pub async fn close(
     tx.commit().await?;
     tracing::info!("[transfer] closed-with-loss tenant={tenant} id={transfer_id} skus={}", outstanding.len());
     let _ = (scope::count_not_found, list_field);
+    Ok(ok(Value::Object(result)))
+}
+
+// ── Approval and reversal (legal entities) ───────────────────────────────────
+
+fn not_pending() -> ApiError {
+    ApiError::app("transfer_not_pending", "This transfer is no longer waiting for approval", 409, json!({}))
+}
+
+/// `require_admin` (role, then the suspended-company write refusal). None of the
+/// transfer routes is on the suspended-admin allow list.
+async fn admin_guard(
+    state: &AppState,
+    actors: &RequestActors,
+    headers: &HeaderMap,
+) -> Result<CurrentUser, ApiError> {
+    let user = auth::current_user(state, headers, WRITE, actors).await?;
+    auth::require_role(&user, &["admin"])?;
+    if !state.settings.testing_mode {
+        let tenant = crate::entitlements::TenantRow::load(&state.pool, &user.tenant_id).await?.unwrap_or_default();
+        if crate::entitlements::is_read_only(&tenant, chrono::Utc::now()) {
+            let ends = tenant.trial_ends_at.map(|d| crate::pycompat::isoformat_utc(&d));
+            return Err(ApiError::http_dict(403, json!({"code": "TRIAL_EXPIRED", "trial_ends_at": ends})));
+        }
+    }
+    Ok(user)
+}
+
+/// `TransferDecision`: an optional body with an optional `comment` (max 500).
+fn decision_comment(raw: &validation::Body) -> Result<Option<String>, ApiError> {
+    let obj = match raw {
+        validation::Body::Missing | validation::Body::Json(Value::Null) => return Ok(None),
+        other => body_object(other)?,
+    };
+    let mut errs = Errors::default();
+    let p = [json!("body")];
+    let comment = str_field(&mut errs, &obj, &p, "comment", false, true,
+        &StrRules { min_length: None, max_length: Some(500), pattern: None });
+    errs.into_result()?;
+    Ok(match comment { Field::Value(c) => Some(c), _ => None })
+}
+
+fn items_of(t: &Map<String, Value>) -> Vec<Map<String, Value>> {
+    t.get("items").and_then(Value::as_array).cloned().unwrap_or_default().into_iter()
+        .filter_map(|v| if let Value::Object(m) = v { Some(m) } else { None }).collect()
+}
+
+/// `_transfer_event`.
+async fn transfer_event(state: &AppState, user: &CurrentUser, spec: &Spec, t: &Map<String, Value>, comment: Option<&str>) {
+    let items = items_of(t);
+    let sent: Vec<f64> = items.iter().map(|i| f(i, "qty_sent")).collect();
+    let mut details = Map::new();
+    details.insert("sku_count".into(), json!(items.len()));
+    details.insert("units".into(), if sent.is_empty() { json!(0) } else { json!(py_sum(&sent)) });
+    details.insert("from_warehouse".into(), t.get("from_warehouse").cloned().unwrap_or(Value::Null));
+    details.insert("to_warehouse".into(), t.get("to_warehouse").cloned().unwrap_or(Value::Null));
+    details.insert("decision_comment".into(), comment.map(|c| json!(c)).unwrap_or(Value::Null));
+    events::record(&state.pool, &user.tenant_id, &user.user_id, spec, Some(&s(t, "id")), details, None).await;
+}
+
+async fn decide(
+    state: AppState,
+    actors: RequestActors,
+    transfer_id: String,
+    headers: HeaderMap,
+    bytes: Bytes,
+    approve: bool,
+) -> Result<Json<Value>, ApiError> {
+    reject_slash(&[&transfer_id])?;
+    let ct = headers.get(axum::http::header::CONTENT_TYPE).and_then(|v| v.to_str().ok());
+    let raw = validation::read_body(ct, &bytes)?;
+    let user = admin_guard(&state, &actors, &headers).await?;
+    let comment = decision_comment(&raw)?;
+    let sc = warehouse_scope::scope_names(&state.pool, &user).await?;
+    require_end_in_scope(&state, &user, &sc, &transfer_id, "from_warehouse").await?;
+    let tenant = user.tenant_id.as_str();
+    let mut conn = state.pool.acquire().await?;
+    let t = get_transfer(&mut conn, tenant, &transfer_id).await?.ok_or_else(|| svc_error("Transfer not found".into()))?;
+    let result = if approve {
+        let lane: Option<(i32,)> = sqlx::query_as(
+            "SELECT lead_time_days FROM transfer_lanes WHERE tenant_id = $1 AND from_warehouse = $2 AND to_warehouse = $3",
+        )
+        .bind(tenant)
+        .bind(s(&t, "from_warehouse"))
+        .bind(s(&t, "to_warehouse"))
+        .fetch_optional(&mut *conn)
+        .await?;
+        let lead_time_days = lane.map(|(d,)| d).unwrap_or(1);
+        drop(conn);
+        let mut tx = state.pool.begin().await?;
+        let claimed: Option<(String,)> = sqlx::query_as(
+            "UPDATE inventory_transfer_log
+                SET status = 'in_transit', decided_by = $1, decided_at = NOW(), decision_note = $2,
+                    lead_time_days = $3, expected_arrival = NOW() + ($4::double precision * INTERVAL '1 day')
+              WHERE id = $5 AND tenant_id = $6 AND status = 'pending_approval' RETURNING id",
+        )
+        .bind(&user.user_id)
+        .bind(&comment)
+        .bind(lead_time_days)
+        .bind(f64::from(lead_time_days))
+        .bind(&transfer_id)
+        .bind(tenant)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if claimed.is_none() {
+            return Err(not_pending());
+        }
+        for i in items_of(&t) {
+            adjust_stock(&mut tx, tenant, &s(&i, "sku"), &s(&t, "from_warehouse"), -f(&i, "qty_sent")).await?;
+        }
+        let r = get_transfer(&mut tx, tenant, &transfer_id).await?.ok_or_else(ApiError::internal)?;
+        tx.commit().await?;
+        tracing::info!("[transfer] approved tenant={tenant} id={transfer_id} by={}", user.user_id);
+        r
+    } else {
+        drop(conn);
+        let mut tx = state.pool.begin().await?;
+        let claimed: Option<(String,)> = sqlx::query_as(
+            "UPDATE inventory_transfer_log
+                SET status = 'rejected', decided_by = $1, decided_at = NOW(), decision_note = $2
+              WHERE id = $3 AND tenant_id = $4 AND status = 'pending_approval' RETURNING id",
+        )
+        .bind(&user.user_id)
+        .bind(&comment)
+        .bind(&transfer_id)
+        .bind(tenant)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if claimed.is_none() {
+            return Err(not_pending());
+        }
+        let r = get_transfer(&mut tx, tenant, &transfer_id).await?.ok_or_else(ApiError::internal)?;
+        tx.commit().await?;
+        tracing::info!("[transfer] rejected tenant={tenant} id={transfer_id} by={}", user.user_id);
+        r
+    };
+    transfer_event(&state, &user, if approve { &TRANSFER_APPROVED } else { &TRANSFER_REJECTED }, &result, comment.as_deref()).await;
+    Ok(ok(Value::Object(result)))
+}
+
+// ── POST /inventory/transfers/{id}/approve ───────────────────────────────────
+
+pub async fn approve(
+    State(state): State<AppState>,
+    Extension(actors): Extension<RequestActors>,
+    Path(transfer_id): Path<String>,
+    headers: HeaderMap,
+    bytes: Bytes,
+) -> Result<Json<Value>, ApiError> {
+    decide(state, actors, transfer_id, headers, bytes, true).await
+}
+
+// ── POST /inventory/transfers/{id}/reject ────────────────────────────────────
+
+pub async fn reject(
+    State(state): State<AppState>,
+    Extension(actors): Extension<RequestActors>,
+    Path(transfer_id): Path<String>,
+    headers: HeaderMap,
+    bytes: Bytes,
+) -> Result<Json<Value>, ApiError> {
+    decide(state, actors, transfer_id, headers, bytes, false).await
+}
+
+// ── POST /inventory/transfers/{id}/reverse ───────────────────────────────────
+
+pub async fn reverse(
+    State(state): State<AppState>,
+    Extension(actors): Extension<RequestActors>,
+    Path(transfer_id): Path<String>,
+    headers: HeaderMap,
+    bytes: Bytes,
+) -> Result<Json<Value>, ApiError> {
+    reject_slash(&[&transfer_id])?;
+    let ct = headers.get(axum::http::header::CONTENT_TYPE).and_then(|v| v.to_str().ok());
+    let raw = validation::read_body(ct, &bytes)?;
+    let user = admin_guard(&state, &actors, &headers).await?;
+    let obj = body_object(&raw)?;
+    let mut errs = Errors::default();
+    let p = [json!("body")];
+    let reason = str_field(&mut errs, &obj, &p, "reason", true, false,
+        &StrRules { min_length: Some(1), max_length: Some(500), pattern: None });
+    errs.into_result()?;
+    let Field::Value(reason) = reason else { return Err(ApiError::internal()) };
+    // Both ends change, so the caller must own the whole network.
+    warehouse_scope::require_company_wide(&state.pool, &user).await?;
+
+    // transfer_service.reverse_transfer
+    let reason = reason.split_whitespace().collect::<Vec<_>>().join(" ");
+    if reason.is_empty() {
+        return Err(ApiError::app("transfer_reversal_reason_required", "A reason is required to reverse a transfer", 422, json!({})));
+    }
+    if reason.chars().count() > 500 {
+        return Err(ApiError::app("transfer_reversal_reason_too_long", "The reason is at most 500 characters", 422, json!({"max": 500})));
+    }
+    let tenant = user.tenant_id.as_str();
+    let mut conn = state.pool.acquire().await?;
+    let t = get_transfer(&mut conn, tenant, &transfer_id).await?.ok_or_else(|| svc_error("Transfer not found".into()))?;
+    drop(conn);
+    let mut tx = state.pool.begin().await?;
+    let claimed: Option<(String,)> = sqlx::query_as(
+        "UPDATE inventory_transfer_log
+            SET status = 'reversed', reversed_by = $1, reversed_at = NOW(), reversal_reason = $2
+          WHERE id = $3 AND tenant_id = $4 AND status = ANY($5) RETURNING id",
+    )
+    .bind(&user.user_id)
+    .bind(&reason)
+    .bind(&transfer_id)
+    .bind(tenant)
+    .bind(vec!["received".to_string(), "partial".to_string()])
+    .fetch_optional(&mut *tx)
+    .await?;
+    if claimed.is_none() {
+        return Err(ApiError::app(
+            "transfer_not_reversible",
+            "Only a received or partially received transfer can be reversed",
+            409,
+            json!({"status": t.get("status").cloned().unwrap_or(Value::Null)}),
+        ));
+    }
+    let (from, to) = (s(&t, "from_warehouse"), s(&t, "to_warehouse"));
+    for i in items_of(&t) {
+        let sku = s(&i, "sku");
+        let received = f(&i, "qty_received");
+        if received > 0.0 {
+            // Units already sold from the destination refuse the whole reversal.
+            if adjust_stock_opt(&mut tx, tenant, &sku, &to, -received).await?.is_none() {
+                return Err(ApiError::app(
+                    "transfer_reversal_stock_gone",
+                    format!("'{sku}' no longer has {} units in '{to}' to send back", fmt_g(received)),
+                    409,
+                    json!({"sku": sku, "warehouse": to, "qty": received}),
+                ));
+            }
+        }
+        adjust_stock(&mut tx, tenant, &sku, &from, f(&i, "qty_sent")).await?;
+    }
+    let result = get_transfer(&mut tx, tenant, &transfer_id).await?.ok_or_else(ApiError::internal)?;
+    tx.commit().await?;
+    tracing::info!("[transfer] reversed tenant={tenant} id={transfer_id} by={}", user.user_id);
+    let stored = result.get("reversal_reason").and_then(Value::as_str).map(str::to_string);
+    transfer_event(&state, &user, &TRANSFER_REVERSED, &result, stored.as_deref()).await;
     Ok(ok(Value::Object(result)))
 }

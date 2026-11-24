@@ -5,9 +5,9 @@
 # backend-rs/src/routes/w3/reversals.rs, exact paths, POST only:
 #   POST /api/v1/inventory/po/{id}/unreceive
 #   POST /api/v1/inventory/po/{id}/unsend
-# Receiving (`POST /po/{id}/receive`, routes/w3/receive.rs) is ported and
-# contract-green too (docs/rust-migration.md, wave 3b) but has no gateway file
-# yet; sending stays on Python (it calls the notification senders).
+# Receiving (`GET .../items`, `POST .../receive`, routes/w3/receive.rs) has its
+# own file, 68-w3-reception; sending stays on Python (it calls the notification
+# senders).
 
 @rs_reception_reversals {
 	method POST

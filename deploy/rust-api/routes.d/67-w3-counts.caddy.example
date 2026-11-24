@@ -1,0 +1,96 @@
+# DISABLED EXAMPLE. Rename to 67-w3-counts.caddy inside the
+# gateway's /etc/caddy/routes.d/ to send this group to Rust; move it to off/
+# and `caddy reload` to send it back to Python. The first upstream is api-rs,
+# the second is the Python API (failover: with api-rs down the paths are served
+# by Python, which owns the same tables).
+#
+# backend-rs/src/routes/w3/stock_counts.rs (physical counts, contract-verified):
+#   POST   /api/v1/inventory/stock-counts
+#   GET    /api/v1/inventory/stock-counts
+#   GET    /api/v1/inventory/stock-counts/{id}
+#   PUT    /api/v1/inventory/stock-counts/{id}/lines
+#   DELETE /api/v1/inventory/stock-counts/{id}/lines/{sku}
+#   POST   /api/v1/inventory/stock-counts/{id}/close | apply | cancel
+#   GET    /api/v1/inventory/stock-counts/{id}/preview
+# These are every route of backend/api/v1/stock_counts.py; the matchers are
+# exact so a route added to Python later is not captured by accident.
+
+@rs_counts_collection {
+	method GET POST
+	path /api/v1/inventory/stock-counts
+}
+@rs_counts_one {
+	method GET
+	path_regexp ^/api/v1/inventory/stock-counts/[^/]+$
+}
+@rs_counts_reads {
+	method GET
+	path_regexp ^/api/v1/inventory/stock-counts/[^/]+/preview$
+}
+@rs_counts_lines {
+	method PUT
+	path_regexp ^/api/v1/inventory/stock-counts/[^/]+/lines$
+}
+@rs_counts_line_delete {
+	method DELETE
+	path_regexp ^/api/v1/inventory/stock-counts/[^/]+/lines/[^/]+$
+}
+@rs_counts_actions {
+	method POST
+	path_regexp ^/api/v1/inventory/stock-counts/[^/]+/(close|apply|cancel)$
+}
+
+handle @rs_counts_collection {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_counts_one {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_counts_reads {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_counts_lines {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_counts_line_delete {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_counts_actions {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}

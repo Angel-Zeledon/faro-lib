@@ -30,7 +30,7 @@ use crate::routes::ok;
 use crate::routes::r1::query_params::{sql_int, QueryParams};
 use crate::routes::sessions::row_json;
 use crate::state::AppState;
-use crate::validation::{self, body_object, str_field, Bound, Errors, Field, StrRules, NO_STR_RULES};
+use crate::validation::{self, body_object, float_field, str_field, Bound, Errors, Field, StrRules, NO_STR_RULES};
 
 const READ: RouteAuth = RouteAuth { exposure: Exposure::Exposed { write: false }, is_mcp: false };
 const WRITE: RouteAuth = RouteAuth { exposure: Exposure::Exposed { write: true }, is_mcp: false };
@@ -363,6 +363,18 @@ fn validate_stock_body(obj: &Map<String, Value>, upsert: bool) -> Result<StockBo
     let moq = float_ge(&mut errs, obj, &p, "moq", false, !upsert, Some(Bound::Int(1)), Some(Bound::Int(MAX_MOQ)));
     let supplier = s(&mut errs, "supplier");
     let notes = s(&mut errs, "notes");
+    // `service_level`: strictly between 0 and 1 (the z-score of 1.0 is infinite).
+    let service_level = {
+        let at = [json!("body"), json!("service_level")];
+        match float_field(&mut errs, obj, &p, "service_level", false, true, Some(Bound::Float(0.0)), None) {
+            Field::Value(v) if !(v < 1.0) => {
+                errs.push("less_than", &at, "Input should be less than 1".into(),
+                    obj.get("service_level").unwrap_or(&Value::Null), Some(json!({"lt": 1.0})));
+                Field::Absent
+            }
+            other => other,
+        }
+    };
     let sale_price = float_ge(&mut errs, obj, &p, "sale_price", false, true, Some(Bound::Int(0)), Some(Bound::Int(MAX_MONEY)));
     let category = s(&mut errs, "category");
     let family = s(&mut errs, "family");
@@ -370,6 +382,9 @@ fn validate_stock_body(obj: &Map<String, Value>, upsert: bool) -> Result<StockBo
     let unit_of_measure = s(&mut errs, "unit_of_measure");
     let barcode = s(&mut errs, "barcode");
     let warehouse = s(&mut errs, "warehouse");
+    let case_pack = float_ge(&mut errs, obj, &p, "case_pack", false, true, Some(Bound::Int(0)), Some(Bound::Int(MAX_MOQ)));
+    let unit_volume_m3 = float_ge(&mut errs, obj, &p, "unit_volume_m3", false, true, Some(Bound::Int(0)), Some(Bound::Int(MAX_QTY)));
+    let unit_weight_kg = float_ge(&mut errs, obj, &p, "unit_weight_kg", false, true, Some(Bound::Int(0)), Some(Bound::Int(MAX_QTY)));
     errs.into_result()?;
 
     let mut data = StockData::default();
@@ -383,12 +398,16 @@ fn validate_stock_body(obj: &Map<String, Value>, upsert: bool) -> Result<StockBo
     if let Some(v) = num(moq) { data.set("moq", v); }
     if let Some(v) = text(supplier) { data.set("supplier", v); }
     if let Some(v) = text(notes) { data.set("notes", v); }
+    if let Some(v) = num(service_level) { data.set("service_level", v); }
     if let Some(v) = num(sale_price) { data.set("sale_price", v); }
     if let Some(v) = text(category) { data.set("category", v); }
     if let Some(v) = text(family) { data.set("family", v); }
     if let Some(v) = text(brand) { data.set("brand", v); }
     if let Some(v) = text(unit_of_measure) { data.set("unit_of_measure", v); }
     if let Some(v) = text(barcode) { data.set("barcode", v); }
+    if let Some(v) = num(case_pack) { data.set("case_pack", v); }
+    if let Some(v) = num(unit_volume_m3) { data.set("unit_volume_m3", v); }
+    if let Some(v) = num(unit_weight_kg) { data.set("unit_weight_kg", v); }
     let warehouse = match warehouse { Field::Value(w) => Some(w), _ => None };
     Ok(StockBody { data, warehouse })
 }
@@ -408,6 +427,35 @@ async fn writer(
 
 // ── PUT /inventory/stock/{sku} ───────────────────────────────────────────────
 
+/// `_put_target_warehouse`: a named warehouse is used as sent; with none named
+/// the SKU's own rows decide (none: the default warehouse, one: that one,
+/// several: 422 naming them).
+async fn put_target_warehouse(
+    conn: &mut sqlx::PgConnection,
+    tenant_id: &str,
+    sc: &Scope,
+    sku: &str,
+    requested: Option<&str>,
+) -> Result<String, ApiError> {
+    if requested.is_some_and(|r| !py_strip(r).is_empty()) {
+        return Ok(warehouses::resolve_canonical_name(conn, tenant_id, requested).await?);
+    }
+    let mut whs = stock::list_stock_warehouses(conn, tenant_id, sku).await?;
+    if sc.is_some() {
+        whs.retain(|w| crate::auth::warehouse_scope::in_scope(sc, Some(w)));
+    }
+    match whs.len() {
+        0 => Ok(warehouses::resolve_canonical_name(conn, tenant_id, None).await?),
+        1 => Ok(whs.remove(0)),
+        _ => Err(ApiError::app(
+            "stock_warehouse_required",
+            format!("SKU '{sku}' exists in more than one warehouse; name the one to update"),
+            422,
+            json!({"sku": sku, "warehouses": whs.join(", ")}),
+        )),
+    }
+}
+
 pub async fn put(
     State(state): State<AppState>,
     Extension(actors): Extension<RequestActors>,
@@ -423,13 +471,14 @@ pub async fn put(
     // Resolve to the canonical spelling FIRST so the pre-checks judge the same
     // (sku, warehouse) row the write lands on.
     let mut conn = state.pool.acquire().await?;
-    let warehouse = warehouses::resolve_canonical_name(&mut conn, &user.tenant_id, body.warehouse.as_deref()).await?;
+    let warehouse = put_target_warehouse(&mut conn, &user.tenant_id, &sc, &sku, body.warehouse.as_deref()).await?;
     drop(conn);
     scope::require_in_scope(&sc, Some(&warehouse))?;
 
     let mut data = body.data;
-    // `data["warehouse"]` stays as sent (upsert resolves it); not sent means absent.
-    data.warehouse = body.warehouse.clone();
+    // The warehouse this write lands in is the one decided above, never the
+    // service's own fallback to 'principal'.
+    data.warehouse = Some(warehouse.clone());
 
     // The ceiling and the write, in one transaction holding one per-tenant lock.
     let mut tx = state.pool.begin().await?;
