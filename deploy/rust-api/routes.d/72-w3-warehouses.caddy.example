@@ -1,0 +1,79 @@
+# DISABLED EXAMPLE. Rename to 72-w3-warehouses.caddy inside the gateway's
+# /etc/caddy/routes.d/ to send this group to Rust; move it to off/ and
+# `caddy reload` to send it back to Python.
+#
+# backend-rs/src/routes/w3/warehouses.rs:
+#   GET, POST /api/v1/inventory/warehouses
+#   PATCH     /api/v1/inventory/warehouses/{name}        (manual demand share)
+#   PUT       /api/v1/inventory/warehouses/{name}/legal-entity
+#   GET, PUT, DELETE /api/v1/inventory/warehouses/lanes
+#
+# The Python router has no delete and no "make default" route for a warehouse.
+# Exact paths and methods only, no prefix.
+
+@rs_wh_list {
+	method GET
+	path /api/v1/inventory/warehouses /api/v1/inventory/warehouses/lanes
+}
+@rs_wh_create {
+	method POST
+	path /api/v1/inventory/warehouses
+}
+@rs_wh_lanes_write {
+	method PUT DELETE
+	path /api/v1/inventory/warehouses/lanes
+}
+@rs_wh_patch {
+	method PATCH
+	path_regexp ^/api/v1/inventory/warehouses/[^/]+$
+}
+@rs_wh_legal {
+	method PUT
+	path_regexp ^/api/v1/inventory/warehouses/[^/]+/legal-entity$
+}
+
+handle @rs_wh_list {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_wh_create {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_wh_lanes_write {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_wh_patch {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
+handle @rs_wh_legal {
+	reverse_proxy api-rs:8021 api:8010 {
+		lb_policy first
+		lb_try_duration 2s
+		health_uri /health
+		health_interval 5s
+		health_timeout 2s
+	}
+}
