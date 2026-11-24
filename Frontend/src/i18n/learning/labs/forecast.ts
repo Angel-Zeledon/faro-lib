@@ -7,13 +7,13 @@ export const labs: RawLabs = {
       title: [
         'Un producto en Pronósticos',
         'One product in Forecasts',
-        'Um produto em Previsões (Pronósticos)',
+        'Um produto em Previsões',
       ],
       img: 'pronosticos-01-comprador',
       alt: [
         'Pantalla Pronósticos en la Vista comprador, con las tres tarjetas y el gráfico del producto SKU-034',
         'Forecasts screen in Buyer view, with the three cards and the chart for product SKU-034',
-        'Tela Previsões (Pronósticos) na Vista do comprador (Vista comprador), com os três cartões e o gráfico do produto SKU-034',
+        'Tela Previsões na Visão do comprador, com os três cartões e o gráfico do produto SKU-034',
       ],
       points: [
         {
@@ -142,13 +142,13 @@ export const labs: RawLabs = {
         title: [
           'La Vista técnica',
           'The Technical view',
-          'A Vista técnica (Vista técnica)',
+          'A Visão técnica',
         ],
         img: 'pronosticos-04-tecnica',
         alt: [
           'Vista técnica de Pronósticos con el selector de modelos, la precisión y las pestañas del producto SKU-034',
           'Technical view of Forecasts with the model selector, the accuracy and the tabs for product SKU-034',
-          'Vista técnica (Vista técnica) de Previsões com o seletor de modelos, a precisão e as abas do produto SKU-034',
+          'Visão técnica de Previsões com o seletor de modelos, a precisão e as abas do produto SKU-034',
         ],
         points: [
           {
@@ -255,13 +255,13 @@ export const labs: RawLabs = {
         title: [
           'Pronóstico vs. realidad',
           'Forecast vs. reality',
-          'Previsão vs. realidade (Pronóstico vs. realidad)',
+          'Previsão vs. realidade',
         ],
         img: 'precision-01-pantalla',
         alt: [
           'Pantalla Pronóstico vs. realidad con los selectores de corrida y archivo, el aviso de que las ventas nuevas no cubren el periodo y los botones de acción',
           'Forecast vs. reality screen with the run and file selectors, the notice that new sales do not cover the period and the action buttons',
-          'Tela Previsão vs. realidade (Pronóstico vs. realidad) com os seletores de execução e arquivo, o aviso de que as vendas novas não cobrem o período e os botões de ação',
+          'Tela Previsão vs. realidade com os seletores de execução e arquivo, o aviso de que as vendas novas não cobrem o período e os botões de ação',
         ],
         points: [
           {
@@ -284,7 +284,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [24.5, 74.5, 12.0, 4.5], en: [24.8, 74.5, 8.5, 4.5] },
-            label: ['Hacer una prueba histórica', 'Run a back-test', 'Fazer um teste histórico (Hacer una prueba histórica)'],
+            label: ['Hacer una prueba histórica', 'Run a back-test', 'Fazer um teste histórico'],
             text: [
               'Es la salida cuando no hay ventas nuevas: oculta los últimos periodos de tus datos, pronostica con lo anterior y compara.',
               'It is the way out when there are no new sales: it hides the last periods of your data, forecasts from what came before and compares.',
@@ -356,13 +356,13 @@ export const labs: RawLabs = {
         title: [
           'Eventos y temporadas',
           'Events and seasons',
-          'Eventos e temporadas (Eventos y temporadas)',
+          'Eventos e temporadas',
         ],
         img: 'inventario-22-eventos',
         alt: [
           'Lista de eventos y temporadas en Inventario, con Quincena, Black Friday, Aguinaldo y Navidad y sus multiplicadores',
           'List of events and seasons in Inventory, with Quincena, Black Friday, Aguinaldo and Navidad and their multipliers',
-          'Lista de eventos e temporadas em Estoque (Inventario), com Quincena, Black Friday, Aguinaldo e Navidad e seus multiplicadores',
+          'Lista de eventos e temporadas em Estoque, com Quincena, Black Friday, Aguinaldo e Navidad e seus multiplicadores',
         ],
         points: [
           {
@@ -423,12 +423,12 @@ export const labs: RawLabs = {
         alt: [
           'Historial de actualizaciones con la lista de corridas, su estado, precisión y modelos',
           'Update history with the list of runs, their status, accuracy and models',
-          'Histórico de atualizações (Historial) com a lista de execuções, seu estado, precisão e modelos',
+          'Histórico de atualizações com a lista de execuções, seu estado, precisão e modelos',
         ],
         caption: [
           'El Historial guarda todas las corridas. Archivar una la saca de la planificación, pero no borra nada: puedes restaurarla.',
           'History keeps every run. Archiving one takes it out of planning, but erases nothing: you can restore it.',
-          'O Histórico (Historial) guarda todas as execuções. Arquivar uma a tira do planejamento, mas não apaga nada: você pode restaurá-la.',
+          'O Histórico guarda todas as execuções. Arquivar uma a tira do planejamento, mas não apaga nada: você pode restaurá-la.',
         ],
       },
       {
@@ -480,7 +480,7 @@ export const labs: RawLabs = {
           q: [
             'Simulas Servicio al 99 % en Escenarios y comparas con el plan actual. ¿Qué cambia en tus pedidos?',
             'You simulate Service level 99% in Scenarios and compare with the current plan. What changes in your orders?',
-            'Você simula Nível de serviço 99% em Cenários (Escenarios) e compara com o plano atual. O que muda nos seus pedidos?',
+            'Você simula Nível de serviço 99% em Cenários e compara com o plano atual. O que muda nos seus pedidos?',
           ],
           options: [
             [
@@ -527,7 +527,7 @@ export const labs: RawLabs = {
           alt: [
             'Pronóstico vs. realidad con el aviso de que las ventas nuevas no cubren el periodo',
             'Forecast vs. reality with the notice that new sales do not cover the period',
-            'Previsão vs. realidade (Pronóstico vs. realidad) com o aviso de que as vendas novas não cobrem o período',
+            'Previsão vs. realidade com o aviso de que as vendas novas não cobrem o período',
           ],
           ask: [
             'La pantalla dice que no hay ventas de las fechas pronosticadas. Elige la salida que mide el acierto sin esperar.',
@@ -538,7 +538,7 @@ export const labs: RawLabs = {
           hint: [
             'Está dentro del aviso, junto a Subir ventas. Es el botón que habla de una prueba.',
             'It is inside the notice, next to Upload sales. It is the button that mentions a test.',
-            'Está dentro do aviso, ao lado de Subir vendas (Subir ventas). É o botão que fala de um teste.',
+            'Está dentro do aviso, ao lado de Enviar vendas. É o botão que fala de um teste.',
           ],
           done: [
             'Te lleva a la sección de la prueba histórica, que usa solo tus datos anteriores. No necesita ventas nuevas.',
@@ -551,7 +551,7 @@ export const labs: RawLabs = {
           alt: [
             'Sección Prueba histórica con el valor 28 días y el botón Hacer la prueba',
             'Back-test section with the value 28 days and the Run the back-test button',
-            'Seção Teste histórico (Prueba histórica) com o valor 28 dias e o botão Fazer o teste (Hacer la prueba)',
+            'Seção Teste histórico com o valor 28 dias e o botão Fazer o teste',
           ],
           ask: [
             'Con 28 días ocultos, lanza la prueba.',
@@ -575,7 +575,7 @@ export const labs: RawLabs = {
           alt: [
             'Historial con las corridas completadas y sus iconos de acción',
             'History with the completed runs and their action icons',
-            'Histórico (Historial) com as execuções concluídas e seus ícones de ação',
+            'Histórico com as execuções concluídas e seus ícones de ação',
           ],
           ask: [
             'Quieres abrir la comparación de la corrida diaria Demo StockAI desde la lista de corridas.',
@@ -591,7 +591,7 @@ export const labs: RawLabs = {
           done: [
             'Ese icono abre Pronóstico vs. realidad con esa corrida. Allí eliges la prueba en Corrida y lees el veredicto con su porcentaje de error.',
             'That icon opens Forecast vs. reality with that run. There you pick the back-test in Run and read the verdict with its error percentage.',
-            'Esse ícone abre Previsão vs. realidade (Pronóstico vs. realidad) com essa execução. Ali você escolhe o teste em Execução (Corrida) e lê o veredito com sua porcentagem de erro.',
+            'Esse ícone abre Previsão vs. realidade com essa execução. Ali você escolhe o teste em Execução e lê o veredito com sua porcentagem de erro.',
           ],
         },
       ],
@@ -619,7 +619,7 @@ export const labs: RawLabs = {
           alt: [
             'Eventos y temporadas en Inventario con Black Friday en la lista',
             'Events and seasons in Inventory with Black Friday in the list',
-            'Eventos e temporadas em Estoque (Inventario) com Black Friday na lista',
+            'Eventos e temporadas em Estoque com Black Friday na lista',
           ],
           ask: [
             'Mira qué productos no cubrirían el Black Friday y antes de qué fecha tendrías que pedir.',
@@ -643,7 +643,7 @@ export const labs: RawLabs = {
           alt: [
             'Escenarios con los ejemplos Demanda +40 %, Proveedor 7 días tarde y Servicio al 99 %',
             'Scenarios with the examples Demand +40%, Supplier 7 days late and Service level 99%',
-            'Cenários (Escenarios) com os exemplos Demanda +40%, Fornecedor 7 dias atrasado e Nível de serviço 99%',
+            'Cenários com os exemplos Demanda +40%, Fornecedor 7 dias atrasado e Nível de serviço 99%',
           ],
           ask: [
             'Prueba qué pasaría si tu proveedor se atrasa una semana.',
@@ -654,7 +654,7 @@ export const labs: RawLabs = {
           hint: [
             'Está en el panel de la derecha, en la fila de ejemplos bajo Define tus supuestos y simula.',
             'It is in the right panel, in the row of examples under Set your assumptions and simulate.',
-            'Está no painel da direita, na linha de exemplos sob Defina suas premissas e simule (Define tus supuestos y simula).',
+            'Está no painel da direita, na linha de exemplos sob Defina suas premissas e simule.',
           ],
           done: [
             'El ejemplo carga la regla de atraso. Al simular verás tu plan actual y el escenario lado a lado, en dinero, unidades y productos urgentes.',
@@ -667,7 +667,7 @@ export const labs: RawLabs = {
           alt: [
             'Plan de demanda con el formulario para guardar el plan actual como versión',
             'Demand plan with the form to save the current plan as a version',
-            'Plano de demanda (Plan de demanda) com o formulário para salvar o plano atual como versão',
+            'Plano de demanda com o formulário para salvar o plano atual como versão',
           ],
           ask: [
             'Congela el plan actual como una versión con fecha para que alguien lo apruebe.',
@@ -678,7 +678,7 @@ export const labs: RawLabs = {
           hint: [
             'Es el botón al final del formulario Guardar el plan actual como versión.',
             'It is the button at the end of the form Save current plan as version.',
-            'É o botão no fim do formulário Salvar o plano atual como versão (Guardar el plan actual como versión).',
+            'É o botão no fim do formulário Salvar o plano atual como versão.',
           ],
           done: [
             'Queda guardada como borrador con el pronóstico, tus ajustes y la demanda comprometida. Una versión es un registro y una medición: no cambia las recomendaciones de compra.',
@@ -690,7 +690,7 @@ export const labs: RawLabs = {
       outcome: [
         'Viste el efecto del evento, probaste un atraso sin tocar nada y dejaste un registro. Para que el evento mueva tus compras, debe estar registrado como evento en Inventario.',
         'You saw the effect of the event, tested a delay without touching anything and left a record. For the event to move your purchases, it has to be registered as an event in Inventory.',
-        'Você viu o efeito do evento, testou um atraso sem tocar em nada e deixou um registro. Para o evento mover suas compras, ele precisa estar registrado como evento em Estoque (Inventario).',
+        'Você viu o efeito do evento, testou um atraso sem tocar em nada e deixou um registro. Para o evento mover suas compras, ele precisa estar registrado como evento em Estoque.',
       ],
     },
     { t: 'sim', sim: 'series' },

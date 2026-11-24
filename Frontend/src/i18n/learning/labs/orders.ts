@@ -9,12 +9,12 @@ export const labs: RawLabs = {
       alt: [
         'Lista de órdenes de compra con su estado de recepción y los botones de cada fila',
         'List of purchase orders with their reception status and the buttons on each row',
-        'Lista de pedidos de compra com o estado de recebimento e os botões de cada linha (captura em espanhol)',
+        'Lista de pedidos de compra com o estado de recebimento e os botões de cada linha',
       ],
       points: [
         {
           at: { es: [62.5, 15.4, 6.9, 2.9], en: [62.2, 15.4, 9.7, 2.9] },
-          label: ['Por recibir', 'Awaiting reception', 'A receber (Por recibir)'],
+          label: ['Por recibir', 'Awaiting reception', 'A receber'],
           text: [
             'Cuenta todas las órdenes abiertas de la empresa, aunque filtres la tabla.',
             'Counts every open order in the company, even if you filter the table.',
@@ -94,7 +94,7 @@ export const labs: RawLabs = {
         alt: [
           'Tabla de órdenes con las columnas Urgentes, Próximos y Valor total y una orden con cambio propuesto',
           'Orders table with the Urgent, Upcoming and Total value columns and an order with a proposed change',
-          'Tabela de pedidos com as colunas Urgentes, Próximos e Valor total e um pedido com mudança proposta (captura em espanhol)',
+          'Tabela de pedidos com as colunas Urgentes, Próximos e Valor total e um pedido com mudança proposta',
         ],
         points: [
           {
@@ -117,7 +117,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [67.0, 46.2, 20.0, 2.9], en: [77.0, 48.5, 19.4, 2.9] },
-            label: ['Cambio propuesto', 'Change proposed', 'Mudança proposta (Cambio propuesto)'],
+            label: ['Cambio propuesto', 'Change proposed', 'Mudança proposta'],
             text: [
               'El proveedor respondió con otra fecha o cantidad: 1 línea por decidir y 1 sin entregar.',
               'The supplier answered with another date or quantity: 1 line to decide and 1 not delivered.',
@@ -156,12 +156,12 @@ export const labs: RawLabs = {
         alt: [
           'Ventana de nueva orden de compra con proveedor, bodega, producto, cantidad, costo y moneda',
           'New purchase order window with supplier, warehouse, product, quantity, cost and currency',
-          'Janela de novo pedido de compra com fornecedor, depósito, produto, quantidade, custo e moeda (captura em espanhol)',
+          'Janela de novo pedido de compra com fornecedor, depósito, produto, quantidade, custo e moeda',
         ],
         points: [
           {
             at: { es: [32.3, 37.6, 35.4, 6.5], en: [32.3, 36.8, 35.4, 6.2] },
-            label: ['Proveedor', 'Supplier', 'Fornecedor (Proveedor)'],
+            label: ['Proveedor', 'Supplier', 'Fornecedor'],
             text: [
               'La orden es de un proveedor registrado. Sin proveedores no se puede crear.',
               'The order is for a registered supplier. Without suppliers you cannot create one.',
@@ -179,7 +179,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [60.9, 67.3, 6.8, 3.8], en: [60.7, 66.2, 7.0, 3.9] },
-            label: ['Crear orden', 'Create order', 'Criar pedido (Crear orden)'],
+            label: ['Crear orden', 'Create order', 'Criar pedido'],
             text: [
               'Guarda la orden con el siguiente número OC.',
               'Saves the order with the next OC number.',
@@ -218,7 +218,7 @@ export const labs: RawLabs = {
         alt: [
           'Ventana que pregunta si enviar la orden a los proveedores, con la casilla de pedir confirmación',
           'Window asking whether to send the order to the suppliers, with the ask-to-confirm checkbox',
-          'Janela que pergunta se deve enviar o pedido aos fornecedores, com a caixa de pedir confirmação (captura em espanhol)',
+          'Janela que pergunta se deve enviar o pedido aos fornecedores, com a caixa de pedir confirmação',
         ],
         points: [
           {
@@ -232,7 +232,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [37.1, 47.4, 26.5, 6.4], en: [37.1, 47.4, 23.8, 6.4] },
-            label: ['Pedir confirmación al proveedor', 'Ask the supplier to confirm', 'Pedir confirmação ao fornecedor (Pedir confirmación al proveedor)'],
+            label: ['Pedir confirmación al proveedor', 'Ask the supplier to confirm', 'Pedir confirmação ao fornecedor'],
             text: [
               'Cada proveedor recibe un enlace seguro para confirmar cantidades y fechas, sin crear cuenta.',
               'Each supplier gets a secure link to confirm quantities and dates, without an account.',
@@ -280,7 +280,7 @@ export const labs: RawLabs = {
         alt: [
           'Ventana de registrar llegada del pedido con las columnas pedido, recibido antes y llega ahora',
           'Log arrival window with the ordered, received before and arriving now columns',
-          'Janela de registrar chegada do pedido com as colunas pedido, recebido antes e chega agora (captura em espanhol)',
+          'Janela de registrar chegada do pedido com as colunas pedido, recebido antes e chega agora',
         ],
         points: [
           {
@@ -294,7 +294,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [59.5, 43.9, 7.0, 15.4], en: [59.5, 42.3, 7.0, 16.7] },
-            label: ['Llega ahora', 'Arriving now', 'Chega agora (Llega ahora)'],
+            label: ['Llega ahora', 'Arriving now', 'Chega agora'],
             text: [
               'Viene lleno con lo que falta. Corrígelo si llegó menos y pon 0 en lo que no vino.',
               'It comes filled with what is missing. Fix it if less arrived and put 0 on what did not come.',
@@ -341,7 +341,7 @@ export const labs: RawLabs = {
         alt: [
           'Fila de una orden con el menú Más acciones abierto: enviarme por WhatsApp, abrir en WhatsApp, copiar mensaje y cancelar orden',
           'Row of an order with the More actions menu open: send to my WhatsApp, open in WhatsApp, copy message and cancel order',
-          'Linha de um pedido com o menu Mais ações aberto: enviar para meu WhatsApp, abrir no WhatsApp, copiar mensagem e cancelar pedido (captura em espanhol)',
+          'Linha de um pedido com o menu Mais ações aberto: enviar para meu WhatsApp, abrir no WhatsApp, copiar mensagem e cancelar pedido',
         ],
         caption: [
           'En Más acciones están las salidas de emergencia: cancelar la orden y tres formas de reenviar el texto tú mismo. Estas tres no marcan la orden como enviada.',
@@ -416,7 +416,7 @@ export const labs: RawLabs = {
         alt: [
           'Ventana de importar órdenes con las plantillas, la tabla de columnas, un ejemplo y el botón de elegir archivo',
           'Import orders window with the templates, the columns table, an example and the choose file button',
-          'Janela de importar pedidos com os modelos, a tabela de colunas, um exemplo e o botão de escolher arquivo (captura em espanhol)',
+          'Janela de importar pedidos com os modelos, a tabela de colunas, um exemplo e o botão de escolher arquivo',
         ],
         points: [
           {
@@ -454,7 +454,7 @@ export const labs: RawLabs = {
         alt: [
           'Ventana de exportar órdenes al ERP con el formato del archivo y la lista de órdenes con su campo de número en el ERP',
           'Export orders to your ERP window with the file format and the list of orders with their ERP number field',
-          'Janela de exportar pedidos para o ERP com o formato do arquivo e a lista de pedidos com o campo de número no ERP (captura em espanhol)',
+          'Janela de exportar pedidos para o ERP com o formato do arquivo e a lista de pedidos com o campo de número no ERP',
         ],
         caption: [
           'Exportar al ERP descarga las órdenes marcadas. Cuando tu sistema les ponga número, lo escribes en el campo de cada orden y lo guardas.',
@@ -497,7 +497,7 @@ export const labs: RawLabs = {
       steps: [
         {
           img: 'pedidos-01-lista',
-          alt: ['Lista de órdenes', 'Order list', 'Lista de pedidos (captura em espanhol)'],
+          alt: ['Lista de órdenes', 'Order list', 'Lista de pedidos'],
           ask: ['Empieza una orden nueva.', 'Start a new order.', 'Comece um pedido novo.'],
           at: { es: [90.2, 14.9, 8.3, 3.7], en: [91.1, 14.9, 7.4, 3.7] },
           hint: ['Es el botón verde arriba a la derecha.', 'It is the green button at the top right.', 'É o botão verde no alto à direita.'],
@@ -505,7 +505,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'pedidos-05-nueva-orden',
-          alt: ['Formulario de nueva orden', 'New order form', 'Formulário de novo pedido (captura em espanhol)'],
+          alt: ['Formulario de nueva orden', 'New order form', 'Formulário de novo pedido'],
           ask: ['Elige a quién le compras.', 'Choose who you buy from.', 'Escolha de quem você compra.'],
           at: { es: [32.3, 37.6, 35.4, 6.5], en: [32.3, 36.8, 35.4, 6.2] },
           hint: ['Es la primera lista desplegable del formulario.', 'It is the first dropdown of the form.', 'É a primeira lista suspensa do formulário.'],
@@ -513,7 +513,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'pedidos-05-nueva-orden',
-          alt: ['Formulario de nueva orden', 'New order form', 'Formulário de novo pedido (captura em espanhol)'],
+          alt: ['Formulario de nueva orden', 'New order form', 'Formulário de novo pedido'],
           ask: ['Prepárate para sumar un segundo producto.', 'Get ready to add a second product.', 'Prepare-se para somar um segundo produto.'],
           at: { es: [32.3, 62.3, 8.2, 2.6], en: [32.3, 61.3, 6.5, 2.6] },
           hint: ['Es el enlace con un signo más, bajo la primera fila.', 'It is the link with a plus sign under the first row.', 'É o link com sinal de mais, abaixo da primeira linha.'],
@@ -521,7 +521,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'pedidos-05-nueva-orden',
-          alt: ['Formulario de nueva orden', 'New order form', 'Formulário de novo pedido (captura em espanhol)'],
+          alt: ['Formulario de nueva orden', 'New order form', 'Formulário de novo pedido'],
           ask: ['Guarda la orden.', 'Save the order.', 'Salve o pedido.'],
           at: { es: [60.9, 67.3, 6.8, 3.8], en: [60.7, 66.2, 7.0, 3.9] },
           hint: ['Es el botón verde al pie de la ventana.', 'It is the green button at the foot of the window.', 'É o botão verde no rodapé da janela.'],
@@ -545,7 +545,7 @@ export const labs: RawLabs = {
       steps: [
         {
           img: 'pedidos-01-lista',
-          alt: ['Lista de órdenes', 'Order list', 'Lista de pedidos (captura em espanhol)'],
+          alt: ['Lista de órdenes', 'Order list', 'Lista de pedidos'],
           ask: ['Abre el registro de llegada de la primera orden de la lista.', 'Open the arrival log of the first order on the list.', 'Abra o registro de chegada do primeiro pedido da lista.'],
           at: { es: [72.3, 37.5, 8.6, 3.3], en: [70.2, 37.5, 6.3, 3.3] },
           hint: ['Es el botón con un camión, junto a «Enviar pedido».', 'It is the button with a truck, next to "Send order".', 'É o botão com um caminhão, junto de «Enviar pedido».'],
@@ -553,7 +553,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'pedidos-03-recibir',
-          alt: ['Ventana de registrar llegada', 'Log arrival window', 'Janela de registrar chegada (captura em espanhol)'],
+          alt: ['Ventana de registrar llegada', 'Log arrival window', 'Janela de registrar chegada'],
           ask: ['Corrige la cantidad del segundo producto, que llegó incompleto.', 'Fix the quantity of the second product, which arrived incomplete.', 'Corrija a quantidade do segundo produto, que chegou incompleto.'],
           at: { es: [59.9, 55.4, 6.0, 3.8], en: [59.9, 55.2, 6.0, 3.8] },
           hint: ['Es el segundo campo de la columna de lo que llega ahora.', 'It is the second field of the arriving now column.', 'É o segundo campo da coluna do que chega agora.'],
@@ -561,7 +561,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'pedidos-03-recibir',
-          alt: ['Ventana de registrar llegada', 'Log arrival window', 'Janela de registrar chegada (captura em espanhol)'],
+          alt: ['Ventana de registrar llegada', 'Log arrival window', 'Janela de registrar chegada'],
           ask: ['Guarda lo recibido sin dar todo por completo.', 'Save what arrived without marking everything complete.', 'Salve o recebido sem dar tudo como completo.'],
           at: { es: [43.6, 62.1, 10.7, 4.8], en: [46.3, 63.0, 8.8, 4.7] },
           hint: ['Es el botón blanco, no el verde.', 'It is the white button, not the green one.', 'É o botão branco, não o verde.'],

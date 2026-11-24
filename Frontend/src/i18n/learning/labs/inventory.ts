@@ -7,12 +7,12 @@ export const labs: RawLabs = {
   intro: [
     {
       t: 'tour',
-      title: ['La pantalla Inventario', 'The Inventory screen', 'A tela Estoque (Inventario)'],
+      title: ['La pantalla Inventario', 'The Inventory screen', 'A tela Estoque'],
       img: 'inventario-05-todos',
       alt: [
         'Inventario en la pestaña Todos los productos, con las cifras por señal y la tabla de productos.',
         'Inventory on the All products tab, with the figures per signal and the product table.',
-        'Estoque (Inventario) na aba Todos os produtos, com os números por sinal e a tabela de produtos.',
+        'Estoque na aba Todos os produtos, com os números por sinal e a tabela de produtos.',
       ],
       points: [
         {
@@ -21,7 +21,7 @@ export const labs: RawLabs = {
           text: [
             '**Qué pedir**, **Todos los productos** y **Por proveedor**. Para cargar y corregir datos trabajas en **Todos los productos**.',
             '**What to order**, **All products** and **By supplier**. To load and fix data you work in **All products**.',
-            'Três abas: **O que pedir** (**Qué pedir**), **Todos os produtos** (**Todos los productos**) e **Por fornecedor** (**Por proveedor**). Para carregar e corrigir dados você trabalha em **Todos os produtos**.',
+            'Três abas: **O que pedir**, **Todos os produtos** e **Por fornecedor**. Para carregar e corrigir dados você trabalha em **Todos os produtos**.',
           ],
         },
         {
@@ -39,7 +39,7 @@ export const labs: RawLabs = {
           text: [
             'Aquí ves el total de productos, cuántos están en **Pedir YA**, **Pedir pronto**, **OK** y **Sobra mercadería**, y el **Valor inventario**, que solo suma productos con costo registrado.',
             'Here you see the total products, how many are in **Order NOW**, **Order soon**, **OK** and **Overstock**, and the **Inventory value**, which only adds up products with a cost on record.',
-            'Aqui você vê o total de produtos, quantos estão em **Pedir YA**, **Pedir logo**, **OK** e **Excesso**, e o **Valor do estoque** (**Valor inventario**), que só soma produtos com custo registrado.',
+            'Aqui você vê o total de produtos, quantos estão em **Pedir JÁ**, **Pedir em breve**, **OK** e **Excesso de estoque**, e o **Valor do estoque**, que só soma produtos com custo registrado.',
           ],
         },
         {
@@ -72,7 +72,7 @@ export const labs: RawLabs = {
         alt: [
           'La tabla de productos de Inventario con las columnas Stock, Entrega (días) y MOQ.',
           'The Inventory product table with the Stock, Delivery (days) and MOQ columns.',
-          'A tabela de produtos de Estoque (Inventario) com as colunas Estoque, Entrega (dias) e MOQ.',
+          'A tabela de produtos de Estoque com as colunas Estoque, Entrega (dias) e MOQ.',
         ],
         caption: [
           'En la tabla ves el stock de cada producto, sus días de entrega (**Entrega (días)**) y el **MOQ**. Si falta alguno de los datos, la fila lo avisa en vez de inventarlo.',
@@ -126,7 +126,7 @@ export const labs: RawLabs = {
             text: [
               'Con cambios pendientes se encienden **Descartar** y **Guardar cambios**. Mientras no hay ninguno, la pantalla dice **Sin cambios**.',
               'With pending changes **Discard** and **Save changes** turn on. While there are none, the screen says **No changes**.',
-              'Com mudanças pendentes **Descartar** e **Salvar alterações** (**Guardar cambios**) se acendem. Enquanto não há nenhuma, a tela diz **Sem alterações** (**Sin cambios**).',
+              'Com mudanças pendentes **Descartar** e **Salvar alterações** se acendem. Enquanto não há nenhuma, a tela diz **Sem alterações**.',
             ],
           },
           {
@@ -135,7 +135,7 @@ export const labs: RawLabs = {
             text: [
               '**Stock actual**, **Días de entrega** y **Proveedor**. Escribes encima del valor que ya está.',
               '**Current stock**, **Delivery days** and **Provider**. You type over the value that is there.',
-              '**Estoque atual** (**Stock actual**), **Dias de entrega** (**Días de entrega**) e **Fornecedor** (**Proveedor**). Você digita sobre o valor que já está.',
+              '**Estoque atual**, **Dias de entrega** e **Fornecedor**. Você digita sobre o valor que já está.',
             ],
           },
         ],
@@ -147,7 +147,7 @@ export const labs: RawLabs = {
           ['Se guardan solas al salir de la fila', 'They save on their own when you leave the row', 'Salvam sozinhas ao sair da linha'],
           ['Se pierden en cuanto guardas la primera', 'They are lost as soon as you save the first', 'Se perdem assim que você salva a primeira'],
         ],
-        ['Enter guarda solo esa fila y baja a la siguiente. Las demás siguen marcadas con un punto ámbar hasta que pulses **Guardar N cambios**, o Esc para descartarlas.', 'Enter saves only that row and moves down. The others stay marked with an amber dot until you press **Save N changes**, or Esc to discard them.', 'Enter salva só aquela linha e desce para a próxima. As outras continuam marcadas com um ponto âmbar até você apertar **Salvar N alterações** (**Guardar N cambios**), ou Esc para descartá-las.'],
+        ['Enter guarda solo esa fila y baja a la siguiente. Las demás siguen marcadas con un punto ámbar hasta que pulses **Guardar N cambios**, o Esc para descartarlas.', 'Enter saves only that row and moves down. The others stay marked with an amber dot until you press **Save N changes**, or Esc to discard them.', 'Enter salva só aquela linha e desce para a próxima. As outras continuam marcadas com um ponto âmbar até você apertar **Salvar N alterações**, ou Esc para descartá-las.'],
       ),
     ],
     // 2 Cargar con archivo
@@ -168,7 +168,7 @@ export const labs: RawLabs = {
             text: [
               'Muestra el nombre del archivo y cuántas filas leyó. **Cambiar archivo** te deja elegir otro.',
               'It shows the file name and how many rows it read. **Change file** lets you pick another one.',
-              'Mostra o nome do arquivo e quantas linhas leu. **Trocar arquivo** (**Cambiar archivo**) deixa você escolher outro.',
+              'Mostra o nome do arquivo e quantas linhas leu. **Trocar arquivo** deixa você escolher outro.',
             ],
           },
           {
@@ -177,7 +177,7 @@ export const labs: RawLabs = {
             text: [
               'Cada dato de StockAI tiene su lista con las columnas de tu archivo. Corrige la que esté mal o deja **No importar**: lo que queda en blanco no se importa.',
               'Each StockAI field has its list with your file columns. Fix the one that is wrong or leave **Do not import**: anything left blank is not imported.',
-              'Cada dado do StockAI tem sua lista com as colunas do seu arquivo. Corrija a que estiver errada ou deixe **Não importar** (**No importar**): o que fica em branco não é importado.',
+              'Cada dado do StockAI tem sua lista com as colunas do seu arquivo. Corrija a que estiver errada ou deixe **Não importar**: o que fica em branco não é importado.',
             ],
           },
           {
@@ -207,7 +207,7 @@ export const labs: RawLabs = {
           ['Se borra, porque el archivo es la lista completa', 'It is deleted, because the file is the full list', 'É apagado, porque o arquivo é a lista completa'],
           ['Pasa a stock 0', 'It goes to stock 0', 'Vai para estoque 0'],
         ],
-        ['Un importador no borra nada. Para empezar de cero existe **Vaciar inventario**, que es aparte y solo del administrador.', 'An importer deletes nothing. To start from scratch there is **Clear stock**, which is separate and for the administrator only.', 'Um importador não apaga nada. Para começar do zero existe **Esvaziar estoque** (**Vaciar inventario**), que é à parte e só do administrador.'],
+        ['Un importador no borra nada. Para empezar de cero existe **Vaciar inventario**, que es aparte y solo del administrador.', 'An importer deletes nothing. To start from scratch there is **Clear stock**, which is separate and for the administrator only.', 'Um importador não apaga nada. Para começar do zero existe **Esvaziar estoque**, que é à parte e só do administrador.'],
       ),
     ],
     // 3 Configurar inventario
@@ -252,7 +252,7 @@ export const labs: RawLabs = {
         ],
       },
       ch(
-        ['La barra de **Empieza por estos** está en 80 %. ¿Qué significa?', 'The **Start with these** bar is at 80%. What does it mean?', 'A barra de **Comece por estes** (**Empieza por estos**) está em 80%. O que significa?'],
+        ['La barra de **Empieza por estos** está en 80 %. ¿Qué significa?', 'The **Start with these** bar is at 80%. What does it mean?', 'A barra de **Comece por estes** está em 80%. O que significa?'],
         [
           ['Los productos configurados cubren el 80 % del dinero de tu compra del mes, aunque falten muchas filas', 'The configured products cover 80% of the money of your monthly purchase, even if many rows are missing', 'Os produtos configurados cobrem 80% do dinheiro da sua compra do mês, mesmo que faltem muitas linhas'],
           ['Faltan el 20 % de los productos del catálogo', 'The remaining 20% of the catalogue products are missing', 'Faltam 20% dos produtos do catálogo'],
@@ -276,7 +276,7 @@ export const labs: RawLabs = {
     // 5 En camino
     [
       ch(
-        ['Una orden quedó marcada **No llegó**. ¿Sus unidades cuentan como en camino?', 'An order was marked **Did not arrive**. Do its units count as on the way?', 'Uma ordem ficou marcada como **Não chegou** (**No llegó**). Suas unidades contam como a caminho?'],
+        ['Una orden quedó marcada **No llegó**. ¿Sus unidades cuentan como en camino?', 'An order was marked **Did not arrive**. Do its units count as on the way?', 'Uma ordem ficou marcada como **Não chegou**. Suas unidades contam como a caminho?'],
         [
           ['Sí, sigue contando hasta que la cancelas o se recibe', 'Yes, it keeps counting until you cancel it or it is received', 'Sim, continua contando até você cancelá-la ou ela ser recebida'],
           ['No, ya dejó de contar al marcarla', 'No, it stopped counting once you marked it', 'Não, deixou de contar ao marcá-la'],
@@ -298,7 +298,7 @@ export const labs: RawLabs = {
         caption: [
           'En **Registrar salida de inventario** eliges producto, bodega, cantidad y motivo (aquí **Rotura / daño**). El stock se descuenta de inmediato y el costo se acumula para el resumen de mermas.',
           'In **Log a non-sale stock-out** you choose product, warehouse, quantity and reason (here **Breakage / damage**). Stock is decremented immediately and the cost accumulates for the shrinkage summary.',
-          'Em **Registrar saída de estoque** (**Registrar salida de inventario**) você escolhe produto, depósito, quantidade e motivo (aqui **Quebra / dano**). O estoque é descontado na hora e o custo se acumula para o resumo de perdas.',
+          'Em **Registrar saída de estoque** você escolhe produto, depósito, quantidade e motivo (aqui **Quebra / dano**). O estoque é descontado na hora e o custo se acumula para o resumo de perdas.',
         ],
       },
       {
@@ -335,7 +335,7 @@ export const labs: RawLabs = {
             text: [
               '**Aplicar todas las diferencias** o solo las seleccionadas. Un conteo se aplica una sola vez.',
               '**Apply all differences** or only the selected ones. A count is applied only once.',
-              '**Aplicar todas as diferenças** (**Aplicar todas las diferencias**) ou só as selecionadas. Uma contagem se aplica uma só vez.',
+              '**Aplicar todas as diferenças** ou só as selecionadas. Uma contagem se aplica uma só vez.',
             ],
           },
         ],
@@ -386,7 +386,7 @@ export const labs: RawLabs = {
             text: [
               '**Revisar y confirmar** abre la vista previa del primer archivo. **Rechazar** lo descarta sin tocar tu inventario.',
               '**Review and confirm** opens the preview of the first file. **Reject** discards it without touching your stock.',
-              '**Revisar e confirmar** abre a prévia do primeiro arquivo. **Rejeitar** (**Rechazar**) o descarta sem tocar no seu estoque.',
+              '**Revisar e confirmar** abre a prévia do primeiro arquivo. **Recusar** o descarta sem tocar no seu estoque.',
             ],
           },
         ],

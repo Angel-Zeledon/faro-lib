@@ -13,7 +13,7 @@ export const labs: RawLabs = {
       alt: [
         'Pantalla Inventario con las tarjetas de señales y la tabla de productos con cobertura, venta hasta que llegue y cantidad a pedir',
         'Inventory screen with the signal cards and the product table with coverage, sales until arrival and quantity to order',
-        'Tela Estoque (Inventario) com os cartões de sinais e a tabela de produtos com cobertura, venda até chegar e quantidade a pedir',
+        'Tela Estoque com os cartões de sinais e a tabela de produtos com cobertura, venda até chegar e quantidade a pedir',
       ],
       points: [
         {
@@ -22,7 +22,7 @@ export const labs: RawLabs = {
           text: [
             'Cada tarjeta cuenta los productos en una señal: Pedir YA, Pedir pronto, OK y Sobra mercadería. Es el resumen de toda la lección.',
             'Each card counts the products in one signal: Order NOW, Order soon, OK and Overstock. It is the summary of the whole lesson.',
-            'Cada cartão conta os produtos em um sinal: Pedir já (Pedir YA), Pedir logo (Pedir pronto), OK e Sobra de mercadoria (Sobra mercadería). É o resumo de toda a lição.',
+            'Cada cartão conta os produtos em um sinal: Pedir JÁ, Pedir em breve, OK e Excesso de estoque. É o resumo de toda a lição.',
           ],
         },
         {
@@ -40,7 +40,7 @@ export const labs: RawLabs = {
           text: [
             'Sale del punto de reorden menos el stock y lo que viene en camino. Solo los productos en Pedir YA y Pedir pronto la llevan.',
             'It comes from the reorder point minus the stock and what is on the way. Only products in Order NOW and Order soon carry it.',
-            'Sai do ponto de reposição menos o estoque e o que está a caminho. Só os produtos em Pedir já e Pedir logo a levam.',
+            'Sai do ponto de reposição menos o estoque e o que está a caminho. Só os produtos em Pedir JÁ e Pedir em breve a levam.',
           ],
         },
       ],
@@ -60,7 +60,7 @@ export const labs: RawLabs = {
         alt: [
           'Lista de proveedores con las columnas Tiempo de entrega, Cuánto se atrasa y Aprendizaje',
           'Supplier list with the columns Lead time, How much it slips and Learning',
-          'Lista de fornecedores com as colunas Prazo de entrega (Tiempo de entrega), Quanto se atrasa (Cuánto se atrasa) e Aprendizado (Aprendizaje)',
+          'Lista de fornecedores com as colunas Prazo de entrega, Quanto atrasa e Aprendizado',
         ],
         points: [
           {
@@ -74,7 +74,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [38.0, 75.0, 9.0, 22.0], en: [35.0, 75.0, 10.0, 22.0] },
-            label: ['Cuánto se atrasa', 'How much it slips', 'Quanto se atrasa'],
+            label: ['Cuánto se atrasa', 'How much it slips', 'Quanto atrasa'],
             text: [
               'Es la variabilidad: cuánto cambia el tiempo de una entrega a otra. Entra en la fórmula del colchón.',
               'This is the variability: how much the time changes from one delivery to the next. It goes into the cushion formula.',
@@ -126,7 +126,7 @@ export const labs: RawLabs = {
         alt: [
           'Tabla de Inventario con las columnas de cobertura, venta hasta que llegue y cantidad a pedir',
           'Inventory table with the columns coverage, sales until arrival and quantity to order',
-          'Tabela de Estoque (Inventario) com as colunas de cobertura, venda até chegar e quantidade a pedir',
+          'Tabela de Estoque com as colunas de cobertura, venda até chegar e quantidade a pedir',
         ],
         points: [
           {
@@ -218,12 +218,12 @@ export const labs: RawLabs = {
         alt: [
           'Pantalla de Reglas del semáforo en Configurar inventario, con los valores de Pedir YA y Sobra mercadería y un ejemplo',
           'Stock signal rules screen in Configure inventory, with the Order NOW and Overstock values and an example',
-          'Tela Regras do semáforo em Configurar estoque (Configurar inventario), com os valores de Pedir já e Sobra de mercadoria e um exemplo',
+          'Tela Regras do semáforo em Configurar estoque, com os valores de Pedir JÁ e Excesso de estoque e um exemplo',
         ],
         points: [
           {
             at: { es: [3.0, 25.0, 46.5, 13.9], en: [3.0, 25.0, 46.5, 13.9] },
-            label: ['Pedir YA', 'Order NOW', 'Pedir já (Pedir YA)'],
+            label: ['Pedir YA', 'Order NOW', 'Pedir JÁ'],
             text: [
               'Se enciende cuando el stock alcanza para menos de este múltiplo del tiempo de entrega. De fábrica es 0,5, y se permite entre 0,1 y 0,95.',
               'It lights up when stock covers less than this multiple of the lead time. The factory value is 0.5, allowed between 0.1 and 0.95.',
@@ -232,7 +232,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [50.5, 25.0, 46.5, 13.9], en: [50.5, 25.0, 46.5, 13.9] },
-            label: ['Sobra mercadería', 'Overstock', 'Sobra de mercadoria (Sobra mercadería)'],
+            label: ['Sobra mercadería', 'Overstock', 'Excesso de estoque'],
             text: [
               'Se enciende cuando el stock alcanza para este múltiplo del tiempo de entrega o más. De fábrica es 3, y se permite entre 1,5 y 12.',
               'It lights up when stock covers this multiple of the lead time or more. The factory value is 3, allowed between 1.5 and 12.',
@@ -241,7 +241,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [3.0, 40.6, 69.0, 5.2], en: [3.0, 40.6, 69.0, 5.2] },
-            label: ['Pedir pronto no es un múltiplo', 'Order soon is not a multiple', 'Pedir logo (Pedir pronto) não é um múltiplo'],
+            label: ['Pedir pronto no es un múltiplo', 'Order soon is not a multiple', 'Pedir em breve não é um múltiplo'],
             text: [
               'Se enciende cuando el stock baja del punto de reorden. No se configura aquí: para que avise antes, sube el nivel de servicio del producto.',
               'It lights up when stock drops below the reorder point. It is not set here: for an earlier warning, raise the product\'s service level.',
@@ -259,14 +259,14 @@ export const labs: RawLabs = {
             'Um produto vende 10 por dia, o fornecedor leva 8 dias e restam 30 unidades. Com as regras de fábrica, que sinal ele tem?',
           ],
           options: [
-            ['Pedir YA', 'Order NOW', 'Pedir já'],
-            ['Pedir pronto', 'Order soon', 'Pedir logo'],
+            ['Pedir YA', 'Order NOW', 'Pedir JÁ'],
+            ['Pedir pronto', 'Order soon', 'Pedir em breve'],
             ['OK', 'OK', 'OK'],
           ],
           why: [
             'La cobertura es 30 ÷ 10 = 3 días. Pedir YA se enciende por debajo de 0,5 × 8 = 4 días. Como 3 es menor que 4, es Pedir YA.',
             'Coverage is 30 ÷ 10 = 3 days. Order NOW lights up below 0.5 × 8 = 4 days. Since 3 is less than 4, it is Order NOW.',
-            'A cobertura é 30 ÷ 10 = 3 dias. Pedir já acende abaixo de 0,5 × 8 = 4 dias. Como 3 é menor que 4, é Pedir já.',
+            'A cobertura é 30 ÷ 10 = 3 dias. Pedir JÁ acende abaixo de 0,5 × 8 = 4 dias. Como 3 é menor que 4, é Pedir JÁ.',
           ],
         },
       },
@@ -334,7 +334,7 @@ export const labs: RawLabs = {
             text: [
               'Aplica el nivel sugerido a esa clase y solo toca los productos que usan el valor de fábrica. Si la clase ya está en lo sugerido, el botón dice Sin cambios.',
               'It applies the suggested level to that class and only touches products that use the factory value. If the class is already at the suggestion, the button says No changes.',
-              'Aplica o nível sugerido a essa classe e só toca nos produtos que usam o valor de fábrica. Se a classe já está no sugerido, o botão diz Sem mudanças (Sin cambios).',
+              'Aplica o nível sugerido a essa classe e só toca nos produtos que usam o valor de fábrica. Se a classe já está no sugerido, o botão diz Sem alterações.',
             ],
           },
         ],
@@ -385,7 +385,7 @@ export const labs: RawLabs = {
         alt: [
           'Panel de Escalas de precio de un proveedor con el formulario para agregar una escala',
           'Price breaks panel of a supplier with the form to add a tier',
-          'Painel de Faixas de preço (Escalas de precio) de um fornecedor com o formulário para adicionar uma faixa',
+          'Painel de Faixas de preço de um fornecedor com o formulário para adicionar uma faixa',
         ],
         points: [
           {
@@ -423,7 +423,7 @@ export const labs: RawLabs = {
         alt: [
           'Análisis Dinero parado en Inventario con el mínimo de días sin moverse y el mensaje de que no hay dinero parado',
           'Money not moving analysis in Inventory with the minimum days without moving and the message that nothing is sitting idle',
-          'Análise Dinheiro parado (Dinero parado) em Estoque com o mínimo de dias sem mover e a mensagem de que não há dinheiro parado',
+          'Análise Dinheiro parado em Estoque com o mínimo de dias sem mover e a mensagem de que não há dinheiro parado',
         ],
         caption: [
           'Dinero parado lista los productos cuyo stock no ha bajado en el número de días que fijas arriba a la derecha. Aquí está en 7 y ningún producto cumple. Los que no tienen costo quedan fuera del total.',
@@ -448,7 +448,7 @@ export const labs: RawLabs = {
             [
               'Todos están en la señal Sobra mercadería',
               'All of them are in the Overstock signal',
-              'Todos estão no sinal Sobra de mercadoria',
+              'Todos estão no sinal Excesso de estoque',
             ],
             [
               'No tienen ventas pronosticadas para los próximos meses',
@@ -562,7 +562,7 @@ export const labs: RawLabs = {
           alt: [
             'Formulario de proveedor con el campo Frecuencia de pedido en 7 días',
             'Supplier form with the Order frequency field set to 7 days',
-            'Formulário de fornecedor com o campo Frequência de pedido (Frecuencia de pedido) em 7 dias',
+            'Formulário de fornecedor com o campo Frequência de pedido (dias) em 7 dias',
           ],
           ask: [
             'Indica cada cuánto le pides a este proveedor.',
@@ -573,7 +573,7 @@ export const labs: RawLabs = {
           hint: [
             'Es el campo con el número 7, arriba, cuya etiqueta dice Frecuencia de pedido (días).',
             'It is the field with the number 7, at the top, whose label says Order frequency (days).',
-            'É o campo com o número 7, no alto, cuja etiqueta diz Frequência de pedido (días) (Frecuencia de pedido).',
+            'É o campo com o número 7, no alto, cuja etiqueta diz Frequência de pedido (dias).',
           ],
           done: [
             'La frecuencia entra en el punto de reorden: el pedido de hoy tiene que durar hasta que llegue el siguiente. Vacía cuenta como cero.',
@@ -586,7 +586,7 @@ export const labs: RawLabs = {
           alt: [
             'Sección Pedido mínimo y envío del formulario de proveedor',
             'Minimum order and shipping section of the supplier form',
-            'Seção Pedido mínimo e envio (Pedido mínimo y envío) do formulário de fornecedor',
+            'Seção Pedido mínimo e envio do formulário de fornecedor',
           ],
           ask: [
             'Busca dónde se anota el pedido mínimo en unidades.',
@@ -602,7 +602,7 @@ export const labs: RawLabs = {
           done: [
             'El plan con restricciones del Panel de compras ajusta el pedido a estos datos. Si el proveedor solo vende cajas cerradas, se anota Unidades por caja en el producto.',
             'The constrained plan in the Purchasing panel fits the order to these figures. If the supplier only sells closed boxes, Units per box goes on the product.',
-            'O plano com restrições do Painel de compras ajusta o pedido a esses dados. Se o fornecedor só vende caixas fechadas, anota-se Unidades por caixa (Unidades por caja) no produto.',
+            'O plano com restrições do Painel de compras ajusta o pedido a esses dados. Se o fornecedor só vende caixas fechadas, anota-se Unidades por caixa no produto.',
           ],
         },
         {
@@ -610,7 +610,7 @@ export const labs: RawLabs = {
           alt: [
             'Final del formulario con el botón Crear proveedor',
             'End of the form with the Create supplier button',
-            'Final do formulário com o botão Criar fornecedor (Crear proveedor)',
+            'Final do formulário com o botão Criar fornecedor',
           ],
           ask: [
             'Guarda el proveedor.',
@@ -678,7 +678,7 @@ export const labs: RawLabs = {
           alt: [
             'Reglas del semáforo con el selector Aplicar a en Toda la empresa',
             'Stock signal rules with the Apply to selector on The whole company',
-            'Regras do semáforo com o seletor Aplicar a (Aplicar a) em Toda a empresa (Toda la empresa)',
+            'Regras do semáforo com o seletor Aplicar a em Toda a empresa',
           ],
           ask: [
             'Cambia a quién se aplica la regla, de toda la empresa a un solo proveedor.',
@@ -702,7 +702,7 @@ export const labs: RawLabs = {
           alt: [
             'Reglas del semáforo con el botón Guardar reglas',
             'Stock signal rules with the Save rules button',
-            'Regras do semáforo com o botão Salvar regras (Guardar reglas)',
+            'Regras do semáforo com o botão Salvar regras',
           ],
           ask: [
             'Guarda la regla una vez que hayas visto cuántos productos cambiarían de señal.',

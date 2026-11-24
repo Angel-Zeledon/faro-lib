@@ -34,6 +34,7 @@ const PT_EXTRA = {
   'archivos frente a este pronóstico': 'arquivos em relação a esta previsão',
   'Haz clic en una fila': 'Clique em uma linha',
   'Versión «': 'Versão «',
+  'Mis canales': 'Meus canais',
   'Correo transaccional — Resend primero, SMTP como respaldo.': 'E-mail transacional — Resend primeiro, SMTP como reserva.',
   'SMS por Twilio — aviso de los mensajes del equipo.': 'SMS pela Twilio — aviso para as mensagens da equipe.',
   '/condiciones-comerciales': '/pt/condicoes-comerciais',
@@ -86,7 +87,7 @@ export async function settle(page, ms = 600) {
  */
 export async function openApp({ lang = 'es', email = EMAIL, password = PASSWORD, width = 1440, height = 900,
                                 signIn = true } = {}) {
-  const browser = await chromium.launch({ headless: true })
+  const browser = await chromium.launch({ headless: true, args: ['--font-render-hinting=none'] })
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CR' })
   // Tours and one-time banners would cover the screen in every capture.
   await context.addInitScript(([l]) => {
@@ -103,6 +104,19 @@ export async function openApp({ lang = 'es', email = EMAIL, password = PASSWORD,
         'quickStart-v4']))
     } catch { /* storage blocked */ }
   }, [lang])
+  // On a machine without Segoe UI (the app's system face on Windows), DOCS_FONT_DIR
+  // names a folder with Selawik's .ttf files (microsoft/Selawik, OFL), the free face
+  // with the same metrics: the layout, and so the rectangles of the lessons, match
+  // the captures taken on Windows. The FontFace API: the CSP says nothing about it.
+  if (process.env.DOCS_FONT_DIR) {
+    const faces = [['selawkl', '300'], ['selawk', '400'], ['selawksb', '600'], ['selawkb', '700']].map(([f, w]) =>
+      [w, readFileSync(join(process.env.DOCS_FONT_DIR, `${f}.ttf`)).toString('base64')])
+    await context.addInitScript(list => {
+      for (const [weight, b64] of list) {
+        document.fonts.add(new FontFace('Inter', Uint8Array.from(atob(b64), c => c.charCodeAt(0)), { weight }))
+      }
+    }, faces)
+  }
   const page = await context.newPage()
   const go = async (path, { wait = 600 } = {}) => {
     const sep = path.includes('?') ? '&' : '?'

@@ -7,12 +7,12 @@ export const labs: RawLabs = {
   intro: [
     {
       t: 'tour',
-      title: ['Tu punto de partida: Mis ventas', 'Your starting point: My sales', 'Seu ponto de partida: Minhas vendas (Mis ventas)'],
+      title: ['Tu punto de partida: Mis ventas', 'Your starting point: My sales', 'Seu ponto de partida: Minhas vendas'],
       img: 'mis-ventas-01-subir',
       alt: [
         'La pantalla Mis ventas con los tres pasos arriba y la zona para soltar el archivo.',
         'The My sales screen with the three steps on top and the area to drop the file.',
-        'A tela Minhas vendas (Mis ventas) com os três passos no alto e a área para soltar o arquivo.',
+        'A tela Minhas vendas com os três passos no alto e a área para soltar o arquivo.',
       ],
       points: [
         {
@@ -21,7 +21,7 @@ export const labs: RawLabs = {
           text: [
             'Siempre vas por el mismo camino: **Sube tus ventas**, **Confirma columnas** y **El sistema aprende**. El número que está resaltado te dice dónde estás.',
             'You always follow the same path: **Upload your sales**, **Confirm columns** and **The system learns**. The highlighted number tells you where you are.',
-            'Você segue sempre o mesmo caminho: **Envie suas vendas** (**Sube tus ventas**), **Confirme as colunas** (**Confirma columnas**) e **O sistema aprende** (**El sistema aprende**). O número destacado mostra onde você está.',
+            'Você segue sempre o mesmo caminho: **Envie suas vendas**, **Confirme as colunas** e **O sistema aprende**. O número destacado mostra onde você está.',
           ],
         },
         {
@@ -30,7 +30,7 @@ export const labs: RawLabs = {
           text: [
             'Puedes **Subir archivo nuevo**, **Usar un archivo ya subido** o **Repetir una carga anterior**. La primera vez usas la primera.',
             'You can **Upload a new file**, **Use a file you already uploaded** or **Repeat a previous upload**. The first time you use the first one.',
-            'Você pode **Enviar arquivo novo** (**Subir archivo nuevo**), **Usar um arquivo já enviado** (**Usar un archivo ya subido**) ou **Repetir um envio anterior** (**Repetir una carga anterior**). Na primeira vez, use o primeiro.',
+            'Você pode **Enviar arquivo novo**, **Usar um arquivo já enviado** ou **Repetir um envio anterior**. Na primeira vez, use o primeiro.',
           ],
         },
         {
@@ -57,7 +57,7 @@ export const labs: RawLabs = {
           text: [
             'Si aún no tienes tu archivo, **Probar con datos de ejemplo** carga ventas ficticias, las entrena y te deja en **Pronósticos** con el resultado. Gasta uno de tus entrenamientos del día.',
             'If you do not have your file yet, **Try with sample data** loads fictional sales, trains them and leaves you in **Forecasts** with the result. It uses one of your trainings for the day.',
-            'Se você ainda não tem seu arquivo, **Testar com dados de exemplo** (**Probar con datos de ejemplo**) carrega vendas fictícias, faz o treinamento e deixa você em **Previsões** com o resultado. Gasta um dos seus treinamentos do dia.',
+            'Se você ainda não tem seu arquivo, **Testar com dados de exemplo** carrega vendas fictícias, faz o treinamento e deixa você em **Previsões** com o resultado. Gasta um dos seus treinamentos do dia.',
           ],
         },
       ],
@@ -72,12 +72,12 @@ export const labs: RawLabs = {
         alt: [
           'Mis ventas con la guía "Qué archivo subir: ventas históricas" cerrada debajo de la zona de carga.',
           'My sales with the "What to upload: sales history" guide closed below the drop area.',
-          'Minhas vendas (Mis ventas) com o guia "Qué archivo subir: ventas históricas" fechado abaixo da área de envio.',
+          'Minhas vendas com o guia "Qual arquivo enviar: histórico de vendas" fechado abaixo da área de envio.',
         ],
         caption: [
           'Debajo de la zona de carga está la guía **Qué archivo subir: ventas históricas**. Ábrela antes de exportar: lista las columnas obligatorias y las opcionales.',
           'Below the drop area is the guide **What to upload: sales history**. Open it before you export: it lists the required and the optional columns.',
-          'Abaixo da área de envio está o guia **Qué archivo subir: ventas históricas**. Abra-o antes de exportar: ele lista as colunas obrigatórias e as opcionais.',
+          'Abaixo da área de envio está o guia **Qual arquivo enviar: histórico de vendas**. Abra-o antes de exportar: ele lista as colunas obrigatórias e as opcionais.',
         ],
       },
       ch(
@@ -108,7 +108,7 @@ export const labs: RawLabs = {
             text: [
               'La app te dice cuántas cosas revisó (**Revisamos 4 de 6 cosas**) y nombra cada una: la tabla, los productos, las fechas, la cantidad, los números y el historial.',
               'The app tells you how many things it checked (**We checked 4 of 6 things**) and names each one: the table, the products, the dates, the quantity, the numbers and the history.',
-              'O app diz quantas coisas verificou (**Revisamos 4 de 6 cosas**) e nomeia cada uma: a tabela, os produtos, as datas, a quantidade, os números e o histórico.',
+              'O app diz quantas coisas verificou (**Verificamos 4 de 6 itens**) e nomeia cada uma: a tabela, os produtos, as datas, a quantidade, os números e o histórico.',
             ],
           },
           {
@@ -135,7 +135,7 @@ export const labs: RawLabs = {
             text: [
               'Cuando hay dos lecturas posibles, la app pregunta. Aquí: **¿Cuál columna identifica el producto?** Elige mirando los ejemplos, no el nombre de la columna.',
               'When there are two possible readings, the app asks. Here: **Which column identifies the product?** Choose by looking at the examples, not at the column name.',
-              'Quando há duas leituras possíveis, o app pergunta. Aqui: **Qual coluna identifica o produto?** (**¿Cuál columna identifica el producto?**) Escolha olhando os exemplos, não o nome da coluna.',
+              'Quando há duas leituras possíveis, o app pergunta. Aqui: **Qual coluna identifica o produto?** Escolha olhando os exemplos, não o nome da coluna.',
             ],
           },
         ],
@@ -180,7 +180,7 @@ export const labs: RawLabs = {
             text: [
               'Este enlace muestra u oculta la lista completa. Pasa de **Ver todas las columnas (avanzado)** a **Ocultar las columnas (avanzado)**.',
               'This link shows or hides the full list. It switches between showing all the columns (advanced) and **Hide the columns (advanced)**.',
-              'Este link mostra ou oculta a lista completa. Alterna entre ver todas as colunas (avançado) e **Ocultar as colunas (avançado)** (**Ocultar las columnas (avanzado)**).',
+              'Este link mostra ou oculta a lista completa. Alterna entre **Ver todas as colunas (avançado)** e **Ocultar as colunas (avançado)**.',
             ],
           },
           {
@@ -189,7 +189,7 @@ export const labs: RawLabs = {
             text: [
               'Código del producto, Fecha y Cantidad vendida llevan una estrella roja. Mientras estén en **Selecciona una columna**, la app no puede seguir.',
               'Product code, Date and Quantity sold carry a red star. While they say **Select a column**, the app cannot go on.',
-              'Código do produto, Data e Quantidade vendida têm uma estrela vermelha. Enquanto estiverem em **Selecione uma coluna** (**Selecciona una columna**), o app não pode continuar.',
+              'Código do produto, Data e Quantidade vendida têm uma estrela vermelha. Enquanto estiverem em **Selecione uma coluna**, o app não pode continuar.',
             ],
           },
           {
@@ -198,7 +198,7 @@ export const labs: RawLabs = {
             text: [
               'Si vendes en varias sucursales, aquí eliges la columna que las nombra. Si no, se queda en **No está en mi archivo** y la app lo toma como una sola tienda.',
               'If you sell in several branches, here you choose the column that names them. If not, it stays on **Not in my file** and the app treats it as a single store.',
-              'Se você vende em várias filiais, aqui escolhe a coluna que as nomeia. Se não, fica em **Não está no meu arquivo** (**No está en mi archivo**) e o app considera uma loja só.',
+              'Se você vende em várias filiais, aqui escolhe a coluna que as nomeia. Se não, fica em **Não está no meu arquivo** e o app considera uma loja só.',
             ],
           },
         ],
@@ -216,7 +216,7 @@ export const labs: RawLabs = {
     // 4 Detalle
     [
       ch(
-        ['Tus fechas distintas están separadas por 7 días y en **Resumir tus ventas por** dejas **Auto (recomendado)**. ¿Qué detalle propio tiene tu archivo?', 'Your distinct dates are 7 days apart and under **Sum up your sales by** you leave **Auto (recommended)**. What detail does your file have by itself?', 'Suas datas distintas estão separadas por 7 dias e em **Resumir suas vendas por** (**Resumir tus ventas por**) você deixa **Auto (recomendado)**. Qual é o detalhe próprio do seu arquivo?'],
+        ['Tus fechas distintas están separadas por 7 días y en **Resumir tus ventas por** dejas **Auto (recomendado)**. ¿Qué detalle propio tiene tu archivo?', 'Your distinct dates are 7 days apart and under **Sum up your sales by** you leave **Auto (recommended)**. What detail does your file have by itself?', 'Suas datas distintas estão separadas por 7 dias e em **Resumir suas vendas por** você deixa **Automático (recomendado)**. Qual é o detalhe próprio do seu arquivo?'],
         [
           ['Semanal', 'Weekly', 'Semanal'],
           ['Diario', 'Daily', 'Diário'],
@@ -243,7 +243,7 @@ export const labs: RawLabs = {
             text: [
               '**4 semanas**, **8 semanas** o **6 meses**. También puedes escribir **Otro plazo**. Hasta dónde llega de verdad depende del detalle que se entrene.',
               '**4 weeks**, **8 weeks** or **6 months**. You can also type **Another period**. How far it really reaches depends on the detail that gets trained.',
-              '**4 semanas**, **8 semanas** ou **6 meses**. Você também pode digitar **Outro prazo** (**Otro plazo**). Até onde realmente chega depende do detalhe que for treinado.',
+              '**4 semanas**, **8 semanas** ou **6 meses**. Você também pode digitar **Outro prazo**. Até onde realmente chega depende do detalhe que for treinado.',
             ],
           },
           {
@@ -261,7 +261,7 @@ export const labs: RawLabs = {
             text: [
               '**Rápido**, **Equilibrado** o **Más preciso**: cuántos modelos compiten por cada producto. Con **Equilibrado** son 5 y gana el que mejor acierta.',
               '**Fast**, **Balanced** or **More accurate**: how many models compete for each product. With **Balanced** there are 5 and the most accurate wins.',
-              '**Rápido**, **Equilibrado** ou **Mais preciso** (**Más preciso**): quantos modelos competem por cada produto. Com **Equilibrado** são 5 e ganha o que mais acerta.',
+              '**Rápido**, **Equilibrado** ou **Mais preciso**: quantos modelos competem por cada produto. Com **Equilibrado** são 5 e ganha o que mais acerta.',
             ],
           },
           {
@@ -294,7 +294,7 @@ export const labs: RawLabs = {
           ['Te quedas mirando, porque si sales se cancela', 'You stay and watch, because leaving cancels it', 'Fica olhando, porque se sair ele é cancelado'],
           ['Subes el archivo otra vez para no perder tiempo', 'You upload the file again to save time', 'Envia o arquivo de novo para ganhar tempo'],
         ],
-        ['El entrenamiento no depende de tu pantalla. Si vuelves a **Mis ventas** mientras sigue, ves el avance real. Subir otra vez solo gastaría otro entrenamiento del día.', 'Training does not depend on your screen. If you go back to **My sales** while it runs, you see the real progress. Uploading again would only use another training of the day.', 'O treinamento não depende da sua tela. Se você voltar a **Minhas vendas** (**Mis ventas**) enquanto ele roda, vê o avanço real. Enviar de novo só gastaria outro treinamento do dia.'],
+        ['El entrenamiento no depende de tu pantalla. Si vuelves a **Mis ventas** mientras sigue, ves el avance real. Subir otra vez solo gastaría otro entrenamiento del día.', 'Training does not depend on your screen. If you go back to **My sales** while it runs, you see the real progress. Uploading again would only use another training of the day.', 'O treinamento não depende da sua tela. Se você voltar a **Minhas vendas** enquanto ele roda, vê o avanço real. Enviar de novo só gastaria outro treinamento do dia.'],
       ),
     ],
     // 7 Mantener al día
@@ -324,7 +324,7 @@ export const labs: RawLabs = {
             text: [
               'Las columnas **Planifica hasta**, **Detalle** y **Productos** cuentan cada corrida. Aquí hay una diaria y otra semanal del mismo archivo: son vistas de un mismo entrenamiento.',
               'The **Plan through**, **Detail** and **Products** columns describe each run. Here there is a daily and a weekly one of the same file: they are views of one training.',
-              'As colunas **Planeja até** (**Planifica hasta**), **Detalhe** (**Detalle**) e **Produtos** descrevem cada rodada. Aqui há uma diária e uma semanal do mesmo arquivo: são visões de um mesmo treinamento.',
+              'As colunas **Planeja até**, **Detalhe** e **Produtos** descrevem cada rodada. Aqui há uma diária e uma semanal do mesmo arquivo: são visões de um mesmo treinamento.',
             ],
           },
           {
@@ -361,7 +361,7 @@ export const labs: RawLabs = {
       steps: [
         {
           img: 'mis-ventas-01-subir',
-          alt: ['La pantalla Mis ventas lista para recibir un archivo.', 'The My sales screen ready to receive a file.', 'A tela Minhas vendas (Mis ventas) pronta para receber um arquivo.'],
+          alt: ['La pantalla Mis ventas lista para recibir un archivo.', 'The My sales screen ready to receive a file.', 'A tela Minhas vendas pronta para receber um arquivo.'],
           ask: ['Entrega tu archivo nuevo a la app.', 'Hand your new file to the app.', 'Entregue seu arquivo novo ao app.'],
           at: at([39.8, 46.7, 35.8, 22.7], [39.8, 48.9, 35.8, 22.5]),
           hint: ['Es el recuadro grande con borde punteado.', 'It is the big box with a dashed border.', 'É a caixa grande com borda pontilhada.'],
@@ -413,7 +413,7 @@ export const labs: RawLabs = {
           ask: ['Entra a la opción para traer ventas nuevas a este archivo.', 'Go to the option to bring new sales into this file.', 'Entre na opção para trazer vendas novas a este arquivo.'],
           at: at([60.7, 28.7, 7.7, 3.3], [61.5, 28.7, 5.2, 3.3]),
           hint: ['Es la última pestaña, a la derecha de Análisis.', 'It is the last tab, to the right of Analysis.', 'É a última aba, à direita de Análise.'],
-          done: ['Ahí eliges **Agregar ventas** para sumar los días nuevos sin borrar nada.', 'There you choose **Add sales** to add the new days without deleting anything.', 'Ali você escolhe **Adicionar vendas** (**Agregar ventas**) para somar os dias novos sem apagar nada.'],
+          done: ['Ahí eliges **Agregar ventas** para sumar los días nuevos sin borrar nada.', 'There you choose **Add sales** to add the new days without deleting anything.', 'Ali você escolhe **Adicionar vendas** para somar os dias novos sem apagar nada.'],
         },
         {
           img: 'historial-01-lista',
@@ -435,7 +435,7 @@ export const labs: RawLabs = {
       outcome: [
         'Sumaste las ventas nuevas y liberaste cupo sin perder nada. Lo siguiente es **Actualizar con las ventas nuevas** en Pronósticos.',
         'You added the new sales and freed a slot without losing anything. Next is **Update with the new sales** in Forecasts.',
-        'Você somou as vendas novas e liberou vaga sem perder nada. O próximo passo é **Atualizar com as vendas novas** (**Actualizar con las ventas nuevas**) em Previsões.',
+        'Você somou as vendas novas e liberou vaga sem perder nada. O próximo passo é **Atualizar com as vendas novas** em Previsões.',
       ],
     },
     { t: 'sim', sim: 'columns' },

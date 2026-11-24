@@ -13,7 +13,7 @@ export const labs: RawLabs = {
       alt: [
         'Asistente IA con el saludo y el resumen del día, las preguntas sugeridas y la lista de conversaciones',
         'AI Assistant with the greeting and the day summary, the suggested questions and the list of conversations',
-        'Assistente IA (Asistente IA) com a saudação e o resumo do dia, as perguntas sugeridas e a lista de conversas',
+        'Assistente IA com a saudação e o resumo do dia, as perguntas sugeridas e a lista de conversas',
       ],
       points: [
         {
@@ -138,7 +138,7 @@ export const labs: RawLabs = {
           why: [
             'Una pregunta sobre un producto concreto se responde con sus datos. «¿Cómo voy?» es demasiado vaga, y el total de ventas de toda la empresa en un periodo está en Mis ventas, no en el asistente.',
             'A question about a specific product is answered with its data. "How am I doing?" is too vague, and the company-wide sales total for a period is in My sales, not in the assistant.',
-            'Uma pergunta sobre um produto específico é respondida com seus dados. "Como estou indo?" é vaga demais, e o total de vendas de toda a empresa em um período está em Minhas vendas (Mis ventas), não no assistente.',
+            'Uma pergunta sobre um produto específico é respondida com seus dados. "Como estou indo?" é vaga demais, e o total de vendas de toda a empresa em um período está em Minhas vendas, não no assistente.',
           ],
         },
       },
@@ -157,12 +157,12 @@ export const labs: RawLabs = {
             [
               'La etiqueta Revisa las cifras',
               'The label Check the figures',
-              'O rótulo Revise os números (Revisa las cifras)',
+              'O rótulo Confira os números',
             ],
             [
               'La etiqueta Tus datos, igual que si estuviera comprobada',
               'The label Your data, just as if it were verified',
-              'O rótulo Seus dados (Tus datos), como se estivesse comprovada',
+              'O rótulo Seus dados, como se estivesse comprovada',
             ],
             [
               'Nada: StockAI borra el número sin avisar',
@@ -173,7 +173,7 @@ export const labs: RawLabs = {
           why: [
             'StockAI busca cada número en tus datos después de que el modelo responde. Si alguno queda sin respaldo, lo avisa con la etiqueta Revisa las cifras para que verifiques ese dato antes de usarlo.',
             'StockAI looks up every number in your data after the model answers. If one stays unsupported, it says so with the Check the figures label so you verify that figure before using it.',
-            'O StockAI procura cada número nos seus dados depois que o modelo responde. Se algum fica sem respaldo, avisa com o rótulo Revise os números (Revisa las cifras) para você verificar esse dado antes de usá-lo.',
+            'O StockAI procura cada número nos seus dados depois que o modelo responde. Se algum fica sem respaldo, avisa com o rótulo Confira os números para você verificar esse dado antes de usá-lo.',
           ],
         },
       },
@@ -192,7 +192,7 @@ export const labs: RawLabs = {
             [
               'Muestra Voy a: con lo que haría y espera tu «sí»',
               'It shows I will: with what it would do and waits for your "yes"',
-              'Mostra Vou: (Voy a:) com o que faria e espera seu "sim"',
+              'Mostra Vou: com o que faria e espera seu "sim"',
             ],
             [
               'Lo cambia al instante, porque lo pediste',
@@ -226,7 +226,7 @@ export const labs: RawLabs = {
         alt: [
           'Tarjeta Vincular WhatsApp en Mi cuenta con el país, el número y el botón Enviar código',
           'Link WhatsApp card in My account with the country, the number and the Send code button',
-          'Cartão Vincular WhatsApp em Minha conta (Mi cuenta) com o país, o número e o botão Enviar código',
+          'Cartão Vincular WhatsApp em Minha conta com o país, o número e o botão Enviar código',
         ],
         points: [
           {
@@ -339,7 +339,7 @@ export const labs: RawLabs = {
         alt: [
           'Formulario de nuevo webhook en Automatización con la dirección, la lista de eventos y los botones Cancelar y Guardar',
           'New webhook form in Automation with the address, the list of events and the Cancel and Save buttons',
-          'Formulário de novo webhook em Automação (Automatización) com o endereço, a lista de eventos e os botões Cancelar e Salvar (Guardar)',
+          'Formulário de novo webhook em Automação com o endereço, a lista de eventos e os botões Cancelar e Salvar',
         ],
         points: [
           {
@@ -362,7 +362,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [90.2, 77.8, 5.4, 3.3], en: [91.5, 77.8, 4.2, 3.3] },
-            label: ['Guardar', 'Save', 'Salvar (Guardar)'],
+            label: ['Guardar', 'Save', 'Salvar'],
             text: [
               'Crea el webhook. La clave de firma se muestra una sola vez: cópiala en tu sistema para comprobar que los mensajes vienen de StockAI.',
               'It creates the webhook. The signing key is shown only once: copy it into your system to check that messages come from StockAI.',
@@ -383,7 +383,7 @@ export const labs: RawLabs = {
             [
               'Rotar clave: crea otra y la anterior deja de valer al instante',
               'Rotate key: it creates another and the old one stops working at once',
-              'Girar chave (Rotar clave): cria outra e a anterior deixa de valer na hora',
+              'Rotacionar chave: cria outra e a anterior deixa de valer na hora',
             ],
             [
               'Abrir el webhook y volver a ver la clave de siempre',
@@ -399,7 +399,7 @@ export const labs: RawLabs = {
           why: [
             'La clave se muestra una sola vez. Si se pierde, Rotar clave genera una nueva, y tu sistema debe actualizarla porque la anterior ya no sirve.',
             'The key is shown only once. If it is lost, Rotate key generates a new one, and your system has to update it because the old one no longer works.',
-            'A chave é mostrada uma única vez. Se for perdida, Girar chave gera uma nova, e seu sistema deve atualizá-la porque a anterior já não serve.',
+            'A chave é mostrada uma única vez. Se for perdida, Rotacionar chave gera uma nova, e seu sistema deve atualizá-la porque a anterior já não serve.',
           ],
         },
       },
@@ -580,7 +580,7 @@ export const labs: RawLabs = {
           alt: [
             'Pestaña Avisos automáticos sin webhooks configurados y el botón Agregar webhook',
             'Automatic notices tab with no webhooks configured and the Add webhook button',
-            'Aba Avisos automáticos (Avisos automáticos) sem webhooks configurados e o botão Adicionar webhook (Agregar webhook)',
+            'Aba Avisos automáticos sem webhooks configurados e o botão Adicionar webhook',
           ],
           ask: [
             'Empieza a crear un aviso para otro sistema.',
@@ -628,7 +628,7 @@ export const labs: RawLabs = {
           alt: [
             'Formulario de webhook con los botones Cancelar y Guardar',
             'Webhook form with the Cancel and Save buttons',
-            'Formulário de webhook com os botões Cancelar e Salvar (Guardar)',
+            'Formulário de webhook com os botões Cancelar e Salvar',
           ],
           ask: [
             'Guarda el webhook.',
@@ -683,7 +683,7 @@ export const labs: RawLabs = {
           hint: [
             'Está bajo el rótulo URL del servidor, en un recuadro gris con letra de máquina.',
             'It is under the label Server URL, in a grey box with monospaced type.',
-            'Está sob o rótulo URL do servidor (URL del servidor), num quadro cinza com letra de máquina.',
+            'Está sob o rótulo URL do servidor, num quadro cinza com letra de máquina.',
           ],
           done: [
             'Esa es la dirección del servidor MCP. En claude.ai y ChatGPT la pegas como conector y inicias sesión en StockAI.',
@@ -720,7 +720,7 @@ export const labs: RawLabs = {
           alt: [
             'Parte superior de la sección MCP con el botón Generar una clave',
             'Top of the MCP section with the Generate a key button',
-            'Parte superior da seção MCP com o botão Gerar uma chave (Generar una clave)',
+            'Parte superior da seção MCP com o botão Gerar uma chave',
           ],
           ask: [
             'Para una herramienta que no es claude.ai ni ChatGPT, crea la llave que necesitará.',
@@ -731,12 +731,12 @@ export const labs: RawLabs = {
           hint: [
             'Es el botón con un icono de llave, arriba, junto a Referencia completa de la API.',
             'It is the button with a key icon, at the top, next to Full API reference.',
-            'É o botão com um ícone de chave, no alto, ao lado de Referência completa da API (Referencia completa de la API).',
+            'É o botão com um ícone de chave, no alto, ao lado de Referência completa da API.',
           ],
           done: [
             'Elige primero solo lectura. Cuando entiendas cómo se comporta, puedes subir a lectura y escritura. Cada llamada cuenta en el consumo de la pantalla y la llave se revoca en Automatización.',
             'Choose read-only first. Once you understand how it behaves, you can move up to read and write. Every call counts in the screen\'s usage and the key is revoked under Automation.',
-            'Escolha primeiro só leitura. Quando entender como ele se comporta, você pode subir para leitura e escrita. Cada chamada conta no consumo da tela e a chave é revogada em Automação (Automatización).',
+            'Escolha primeiro só leitura. Quando entender como ele se comporta, você pode subir para leitura e escrita. Cada chamada conta no consumo da tela e a chave é revogada em Automação.',
           ],
         },
       ],
@@ -815,7 +815,7 @@ export const labs: RawLabs = {
           ['Las cifras se comprobaron contra tus datos', 'The figures were checked against your data', 'Os números foram conferidos com seus dados'],
         ],
         [
-          ['Revisa las cifras', 'Check the figures', 'Revise os números'],
+          ['Revisa las cifras', 'Check the figures', 'Confira os números'],
           ['Alguna cifra quedó sin respaldo en tus datos', 'A figure stayed without support in your data', 'Algum número ficou sem respaldo nos seus dados'],
         ],
         [

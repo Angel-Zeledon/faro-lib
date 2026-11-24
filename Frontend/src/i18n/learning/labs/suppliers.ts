@@ -4,17 +4,17 @@ export const labs: RawLabs = {
   intro: [
     {
       t: 'tour',
-      title: ['La pantalla Proveedores', 'The Suppliers screen', 'A tela Fornecedores (Proveedores)'],
+      title: ['La pantalla Proveedores', 'The Suppliers screen', 'A tela Fornecedores'],
       img: 'proveedores-01-lista',
       alt: [
         'Lista de proveedores con sus tiempos de entrega, aprendizaje, términos de pago y contacto',
         'List of suppliers with their lead times, learning, payment terms and contact',
-        'Lista de fornecedores com prazos de entrega, aprendizado, condições de pagamento e contato (captura em espanhol)',
+        'Lista de fornecedores com prazos de entrega, aprendizado, condições de pagamento e contato',
       ],
       points: [
         {
           at: { es: [87.0, 8.0, 11.7, 4.3], en: [89.6, 8.0, 9.0, 4.3] },
-          label: ['Agregar proveedor', 'Add supplier', 'Adicionar fornecedor (Agregar proveedor)'],
+          label: ['Agregar proveedor', 'Add supplier', 'Adicionar fornecedor'],
           text: [
             'Abre la ficha de un proveedor nuevo. Solo el nombre es obligatorio.',
             'Opens the form for a new supplier. Only the name is required.',
@@ -23,7 +23,7 @@ export const labs: RawLabs = {
         },
         {
           at: { es: [67.5, 8.0, 11.7, 4.3], en: [72.0, 8.0, 9.6, 4.3] },
-          label: ['Importar proveedores', 'Import suppliers', 'Importar fornecedores (Importar proveedores)'],
+          label: ['Importar proveedores', 'Import suppliers', 'Importar fornecedores'],
           text: [
             'Sube tu lista en CSV o Excel para no escribirlos uno por uno.',
             'Upload your list as CSV or Excel so you do not type them one by one.',
@@ -41,7 +41,7 @@ export const labs: RawLabs = {
         },
         {
           at: { es: [27.5, 20.7, 18.5, 43.0], en: [28.0, 20.7, 15.0, 43.0] },
-          label: ['Tiempo de entrega y cuánto se atrasa', 'Lead time and how much it slips', 'Prazo de entrega e quanto atrasa (Tiempo de entrega y Cuánto se atrasa)'],
+          label: ['Tiempo de entrega y cuánto se atrasa', 'Lead time and how much it slips', 'Prazo de entrega e quanto atrasa'],
           text: [
             'Los días que tarda en llegar un pedido y cuánto puede moverse esa cifra.',
             'The days an order takes to arrive and how much that number can move.',
@@ -50,7 +50,7 @@ export const labs: RawLabs = {
         },
         {
           at: { es: [48.0, 20.7, 21.5, 43.0], en: [45.0, 20.7, 24.5, 43.0] },
-          label: ['Aprendizaje', 'Learning', 'Aprendizado (Aprendizaje)'],
+          label: ['Aprendizaje', 'Learning', 'Aprendizado'],
           text: [
             'Dice cuántas entregas te faltan para que StockAI ajuste solo el tiempo de entrega.',
             'Says how many deliveries are missing before StockAI adjusts the lead time on its own.',
@@ -94,12 +94,12 @@ export const labs: RawLabs = {
         alt: [
           'Columnas de tiempo de entrega, cuánto se atrasa y aprendizaje de la lista de proveedores',
           'Lead time, how much it slips and learning columns of the supplier list',
-          'Colunas de prazo de entrega, quanto atrasa e aprendizado da lista de fornecedores (captura em espanhol)',
+          'Colunas de prazo de entrega, quanto atrasa e aprendizado da lista de fornecedores',
         ],
         points: [
           {
             at: { es: [27.5, 20.7, 8.5, 43.0], en: [28.0, 20.7, 7.0, 43.0] },
-            label: ['Tiempo de entrega', 'Lead time', 'Prazo de entrega (Tiempo de entrega)'],
+            label: ['Tiempo de entrega', 'Lead time', 'Prazo de entrega'],
             text: [
               'Es el número que se usa hoy para ese proveedor: el escrito o, si ya hay tres entregas, el aprendido.',
               'This is the number used today for that supplier: the one you wrote or, once there are three deliveries, the learned one.',
@@ -108,7 +108,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [38.0, 20.7, 8.5, 43.0], en: [34.5, 20.7, 8.5, 43.0] },
-            label: ['Cuánto se atrasa', 'How much it slips', 'Quanto atrasa (Cuánto se atrasa)'],
+            label: ['Cuánto se atrasa', 'How much it slips', 'Quanto atrasa'],
             text: [
               'La variabilidad. A más variabilidad, más colchón de stock.',
               'The variability. The more it slips, the bigger the stock cushion.',
@@ -117,7 +117,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [48.0, 20.7, 21.5, 43.0], en: [45.0, 20.7, 24.5, 43.0] },
-            label: ['Aprendizaje', 'Learning', 'Aprendizado (Aprendizaje)'],
+            label: ['Aprendizaje', 'Learning', 'Aprendizado'],
             text: [
               'En la captura casi todos dicen que aún no hay entregas. Granos del Valle lleva 1 de 3.',
               'In the capture almost all say there are no deliveries yet. Granos del Valle has 1 of 3.',
@@ -156,12 +156,12 @@ export const labs: RawLabs = {
         alt: [
           'Parte baja de la ficha de un proveedor: frecuencia de pedido, pedido mínimo y envío, notas y botón de crear',
           'Lower part of a supplier form: order frequency, minimum order and shipping, notes and the create button',
-          'Parte de baixo da ficha de um fornecedor: frequência de pedido, pedido mínimo e envio, observações e botão de criar (captura em espanhol)',
+          'Parte de baixo da ficha de um fornecedor: frequência de pedido, pedido mínimo e envio, observações e botão de criar',
         ],
         points: [
           {
             at: { es: [18.4, 8.3, 38.8, 6.7], en: [18.4, 8.3, 38.8, 6.7] },
-            label: ['Frecuencia de pedido (días)', 'Order frequency (days)', 'Frequência de pedido (dias) (Frecuencia de pedido)'],
+            label: ['Frecuencia de pedido (días)', 'Order frequency (days)', 'Frequência de pedido (dias)'],
             text: [
               'Aquí hay un 7: se le compra una vez por semana. La cantidad sugerida alcanza hasta el siguiente pedido.',
               'It shows 7 here: you buy from this supplier once a week. The suggested quantity lasts until the next order.',
@@ -170,7 +170,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [18.4, 48.7, 78.5, 9.5], en: [18.4, 48.7, 78.5, 9.5] },
-            label: ['Notas', 'Notes', 'Observações (Notas)'],
+            label: ['Notas', 'Notes', 'Observações'],
             text: [
               'Texto libre para lo que no cabe en un campo, como los días de reparto.',
               'Free text for what does not fit a field, such as delivery days.',
@@ -179,7 +179,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [86.6, 60.4, 10.3, 4.1], en: [87.1, 60.4, 9.7, 4.1] },
-            label: ['Crear proveedor', 'Create supplier', 'Criar fornecedor (Crear proveedor)'],
+            label: ['Crear proveedor', 'Create supplier', 'Criar fornecedor'],
             text: [
               'Guarda la ficha. Lo que dejaste vacío queda vacío, sin inventar nada.',
               'Saves the record. What you left empty stays empty, nothing is made up.',
@@ -218,12 +218,12 @@ export const labs: RawLabs = {
         alt: [
           'Bloque Pedido mínimo y envío de la ficha del proveedor',
           'Minimum order and shipping block of the supplier form',
-          'Bloco de pedido mínimo e envio da ficha do fornecedor (captura em espanhol)',
+          'Bloco de pedido mínimo e envio da ficha do fornecedor',
         ],
         points: [
           {
             at: { es: [18.4, 23.3, 79.2, 7.0], en: [18.4, 23.3, 79.2, 7.0] },
-            label: ['Pedido mínimo (monto y unidades)', 'Minimum order (amount and units)', 'Pedido mínimo (valor e unidades) (Pedido mínimo)'],
+            label: ['Pedido mínimo (monto y unidades)', 'Minimum order (amount and units)', 'Pedido mínimo (valor e unidades)'],
             text: [
               'Es el mínimo del pedido entero, no de un producto. Déjalo vacío si no aplica.',
               'This is the minimum of the whole order, not of one product. Leave it empty if it does not apply.',
@@ -232,7 +232,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [18.4, 32.0, 79.2, 7.0], en: [18.4, 32.0, 79.2, 7.0] },
-            label: ['Capacidad por envío', 'Capacity per shipment', 'Capacidade por envio (Capacidad por envío)'],
+            label: ['Capacidad por envío', 'Capacity per shipment', 'Capacidade por envio'],
             text: [
               'Metros cúbicos y kilos que caben en un camión o contenedor.',
               'Cubic meters and kilos that fit in one truck or container.',
@@ -241,7 +241,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [18.4, 40.4, 38.8, 6.7], en: [18.4, 40.4, 38.8, 6.7] },
-            label: ['Costo por envío', 'Cost per shipment', 'Custo por envio (Costo por envío)'],
+            label: ['Costo por envío', 'Cost per shipment', 'Custo por envio'],
             text: [
               'Lo que cuesta cada viaje. Sirve al plan con restricciones de Compras.',
               'What each trip costs. The constrained plan in Purchases uses it.',
@@ -280,12 +280,12 @@ export const labs: RawLabs = {
         alt: [
           'Panel de escalas de precio de un proveedor con producto, cantidad mínima y precio unitario',
           'Price breaks panel of a supplier with product, minimum quantity and unit price',
-          'Painel de faixas de preço de um fornecedor com produto, quantidade mínima e preço unitário (captura em espanhol)',
+          'Painel de faixas de preço de um fornecedor com produto, quantidade mínima e preço unitário',
         ],
         points: [
           {
             at: { es: [2.5, 69.3, 24.0, 20.5], en: [2.5, 68.3, 24.5, 20.5] },
-            label: ['Producto', 'Product', 'Produto (Producto)'],
+            label: ['Producto', 'Product', 'Produto'],
             text: [
               'El código del producto al que aplica la escala, por ejemplo SKU-001.',
               'The code of the product the tier applies to, for example SKU-001.',
@@ -294,7 +294,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [26.6, 69.3, 34.5, 20.5], en: [27.2, 68.3, 34.0, 20.5] },
-            label: ['Cantidad mínima y precio unitario', 'Minimum quantity and unit price', 'Quantidade mínima e preço unitário (Cantidad mínima, Precio unitario)'],
+            label: ['Cantidad mínima y precio unitario', 'Minimum quantity and unit price', 'Quantidade mínima e preço unitário'],
             text: [
               'Desde cuántas unidades baja el precio y a cuánto queda. Los dos tienen que ser mayores que 0.',
               'From how many units the price drops and what it drops to. Both must be greater than 0.',
@@ -303,7 +303,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [87.3, 76.2, 10.3, 13.5], en: [90.0, 75.5, 7.7, 13.0] },
-            label: ['Agregar escala', 'Add tier', 'Adicionar faixa (Agregar escala)'],
+            label: ['Agregar escala', 'Add tier', 'Adicionar faixa'],
             text: [
               'Guarda el peldaño. Si repites producto y cantidad mínima, reemplaza el precio anterior.',
               'Saves the step. If you repeat product and minimum quantity, it replaces the old price.',
@@ -342,12 +342,12 @@ export const labs: RawLabs = {
         alt: [
           'Lista de proveedores con el botón de importar, el buscador y los iconos de acciones',
           'Supplier list with the import button, the search box and the action icons',
-          'Lista de fornecedores com o botão de importar, a busca e os ícones de ações (captura em espanhol)',
+          'Lista de fornecedores com o botão de importar, a busca e os ícones de ações',
         ],
         points: [
           {
             at: { es: [67.5, 8.0, 11.7, 4.3], en: [72.0, 8.0, 9.6, 4.3] },
-            label: ['Importar proveedores', 'Import suppliers', 'Importar fornecedores (Importar proveedores)'],
+            label: ['Importar proveedores', 'Import suppliers', 'Importar fornecedores'],
             text: [
               'Para los que ya existen eliges dejarlos como están o actualizarlos. Una celda vacía nunca borra lo que tienes.',
               'For those that already exist you choose to leave them or update them. An empty cell never erases what you have.',
@@ -404,12 +404,12 @@ export const labs: RawLabs = {
         alt: [
           'Scorecard de proveedores con recepciones, tiempo de entrega real, declarado, tendencia, porcentajes y valor comprado',
           'Supplier scorecard with receptions, real lead time, declared, trend, percentages and purchased value',
-          'Scorecard de fornecedores com recebimentos, prazo real, declarado, tendência, porcentagens e valor comprado (captura em espanhol)',
+          'Scorecard de fornecedores com recebimentos, prazo real, declarado, tendência, porcentagens e valor comprado',
         ],
         points: [
           {
             at: { es: [26.0, 14.3, 5.5, 23.3], en: [29.5, 14.3, 5.5, 23.3] },
-            label: ['Recepciones', 'Receptions', 'Recebimentos (Recepciones)'],
+            label: ['Recepciones', 'Receptions', 'Recepções'],
             text: [
               'Cuántas órdenes recibidas completas tiene cada proveedor. Granos del Valle tiene 1, los otros dos 0.',
               'How many fully received orders each supplier has. Granos del Valle has 1, the other two 0.',
@@ -418,7 +418,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [56.6, 14.3, 7.2, 23.3], en: [55.5, 14.3, 8.8, 23.3] },
-            label: ['% A tiempo', '% On time', '% No prazo (% A tiempo)'],
+            label: ['% A tiempo', '% On time', '% No prazo'],
             text: [
               'Muestra 100 % con la marca «provisional»: sale de una sola entrega.',
               'Shows 100% with the "provisional" mark: it comes from a single delivery.',
@@ -436,7 +436,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [50.2, 14.3, 5.2, 23.3], en: [50.2, 14.3, 4.6, 23.3] },
-            label: ['Tendencia', 'Trend', 'Tendência (Tendencia)'],
+            label: ['Tendencia', 'Trend', 'Tendência'],
             text: [
               'Dice «Aún no» en las tres filas: hacen falta al menos 6 entregas para hablar de tendencia.',
               'It says "Not yet" in all three rows: at least 6 deliveries are needed to talk about a trend.',
@@ -542,7 +542,7 @@ export const labs: RawLabs = {
       steps: [
         {
           img: 'proveedores-01-lista',
-          alt: ['Lista de proveedores', 'Supplier list', 'Lista de fornecedores (captura em espanhol)'],
+          alt: ['Lista de proveedores', 'Supplier list', 'Lista de fornecedores'],
           ask: ['Empieza una ficha nueva.', 'Start a new record.', 'Comece uma ficha nova.'],
           at: { es: [87.0, 8.0, 11.7, 4.3], en: [89.6, 8.0, 9.0, 4.3] },
           hint: ['Es el botón verde de arriba a la derecha.', 'It is the green button at the top right.', 'É o botão verde no alto à direita.'],
@@ -550,7 +550,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'proveedores-02-formulario',
-          alt: ['Ficha del proveedor', 'Supplier form', 'Ficha do fornecedor (captura em espanhol)'],
+          alt: ['Ficha del proveedor', 'Supplier form', 'Ficha do fornecedor'],
           ask: ['Dile a StockAI cada cuánto le compras.', 'Tell StockAI how often you buy from it.', 'Diga ao StockAI com que frequência você compra dele.'],
           at: { es: [18.4, 8.3, 38.8, 6.7], en: [18.4, 8.3, 38.8, 6.7] },
           hint: ['Es el campo que dice cuántos días hay entre pedidos.', 'It is the field about the days between orders.', 'É o campo sobre os dias entre pedidos.'],
@@ -558,7 +558,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'proveedores-02-formulario',
-          alt: ['Ficha del proveedor', 'Supplier form', 'Ficha do fornecedor (captura em espanhol)'],
+          alt: ['Ficha del proveedor', 'Supplier form', 'Ficha do fornecedor'],
           ask: ['Anota que no despacha menos de 5.000 en total.', 'Record that it will not ship under 5,000 in total.', 'Anote que ele não despacha menos de 5.000 no total.'],
           at: { es: [18.4, 23.3, 38.8, 7.0], en: [18.4, 23.3, 38.8, 7.0] },
           hint: ['Está en el bloque de pedido mínimo y envío, el campo de monto.', 'It is in the minimum order and shipping block, the amount field.', 'Está no bloco de pedido mínimo e envio, o campo de valor.'],
@@ -566,7 +566,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'proveedores-02-formulario',
-          alt: ['Ficha del proveedor', 'Supplier form', 'Ficha do fornecedor (captura em espanhol)'],
+          alt: ['Ficha del proveedor', 'Supplier form', 'Ficha do fornecedor'],
           ask: ['Guarda el proveedor.', 'Save the supplier.', 'Salve o fornecedor.'],
           at: { es: [86.6, 60.4, 10.3, 4.1], en: [87.1, 60.4, 9.7, 4.1] },
           hint: ['Es el botón verde al final de la ficha.', 'It is the green button at the end of the form.', 'É o botão verde no fim da ficha.'],

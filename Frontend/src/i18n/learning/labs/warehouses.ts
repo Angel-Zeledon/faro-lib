@@ -12,7 +12,7 @@ export const labs: RawLabs = {
       alt: [
         'Inventario con el selector de bodegas y el menú de Configurar bodegas abierto.',
         'Inventory with the warehouse selector and the warehouse settings menu open.',
-        'Estoque (Inventario) com o seletor de depósitos e o menu de configuração de depósitos aberto.',
+        'Estoque com o seletor de depósitos e o menu de configuração de depósitos aberto.',
       ],
       points: [
         {
@@ -21,7 +21,7 @@ export const labs: RawLabs = {
           text: [
             '**Todas** y una pestaña por bodega. **Todas** suma las bodegas y sirve para mirar la empresa; el stock se edita en la pestaña de cada bodega.',
             '**All** and one tab per warehouse. **All** adds up the warehouses and is for looking at the company; stock is edited on each warehouse tab.',
-            '**Todas** (**Todas**) e uma aba por depósito. **Todas** soma os depósitos e serve para olhar a empresa; o estoque se edita na aba de cada depósito.',
+            '**Todos** e uma aba por depósito. **Todos** soma os depósitos e serve para olhar a empresa; o estoque se edita na aba de cada depósito.',
           ],
         },
         {
@@ -67,7 +67,7 @@ export const labs: RawLabs = {
     // 0 Qué es una bodega
     [
       ch(
-        ['Tu cuenta tiene una sola bodega. ¿Qué ves de las funciones de varias bodegas en Inventario?', 'Your account has a single warehouse. What do you see of the multi-warehouse features in Inventory?', 'Sua conta tem um só depósito. O que você vê das funções de vários depósitos em Estoque (Inventario)?'],
+        ['Tu cuenta tiene una sola bodega. ¿Qué ves de las funciones de varias bodegas en Inventario?', 'Your account has a single warehouse. What do you see of the multi-warehouse features in Inventory?', 'Sua conta tem um só depósito. O que você vê das funções de vários depósitos em Estoque?'],
         [
           ['Solo el enlace Agregar bodega; lo demás aparece desde la segunda', 'Only the Add warehouse link; the rest appears from the second one', 'Só o link Adicionar depósito; o resto aparece a partir do segundo'],
           ['El selector completo y la pestaña Transferencias', 'The full selector and the Transfers tab', 'O seletor completo e a aba Transferências'],
@@ -89,7 +89,7 @@ export const labs: RawLabs = {
         caption: [
           'Con dos o más bodegas, **Agregar bodega** vive dentro de este menú. Revisa bien el nombre antes de guardar: desde la pantalla no se puede borrar ni renombrar una bodega.',
           'With two or more warehouses, **Add warehouse** lives inside this menu. Check the name carefully before saving: from the screen you cannot delete or rename a warehouse.',
-          'Com dois ou mais depósitos, **Adicionar depósito** (**Agregar bodega**) fica dentro deste menu. Confira bem o nome antes de salvar: pela tela não é possível apagar nem renomear um depósito.',
+          'Com dois ou mais depósitos, **Adicionar depósito** fica dentro deste menu. Confira bem o nome antes de salvar: pela tela não é possível apagar nem renomear um depósito.',
         ],
       },
       ch(
@@ -138,7 +138,7 @@ export const labs: RawLabs = {
             text: [
               'Escribe la cantidad en la casilla de **Stock** y pulsa Enter. Aquí sí se edita, porque la bodega tiene un lugar a donde ir.',
               'Type the quantity in the **Stock** box and press Enter. Here you can edit, because the warehouse is a place the stock can go.',
-              'Digite a quantidade na caixa de **Estoque** (**Stock**) e aperte Enter. Aqui se edita, porque o depósito é um lugar para onde o estoque vai.',
+              'Digite a quantidade na caixa de **Estoque** e aperte Enter. Aqui se edita, porque o depósito é um lugar para onde o estoque vai.',
             ],
           },
         ],
@@ -240,7 +240,7 @@ export const labs: RawLabs = {
             text: [
               '**Días**, **Costo por unidad** y **Costo fijo** por viaje. Se guardan con **Guardar ruta**.',
               '**Days**, **Cost per unit** and **Fixed cost** per trip. They are saved with **Save lane**.',
-              '**Dias**, **Custo por unidade** (**Costo por unidad**) e **Custo fixo** (**Costo fijo**) por viagem. Salvam-se com **Salvar rota** (**Guardar ruta**).',
+              '**Dias**, **Custo por unidade** e **Custo fixo** por viagem. Salvam-se com **Salvar rota**.',
             ],
           },
         ],
@@ -268,7 +268,7 @@ export const labs: RawLabs = {
         caption: [
           'La columna **Acción sugerida** dice qué conviene y por qué. Aquí: pedir al proveedor, porque la otra bodega solo tiene para pocos días y prestarlas la dejaría por debajo del mínimo de 30 días.',
           'The **Suggested action** column says what makes sense and why. Here: order from the supplier, because the other warehouse holds only a few days and lending would drop it below the 30-day floor.',
-          'A coluna **Ação sugerida** (**Acción sugerida**) diz o que convém e por quê. Aqui: pedir ao fornecedor, porque o outro depósito só tem para poucos dias e emprestar o deixaria abaixo do piso de 30 dias.',
+          'A coluna **Ação sugerida** diz o que convém e por quê. Aqui: pedir ao fornecedor, porque o outro depósito só tem para poucos dias e emprestar o deixaria abaixo do piso de 30 dias.',
         ],
       },
       ch(
@@ -299,7 +299,7 @@ export const labs: RawLabs = {
             text: [
               'Dentro de **Pedidos**, la pestaña **Transferencias** junto a **Órdenes de compra**. Solo aparece cuando hay dos o más bodegas.',
               'Inside **Orders**, the **Transfers** tab next to **Purchase orders**. It only shows when there are two or more warehouses.',
-              'Dentro de **Pedidos**, a aba **Transferências** ao lado de **Ordens de compra** (**Órdenes de compra**). Só aparece quando há dois ou mais depósitos.',
+              'Dentro de **Pedidos**, a aba **Transferências** ao lado de **Pedidos de compra**. Só aparece quando há dois ou mais depósitos.',
             ],
           },
           {
@@ -308,7 +308,7 @@ export const labs: RawLabs = {
             text: [
               'Cada tarjeta dice de dónde a dónde va (aquí Norte a Sur), la fecha, cuántos SKUs y el estado: **Recibida**. A la derecha está **Revertir**.',
               'Each card says where it goes from and to (here Norte to Sur), the date, how many SKUs and the status: **Received**. On the right is **Reverse**.',
-              'Cada cartão diz de onde para onde vai (aqui Norte para Sur), a data, quantos SKUs e o estado: **Recebida**. À direita está **Reverter** (**Revertir**).',
+              'Cada cartão diz de onde para onde vai (aqui Norte para Sur), a data, quantos SKUs e o estado: **Recebida**. À direita está **Reverter**.',
             ],
           },
           {
@@ -380,7 +380,7 @@ export const labs: RawLabs = {
           ['Todas las bodegas, porque no hay límite', 'All warehouses, because there is no limit', 'Todos os depósitos, porque não há limite'],
           ['Solo la bodega principal', 'Only the main warehouse', 'Só o depósito principal'],
         ],
-        ['Ninguna marcada quiere decir ninguna. Para que vea todas hay que dejar marcada **Todas las bodegas**.', 'None ticked means none. For the person to see all, **All warehouses** must stay ticked.', 'Nenhum marcado quer dizer nenhum. Para que a pessoa veja todos é preciso deixar marcado **Todos os depósitos** (**Todas las bodegas**).'],
+        ['Ninguna marcada quiere decir ninguna. Para que vea todas hay que dejar marcada **Todas las bodegas**.', 'None ticked means none. For the person to see all, **All warehouses** must stay ticked.', 'Nenhum marcado quer dizer nenhum. Para que a pessoa veja todos é preciso deixar marcado **Todos os depósitos**.'],
       ),
     ],
   ],
@@ -396,7 +396,7 @@ export const labs: RawLabs = {
       steps: [
         {
           img: 'inventario-10-bodegas',
-          alt: ['Inventario con el selector de bodegas y un ícono de ajustes a su derecha.', 'Inventory with the warehouse selector and a settings icon to its right.', 'Estoque (Inventario) com o seletor de depósitos e um ícone de ajustes à direita.'],
+          alt: ['Inventario con el selector de bodegas y un ícono de ajustes a su derecha.', 'Inventory with the warehouse selector and a settings icon to its right.', 'Estoque com o seletor de depósitos e um ícone de ajustes à direita.'],
           ask: ['Abre las opciones de las bodegas.', 'Open the warehouse options.', 'Abra as opções dos depósitos.'],
           at: at([41.7, 39.4, 2.5, 2.9], [40.7, 39.4, 2.5, 2.9]),
           hint: ['Es el ícono de ajustes, justo después de la pestaña de la última bodega.', 'It is the settings icon, right after the last warehouse tab.', 'É o ícone de ajustes, logo depois da aba do último depósito.'],

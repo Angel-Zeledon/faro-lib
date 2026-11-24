@@ -4,17 +4,17 @@ export const labs: RawLabs = {
   intro: [
     {
       t: 'tour',
-      title: ['La pantalla Usuarios', 'The Users screen', 'A tela Usuários (Usuarios)'],
+      title: ['La pantalla Usuarios', 'The Users screen', 'A tela Usuários'],
       img: 'usuarios-01-lista',
       alt: [
         'Lista de usuarios de la empresa con estado, rol, fechas y acciones, y tarjetas de seguridad al pie',
         'List of company users with status, role, dates and actions, and security cards at the bottom',
-        'Lista de usuários da empresa com estado, papel, datas e ações, e cartões de segurança no rodapé (captura em espanhol)',
+        'Lista de usuários da empresa com estado, papel, datas e ações, e cartões de segurança no rodapé',
       ],
       points: [
         {
           at: { es: [84.6, 11.2, 9.0, 4.0], en: [85.4, 11.2, 8.2, 4.0] },
-          label: ['Crear usuario', 'Create user', 'Criar usuário (Crear usuario)'],
+          label: ['Crear usuario', 'Create user', 'Criar usuário'],
           text: [
             'Invita a una persona nueva. Solo un administrador ve esta pantalla.',
             'Invites a new person. Only an administrator sees this screen.',
@@ -32,7 +32,7 @@ export const labs: RawLabs = {
         },
         {
           at: { es: [55.0, 27.6, 6.0, 31.1], en: [55.0, 27.6, 6.0, 31.1] },
-          label: ['Rol', 'Role', 'Papel (Rol)'],
+          label: ['Rol', 'Role', 'Função'],
           text: [
             'Solo lectura, analista o administrador. Define qué puede hacer cada persona.',
             'Read only, analyst or administrator. It sets what each person can do.',
@@ -41,7 +41,7 @@ export const labs: RawLabs = {
         },
         {
           at: { es: [22.8, 37.0, 6.5, 2.0], en: [22.8, 37.0, 6.5, 2.0] },
-          label: ['Bodegas', 'Warehouses', 'Depósitos (Bodegas)'],
+          label: ['Bodegas', 'Warehouses', 'Depósitos'],
           text: [
             'Debajo del correo dice a qué bodegas llega cada persona. Aquí todas ven todas.',
             'Under the email it says which warehouses each person can reach. Here all of them see all.',
@@ -94,12 +94,12 @@ export const labs: RawLabs = {
         alt: [
           'Ventana de crear usuario con nombre, correo, rol y un aviso de que se enviará un correo de verificación',
           'Create user window with name, email, role and a notice that a verification email will be sent',
-          'Janela de criar usuário com nome, e-mail, papel e um aviso de que será enviado um e-mail de verificação (captura em espanhol)',
+          'Janela de criar usuário com nome, e-mail, papel e um aviso de que será enviado um e-mail de verificação',
         ],
         points: [
           {
             at: { es: [35.3, 41.9, 29.1, 6.8], en: [35.3, 42.9, 29.1, 6.8] },
-            label: ['Correo electrónico', 'Email address', 'E-mail (Correo electrónico)'],
+            label: ['Correo electrónico', 'Email address', 'E-mail'],
             text: [
               'El único dato obligatorio, con asterisco. Usa el de la persona, no uno compartido.',
               'The only required field, marked with an asterisk. Use the person\'s own, not a shared one.',
@@ -108,7 +108,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [35.3, 50.3, 29.1, 6.8], en: [35.3, 51.3, 29.1, 6.8] },
-            label: ['Rol', 'Role', 'Papel (Rol)'],
+            label: ['Rol', 'Role', 'Função'],
             text: [
               'Viene marcado Analista. Cámbialo si corresponde: empieza por el rol más bajo que le permita trabajar.',
               'It comes set to Analyst. Change it if needed: start from the lowest role that lets the person work.',
@@ -156,7 +156,7 @@ export const labs: RawLabs = {
         alt: [
           'Tabla de usuarios con el menú de estado abierto mostrando Activo, Inactivo y Suspendido',
           'Users table with the status menu open showing Active, Inactive and Suspended',
-          'Tabela de usuários com o menu de estado aberto mostrando Ativo, Inativo e Suspenso (captura em espanhol)',
+          'Tabela de usuários com o menu de estado aberto mostrando Ativo, Inativo e Suspenso',
         ],
         points: [
           {
@@ -218,12 +218,12 @@ export const labs: RawLabs = {
         alt: [
           'Cuadro de bodegas de una persona con la casilla Todas las bodegas y la lista de bodegas',
           'A person\'s warehouse box with the All warehouses checkbox and the list of warehouses',
-          'Caixa de depósitos de uma pessoa com a opção Todos os depósitos e a lista de depósitos (captura em espanhol)',
+          'Caixa de depósitos de uma pessoa com a opção Todos os depósitos e a lista de depósitos',
         ],
         points: [
           {
             at: { es: [23.8, 40.9, 10.0, 2.6], en: [23.8, 40.9, 8.5, 2.6] },
-            label: ['Todas las bodegas', 'All warehouses', 'Todos os depósitos (Todas las bodegas)'],
+            label: ['Todas las bodegas', 'All warehouses', 'Todos os depósitos'],
             text: [
               'Está marcada, por eso la lista de abajo aparece gris. Desmárcala para elegir bodegas una a una.',
               'It is ticked, which is why the list below looks grey. Untick it to pick warehouses one by one.',
@@ -241,7 +241,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [25.3, 57.6, 13.4, 3.2], en: [27.4, 57.6, 11.3, 3.2] },
-            label: ['Guardar cambios', 'Save changes', 'Salvar alterações (Guardar cambios)'],
+            label: ['Guardar cambios', 'Save changes', 'Salvar alterações'],
             text: [
               'Nada cambia hasta guardar. Cancelar deja todo como estaba.',
               'Nothing changes until you save. Cancel leaves everything as it was.',
@@ -280,12 +280,12 @@ export const labs: RawLabs = {
         alt: [
           'Parte baja de Usuarios con las tarjetas de roles personalizados, inicio de sesión, IP permitidas, sesiones y SAML',
           'Lower part of Users with the cards for custom roles, sign-in, allowed IPs, sessions and SAML',
-          'Parte de baixo de Usuários com os cartões de papéis personalizados, login, IPs permitidos, sessões e SAML (captura em espanhol)',
+          'Parte de baixo de Usuários com os cartões de papéis personalizados, login, IPs permitidos, sessões e SAML',
         ],
         points: [
           {
             at: { es: [21.7, 47.7, 71.9, 6.4], en: [21.7, 47.7, 71.9, 6.4] },
-            label: ['Roles personalizados', 'Custom roles', 'Papéis personalizados (Roles personalizados)'],
+            label: ['Roles personalizados', 'Custom roles', 'Papéis personalizados'],
             text: [
               'Una lista de permisos con nombre que se pone sobre el rol: sirve para que alguien pueda menos de lo que su rol permite.',
               'A named list of permissions placed on top of the role: it lets someone do less than their role allows.',
@@ -294,7 +294,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [21.7, 57.5, 71.9, 7.5], en: [21.7, 57.5, 71.9, 7.5] },
-            label: ['Inicio de sesión de la empresa', 'Company sign-in', 'Login da empresa (Inicio de sesión de la empresa)'],
+            label: ['Inicio de sesión de la empresa', 'Company sign-in', 'Login da empresa'],
             text: [
               'Para que el equipo entre con la cuenta de la empresa. Quien entra así sigue las reglas de ese proveedor.',
               'So the team signs in with the company account. Those who sign in this way follow that provider\'s rules.',
@@ -333,12 +333,12 @@ export const labs: RawLabs = {
         alt: [
           'Tarjetas de IP permitidas, sesiones y contraseñas, e inicio de sesión SAML de la pantalla Usuarios',
           'Allowed IPs, sessions and passwords, and SAML sign-in cards of the Users screen',
-          'Cartões de IPs permitidos, sessões e senhas, e login SAML da tela Usuários (captura em espanhol)',
+          'Cartões de IPs permitidos, sessões e senhas, e login SAML da tela Usuários',
         ],
         points: [
           {
             at: { es: [21.7, 68.1, 71.9, 7.5], en: [21.7, 68.1, 71.9, 7.5] },
-            label: ['IP permitidas', 'Allowed IP addresses', 'IPs permitidos (IP permitidas)'],
+            label: ['IP permitidas', 'Allowed IP addresses', 'IPs permitidos'],
             text: [
               'Acepta solo la dirección de red de la oficina. Mira tu dirección actual antes de activarlo.',
               'Accepts only the office network address. Check your current address before turning it on.',
@@ -347,7 +347,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [21.7, 77.6, 71.9, 7.5], en: [21.7, 77.6, 71.9, 7.5] },
-            label: ['Sesiones y contraseñas', 'Sessions and passwords', 'Sessões e senhas (Sesiones y contraseñas)'],
+            label: ['Sesiones y contraseñas', 'Sessions and passwords', 'Sessões e senhas'],
             text: [
               'Duración de la sesión, cierre por inactividad, vigencia de la contraseña y bloqueo por intentos. Vacío significa sin límite.',
               'Session length, inactivity logout, password validity and lockout. Empty means no limit.',
@@ -395,7 +395,7 @@ export const labs: RawLabs = {
         alt: [
           'Pestaña API Keys de Automatización con el aviso, una llave existente y la sección de aplicaciones conectadas',
           'API Keys tab of Automation with the notice, an existing key and the connected apps section',
-          'Aba API Keys de Automação com o aviso, uma chave existente e a seção de aplicativos conectados (captura em espanhol)',
+          'Aba Chaves de API de Automação com o aviso, uma chave existente e a seção de aplicativos conectados',
         ],
         points: [
           {
@@ -418,7 +418,7 @@ export const labs: RawLabs = {
           },
           {
             at: { es: [18.8, 48.0, 77.7, 22.4], en: [18.8, 48.0, 77.7, 22.4] },
-            label: ['Aplicaciones conectadas', 'Connected apps', 'Aplicativos conectados (Aplicaciones conectadas)'],
+            label: ['Aplicaciones conectadas', 'Connected apps', 'Aplicativos conectados'],
             text: [
               'Asistentes como Claude o ChatGPT. Cada uno actúa en nombre de quien lo aprobó y nunca con más permisos que esa persona.',
               'Assistants such as Claude or ChatGPT. Each acts on behalf of whoever approved it, never with more permissions than that person.',
@@ -433,7 +433,7 @@ export const labs: RawLabs = {
         alt: [
           'Tarjeta Uso y límites con los topes del plan Pro: productos, usuarios, bodegas, pronósticos, entrenamientos, llaves y voz',
           'Usage and limits card with the Pro plan ceilings: products, users, warehouses, forecasts, trainings, keys and voice',
-          'Cartão Uso e limites com os tetos do plano Pro: produtos, usuários, depósitos, previsões, treinos, chaves e voz (captura em espanhol)',
+          'Cartão Uso e limites com os tetos do plano Pro: produtos, usuários, depósitos, previsões, treinos, chaves e voz',
         ],
         caption: [
           'Cada barra es un tope. Aquí bodegas marca 5 de 3 en rojo: ya está pasado, y al llegar a un tope solo se detiene esa acción. Usuarios van en 3 de 5.',
@@ -470,7 +470,7 @@ export const labs: RawLabs = {
         alt: [
           'Pestaña Actividad de Qué ha pasado con avisos de llaves de API creadas y revocadas, planes guardados y conteos aplicados',
           'Activity tab of What happened with notices of API keys created and revoked, saved plans and stock counts applied',
-          'Aba Atividade de O que aconteceu com avisos de chaves de API criadas e revogadas, planos salvos e contagens aplicadas (captura em espanhol)',
+          'Aba Atividade de O que aconteceu com avisos de chaves de API criadas e revogadas, planos salvos e contagens aplicadas',
         ],
         caption: [
           'La pestaña Actividad cuenta lo que pasó y la lee cualquier rol. Los cambios de accesos llevan un aviso naranja para que reconozcas si fueron tuyos. Quién cambió qué, con antes y después, está en Auditoría.',
@@ -513,7 +513,7 @@ export const labs: RawLabs = {
       steps: [
         {
           img: 'usuarios-01-lista',
-          alt: ['Lista de usuarios', 'User list', 'Lista de usuários (captura em espanhol)'],
+          alt: ['Lista de usuarios', 'User list', 'Lista de usuários'],
           ask: ['Empieza una persona nueva.', 'Start a new person.', 'Comece uma pessoa nova.'],
           at: { es: [84.6, 11.2, 9.0, 4.0], en: [85.4, 11.2, 8.2, 4.0] },
           hint: ['Es el botón verde arriba a la derecha de la lista.', 'It is the green button at the top right of the list.', 'É o botão verde no alto à direita da lista.'],
@@ -521,7 +521,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'usuarios-02-crear',
-          alt: ['Ventana de crear usuario', 'Create user window', 'Janela de criar usuário (captura em espanhol)'],
+          alt: ['Ventana de crear usuario', 'Create user window', 'Janela de criar usuário'],
           ask: ['Escribe a dónde le llegará la invitación.', 'Type where the invitation will arrive.', 'Digite para onde o convite chegará.'],
           at: { es: [35.3, 41.9, 29.1, 6.8], en: [35.3, 42.9, 29.1, 6.8] },
           hint: ['Es el campo con asterisco, bajo el nombre.', 'It is the field with an asterisk, under the name.', 'É o campo com asterisco, abaixo do nome.'],
@@ -529,7 +529,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'usuarios-02-crear',
-          alt: ['Ventana de crear usuario', 'Create user window', 'Janela de criar usuário (captura em espanhol)'],
+          alt: ['Ventana de crear usuario', 'Create user window', 'Janela de criar usuário'],
           ask: ['Revisa qué podrá hacer Ana en StockAI.', 'Check what Ana will be able to do in StockAI.', 'Revise o que Ana poderá fazer no StockAI.'],
           at: { es: [35.3, 50.3, 29.1, 6.8], en: [35.3, 51.3, 29.1, 6.8] },
           hint: ['Es la lista desplegable que viene con Analista.', 'It is the dropdown that comes set to Analyst.', 'É a lista suspensa que vem com Analista.'],
@@ -537,7 +537,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'usuarios-02-crear',
-          alt: ['Ventana de crear usuario', 'Create user window', 'Janela de criar usuário (captura em espanhol)'],
+          alt: ['Ventana de crear usuario', 'Create user window', 'Janela de criar usuário'],
           ask: ['Envía la invitación.', 'Send the invitation.', 'Envie o convite.'],
           at: { es: [56.4, 67.1, 8.3, 4.1], en: [57.3, 66.1, 7.4, 4.1] },
           hint: ['Es el botón verde al pie de la ventana, no Cancelar.', 'It is the green button at the foot of the window, not Cancel.', 'É o botão verde no rodapé da janela, não Cancelar.'],
@@ -561,7 +561,7 @@ export const labs: RawLabs = {
       steps: [
         {
           img: 'usuarios-01-lista',
-          alt: ['Lista de usuarios', 'User list', 'Lista de usuários (captura em espanhol)'],
+          alt: ['Lista de usuarios', 'User list', 'Lista de usuários'],
           ask: ['Abre las bodegas de Diego, la primera persona de la lista.', 'Open the warehouses of Diego, the first person on the list.', 'Abra os depósitos de Diego, a primeira pessoa da lista.'],
           at: { es: [22.8, 37.0, 6.5, 2.0], en: [22.8, 37.0, 6.5, 2.0] },
           hint: ['Es la línea con un pin, bajo su correo.', 'It is the line with a pin icon, under his email.', 'É a linha com um alfinete, abaixo do e-mail dele.'],
@@ -569,7 +569,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'usuarios-05-bodegas',
-          alt: ['Cuadro de bodegas', 'Warehouse box', 'Caixa de depósitos (captura em espanhol)'],
+          alt: ['Cuadro de bodegas', 'Warehouse box', 'Caixa de depósitos'],
           ask: ['Deja de darle todas las bodegas.', 'Stop giving him every warehouse.', 'Deixe de dar a ele todos os depósitos.'],
           at: { es: [23.8, 40.9, 10.0, 2.6], en: [23.8, 40.9, 8.5, 2.6] },
           hint: ['Es la casilla que está marcada arriba de la lista.', 'It is the ticked box above the list.', 'É a caixa marcada acima da lista.'],
@@ -577,7 +577,7 @@ export const labs: RawLabs = {
         },
         {
           img: 'usuarios-05-bodegas',
-          alt: ['Cuadro de bodegas', 'Warehouse box', 'Caixa de depósitos (captura em espanhol)'],
+          alt: ['Cuadro de bodegas', 'Warehouse box', 'Caixa de depósitos'],
           ask: ['Aplica el cambio.', 'Apply the change.', 'Aplique a mudança.'],
           at: { es: [30.6, 57.6, 8.1, 3.2], en: [31.9, 57.6, 6.8, 3.2] },
           hint: ['Es el botón verde del cuadro.', 'It is the green button of the box.', 'É o botão verde da caixa.'],

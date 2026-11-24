@@ -21,7 +21,7 @@ export const labs: RawLabs = {
           text: [
             '**Productos vigilados**, **Riesgo hoy**, **Esta semana** y **Valor en bodega**. Aquí hay 4 productos en riesgo hoy y 17 para esta semana.',
             '**Products watched**, **Risk today**, **This week** and **Warehouse value**. Here there are 4 products at risk today and 17 for this week.',
-            '**Produtos monitorados** (**Productos vigilados**), **Risco hoje** (**Riesgo hoy**), **Esta semana** e **Valor em estoque** (**Valor en bodega**). Aqui há 4 produtos em risco hoje e 17 para esta semana.',
+            '**Produtos monitorados**, **Risco hoje**, **Esta semana** e **Valor em depósito**. Aqui há 4 produtos em risco hoje e 17 para esta semana.',
           ],
         },
         {
@@ -57,7 +57,7 @@ export const labs: RawLabs = {
           text: [
             'Cuando otra bodega tiene de sobra, el Panel propone mover stock antes que comprar. El botón **Crear transferencia** deja el movimiento listo.',
             'When another warehouse has a surplus, the Panel suggests moving stock before buying. The **Create transfer** button leaves the move ready.',
-            'Quando outro depósito tem sobra, o Painel sugere mover estoque antes de comprar. O botão **Criar transferência** (**Crear transferencia**) deixa a movimentação pronta.',
+            'Quando outro depósito tem sobra, o Painel sugere mover estoque antes de comprar. O botão **Criar transferência** deixa a movimentação pronta.',
           ],
         },
       ],
@@ -67,13 +67,13 @@ export const labs: RawLabs = {
     // 0 Qué hay en el Panel y en qué orden
     [
       ch(
-        ['**Riesgo hoy** dice 23 y el Panel te muestra 10 tarjetas urgentes. ¿Qué pasa con las otras 13?', '**Risk today** says 23 and the Panel shows 10 urgent cards. What about the other 13?', '**Risco hoje** (**Riesgo hoy**) diz 23 e o Painel mostra 10 cartões urgentes. E os outros 13?'],
+        ['**Riesgo hoy** dice 23 y el Panel te muestra 10 tarjetas urgentes. ¿Qué pasa con las otras 13?', '**Risk today** says 23 and the Panel shows 10 urgent cards. What about the other 13?', '**Risco hoje** diz 23 e o Painel mostra 10 cartões urgentes. E os outros 13?'],
         [
-          ['Existen, pero este grupo muestra como máximo 10; las ves todas en Inventario', 'They exist, but this group shows at most 10; you see them all in Inventory', 'Existem, mas este grupo mostra no máximo 10; você vê todos em Estoque (Inventario)'],
+          ['Existen, pero este grupo muestra como máximo 10; las ves todas en Inventario', 'They exist, but this group shows at most 10; you see them all in Inventory', 'Existem, mas este grupo mostra no máximo 10; você vê todos em Estoque'],
           ['No existen: la cifra cuenta mal', 'They do not exist: the figure counts wrong', 'Não existem: o número conta errado'],
           ['Se aprobaron solas para que no las veas', 'They were approved on their own so you do not see them', 'Foram aprovados sozinhos para você não os ver'],
         ],
-        ['Cada grupo muestra 10 tarjetas como máximo, de mayor a menor dinero en riesgo. Para ver todas, entras a **Inventario** y pulsas el recuadro de la señal.', 'Each group shows at most 10 cards, from most to least money at risk. To see them all, go to **Inventory** and press the signal box.', 'Cada grupo mostra no máximo 10 cartões, do maior ao menor dinheiro em risco. Para ver todos, entre em **Estoque** (**Inventario**) e clique no quadro do sinal.'],
+        ['Cada grupo muestra 10 tarjetas como máximo, de mayor a menor dinero en riesgo. Para ver todas, entras a **Inventario** y pulsas el recuadro de la señal.', 'Each group shows at most 10 cards, from most to least money at risk. To see them all, go to **Inventory** and press the signal box.', 'Cada grupo mostra no máximo 10 cartões, do maior ao menor dinheiro em risco. Para ver todos, entre em **Estoque** e clique no quadro do sinal.'],
       ),
     ],
     // 1 Las cinco señales
@@ -205,7 +205,7 @@ export const labs: RawLabs = {
           ['1.000, el siguiente múltiplo de 500', '1,000, the next multiple of 500', '1.000, o próximo múltiplo de 500'],
           ['500, porque es el mínimo', '500, because it is the minimum', '500, porque é o mínimo'],
         ],
-        ['El mínimo de compra no es un múltiplo. Los múltiplos son las cajas completas, y esos redondeos los hace **Plan con restricciones**, no la tarjeta.', 'The purchase minimum is not a multiple. Multiples are full boxes, and that rounding is done by **Constrained plan**, not by the card.', 'O mínimo de compra não é um múltiplo. Os múltiplos são as caixas completas, e esse arredondamento é feito pelo **Plano com restrições** (**Plan con restricciones**), não pelo cartão.'],
+        ['El mínimo de compra no es un múltiplo. Los múltiplos son las cajas completas, y esos redondeos los hace **Plan con restricciones**, no la tarjeta.', 'The purchase minimum is not a multiple. Multiples are full boxes, and that rounding is done by **Constrained plan**, not by the card.', 'O mínimo de compra não é um múltiplo. Os múltiplos são as caixas completas, e esse arredondamento é feito pelo **Plano com restrições**, não pelo cartão.'],
       ),
     ],
     // 4 Riesgo y presupuesto
@@ -226,7 +226,7 @@ export const labs: RawLabs = {
             text: [
               'Eliges el período (aquí **Mes**), un día cualquiera de ese período, el **Monto** y a qué se aplica: aquí **Toda la empresa**.',
               'You choose the period (here **Month**), any day in that period, the **Amount** and what it applies to: here **Whole company**.',
-              'Você escolhe o período (aqui **Mês**), um dia qualquer desse período, o **Valor** (**Monto**) e a quem se aplica: aqui **Toda a empresa**.',
+              'Você escolhe o período (aqui **Mês**), um dia qualquer desse período, o **Valor** e a quem se aplica: aqui **Toda a empresa**.',
             ],
           },
           {
@@ -250,7 +250,7 @@ export const labs: RawLabs = {
         ],
       },
       ch(
-        ['Una tarjeta urgente dice **Valor desconocido: sin precio ni costo registrado** en el dinero en riesgo. ¿Cómo lo lees?', 'An urgent card says **Unknown value: no price or cost recorded** under money at risk. How do you read it?', 'Um cartão urgente diz **Valor desconhecido: sem preço nem custo registrado** no dinheiro em risco. Como você lê?'],
+        ['Una tarjeta urgente dice **Valor desconocido: sin precio ni costo registrado** en el dinero en riesgo. ¿Cómo lo lees?', 'An urgent card says **Unknown value: no price or cost recorded** under money at risk. How do you read it?', 'Um cartão urgente diz **Valor desconhecido: sem preço nem custo cadastrado** no dinheiro em risco. Como você lê?'],
         [
           ['No es cero: falta cargar el precio o el costo para saber cuánto arriesga', 'It is not zero: you must load the price or the cost to know how much it risks', 'Não é zero: falta carregar o preço ou o custo para saber quanto arrisca'],
           ['No arriesga nada y puede esperar', 'It risks nothing and can wait', 'Não arrisca nada e pode esperar'],
@@ -337,7 +337,7 @@ export const labs: RawLabs = {
             text: [
               '**Enviar a proveedores ahora** manda a cada uno solo sus líneas. **Ir a Pedidos** guarda la orden para enviarla después desde allí.',
               '**Send to suppliers now** sends each one only its own lines. **Go to Orders** keeps the order so you send it later from there.',
-              '**Enviar aos fornecedores agora** (**Enviar a proveedores ahora**) manda a cada um só as suas linhas. **Ir para Pedidos** (**Ir a Pedidos**) guarda a ordem para enviar depois de lá.',
+              '**Enviar aos fornecedores agora** manda a cada um só as suas linhas. **Ir para Pedidos** guarda a ordem para enviar depois de lá.',
             ],
           },
           {
@@ -397,7 +397,7 @@ export const labs: RawLabs = {
             text: [
               'Cada línea trae su botón **Convertir en OC**, que crea la orden al instante. No pidas el mismo producto desde una tarjeta y desde aquí.',
               'Each line has its **Convert to PO** button, which creates the order at once. Do not order the same product from a card and from here.',
-              'Cada linha traz seu botão **Converter em OC** (**Convertir en OC**), que cria a ordem na hora. Não peça o mesmo produto por um cartão e por aqui.',
+              'Cada linha traz seu botão **Converter em PC**, que cria a ordem na hora. Não peça o mesmo produto por um cartão e por aqui.',
             ],
           },
         ],
@@ -429,7 +429,7 @@ export const labs: RawLabs = {
           ask: ['Encuentra la cifra que cuenta los productos en urgencia máxima.', 'Find the figure that counts the products in maximum urgency.', 'Encontre o número que conta os produtos em urgência máxima.'],
           at: at([34.4, 25.1, 5.4, 5.9], [34.4, 25.1, 5.6, 5.9]),
           hint: ['Lleva un punto rojo y es la segunda cifra.', 'It has a red dot and is the second figure.', 'Tem um ponto vermelho e é o segundo número.'],
-          done: ['**Riesgo hoy** son los productos en Pedir YA: aquí 4. Debajo de ellos están las tarjetas.', '**Risk today** are the products in Order NOW: here 4. Their cards are below.', '**Risco hoje** (**Riesgo hoy**) são os produtos em Pedir YA: aqui 4. Os cartões estão abaixo.'],
+          done: ['**Riesgo hoy** son los productos en Pedir YA: aquí 4. Debajo de ellos están las tarjetas.', '**Risk today** are the products in Order NOW: here 4. Their cards are below.', '**Risco hoje** são os produtos em Pedir YA: aqui 4. Os cartões estão abaixo.'],
         },
         {
           img: 'panel-de-compras-02-por-que',

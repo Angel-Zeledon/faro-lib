@@ -65,7 +65,7 @@ export const depth: LessonDepth = {
       ],
       steps: [
         "Em **Pedidos**, clique em **Delegar aprovações**.",
-        "Escolha **Quem substitui você**, **Desde** e **Até (incluso)**. Escreva uma observação se quiser.",
+        "Escolha **Quem substitui você**, **De** e **Até (incluso)**. Escreva uma observação se quiser.",
         "Clique em **Salvar delegação**. Você verá quem substitui você e até quando.",
         "Para encerrá-la antes, clique em **Revogar**.",
       ],
