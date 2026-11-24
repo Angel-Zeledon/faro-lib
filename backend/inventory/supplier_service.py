@@ -9,7 +9,7 @@ from typing import Optional
 
 from backend.db.connection import query, query_one, execute, transaction
 from backend.errors import AppError
-from backend.inventory.defaults import SOURCE_USER
+from backend.inventory.defaults import DEFAULT_LEAD_TIME_DAYS, SOURCE_USER
 
 log = logging.getLogger(__name__)
 
@@ -347,12 +347,27 @@ def create_supplier(tenant_id: str, data: dict) -> dict:
     return row  # type: ignore[return-value]
 
 
+# What a null in an update empties (PATCH /inventory/suppliers/{id}).
+CLEARABLE_FIELDS = frozenset({
+    "email", "phone", "whatsapp", "notes", "payment_terms", "payment_terms_days",
+    "erp_code", "lead_time_days",
+})
+
+
 def update_supplier(tenant_id: str, supplier_id: str, data: dict) -> Optional[dict]:
     allowed = {"name", "email", "phone", "whatsapp", "lead_time_days", "lead_time_std",
                "review_period_days", "payment_terms", "payment_terms_days", "notes",
                "erp_code", *PLAN_CONSTRAINT_FIELDS}
     safe = _stamp_lead_time_provenance(
         {k: v for k, v in data.items() if k in allowed}, data)
+    if "lead_time_days" in safe and safe["lead_time_days"] is None:
+        # Nobody declares a lead time any more: back to the column's own default,
+        # with no author. Only a declared one is undone, so saving a form that
+        # never had one changes nothing.
+        del safe["lead_time_days"]
+        current = get_supplier(tenant_id, supplier_id)
+        if current and current.get("lead_time_set_by"):
+            safe.update(lead_time_days=DEFAULT_LEAD_TIME_DAYS, lead_time_set_by=None)
     if "erp_code" in safe:
         safe["erp_code"] = (safe["erp_code"] or "").strip() or None
     if not safe:

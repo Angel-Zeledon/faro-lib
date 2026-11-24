@@ -31,7 +31,9 @@ export function TransferSuggestions({ suggestions, canApprove }: {
 }) {
   const { t } = useLanguage()
   const [busyKey, setBusyKey] = useState<string | null>(null)
-  const [done, setDone] = useState<Set<string>>(new Set())
+  // What became of each one approved here: on its way, or waiting for somebody
+  // to approve it (the stock has not moved yet, so it is not in transit).
+  const [done, setDone] = useState<Map<string, 'sent' | 'waiting'>>(new Map())
   // A distributor with several warehouses can get a dozen of these; only the
   // first few show so the urgent purchases below stay within reach.
   const [showAll, setShowAll] = useState(false)
@@ -44,8 +46,8 @@ export function TransferSuggestions({ suggestions, canApprove }: {
     const key = `${row.sku}|${row.warehouse}`
     setBusyKey(key)
     try {
-      await createTransfer(ts.from_warehouse, row.warehouse, [{ sku: row.sku, qty: ts.qty }])
-      setDone(prev => new Set(prev).add(key))
+      const made = await createTransfer(ts.from_warehouse, row.warehouse, [{ sku: row.sku, qty: ts.qty }])
+      setDone(prev => new Map(prev).set(key, made.status === 'pending_approval' ? 'waiting' : 'sent'))
     } finally { setBusyKey(null) }
   }
 
@@ -60,7 +62,7 @@ export function TransferSuggestions({ suggestions, canApprove }: {
       {(showAll ? suggestions : suggestions.slice(0, VISIBLE_AT_FIRST)).map(row => {
         const ts = row.transfer_suggestion!
         const key = `${row.sku}|${row.warehouse}`
-        const isDone = done.has(key)
+        const outcome = done.get(key)
         // Plain-text recommendation, deliberately NOT an alert: the lane makes
         // this a "here's the better option" line, not a warning.
         const reason = ts.reason_code
@@ -98,9 +100,9 @@ export function TransferSuggestions({ suggestions, canApprove }: {
                 </div>
               )}
             </div>
-            {isDone ? (
+            {outcome ? (
               <span style={{ fontSize: 12, fontWeight: 700, color: C.green }}>
-                {t('hoy.transfers_done')}
+                {t(outcome === 'waiting' ? 'transfers.status_pending_approval' : 'hoy.transfers_done')}
               </span>
             ) : !canApprove ? null : (
               <button onClick={() => approve(row)} disabled={busyKey === key}

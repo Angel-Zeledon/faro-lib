@@ -192,7 +192,9 @@ function supplierToForm(s: Supplier): SupplierForm {
     email:          s.email ?? '',
     phone:          s.phone ?? '',
     whatsapp:       s.whatsapp ?? '',
-    lead_time_days: String(s.lead_time_days),
+    // Only a lead time somebody declared: the column always holds a number, and
+    // an assumed 15 sent back by this form became the supplier's own promise.
+    lead_time_days: s.lead_time_set_by ? String(s.lead_time_days) : '',
     lead_time_std:  String(s.lead_time_std),
     review_period_days: s.review_period_days ? String(s.review_period_days) : '',
     payment_terms:  s.payment_terms ?? '',

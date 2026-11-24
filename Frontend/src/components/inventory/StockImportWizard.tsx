@@ -449,6 +449,21 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
                 `imported` did shrink, so the number was never a lie — but "83
                 products imported" after a clean 120-row preview was the only
                 signal, and it named neither the rows nor a reason (11.34). */}
+            {(result.stock_missing_rows ?? 0) > 0 && (
+              <span style={{ display: 'block', color: AMBER, marginTop: 4 }}>
+                {c('setupStock.import.issue.inventory_import_row_stock_missing', { count: result.stock_missing_rows ?? 0 })}
+                {(result.errors ?? [])
+                  .filter(e => e.code === 'inventory_import_row_stock_missing')
+                  .slice(0, 5)
+                  .map(e => (
+                    <span key={`${e.sku}:${String(e.params?.warehouse ?? '')}`} style={{
+                      display: 'block', color: 'var(--dim)', fontSize: 11.5,
+                    }}>
+                      {e.sku}
+                    </span>
+                  ))}
+              </span>
+            )}
             {(result.write_failed_rows ?? 0) > 0 && (
               <span style={{ display: 'block', color: AMBER, marginTop: 4 }}>
                 {c('setupStock.import.write_failed', { count: result.write_failed_rows ?? 0 })}

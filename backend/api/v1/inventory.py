@@ -491,7 +491,7 @@ def _resolve_mapping(columns: list[str], mapping_json: Optional[str]) -> tuple[d
     return used, detected
 
 
-def _row_error(line_no: int, sku: str, code: str, params: dict, fallback: str) -> dict:
+def _row_error(line_no: Optional[int], sku: str, code: str, params: dict, fallback: str) -> dict:
     """
     One rejected row. Carries a stable snake_case `code` + `params` (what the
     UI renders through i18n) and keeps `error` as the English fallback for
@@ -636,6 +636,17 @@ async def bulk_import_preview(
             group["samples"].append({"row": err["row"], "sku": err["sku"],
                                      "value": err["params"].get("value")})
 
+    # New products with no stock in the file: the import leaves them out, so it
+    # is said before importing. By product here (the destination warehouse is
+    # chosen after the preview).
+    known = {sku for sku, _ in svc.list_stock_keys(user.tenant_id)}
+    no_stock = [r for r in rows if r.get("current_stock") is None and r["sku"] not in known]
+    if no_stock:
+        grouped[("inventory_import_row_stock_missing", "current_stock")] = {
+            "code": "inventory_import_row_stock_missing", "column": "current_stock",
+            "count": len(no_stock), "samples": [],
+        }
+
     # Rows that set a field a live inventory sync owns: the import is allowed
     # (the source wins at the sync's next run, and that is audit-logged), but
     # the person is told BEFORE importing which sync will replace them.
@@ -655,8 +666,8 @@ async def bulk_import_preview(
         "detected_mapping": detected,
         "unmapped_columns": [c for c in columns if c not in used.values()],
         "missing_required": [] if "sku" in used else ["sku"],
-        "importable_rows": len(rows),
-        "rejected_rows": len(errors),
+        "importable_rows": len(rows) - len(no_stock),
+        "rejected_rows": len(errors) + len(no_stock),
         "skipped_no_sku": skipped_no_sku,
         "sample_rows": rows[:_PREVIEW_SAMPLE_ROWS],
         "issues": list(grouped.values()),
@@ -788,6 +799,8 @@ async def bulk_import(
     # to the person holding the file, "row 41 never saved" and "row 41 was
     # unreadable" are the same question.
     write_failures: list[dict] = []
+    # New products whose stock the file does not say (see _check_and_write_locked).
+    stock_missing: list[dict] = []
 
     def _check_and_write() -> int:
         # Resolve every distinct warehouse spelling in the CSV to its canonical
@@ -836,6 +849,19 @@ async def bulk_import(
 
     def _check_and_write_locked(conn) -> int:
         existing_keys = svc.list_stock_keys(user.tenant_id)
+        # A product the file brings in without saying how much there is would be
+        # created with 0 on hand, and the traffic light would ask for it urgently
+        # with a full shelf. Unknown is not zero: the row is left out and named.
+        kept = []
+        for r in rows:
+            if r.get("current_stock") is None and (r["sku"], r["warehouse"]) not in existing_keys:
+                stock_missing.append(_row_error(
+                    None, r["sku"], "inventory_import_row_stock_missing",
+                    {"column": "current_stock", "warehouse": r["warehouse"]},
+                    "a new product needs its current stock"))
+            else:
+                kept.append(r)
+        rows[:] = kept
         new_keys = {(r["sku"], r["warehouse"]) for r in rows} - existing_keys
         enforce_limit(user.tenant_id, "max_skus", svc.count_stock(user.tenant_id, conn=conn),
                       adding=len(new_keys), conn=conn)
@@ -888,12 +914,14 @@ async def bulk_import(
     # Surface rejected rows so the user learns their data was garbage instead
     # of it being silently dropped/coerced — and, since 11.34, the rows that
     # parsed cleanly and still did not land.
-    reported_errors = errors + write_failures
+    reported_errors = errors + stock_missing + write_failures
     if reported_errors:
         result["errors"] = reported_errors[:_MAX_REPORTED_ROW_ERRORS]
         result["error_count"] = len(reported_errors)
     if write_failures:
         result["write_failed_rows"] = len(write_failures)
+    if stock_missing:
+        result["stock_missing_rows"] = len(stock_missing)
 
     # What the file had and what the database got, in the history — because
     # "83 products imported" after a 120-row preview was the only signal, and
@@ -903,7 +931,7 @@ async def bulk_import(
         "rows_read":      total_read + len(errors),
         "rows_written":   count,
         "duplicate_rows": stats["duplicates"],
-        "rejected_rows":  len(errors) + len(write_failures),
+        "rejected_rows":  len(errors) + len(stock_missing) + len(write_failures),
     }
     # Offloaded like every other DB call on this endpoint: it is one INSERT,
     # but this handler is async and the module's rule is that blocking work
@@ -918,7 +946,7 @@ async def bulk_import(
             # map. A short write with neither is the case nobody has explained
             # yet (see stability 11.34), and saying so is better than
             # inventing a cause.
-            reason=("rows_rejected_by_validation" if errors or write_failures
+            reason=("rows_rejected_by_validation" if errors or stock_missing or write_failures
                     else "duplicate_rows_collapsed" if stats["duplicates"]
                     else "unknown"),
         )
@@ -3092,7 +3120,19 @@ def update_supplier(
     body: SupplierPatch,
     user: CurrentUser = Depends(require_analyst_or_above),
 ):
-    data = _with_derived_credit_days(body.model_dump(exclude_none=True))
+    sent = body.model_dump(exclude_unset=True)
+    # A field left out stays as it was; one sent as null is EMPTIED, where
+    # empty means something: a contact, the notes, the terms, and the lead time
+    # (null = nobody declared one). Dropping every null made a wrong email
+    # impossible to delete.
+    data = {k: v for k, v in sent.items()
+            if v is not None or k in sup_svc.CLEARABLE_FIELDS}
+    if "payment_terms" in data and "payment_terms_days" not in data:
+        # New terms never keep the old terms' credit days: they are read from
+        # the new text, or unknown when the text says no number.
+        data["payment_terms_days"] = (
+            cash_service.parse_payment_terms_days(data["payment_terms"])
+            if data["payment_terms"] else None)
     supplier = sup_svc.update_supplier(user.tenant_id, supplier_id, data)
     if not supplier:
         raise AppError("supplier_not_found", "Supplier not found", status_code=404)

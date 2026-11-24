@@ -6,7 +6,7 @@
  */
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { listSuppliers, createManualPO, getTenantCurrency } from '@/lib/api'
+import { listSuppliers, createManualPO, getTenantCurrency, lookupStockCode, ApiError } from '@/lib/api'
 import type { Supplier } from '@/lib/types'
 import {
   useWarehouses, defaultWarehouse, DEFAULT_WAREHOUSE_NAME,
@@ -52,6 +52,26 @@ export function ManualPOModal({ onClose, onSaved }: {
   const [baseCode, setBaseCode] = useState('')
   const [otherCurrencies, setOtherCurrencies] = useState<string[]>([])
   const narrow = useIsNarrow()
+  // Codes looked up and not found. A warning, not a refusal: an order may be
+  // for a product that is not in the inventory yet.
+  const [unknown, setUnknown] = useState<Set<string>>(new Set())
+  const checkSku = async (raw: string) => {
+    const sku = raw.trim()
+    if (!sku) return
+    try {
+      // The code as the inventory writes it: "agua-1" or a barcode would order a
+      // product nobody has.
+      const found = (await lookupStockCode(sku)).sku
+      if (found !== sku) setLines(prev => prev.map(l => (l.sku.trim() === sku ? { ...l, sku: found } : l)))
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'lookup_code_not_found') setUnknown(prev => new Set(prev).add(sku))
+    }
+  }
+  const unknownNote = (sku: string) => unknown.has(sku.trim()) && (
+    <p role="status" style={{ margin: '6px 0 0', fontSize: 11.5, fontWeight: 400, color: '#B7791F', lineHeight: 1.45 }}>
+      {t('po.manual_unknown_sku')}
+    </p>
+  )
 
   useEffect(() => {
     getTenantCurrency({ silent: true })
@@ -204,6 +224,7 @@ export function ManualPOModal({ onClose, onSaved }: {
                     <input
                       value={l.sku}
                       onChange={e => setLine(idx, { sku: e.target.value })}
+                      onBlur={e => { void checkSku(e.target.value) }}
                       placeholder="SKU-001"
                       autoCapitalize="characters" autoCorrect="off" spellCheck={false}
                       style={{ ...field, fontFamily: 'monospace' }}
@@ -223,6 +244,7 @@ export function ManualPOModal({ onClose, onSaved }: {
                     </button>
                   )}
                 </div>
+                {unknownNote(l.sku)}
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                   <label style={{ ...label, flex: 1, minWidth: 0 }}>
                     {t('po.manual_col_qty')}
@@ -375,6 +397,7 @@ export function ManualPOModal({ onClose, onSaved }: {
                         value={l.sku}
                         aria-label={t('po.manual_col_sku')}
                         onChange={e => setLine(idx, { sku: e.target.value })}
+                        onBlur={e => { void checkSku(e.target.value) }}
                         placeholder="SKU-001"
                         style={{
                           width: '100%', padding: '6px 8px', borderRadius: 7,
@@ -382,6 +405,7 @@ export function ManualPOModal({ onClose, onSaved }: {
                           color: C.text, fontSize: 12, fontFamily: 'monospace',
                         }}
                       />
+                      {unknownNote(l.sku)}
                     </td>
                     <td style={{ padding: 8 }}>
                       <input

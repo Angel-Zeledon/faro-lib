@@ -118,6 +118,7 @@ export const stockSetupEs = {
   'setupStock.import.field.notes': 'Notas',
   'setupStock.import.issue.inventory_import_row_not_a_number': 'Filas con texto donde esperábamos un número, en la columna "{column}": {count}.',
   'setupStock.import.issue.inventory_import_row_out_of_range': 'Filas con un valor fuera de rango (negativo o demasiado grande) en la columna "{column}": {count}.',
+  'setupStock.import.issue.inventory_import_row_stock_missing': 'Productos nuevos sin existencias en el archivo: {count}. No se importan, porque quedarían en cero sin estarlo. Agrega la columna con las existencias.',
   'setupStock.import.issue.sample': 'Fila {row} ({sku}): "{value}"',
 
   // ── Pre-upload check of a stock CSV (lib/csvCheck.ts) ────────────────────
@@ -247,6 +248,7 @@ export const stockSetupEn: Record<keyof typeof stockSetupEs, string> = {
   'setupStock.import.field.notes': 'Notes',
   'setupStock.import.issue.inventory_import_row_not_a_number': 'Rows carrying text where we expected a number, in column "{column}": {count}.',
   'setupStock.import.issue.inventory_import_row_out_of_range': 'Rows carrying an out-of-range value (negative or too large) in column "{column}": {count}.',
+  'setupStock.import.issue.inventory_import_row_stock_missing': 'New products with no stock in the file: {count}. They are not imported, because they would be left at zero without being so. Add the column with the stock.',
   'setupStock.import.issue.sample': 'Row {row} ({sku}): "{value}"',
 
   'csvStock.error.empty_file': 'The file is empty or only has a header row.',

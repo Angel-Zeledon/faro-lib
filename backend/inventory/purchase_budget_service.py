@@ -418,6 +418,11 @@ def _po_item_rows(tenant_id: str, start: date, end: date) -> list[dict]:
             entry["value_currency"] = r.get("fx_base_currency")
             entry["value"] = None if r.get("value_base") is None else float(r["value_base"])
             entry["unconverted"] = r.get("value_base") is None
+        if priced and entry["open"]:
+            # As the order was measured when it was written; once received, what
+            # it cost is what it cost.
+            entry["value"] = order_valuation.at_least_token(
+                entry["value"], r["final_qty"], r["catalogue_cost"])
         out.append(entry)
     return out
 
@@ -678,10 +683,10 @@ def check_order(user, scope: Optional[frozenset], lines: list[dict], destination
     from backend.fx import service as fx_service
     priced = [dict(ln) for ln in lines]
     fx_service.price_lines(tenant_id, priced, as_of=today)
-    # A line with no price (or a price of zero) counts at the cost on file.
+    # A line with no price (or a price of zero, or a token one) counts at the cost
+    # on file.
     on_file = order_valuation.catalogue_costs(
-        tenant_id, {ln["sku"] for ln in lines
-                    if ln.get("sku") and not order_valuation.is_priced(ln.get("unit_cost"))})
+        tenant_id, {ln["sku"] for ln in lines if ln.get("sku")})
     shaped = []
     for ln, pl in zip(lines, priced):
         cost = ln.get("unit_cost")
@@ -692,13 +697,16 @@ def check_order(user, scope: Optional[frozenset], lines: list[dict], destination
             "supplier": ln.get("supplier"), "supplier_id": ln.get("supplier_id"),
             "category": ln.get("category") or cats.get(ln.get("sku")),
             "cost_center_id": cost_center_id,
-            "value": (qty * float(cost) if has_price
+            "value": (order_valuation.at_least_token(
+                          qty * float(cost), qty, on_file.get(ln.get("sku"))) if has_price
                       else order_valuation.catalogue_value(qty, on_file.get(ln.get("sku")))),
             "open": True,
         }
         if has_price and pl.get("currency"):
             entry["value_currency"] = pl.get("fx_base_currency")
-            entry["value"] = None if pl.get("value_base") is None else float(pl["value_base"])
+            entry["value"] = order_valuation.at_least_token(
+                None if pl.get("value_base") is None else float(pl["value_base"]),
+                qty, on_file.get(ln.get("sku")))
             entry["unconverted"] = pl.get("value_base") is None
         shaped.append(entry)
     out = []
@@ -730,3 +738,36 @@ def check_order(user, scope: Optional[frozenset], lines: list[dict], destination
             entry["unknown_cost_lines"] = unknown_cost
         out.append(entry)
     return out
+
+
+def assert_fits_hard_budgets(tenant_id: str, po_log_id: str) -> None:
+    """409 when an order that is about to count again (reopened) no longer fits a
+    hard-capped budget. Whole company: the caps are the company's, whoever asks.
+
+    An order counts in the period it was written in, so only a budget running
+    today whose period holds that date can be pushed over by it."""
+    from types import SimpleNamespace
+    po = query_one(
+        "SELECT destination_warehouse, cost_center_id, generated_at::date AS written "
+        "FROM inventory_po_log "
+        "WHERE id = %s AND tenant_id = %s", (po_log_id, tenant_id))
+    if not po:
+        return
+    lines = [dict(r) for r in query(
+        """SELECT sku, final_qty AS qty, unit_cost, supplier, supplier_id, warehouse, currency
+             FROM inventory_po_items
+            WHERE po_log_id = %s AND tenant_id = %s AND status IN ('approved', 'modified')""",
+        (po_log_id, tenant_id))]
+    if not lines:
+        return
+    holds = {r["root_id"] for r in _current_rows(tenant_id)
+             if r["period_start"] <= po["written"] <= r["period_end"]}
+    over = [e for e in check_order(SimpleNamespace(tenant_id=tenant_id), None, lines,
+                                   po["destination_warehouse"], date.today(), po["cost_center_id"])
+            if e["hard_cap"] and e["exceeds"] and e["root_id"] in holds]
+    if over:
+        raise AppError(
+            "po_reopen_over_hard_budget",
+            "Reopening this order would exceed a hard purchasing budget",
+            status_code=409,
+            params={k: over[0][k] for k in ("over_by", "remaining") if over[0].get(k) is not None})

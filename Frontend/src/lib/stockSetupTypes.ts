@@ -112,6 +112,8 @@ export interface StockImportResult {
   /** Rows that parsed cleanly and still did not reach the database. They are
    *  inside `errors` too; this is the count, so the screen can separate "your
    *  file had bad cells" from "we could not save these" (stability 11.34). */
+  /** New products left out because the file does not say their stock. */
+  stock_missing_rows?: number
   write_failed_rows?: number
   /** Echo of the choice the wizard made: did this import fill gaps only, or
    *  overwrite what the buyer had corrected by hand (stability 11.9)? */

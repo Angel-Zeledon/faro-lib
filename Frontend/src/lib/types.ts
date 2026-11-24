@@ -3494,6 +3494,8 @@ export interface Supplier {
   phone:          string | null
   whatsapp:       string | null
   lead_time_days: number
+  /** Who declared `lead_time_days`; null = it is StockAI's assumption. */
+  lead_time_set_by?: string | null
   lead_time_std:  number
   /** How often the buyer orders from this supplier, in days. 0 means no
    *  declared cadence: the order then only has to cover the lead time,

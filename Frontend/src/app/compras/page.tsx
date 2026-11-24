@@ -687,6 +687,24 @@ type BriefingItem = InventoryStatusItem & {
  money_at_risk_basis?:           'price' | 'cost' | 'unknown'
 }
 
+/** Fresh figures for the same run, with what the buyer already decided on each
+ *  line. A decided line the new figures no longer list stays: dropping it would
+ *  undo a decision nobody undid. */
+function keepDecisions(prev: ActionItem[], fresh: ActionItem[]): ActionItem[] {
+ const decided = new Map(prev.filter(i => i.status !== 'pending').map(i => [i.sku, i]))
+ const merged = fresh.map(n => {
+  const p = decided.get(n.sku)
+  if (!p) return n
+  decided.delete(n.sku)
+  return {
+   ...n, status: p.status, qty: p.status === 'rejected' ? n.qty : p.qty,
+   supplier: p.supplier, supplier_id: p.supplier_id, unit_cost: p.unit_cost,
+   ordered_ref: p.ordered_ref, decision_logged: p.decision_logged,
+  }
+ })
+ return [...merged, ...Array.from(decided.values()).filter(i => i.status !== 'rejected')]
+}
+
 function buildActionItems(b: MorningBriefing, t: (k: string) => string): ActionItem[] {
  const items: ActionItem[] = []
  // Coverage figures are in the briefing's active period unit (weeks under a
@@ -1059,12 +1077,18 @@ export default function HoyPage() {
  }, [briefing?.session_id, lang])
 
  // Build cart when briefing arrives
+ const cartSession = useRef<string | null | undefined>(null)
  useEffect(() => {
   if (briefing) {
-   setCart(buildActionItems(briefing, t))
+   const sameRun = cartSession.current === briefing.session_id
+   cartSession.current = briefing.session_id
+   const fresh = buildActionItems(briefing, t)
+   setCart(prev => (sameRun ? keepDecisions(prev, fresh) : fresh))
   }
+  // The whole briefing, not its session: "Actualizar datos" brings new figures
+  // for the same session, and the cards kept the old ones.
   // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [briefing?.session_id])
+ }, [briefing])
 
  // Orders awaiting reception — confirming yesterday's arrivals is part of the morning routine
  useEffect(() => {

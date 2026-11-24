@@ -393,28 +393,34 @@ pub fn purchase_orders(scope: &OrgScope, days: i64, rows: Vec<PoRow>) -> Value {
 /// been ordered against each, by the rule `purchase_budget_service.usage` uses
 /// for a company budget: lines of non-cancelled orders generated inside the
 /// period, status approved or modified, `spent` = fully received orders,
-/// `committed` = orders still open. A line without a unit cost is counted, never
-/// valued at zero.
+/// `committed` = orders still open. A line without a price counts at the cost on
+/// file for the product, and an open line at a token price too (`order_valuation.py`);
+/// with no cost anywhere it is counted apart,
+/// never valued at zero.
 pub const BUDGETS_SQL: &str = "\
 SELECT b.tenant_id, b.root_id, b.period_type, b.period_start::text, b.period_end::text,
        b.amount::float8, b.currency, b.hard_cap,
-       COALESCE(SUM(i.final_qty * i.unit_cost) FILTER (
-         WHERE i.unit_cost IS NOT NULL
+       COALESCE(SUM(i.final_qty * i.cost) FILTER (
+         WHERE i.cost IS NOT NULL
            AND COALESCE(l.reception_status, 'pending') NOT IN ('pending', 'partial', 'not_received')), 0)::float8,
-       COALESCE(SUM(i.final_qty * i.unit_cost) FILTER (
-         WHERE i.unit_cost IS NOT NULL
+       COALESCE(SUM(i.final_qty * CASE WHEN i.cost < i.catalogue * 0.5 THEN i.catalogue ELSE i.cost END) FILTER (
+         WHERE i.cost IS NOT NULL
            AND COALESCE(l.reception_status, 'pending') IN ('pending', 'partial', 'not_received')), 0)::float8,
-       (COUNT(i.id) FILTER (WHERE i.unit_cost IS NULL))::bigint
+       (COUNT(i.id) FILTER (WHERE i.cost IS NULL))::bigint
   FROM purchase_budgets b
   LEFT JOIN inventory_po_log l
          ON l.tenant_id = b.tenant_id
         AND l.cancelled_at IS NULL
         AND l.generated_at >= b.period_start
         AND l.generated_at < (b.period_end + 1)
-  LEFT JOIN inventory_po_items i
-         ON i.po_log_id = l.id
-        AND i.tenant_id = b.tenant_id
-        AND i.status IN ('approved', 'modified')
+  LEFT JOIN LATERAL (
+    SELECT i.id, i.final_qty, c.catalogue, COALESCE(NULLIF(i.unit_cost, 0), c.catalogue) AS cost
+      FROM inventory_po_items i
+      CROSS JOIN LATERAL (SELECT MAX(s.unit_cost) AS catalogue FROM inventory_stock s
+         WHERE s.tenant_id = i.tenant_id AND s.sku = i.sku AND s.unit_cost > 0) c
+     WHERE i.po_log_id = l.id
+       AND i.tenant_id = b.tenant_id
+       AND i.status IN ('approved', 'modified')) i ON TRUE
  WHERE b.tenant_id = ANY($1)
    AND b.superseded_by IS NULL
    AND b.active

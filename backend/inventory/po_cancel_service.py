@@ -121,8 +121,20 @@ def cancel(tenant_id: str, po_log_id: str, user_id: str,
 def uncancel(tenant_id: str, po_log_id: str, user_id: str) -> dict:
     """Reopen a cancelled order: it counts as on the way, overdue and owed
     again, exactly as before. Idempotent (`changed: False` when it was not
-    cancelled)."""
+    cancelled).
+
+    Its money counts again too, so it must still fit: cancel, spend the freed
+    money on another order and reopen was a way past a hard budget. Checked and
+    written under the same lock as a new order."""
+    from backend.inventory import purchase_budget_service as budgets
     po = _get_po(tenant_id, po_log_id)
+    with budgets.order_lock(tenant_id):
+        if po.get("cancelled_at") is not None:
+            budgets.assert_fits_hard_budgets(tenant_id, po_log_id)
+        return _reopen(tenant_id, po_log_id, user_id, po)
+
+
+def _reopen(tenant_id: str, po_log_id: str, user_id: str, po: dict) -> dict:
     updated = query_one(
         """UPDATE inventory_po_log
               SET cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL

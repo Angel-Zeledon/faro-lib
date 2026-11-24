@@ -308,9 +308,8 @@ async fn order_facts(pool: &PgPool, tenant_id: &str, po: &Po) -> Result<Facts, A
     let lines = sqlx::query(
         "SELECT i.supplier, i.supplier_id, i.warehouse, i.final_qty, i.unit_cost, \
                 i.currency, i.value_base::float8 AS value_base, \
-                (CASE WHEN i.unit_cost > 0 THEN NULL ELSE \
-                  (SELECT MAX(s.unit_cost) FROM inventory_stock s \
-                    WHERE s.tenant_id = i.tenant_id AND s.sku = i.sku AND s.unit_cost > 0) END) AS catalogue_cost \
+                (SELECT MAX(s.unit_cost) FROM inventory_stock s \
+                  WHERE s.tenant_id = i.tenant_id AND s.sku = i.sku AND s.unit_cost > 0) AS catalogue_cost \
            FROM inventory_po_items i \
           WHERE i.po_log_id = $1 AND i.tenant_id = $2 AND i.status IN ('approved', 'modified')",
     )
@@ -354,13 +353,22 @@ async fn order_facts(pool: &PgPool, tenant_id: &str, po: &Po) -> Result<Facts, A
     Ok(Facts { amount, unvalued_lines, warehouses, supplier_ids, supplier_names })
 }
 
+/// `backend/inventory/order_valuation.py::TOKEN_PRICE_SHARE`.
+const TOKEN_PRICE_SHARE: f64 = 0.5;
+
 /// `backend/inventory/order_valuation.py::line_value`: a line with no price (or
 /// a price of zero) is worth the cost on file for the product, and is unknown
 /// (`None`) when there is none. Leaving the price out must not read as zero.
 fn line_value(final_qty: Option<f64>, unit_cost: Option<f64>, currency: Option<&str>,
               value_base: Option<f64>, catalogue_cost: Option<f64>) -> Option<f64> {
     if unit_cost.is_some_and(|c| c > 0.0) {
-        return line_base_value(final_qty, unit_cost, currency, value_base);
+        // A token price (under half the cost on file) counts at that cost.
+        let value = line_base_value(final_qty, unit_cost, currency, value_base)?;
+        let floor = catalogue_cost.map(|c| final_qty.unwrap_or(0.0) * c);
+        return Some(match floor {
+            Some(f) if value < f * TOKEN_PRICE_SHARE => f,
+            _ => value,
+        });
     }
     let qty = final_qty.unwrap_or(0.0);
     if qty <= 0.0 {

@@ -8,6 +8,11 @@ the cost the company has on file for the product (the highest across its
 warehouses), and when there is none the line is UNKNOWN, which the callers treat
 as unknown and never as zero.
 
+A price far below the cost on file reads the same way: typing 0.01 was the
+other way past a threshold. Under `TOKEN_PRICE_SHARE` of that cost the line is
+valued at the cost. A real bargain that deep only means somebody looks at it.
+An order already received counts against a budget at its own prices.
+
 The price stored on the order is untouched: this is a valuation, not a price.
 `backend-rs/src/routes/po_approvals.rs` (`order_facts`) applies the same rule.
 """
@@ -17,13 +22,21 @@ from typing import Any, Optional
 
 from backend.db.connection import query
 
-# The cost on file for an unpriced line of `inventory_po_items i`, selected next
-# to the line so a listing never reads it line by line. NULL for a priced line:
-# the subquery does not even run for one.
-CATALOGUE_COST_SQL = """(CASE WHEN i.unit_cost > 0 THEN NULL ELSE
-       (SELECT MAX(s.unit_cost) FROM inventory_stock s
-         WHERE s.tenant_id = i.tenant_id AND s.sku = i.sku AND s.unit_cost > 0)
-     END)"""
+# The cost on file of a line of `inventory_po_items i`, selected next to the line
+# so a listing never reads it line by line.
+CATALOGUE_COST_SQL = """(SELECT MAX(s.unit_cost) FROM inventory_stock s
+         WHERE s.tenant_id = i.tenant_id AND s.sku = i.sku AND s.unit_cost > 0)"""
+
+TOKEN_PRICE_SHARE = 0.5
+
+
+def at_least_token(value: Optional[float], qty: Any, catalogue_cost: Any) -> Optional[float]:
+    """`value` as the controls count it: the cost on file when the price is a
+    token one (see the module docstring)."""
+    if value is None or catalogue_cost is None:
+        return value
+    floor = float(qty or 0) * float(catalogue_cost)
+    return floor if value < floor * TOKEN_PRICE_SHARE else value
 
 
 def is_priced(unit_cost: Any) -> bool:
@@ -54,5 +67,5 @@ def line_value(line: dict) -> Optional[float]:
     anywhere, or a foreign price with no exchange rate)."""
     if is_priced(line.get("unit_cost")):
         from backend.fx.service import line_base_value
-        return line_base_value(line)
+        return at_least_token(line_base_value(line), line.get("final_qty"), line.get("catalogue_cost"))
     return catalogue_value(line.get("final_qty"), line.get("catalogue_cost"))

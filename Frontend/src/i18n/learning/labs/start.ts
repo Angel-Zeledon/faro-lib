@@ -55,9 +55,9 @@ export const labs: RawLabs = {
           at: at([48.8, 89.6, 17.8, 5.2], [50.5, 91.7, 14.3, 5.1]),
           label: ['Datos de ejemplo', 'Sample data', 'Dados de exemplo'],
           text: [
-            'Si aún no tienes tu archivo, **Probar con datos de ejemplo** carga ventas ficticias y te lleva directo al semáforo. Gasta uno de tus entrenamientos del día.',
-            'If you do not have your file yet, **Try with sample data** loads fictional sales and takes you straight to the traffic light. It uses one of your trainings for the day.',
-            'Se você ainda não tem seu arquivo, **Testar com dados de exemplo** (**Probar con datos de ejemplo**) carrega vendas fictícias e leva você direto ao semáforo. Gasta um dos seus treinamentos do dia.',
+            'Si aún no tienes tu archivo, **Probar con datos de ejemplo** carga ventas ficticias, las entrena y te deja en **Pronósticos** con el resultado. Gasta uno de tus entrenamientos del día.',
+            'If you do not have your file yet, **Try with sample data** loads fictional sales, trains them and leaves you in **Forecasts** with the result. It uses one of your trainings for the day.',
+            'Se você ainda não tem seu arquivo, **Testar com dados de exemplo** (**Probar con datos de ejemplo**) carrega vendas fictícias, faz o treinamento e deixa você em **Previsões** com o resultado. Gasta um dos seus treinamentos do dia.',
           ],
         },
       ],
