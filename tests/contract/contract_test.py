@@ -227,11 +227,16 @@ def make_fixture(py: str, secret: str) -> Fixture:
     data = r.body["data"]
     tenant_id, admin_id = data["tenant"]["id"], data["user"]["id"]
     verify_url = data.get("verify_url")
-    if verify_url:
-        token = verify_url.split("token=", 1)[1]
-        v = http(py, "POST", f"{API}/auth/verify-email", body={"token": token})
-        if v.status != 200:
-            raise SystemExit(f"verify failed: {v.status} {v.body}")
+    # Since the 2026-11 security rounds the link is handed back only when the
+    # installation has NO mail transport at all; a `stockai.demo` address is
+    # refused by the transport and gets none. The harness then mints the very
+    # token the link carries (purpose + the address it is bound to).
+    token = (verify_url.split("token=", 1)[1] if verify_url else
+             mint_access_token(secret, data["user"]["id"], tenant_id, "admin", exp_minutes=60,
+                               extra={"purpose": "email_verify", "email": email}))
+    v = http(py, "POST", f"{API}/auth/verify-email", body={"token": token})
+    if v.status != 200:
+        raise SystemExit(f"verify failed: {v.status} {v.body}")
     r = http(py, "POST", f"{API}/auth/login", body={"email": email, "password": password})
     if r.status != 200:
         raise SystemExit(f"login failed: {r.status} {r.body}")
@@ -2632,9 +2637,10 @@ def _r4_signup(py: str, secret: str) -> Fixture:
     if r.status != 201:
         raise SystemExit(f"second signup failed: {r.status} {r.body}")
     data = r.body["data"]
-    if data.get("verify_url"):
-        http(py, "POST", f"{API}/auth/verify-email",
-             body={"token": data["verify_url"].split("token=", 1)[1]})
+    http(py, "POST", f"{API}/auth/verify-email",
+         body={"token": (data["verify_url"].split("token=", 1)[1] if data.get("verify_url") else
+                         mint_access_token(secret, data["user"]["id"], data["tenant"]["id"], "admin",
+                                           exp_minutes=60, extra={"purpose": "email_verify", "email": email}))})
     r = http(py, "POST", f"{API}/auth/login", body={"email": email, "password": password})
     if r.status != 200:
         raise SystemExit(f"second login failed: {r.status} {r.body}")
