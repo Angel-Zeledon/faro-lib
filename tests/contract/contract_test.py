@@ -108,6 +108,11 @@ def http(base: str, method: str, path: str, *, token: Optional[str] = None,
     except urllib.error.HTTPError as e:
         raw = e.read()
         status, hdrs = e.code, dict(e.headers)
+    if VERIFY_DB is not None and method == "POST" and status == 201 and path.split("?")[0].endswith("/users"):
+        # An invited person waits for their own confirmation and the guard refuses their token until
+        # then; no mailbox exists here, so the harness confirms them the moment they are created.
+        VERIFY_DB.cursor().execute(
+            "UPDATE users SET status = 'active', email_verified = TRUE WHERE status = 'pending_confirmation'")
     try:
         parsed = json.loads(raw) if raw else None
     except ValueError:
@@ -7684,6 +7689,9 @@ def run(args) -> int:
         db = psycopg2.connect(args.db)
         db.autocommit = True
         globals()['VERIFY_DB'] = db
+        if __name__ == "__main__":  # the sections import this file by name: a second copy of it
+            import contract_test as _twin  # noqa: PLC0415
+            _twin.VERIFY_DB = db
     if args.erase_orphans:
         if db is None:
             raise SystemExit("--erase-orphans needs --db")

@@ -725,6 +725,12 @@ def run_w3(args, fx_a, db, h) -> list:
             if rp.status != rr.status:
                 problems.append(f"status python={rp.status} rust={rr.status}")
             vol = case.vol
+            if case.route == "GET /inventory/stock":
+                # Both services list `ORDER BY sku` alone, so the order of one SKU's rows in
+                # different warehouses is whatever the table holds: not a contract.
+                for body in (bp, br):
+                    if isinstance(body, dict) and isinstance(body.get("data"), list):
+                        body["data"].sort(key=lambda r: (str(r.get("sku")), str(r.get("warehouse"))))
             problems += h.diff(h.normalize(bp, vol), h.normalize(br, vol))
             for hd in ("www-authenticate", "retry-after"):
                 if rp.headers.get(hd) != rr.headers.get(hd):
