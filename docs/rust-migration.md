@@ -2883,3 +2883,70 @@ paths, and the production `TRUSTED_PROXY_HOPS` value (not readable from here).
 * Gateway files for wave 3 (none exist besides the disabled reversal example),
   and a production run of any migrated (non Rust-only) group.
 * The Docker image (Docker was off).
+
+## Re-sync round, 2026-11-24: which groups may be switched on
+
+State: branch `feat/rust-next-a` = the three overnight branches merged (A re-sync
+of the switched-off groups, B wave-3 inventory re-sync, C new suppliers /
+price breaks / sku-supplier links / warehouses and lanes). One debug build, both
+services started once against one database, the whole contract harness run
+(`tests/contract/contract_test.py`: 2501/2536 on the second pass, the 35 left are
+outside these groups, see below), then `w3_cases_c` (suppliers, warehouses) once
+more after the last fixes. `cargo test -j1`: 474 passed, 29 ignored, 0 failed.
+`gen_inventory_fixtures.py --check`: current.
+
+Fixed in Rust: `POST /inventory/transfers/{id}/approve|reject|reverse` and
+`PUT /inventory/warehouses/{name}/legal-entity` are admin-only, so an API key must
+get `api_key_route_not_exposed` (Python), not a scope error.
+Fixed in the harness (it was stale, not Rust): invited users are now confirmed the
+moment they are created (the guard refuses a pending account's token); the
+`GET /inventory/stock` list is compared sorted by sku and warehouse (both services
+order by sku alone, so the order of one SKU's rows is whatever the table holds);
+three JSON-syntax cases compare status and `type` but not the parser's wording.
+Gateway: `20-committed-demand-writes` no longer uses the `/committed-demand/*`
+prefix; it lists the ported paths exactly.
+
+| Group | Routes | Cases | Ready to switch on |
+|---|---|---|---|
+| 10 entitlements | GET /entitlements | 26/26 | yes |
+| 20 committed-demand writes | POST, POST /bulk, PATCH /{id}, POST /{id}/status | 55/55 | yes |
+| 30 settings reads | /me/preferences, /me/activity, /models, /alerts*, /tenant/currency, /tenant/timezone | 125/125 | yes |
+| 31 schedule | /sessions/{id}/schedule, /schedules, /schedules/history | 30/30 | yes |
+| 32 spike edits | GET/POST spike-edits, revert | 28/28 | yes |
+| 33 sessions | list, summary, one, create, patch, archive, restore | 99/99 | yes |
+| 34 lineage | manifest, run-durations | 27/27 | yes |
+| 35 webhooks | list, events, deliveries, enable, rotate-secret, delete | 31/32, 1 skip | yes; the skip is the `plan_feature_locked` case, which needs TESTING_MODE off |
+| 36 api-keys | create, list, usage, revoke | 48/50, 2 skip | yes; the skips are the key-ceiling cases (TESTING_MODE off) |
+| 37 audit | list, filters, export | 27/27 | yes |
+| 40 po payments / cancellation | mark-paid, mark-unpaid, cancel | 47/47 | yes |
+| 41 signal thresholds | GET, PUT, DELETE | 38/38 | yes |
+| 42 reception reversals | unreceive, unsend | 57/57 | yes |
+| 51 tenant data | GET /tenant/export, DELETE /tenant | 45/45 | yes (storage shared by both services) |
+| 52 capabilities | GET /service-config/capabilities | 6/6 plain cases; 26-case scenario matrix not checked | no, until the matrix is run: it needs an environment with no Stripe / ONVO / contact / Pinecone keys, and this machine's `backend/.env` has them (Python itself then differs from the scenario). Rust equals Python on the cases that ran |
+| 53 sso availability | GET /auth/sso/availability | 15/15 (run with ENTERPRISE_SSO_ENABLED unset) | yes |
+| 54 po approvals | settings, rules, approvers, pending, approval, approve, reject | 133/133 | yes |
+| 59 data freshness | GET /data-freshness | 41/41 | yes |
+| 66 stock | list, page, lookup, GET/PUT/PATCH/DELETE {sku} | 155/155 | yes |
+| 67 stock counts | create, list, one, lines, close, preview, apply, cancel | 121/121 | yes |
+| 68 reception | GET /po/{id}/items, POST /po/{id}/receive | 37/37 | yes |
+| 69 transfers | create, list, receive, cancel, close, approve, reject, reverse | 112/112 | yes |
+| 70 shrinkage | create, list, reasons | 22/22 | yes |
+| 71 suppliers | suppliers, page, price breaks, sku-supplier links | 184/184 | yes |
+| 72 warehouses | list, create, patch, lanes, legal entity | 96/96 | yes |
+
+Gateway files 10-42, 51-54, 59, 66-72 all follow `33-sessions`: one named matcher
+per ported path and method, `reverse_proxy api-rs:8021 api:8010` with `lb_policy
+first` and `lb_try_duration 2s`, no `lb_retries` or `retry_match`, so only a failed
+dial falls over to Python and a write that reached Rust is never replayed. None
+captures an unported sibling (`/stock/{sku}/history`, `/suppliers/scorecard`,
+`/suppliers/import`, `/price-breaks/evaluate`, `/po/{id}/uncancel`, `POST /webhooks`
+and `/webhooks/{id}/test` stay on Python).
+
+Not verified here, and why:
+* The suspended-tenant refusal of admin-only writes and the per-tenant daily API
+  ceiling: TESTING_MODE=true switches both off on both sides (unit tests only).
+* Sections of groups outside this round that still fail on the harness side, all
+  `401 account_not_active` where an older harness expected 403/200/409:
+  `run_org` (1 case), `custom_roles` lockout (1), `scheduled_reports` (5 cases on
+  suspended recipients; its section crashes when run on a shared tenant),
+  and `GET /health` (0/1: `billing` and `ai_provider` differ; not diagnosed). They are not in the table above and were not changed.
