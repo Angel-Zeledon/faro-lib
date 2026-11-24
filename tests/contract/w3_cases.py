@@ -167,11 +167,11 @@ STATE_QUERIES = {
     "stock": """SELECT sku, warehouse, display_name, current_stock, min_stock, lead_time_days, unit_cost,
                        moq, supplier, notes, product_type, service_level, sale_price, category, brand,
                        unit_of_measure, barcode, family, lead_time_set_by, service_level_set_by,
-                       unit_cost_set_by, moq_set_by
+                       unit_cost_set_by, moq_set_by, case_pack, unit_volume_m3, unit_weight_kg
                   FROM inventory_stock WHERE tenant_id = %s ORDER BY sku, warehouse""",
     "snapshots": """SELECT sku, warehouse, current_stock FROM inventory_snapshots WHERE tenant_id = %s
                      ORDER BY sku, warehouse, recorded_at, current_stock""",
-    "warehouses": "SELECT name, is_default, demand_share FROM warehouses WHERE tenant_id = %s ORDER BY name",
+    "warehouses": "SELECT name, is_default, demand_share, legal_entity FROM warehouses WHERE tenant_id = %s ORDER BY name",
     "counts": """SELECT notes, warehouse, status, scope_category, scope_supplier, created_by,
                         closed_at IS NOT NULL, closed_by, applied_at IS NOT NULL, applied_by,
                         cancelled_at IS NOT NULL, cancelled_by
@@ -193,6 +193,17 @@ STATE_QUERIES = {
     "lead_obs": """SELECT l.po_number, o.supplier, o.lead_time_days
                      FROM supplier_lead_time_obs o JOIN inventory_po_log l ON l.id = o.po_log_id
                     WHERE o.tenant_id = %s ORDER BY l.po_number, o.supplier""",
+    "transfers": """SELECT from_warehouse, to_warehouse, status, notes, created_by, decided_by,
+                           decided_at IS NOT NULL, decision_note, reversed_by, reversed_at IS NOT NULL,
+                           reversal_reason, lead_time_days, expected_arrival IS NOT NULL
+                      FROM inventory_transfer_log WHERE tenant_id = %s""",
+    "transfer_items": """SELECT l.from_warehouse, l.to_warehouse, l.notes, i.sku, i.qty_sent, i.qty_received
+                           FROM inventory_transfer_items i JOIN inventory_transfer_log l ON l.id = i.transfer_id
+                          WHERE i.tenant_id = %s""",
+    "reception_events": """SELECT l.po_number, e.sku, e.received_qty, e.stock_before, e.stock_after,
+                                  e.completes_order
+                             FROM po_reception_stock_events e JOIN inventory_po_log l ON l.id = e.po_log_id
+                            WHERE e.tenant_id = %s""",
     "activity": """SELECT action, resource, user_id, context, status FROM activity_logs
                     WHERE tenant_id = %s ORDER BY created_at, action""",
 }
@@ -606,6 +617,7 @@ def build_cases() -> list[C]:
     add(C("unsend again", "POST", f"{P}/{{po_sent}}/unsend", route=r))
     add(C("unsend with write key", "POST", f"{P}/{{po_sent_key}}/unsend", who="key_write", route=r))
     cs += w3b.build_cases_3b(C)
+    cs += w3b.build_cases_r4(C)
     return cs
 
 

@@ -90,3 +90,33 @@ mod tests {
         assert_eq!(clean_name(Some(" No\u{202e}rte ")).as_deref(), Some("Norte"));
     }
 }
+
+/// `warehouse_service.normalize_entity`: whitespace collapsed, `None` when blank.
+pub fn normalize_entity(value: Option<&str>) -> Option<String> {
+    let text = value.unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() { None } else { Some(text) }
+}
+
+/// `transfer_service.needs_approval`: true only when BOTH warehouses name a legal
+/// entity and the names differ (case-insensitively).
+pub async fn needs_approval(
+    conn: &mut PgConnection,
+    tenant_id: &str,
+    from: &str,
+    to: &str,
+) -> Result<bool, sqlx::Error> {
+    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT name, legal_entity FROM warehouses WHERE tenant_id = $1 AND name = ANY($2)",
+    )
+    .bind(tenant_id)
+    .bind(vec![from.to_string(), to.to_string()])
+    .fetch_all(&mut *conn)
+    .await?;
+    let entity = |n: &str| {
+        rows.iter().find(|(name, _)| name == n).and_then(|(_, e)| normalize_entity(e.as_deref()))
+    };
+    Ok(match (entity(from), entity(to)) {
+        (Some(a), Some(b)) => a.to_lowercase() != b.to_lowercase(),
+        _ => false,
+    })
+}

@@ -213,6 +213,11 @@ class Fixture:
         return self.tokens.get(who)
 
 
+# A database connection the standalone runners may set so a fixture can be
+# verified without an inbox (see make_fixture).
+VERIFY_DB = None
+
+
 def make_fixture(py: str, secret: str) -> Fixture:
     tag = secrets.token_hex(4)
     email = f"contract-{tag}@stockai.demo"
@@ -232,6 +237,10 @@ def make_fixture(py: str, secret: str) -> Fixture:
         v = http(py, "POST", f"{API}/auth/verify-email", body={"token": token})
         if v.status != 200:
             raise SystemExit(f"verify failed: {v.status} {v.body}")
+    elif VERIFY_DB is not None:
+        # The signup withholds the link when a mail transport is configured (the
+        # fixture must not depend on an inbox): verify the throwaway user directly.
+        VERIFY_DB.cursor().execute("UPDATE users SET email_verified = TRUE WHERE email = %s", (email,))
     r = http(py, "POST", f"{API}/auth/login", body={"email": email, "password": password})
     if r.status != 200:
         raise SystemExit(f"login failed: {r.status} {r.body}")
@@ -247,6 +256,11 @@ def make_fixture(py: str, secret: str) -> Fixture:
             raise SystemExit(f"creating the {role} failed: {r.status} {r.body}")
         ids[role] = r.body["data"]["user"]["id"]
 
+    if VERIFY_DB is not None:
+        # Invited people wait for their own confirmation; the harness mints their
+        # tokens, and the guard refuses a token whose account is not active.
+        VERIFY_DB.cursor().execute(
+            "UPDATE users SET status = 'active', email_verified = TRUE WHERE tenant_id = %s", (tenant_id,))
     fx = Fixture(tenant_id, admin_id, admin_token, ids["analyst"], ids["viewer"], secret,
                  admin_email=email, admin_password=password)
     fx.tokens = {

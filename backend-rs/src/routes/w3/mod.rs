@@ -45,6 +45,9 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/inventory/transfers/{transfer_id}/receive", post(transfers::receive))
         .route("/api/v1/inventory/transfers/{transfer_id}/cancel", post(transfers::cancel))
         .route("/api/v1/inventory/transfers/{transfer_id}/close", post(transfers::close))
+        .route("/api/v1/inventory/transfers/{transfer_id}/approve", post(transfers::approve))
+        .route("/api/v1/inventory/transfers/{transfer_id}/reject", post(transfers::reject))
+        .route("/api/v1/inventory/transfers/{transfer_id}/reverse", post(transfers::reverse))
         .route("/api/v1/inventory/shrinkage", post(shrinkage::create).get(shrinkage::list))
         .route("/api/v1/inventory/shrinkage/reasons", get(shrinkage::reasons))
 }

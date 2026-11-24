@@ -124,6 +124,19 @@ pub async fn items(
 
 // ── POST /inventory/po/{id}/receive ──────────────────────────────────────────
 
+/// `_tenant_wide_stock`: the SKU's stock over every warehouse, `None` when it
+/// has no stock row anywhere (a product never stocked is not an empty shelf).
+async fn tenant_wide_stock(conn: &mut sqlx::PgConnection, tenant: &str, sku: &str) -> Result<Option<f64>, ApiError> {
+    let (n, total): (i32, f64) = sqlx::query_as(
+        "SELECT COUNT(*)::int, COALESCE(SUM(current_stock), 0)::float8 FROM inventory_stock WHERE tenant_id = $1 AND sku = $2",
+    )
+    .bind(tenant)
+    .bind(sku)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(if n == 0 { None } else { Some(total) })
+}
+
 struct ReceiveLine {
     sku: String,
     received_qty: f64,
@@ -326,6 +339,20 @@ pub async fn receive(
         enforce_limit(pool, &mut tx, state.settings.testing_mode, tenant, "max_skus", current, new_pairs.len() as i64).await?;
     }
 
+    // 0b. Tenant-wide stock of every SKU this event brings, BEFORE it lands
+    // (the outcome side of the purchase decision). Read after the lock.
+    let mut qty_by_sku: BTreeMap<String, f64> = BTreeMap::new();
+    for i in &ord {
+        let q = by_item[&s(i, "id")];
+        if q > 0.0 {
+            *qty_by_sku.entry(s(i, "sku")).or_insert(0.0) += q;
+        }
+    }
+    let mut stock_before: BTreeMap<String, Option<f64>> = BTreeMap::new();
+    for sku in qty_by_sku.keys() {
+        stock_before.insert(sku.clone(), tenant_wide_stock(&mut tx, tenant, sku).await?);
+    }
+
     // 1. Accumulate received_qty per line (partial receptions add up).
     for i in &ord {
         let qty = by_item[&s(i, "id")];
@@ -387,6 +414,27 @@ pub async fn receive(
         .bind(tenant)
         .execute(&mut *tx)
         .await?;
+
+    // 3b. What this reception did to each SKU's tenant-wide stock. Same
+    // transaction: a reception that rolls back leaves no outcome behind.
+    for (sku, qty) in &qty_by_sku {
+        let after = tenant_wide_stock(&mut tx, tenant, sku).await?;
+        sqlx::query(
+            "INSERT INTO po_reception_stock_events
+                 (tenant_id, po_log_id, sku, received_qty, stock_before, stock_after, received_at, completes_order)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        )
+        .bind(tenant)
+        .bind(&po_log_id)
+        .bind(sku)
+        .bind(qty)
+        .bind(stock_before.get(sku).copied().flatten())
+        .bind(after.unwrap_or(*qty))
+        .bind(received.to_utc())
+        .bind(status == "received")
+        .execute(&mut *tx)
+        .await?;
+    }
 
     // 4. Learn real lead times: one observation per supplier, only when the
     // order reaches 'received', dated by the event that completed it.

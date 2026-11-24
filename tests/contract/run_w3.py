@@ -36,6 +36,7 @@ def main() -> int:
 
     db = psycopg2.connect(args.db)
     db.autocommit = True
+    h.VERIFY_DB = db
     env = h.read_env_file(args.env_file)
     secret = os.environ.get("SECRET_KEY") or env.get("SECRET_KEY")
     if not secret:
