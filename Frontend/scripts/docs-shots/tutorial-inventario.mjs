@@ -25,7 +25,7 @@
 //
 // Image sizes are written to docs-shots/.sizes-tutorial-inventario.json; the
 // section file's `size` fields are filled from it.
-import { openApp, capture, settle, OUT_ROOT, BASE } from './lib.mjs'
+import { openApp, capture, settle, OUT_ROOT, BASE, ptOf, say } from './lib.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -101,6 +101,7 @@ const L = {
     runDetail: 'Open run detail', close: 'Close',
   },
 }
+L.pt = ptOf(L.es)
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -267,7 +268,7 @@ async function inventario(app, lang) {
   // Warehouses: the selector, its setup menu and each editor (none saved).
   const gear = page.getByRole('button', { name: l.whSetup })
   if (await gear.isVisible().catch(() => false)) {
-    const tablist = page.getByRole('tablist', { name: lang === 'es' ? 'Bodega' : 'Warehouse' })
+    const tablist = page.getByRole('tablist', { name: say(lang, 'Bodega', 'Warehouse') })
     await tablist.evaluate(n => n.scrollIntoView({ block: 'center' }))
     await gear.click()
     await page.waitForTimeout(400)
@@ -311,7 +312,7 @@ async function inventario(app, lang) {
       await tt.first().click()
       await settle(page, 1500)
       // Open the reversal form of a received transfer (never submitted).
-      const rev = page.getByRole('button', { name: lang === 'es' ? 'Revertir' : 'Reverse', exact: true }).first()
+      const rev = page.getByRole('button', { name: say(lang, 'Revertir', 'Reverse'), exact: true }).first()
       if (await rev.isVisible().catch(() => false)) { await rev.click(); await page.waitForTimeout(400) }
       await shot(app, lang, 'inventario-15-transferencias')
     }
@@ -329,7 +330,7 @@ async function inventario(app, lang) {
     await settle(page, 2500)
     if (i === 0) {
       // The demo's stock history is short: a 7-day window has idle products to show.
-      const win = page.getByRole('spinbutton', { name: lang === 'es' ? 'Días mínimos sin moverse' : 'Minimum days without moving' })
+      const win = page.getByRole('spinbutton', { name: say(lang, 'Días mínimos sin moverse', 'Minimum days without moving') })
       if (await win.isVisible().catch(() => false)) { await win.fill('7'); await settle(page, 2500) }
     }
     await shot(app, lang, names[i])
@@ -381,7 +382,7 @@ async function vacio(lang) {
 async function setupReady(page, lang) {
   await page.locator('#reglas-semaforo h2').waitFor({ timeout: 120_000 }).catch(() => {})
   await page.locator('#nivel-servicio-clases h2').waitFor({ timeout: 120_000 }).catch(() => {})
-  await page.getByRole('heading', { name: lang === 'es' ? 'Empieza por estos' : 'Start with these' }).waitFor({ timeout: 120_000 }).catch(() => {})
+  await page.getByRole('heading', { name: say(lang, 'Empieza por estos', 'Start with these') }).waitFor({ timeout: 120_000 }).catch(() => {})
   await page.waitForTimeout(500)
 }
 
@@ -415,7 +416,7 @@ async function configurar(app, lang, demo) {
 
   await app.go('/configurar-inventario', { wait: 2500 })
   await setupReady(page, lang)
-  const gaps = page.locator('section').filter({ has: page.getByRole('heading', { name: lang === 'es' ? 'Empieza por estos' : 'Start with these' }) }).first()
+  const gaps = page.locator('section').filter({ has: page.getByRole('heading', { name: say(lang, 'Empieza por estos', 'Start with these') }) }).first()
   await clip(app, lang, 'configurar-inventario-04-empieza', gaps, { top: true })
 
   const rules = page.locator('#reglas-semaforo')
@@ -423,7 +424,7 @@ async function configurar(app, lang, demo) {
   // A tighter overstock line moves products, so the preview has something to say.
   const overstock = page.getByTestId('threshold-overstock')
   if (await overstock.isEnabled().catch(() => false)) {
-    await overstock.fill(lang === 'es' ? '1,5' : '1.5')
+    await overstock.fill(say(lang, '1,5', '1.5'))
     await page.getByTestId('threshold-preview').getByText(/\d/).first().waitFor({ timeout: 15_000 }).catch(() => {})
     await page.waitForTimeout(800)
     await clip(app, lang, 'configurar-inventario-06-vista-previa', rules, { top: true })
@@ -444,7 +445,7 @@ async function conteo(app, lang, demo) {
   const [a, b] = [...demo.rows].sort((x, y) => x.sku.localeCompare(y.sku))
   if (!a || !b) { console.log('  !! conteo: not enough stock rows'); return }
   const sysB = Number(b.current_stock)
-  const countedB = lang === 'es' ? sysB + 1 : sysB - 1
+  const countedB = lang !== 'en' ? sysB + 1 : sysB - 1
 
   await app.go('/conteo-fisico', { wait: 2000 })
   await dismissNotice(page, l)
@@ -496,12 +497,12 @@ async function sync(app, lang, demo) {
   let sourceId = null
   if (!s3ok) console.log('  !! S3 test server unreachable: file-drop captures skipped')
   const prefix = `docs-${lang}-${Date.now()}`
-  const fileName = lang === 'es' ? 'existencias_erp.csv' : 'erp_stock.csv'
+  const fileName = say(lang, 'existencias_erp.csv', 'erp_stock.csv')
   const rows = demo.rows.slice(0, 5)
   // The demo's own quantities and names: a snapshot that changes no stock. The
   // cost column is written the way a CRC export writes thousands ("1.250"), so
   // the decimal question shows; it is left unmapped on confirmation.
-  const header = lang === 'es' ? ['codigo', 'descripcion', 'existencia', 'costo'] : ['item_code', 'description', 'on_hand', 'cost']
+  const header = say(lang, ['codigo', 'descripcion', 'existencia', 'costo'], ['item_code', 'description', 'on_hand', 'cost'])
   const line = (r, i, stockCol = true) => [r.sku, (r.display_name ?? '').replace(/[,;]/g, ' '),
     stockCol ? String(Math.round(Number(r.current_stock))) : '', ['1.250', '2.480', '12.900', '3.600', '8.750'][i % 5]].join(',')
   const file1 = [header.join(',')].concat(rows.map((r, i) => line(r, i))).join('\n') + '\n'
@@ -528,7 +529,7 @@ async function sync(app, lang, demo) {
     await field(form, l.fMode).selectOption('snapshot')
     await field(form, l.fExpected).selectOption('1440')
     await page.waitForTimeout(300)
-    await clip(app, lang, 'sincronizacion-03-agregar-carpeta', cardWith(page, lang === 'es' ? 'Carpetas de archivos (SFTP y S3)' : 'File drops (SFTP and S3)'), { top: true })
+    await clip(app, lang, 'sincronizacion-03-agregar-carpeta', cardWith(page, say(lang, 'Carpetas de archivos (SFTP y S3)', 'File drops (SFTP and S3)')), { top: true })
     await form.getByRole('button', { name: l.save, exact: true }).click()
     await settle(page, 1500)
     sourceId = (await api('GET', '/file-drop/sources')).find(s => s.name === l.folderName)?.id
@@ -546,7 +547,7 @@ async function sync(app, lang, demo) {
     await app.go('/sincronizacion', { wait: 2500 })
 
     // The overview, with the held first file and the sources unfolded.
-    const ov = page.locator('div').filter({ has: page.locator(`[aria-label="${lang === 'es' ? 'Existencias' : 'Stock'}"]`) }).last()
+    const ov = page.locator('div').filter({ has: page.locator(`[aria-label="${say(lang, 'Existencias', 'Stock')}"]`) }).last()
     const srcBtn = page.getByRole('button', { name: new RegExp(`^. ${l.sources}`) })
     if (await srcBtn.isVisible().catch(() => false)) await srcBtn.click()
     await clip(app, lang, 'sincronizacion-02-existencias', ov)
@@ -566,7 +567,7 @@ async function sync(app, lang, demo) {
     await dlg.getByRole('button', { name: l.confirmLoad }).click()
     await dlg.waitFor({ state: 'detached', timeout: 60_000 }).catch(() => {})
     await settle(page, 1500)
-    await clip(app, lang, 'sincronizacion-06-aplicado', cardWith(page, lang === 'es' ? 'Carpetas de archivos (SFTP y S3)' : 'File drops (SFTP and S3)'))
+    await clip(app, lang, 'sincronizacion-06-aplicado', cardWith(page, say(lang, 'Carpetas de archivos (SFTP y S3)', 'File drops (SFTP and S3)')))
 
     // The sync the confirmation created: detail, health, history and run detail.
     const prof = page.locator('ul[data-tour="sync.list"] li').filter({ hasText: l.folderName }).getByRole('button').first()
@@ -587,9 +588,9 @@ async function sync(app, lang, demo) {
     }
 
     // An ERP upgrade renames the stock column: the next file is held.
-    const header2 = [...header]; header2[2] = lang === 'es' ? 'existencia_disponible' : 'available_qty'
+    const header2 = [...header]; header2[2] = say(lang, 'existencia_disponible', 'available_qty')
     const file2 = [header2.join(',')].concat(rows.map((r, i) => line(r, i))).join('\n') + '\n'
-    const fileName2 = lang === 'es' ? 'existencias_erp_v2.csv' : 'erp_stock_v2.csv'
+    const fileName2 = say(lang, 'existencias_erp_v2.csv', 'erp_stock_v2.csv')
     s3put(`${prefix}/${fileName2}`, file2)
     await api('POST', `/file-drop/sources/${sourceId}/check`)
     await page.waitForTimeout(65_000)

@@ -7,7 +7,7 @@
 //
 // Each page's block opens its own screen and prints the [w, h] of every PNG:
 // that pair is the `size` of the page's `img` block.
-import { openApp, capture, settle } from './lib.mjs'
+import { openApp, capture, settle, ptOf, say } from './lib.mjs'
 
 const PAGES = {}
 
@@ -15,7 +15,7 @@ const PAGES = {}
 {
 async function shoot_mis_ventas(app, lang, capture, settle) {
   const p = app.page
-  const L = (es, en) => (lang === 'es' ? es : en)
+  const L = (es, en) => say(lang, es, en)
   const out = {}
   await app.go('/ventas', { wait: 2500 })
   await p.locator('[data-tour="qs.steps"]').waitFor({ timeout: 60_000 }).catch(() => {})
@@ -36,7 +36,7 @@ async function shoot_mis_ventas(app, lang, capture, settle) {
   const { join } = await import('node:path')
   const { tmpdir } = await import('node:os')
   const dir = mkdtempSync(join(tmpdir(), 'docs-shots-'))
-  const file = join(dir, lang === 'es' ? 'ventas_tutorial.csv' : 'sales_tutorial.csv')
+  const file = join(dir, say(lang, 'ventas_tutorial.csv', 'sales_tutorial.csv'))
   const rows = ['Clave,Fecha,Unidades,Precio lista']
   const start = new Date('2026-01-05T00:00:00Z')
   for (let d = 0; d < 120; d++) {
@@ -72,7 +72,7 @@ PAGES['mis-ventas'] = shoot_mis_ventas
 {
 async function shoot_archivos(app, lang, capture, settle) {
   const p = app.page
-  const L = (es, en) => (lang === 'es' ? es : en)
+  const L = (es, en) => say(lang, es, en)
   const out = {}
   await app.go('/archivos', { wait: 2500 })
   await p.locator('[data-tour="data.item"]').waitFor({ timeout: 60_000 }).catch(() => {})
@@ -140,7 +140,7 @@ PAGES['archivos'] = shoot_archivos
 {
 async function shoot_pronosticos(app, lang, capture, settle) {
   const p = app.page
-  const L = (es, en) => (lang === 'es' ? es : en)
+  const L = (es, en) => say(lang, es, en)
   const out = {}
   const tabBtn = (es, en) => p.getByRole('button', { name: L(es, en), exact: true }).or(p.getByRole('tab', { name: L(es, en), exact: true })).first()
   const view = async (es, en) => {
@@ -196,7 +196,7 @@ PAGES['pronosticos'] = shoot_pronosticos
 {
 async function shoot_precision(app, lang, capture, settle) {
   const p = app.page
-  const L = (es, en) => (lang === 'es' ? es : en)
+  const L = (es, en) => say(lang, es, en)
   const out = {}
   await app.go('/precision', { wait: 2500 })
   await p.waitForSelector('[data-testid="precision-session"]', { timeout: 60_000 }).catch(() => {})
@@ -232,7 +232,7 @@ PAGES['precision'] = shoot_precision
 {
 async function shoot_plan_de_demanda(app, lang, capture, settle) {
   const p = app.page
-  const L = (es, en) => (lang === 'es' ? es : en)
+  const L = (es, en) => say(lang, es, en)
   const out = {}
   await app.go('/plan-de-demanda', { wait: 2000 })
   const openBtn = () => p.getByRole('button', { name: L('Ver detalle', 'View details') })
@@ -284,7 +284,7 @@ PAGES['plan-de-demanda'] = shoot_plan_de_demanda
 {
 async function shoot_escenarios(app, lang, capture, settle) {
   const p = app.page
-  const L = (es, en) => (lang === 'es' ? es : en)
+  const L = (es, en) => say(lang, es, en)
   const out = {}
   await app.go('/escenarios', { wait: 2500 })
   await p.locator('[data-tour="sc.builder"]').waitFor({ timeout: 60_000 }).catch(() => {})
@@ -339,7 +339,7 @@ PAGES['impacto'] = shoot_impacto
 {
 async function shoot_historial(app, lang, capture, settle) {
   const p = app.page
-  const L = (es, en) => (lang === 'es' ? es : en)
+  const L = (es, en) => say(lang, es, en)
   const out = {}
   await app.go('/historial', { wait: 2500 })
   await p.locator('tbody tr').first().waitFor({ timeout: 60_000 }).catch(() => {})
@@ -369,7 +369,7 @@ PAGES['historial'] = shoot_historial
 {
 async function shoot_asistente(app, lang, capture, settle) {
   const p = app.page
-  const L = (es, en) => (lang === 'es' ? es : en)
+  const L = (es, en) => say(lang, es, en)
   const out = {}
   await app.go('/asistente', { wait: 3000 })
   await p.locator('[data-tour="an.start"]').waitFor({ timeout: 60_000 }).catch(() => {})
@@ -430,7 +430,7 @@ for (const lang of onlyLang ? [onlyLang] : ['es', 'en']) {
         } catch { /* storage blocked */ }
       })
       // The one-time storage notice would sit over every capture: close it.
-      await app.page.getByRole('button', { name: lang === 'es' ? 'Entendido' : 'Got it', exact: true })
+      await app.page.getByRole('button', { name: say(lang, 'Entendido', 'Got it'), exact: true })
         .first().click({ timeout: 5_000 }).catch(() => {})
       const sizes = await shoot(app, lang, capture, settle)
       console.log(lang, slug, JSON.stringify(sizes))

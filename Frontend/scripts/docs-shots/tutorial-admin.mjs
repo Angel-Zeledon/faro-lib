@@ -12,7 +12,7 @@
 //
 // Optional: DOCS_TEXT_DUMP=<dir> also writes the visible text of every capture
 // there, to check the labels the doc quotes against what the screen says.
-import { openApp, capture, settle } from './lib.mjs'
+import { openApp, capture, settle, ptOf, say } from './lib.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -21,7 +21,7 @@ const DUMP = process.env.DOCS_TEXT_DUMP || ''
 const ANALYST = 'compras@faro.app'
 const sizes = {}
 
-const L = (lang, es, en) => (lang === 'es' ? es : en)
+const L = say
 
 /** Mark the nearest bordered, rounded ancestor (a card) of the element whose own
  *  text matches, so it can be captured by `[data-shot="id"]`. */

@@ -12,7 +12,7 @@
 //
 // Prints the [width, height] of every file as JSON at the end: that is the
 // SIZES table of src/i18n/docs/tutorial-compras.ts.
-import { openApp, capture, settle } from './lib.mjs'
+import { openApp, capture, settle, ptOf, say } from './lib.mjs'
 
 const T = {
   es: {
@@ -42,6 +42,7 @@ const T = {
     supplierName: 'Central Distributors Inc.', notes: 'Delivers Tuesday and Thursday. Minimum order 2 boxes.',
   },
 }
+T.pt = ptOf(T.es)
 
 const sizes = {}
 const failures = []

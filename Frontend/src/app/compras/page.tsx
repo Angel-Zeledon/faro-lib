@@ -2514,7 +2514,9 @@ export default function HoyPage() {
          {loadedAt && <>{t('hoy.footer_last_update')}: {timeSince(loadedAt, t)}</>}
         </div>
         <button
-         onClick={() => load(sessionId)}
+         // The summary too: it quotes the same figures, and the old ones stayed
+         // under the new tiles.
+         onClick={() => { load(sessionId); refreshNarrative() }}
          style={{
           display: 'flex', alignItems: 'center', gap: 6,
           padding: '7px 16px', background: C.surface,

@@ -15,7 +15,8 @@
 // DOCS_PASSWORD (default the seeded demo admin). Runs headless at 1440x900 and
 // device scale 2, so text stays sharp in the PDF manual too.
 import { chromium } from 'playwright'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import ts from 'typescript'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,6 +25,49 @@ export const OUT_ROOT = join(HERE, '..', '..', 'public', 'docs-img')
 export const BASE = process.env.DOCS_APP_URL || 'http://localhost:5000'
 const EMAIL = process.env.DOCS_EMAIL || 'demo@faro.app'
 const PASSWORD = process.env.DOCS_PASSWORD || 'demo1234'
+
+// Portuguese labels are looked up, not retyped: the Spanish label of a script is
+// found in the interface catalogue and its Portuguese twin is what the screen
+// says. A label that is part of a longer text, or typed data, goes here.
+const PT_EXTRA = {
+  'Bodegas: Todas': 'Depósitos: Todos',
+  'archivos frente a este pronóstico': 'arquivos em relação a esta previsão',
+  'Haz clic en una fila': 'Clique em uma linha',
+  'Versión «': 'Versão «',
+  '/condiciones-comerciales': '/pt/condicoes-comerciais',
+  'Versión de ejemplo del tutorial': 'Versão de exemplo do tutorial',
+  'Plan noviembre — revisión comercial': 'Plano de novembro — revisão comercial',
+  'Revisado con ventas: subimos la línea de limpieza por la promoción.': 'Revisado com vendas: aumentamos a linha de limpeza por causa da promoção.',
+  'Ventas octubre — revisión de compras': 'Vendas de outubro — revisão de compras',
+  'Entrega martes y jueves. Pedido mínimo 2 cajas.': 'Entrega às terças e quintas. Pedido mínimo de 2 caixas.',
+  '¿Ya llegó el pedido de esta semana? Lo necesito para el conteo del viernes.': 'O pedido desta semana já chegou? Preciso dele para a contagem de sexta-feira.',
+}
+let ptByEs = null
+function ptLabels() {
+  if (ptByEs) return ptByEs
+  const src = readFileSync(join(HERE, '..', '..', 'src', 'i18n', 'translations.ts'), 'utf8')
+  const mod = { exports: {} }
+  new Function('module', 'exports', 'require', ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(mod, mod.exports, () => ({}))
+  const cat = Object.values(mod.exports).find(v => v && v.es && v.pt)
+  const votes = {}
+  for (const [k, es] of Object.entries(cat.es)) {
+    const pt = cat.pt[k]
+    if (pt) ((votes[es] ||= {})[pt] ||= []).push(k)
+  }
+  ptByEs = Object.fromEntries(Object.entries(votes).map(([es, by]) =>
+    [es, Object.entries(by).sort((a, b) => b[1].length - a[1].length)[0][0]]))
+  return ptByEs
+}
+/** The Portuguese twin of a Spanish label (or of every label of an object). */
+export function ptOf(v) {
+  if (Array.isArray(v)) return v.map(ptOf)
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ptOf(x)]))
+  if (typeof v !== 'string') return v
+  return PT_EXTRA[v] ?? ptLabels()[v] ?? ptLabels()[v.replace(/ \*$/, '')] ?? v
+}
+/** One label in the language of the run. */
+export const say = (lang, es, en) => (lang === 'es' ? es : lang === 'en' ? en : ptOf(es))
 
 /** Wait until the app has settled: no spinner, no skeleton, network quiet. */
 export async function settle(page, ms = 600) {
@@ -41,7 +85,7 @@ export async function settle(page, ms = 600) {
 export async function openApp({ lang = 'es', email = EMAIL, password = PASSWORD, width = 1440, height = 900,
                                 signIn = true } = {}) {
   const browser = await chromium.launch({ headless: true })
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: lang === 'en' ? 'en-US' : 'es-CR' })
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-CR' })
   // Tours and one-time banners would cover the screen in every capture.
   await context.addInitScript(([l]) => {
     try {
