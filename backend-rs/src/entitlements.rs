@@ -352,7 +352,7 @@ mod tests {
                 assert_eq!(py, value, "{tier}.{field}");
                 seen += 1;
             }
-            assert_eq!(seen, 9);
+            assert_eq!(seen, 11);
         }
     }
 
