@@ -211,6 +211,9 @@ pub async fn cancel(
     })))
 }
 
+/// NOT routed by the gateway (deploy/rust-api/routes.d/40-*.example): Python's
+/// uncancel re-checks hard purchasing budgets under the order lock and this twin
+/// does not. Do not route it until `assert_fits_hard_budgets` is ported.
 pub async fn uncancel(
     State(state): State<AppState>,
     Extension(actors): Extension<RequestActors>,
