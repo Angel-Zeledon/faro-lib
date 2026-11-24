@@ -163,7 +163,7 @@ def supplier_cases() -> list[C]:
     add(C("supplier create text constraint", "POST", SUP, route=r, body={"name": "M3", "min_order_units": "abc"}))
     add(C("supplier create types", "POST", SUP, route=r, body={"name": 5, "notes": [1], "payment_terms": 3}))
     add(C("supplier create unknown field ignored", "POST", SUP, route=r, body={"name": "Extra", "bogus": 1}))
-    add(C("supplier create invalid json", "POST", SUP, route=r, raw=b"{nope"))
+    add(C("supplier create invalid json", "POST", SUP, route=r, raw=b"{nope", vol={"ctx", "loc"}))
     add(C("supplier create viewer denied", "POST", SUP, who="viewer", body={"name": "V1"}, route=r))
     add(C("supplier create no auth", "POST", SUP, who="none", body={"name": "V2"}, route=r))
     add(C("supplier create read key refused", "POST", SUP, who="key_read", body={"name": "V3"}, route=r))
@@ -213,7 +213,7 @@ def supplier_cases() -> list[C]:
     add(C("supplier patch read key refused", "PATCH", U, who="key_read", route=r, body={"notes": "v"}))
     add(C("supplier patch write key", "PATCH", U, who="key_write", route=r, body={"notes": "by key"}))
     add(C("supplier patch the literal page route", "PATCH", f"{SUP}/page", route=r, body={"notes": "x"}))
-    add(C("supplier patch invalid json", "PATCH", U, route=r, raw=b"[oops"))
+    add(C("supplier patch invalid json", "PATCH", U, route=r, raw=b"[oops", vol={"ctx", "loc"}))
 
     r = "DELETE /inventory/suppliers/{id}"
     add(C("supplier delete viewer denied", "DELETE", f"{SUP}/{{sup_few}}", who="viewer", route=r))
@@ -371,7 +371,7 @@ def warehouse_cases() -> list[C]:
     add(C("warehouse create missing name", "POST", W, body={}, route=r))
     add(C("warehouse create types", "POST", W, body={"name": 3, "is_default": "maybe"}, route=r))
     add(C("warehouse create is_default text true", "POST", W, body={"name": "TextoTrue", "is_default": "yes"}, route=r))
-    add(C("warehouse create invalid json", "POST", W, raw=b"{", route=r))
+    add(C("warehouse create invalid json", "POST", W, raw=b"{", route=r, vol={"ctx", "loc"}))
     add(C("warehouse create viewer denied", "POST", W, who="viewer", body={"name": "V"}, route=r))
     add(C("warehouse create no auth", "POST", W, who="none", body={"name": "V"}, route=r))
     add(C("warehouse create read key refused", "POST", W, who="key_read", body={"name": "V"}, route=r))

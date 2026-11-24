@@ -41,6 +41,7 @@ use crate::validation::{self, as_object, body_object, list_field, str_field, Bou
 
 const READ: RouteAuth = RouteAuth { exposure: Exposure::Exposed { write: false }, is_mcp: false };
 const WRITE: RouteAuth = RouteAuth { exposure: Exposure::Exposed { write: true }, is_mcp: false };
+const ADMIN_WRITE: RouteAuth = RouteAuth { exposure: Exposure::Internal("admin only: no API key can hold the admin role"), is_mcp: false };
 
 const LIST_LIMIT: i64 = 200;
 
@@ -784,7 +785,7 @@ async fn admin_guard(
     actors: &RequestActors,
     headers: &HeaderMap,
 ) -> Result<CurrentUser, ApiError> {
-    let user = auth::current_user(state, headers, WRITE, actors).await?;
+    let user = auth::current_user(state, headers, ADMIN_WRITE, actors).await?;
     auth::require_role(&user, &["admin"])?;
     if !state.settings.testing_mode {
         let tenant = crate::entitlements::TenantRow::load(&state.pool, &user.tenant_id).await?.unwrap_or_default();

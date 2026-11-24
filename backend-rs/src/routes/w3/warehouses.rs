@@ -33,6 +33,7 @@ use crate::validation::{self, body_object, bool_field, str_field, Bound, Errors,
 
 const READ: RouteAuth = RouteAuth { exposure: Exposure::Exposed { write: false }, is_mcp: false };
 const WRITE: RouteAuth = RouteAuth { exposure: Exposure::Exposed { write: true }, is_mcp: false };
+const ADMIN_WRITE: RouteAuth = RouteAuth { exposure: Exposure::Internal("admin only: no API key can hold the admin role"), is_mcp: false };
 
 const LEGAL_ENTITY_MAX: usize = 120;
 
@@ -55,7 +56,7 @@ async fn writer(
         }
         None => None,
     };
-    let user = auth::current_user(state, headers, WRITE, actors).await?;
+    let user = auth::current_user(state, headers, if admin { ADMIN_WRITE } else { WRITE }, actors).await?;
     if admin {
         auth::require_role(&user, &["admin"])?;
     } else {

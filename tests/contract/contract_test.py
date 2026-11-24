@@ -7683,6 +7683,7 @@ def run(args) -> int:
         import psycopg2  # noqa: PLC0415 - optional dependency
         db = psycopg2.connect(args.db)
         db.autocommit = True
+        globals()['VERIFY_DB'] = db
     if args.erase_orphans:
         if db is None:
             raise SystemExit("--erase-orphans needs --db")
