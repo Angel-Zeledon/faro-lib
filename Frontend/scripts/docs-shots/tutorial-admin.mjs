@@ -174,7 +174,7 @@ async function adminRun(lang) {
   await fitHeight(page)
   await shot(page, lang, 'automatizacion-01-tareas')
   await resetHeight(page)
-  await page.getByRole('tab', { name: 'API Keys' }).click()
+  await page.getByRole('tab', { name: L(lang, 'API Keys', 'API Keys') }).click()
   await settle(page)
   await shot(page, lang, 'automatizacion-02-llaves')
   await page.getByRole('button', { name: L(lang, 'Generar key', 'Generate key') }).click()
@@ -201,7 +201,7 @@ async function adminRun(lang) {
 
   // Back to revoke the key: it never outlives the run.
   await app.go('/automatizacion', { wait: 1500 })
-  await page.getByRole('tab', { name: 'API Keys' }).click()
+  await page.getByRole('tab', { name: L(lang, 'API Keys', 'API Keys') }).click()
   await settle(page)
   const keyRow = page.locator('tr', { hasText: 'Tutorial' }).first()
   await keyRow.getByRole('button', { name: L(lang, 'Revocar', 'Revoke') }).click()

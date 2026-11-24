@@ -48,7 +48,7 @@ async function shoot_mis_ventas(app, lang, capture, settle) {
     const tabUpload = p.getByRole('button', { name: L('Subir archivo nuevo', 'Upload a new file') })
     if (await tabUpload.count()) await tabUpload.click()
     await p.locator('input[type=file]').first().setInputFiles(file)
-    await p.waitForFunction(() => /Confirma tus columnas|Confirm your columns|Leímos|We read|Revisamos|We checked/.test(document.body.innerText), null, { timeout: 120_000 })
+    await p.waitForFunction(() => /Confirma tus columnas|Confirm your columns|Confirme (suas|as) colunas|Leímos|We read|Lemos|Revisamos|We checked|Verificamos|Conferimos/.test(document.body.innerText), null, { timeout: 120_000 })
     await settle(p, 2000)
     if (/El sistema está aprendiendo|The system is learning/.test(await p.locator('body').innerText())) {
       console.error('mis-ventas: the wizard skipped to training; captures 03/04 not taken')

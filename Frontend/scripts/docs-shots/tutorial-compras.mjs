@@ -87,7 +87,7 @@ async function compras(app, lang, t) {
     await page.locator('[data-why-card] button').first().click()
     await page.waitForTimeout(1000)
     await shot(page, lang, 'panel-de-compras-02-por-que', { selector: '[data-why-card]' })
-    await page.getByRole('button', { name: t.why === 'Why?' ? 'Hide details' : 'Ocultar detalles' }).first().click()
+    await page.getByRole('button', { name: say(lang, 'Ocultar detalles', 'Hide details') }).first().click()
   })
 
   await step(`${lang} budget`, async () => {

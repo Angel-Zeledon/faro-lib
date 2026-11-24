@@ -34,6 +34,8 @@ const PT_EXTRA = {
   'archivos frente a este pronóstico': 'arquivos em relação a esta previsão',
   'Haz clic en una fila': 'Clique em uma linha',
   'Versión «': 'Versão «',
+  'Correo transaccional — Resend primero, SMTP como respaldo.': 'E-mail transacional — Resend primeiro, SMTP como reserva.',
+  'SMS por Twilio — aviso de los mensajes del equipo.': 'SMS pela Twilio — aviso para as mensagens da equipe.',
   '/condiciones-comerciales': '/pt/condicoes-comerciais',
   'Versión de ejemplo del tutorial': 'Versão de exemplo do tutorial',
   'Plan noviembre — revisión comercial': 'Plano de novembro — revisão comercial',
