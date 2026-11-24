@@ -71,7 +71,7 @@ import /etc/caddy/extra/*.caddy
 	# for its Search Console property; the landing keeps its own.
 	@seo path /sitemap.xml /robots.txt
 	rewrite @seo /capacitacion{path}
-	@training path /capacitacion /capacitacion/* /login /forgot-password /reset-password /verify-email /auth/callback /api/* /_next/* /favicon.ico /icon* /apple-icon* /manifest.webmanifest /*.png /*.svg /*.woff2
+	@training path /capacitacion /capacitacion/* /login /forgot-password /reset-password /verify-email /auth/callback /api/* /_next/* /docs-img/* /favicon.ico /icon* /apple-icon* /manifest.webmanifest /*.png /*.svg /*.woff2
 	handle @training {
 		reverse_proxy frontend:5000
 	}

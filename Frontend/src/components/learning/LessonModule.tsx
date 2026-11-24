@@ -9,6 +9,7 @@ import {
 import { useLanguage } from '@/contexts/LanguageContext'
 import { loadDepth } from '@/i18n/learning'
 import { loadLabs, type Lab, type LessonLabs } from '@/i18n/learning/labs'
+import { DIAGRAMS, MODULE_SCREEN, OPEN_APP, TRY_DEMO } from '@/i18n/learning/diagrams'
 import { EXTRAS } from '@/i18n/learning/extras'
 import { LAB } from '@/i18n/learning/simsCopy'
 import type { LessonDepth } from '@/i18n/learning/types'
@@ -16,7 +17,9 @@ import { QUIZ_ORDER, type QuizKey } from '@/i18n/learningQuiz'
 import { RichText, fill, useSiteCopy } from '@/components/learning/LearningShell'
 import { LabView, useTri } from '@/components/learning/LearningLabs'
 import { CaseCard, TryList } from '@/components/learning/LessonDepthView'
+import { DiagramView } from '@/components/learning/LearningDiagrams'
 import { helpHref, neededToPass } from '@/components/learning/QuizRunner'
+import { appHref } from '@/lib/siteUrls'
 
 export const MODULE_CSS = `
 .lm { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 36px; align-items: start; }
@@ -38,6 +41,16 @@ export const MODULE_CSS = `
 .lm-crumb button:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
 .lm-meta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 13.5px; color: var(--lp-muted); margin: 0 0 18px; }
 .lm-meta .ln-badge { display: inline-flex; gap: 5px; align-items: center; }
+.lm-goals { border: 1px solid var(--lp-border); border-radius: 14px; background: var(--lp-bg2); padding: 15px 20px; margin: 0 0 22px; }
+.lm-goals b { display: block; font-size: 12.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lp-muted); margin-bottom: 8px; }
+.lm-goals ul { margin: 0 !important; }
+.lm-open { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 22px; }
+.lm-open a { font-size: 14px; padding: 9px 15px; }
+.lm-card { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 240px; max-width: 48%; border: 1px solid var(--lp-border); border-radius: 12px; padding: 13px 16px; color: var(--lp-text); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.lm-card small { display: block; font-size: 12.5px; font-weight: 500; color: var(--lp-muted); margin-bottom: 2px; }
+.lm-card:hover { border-color: var(--lp-accent); }
+.lm-card:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
+.lm-card.is-next { text-align: right; margin-left: auto; background: var(--lp-accent-bg); border-color: var(--lp-accent-bd); }
 .lm-nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--lp-border); margin-top: 36px; padding-top: 18px; }
 .lh-lesson ul { list-style: disc; }
 .lm-unitlist { list-style: none; margin: 0 0 22px; padding: 0; border: 1px solid var(--lp-border); border-radius: 14px; overflow: hidden; }
@@ -60,6 +73,7 @@ export const MODULE_CSS = `
 @media (max-width: 900px) {
   .lm { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .lm-side { display: none; }
+  .lm-card { max-width: none; flex-basis: 100%; }
   .lm-mobile { display: block; border: 1px solid var(--lp-border); border-radius: 12px; }
   .lm-mobile summary { cursor: pointer; padding: 12px 16px; font-size: 14.5px; font-weight: 600; color: var(--lp-text); }
 }
@@ -313,6 +327,8 @@ export function LessonModule({ lessonKey, unit, onUnit, onHome, onTest, onLesson
         return (
           <>
             <p className="ln-lead">{M.summary}</p>
+            <div className="lm-goals"><b>{E.goalsTitle}</b><ul className="ld-list">{depth.goals.map(g => <li key={g}><RichText text={g} /></li>)}</ul></div>
+            <DiagramView d={DIAGRAMS[lessonKey].intro} />
             <h2 className="ln-h2">{E.essentials}</h2>
             <ul className="ld-list">{M.lesson.map(l => <li key={l}><RichText text={l} /></li>)}</ul>
             <Labs labs={labs.intro} />
@@ -325,6 +341,7 @@ export function LessonModule({ lessonKey, unit, onUnit, onHome, onTest, onLesson
             {sec.steps && <ol>{sec.steps.map(x => <li key={x}><RichText text={x} /></li>)}</ol>}
             {sec.tip && <p className="ld-note"><b>{E.tip}: </b><RichText text={sec.tip} /></p>}
             {sec.warn && <p className="ld-note is-warn"><b>{E.warn}: </b><RichText text={sec.warn} /></p>}
+            {u.section !== undefined && DIAGRAMS[lessonKey][u.section] && <DiagramView d={DIAGRAMS[lessonKey][u.section]!} />}
             <Labs labs={labs.sections[u.section ?? 0] ?? []} />
           </>
         )
@@ -386,13 +403,19 @@ export function LessonModule({ lessonKey, unit, onUnit, onHome, onTest, onLesson
           <span>{fill(tr(LAB.minutes), { n: u.minutes })}</span>
           {isDone(at) && <span className="ln-badge is-pass"><ListChecks size={13} aria-hidden /> {tr(LAB.completed)}</span>}
         </p>
+        {(u.kind === 'practice' || u.kind === 'try' || u.kind === 'intro') && (
+          <div className="lm-open">
+            <a className="btn-primary" href={appHref(MODULE_SCREEN[lessonKey])} target="_blank" rel="noopener">{tr(OPEN_APP)} ↗</a>
+            <a className="btn-ghost" href={appHref('/prueba')} target="_blank" rel="noopener">{tr(TRY_DEMO)}</a>
+          </div>
+        )}
         <div className="ld" key={`${lessonKey}:${at}`}>{body}</div>
         <div className="lm-nav">
-          <button type="button" className="btn-ghost" onClick={() => onUnit(at - 1)}>← {tr(LAB.prev)}</button>
+          <button type="button" className="lm-card" onClick={() => onUnit(at - 1)}><small>← {tr(LAB.prev)}</small>{at > 1 ? units[at - 2].title : M.label}</button>
           {at < total
-            ? <button type="button" className="btn-primary" onClick={() => { if (u.kind !== 'test') complete(at); onUnit(at + 1) }}>{tr(LAB.next)}: {units[at].title} →</button>
-            : <button type="button" className="btn-primary" onClick={() => { complete(at); if (nextLesson) onLesson(nextLesson); else onHome() }}>
-                {nextLesson ? `${tr(LAB.module)} ${n + 2}: ${Q.modules[nextLesson].label}` : S.backToLessons} →
+            ? <button type="button" className="lm-card is-next" onClick={() => { if (u.kind !== 'test') complete(at); onUnit(at + 1) }}><small>{tr(LAB.next)} →</small>{units[at].title}</button>
+            : <button type="button" className="lm-card is-next" onClick={() => { complete(at); if (nextLesson) onLesson(nextLesson); else onHome() }}>
+                <small>{tr(LAB.next)} →</small>{nextLesson ? `${tr(LAB.module)} ${n + 2}: ${Q.modules[nextLesson].label}` : S.backToLessons}
               </button>}
         </div>
       </div>

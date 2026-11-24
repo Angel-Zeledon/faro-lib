@@ -21,6 +21,7 @@ import {
   LEARN_EXAM, LEARN_TEAM, LearningShell, fill, useAccount, useSiteCopy,
 } from '@/components/learning/LearningShell'
 import { DEPTH_CSS } from '@/components/learning/LessonDepthView'
+import { DIAGRAM_CSS } from '@/components/learning/LearningDiagrams'
 import { LABS_CSS, useTri } from '@/components/learning/LearningLabs'
 import { SIMS_CSS } from '@/components/learning/LearningSims'
 import { LessonModule, MODULE_CSS, readDone, type Done } from '@/components/learning/LessonModule'
@@ -149,7 +150,7 @@ export function LearningHome() {
 
   return (
     <LearningShell active="home">
-      <style dangerouslySetInnerHTML={{ __html: QUIZ_CSS + HOME_CSS + DEPTH_CSS + LIBRARY_CSS + SIMS_CSS + LABS_CSS + MODULE_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: QUIZ_CSS + HOME_CSS + DEPTH_CSS + LIBRARY_CSS + SIMS_CSS + LABS_CSS + DIAGRAM_CSS + MODULE_CSS }} />
       {library ? (
         <>
           <button type="button" className="qz-back" onClick={() => go('')}>← {S.backToLessons}</button>
