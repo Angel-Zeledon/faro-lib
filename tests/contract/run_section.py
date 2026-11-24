@@ -38,6 +38,7 @@ SECTIONS = {
     "run_custom_roles": ("custom_roles_cases", "run_custom_roles", "afd"),
     "run_mfa": ("mfa_cases", "run_mfa", "hafd"),
     "scheduled_reports": ("scheduled_reports_contract", "run", "afdh"),
+    "run_resync": ("resync_cases", "run_resync", "afdh"),
 }
 
 

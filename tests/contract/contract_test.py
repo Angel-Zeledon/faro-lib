@@ -7759,6 +7759,8 @@ def run(args) -> int:
                                                      erase_fixture=erase_fixture))
         results += _guarded("run_rd", run_rd, args, fx, db)
         results += _guarded("run_cr", run_cr, args, fx, db)
+        import resync_cases  # noqa: PLC0415  (behaviour re-synced after 2026-10-11)
+        results += _guarded("resync_cases.run_resync", resync_cases.run_resync, args, fx, db, sys.modules[__name__])
         # S&OP consensus: Rust-only routes, asserted against the database (consensus_cases.py).
         from consensus_cases import run_consensus  # noqa: PLC0415
         results += _guarded("run_consensus", run_consensus, args, fx, db, sys.modules[__name__])

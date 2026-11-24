@@ -87,6 +87,10 @@ const FIELDS: &[Field] = &[
     f("paypal_plan_id_full", "PAYPAL_PLAN_ID_FULL", Kind::Str, "", true, false),
     f("paypal_mode", "PAYPAL_MODE", Kind::Str, "sandbox", true, false),
     f("billing_price_usd_full", "BILLING_PRICE_USD_FULL", Kind::Float, "59.0", true, false),
+    f("onvo_secret_key", "ONVO_SECRET_KEY", Kind::Str, "", true, false),
+    f("onvo_publishable_key", "ONVO_PUBLISHABLE_KEY", Kind::Str, "", true, false),
+    f("onvo_price_id_full", "ONVO_PRICE_ID_FULL", Kind::Str, "", true, false),
+    f("ai_provider_breaker_cooldown_s", "AI_PROVIDER_BREAKER_COOLDOWN_S", Kind::Float, "120", true, false),
     // `editable=False` services: the environment is the only layer.
     f("enterprise_sso_enabled", "ENTERPRISE_SSO_ENABLED", Kind::Bool, "false", true, false),
     f("worker_enabled", "WORKER_ENABLED", Kind::Bool, "true", false, false),
@@ -126,6 +130,9 @@ impl Val {
         }
     }
 }
+
+/// `resolver._CREDENTIAL_GROUPS`: where a credential is sent and the credential.
+const SMTP_GROUP: [&str; 4] = ["smtp_server", "smtp_port", "smtp_user", "smtp_pass"];
 
 fn find(key: &str) -> &'static Field {
     FIELDS.iter().find(|f| f.key == key).expect("field declared in FIELDS")
@@ -189,6 +196,12 @@ impl Resolver<'_> {
             if let Some(v) = self.tenant.get(key).and_then(|raw| coerce(fd, raw)) {
                 return v;
             }
+            // `_CREDENTIAL_GROUPS`: once a tenant sets any of the mail server's
+            // fields, the rest of the group never comes from the instance or the
+            // environment (its password would be sent to the tenant's host).
+            if SMTP_GROUP.contains(&key) && SMTP_GROUP.iter().any(|k| self.tenant.contains_key(*k)) {
+                return coerce(fd, fd.default).unwrap_or_else(|| Val::Str(String::new()));
+            }
         }
         if fd.editable {
             if let Some(v) = self.instance.get(key).and_then(|raw| coerce(fd, raw)) {
@@ -229,15 +242,71 @@ impl Resolver<'_> {
             .iter()
             .all(|k| !s(k).is_empty())
             && (mode == "sandbox" || mode == "live");
-        stripe || paypal
+        // ONVO: all three present, each key with a known prefix, and the two
+        // keys of the SAME mode (a test secret with a live publishable key makes
+        // a subscription the widget cannot pay).
+        let (secret, public) = (s("onvo_secret_key"), s("onvo_publishable_key"));
+        let onvo = !s("onvo_price_id_full").is_empty()
+            && (secret.starts_with("onvo_test_secret_key_") || secret.starts_with("onvo_live_secret_key_"))
+            && (public.starts_with("onvo_test_publishable_key_") || public.starts_with("onvo_live_publishable_key_"))
+            && secret.starts_with("onvo_test_") == public.starts_with("onvo_test_");
+        stripe || paypal || onvo
     }
 }
 
-fn capabilities(r: &Resolver) -> Value {
-    let llm = r.ready(LLM);
+/// The company's own AI provider, as `ai/providers/service.py::capability`
+/// reports it: `(source, provider, state, reason)`.
+struct AssistantProvider {
+    source: &'static str,
+    provider: Option<String>,
+    state: &'static str,
+    reason: Option<String>,
+}
+
+/// `capability(tenant_id, instance_ready)` over one `tenant_ai_providers` row:
+/// `(provider, enabled, breaker_opened_at, consecutive_failures, last_failure_code)`.
+type ProviderRow = (String, bool, Option<chrono::DateTime<chrono::Utc>>, i32, Option<String>);
+
+fn assistant_provider(row: Option<ProviderRow>, instance_ready: bool, cooldown_s: f64) -> AssistantProvider {
+    let Some((provider, true, opened, failures, last_code)) = row else {
+        return AssistantProvider {
+            source: "stockai",
+            provider: None,
+            state: if instance_ready { "ready" } else { "not_configured" },
+            reason: None,
+        };
+    };
+    // `breaker_state`: open while the cooldown (at least one second) has not run out.
+    let paused = opened.is_some_and(|o| {
+        (chrono::Utc::now() - o).num_microseconds().unwrap_or(i64::MAX) as f64 / 1e6 < cooldown_s.max(1.0)
+    });
+    let state = if paused {
+        "paused"
+    } else if failures > 0 && last_code.as_deref().is_some_and(|c| !c.is_empty()) {
+        "failing"
+    } else {
+        "ready"
+    };
+    let reason = if state != "ready" { last_code } else { None };
+    AssistantProvider { source: "company", provider: Some(provider), state, reason }
+}
+
+fn capabilities(r: &Resolver, provider_row: Option<ProviderRow>) -> Value {
+    let mut llm = r.ready(LLM);
+    // A company that chose its OWN provider answers from it and only from it:
+    // `assistant` follows that provider (off while its breaker has it paused,
+    // whatever the instance key says).
+    let ap = assistant_provider(provider_row, llm, match r.get("ai_provider_breaker_cooldown_s") {
+        Val::Float(x) => x,
+        _ => 120.0,
+    });
+    if ap.source == "company" {
+        llm = ap.state != "paused";
+    }
     let whatsapp = r.ready(WHATSAPP);
     json!({
         "assistant": llm,
+        "assistant_provider": {"source": ap.source, "provider": ap.provider, "state": ap.state, "reason": ap.reason},
         "ai_narrative": llm,
         "documents_search": r.ready(RAG),
         "email": r.ready(EMAIL),
@@ -265,7 +334,20 @@ pub async fn get_capabilities(
         instance: rows(&state.pool, &state.settings, None).await,
         tenant: rows(&state.pool, &state.settings, Some(&user.tenant_id)).await,
     };
-    Ok(ok(capabilities(&resolver)))
+    // An unreadable provider row never fails the screen (`capability` is wrapped
+    // in a try/except in Python); the call path still decides.
+    let provider_row: Option<ProviderRow> = sqlx::query_as(
+        "SELECT provider, enabled, breaker_opened_at, consecutive_failures, last_failure_code
+           FROM tenant_ai_providers WHERE tenant_id = $1",
+    )
+    .bind(&user.tenant_id)
+    .fetch_optional(&state.pool)
+    .await
+    .unwrap_or_else(|e| {
+        tracing::error!("capabilities: AI provider state unreadable: {e}");
+        None
+    });
+    Ok(ok(capabilities(&resolver, provider_row)))
 }
 
 /// `GET /api/v1/auth/sso/availability` (backend/api/v1/sso.py): does this
@@ -284,6 +366,10 @@ pub async fn sso_availability(State(state): State<AppState>) -> Json<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn capabilities_t(r: &Resolver) -> Value {
+        capabilities(r, None)
+    }
 
     fn settings(extra: &[(&str, &str)]) -> Settings {
         let mut m = HashMap::new();
@@ -304,7 +390,7 @@ mod tests {
     #[test]
     fn nothing_configured_is_all_off_but_the_worker_defaults() {
         let s = settings(&[]);
-        let c = capabilities(&resolver(&s, &[], &[]));
+        let c = capabilities_t(&resolver(&s, &[], &[]));
         assert_eq!(c["assistant"], false);
         assert_eq!(c["email"], false);
         assert_eq!(c["online_payments"], false);
@@ -315,45 +401,98 @@ mod tests {
     #[test]
     fn email_runs_on_resend_or_on_both_smtp_halves() {
         let s = settings(&[("SMTP_USER", "u")]);
-        assert_eq!(capabilities(&resolver(&s, &[], &[]))["email"], false);
-        assert_eq!(capabilities(&resolver(&s, &[("smtp_pass", "p")], &[]))["email"], true);
-        assert_eq!(capabilities(&resolver(&settings(&[]), &[], &[("resend_api_key", "k")]))["email"], true);
+        assert_eq!(capabilities_t(&resolver(&s, &[], &[]))["email"], false);
+        assert_eq!(capabilities_t(&resolver(&s, &[("smtp_pass", "p")], &[]))["email"], true);
+        assert_eq!(capabilities_t(&resolver(&settings(&[]), &[], &[("resend_api_key", "k")]))["email"], true);
+    }
+
+    #[test]
+    fn a_tenant_mail_server_never_borrows_the_instance_credentials() {
+        // The deployment's own mailbox password must not be sent to a host a
+        // tenant chose: once ANY mail field is the tenant's, the group's other
+        // fields come from the tenant or the built-in default.
+        let s = settings(&[]);
+        let inst = [("smtp_user", "operator"), ("smtp_pass", "secret")];
+        assert_eq!(capabilities_t(&resolver(&s, &inst, &[]))["email"], true);
+        assert_eq!(capabilities_t(&resolver(&s, &inst, &[("smtp_server", "mail.example")]))["email"], false);
+        assert_eq!(
+            capabilities_t(&resolver(&s, &inst, &[("smtp_server", "mail.example"), ("smtp_user", "u"), ("smtp_pass", "p")]))["email"],
+            true
+        );
+    }
+
+    #[test]
+    fn onvo_needs_known_prefixes_a_price_id_and_one_mode() {
+        let s = settings(&[]);
+        let ok = [
+            ("onvo_secret_key", "onvo_test_secret_key_abc"),
+            ("onvo_publishable_key", "onvo_test_publishable_key_abc"),
+            ("onvo_price_id_full", "price_1"),
+            ("billing_price_usd_full", "59"),
+        ];
+        assert_eq!(capabilities_t(&resolver(&s, &ok, &[]))["online_payments"], true);
+        let mut mixed = ok.to_vec();
+        mixed[1] = ("onvo_publishable_key", "onvo_live_publishable_key_abc");
+        assert_eq!(capabilities_t(&resolver(&s, &mixed, &[]))["online_payments"], false, "test secret + live key");
+        let mut bad = ok.to_vec();
+        bad[0] = ("onvo_secret_key", "sk_whatever");
+        assert_eq!(capabilities_t(&resolver(&s, &bad, &[]))["online_payments"], false);
+        assert_eq!(capabilities_t(&resolver(&s, &ok[..2], &[]))["online_payments"], false);
+    }
+
+    #[test]
+    fn the_companys_own_provider_decides_the_assistant() {
+        let now = chrono::Utc::now();
+        let row = |enabled, failures, opened, code: Option<&str>| {
+            Some(("openai".to_string(), enabled, opened, failures, code.map(str::to_string)))
+        };
+        let ap = assistant_provider(None, true, 120.0);
+        assert_eq!((ap.source, ap.state), ("stockai", "ready"));
+        assert_eq!(assistant_provider(None, false, 120.0).state, "not_configured");
+        assert_eq!(assistant_provider(row(false, 5, Some(now), Some("x")), true, 120.0).source, "stockai");
+        let paused = assistant_provider(row(true, 5, Some(now), Some("rate_limited")), true, 120.0);
+        assert_eq!((paused.source, paused.state, paused.reason.as_deref()), ("company", "paused", Some("rate_limited")));
+        let cooled = chrono::Utc::now() - chrono::Duration::seconds(500);
+        assert_eq!(assistant_provider(row(true, 5, Some(cooled), Some("x")), true, 120.0).state, "failing");
+        assert_eq!(assistant_provider(row(true, 2, None, Some("invalid_key")), true, 120.0).state, "failing");
+        let ready = assistant_provider(row(true, 0, None, Some("old")), true, 120.0);
+        assert_eq!((ready.state, ready.reason), ("ready", None));
     }
 
     #[test]
     fn a_tenant_row_counts_only_for_tenant_scoped_channels() {
         let s = settings(&[]);
         // llm is instance-only: a tenant row for it is ignored.
-        assert_eq!(capabilities(&resolver(&s, &[], &[("deepseek_api_key", "k")]))["assistant"], false);
+        assert_eq!(capabilities_t(&resolver(&s, &[], &[("deepseek_api_key", "k")]))["assistant"], false);
         let wa = [("twilio_account_sid", "a"), ("twilio_auth_token", "b"), ("twilio_whatsapp_from", "c")];
-        let c = capabilities(&resolver(&s, &[], &wa));
+        let c = capabilities_t(&resolver(&s, &[], &wa));
         assert_eq!(c["whatsapp"], true);
         assert_eq!(c["whatsapp_bot"], false, "bot needs the LLM or generic mode");
         let mut with_generic = wa.to_vec();
         with_generic.push(("whatsapp_bot_generic_mode", "true"));
-        assert_eq!(capabilities(&resolver(&s, &[], &with_generic))["whatsapp_bot"], true);
+        assert_eq!(capabilities_t(&resolver(&s, &[], &with_generic))["whatsapp_bot"], true);
         // sms borrows the twilio credentials from whatsapp.
-        assert_eq!(capabilities(&resolver(&s, &[], &[("twilio_sms_from", "x")]))["sms"], false);
+        assert_eq!(capabilities_t(&resolver(&s, &[], &[("twilio_sms_from", "x")]))["sms"], false);
     }
 
     #[test]
     fn online_payments_needs_a_complete_provider_a_price_and_a_valid_mode() {
         let stripe = [("stripe_secret_key", "a"), ("stripe_webhook_secret", "b"), ("stripe_price_id_full", "c")];
         let s = settings(&[]);
-        assert_eq!(capabilities(&resolver(&s, &stripe, &[]))["online_payments"], true);
-        assert_eq!(capabilities(&resolver(&s, &stripe[..2], &[]))["online_payments"], false);
+        assert_eq!(capabilities_t(&resolver(&s, &stripe, &[]))["online_payments"], true);
+        assert_eq!(capabilities_t(&resolver(&s, &stripe[..2], &[]))["online_payments"], false);
         let mut zero_price = stripe.to_vec();
         zero_price.push(("billing_price_usd_full", "0"));
-        assert_eq!(capabilities(&resolver(&s, &zero_price, &[]))["online_payments"], false);
+        assert_eq!(capabilities_t(&resolver(&s, &zero_price, &[]))["online_payments"], false);
         let paypal = [("paypal_client_id", "a"), ("paypal_client_secret", "b"), ("paypal_webhook_id", "c"),
             ("paypal_plan_id_full", "d")];
-        assert_eq!(capabilities(&resolver(&s, &paypal, &[]))["online_payments"], true);
+        assert_eq!(capabilities_t(&resolver(&s, &paypal, &[]))["online_payments"], true);
         let mut bad_mode = paypal.to_vec();
         bad_mode.push(("paypal_mode", "prod"));
-        assert_eq!(capabilities(&resolver(&s, &bad_mode, &[]))["online_payments"], false);
+        assert_eq!(capabilities_t(&resolver(&s, &bad_mode, &[]))["online_payments"], false);
         let mut live = paypal.to_vec();
         live.push(("paypal_mode", " LIVE "));
-        assert_eq!(capabilities(&resolver(&s, &live, &[]))["online_payments"], true);
+        assert_eq!(capabilities_t(&resolver(&s, &live, &[]))["online_payments"], true);
     }
 
     #[test]
@@ -371,7 +510,7 @@ mod tests {
         // a Float field with junk stored: the default price applies.
         let r = resolver(&s, &[("billing_price_usd_full", "abc"), ("stripe_secret_key", "a"),
             ("stripe_webhook_secret", "b"), ("stripe_price_id_full", "c")], &[]);
-        assert_eq!(capabilities(&r)["online_payments"], true);
-        assert_eq!(capabilities(&r)["contact_channels"]["email"], true);
+        assert_eq!(capabilities_t(&r)["online_payments"], true);
+        assert_eq!(capabilities_t(&r)["contact_channels"]["email"], true);
     }
 }

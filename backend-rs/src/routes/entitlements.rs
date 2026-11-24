@@ -59,17 +59,39 @@ async fn count_trainings_today(pool: &sqlx::PgPool, tenant_id: &str, tz: &str) -
 /// `_usage`: same keys as `limits`, so the UI pairs them without a table.
 /// `trainings_today` is the readable alias of `max_trainings_per_day`.
 async fn usage(pool: &sqlx::PgPool, tenant_id: &str) -> Result<Map<String, Value>, ApiError> {
-    let tz = crate::routes::r1::timezone::timezone_of(pool, tenant_id).await?;
+    // The zone the training day is counted in: the one an administrator just
+    // left while the day in progress finishes (`daily_cap._active_hold`).
+    let tz = match crate::routes::r1::timezone::active_training_day_zone(pool, tenant_id).await? {
+        Some(held) => held,
+        None => crate::routes::r1::timezone::timezone_of(pool, tenant_id).await?,
+    };
     let trainings_today = count_trainings_today(pool, tenant_id, &tz).await?;
     let (skus, users, locations, sessions, keys) = tokio::try_join!(
         count(pool, "SELECT COUNT(*) FROM inventory_stock WHERE tenant_id = $1", tenant_id),
         count(pool, "SELECT COUNT(*) FROM users WHERE tenant_id = $1", tenant_id),
         count(pool, "SELECT COUNT(*) FROM warehouses WHERE tenant_id = $1", tenant_id),
-        // count_sessions(): ACTIVE sessions only (archived ones free a slot).
-        count(pool, "SELECT COUNT(*) FROM sessions WHERE tenant_id = $1 AND archived_at IS NULL", tenant_id),
+        // count_saved_forecasts(): the unit is a RUN (a family counts once, a
+        // re-forecast counts on its own), ACTIVE sessions only (archived ones
+        // free a slot).
+        count(pool, "SELECT COUNT(DISTINCT CASE WHEN is_reforecast OR family_id IS NULL
+                                                THEN id ELSE family_id END)
+                       FROM sessions WHERE tenant_id = $1 AND archived_at IS NULL", tenant_id),
         count(pool, "SELECT COUNT(*) FROM api_keys WHERE tenant_id = $1", tenant_id),
     )?;
+    // `voice_quota.usage_today`: both kinds, this UTC day, in one query.
+    let (voice_ai, voice_stt): (i64, i64) = sqlx::query_as(
+        "SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'ai'), 0)::bigint,
+                COALESCE(SUM(amount) FILTER (WHERE kind = 'transcription'), 0)::bigint
+           FROM voice_usage_daily WHERE tenant_id = $1 AND day = (NOW() AT TIME ZONE 'UTC')::date",
+    )
+    .bind(tenant_id)
+    .fetch_one(pool)
+    .await?;
     let mut m = Map::new();
+    m.insert("max_voice_ai_calls_per_day".into(), json!(voice_ai));
+    m.insert("max_voice_transcription_seconds_per_day".into(), json!(voice_stt));
+    m.insert("voice_ai_calls_today".into(), json!(voice_ai));
+    m.insert("voice_transcription_seconds_today".into(), json!(voice_stt));
     m.insert("max_trainings_per_day".into(), json!(trainings_today));
     m.insert("trainings_today".into(), json!(trainings_today));
     m.insert("max_skus".into(), json!(skus));

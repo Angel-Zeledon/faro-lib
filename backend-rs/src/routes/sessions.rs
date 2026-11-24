@@ -331,6 +331,43 @@ async fn count_sessions(
     Ok(n)
 }
 
+/// `count_saved_forecasts`: what the `max_sessions` ceiling counts. The unit is
+/// a RUN: a family counts once for as long as ANY member is active, a
+/// re-forecast counts on its own. Active sessions only.
+async fn count_saved_forecasts(conn: &mut sqlx::PgConnection, tenant_id: &str) -> Result<i64, sqlx::Error> {
+    let (n,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(DISTINCT CASE WHEN is_reforecast OR family_id IS NULL
+                                    THEN id ELSE family_id END) AS cnt
+           FROM sessions WHERE tenant_id = $1 AND archived_at IS NULL",
+    )
+    .bind(tenant_id)
+    .fetch_one(conn)
+    .await?;
+    Ok(n)
+}
+
+/// `run_has_other_active_members`: another active granularity sibling of the
+/// same run already holds this session's slot.
+async fn run_has_other_active_members(
+    conn: &mut sqlx::PgConnection,
+    tenant_id: &str,
+    session_id: &str,
+) -> Result<bool, sqlx::Error> {
+    let (hit,): (bool,) = sqlx::query_as(
+        "SELECT EXISTS (
+            SELECT 1 FROM sessions me JOIN sessions o
+                ON o.tenant_id = me.tenant_id AND o.family_id = me.family_id AND o.id <> me.id
+             WHERE me.id = $2 AND me.tenant_id = $1
+               AND me.family_id IS NOT NULL AND NOT me.is_reforecast
+               AND NOT o.is_reforecast AND o.archived_at IS NULL)",
+    )
+    .bind(tenant_id)
+    .bind(session_id)
+    .fetch_one(conn)
+    .await?;
+    Ok(hit)
+}
+
 // ── Routes ───────────────────────────────────────────────────────────────────
 
 /// The migrated session routes.
@@ -417,7 +454,7 @@ pub async fn create(
     // limit_guard: the count and the insert under one per-tenant lock.
     let mut tx = state.pool.begin().await?;
     limits::take_tenant_lock(&mut tx, &user.tenant_id).await?;
-    let current = count_sessions(&mut tx, &user.tenant_id, "active").await?;
+    let current = count_saved_forecasts(&mut tx, &user.tenant_id).await?;
     if let Err(e) = limits::enforce_limit(&state.pool, &mut tx, state.settings.testing_mode, &user.tenant_id,
         "max_sessions", current, 1).await
     {
@@ -870,9 +907,11 @@ pub async fn restore(
     // count and the check.
     let mut tx = state.pool.begin().await?;
     limits::take_tenant_lock(&mut tx, &user.tenant_id).await?;
-    let current = count_sessions(&mut tx, &user.tenant_id, "active").await?;
+    // A granularity of a run that is still active takes no new slot.
+    let takes_slot = !run_has_other_active_members(&mut tx, &user.tenant_id, &session_id).await?;
+    let current = count_saved_forecasts(&mut tx, &user.tenant_id).await?;
     if let Err(e) = limits::enforce_limit(&state.pool, &mut tx, state.settings.testing_mode, &user.tenant_id,
-        "max_sessions", current, 1).await
+        "max_sessions", current, if takes_slot { 1 } else { 0 }).await
     {
         drop(tx); // rollback, like the raising `with` block
         return Err(e);
