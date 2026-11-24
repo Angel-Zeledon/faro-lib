@@ -52,12 +52,15 @@ def test_every_screenshot_of_the_labs_exists_in_both_languages():
     sizes = _sizes()
     wrong = []
     for n in sorted(used):
-        for lang in ("es", "en"):
+        # Portuguese only where the capture was taken; otherwise the Spanish one.
+        for lang in ("es", "en", *(["pt"] if (SHOTS / "pt" / f"{n}.png").is_file() else [])):
             head = (SHOTS / lang / f"{n}.png").read_bytes()[:24]
             real = struct.unpack(">II", head[16:24])
             if sizes.get(f"{lang}/{n}") != real:
                 wrong.append((lang, n, sizes.get(f"{lang}/{n}"), real))
     assert not wrong, wrong
+    ghosts = [k for k in sizes if k.startswith("pt/") and not (SHOTS / f"{k}.png").is_file()]
+    assert not ghosts, ghosts
 
 
 def test_no_lesson_uses_the_forbidden_word():

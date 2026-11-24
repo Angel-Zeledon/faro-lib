@@ -5,10 +5,11 @@
  * with the lesson; each text is written once per language side by side, so the
  * three languages cannot drift in structure.
  *
- * Screenshots are the help center's (Frontend/public/docs-img/<es|en>/<img>.png,
- * taken from the real app by scripts/docs-shots). Portuguese readers get the
- * Spanish capture, and the page says so. A rectangle is [x, y, width, height]
- * in PERCENT of the image, measured on that language's own image.
+ * Screenshots are the help center's (Frontend/public/docs-img/<es|en|pt>/<img>.png,
+ * taken from the real app by scripts/docs-shots). A capture that does not exist
+ * in Portuguese is the Spanish one, and the page says so. A rectangle is
+ * [x, y, width, height] in PERCENT of the image, measured on that language's own
+ * image; `pt` only where the Portuguese screen is laid out differently.
  */
 import type { Lang } from '../translations'
 import type { QuizKey, QuizQuestion } from '../learningQuiz'
@@ -20,7 +21,7 @@ import { SIM_TASKS } from './simTasks'
 /** The same text in es, en, pt. */
 export type Tri = readonly [string, string, string]
 export type Rect = readonly [number, number, number, number]
-export interface Spot { es: Rect; en: Rect }
+export interface Spot { es: Rect; en: Rect; pt?: Rect }
 
 export interface RawQuestion {
   q: Tri
@@ -99,16 +100,20 @@ const INDEX: Record<Lang, 0 | 1 | 2> = { es: 0, en: 1, pt: 2 }
 function resolve(raw: RawLab, lang: Lang): Lab {
   const i = INDEX[lang]
   const s = (x: Tri) => x[i]
-  const side = lang === 'en' ? 'en' : 'es'
+  // The language of one capture: Portuguese only where it was taken.
+  const side = (img: string): 'es' | 'en' | 'pt' =>
+    (lang === 'en' ? 'en' : lang === 'pt' && SHOT_SIZES[`pt/${img}`] ? 'pt' : 'es')
   const shot = (img: string, alt: Tri): Shot => {
-    const [width, height] = SHOT_SIZES[`${side}/${img}`] ?? [1440, 900]
-    return { src: `/docs-img/${side}/${img}.png`, width, height, alt: s(alt), foreign: lang === 'pt' }
+    const l = side(img)
+    const [width, height] = SHOT_SIZES[`${l}/${img}`] ?? [1440, 900]
+    return { src: `/docs-img/${l}/${img}.png`, width, height, alt: s(alt), foreign: l !== lang }
   }
+  const rect = (img: string, at: Spot): Rect => at[side(img)] ?? at.es
   switch (raw.t) {
     case 'tour':
       return {
         t: 'tour', title: s(raw.title), shot: shot(raw.img, raw.alt),
-        points: raw.points.map(p => ({ rect: p.at[side], label: s(p.label), text: s(p.text) })),
+        points: raw.points.map(p => ({ rect: rect(raw.img, p.at), label: s(p.label), text: s(p.text) })),
       }
     case 'shot':
       return { t: 'shot', shot: shot(raw.img, raw.alt), caption: s(raw.caption) }
@@ -116,7 +121,7 @@ function resolve(raw: RawLab, lang: Lang): Lab {
       return {
         t: 'guide', title: s(raw.title), goal: s(raw.goal), outcome: s(raw.outcome),
         steps: raw.steps.map(x => ({
-          shot: shot(x.img, x.alt), ask: s(x.ask), rect: x.at[side], hint: s(x.hint), done: s(x.done),
+          shot: shot(x.img, x.alt), ask: s(x.ask), rect: rect(x.img, x.at), hint: s(x.hint), done: s(x.done),
         })),
       }
     case 'order':
