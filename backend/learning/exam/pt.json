@@ -37,12 +37,12 @@
     {
       "id": "start-04",
       "module": "start",
-      "q": "Você escolheu \"Não, é um único produto\" por engano em um arquivo com 200 produtos. Qual é a consequência?",
+      "q": "No seu arquivo o mesmo produto aparece com dois códigos diferentes. Qual é a consequência?",
       "options": [
-        "Tudo se soma em uma única série e você perde a previsão de cada produto",
-        "Nenhuma: o StockAI separa os produtos depois",
-        "Só o primeiro produto é treinado",
-        "O arquivo é apagado"
+        "O StockAI o trata como dois produtos, cada um com metade do histórico",
+        "Nenhuma: o StockAI junta códigos parecidos",
+        "Usa-se só o código que mais se repete",
+        "O arquivo inteiro é rejeitado"
       ]
     },
     {
@@ -70,9 +70,9 @@
     {
       "id": "start-07",
       "module": "start",
-      "q": "A tela de treinamento diz \"Não feche esta aba\". O que acontece ao terminar?",
+      "q": "Você deixa a tela aberta enquanto treina. O que acontece quando termina?",
       "options": [
-        "Leva você ao semáforo com as sugestões de compra",
+        "Abre Previsões com o novo resultado",
         "Pede que você pague para ver o resultado",
         "Envia o resultado por WhatsApp e encerra a sessão",
         "Volta ao passo 1 para enviar outro arquivo"

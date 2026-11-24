@@ -37,12 +37,12 @@
     {
       "id": "start-04",
       "module": "start",
-      "q": "Elegiste por error \"No, es un solo producto\" en un archivo con 200 productos. ¿Qué consecuencia tiene?",
+      "q": "En tu archivo el mismo producto aparece con dos códigos distintos. ¿Qué consecuencia tiene?",
       "options": [
-        "Todo se suma en una sola serie y pierdes el pronóstico de cada producto",
-        "Ninguna: StockAI separa los productos después",
-        "Se entrena solo el primer producto",
-        "El archivo se borra"
+        "StockAI lo trata como dos productos, cada uno con la mitad de su historia",
+        "Ninguna: StockAI junta los códigos parecidos",
+        "Se usa solo el código que más se repite",
+        "El archivo se rechaza completo"
       ]
     },
     {
@@ -70,9 +70,9 @@
     {
       "id": "start-07",
       "module": "start",
-      "q": "La pantalla de entrenamiento dice \"No cierres esta pestaña\". ¿Qué pasa al terminar?",
+      "q": "Dejas abierta la pantalla mientras entrena. ¿Qué pasa cuando termina?",
       "options": [
-        "Te lleva al semáforo con las sugerencias de compra",
+        "Te abre Pronósticos con el resultado nuevo",
         "Te pide pagar para ver el resultado",
         "Te envía el resultado por WhatsApp y cierra la sesión",
         "Vuelve al paso 1 para subir otro archivo"

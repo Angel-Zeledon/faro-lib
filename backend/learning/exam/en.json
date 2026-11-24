@@ -37,12 +37,12 @@
     {
       "id": "start-04",
       "module": "start",
-      "q": "You chose \"No, it is a single product\" by mistake on a file with 200 products. What is the consequence?",
+      "q": "In your file the same product appears under two different codes. What is the consequence?",
       "options": [
-        "Everything is added into one series and you lose the forecast for each product",
-        "None: StockAI separates the products later",
-        "Only the first product is trained",
-        "The file is deleted"
+        "StockAI treats it as two products, each with half of its history",
+        "None: StockAI joins codes that look alike",
+        "Only the code that repeats the most is used",
+        "The whole file is rejected"
       ]
     },
     {
@@ -70,9 +70,9 @@
     {
       "id": "start-07",
       "module": "start",
-      "q": "The training screen says \"Do not close this tab.\" What happens when it finishes?",
+      "q": "You leave the screen open while it trains. What happens when it finishes?",
       "options": [
-        "It takes you to the traffic light with the purchase suggestions",
+        "It opens Forecasts with the new result",
         "It asks you to pay to see the result",
         "It sends the result by WhatsApp and signs you out",
         "It goes back to step 1 to upload another file"

@@ -159,8 +159,8 @@ export const pt: QuizCopy = {
       lesson: [
         'O histórico de vendas é enviado em **Minhas vendas** (dentro de Configurações). Aceita arquivos CSV e Excel (.xlsx e o antigo .xls).',
         'O mínimo que cada linha precisa: a **data**, o **produto** (código ou SKU) e a **quantidade vendida**. Preços, custos e estoque não são necessários para prever.',
-        'Ao confirmar as colunas, escolha sempre a coluna de produto. "Não, é um único produto" junta o arquivo inteiro em uma única série.',
-        'Enquanto treina, você verá "Aprendendo com seu histórico": pode levar alguns minutos e a aba precisa ficar aberta. Ao terminar, leva você para o semáforo.',
+        'Ao confirmar as colunas, confira a de produto: é obrigatória e, se você escolher a coluna errada, a previsão sairá de algo que não é um produto.',
+        'Enquanto treina, você verá "Aprendendo com seu histórico": pode levar alguns minutos. O treinamento continua no servidor, então você pode usar outras telas ou fechar a aba. Se ficar ali, ao terminar ele abre Previsões.',
         'Para praticar sem os seus dados, **Testar com dados de exemplo** carrega vendas fictícias de exemplo. Enviar e treinar é para analistas e administradores.',
       ],
       guides: [
@@ -189,19 +189,19 @@ export const pt: QuizCopy = {
         },
         {
           q: 'Seu arquivo tem uma coluna com o código de cada produto. Ao confirmar as colunas, o que você escolhe em "Você tem uma coluna de produto / SKU?"?',
-          options: ['A coluna com o código do produto', '"Não, é um único produto", para ser mais rápido', 'Qualquer uma: o StockAI detecta depois', 'A coluna da data'],
-          why: '"Não, é um único produto" soma o arquivo inteiro em uma única série: você perderia a previsão e a sugestão de compra de cada produto.',
+          options: ['A coluna com o código do produto', 'A da descrição longa, mesmo que mude de uma linha para outra', 'Qualquer uma: o StockAI detecta depois', 'A coluna da data'],
+          why: 'O StockAI monta uma série de vendas para cada valor dessa coluna. O código é o mesmo em todas as linhas de um produto; uma descrição escrita de duas formas o dividiria em dois.',
           more: '/docs/primeros-pasos/subir-tus-ventas',
         },
         {
           q: 'Você já confirmou as colunas e o sistema está "Aprendendo com seu histórico". O que fazer?',
-          options: ['Esperar com a aba aberta: pode levar alguns minutos e, ao terminar, leva você ao semáforo', 'Fechar a aba: chega um e-mail com o resultado', 'Enviar o arquivo de novo para acelerar', 'Ligar para o suporte: é um erro'],
-          why: 'A tela diz: "Não feche esta aba". O treinamento revisa seus dados, aprende e mede a precisão; no final leva você direto ao semáforo.',
+          options: ['Você pode esperar ali ou continuar usando o app: o treinamento segue no servidor e a barra de cima avisa quando terminar', 'Deixar a aba aberta e parada: se fechar, perde tudo', 'Enviar o arquivo de novo para acelerar', 'Ligar para o suporte: é um erro'],
+          why: 'A tela avisa: você pode continuar usando o app. O treinamento revisa seus dados, aprende e mede a precisão no servidor; se você esperar ali, no final ele abre Previsões.',
         },
         {
           q: 'Você quer que um funcionário novo pratique sem usar os dados da empresa. O que ele tem em Minhas vendas?',
           options: ['"Testar com dados de exemplo", que carrega vendas fictícias de exemplo', 'Nada: é preciso enviar um arquivo real', 'Um botão que copia os dados de outra empresa', 'Um modo que apaga os dados ao sair'],
-          why: 'Os dados de exemplo são vendas inventadas e levam direto ao semáforo. Também existe "Testar sem se cadastrar" na página inicial: uma conta de teste que dura 24 horas.',
+          why: 'Os dados de exemplo são vendas inventadas, prontas para treinar. Também existe "Testar sem se cadastrar" na página inicial: uma conta de teste que dura 24 horas.',
           more: '/docs/tutorial-acceso-y-portales/probar-sin-registrarte',
         },
         {

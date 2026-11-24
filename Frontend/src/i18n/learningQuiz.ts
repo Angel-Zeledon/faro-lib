@@ -375,8 +375,8 @@ const es: QuizCopy = {
       lesson: [
         'El historial de ventas se sube en **Mis ventas** (dentro de Configuración). Acepta archivos CSV y Excel (.xlsx y el antiguo .xls).',
         'Lo mínimo que necesita cada fila: la **fecha**, el **producto** (código o SKU) y la **cantidad vendida**. Precios, costos y stock no hacen falta para pronosticar.',
-        'Al confirmar las columnas, elige siempre la columna de producto. "No, es un solo producto" junta todo el archivo en una sola serie.',
-        'Mientras entrena verás "Aprendiendo de tu historial": puede tardar unos minutos y la pestaña debe quedar abierta. Al terminar te lleva al semáforo.',
+        'Al confirmar las columnas, revisa la de producto: es obligatoria, y si eliges una columna equivocada el pronóstico saldrá de algo que no es un producto.',
+        'Mientras entrena verás "Aprendiendo de tu historial": puede tardar unos minutos. El entrenamiento sigue en el servidor, así que puedes usar otras pantallas o cerrar la pestaña. Si te quedas ahí, al terminar te abre Pronósticos.',
         'Para practicar sin tus datos, **Probar con datos de ejemplo** carga ventas ficticias de ejemplo. Subir y entrenar es para analistas y administradores.',
       ],
       guides: [
@@ -404,20 +404,20 @@ const es: QuizCopy = {
           more: '/docs/solucion-de-problemas/archivo-rechazado',
         },
         {
-          q: 'Tu archivo tiene una columna con el código de cada producto. Al confirmar columnas, ¿qué eliges en "¿Tienes una columna de producto / SKU?"?',
-          options: ['La columna con el código del producto', '"No, es un solo producto", para que sea más rápido', 'Cualquiera: StockAI lo detecta solo después', 'La columna de la fecha'],
-          why: '"No, es un solo producto" suma todo el archivo en una sola serie: perderías el pronóstico y la sugerencia de compra de cada producto.',
+          q: 'Tu archivo tiene una columna con el código de cada producto. Al confirmar columnas, ¿cuál eliges como columna de producto?',
+          options: ['La columna con el código del producto', 'La de la descripción larga, aunque cambie de una fila a otra', 'Cualquiera: StockAI lo detecta solo después', 'La columna de la fecha'],
+          why: 'StockAI arma una serie de ventas por cada valor de esa columna. El código es el mismo en todas las filas de un producto; una descripción escrita de dos formas lo partiría en dos.',
           more: '/docs/primeros-pasos/subir-tus-ventas',
         },
         {
           q: 'Ya confirmaste las columnas y el sistema está "Aprendiendo de tu historial". ¿Qué debes hacer?',
-          options: ['Esperar con la pestaña abierta: puede tardar unos minutos y al terminar te lleva al semáforo', 'Cerrar la pestaña: te llega un correo con el resultado', 'Volver a subir el archivo para acelerar', 'Llamar a soporte: es un error'],
-          why: 'La pantalla lo dice: "No cierres esta pestaña". El entrenamiento revisa tus datos, aprende y mide su precisión; al final te lleva directo al semáforo.',
+          options: ['Puedes esperar ahí o seguir usando la app: el entrenamiento sigue en el servidor y la barra de arriba avisa cuando termina', 'Dejar la pestaña abierta y quieta: si la cierras se pierde todo', 'Volver a subir el archivo para acelerar', 'Llamar a soporte: es un error'],
+          why: 'La pantalla lo dice: puedes seguir usando la app. El entrenamiento revisa tus datos, aprende y mide su precisión en el servidor; si esperas ahí, al final te abre Pronósticos.',
         },
         {
           q: 'Quieres que un empleado nuevo practique sin usar los datos de la empresa. ¿Qué tiene en Mis ventas?',
           options: ['"Probar con datos de ejemplo", que carga ventas ficticias de ejemplo', 'Nada: hay que subir un archivo real', 'Un botón que copia los datos de otra empresa', 'Un modo que borra los datos al salir'],
-          why: 'Los datos de ejemplo son ventas inventadas y llevan directo al semáforo. También existe "Probar sin registrarme" en la página principal, una cuenta de prueba que dura 24 horas.',
+          why: 'Los datos de ejemplo son ventas inventadas, listas para entrenar. También existe "Probar sin registrarme" en la página principal, una cuenta de prueba que dura 24 horas.',
           more: '/docs/tutorial-acceso-y-portales/probar-sin-registrarte',
         },
         {
@@ -594,7 +594,7 @@ const es: QuizCopy = {
         {
           q: 'Llegó solo una parte de un pedido. ¿Cómo lo registras?',
           options: ['Registrar llegada → escribes lo que llegó en "Llega ahora" → Guardar cantidades; queda "Parcial"', 'Marcas la orden como Recibida igual', 'Esperas a que llegue todo para registrar algo', 'Creas una orden nueva con lo que falta'],
-          why: 'Las recepciones parciales se acumulan. El stock sube con lo que llegó, y lo que falta sigue contando como en camino hasta que llegue. Una orden con recepciones ya no se puede cancelar: si el resto no va a llegar, regístrala como recibida con lo que llegó.',
+          why: 'Las recepciones parciales se acumulan. El stock sube con lo que llegó, y lo que falta sigue contando como en camino hasta que llegue. Una orden con recepciones ya no se puede cancelar: si el resto no va a llegar, queda en Parcial y lo que falta sigue contando como en camino.',
           more: '/docs/tutorial-compras/pedidos',
         },
         {

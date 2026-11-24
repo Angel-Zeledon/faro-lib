@@ -158,8 +158,8 @@ export const en: QuizCopy = {
       lesson: [
         'The sales history is uploaded in **My sales** (inside Settings). It accepts CSV and Excel files (.xlsx and the old .xls).',
         'The minimum each row needs: the **date**, the **product** (code or SKU) and the **quantity sold**. Prices, costs and stock are not needed to forecast.',
-        'When you confirm the columns, always choose the product column. "No, it is a single product" puts the whole file into one single series.',
-        'While it trains you will see "Learning from your history": it can take a few minutes and the tab must stay open. When it finishes, it takes you to the traffic light.',
+        'When you confirm the columns, check the product one: it is required, and if you pick the wrong column the forecast will be about something that is not a product.',
+        'While it trains you will see "Learning from your history": it can take a few minutes. Training continues on the server, so you can use other screens or close the tab. If you stay there, it opens Forecasts when it finishes.',
         'To practice without your data, **Try with sample data** loads made-up sample sales. Uploading and training is for analysts and administrators.',
       ],
       guides: [
@@ -188,19 +188,19 @@ export const en: QuizCopy = {
         },
         {
           q: 'Your file has a column with each product’s code. When you confirm the columns, what do you choose for "Do you have a product / SKU column?"',
-          options: ['The column with the product code', '"No, it is a single product", to be faster', 'Any of them: StockAI detects it on its own later', 'The date column'],
-          why: '"No, it is a single product" adds the whole file into one series: you would lose the forecast and the purchase suggestion for each product.',
+          options: ['The column with the product code', 'The long description column, even if it changes from row to row', 'Any of them: StockAI detects it on its own later', 'The date column'],
+          why: 'StockAI builds one sales series for each value of that column. The code is the same on every row of a product; a description written two ways would split it in two.',
           more: '/docs/primeros-pasos/subir-tus-ventas',
         },
         {
           q: 'You have confirmed the columns and the system says "Learning from your history". What should you do?',
-          options: ['Wait with the tab open: it can take a few minutes, and when it finishes it takes you to the traffic light', 'Close the tab: an email with the result will reach you', 'Upload the file again to speed it up', 'Call support: it is an error'],
-          why: 'The screen says: "Do not close this tab." Training checks your data, learns and measures its accuracy; at the end it takes you straight to the traffic light.',
+          options: ['You can wait there or keep using the app: training continues on the server and the bar at the top tells you when it finishes', 'Leave the tab open and untouched: closing it loses everything', 'Upload the file again to speed it up', 'Call support: it is an error'],
+          why: 'The screen says so: you can keep using the app. Training checks your data, learns and measures its accuracy on the server; if you wait there, it opens Forecasts at the end.',
         },
         {
           q: 'You want a new employee to practice without using company data. What does My sales have for that?',
           options: ['"Try with sample data", which loads made-up sample sales', 'Nothing: you have to upload a real file', 'A button that copies another company’s data', 'A mode that deletes the data when you leave'],
-          why: 'The sample data is invented sales and takes you straight to the traffic light. There is also "Try it without signing up" on the home page, a trial account that lasts 24 hours.',
+          why: 'The sample data is invented sales, ready to train on. There is also "Try it without signing up" on the home page, a trial account that lasts 24 hours.',
           more: '/docs/tutorial-acceso-y-portales/probar-sin-registrarte',
         },
         {
@@ -377,7 +377,7 @@ export const en: QuizCopy = {
         {
           q: 'Only part of an order arrived. How do you record it?',
           options: ['Record arrival → type what arrived in "Arriving now" → Save quantities; it shows "Partial"', 'Mark the order as Received anyway', 'Wait until everything arrives before recording anything', 'Create a new order with what is missing'],
-          why: 'Partial receptions add up. Stock goes up with what arrived, and what is missing keeps counting as on the way until it arrives. An order with receptions can no longer be cancelled: if the rest will not arrive, record it as received with what came.',
+          why: 'Partial receptions add up. Stock goes up with what arrived, and what is missing keeps counting as on the way until it arrives. An order with receptions can no longer be cancelled: if the rest will not arrive, it stays Partial and what is missing keeps counting as on the way.',
           more: '/docs/tutorial-compras/pedidos',
         },
         {
