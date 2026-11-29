@@ -666,14 +666,66 @@ def test_sql_connection(tenant_id: str, source_id: str) -> dict:
     _require_sql(existing)
     cfg = existing.get("sql_config") or {}
     result = run_probe(cfg, tenant_id=tenant_id)
+    failure = None if result["ok"] else (result.get("error") or "data_source_connect_failed")
     execute(
         "UPDATE datasets SET connection_status=%s, "
-        "sql_config = COALESCE(sql_config, '{}'::jsonb) || jsonb_build_object('last_test', %s::jsonb), "
+        "sql_config = (COALESCE(sql_config, '{}'::jsonb) - 'last_failure_code') "
+        "|| jsonb_build_object('last_test', %s::jsonb) "
+        "|| CASE WHEN %s::text IS NULL THEN '{}'::jsonb "
+        "        ELSE jsonb_build_object('last_failure_code', %s::text) END, "
         "updated_at=NOW() WHERE id=%s AND tenant_id=%s",
-        ("connected" if result["ok"] else "error", _json(_probe_summary(result)), source_id, tenant_id),
+        ("connected" if result["ok"] else "error", _json(_probe_summary(result)),
+         failure, failure, source_id, tenant_id),
     )
     invalidate(tenant_id, source_id)
     return result
+
+
+# Failures only time fixes: the database was down, unreachable, slow or busy.
+# A source that last failed this way is still tried by whatever runs next (a
+# scheduled re-forecast, a stock sync, a query) and the first success marks it
+# connected again. Every other failure (credentials, a database or host that is
+# wrong, TLS) stops everything until a person acts: retrying a wrong password
+# would lock the company's account at their own database.
+TRANSIENT_FAILURES = frozenset({
+    "data_source_dns_failed", "data_source_host_unreachable", "data_source_connect_timeout",
+    "data_source_connect_failed", "data_source_busy", "data_source_query_timeout",
+})
+
+
+def require_usable(src: dict) -> None:
+    """Refuse a source never connected, or whose last failure needs a person."""
+    status = src.get("connection_status")
+    if status == "connected":
+        return
+    if status == "error" and (src.get("sql_config") or {}).get("last_failure_code") in TRANSIENT_FAILURES:
+        return
+    raise AppError(
+        "data_source_not_connected",
+        "This data source is not connected. Test the connection first.",
+        status_code=_REJECTED,
+    )
+
+
+def mark_failed(tenant_id: str, source_id: str, code: Optional[str]) -> None:
+    """The source's last attempt failed with `code`, kept so `require_usable` can
+    tell a database that was down from one whose password is wrong."""
+    execute(
+        "UPDATE datasets SET connection_status='error', "
+        "sql_config = COALESCE(sql_config, '{}'::jsonb) || jsonb_build_object('last_failure_code', %s::text), "
+        "updated_at=NOW() WHERE id=%s AND tenant_id=%s",
+        (code, source_id, tenant_id),
+    )
+
+
+def mark_reachable(tenant_id: str, source_id: str) -> None:
+    """A query just worked: a source left in `error` by an outage is connected again."""
+    execute(
+        "UPDATE datasets SET connection_status='connected', "
+        "sql_config = COALESCE(sql_config, '{}'::jsonb) - 'last_failure_code', updated_at=NOW() "
+        "WHERE id=%s AND tenant_id=%s AND connection_status='error'",
+        (source_id, tenant_id),
+    )
 
 
 def _connected_sql_source(tenant_id: str, source_id: str) -> dict:
@@ -681,12 +733,7 @@ def _connected_sql_source(tenant_id: str, source_id: str) -> dict:
     if not src:
         raise _not_found(source_id)
     _require_sql(src)
-    if src.get("connection_status") != "connected":
-        raise AppError(
-            "data_source_not_connected",
-            "This data source is not connected. Test the connection first.",
-            status_code=_REJECTED,
-        )
+    require_usable(src)
     return src
 
 
@@ -702,12 +749,7 @@ def execute_sql_query(tenant_id: str, source_id: str, sql: str, limit: int = 500
     src = get_source(tenant_id, source_id)
     if not src:
         raise _not_found(source_id)
-    if src.get("connection_status") != "connected":
-        raise AppError(
-            "data_source_not_connected",
-            "This data source is not connected. Test the connection first.",
-            status_code=_REJECTED,
-        )
+    require_usable(src)
     if offset < 0 or offset > MAX_QUERY_OFFSET:
         raise AppError("sql_offset_out_of_range",
                        f"The offset must be between 0 and {MAX_QUERY_OFFSET}.",
@@ -726,6 +768,7 @@ def execute_sql_query(tenant_id: str, source_id: str, sql: str, limit: int = 500
             rows = result.fetchmany(limit + 1) if skipped >= offset else []
     except Exception as exc:  # noqa: BLE001
         raise _classified(exc, cfg) from None
+    mark_reachable(tenant_id, source_id)
     has_more = len(rows) > limit
     rows = rows[:limit]
     data = [{columns[i]: json_cell(v) for i, v in enumerate(row)} for row in rows]
@@ -776,12 +819,7 @@ def materialize_sql_source(
             "Only SQL data sources can be materialized into a dataset.",
             status_code=_REJECTED,
         )
-    if src.get("connection_status") != "connected":
-        raise AppError(
-            "data_source_not_connected",
-            "This data source is not connected. Test the connection first.",
-            status_code=_REJECTED,
-        )
+    require_usable(src)
     query_sql = (sql or src.get("saved_query") or "").strip()
     if not query_sql:
         raise AppError(
@@ -881,6 +919,7 @@ def materialize_sql_source(
         "updated_at=NOW() WHERE id=%s AND tenant_id=%s",
         (query_sql, row_count, len(columns), source_id, tenant_id),
     )
+    mark_reachable(tenant_id, source_id)
     _track_new_sales(tenant_id, new_id)
     return _public(get_source(tenant_id, new_id))
 
@@ -1006,12 +1045,7 @@ def export_sql_query(tenant_id: str, source_id: str, sql: Optional[str] = None,
             "Only SQL data sources can be exported this way.",
             status_code=_REJECTED,
         )
-    if src.get("connection_status") != "connected":
-        raise AppError(
-            "data_source_not_connected",
-            "This data source is not connected. Test the connection first.",
-            status_code=_REJECTED,
-        )
+    require_usable(src)
     query_sql = (sql or src.get("saved_query") or "").strip()
     if not query_sql:
         raise AppError(

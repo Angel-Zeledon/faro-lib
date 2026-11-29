@@ -195,11 +195,8 @@ def _report_refresh_failure(tenant_id: str, user_id: str, parent: dict, exc: Exc
             status="error",
         )
         if code in _CONNECTION_FAILURES:
-            execute(
-                "UPDATE datasets SET connection_status='error', updated_at=NOW() "
-                "WHERE id=%s AND tenant_id=%s",
-                (parent.get("id"), tenant_id),
-            )
+            from backend.datasources.service import mark_failed
+            mark_failed(tenant_id, parent.get("id"), code)
     except Exception:  # noqa: BLE001
         log.exception("retrain: could not report the refresh failure of %s", parent.get("id"))
 

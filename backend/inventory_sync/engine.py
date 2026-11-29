@@ -998,6 +998,9 @@ def execute_run(tenant_id: str, profile_id: str, run_id: str, *, override_brake:
             "watermark_value=%s, cursor_value=%s, updated_at=NOW() WHERE id=%s",
             (_json(watermark_after) if watermark_after else None,
              _json(cursor_after) if cursor_after else None, profile_id))
+        if profile.get("data_source_id"):
+            from backend.datasources.service import mark_reachable
+            mark_reachable(tenant_id, profile["data_source_id"])
         _event(tenant_id, "inventory_sync.run_succeeded", profile, user_id=user_id,
                details={"created": counters["created"], "updated": counters["updated"],
                         "unchanged": counters["unchanged"], "rejected": summary["rejected"]})

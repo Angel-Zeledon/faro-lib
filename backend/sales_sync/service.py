@@ -189,9 +189,8 @@ def create(tenant_id: str, user_id: str, source_id: str, body: dict) -> dict:
         raise _bad("data_source_not_sql", "Only SQL data sources can be kept in step.")
     if (src.get("sql_config") or {}).get("engine") == "mongodb":
         raise _bad("sales_sync_engine_unsupported", "Sales can only be read from a SQL database.")
-    if src.get("connection_status") != "connected":
-        raise _bad("data_source_not_connected",
-                   "This data source is not connected. Test the connection first.")
+    from backend.datasources.service import require_usable
+    require_usable(src)
     sql = (src.get("saved_query") or "").strip()
     if not sql:
         raise _bad("sales_sync_no_query", "Save the query that reads the sales first.")
@@ -489,6 +488,8 @@ def _succeed(row: dict, stats: dict, mode: str, *, changed: bool) -> None:
                   next_run_at = NOW() + make_interval(secs => %s)
             WHERE id = %s""",
         (changed, stats.get("latest_date"), mode, _json(stats), _delay_seconds(row), row["id"]))
+    from backend.datasources.service import mark_reachable
+    mark_reachable(row["tenant_id"], row["source_id"])
     if recovered:
         record_event(row["tenant_id"], "system", "sales_sync.recovered", resource=row["id"],
                      details={"source_name": _source_name(row)})

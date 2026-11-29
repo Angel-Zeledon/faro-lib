@@ -468,9 +468,8 @@ def set_enabled(tenant_id: str, profile_id: str, enabled: bool) -> dict:
                           "Preview this sync (dry run) before turning it on.", 409)
         if row.get("data_source_id"):
             src = _source(tenant_id, row["data_source_id"])
-            if src.get("connection_status") != "connected":
-                raise _reject("data_source_not_connected",
-                              "This data source is not connected. Test the connection first.", 400)
+            from backend.datasources.service import require_usable
+            require_usable(src)
         execute(
             "UPDATE inventory_sync_profiles SET enabled = TRUE, consecutive_failures = 0, "
             "next_run_at = COALESCE(next_run_at, NOW()), stale_alerted_at = NULL, updated_at = NOW() "

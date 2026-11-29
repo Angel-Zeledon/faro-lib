@@ -33,10 +33,8 @@ def _cfg(tenant_id: str, data_source_id: str) -> dict:
     if not src:
         raise AppError("data_source_not_found", "Data source not found", status_code=404,
                        params={"source_id": data_source_id})
-    if src.get("connection_status") != "connected":
-        raise AppError("data_source_not_connected",
-                       "This data source is not connected. Test the connection first.",
-                       status_code=400)
+    from backend.datasources.service import require_usable
+    require_usable(src)
     return src.get("sql_config") or {}
 
 
