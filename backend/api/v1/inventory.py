@@ -1794,9 +1794,11 @@ def download_pdf_report(
 # ── ROI tracking ─────────────────────────────────────────────────────────────
 
 class POLineItem(BaseModel):
-    sku:                  str
-    display_name:         Optional[str]   = None
-    supplier:            Optional[str]   = None
+    # Bounded like every other product code in the API (200): a 5,000-character
+    # code was accepted here and stored on the order line (found in production).
+    sku:                  str             = Field(min_length=1, max_length=200)
+    display_name:         Optional[str]   = Field(default=None, max_length=500)
+    supplier:            Optional[str]   = Field(default=None, max_length=200)
     # Set when the buyer picked the supplier explicitly in the cart; the name
     # above is kept for display and for historical rows that have no id.
     supplier_id:         Optional[str]   = None
@@ -2013,12 +2015,12 @@ def log_po(
 
 
 class ManualPOLine(BaseModel):
-    sku:          str
+    sku:          str = Field(min_length=1, max_length=200)
     qty:          float = Field(gt=0, le=_MAX_QTY)
     unit_cost:    Optional[float] = Field(default=None, ge=0, le=_MAX_MONEY)
     # See POLineItem.currency.
     currency:     Optional[str] = Field(default=None, max_length=8)
-    display_name: Optional[str] = None
+    display_name: Optional[str] = Field(default=None, max_length=500)
 
 
 class ManualPORequest(BaseModel):

@@ -698,7 +698,10 @@ def require_usable(src: dict) -> None:
     status = src.get("connection_status")
     if status == "connected":
         return
-    if status == "error" and (src.get("sql_config") or {}).get("last_failure_code") in TRANSIENT_FAILURES:
+    cfg = src.get("sql_config") or {}
+    # A source that failed before the cause was kept: the last connection test's.
+    cause = cfg.get("last_failure_code") or (cfg.get("last_test") or {}).get("error")
+    if status == "error" and cause in TRANSIENT_FAILURES:
         return
     raise AppError(
         "data_source_not_connected",

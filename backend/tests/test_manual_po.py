@@ -151,3 +151,29 @@ class TestManualPOLifecycle:
         assert po_id in entries
         assert entries[po_id]["source"] == "manual"
         assert entries[po_id]["session_id"] is None
+
+
+class TestManualPOBounds:
+    """A 5,000-character product code was accepted and stored on the order line
+    (found by the production QA run of 2026-11-29). Codes are 200 at most, as
+    everywhere else in the API."""
+
+    def test_an_oversized_product_code_is_refused_and_nothing_is_stored(
+        self, client, analyst_headers, test_tenant
+    ):
+        tid = test_tenant["id"]
+        supplier = _make_supplier(tid, name="Acme Bounds")
+        before = query_one("SELECT count(*) AS n FROM inventory_po_log WHERE tenant_id=%s", (tid,))["n"]
+        for line in ({"sku": "X" * 201, "qty": 1}, {"sku": "", "qty": 1},
+                     {"sku": "OK-1", "qty": 1, "display_name": "D" * 501}):
+            r = client.post("/api/v1/inventory/po", json={"supplier_id": supplier["id"], "lines": [line]},
+                            headers=analyst_headers)
+            assert r.status_code == 422, (line, r.text)
+        after = query_one("SELECT count(*) AS n FROM inventory_po_log WHERE tenant_id=%s", (tid,))["n"]
+        assert after == before
+
+    def test_a_200_character_code_still_works(self, client, analyst_headers, test_tenant):
+        supplier = _make_supplier(test_tenant["id"], name="Acme Bounds 2")
+        r = client.post("/api/v1/inventory/po", json={"supplier_id": supplier["id"],
+                        "lines": [{"sku": "Y" * 200, "qty": 1}]}, headers=analyst_headers)
+        assert r.status_code == 201, r.text
