@@ -59,6 +59,10 @@ async fn writer(
     let user = auth::current_user(state, headers, if admin { ADMIN_WRITE } else { WRITE }, actors).await?;
     if admin {
         auth::require_role(&user, &["admin"])?;
+        // `refuse_suspended_admin_write`: the legal entity is not a write a
+        // suspended company keeps, and the refusal comes before the warehouse
+        // is looked up (Python's dependency runs before the handler).
+        auth::refuse_if_suspended(state, &user).await?;
     } else {
         auth::require_analyst_or_above(state, &user).await?;
     }
