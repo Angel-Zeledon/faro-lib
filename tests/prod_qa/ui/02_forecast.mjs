@@ -1,0 +1,198 @@
+// Area 2 - forecasting from the customer's database (Mis ventas, Pronósticos, Historial).
+import { browser, runFlows, check, sql, one, erp, shot } from './lib.mjs'
+
+const T = s => s.A.tenant_id
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const sourceName = s => `ERP cliente ${s.run}`
+
+async function useDataset(u, name, { weekly = true } = {}) {
+  const p = u.page
+  await u.go('/ventas', 3000)
+  await u.button(/Usar un archivo ya subido/).click()
+  await p.waitForTimeout(1500)
+  if (weekly) {
+    await p.getByText(/^Opciones/).first().click().catch(() => {})
+    await p.waitForTimeout(600)
+    await p.getByRole('button', { name: /^Semanal$/ }).first().click().catch(() => {})
+  }
+  await p.getByText(name, { exact: false }).first().locator('xpath=ancestor::*[.//button][1]').getByRole('button', { name: 'Usar' }).click()
+}
+
+async function waitJob(sessionId, minutes) {
+  const end = Date.now() + minutes * 60_000
+  while (Date.now() < end) {
+    const j = one('SELECT status FROM jobs WHERE session_id=%s ORDER BY created_at DESC LIMIT 1', [sessionId])
+    if (j && ['COMPLETED', 'FAILED'].includes(j.status)) return j.status
+    await sleep(20_000)
+  }
+  return 'TIMEOUT'
+}
+
+export const FLOWS = [
+  ['F12', 'train a forecast from the live (database) sales, weekly', async (s, id) => {
+    const busy = one("SELECT count(*) AS n FROM jobs WHERE status IN ('RUNNING','QUEUED') AND tenant_id <> %s", [T(s)]).n
+    check(Number(busy) === 0, `${busy} customer trainings in the queue: not starting one now`)
+    const ds = one('SELECT name FROM datasets WHERE id=%s', [s.sync_ds])
+    const u = await browser(s.A.email)
+    try {
+      await useDataset(u, ds.name)
+      check(await u.waitText(/Esto se ve bien, continuar|El sistema está aprendiendo/, 120_000), 'the wizard did not read the data')
+      const t = await u.text()
+      const m = t.match(/Leímos (\d+) productos/)
+      await shot(u.page, id, 'read')
+      const cont = u.page.getByRole('button', { name: /Esto se ve bien, continuar/ })
+      if (await cont.count()) await cont.click()
+      check(await u.waitText(/aprendiendo|Entrenando|%/, 120_000), 'training never started')
+      await shot(u.page, id)
+      const sess = one('SELECT id, granularity FROM sessions WHERE tenant_id=%s AND dataset_id=%s ORDER BY created_at DESC LIMIT 1', [T(s), s.sync_ds])
+      const erpSkus = erp('select count(distinct codigo) from erp.ventas')
+      check(m && m[1] === erpSkus, `wizard read ${m && m[1]} products, ERP has ${erpSkus}`)
+      s.sess = sess.id
+      return `session ${sess.id} (${sess.granularity}); ${m[1]} products == ERP`
+    } finally { await u.close() }
+  }],
+
+  ['F13', 'a messy ERP table becomes a dataset from the editor and the wizard explains every problem', async (s, id) => {
+    const u = await browser(s.A.email)
+    try {
+      await u.go('/archivos', 2500)
+      await u.page.getByText(sourceName(s), { exact: true }).first().click()
+      await u.page.waitForTimeout(2500)
+      const ed = u.page.locator('.cm-content, textarea').last()
+      await ed.click(); await u.page.keyboard.press('Control+A'); await u.page.keyboard.press('Delete')
+      await u.page.keyboard.insertText('select * from tienda_b.sales')
+      await u.button(/^Ejecutar$/).click()
+      await u.page.waitForTimeout(3000)
+      await u.button(/Usar como dataset/).click()
+      await u.page.waitForTimeout(1500)
+      const nameBox = u.page.getByRole('dialog').locator('input').first()
+      if (await nameBox.count()) { await nameBox.fill(`Tienda B ${s.run}`); await u.page.getByRole('dialog').getByRole('button', { name: /Crear|Guardar|Usar/ }).last().click() }
+      check(await u.waitText(/Dataset creado/, 60_000), 'no confirmation')
+      await useDataset(u, `Tienda B ${s.run}`, { weekly: false })
+      check(await u.waitText(/Leímos|Revisa esto/, 120_000), 'wizard did not read it')
+      await shot(u.page, id)
+      const t = await u.text()
+      const said = ['coma como separador', 'no son números', 'repetidas', 'fecha vacía'].filter(x => t.includes(x))
+      check(said.length >= 3, `only explained: ${said.join(', ')}`)
+      check(!/Traceback|NaN|undefined/.test(t), 'technical text on screen')
+      return `explained: ${said.join(', ')}`
+    } finally { await u.close() }
+  }],
+
+  ['F14', 'the forecast finishes; Pronósticos shows a product and its level matches what the ERP sells', async (s, id) => {
+    const st = await waitJob(s.sess, 45)
+    check(st === 'COMPLETED', `training ${st}`)
+    const u = await browser(s.A.email)
+    try {
+      await u.go('/pronosticos', 5000)
+      await u.page.getByPlaceholder(/Buscar productos/).fill('SKU-010').catch(() => {})
+      await u.page.waitForTimeout(1500)
+      await u.page.getByText('SKU-010', { exact: true }).first().click().catch(() => {})
+      await u.page.waitForTimeout(3000)
+      await shot(u.page, id)
+      const res = await u.page.evaluate(async sid => {
+        const t = localStorage.getItem('fp_access_token')
+        const r = await fetch(`/api/sessions/${sid}/forecast-series/SKU-010`, { headers: { Authorization: `Bearer ${t}` } })
+        return r.json()
+      }, s.sess)
+      const fc = (res.data.forecast || res.data.predictions || []).map(p => p.value)
+      check(fc.length, 'no forecast points')
+      const perWeek = fc.reduce((a, b) => a + b, 0) / fc.length
+      const sold = Number(erp("select coalesce(sum(cantidad),0)/8.0 from erp.ventas where codigo='SKU-010' and fecha > current_date - 57"))
+      const ratio = perWeek / sold
+      check(ratio > 0.5 && ratio < 1.8, `forecast ${perWeek.toFixed(0)}/week vs ${sold.toFixed(0)}/week sold`)
+      return `${perWeek.toFixed(0)}/week forecast vs ${sold.toFixed(0)}/week sold (${ratio.toFixed(2)}x)`
+    } finally { await u.close() }
+  }],
+
+  ['F15', 'new sales in the ERP: "Sincronizar ahora" brings them and the forecast updates by itself', async (s, id) => {
+    const code = `QA-F15-${Date.now() % 100000}`
+    erp(`INSERT INTO erp.ventas (fecha,codigo,bodega,cantidad,precio) SELECT current_date, codigo, 'Norte', 9, precio FROM erp.productos WHERE codigo IN ('SKU-020','SKU-021')`)
+    const before = one('SELECT count(*) AS n FROM schedule_runs WHERE tenant_id=%s', [T(s)]).n
+    const u = await browser(s.A.email)
+    try {
+      await u.go('/archivos', 2500)
+      await u.page.getByText(sourceName(s), { exact: true }).first().click()
+      await u.page.waitForTimeout(2500)
+      await u.button(/Sincronizar ahora/).click()
+      check(await u.waitText(/el pronóstico se está actualizando|Ventas actualizadas/, 60_000), 'no "updated" message')
+      await shot(u.page, id)
+      let run
+      for (let i = 0; i < 40; i++) {
+        run = one('SELECT * FROM schedule_runs WHERE tenant_id=%s ORDER BY created_at DESC LIMIT 1', [T(s)])
+        if (Number(one('SELECT count(*) AS n FROM schedule_runs WHERE tenant_id=%s', [T(s)]).n) > Number(before)) break
+        await sleep(15_000)
+      }
+      check(run && Number(one('SELECT count(*) AS n FROM schedule_runs WHERE tenant_id=%s', [T(s)]).n) > Number(before), 'no re-forecast within 10 minutes')
+      check(run.outcome === 'launched', `re-forecast ${run.outcome} ${run.reason}`)
+      const st = await waitJob(run.session_id, 30)
+      check(st === 'COMPLETED', `re-forecast ${st}`)
+      s.reforecast = run.session_id
+      return `re-forecast ${run.session_id} launched by the database change and completed (${code} unused)`
+    } finally { await u.close() }
+  }],
+
+  ['F16', 'nothing new in the ERP: "Sincronizar ahora" says so and launches nothing', async (s, id) => {
+    const before = one("SELECT count(*) AS n FROM schedule_runs WHERE tenant_id=%s AND outcome='launched'", [T(s)]).n
+    const u = await browser(s.A.email)
+    try {
+      await u.go('/archivos', 2500)
+      await u.page.getByText(sourceName(s), { exact: true }).first().click()
+      await u.page.waitForTimeout(2500)
+      await u.button(/Sincronizar ahora/).click()
+      check(await u.waitText(/Sin cambios/, 60_000), 'no "Sin cambios"')
+      await shot(u.page, id)
+      await sleep(60_000)
+      const after = one("SELECT count(*) AS n FROM schedule_runs WHERE tenant_id=%s AND outcome='launched'", [T(s)]).n
+      check(after === before, `a training was launched with no new data (${before} -> ${after})`)
+      return `"Sin cambios"; launched runs stay ${after}`
+    } finally { await u.close() }
+  }],
+
+  ['F17', 'deleting the database source that forecasts read is refused with an explanation', async (s, id) => {
+    const u = await browser(s.A.email)
+    try {
+      await u.go('/archivos', 2500)
+      await u.page.getByText(sourceName(s), { exact: true }).first().click()
+      await u.page.waitForTimeout(2000)
+      await u.page.getByRole('button', { name: /Eliminar/ }).first().click()
+      await u.page.waitForTimeout(800)
+      const dlg = u.page.getByRole('dialog').last()
+      if (await dlg.count()) await dlg.getByRole('button', { name: /Eliminar/ }).last().click()
+      await u.page.waitForTimeout(3000)
+      await shot(u.page, id)
+      const row = one('SELECT id FROM datasets WHERE id=%s', [s.src])
+      check(row, 'the source was deleted')
+      const t = await u.text()
+      check(/pronóstic|usa|en uso|no se puede/i.test(t), 'no explanation on screen')
+      return 'refused, source kept'
+    } finally { await u.close() }
+  }],
+
+  ['F18', 'Historial lists the forecasts; archiving one and restoring it keeps everything', async (s, id) => {
+    const u = await browser(s.A.email)
+    try {
+      await u.go('/historial', 4000)
+      const before = one('SELECT count(*) AS n FROM session_results WHERE session_id=%s', [s.sess]).n
+      const row = u.page.locator('tr', { hasText: 'Semanal' }).first()
+      await row.getByRole('button', { name: /Archivar/ }).first().click()
+      await u.page.waitForTimeout(800)
+      const dlg = u.page.getByRole('dialog').last()
+      if (await dlg.count()) await dlg.getByRole('button', { name: /Archivar/ }).last().click()
+      await u.page.waitForTimeout(2500)
+      const archived = one('SELECT id FROM sessions WHERE tenant_id=%s AND archived_at IS NOT NULL ORDER BY archived_at DESC LIMIT 1', [T(s)])
+      check(archived, 'nothing archived')
+      await shot(u.page, id, 'archived')
+      const res = await u.page.evaluate(async sid => {
+        const t = localStorage.getItem('fp_access_token')
+        return (await fetch(`/api/sessions/${sid}/restore`, { method: 'POST', headers: { Authorization: `Bearer ${t}` } })).status
+      }, archived.id)
+      const after = one('SELECT archived_at FROM sessions WHERE id=%s', [archived.id])
+      const kept = one('SELECT count(*) AS n FROM session_results WHERE session_id=%s', [s.sess]).n
+      check(res === 200 && after.archived_at === null && kept === before, `restore ${res}, archived_at ${after.archived_at}, results ${before}->${kept}`)
+      return `archived ${archived.id} and restored; results kept (${kept})`
+    } finally { await u.close() }
+  }],
+]
+
+if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) await runFlows('02 forecast', FLOWS)
