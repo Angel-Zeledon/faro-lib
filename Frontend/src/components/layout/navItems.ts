@@ -5,9 +5,9 @@ import {
   ShoppingCart, Truck, Upload, ClipboardList, History, Database,
   FlaskConical, ListChecks, MessageSquare, Target, Clock, Code2, ServerCog,
   ScrollText, Settings, ScanLine, ClipboardCheck, FileCheck2, Network, Scale, Mail,
-  RefreshCw,
+  RefreshCw, Factory, Handshake, Tags,
 } from 'lucide-react'
-import { has, UNKNOWN_FACTS, type TenantFacts } from '@/lib/tenantFacts'
+import { has, moduleOn, UNKNOWN_FACTS, type TenantFacts } from '@/lib/tenantFacts'
 
 // ── Screen registry ───────────────────────────────────────────────────────────
 //
@@ -135,6 +135,12 @@ export const SCREENS: Screen[] = [
   // Drawn only for a company with teammates (owner confirmed 2026-11-10).
   { href: '/actividad',             labelKey: 'nav.activity',        Icon: ScrollText,   parent: SETTINGS_HREF, visibleWhen: f => has(f.teammates) },
 
+  // ── Optional modules (backend/modules/): drawn only for a company that
+  // switched them on in Configuración › Módulos opcionales. ───────────────────
+  { href: '/calidad-y-merma',       labelKey: 'nav.module_quality',     Icon: Factory,   visibleWhen: f => moduleOn(f, 'quality') },
+  { href: '/compras-estrategicas',  labelKey: 'nav.module_procurement', Icon: Handshake, visibleWhen: f => moduleOn(f, 'procurement') },
+  { href: '/precios-y-margenes',    labelKey: 'nav.module_pricing',     Icon: Tags,      visibleWhen: f => moduleOn(f, 'pricing') },
+
   // ── No parent: reached from the top bar's messages icon (and "Más") ────────
   // Drawn only for a company with teammates (owner confirmed 2026-11-10).
   { href: '/mensajes',              labelKey: 'nav.messages',        Icon: MessageSquare, visibleWhen: f => has(f.teammates) },
@@ -148,7 +154,8 @@ const PRIMARY = ['/compras', '/asistente', '/pronosticos', '/pedidos', '/inventa
 /** Standalone tools that belong to no single flow (a what-if, an upload, the
  *  inbox, the activity log). The desktop sidebar lists them under the daily
  *  screens; each lights itself when open. */
-const TOOLS = ['/ventas', '/archivos', '/escenarios', '/mensajes', '/actividad']
+const TOOLS = ['/ventas', '/archivos', '/escenarios', '/mensajes', '/actividad',
+  '/calidad-y-merma', '/compras-estrategicas', '/precios-y-margenes']
 
 const byHref = (href: string) => SCREENS.find(s => s.href === href)!
 

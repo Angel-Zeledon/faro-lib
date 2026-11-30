@@ -2138,6 +2138,9 @@ from backend.inventory.cost_center_migrations import MIGRATIONS as _COST_CENTERS
 _MIGRATIONS += _COST_CENTERS
 from backend.inventory.stock_allocation_migrations import MIGRATIONS as _STOCK_ALLOCATION  # noqa: E402
 _MIGRATIONS += _STOCK_ALLOCATION
+# Optional modules (backend/modules/): which ones each company switched on.
+from backend.modules.migrations import MIGRATIONS as _MODULES  # noqa: E402
+_MIGRATIONS += _MODULES
 # S&OP forecast consensus: after demand plans, whose approvers it reuses.
 from backend.inventory.consensus_migrations import MIGRATIONS as _CONSENSUS  # noqa: E402
 _MIGRATIONS += _CONSENSUS

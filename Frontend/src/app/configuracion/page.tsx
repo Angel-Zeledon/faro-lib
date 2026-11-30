@@ -34,6 +34,7 @@ import { useTenantFacts, type TenantFacts } from '@/hooks/useTenantFacts'
 import LegalLinks from '@/components/legal/LegalLinks'
 import InboundEmailCard from '@/components/inbound/InboundEmailCard'
 import AuditStreamCard from '@/components/audit/AuditStreamCard'
+import OptionalModulesCard from '@/components/settings/OptionalModulesCard'
 
 interface Row { screen: Screen; descKey: string }
 interface Section { id: string; titleKey: string; rows: Row[] }
@@ -254,6 +255,12 @@ export default function SettingsHubPage() {
           />
         </HubSection>
       )}
+
+      {/* Optional modules (backend/modules/): off until an administrator switches
+          one on; everyone sees which ones the company uses. */}
+      <HubSection id="modules" title={t('modules.section_title')}>
+        <OptionalModulesCard />
+      </HubSection>
 
       <HubSection id="legal" title={t('legal.group')}>
         <div style={{ padding: '6px 8px', minHeight: ROW_MIN_HEIGHT - 12, display: 'flex', alignItems: 'center' }}>

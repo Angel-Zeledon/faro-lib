@@ -25,7 +25,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { usePathname } from 'next/navigation'
 import {
   listSuppliers, getSessionSummaries, getDmContacts,
-  listApiKeys, listWebhooks, listSchedules, getTenantServices, listDemandPlans,
+  listApiKeys, listWebhooks, listSchedules, getTenantServices, listDemandPlans, listModules,
 } from '@/lib/api'
 import { getUser } from '@/lib/auth'
 import { UNKNOWN_FACTS, type TenantFacts } from '@/lib/tenantFacts'
@@ -75,14 +75,15 @@ export function TenantFactsProvider({ children }: { children: React.ReactNode })
 
   const loadCore = useCallback(async () => {
     coreAt.current = Date.now()
-    const [suppliers, completed, teammates, demandPlans] = await Promise.all([
+    const [suppliers, completed, teammates, demandPlans, modules] = await Promise.all([
       count(listSuppliers(silent)),
       getSessionSummaries(0, 1, { status: 'COMPLETED' }, silent)
         .then(r => (typeof r?.total === 'number' ? r.total : null)).catch(() => null),
       count(getDmContacts(silent)),
       listDemandPlans(silent).then(r => (Array.isArray(r?.items) ? r.items.length : null)).catch(() => null),
+      listModules(silent).then(r => (Array.isArray(r) ? r.filter(m => m.enabled).map(m => m.key) : null)).catch(() => null),
     ])
-    if (alive.current) setFacts(f => { const n = { ...f, suppliers, completedSessions: completed, teammates, demandPlans }; writeCache(n); return n })
+    if (alive.current) setFacts(f => { const n = { ...f, suppliers, completedSessions: completed, teammates, demandPlans, modules }; writeCache(n); return n })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -100,6 +101,13 @@ export function TenantFactsProvider({ children }: { children: React.ReactNode })
     if (alive.current) setFacts(f => { const n = { ...f, apiKeys, webhooks, schedules, isInstanceOperator: operator }; writeCache(n); return n })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Configuración › Módulos opcionales switched one: redraw the menu now.
+  useEffect(() => {
+    const onChange = () => { void loadCore() }
+    window.addEventListener('stockai:modules-changed', onChange)
+    return () => window.removeEventListener('stockai:modules-changed', onChange)
+  }, [loadCore])
 
   // On mount and on route change, when the last read is stale.
   useEffect(() => {

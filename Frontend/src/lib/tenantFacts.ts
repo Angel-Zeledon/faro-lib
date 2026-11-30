@@ -23,12 +23,20 @@ export interface TenantFacts {
   schedules: number | null
   /** connect group, admins only: this installation's operator. */
   isInstanceOperator: boolean | null
+  /** Optional modules this company switched on (backend/modules/). */
+  modules: string[] | null
 }
 
 export const UNKNOWN_FACTS: TenantFacts = {
   suppliers: null, completedSessions: null, teammates: null, demandPlans: null,
-  apiKeys: null, webhooks: null, schedules: null, isInstanceOperator: null,
+  apiKeys: null, webhooks: null, schedules: null, isInstanceOperator: null, modules: null,
 }
+
+/** An optional module is drawn only once the company is KNOWN to have switched it
+ *  on. The one rule that fails closed, on purpose: a company that never switched
+ *  a module on must see exactly the product it had (backend/modules/__init__.py).
+ *  The route itself still opens by URL and says how to switch the module on. */
+export const moduleOn = (f: TenantFacts, key: string): boolean => !!f.modules?.includes(key)
 
 /** A rule's test: true when the count is unknown (fails open) or at least `min`. */
 export const has = (count: number | null, min = 1): boolean => count === null || count >= min

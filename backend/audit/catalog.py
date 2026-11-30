@@ -266,6 +266,8 @@ LEGACY: dict[str, tuple[str, str]] = {
     "forecast.spike_restored":         ("spike_edit", "spike_edit.reverted"),
     "forecast.analogy_defined":        ("sku_analogy", "sku_analogy.created"),
     "forecast.analogy_reverted":       ("sku_analogy", "sku_analogy.reverted"),
+    "module.enabled":                  ("module", "module.enabled"),
+    "module.disabled":                 ("module", "module.disabled"),
     "committed_demand.created":        ("committed_demand", "committed_demand.created"),
     "committed_demand.imported":       ("committed_demand", "committed_demand.imported"),
     "committed_demand.changed":        ("committed_demand", "committed_demand.changed"),

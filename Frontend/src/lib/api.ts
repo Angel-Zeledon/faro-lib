@@ -1586,6 +1586,14 @@ export const createSandbox = () => request<SandboxCreated>('POST', '/sandbox', {
 export const deleteSandbox = (id: string) =>
   request<{ deleted: boolean }>('DELETE', `/sandbox/${id}`)
 
+// ── Optional modules (backend/modules/): off unless the company switched them on ──
+export type ModuleKey = 'quality' | 'procurement' | 'pricing'
+export interface ModuleState { key: ModuleKey; route: string; enabled: boolean }
+export const listModules = (opts?: RequestOpts) =>
+  request<ModuleState[]>('GET', '/modules', undefined, opts)
+export const setModule = (key: ModuleKey, enabled: boolean) =>
+  request<ModuleState[]>('PUT', `/modules/${key}`, { enabled })
+
 export const listApiKeys = (opts?: RequestOpts) =>
   request<import('./types').ApiKey[]>('GET', '/api-keys', undefined, opts)
 
