@@ -261,12 +261,16 @@ def simulate(tenant_id: str, sku: str, new_price, elasticity=None, horizon_days:
                        status_code=409, params={"sku": sku})
     if not 1 <= int(horizon_days) <= 365:
         raise AppError("pricing_invalid_horizon", "The horizon is 1 to 365 days", status_code=422)
-    out = simulate_price(
-        current_price=inp["current_price"], new_price=p_new, unit_cost=inp["unit_cost"],
-        units_per_day=inp["units_per_day"], elasticity=eff["elasticity"],
-        ci_low=eff.get("ci_low"), ci_high=eff.get("ci_high"), current_stock=inp["current_stock"],
-        observed_min=eff.get("price_min"), observed_max=eff.get("price_max"),
-        horizon_days=int(horizon_days))
+    try:
+        out = simulate_price(
+            current_price=inp["current_price"], new_price=p_new, unit_cost=inp["unit_cost"],
+            units_per_day=inp["units_per_day"], elasticity=eff["elasticity"],
+            ci_low=eff.get("ci_low"), ci_high=eff.get("ci_high"), current_stock=inp["current_stock"],
+            observed_min=eff.get("price_min"), observed_max=eff.get("price_max"),
+            horizon_days=int(horizon_days))
+    except OverflowError:   # a price so far from today's that the demand curve leaves float range
+        raise AppError("pricing_invalid_price", "The price must be a number greater than zero",
+                       status_code=422) from None
     comp, band = inp["competitor"], inp["settings"]["competitor_band_pct"]
     if comp and band is not None and p_new > comp["high"] * (1 + band / 100.0):
         out["warnings"].append("above_competitor_band")

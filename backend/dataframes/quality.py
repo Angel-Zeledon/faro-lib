@@ -25,9 +25,9 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "line": ("line", "linea", "productionline", "machine", "maquina", "equipo"),
     "product": ("sku", "product", "producto", "item", "articulo", "codigo"),
     "lot": ("lot", "lote", "rawlot", "materiallot", "lotemateriaprima", "supplierlot"),
-    "qty_in": ("qtyin", "input", "inputqty", "entrada", "cantidadentrada", "rawinput", "quantityin", "unitsin", "inputunits"),
-    "qty_scrap": ("scrap", "scrapqty", "merma", "mermaunidades", "waste", "wasteqty", "rechazo", "defects", "scrapunits", "unitsscrap"),
-    "qty_out": ("qtyout", "output", "outputqty", "salida", "produced", "goodunits", "unitsout", "outputunits"),
+    "qty_in": ("qtyin", "qtyinput", "inputquantity", "quantityinput", "cantidadinsumo", "insumo", "input", "inputqty", "entrada", "cantidadentrada", "rawinput", "quantityin", "unitsin", "inputunits"),
+    "qty_scrap": ("scrap", "qtyscrap", "scrapquantity", "quantityscrap", "qtywaste", "wastequantity", "cantidadmerma", "mermacantidad", "cantidadscrap", "cantidaddesperdicio", "desperdicio", "scrapqty", "merma", "mermaunidades", "waste", "wasteqty", "rechazo", "defects", "scrapunits", "unitsscrap"),
+    "qty_out": ("qtyout", "quantityout", "cantidadsalida", "cantidadproducida", "output", "outputqty", "salida", "produced", "goodunits", "unitsout", "outputunits"),
     "waste_pct": ("scrappct", "wastepct", "scrappercent", "wastepercent", "mermapct", "mermaporcentaje", "porcentajemerma", "scraprate", "wasterate"),
 }
 _FIELDS = tuple(_ALIASES)
@@ -72,7 +72,8 @@ def preview(source: Any, fmt: Optional[str], sample_rows: int = 5) -> dict:
                     break
     params = [c for c in columns if c not in taken and _numeric_share(df[c]) >= 0.5][:MAX_PARAMETERS]
     sample = df.head(sample_rows).astype(object).where(df.head(sample_rows).notna(), None).to_dict("records")
-    return {"columns": columns, "sample": [{k: _cell(v) for k, v in r.items()} for r in sample],
+    numeric = [c for c in columns if _numeric_share(df[c]) >= 0.5]
+    return {"columns": columns, "numeric_columns": numeric, "sample": [{k: _cell(v) for k, v in r.items()} for r in sample],
             "suggested_mapping": {**guess, "parameters": params}}
 
 
@@ -155,7 +156,11 @@ def parse_runs(source: Any, fmt: Optional[str], mapping: dict) -> dict:
 
 
 def _f(v: Any) -> Optional[float]:
-    return None if v is None or pd.isna(v) else float(v)
+    """A finite float, or None: infinity is not a measurement and JSON cannot carry it."""
+    if v is None or pd.isna(v):
+        return None
+    f = float(v)
+    return f if f not in (float("inf"), float("-inf")) else None
 
 
 def analyze(records: list[dict], parameters: list[str], *, target_pct: Optional[float] = None,

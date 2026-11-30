@@ -115,8 +115,8 @@ def get_dataset(dataset_id: str, user: CurrentUser = Depends(_READ)):
 
 @router.patch("/datasets/{dataset_id}/settings")
 def update_settings(dataset_id: str, body: SettingsBody, user: CurrentUser = Depends(_WRITE)):
-    """Set the target scrap percentage and the number of baseline runs used for control limits."""
-    return ok(svc.update_settings(user.tenant_id, dataset_id, body.target_scrap_pct, body.baseline_runs))
+    """Set the target scrap percentage and the number of baseline runs used for control limits. A field left out keeps its value; an explicit null clears it."""
+    return ok(svc.update_settings(user.tenant_id, dataset_id, body.model_dump(exclude_unset=True)))
 
 
 @router.delete("/datasets/{dataset_id}")

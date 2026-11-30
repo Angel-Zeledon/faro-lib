@@ -120,7 +120,7 @@ export default function Competitors({ onChanged }: { onChanged: () => void }) {
             <tbody>
               {data.items.map(r => (
                 <tr key={r.sku}>
-                  <td style={td}><strong>{r.sku}</strong><div style={{ fontSize: 11.5, color: C.dim }}>{t('pricing.n_competitors', { n: r.n })}</div></td>
+                  <td style={td}><strong>{r.sku}</strong><div style={{ fontSize: 11.5, color: C.dim }}>{r.n === 1 ? t('pricing.n_competitors_one') : t('pricing.n_competitors', { n: r.n })}</div></td>
                   <td style={{ ...td, ...num }}>{f.num(r.our_price)}</td>
                   <td style={{ ...td, ...num }}>{f.num(r.low)}</td>
                   <td style={{ ...td, ...num }}>{f.num(r.median)}</td>

@@ -224,10 +224,14 @@ def list_runs(tenant_id: str, dataset_id: str, limit: int, offset: int) -> dict:
     return {"total": total, "items": [{**r, "run_ts": r["run_ts"].isoformat()} for r in rows]}
 
 
-def update_settings(tenant_id: str, dataset_id: str, target: Optional[float], baseline: Optional[int]) -> dict:
+def update_settings(tenant_id: str, dataset_id: str, changes: dict) -> dict:
+    """Change the named settings only: a key that is absent keeps its stored value,
+    a key set to None clears it."""
     _get(tenant_id, dataset_id)
-    execute("UPDATE quality_datasets SET target_scrap_pct = %s, baseline_runs = %s WHERE id = %s AND tenant_id = %s",
-            (target, baseline, dataset_id, tenant_id))
+    cols = [c for c in ("target_scrap_pct", "baseline_runs") if c in changes]
+    if cols:
+        execute(f"UPDATE quality_datasets SET {', '.join(f'{c} = %s' for c in cols)} WHERE id = %s AND tenant_id = %s",
+                (*[changes[c] for c in cols], dataset_id, tenant_id))
     return get_dataset(tenant_id, dataset_id)
 
 
