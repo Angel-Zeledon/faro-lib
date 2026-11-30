@@ -18,6 +18,10 @@ type Row = ProcQuoteLine & { key: number }
 
 const FIELD_ORDER = ['code', 'description', 'quantity', 'unit_price', 'currency', 'delivery_days', 'moq', 'valid_until']
 
+/** One per confirmation: the server answers a repeated save with the quote it already made. */
+const newToken = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
+  ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+
 export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
   const { t, lang } = useLanguage()
   const confirm = useConfirm()
@@ -29,6 +33,7 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<Row[]>([])
   const [mapping, setMapping] = useState<Record<string, number | ''>>({})
   const [reading, setReading] = useState(false)
+  const tokenRef = useRef(newToken())
   const [saving, setSaving] = useState(false)
   const [savedNote, setSavedNote] = useState(false)
   const [actionError, setActionError] = useState<unknown>(null)
@@ -104,6 +109,7 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
     setActionError(null)
     try {
       await procSaveQuote({
+        client_token: tokenRef.current,
         supplier_name: supplier.trim(), quote_ref: ref.trim() || null, currency: currency.trim().toUpperCase() || null,
         source_filename: file?.name ?? null, source_kind: parsed?.kind ?? 'manual',
         valid_until: validUntil || null, shipment_cost: shipment.trim() === '' ? null : Number(shipment.replace(',', '.')),
@@ -113,6 +119,7 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
           delivery_days: r.delivery_days, moq: r.moq, valid_until: r.valid_until,
         })),
       })
+      tokenRef.current = newToken()
       reset()
       setSavedNote(true)
       load()

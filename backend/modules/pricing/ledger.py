@@ -93,7 +93,11 @@ def record_price(tenant_id: str, user_id: str, sku: str, price, effective_date=N
         _require_sku(tenant_id, sku)
     p = _price(price)
     day = _day(effective_date)
-    prev = latest_logged_price(tenant_id, sku)
+    # The entry in force just before this one's date (not simply the newest entry:
+    # a backdated price sits between two others).
+    prev = query_one(
+        """SELECT price FROM pricing_price_log WHERE tenant_id = %s AND sku = %s AND effective_date <= %s
+           ORDER BY effective_date DESC, created_at DESC LIMIT 1""", (tenant_id, sku, day), conn=conn)
     previous = float(prev["price"]) if prev else None
     row = query_one(
         """INSERT INTO pricing_price_log (tenant_id, sku, price, previous_price, effective_date,
@@ -101,6 +105,11 @@ def record_price(tenant_id: str, user_id: str, sku: str, price, effective_date=N
            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
         (tenant_id, sku, p, previous, day, source, recommendation_id,
          (note or "").strip()[:500] or None, user_id), conn=conn)
+    # The entry that follows in time now replaces this one, not what came before it.
+    query("""UPDATE pricing_price_log SET previous_price = %s WHERE id = (
+               SELECT id FROM pricing_price_log WHERE tenant_id = %s AND sku = %s AND id <> %s
+                  AND effective_date > %s ORDER BY effective_date ASC, created_at ASC LIMIT 1)""",
+          (p, tenant_id, sku, row["id"], day), conn=conn)
     if source == "manual":
         record_event(tenant_id, user_id, "pricing.price_recorded", resource=row["id"],
                      details={"sku": sku, "price": p})

@@ -241,14 +241,21 @@ def save_quote(tenant_id: str, user_id: str, body: dict) -> dict:
                            status_code=422, params={"line": i, "sku": sku})
         clean.append((i, ln, sku))
     quote_valid = _date_or_none(body.get("valid_until"), "procurement_date_invalid")
+    token = (body.get("client_token") or "").strip()[:100] or None
     with transaction() as conn:
         q = query_one(
             """INSERT INTO procurement_quotes (tenant_id, supplier_name, quote_ref, currency,
-                   source_filename, source_kind, valid_until, shipment_cost, notes, created_by)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                   source_filename, source_kind, valid_until, shipment_cost, notes, created_by, client_token)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+               ON CONFLICT (tenant_id, client_token) WHERE client_token IS NOT NULL DO NOTHING
+               RETURNING id""",
             (tenant_id, supplier[:200], (body.get("quote_ref") or None), currency,
              (body.get("source_filename") or None), body.get("source_kind") or "manual",
-             quote_valid, shipment, (body.get("notes") or None), user_id), conn=conn)
+             quote_valid, shipment, (body.get("notes") or None), user_id, token), conn=conn)
+        if q is None:                       # the same confirmation arrived twice: answer with the first
+            first = query_one("SELECT id FROM procurement_quotes WHERE tenant_id = %s AND client_token = %s",
+                              (tenant_id, token), conn=conn)
+            return {**get_quote(tenant_id, first["id"]), "deduplicated": True}
         for i, ln, sku in clean:
             execute(
                 """INSERT INTO procurement_quote_lines (tenant_id, quote_id, line_no, code, description,
