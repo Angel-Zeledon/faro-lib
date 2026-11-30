@@ -2132,7 +2132,7 @@ export const getPOItems = (poLogId: string) =>
 
 export const receivePO = (
   poLogId: string,
-  body?: { lines?: { sku: string; received_qty: number }[]; received_at?: string },
+  body?: { lines?: { sku: string; received_qty: number; lot_code?: string; expiry_date?: string }[]; received_at?: string },
 ) =>
   request<import('./types').ReceptionResult>('POST', `/inventory/po/${poLogId}/receive`, body ?? {})
 
@@ -2897,6 +2897,15 @@ export const removeSkuSupplier = (sku: string, supplierId: string) =>
 // Needs no session: it ranks money that has not moved by real stock-level
 // history alone. `windowDays` is a screen filter (default 90), never a
 // setting stored per tenant.
+export const getExpiryRisk = () =>
+  request<import('./types').ExpiryRiskResponse>('GET', '/inventory/expiry-risk')
+export const listLots = (sku?: string) =>
+  request<import('./types').InventoryLot[]>('GET', `/inventory/lots${sku ? `?sku=${encodeURIComponent(sku)}` : ''}`)
+export const createLot = (body: { sku: string; warehouse?: string; lot_code?: string; expiry_date: string; quantity: number }) =>
+  request<import('./types').InventoryLot>('POST', '/inventory/lots', body)
+export const deleteLot = (lotId: string) =>
+  request<void>('DELETE', `/inventory/lots/${encodeURIComponent(lotId)}`)
+
 export const getDeadCapital = (windowDays = 90) =>
   request<DeadCapitalResponse>('GET', `/inventory/dead-capital?window_days=${windowDays}`)
 

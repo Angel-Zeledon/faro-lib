@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 322,
-  "read": 182,
-  "write": 140
+  "total": 328,
+  "read": 184,
+  "write": 144
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -8585,6 +8585,35 @@
      ]
     },
     {
+     "id": "get-inventory-expiry-risk",
+     "method": "GET",
+     "path": "/inventory/expiry-risk",
+     "tag": "inventory",
+     "scope": "read",
+     "summary": "Expiry Risk",
+     "description": "Units expected to expire before they sell (first-expired-first-out against the forecast), with the money they cost. Empty for a company without lots.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
      "id": "get-inventory-forecast-money",
      "method": "GET",
      "path": "/inventory/forecast-money",
@@ -8787,6 +8816,352 @@
       }
      },
      "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-inventory-lots",
+     "method": "GET",
+     "path": "/inventory/lots",
+     "tag": "inventory",
+     "scope": "read",
+     "summary": "List Lots",
+     "description": "Lots with expiry dates, earliest expiry first.",
+     "parameters": [
+      {
+       "name": "sku",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string"
+       },
+       "example": "SKU-001"
+      },
+      {
+       "name": "warehouse",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string"
+       },
+       "example": "principal"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-inventory-lots",
+     "method": "POST",
+     "path": "/inventory/lots",
+     "tag": "inventory",
+     "scope": "write",
+     "summary": "Create Lot",
+     "description": "Record a lot of one product: units that share an expiry date.",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "sku",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 200
+        },
+        {
+         "name": "warehouse",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "lot_code",
+         "required": false,
+         "type": "string",
+         "max_length": 120,
+         "nullable": true
+        },
+        {
+         "name": "expiry_date",
+         "required": true,
+         "type": "string"
+        },
+        {
+         "name": "quantity",
+         "required": true,
+         "type": "number",
+         "maximum": 1000000000.0,
+         "exclusive_minimum": 0.0
+        }
+       ]
+      },
+      "example": {
+       "sku": "SKU-001",
+       "warehouse": "principal",
+       "lot_code": "lot_code",
+       "expiry_date": "2026-10-01",
+       "quantity": 1.0
+      }
+     },
+     "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-inventory-lots-bulk",
+     "method": "POST",
+     "path": "/inventory/lots/bulk",
+     "tag": "inventory",
+     "scope": "write",
+     "summary": "Create Lots Bulk",
+     "description": "Record many lots at once (an import of a lot list). All or nothing: one bad row refuses the whole call and names its position.",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "rows",
+         "required": true,
+         "type": "array",
+         "items": {
+          "type": "object",
+          "fields": [
+           {
+            "name": "sku",
+            "required": true,
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
+           },
+           {
+            "name": "warehouse",
+            "required": false,
+            "type": "string",
+            "nullable": true
+           },
+           {
+            "name": "lot_code",
+            "required": false,
+            "type": "string",
+            "max_length": 120,
+            "nullable": true
+           },
+           {
+            "name": "expiry_date",
+            "required": true,
+            "type": "string"
+           },
+           {
+            "name": "quantity",
+            "required": true,
+            "type": "number",
+            "maximum": 1000000000.0,
+            "exclusive_minimum": 0.0
+           }
+          ]
+         }
+        }
+       ]
+      },
+      "example": {
+       "rows": [
+        {
+         "sku": "SKU-001",
+         "warehouse": "principal",
+         "lot_code": "lot_code",
+         "expiry_date": "2026-10-01",
+         "quantity": 1.0
+        }
+       ]
+      }
+     },
+     "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "delete-inventory-lots-lot_id",
+     "method": "DELETE",
+     "path": "/inventory/lots/{lot_id}",
+     "tag": "inventory",
+     "scope": "write",
+     "summary": "Delete Lot",
+     "description": "Remove a lot (its stock stays; only the expiry record goes).",
+     "parameters": [
+      {
+       "name": "lot_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<lot_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 204,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "patch-inventory-lots-lot_id",
+     "method": "PATCH",
+     "path": "/inventory/lots/{lot_id}",
+     "tag": "inventory",
+     "scope": "write",
+     "summary": "Update Lot",
+     "description": "Change a lot's code, expiry date or quantity.",
+     "parameters": [
+      {
+       "name": "lot_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<lot_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "lot_code",
+         "required": false,
+         "type": "string",
+         "max_length": 120,
+         "nullable": true
+        },
+        {
+         "name": "expiry_date",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "quantity",
+         "required": false,
+         "type": "number",
+         "maximum": 1000000000.0,
+         "exclusive_minimum": 0.0,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "lot_code": "lot_code",
+       "expiry_date": "2026-10-01",
+       "quantity": 1.0
+      }
+     },
+     "success_status": 200,
      "response_content_types": [
       "application/json"
      ],
@@ -9503,6 +9878,19 @@
             "required": true,
             "type": "number",
             "minimum": 0.0
+           },
+           {
+            "name": "lot_code",
+            "required": false,
+            "type": "string",
+            "max_length": 120,
+            "nullable": true
+           },
+           {
+            "name": "expiry_date",
+            "required": false,
+            "type": "string",
+            "nullable": true
            }
           ]
          },
@@ -11592,6 +11980,14 @@
          "minimum": 0.0,
          "maximum": 1000000000.0,
          "nullable": true
+        },
+        {
+         "name": "shelf_life_days",
+         "required": false,
+         "type": "integer",
+         "minimum": 0.0,
+         "maximum": 3650.0,
+         "nullable": true
         }
        ]
       },
@@ -11777,6 +12173,14 @@
          "type": "number",
          "minimum": 0.0,
          "maximum": 1000000000.0,
+         "nullable": true
+        },
+        {
+         "name": "shelf_life_days",
+         "required": false,
+         "type": "integer",
+         "minimum": 0.0,
+         "maximum": 3650.0,
          "nullable": true
         }
        ]

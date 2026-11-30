@@ -69,6 +69,7 @@ import {
 } from 'lucide-react'
 import CommittedDemandPanel from '@/components/inventory/CommittedDemandPanel'
 import CommitmentOutlookPanel from '@/components/inventory/CommitmentOutlookPanel'
+import ExpiryRiskPanel from '@/components/inventory/ExpiryRiskPanel'
 import AllocationPanel from '@/components/inventory/AllocationPanel'
 import AnalogyPanel from '@/components/inventory/AnalogyPanel'
 import SupplyContractsPanel from '@/components/inventory/SupplyContractsPanel'
@@ -540,12 +541,29 @@ function PlanningValues({ item }: {
 function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: number }) {
  const { t } = useLanguage()
 
+ // Shelf life: the order was cut to what can sell before it expires. Shown
+ // under the arithmetic, and also when the cut left nothing to order.
+ const shelfNote = exp.shelf_life ? (
+ <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid color-mix(in srgb, var(--accent) 15%, transparent)`, fontSize: 12, color: C.text, lineHeight: 1.5 }}>
+ <span style={{ fontWeight: 700, color: C.indigo }}>{t('inventory.calc_shelf_life_title')}. </span>
+ {t(exp.shelf_life.below_moq ? 'inventory.calc_shelf_life_below_moq' : 'inventory.calc_shelf_life_capped', {
+ days: exp.shelf_life.shelf_life_days,
+ demand: Number(exp.shelf_life.demand_in_shelf_life.toFixed(0)).toLocaleString(),
+ usable: Number(exp.shelf_life.usable_stock.toFixed(0)).toLocaleString(),
+ cap: exp.shelf_life.cap.toLocaleString(),
+ uncapped: exp.shelf_life.uncapped_qty.toLocaleString(),
+ moq: exp.shelf_life.moq.toLocaleString(),
+ })}
+ </div>
+ ) : null
+
  if (exp.suficiente) {
  // "Stock suficiente" under a red row read as a contradiction when what
  // makes the quantity zero is an order already on its way.
  return (
  <div style={{ fontSize: 11, color: 'var(--dim)', padding: '4px 0' }}>
  {(exp.incoming ?? 0) > 0 ? t('inventory.calc_covered_by_incoming') : t('inventory.calc_enough_stock')}
+ {shelfNote}
  </div>
  )
  }
@@ -614,6 +632,7 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
  <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid color-mix(in srgb, var(--accent) 15%, transparent)`, fontSize: 11, color: C.dim }}>
  {t('inventory.calc_footer_safety_stock')}
  </div>
+ {shelfNote}
  {/* A declared event (stability.md 19.5) that overlaps this sku's lead-time
      window right now — a standing fact the semáforo already applied, not a
      what-if. Kept as a short list, never a table: one line per event, and
@@ -1785,9 +1804,9 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
 }
 
 // ── Inline edit state ─────────────────────────────────────────────────────────
-interface EditState { current_stock: string; lead_time_days: string; unit_cost: string; moq: string; supplier: string; display_name: string; service_level: string; sale_price: string; category: string; family: string; brand: string; unit_of_measure: string; barcode: string; case_pack: string; unit_volume_m3: string; unit_weight_kg: string }
+interface EditState { current_stock: string; lead_time_days: string; unit_cost: string; moq: string; supplier: string; display_name: string; service_level: string; sale_price: string; category: string; family: string; brand: string; unit_of_measure: string; barcode: string; case_pack: string; unit_volume_m3: string; unit_weight_kg: string; shelf_life_days?: string }
 function rowToEdit(item: InventoryStatusItem): EditState {
- return { current_stock: String(item.current_stock ?? ''), lead_time_days: String(item.lead_time_days ?? DEFAULT_LEAD_TIME_DAYS), unit_cost: String(item.unit_cost ?? ''), moq: String(item.moq ?? DEFAULT_MOQ), supplier: item.supplier ?? '', display_name: item.display_name ?? '', service_level: String(item.service_level ?? DEFAULT_SERVICE_LEVEL), sale_price: String(item.sale_price ?? ''), category: item.category ?? '', family: item.family ?? '', brand: item.brand ?? '', unit_of_measure: item.unit_of_measure ?? '', barcode: item.barcode ?? '', case_pack: item.case_pack ? String(item.case_pack) : '', unit_volume_m3: item.unit_volume_m3 ? String(item.unit_volume_m3) : '', unit_weight_kg: item.unit_weight_kg ? String(item.unit_weight_kg) : '' }
+ return { current_stock: String(item.current_stock ?? ''), lead_time_days: String(item.lead_time_days ?? DEFAULT_LEAD_TIME_DAYS), unit_cost: String(item.unit_cost ?? ''), moq: String(item.moq ?? DEFAULT_MOQ), supplier: item.supplier ?? '', display_name: item.display_name ?? '', service_level: String(item.service_level ?? DEFAULT_SERVICE_LEVEL), sale_price: String(item.sale_price ?? ''), category: item.category ?? '', family: item.family ?? '', brand: item.brand ?? '', unit_of_measure: item.unit_of_measure ?? '', barcode: item.barcode ?? '', case_pack: item.case_pack ? String(item.case_pack) : '', unit_volume_m3: item.unit_volume_m3 ? String(item.unit_volume_m3) : '', unit_weight_kg: item.unit_weight_kg ? String(item.unit_weight_kg) : '', shelf_life_days: item.shelf_life_days ? String(item.shelf_life_days) : '' }
 }
 /** The constrained plan's product sizes: sent only when edited; an emptied box sends 0 ("none"). */
 function sizeIfChanged(now: string, before: string | undefined): number | undefined {
@@ -2634,6 +2653,10 @@ export default function InventoryPage() {
   if (casePack !== undefined) patch.case_pack = casePack
   if (volume !== undefined) patch.unit_volume_m3 = volume
   if (weight !== undefined) patch.unit_weight_kg = weight
+  // Shelf life in whole days; an emptied box sends 0 ("does not expire").
+  // The phone editor does not carry this box: an absent value is "not edited", never "cleared".
+  const shelf = editState.shelf_life_days === undefined ? undefined : sizeIfChanged(editState.shelf_life_days, before?.shelf_life_days)
+  if (shelf !== undefined) patch.shelf_life_days = Math.round(shelf)
   for (const [k, v] of Object.entries(patch)) if (v === undefined) delete patch[k as keyof InventoryStock]
   if (Object.keys(patch).length > 0) {
    for (const row of rows) await patchInventoryStock(sku, { ...patch, warehouse: row.warehouse })
@@ -2641,7 +2664,7 @@ export default function InventoryPage() {
   cancelEdit(); await load(sessionId)
   return
  }
- await upsertInventoryStock(sku, { warehouse: rows?.length === 1 ? rows[0].warehouse : undefined, display_name: editState.display_name || undefined, current_stock: parseFloat(editState.current_stock) || 0, lead_time_days: leadChanged ? leadTimeOrUnset(editState.lead_time_days) : undefined, unit_cost: editState.unit_cost ? parseFloat(editState.unit_cost) : undefined, moq: moqChanged ? (parseFloat(editState.moq) || DEFAULT_MOQ) : undefined, supplier: editState.supplier || undefined, service_level: (!before || editState.service_level !== before.service_level) ? (parseFloat(editState.service_level) || DEFAULT_SERVICE_LEVEL) : undefined, sale_price: editState.sale_price ? parseFloat(editState.sale_price) : undefined, category: editState.category || undefined, family: editState.family || undefined, brand: editState.brand || undefined, unit_of_measure: editState.unit_of_measure || undefined, barcode: editState.barcode || undefined, case_pack: sizeIfChanged(editState.case_pack, before?.case_pack), unit_volume_m3: sizeIfChanged(editState.unit_volume_m3, before?.unit_volume_m3), unit_weight_kg: sizeIfChanged(editState.unit_weight_kg, before?.unit_weight_kg) })
+ await upsertInventoryStock(sku, { warehouse: rows?.length === 1 ? rows[0].warehouse : undefined, display_name: editState.display_name || undefined, current_stock: parseFloat(editState.current_stock) || 0, lead_time_days: leadChanged ? leadTimeOrUnset(editState.lead_time_days) : undefined, unit_cost: editState.unit_cost ? parseFloat(editState.unit_cost) : undefined, moq: moqChanged ? (parseFloat(editState.moq) || DEFAULT_MOQ) : undefined, supplier: editState.supplier || undefined, service_level: (!before || editState.service_level !== before.service_level) ? (parseFloat(editState.service_level) || DEFAULT_SERVICE_LEVEL) : undefined, sale_price: editState.sale_price ? parseFloat(editState.sale_price) : undefined, category: editState.category || undefined, family: editState.family || undefined, brand: editState.brand || undefined, unit_of_measure: editState.unit_of_measure || undefined, barcode: editState.barcode || undefined, case_pack: sizeIfChanged(editState.case_pack, before?.case_pack), unit_volume_m3: sizeIfChanged(editState.unit_volume_m3, before?.unit_volume_m3), unit_weight_kg: sizeIfChanged(editState.unit_weight_kg, before?.unit_weight_kg), shelf_life_days: (() => { const v = editState.shelf_life_days === undefined ? undefined : sizeIfChanged(editState.shelf_life_days, before?.shelf_life_days); return v === undefined ? undefined : Math.round(v) })() })
  cancelEdit(); await load(sessionId)
  } catch (e: unknown) { setError(errorOr(e, t('inventory.err_saving'))) }
  finally { savingRef.current = false; setSaving(false) }
@@ -2992,6 +3015,7 @@ export default function InventoryPage() {
   aria-busy={fetching || undefined}>
 
  {/* Toolbar */}
+ {!isAnalysisView && <ExpiryRiskPanel />}
  {!isAnalysisView && <div style={narrow
   ? { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12, minWidth: 0 }
   : { padding: '12px 16px', borderBottom: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', gap: 10, background: C.card }}>
@@ -4519,6 +4543,8 @@ export default function InventoryPage() {
  <input style={{ ...inputS, width: 90 }} name={`edit-case-pack-${item.sku}`} aria-label={t('inventory.edit_case_pack')} placeholder={t('inventory.edit_case_pack')} title={t('inventory.edit_case_pack')} type="number" min={0} value={editState.case_pack} onChange={e => setEditState(s => s ? { ...s, case_pack: e.target.value } : s)} />
  <input style={{ ...inputS, width: 90 }} name={`edit-unit-volume-${item.sku}`} aria-label={t('inventory.edit_unit_volume')} placeholder={t('inventory.edit_unit_volume')} title={t('inventory.edit_unit_volume')} type="number" min={0} step="any" value={editState.unit_volume_m3} onChange={e => setEditState(s => s ? { ...s, unit_volume_m3: e.target.value } : s)} />
  <input style={{ ...inputS, width: 90 }} name={`edit-unit-weight-${item.sku}`} aria-label={t('inventory.edit_unit_weight')} placeholder={t('inventory.edit_unit_weight')} title={t('inventory.edit_unit_weight')} type="number" min={0} step="any" value={editState.unit_weight_kg} onChange={e => setEditState(s => s ? { ...s, unit_weight_kg: e.target.value } : s)} />
+ {/* Days a unit stays sellable after it is received. Empty = does not expire. */}
+ <input style={{ ...inputS, width: 90 }} name={`edit-shelf-life-${item.sku}`} aria-label={t('inventory.edit_shelf_life')} placeholder={t('inventory.edit_shelf_life')} title={t('inventory.edit_shelf_life')} type="number" min={0} step={1} value={editState.shelf_life_days ?? ''} onChange={e => setEditState(s => s ? { ...s, shelf_life_days: e.target.value } : s)} />
  </div>
  </td>
  <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}><AbcXyzBadge value={item.abc_xyz} /></td>

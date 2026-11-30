@@ -1151,6 +1151,71 @@ export interface InventoryStock {
   case_pack?: number | null
   unit_volume_m3?: number | null
   unit_weight_kg?: number | null
+  /** Days a unit stays sellable once received; null = does not expire. */
+  shelf_life_days?: number | null
+}
+
+/** Why a purchase was cut to what can sell before it expires (calc_explanation.shelf_life). */
+export interface ShelfLifeCap {
+  shelf_life_days: number
+  daily_demand: number
+  demand_in_shelf_life: number
+  usable_stock: number
+  cap: number
+  uncapped_qty: number
+  capped_qty: number
+  below_moq: boolean
+  moq: number
+}
+
+/** Stock at risk of expiring on a product row (only present for products with lots). */
+export interface ProductExpiry {
+  lots: number
+  next_expiry: string
+  days_to_next_expiry: number
+  at_risk_units: number
+  value_at_risk: number | null
+  demand_known: boolean
+}
+
+export interface InventoryLot {
+  id: string
+  sku: string
+  warehouse: string
+  lot_code: string | null
+  expiry_date: string
+  quantity: number
+  po_log_id: string | null
+  source: string | null
+}
+
+export interface ExpiryRiskItem {
+  lot_id: string
+  sku: string
+  display_name: string | null
+  warehouse: string
+  lot_code: string | null
+  expiry_date: string
+  days_left: number
+  expired: boolean
+  quantity_left: number
+  sold_before_expiry: number | null
+  at_risk: number
+  unit_cost: number | null
+  value_at_risk: number | null
+  demand_known: boolean
+}
+
+export interface ExpiryRiskResponse {
+  items: ExpiryRiskItem[]
+  tracked_skus: number
+  summary: {
+    lot_count: number
+    sku_count: number
+    units_at_risk: number
+    value_at_risk: number
+    unpriced_lot_count: number
+  }
 }
 
 export interface InventoryCalcExplanation {
@@ -1188,6 +1253,8 @@ export interface InventoryCalcExplanation {
   committed_applied?: CommittedApplied[]
   // Set when a person's analogy stood in for a trained model on this product.
   analogy_applied?: AnalogyApplied[]
+  // Present only when the shelf life cut the recommended quantity.
+  shelf_life?: ShelfLifeCap
 }
 
 /** One entry of `committed_applied` on a recommendation row. */

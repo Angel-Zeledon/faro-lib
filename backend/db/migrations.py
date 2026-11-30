@@ -2175,6 +2175,9 @@ _MIGRATIONS += _DECISION_OUTCOMES
 # Sales kept in step with a company's database (backend/sales_sync/).
 from backend.sales_sync.migrations import MIGRATIONS as _SALES_SYNC  # noqa: E402
 _MIGRATIONS += _SALES_SYNC
+# Shelf life per product and lots with expiry dates (backend/inventory/lot_service.py).
+from backend.inventory.shelf_life_migrations import MIGRATIONS as _SHELF_LIFE  # noqa: E402
+_MIGRATIONS += _SHELF_LIFE
 # Sandbox tenants for building an integration (backend/sandbox/).
 from backend.sandbox.migrations import MIGRATIONS as _SANDBOX  # noqa: E402
 _MIGRATIONS += _SANDBOX
@@ -2201,6 +2204,9 @@ STATUS_INPUT_TABLES = (
     # The two ledgers that move demand beside the forecast. A manual adjustment was
     # missing here, so a new one left the cached status stale until it expired.
     "forecast_adjustments", "committed_demand",
+    # Lots with expiry dates cap purchase quantities (shelf_life_math), so a
+    # new or removed lot must invalidate the cached status like any input.
+    "inventory_lots",
     # A published consensus moves demand the same way (the same active_by_sku
     # reads it), so approving or withdrawing one must invalidate the cache.
     "consensus_versions",

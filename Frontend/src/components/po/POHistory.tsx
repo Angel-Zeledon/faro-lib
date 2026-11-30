@@ -67,6 +67,9 @@ export function ReceptionModal({ poId, onClose, onSaved }: {
   const [qty,     setQty]     = useState<Record<string, string>>({})
   const [saving,  setSaving]  = useState(false)
   const [error,   setError]   = useState<string | null>(null)
+  // Optional lot and expiry date per line (shelf life). Empty = nothing recorded.
+  const [lotCode, setLotCode] = useState<Record<string, string>>({})
+  const [expiry,  setExpiry]  = useState<Record<string, string>>({})
   const dialogRef = useRef<HTMLDivElement>(null)
   // Read through a ref so a parent that passes a fresh arrow each render does
   // not re-run the open/close effect (which would steal focus mid-typing).
@@ -106,13 +109,22 @@ export function ReceptionModal({ poId, onClose, onSaved }: {
     setSaving(true)
     setError(null)
     try {
-      if (complete) {
+      const hasLots = items.some(i => (expiry[i.sku] || '').trim() || (lotCode[i.sku] || '').trim())
+      const lotFields = (sku: string) => ({
+        ...((lotCode[sku] || '').trim() ? { lot_code: lotCode[sku].trim() } : {}),
+        ...((expiry[sku] || '').trim() ? { expiry_date: expiry[sku].trim() } : {}),
+      })
+      if (complete && !hasLots) {
         await receivePO(poId)
       } else {
         await receivePO(poId, {
           lines: items.map(i => ({
             sku: i.sku,
-            received_qty: Math.max(0, Number(qty[i.sku] ?? 0) || 0),
+            // "Everything arrived" with lots typed still names each line, with what is pending.
+            received_qty: complete
+              ? Math.max(0, (i.final_qty || 0) - (i.received_qty || 0))
+              : Math.max(0, Number(qty[i.sku] ?? 0) || 0),
+            ...lotFields(i.sku),
           })),
         })
       }
@@ -121,7 +133,32 @@ export function ReceptionModal({ poId, onClose, onSaved }: {
       setError(errorDetail(e) || t('po.reception_err_save'))
       setSaving(false)
     }
-  }, [items, poId, qty, onSaved])
+  }, [items, poId, qty, lotCode, expiry, onSaved])
+
+  // Optional "expiry dates" block, shared by the phone sheet and the dialog.
+  const lotSection = items ? (
+    <details style={{ marginTop: 12 }}>
+      <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: C.muted }}>
+        {t('po.reception_lots_title')}
+      </summary>
+      <p style={{ margin: '6px 0 8px', fontSize: 12, color: C.dim, lineHeight: 1.5 }}>{t('po.reception_lots_hint')}</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {items.map(i => (
+          <div key={i.sku} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ flex: '1 1 140px', minWidth: 0, fontSize: 12, color: C.text, overflowWrap: 'anywhere' }}>{i.display_name || i.sku}</span>
+            <input type="text" name={`reception-lot-${i.sku}`} value={lotCode[i.sku] ?? ''} maxLength={120}
+              aria-label={`${t('po.reception_lot_code')} — ${i.display_name || i.sku}`} placeholder={t('po.reception_lot_code')}
+              onChange={e => setLotCode(prev => ({ ...prev, [i.sku]: e.target.value }))}
+              style={{ width: 110, minHeight: 36, padding: '0 8px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.text, fontSize: 13 }} />
+            <input type="date" name={`reception-expiry-${i.sku}`} value={expiry[i.sku] ?? ''}
+              aria-label={`${t('po.reception_expiry')} — ${i.display_name || i.sku}`}
+              onChange={e => setExpiry(prev => ({ ...prev, [i.sku]: e.target.value }))}
+              style={{ minHeight: 36, padding: '0 8px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.text, fontSize: 13 }} />
+          </div>
+        ))}
+      </div>
+    </details>
+  ) : null
 
   // On a phone the form is a bottom sheet: the quantity boxes scroll inside it
   // and the two decisions stay pinned under the thumb instead of at the end of
@@ -205,6 +242,7 @@ export function ReceptionModal({ poId, onClose, onSaved }: {
             })}
           </div>
         )}
+        {lotSection}
         {error && (
           <div role="alert" style={{ marginTop: 12, padding: '10px 12px', borderRadius: 10, background: 'rgba(192,80,77,0.08)', fontSize: 13, color: C.red }}>
             {error}
@@ -304,6 +342,7 @@ export function ReceptionModal({ poId, onClose, onSaved }: {
 
         {items && (
           <>
+            {lotSection}
             {error && (
               <div style={{ marginTop: 12, padding: '8px 12px', borderRadius: 8, background: 'rgba(192,80,77,0.08)', fontSize: 12, color: C.red }}>
                 {error}

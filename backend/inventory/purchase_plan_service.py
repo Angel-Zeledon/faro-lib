@@ -150,6 +150,14 @@ def build_lines(rows: list[dict], attrs: dict[str, dict], suppliers: dict[str, d
             need = (math.ceil(float(before_moq) - 1e-9)
                     if before_moq is not None and float(before_moq) > 0
                     else math.ceil(float(r["recommended_qty"]) - 1e-9))
+            # Shelf life already cut the Panel's quantity to what sells before it
+            # expires; the plan reads `antes_moq`, so it applies the same cut
+            # (absent for every product without a shelf life).
+            shelf = calc.get("shelf_life")
+            if shelf is not None:
+                if float(shelf["capped_qty"]) <= 0:
+                    continue
+                need = min(need, math.floor(float(shelf["capped_qty"])))
             # Days a unit above the need waits before it starts selling: the
             # stock left when the order lands plus the needed units ahead of it.
             wait = ((max(0.0, position - d_day * lead) + need) / d_day) if d_day > 0 else 365.0

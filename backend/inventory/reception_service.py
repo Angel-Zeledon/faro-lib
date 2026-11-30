@@ -189,6 +189,9 @@ def receive_po(
             "The reception date cannot be earlier than the order date",
         )
 
+    from backend.inventory import lot_service as lot_svc
+    lot_by_item: dict[str, tuple] = {}
+
     # Resolve received qty per ordered PO LINE (keyed by item id, not sku —
     # a PO can carry the same SKU on separate lines for different warehouses,
     # and each line has its own final_qty/warehouse).
@@ -248,6 +251,17 @@ def receive_po(
                     params={"sku": sku, "qty": qty, "pending": outstanding},
                 )
             received_by_item[item["id"]] = qty
+            # Optional lot + expiry for what arrived on this line. A lot code
+            # with no date is refused: it would be dropped, and a dropped
+            # expiry date is the one thing nobody notices until the goods spoil.
+            if ln.get("expiry_date") not in (None, ""):
+                lot_by_item[item["id"]] = (
+                    ln.get("lot_code"), lot_svc.parse_expiry(ln["expiry_date"]))
+            elif ln.get("lot_code") not in (None, ""):
+                raise AppError(
+                    "lot_expiry_required",
+                    f"Lot '{ln.get('lot_code')}' needs an expiry date",
+                    status_code=422, params={"sku": sku})
         for i in ordered:
             received_by_item.setdefault(i["id"], 0.0)
 
@@ -375,6 +389,10 @@ def receive_po(
                 (tenant_id, i["sku"], new_row["current_stock"], warehouse),
                 conn=conn,
             )
+            if i["id"] in lot_by_item:
+                code, expiry = lot_by_item[i["id"]]
+                lot_svc.create_lot(tenant_id, i["sku"], warehouse, code, expiry, qty, user_id,
+                                   po_log_id=po_log_id, source="reception", conn=conn)
 
         # 3. Header status
         fresh = get_po_items(tenant_id, po_log_id, conn=conn)
@@ -593,6 +611,10 @@ def unreceive_po(tenant_id: str, po_log_id: str, user_id: str) -> dict:
                 (tenant_id, sku, new_row["current_stock"], warehouse),
                 conn=conn,
             )
+
+        # The lots this order's receptions recorded go with the stock they described.
+        from backend.inventory import lot_service as lot_svc
+        lot_svc.delete_reception_lots(tenant_id, po_log_id, conn)
 
         for i in ordered:
             execute(
