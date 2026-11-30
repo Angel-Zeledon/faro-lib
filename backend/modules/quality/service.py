@@ -159,6 +159,13 @@ def _import(tenant_id: str, user_id: str, name: str, kind: str, ref: Optional[st
     name = (name or "").strip()[:200] or dataset_id
     with get_conn() as conn:
         with conn.cursor() as cur:
+            # Count and insert as one step per company: two imports arriving together
+            # must not both see room for the last dataset.
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"quality_import:{tenant_id}",))
+            cur.execute("SELECT COUNT(*) AS n FROM quality_datasets WHERE tenant_id = %s", (tenant_id,))
+            if cur.fetchone()["n"] >= MAX_DATASETS:
+                raise AppError("quality_dataset_limit", "Too many production datasets; delete one first.",
+                               status_code=_REJECTED, params={"max": MAX_DATASETS})
             cur.execute(
                 """INSERT INTO quality_datasets
                    (id, tenant_id, name, source_kind, source_ref, mapping, parameters, run_count, rejected, created_by)
