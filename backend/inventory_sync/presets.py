@@ -52,6 +52,11 @@ Sources consulted (2026-10-12), cited so the next person can re-check them:
   https://www.syntax.com/blog/correcting-item-balance-discrepancies-jde/ .
 * Infor M3: MITBAL item / warehouse balance per company (MBCONO) —
   https://docs.infor.com/m3analytics/2026.x/en-us/maug_foodbev/hpq1613538077212.html .
+* SAP Business One (SQL Server; on HANA it is not an engine StockAI reads):
+  OITW (OnHand physical, IsCommited committed to open documents, per item and
+  warehouse), OITM (InvntItem 'Y' = inventory item, frozenFor), OWHS (Inactive).
+  Written from the B1 table layout as the owner described it; no live B1 system
+  was available, so the recipe is unverified.
 * Odoo: stock_quant (quantity, reserved_quantity) on internal locations, per
   company — https://deploymonkey.com/blog/odoo-reservation-not-clearing-fix .
 * Magento / Adobe Commerce MSI: inventory_source_item (sku, source_code,
@@ -81,6 +86,7 @@ PARAM_PATTERNS: dict[str, str] = {
     "int_list": r"\d{1,12}(,\d{1,12}){0,49}",
     "int": r"\d{1,12}",
     "decimals": r"[0-6]",
+    "flag": r"[01]",
     "schema": r"[A-Za-z_][A-Za-z0-9_$#]{0,63}",
     "bc_company": r"[A-Za-z0-9 _\-]{1,60}",
     "guid": r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
@@ -155,6 +161,20 @@ def _sap_matdoc(engine: str, p: dict) -> str:
             f"FROM {_sch(p)}MATDOC\n"
             f"WHERE MANDT = '{p['client']}'\n"
             f"  AND LGORT <> ' '{plants}")
+
+
+def _b1_oitw(engine: str, p: dict) -> str:
+    # Stock per item and warehouse. OnHand is physical stock; IsCommited is the
+    # part already promised to open documents. Non-inventory items and frozen
+    # items are not stock to plan.
+    qty = ("t.OnHand - COALESCE(t.IsCommited, 0)" if p.get("net_of_committed") == "1" else "t.OnHand")
+    wh = f"\n  AND t.WhsCode IN ({_lit_list(p['warehouses'])})" if p.get("warehouses") else ""
+    return (f"SELECT {_trim(engine, 't.ItemCode')} AS sku, {_trim(engine, 't.WhsCode')} AS warehouse,\n"
+            f"       {qty} AS current_stock, {_trim(engine, 'i.ItemName')} AS display_name\n"
+            f"FROM {_sch(p)}OITW t\n"
+            f"JOIN {_sch(p)}OITM i ON i.ItemCode = t.ItemCode\n"
+            "WHERE i.InvntItem = 'Y'\n"
+            f"  AND COALESCE(i.frozenFor, 'N') <> 'Y'{wh}")
 
 
 def _ebs_moqd(engine: str, p: dict) -> str:
@@ -278,6 +298,7 @@ def _union_ledger(engine: str, p: dict) -> str:
 
 
 _SNAP = {"sku": {"column": "sku"}, "warehouse": {"column": "warehouse"}, "current_stock": {"column": "current_stock"}}
+_SNAP_NAMED = {**_SNAP, "display_name": {"column": "display_name"}}
 _LEDGER_MAP = {"sku": {"column": "sku"}, "warehouse": {"column": "warehouse"}, "current_stock": {"column": "quantity"}}
 _SQL_ENGINES = ("postgresql", "mysql", "mssql", "oracle")
 
@@ -337,6 +358,13 @@ PRESETS: dict[str, dict[str, Any]] = {
         "model_config": {"id_column": "movement_id", "cursor_column": "movement_id", "sign": {"mode": "signed"}},
         "params": [_p("company", "bc_company"), _p("app_id", "guid", False), _p("schema", "schema", False, "dbo")],
         "strategy": "ledger_cursor", "gotchas": ["bc_company_table", "back_postings"],
+    },
+    "sap_b1_oitw": {
+        "vendor": "SAP", "product": "SAP Business One - stock per warehouse (OITW)", "engines": ("mssql",),
+        "build": _b1_oitw, "stock_model": "snapshot", "mapping": _SNAP_NAMED, "model_config": {},
+        "params": [_p("net_of_committed", "flag", False, "0"), _p("warehouses", "code_list", False),
+                   _p("schema", "schema", False)],
+        "strategy": "full", "gotchas": ["b1_company_database", "b1_committed_stock", "b1_items_excluded"],
     },
     "jde_item_location": {
         "vendor": "Oracle", "product": "JD Edwards EnterpriseOne - F41021", "engines": ("oracle", "mssql"),
@@ -406,6 +434,13 @@ def _d365_inventlocation(engine: str, p: dict) -> str:
             f"WHERE DATAAREAID = '{p['company'].lower()}'")
 
 
+def _b1_owhs(engine: str, p: dict) -> str:
+    # Inactive = 'Y' retires a warehouse; its stock rows still sync (stock is stock).
+    return (f"SELECT {_trim(engine, 'WhsCode')} AS code, {_trim(engine, 'WhsName')} AS name,\n"
+            "       CASE WHEN Inactive = 'Y' THEN 0 ELSE 1 END AS active\n"
+            f"FROM {_sch(p)}OWHS")
+
+
 def _odoo_warehouses(engine: str, p: dict) -> str:
     company = f"\nWHERE company_id = {int(p['company_id'])}" if p.get("company_id") else ""
     return f"SELECT code, name, active FROM stock_warehouse{company}"
@@ -414,11 +449,13 @@ def _odoo_warehouses(engine: str, p: dict) -> str:
 _WAREHOUSE_MASTERS: dict[str, Callable[[str, dict], str]] = {
     "sap_ecc_mard": _sap_t001l, "sap_ecc_mchb": _sap_t001l,
     "dynamics_inventsum": _d365_inventlocation, "odoo_stock_quant": _odoo_warehouses,
+    "sap_b1_oitw": _b1_owhs,
 }
 
 # Systems StockAI does not read directly, and what to do instead.
 NOT_DIRECT: dict[str, dict[str, str]] = {
     "sap_s4hana": {"vendor": "SAP", "path": "push_or_replica"},
+    "sap_b1_hana": {"vendor": "SAP Business One on SAP HANA", "path": "push_or_replica"},
     "netsuite": {"vendor": "Oracle NetSuite", "path": "push"},
     "shopify": {"vendor": "Shopify", "path": "push"},
     "manhattan": {"vendor": "Manhattan Associates", "path": "push_or_replica"},
@@ -491,6 +528,7 @@ def render(preset_id: str, engine: str, params: Optional[dict] = None) -> dict:
     if wh_master:
         profile["masters"] = {"warehouses": {"source_kind": "query", "source_query": wh_master(engine, clean),
                                              "code_column": "code", "name_column": "name",
-                                             "active_column": "active" if preset_id.startswith("odoo") else None}}
+                                             "active_column": ("active" if preset_id.startswith(("odoo", "sap_b1"))
+                                                               else None)}}
     return {"profile": profile,
             "preset": {"id": preset_id, "verified": bool(pr.get("verified", False)), "gotchas": pr["gotchas"]}}
