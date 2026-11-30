@@ -353,6 +353,13 @@ EVENTS: dict[str, EventSpec] = {
         kind="purchase", severity=INFO,
         detail_keys=("reference", "supplier", "sku", "promised_date"),
     ),
+    # A person booked a supplier's electronic invoice (XML) as the reception of
+    # an order (inventory/einvoice_service.py); the reception itself is logged
+    # separately as purchase.reception_recorded.
+    "purchase.einvoice_received": EventSpec(
+        kind="purchase", severity=INFO,
+        detail_keys=("reference", "invoice_number", "supplier", "prices_changed"),
+    ),
     "purchase.supplier_link_reopened": EventSpec(
         kind="purchase", severity=INFO,
         detail_keys=("reference", "supplier"),

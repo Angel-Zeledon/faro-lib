@@ -239,6 +239,7 @@ LEGACY: dict[str, tuple[str, str]] = {
     "purchase.supplier_confirmed":     ("purchase_order", "purchase_order.supplier_confirmed"),
     "purchase.supplier_changes_proposed": ("purchase_order", "purchase_order.supplier_changes_proposed"),
     "purchase.supplier_change_accepted": ("purchase_order", "purchase_order.supplier_change_accepted"),
+    "purchase.einvoice_received":      ("purchase_order", "purchase_order.einvoice_received"),
     "purchase.supplier_link_reopened": ("purchase_order", "purchase_order.supplier_link_reopened"),
     "purchase.supplier_link_revoked":  ("purchase_order", "purchase_order.supplier_link_revoked"),
     "purchase.reception_recorded":     ("purchase_order", "purchase_order.received"),

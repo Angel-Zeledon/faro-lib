@@ -109,6 +109,7 @@ INTERNAL_TAGS: dict[str, str] = {
     "feedback": "a report names the person who read the confirmation step and pressed Send; a key has no such person",
     "trial": "unauthenticated trial signup",
     "supplier-portal": "public by design: a supplier answers a purchase order with the link in the message, no account; the link's 256-bit token is the credential, and a key must never read or write it",
+    "inventory-einvoices": "booking a supplier invoice as a reception moves stock and the price history; a person reads the draft and confirms it, under their name",
     "inventory-po-confirmations": "accepting a supplier's proposed date moves an order's expected arrival, so it is a person's decision, recorded under their name",
     "billing": "paying for the plan is a person's decision on the provider's own page; a machine key must never start, open or change a payment",
     "billing-webhook": "Stripe's and PayPal's webhooks (authenticated by the provider's signature, not by key) and the public offer the pricing page reads",

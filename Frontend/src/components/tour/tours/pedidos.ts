@@ -13,6 +13,7 @@ export const pedidosTour: TourDefinition = {
     { title: 'lines_title', body: 'lines_body' },
     { title: 'confirm_title', body: 'confirm_body' },
     { anchor: 'pedidos.manual', title: 'manual_title', body: 'manual_body' },
+    { anchor: 'pedidos.einvoice', title: 'einvoice_title', body: 'einvoice_body' },
     { anchor: 'pedidos.tabs', title: 'transfers_title', body: 'transfers_body' },
   ],
   copy: {
@@ -34,6 +35,12 @@ export const pedidosTour: TourDefinition = {
       confirm_body: 'Son dos caminos distintos, no un botón y su confirmación.\n\n«Guardar cantidades» registra exactamente lo que escribiste línea por línea. Es el que debes usar siempre que la entrega venga incompleta o dispareja.\n\n«Llegó todo completo» es un atajo: da por recibido todo lo pendiente de la orden e ignora lo que hayas escrito. Úsalo sólo cuando de verdad bajó todo.\n\nMarcar «llegó todo» cuando no llegó todo es peor que no registrar nada: cierras la orden, las unidades que faltan dejan de esperarse, y tu stock queda inflado.',
       manual_title: 'Los pedidos que hiciste por fuera',
       manual_body: 'Buena parte de las compras reales se hacen por teléfono o por WhatsApp, sin pasar por la app. Este botón abre una orden en blanco para cargarlas: eliges proveedor, productos y cantidades tal como los pediste.\n\nNo es burocracia: es lo que evita que mañana te recomendemos comprar otra vez algo que ya viene en camino.\n\nY una vez cargada, esa orden se recibe como cualquier otra, así que el tiempo de entrega de ese proveedor también aprende de ella.',
+      einvoice_title: 'Registrar la llegada desde la factura del proveedor',
+      einvoice_body: 'Si tu proveedor te manda su factura electrónica en XML (CFDI de México, NF-e de Brasil o DTE de Chile), súbela aquí y StockAI arma un borrador de la recepción: reconoce al proveedor, busca la orden abierta que corresponde y empareja cada línea con tu producto.
+
+El borrador te muestra qué llegó, a qué precio facturado y en qué se aparta de lo que pediste: faltantes, sobrantes y precios más altos o más bajos. Las líneas que no reconoce quedan aparte y no se reciben.
+
+Nada se mueve hasta que confirmas. Al confirmar se registra la llegada como cualquier otra, y el precio facturado queda como el costo real de esa compra. La misma factura no se puede subir dos veces.',
       transfers_title: 'Mover en vez de comprar',
       transfers_body: 'Con más de una bodega, esta pestaña muestra los traslados en camino, de dónde a dónde van y la fecha estimada de llegada.\n\nSe reciben igual que un pedido: «Registrar llegada» abre las líneas, y ahí «Llegó todo» da por recibido lo que falta o escribes cuánto llegó de cada producto y usas «Registrar cantidades». Si el traslado nunca salió, se cancela; si el resto se perdió por el camino, «Cerrar con faltante» evita que quede parcial para siempre.\n\nVan aparte de las compras porque un traslado no le suma stock a la empresa, sólo lo cambia de lugar: mezclarlos contaría el mismo producto dos veces en lo que compraste este mes.',
     },
@@ -55,6 +62,12 @@ export const pedidosTour: TourDefinition = {
       confirm_body: 'These are two different paths, not a button and its confirmation.\n\n"Save quantities" records exactly what you typed, line by line. It is the one to use whenever the delivery comes in incomplete or uneven.\n\n"Everything arrived" is a shortcut: it takes all the outstanding units of the order as received and ignores whatever you typed. Use it only when everything genuinely came off the truck.\n\nMarking "everything arrived" when it did not is worse than recording nothing: you close the order, the missing units stop being expected, and your stock is left inflated.',
       manual_title: 'The orders you placed outside the app',
       manual_body: 'A good share of real purchasing happens by phone or WhatsApp, never touching the app. This button opens a blank order to enter them: you pick the supplier, the products and the quantities exactly as you ordered them.\n\nIt is not paperwork: it is what stops us from recommending tomorrow that you buy again something already on its way.\n\nAnd once entered, that order is received like any other, so the supplier\'s lead time learns from it too.',
+      einvoice_title: 'Record the arrival from the supplier's invoice',
+      einvoice_body: 'If your supplier sends you its electronic invoice as XML (Mexico CFDI, Brazil NF-e or Chile DTE), upload it here and StockAI builds a draft of the reception: it recognises the supplier, finds the open order it belongs to and matches each line to your product.
+
+The draft shows what arrived, at which invoiced price and how it differs from what you ordered: shortages, overages and higher or lower prices. Lines it cannot recognise stay apart and are not received.
+
+Nothing moves until you confirm. Confirming records the arrival like any other, and the invoiced price becomes the real cost of that purchase. The same invoice cannot be uploaded twice.',
       transfers_title: 'Moving instead of buying',
       transfers_body: 'With more than one warehouse, this tab shows the transfers in transit, where they go from and to, and the estimated arrival date.\n\nThey are received like an order: "Record arrival" opens the lines, and there "Everything arrived" takes the outstanding units as received, or you type how much of each product came and use "Record quantities". If the transfer never left, cancel it; if the remainder was lost on the way, "Close with loss" keeps it from sitting partial forever.\n\nThey sit apart from purchases because a transfer adds no stock to the company, it only moves it: mixing them would count the same product twice in what you bought this month.',
     },

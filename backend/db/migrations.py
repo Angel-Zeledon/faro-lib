@@ -2123,6 +2123,8 @@ from backend.inventory.purchase_budget_migrations import MIGRATIONS as _PURCHASE
 _MIGRATIONS += _PURCHASE_BUDGETS
 from backend.inventory.po_confirmation_migrations import MIGRATIONS as _PO_CONFIRMATIONS  # noqa: E402
 _MIGRATIONS += _PO_CONFIRMATIONS
+from backend.inventory.einvoice_migrations import MIGRATIONS as _EINVOICES  # noqa: E402
+_MIGRATIONS += _EINVOICES
 from backend.notifications.outbox_migrations import MIGRATIONS as _OUTBOX  # noqa: E402
 _MIGRATIONS += _OUTBOX
 from backend.inventory.po_delegation_migrations import MIGRATIONS as _PO_DELEGATIONS  # noqa: E402
