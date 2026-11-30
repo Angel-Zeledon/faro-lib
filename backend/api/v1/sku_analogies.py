@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from backend.activity.events import record_event
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.inventory import analogy_service as svc
+from backend.inventory import analogy_suggest_service as suggest_svc
 from backend.schemas.common import ok
 
 router = APIRouter(tags=["sku-analogies"])
@@ -46,6 +47,18 @@ def list_analogies(
                    "min_scale": smin, "max_scale": smax},
         "items": svc.list_for_tenant(user.tenant_id, sku, include_reverted),
     })
+
+
+@router.get("/sku-analogies/suggestions")
+def suggest_references(
+    sku: str = Query(min_length=1, max_length=svc.MAX_SKU_LENGTH),
+    limit: int = Query(default=5, ge=1, le=5),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Up to five existing products that look like `sku`, each with a score and
+    the reasons. A list to read: nothing is defined or applied until a person
+    posts the analogy themselves."""
+    return ok(suggest_svc.suggest(user.tenant_id, sku, limit))
 
 
 @router.post("/sku-analogies", status_code=201)

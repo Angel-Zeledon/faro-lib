@@ -39,6 +39,10 @@ LINES_EN: dict[str, str] = {
         "The quantity starts from the expected demand until a new order can arrive "
         "({lt_demand}) plus the safety stock ({safety}), minus your stock ({stock}) and "
         "what is already on its way ({incoming}): {before} units.",
+    "safety_method_empirical":
+        "The safety stock was not taken from a bell curve: this product sells in rare, "
+        "uneven orders, so it was read from the demand that actually arrived over past "
+        "lead times, at your service level.",
     "moq_rounding":
         "It was raised to {qty}, the supplier's minimum order.",
     "qty_rounded":
@@ -106,6 +110,8 @@ def rule_lines(item: dict, money) -> list[dict]:
             "qty_breakdown", before=before,
             lt_demand=_n(calc.get("lead_time_demand")), safety=_n(calc.get("safety_stock")),
             stock=_n(calc.get("current_stock")), incoming=_n(calc.get("incoming"))))
+        if calc.get("safety_stock_method") == "lead_time_sums":
+            lines.append(_line("safety_method_empirical"))
         moq = _n(calc.get("moq"))
         if abs(final - before) >= 0.5:
             if moq and abs(final - moq) < 0.5 and before < moq:

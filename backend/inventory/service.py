@@ -1634,6 +1634,20 @@ def _safety_stock(
     return math.sqrt(demand_term ** 2 + lead_time_term ** 2)
 
 
+def _safety_stock_method(risk: Optional[dict], lead_time: float, service_level: float) -> str:
+    """Which method set the demand term of the cushion, for the "why" screen.
+
+    `normal` is the classical `z * sigma * sqrt(L)`. Anything else is the
+    engine's measured band and names the way it was measured:
+    `lead_time_sums` (the series' own realised lead-time demand, used for
+    intermittent / lumpy SKUs), `residual_bank` or `statistical_backtest`.
+    Decided by the SAME test `_safety_stock` uses, so the label can never say
+    "measured" over a number that came from the formula."""
+    if _measured_safety_stock(risk, lead_time, service_level) is None:
+        return "normal"
+    return str((risk or {}).get("method") or "measured")
+
+
 # Signals for which recommending an order is meaningful. On any other signal
 # (OK / SOBRESTOCK / SIN_DATOS) the semáforo says stock is sufficient, so the
 # suggested quantity MUST be 0 — otherwise a healthy SKU shows "order N".
@@ -2542,6 +2556,9 @@ def _compute_inventory_status(
                 "lead_time_rule_scope": lead_time_rule_scope,
                 "lead_time_demand": _demand_lt,
                 "safety_stock":      _safety,
+                # Which method set it (see `_safety_stock_method`).
+                "safety_stock_method": _safety_stock_method(
+                    sku_risk, protection_interval, sku_service_level),
                 "current_stock":      current_stock,
                 "antes_moq":         _antes_moq,
                 "moq":               moq,

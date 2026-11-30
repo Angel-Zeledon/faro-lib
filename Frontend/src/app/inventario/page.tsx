@@ -630,7 +630,9 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
  ))}
  </div>
  <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid color-mix(in srgb, var(--accent) 15%, transparent)`, fontSize: 11, color: C.dim }}>
- {t('inventory.calc_footer_safety_stock')}
+ {exp.safety_stock_method === 'lead_time_sums'
+   ? t('inventory.calc_footer_safety_stock_empirical')
+   : t('inventory.calc_footer_safety_stock')}
  </div>
  {shelfNote}
  {/* A declared event (stability.md 19.5) that overlaps this sku's lead-time

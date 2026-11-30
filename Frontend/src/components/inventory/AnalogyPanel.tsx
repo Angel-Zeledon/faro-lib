@@ -12,9 +12,9 @@
  * viewers). One component serves desktop and phone.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { GitBranch, Undo2 } from 'lucide-react'
-import { createSkuAnalogy, getSkuAnalogies, revertSkuAnalogy } from '@/lib/api'
-import type { AnalogyLimits, SkuAnalogy } from '@/lib/types'
+import { GitBranch, Sparkles, Undo2 } from 'lucide-react'
+import { createSkuAnalogy, getSkuAnalogies, getSkuAnalogySuggestions, revertSkuAnalogy } from '@/lib/api'
+import type { AnalogyLimits, AnalogySuggestions, SkuAnalogy } from '@/lib/types'
 import { useErrorDetail } from '@/components/ui/States'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
@@ -39,6 +39,8 @@ export default function AnalogyPanel({ onChanged }: { onChanged?: () => void }) 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState({ sku: '', refs: '', scale: '1', start: '', note: '' })
+  const [suggested, setSuggested] = useState<AnalogySuggestions | null>(null)
+  const [suggesting, setSuggesting] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -54,6 +56,22 @@ export default function AnalogyPanel({ onChanged }: { onChanged?: () => void }) 
   const scale = Number(form.scale.replace(',', '.'))
   const valid = !!form.sku.trim() && refs.length > 0 && Number.isFinite(scale) && scale > 0
 
+  async function suggest() {
+    setSuggesting(true); setError(null); setSuggested(null)
+    try {
+      setSuggested(await getSkuAnalogySuggestions(form.sku.trim()))
+    } catch (e: unknown) {
+      setError(errorDetail(e))
+    } finally { setSuggesting(false) }
+  }
+
+  function useReference(sku: string) {
+    setForm(f => {
+      const have = f.refs.split(',').map(s => s.trim()).filter(Boolean)
+      return have.includes(sku) ? f : { ...f, refs: [...have, sku].join(', ') }
+    })
+  }
+
   async function save() {
     setBusy(true); setError(null)
     try {
@@ -61,7 +79,7 @@ export default function AnalogyPanel({ onChanged }: { onChanged?: () => void }) 
         new_sku: form.sku.trim(), reference_skus: refs, scale_factor: scale,
         start_date: form.start || undefined, note: form.note.trim() || undefined,
       })
-      setOpen(false); setForm({ sku: '', refs: '', scale: '1', start: '', note: '' })
+      setOpen(false); setSuggested(null); setForm({ sku: '', refs: '', scale: '1', start: '', note: '' })
       await load(); onChanged?.()
       window.dispatchEvent(new CustomEvent(ANALOGY_RELOAD_EVENT))
     } catch (e: unknown) {
@@ -164,6 +182,49 @@ export default function AnalogyPanel({ onChanged }: { onChanged?: () => void }) 
             <input style={field} type="text" maxLength={300} value={form.note}
                    onChange={e => setForm(f => ({ ...f, note: e.target.value }))} />
           </label>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <button type="button" disabled={suggesting || !form.sku.trim()} onClick={suggest} style={{
+              all: 'unset', cursor: suggesting || !form.sku.trim() ? 'default' : 'pointer',
+              display: 'inline-flex', alignItems: 'center', gap: 5, padding: narrow ? '0 14px' : '4px 10px',
+              minHeight: touch, borderRadius: 7, fontSize: 12, fontWeight: 600, border: `1px solid ${C.border}`,
+              color: C.text, opacity: suggesting || !form.sku.trim() ? 0.5 : 1,
+            }}>
+              <Sparkles size={12} aria-hidden="true" /> {suggesting ? t('analogy.suggest_busy') : t('analogy.suggest')}
+            </button>
+            {suggested && (
+              <div style={{ marginTop: 8 }}>
+                <p style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 600, color: C.text }}>{t('analogy.suggest_title')}</p>
+                {suggested.suggestions.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: 12, color: C.dim }}>
+                    {suggested.reason === 'not_enough_data' ? t('analogy.suggest_none') : t('analogy.suggest_no_match')}
+                  </p>
+                ) : (
+                  <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {suggested.suggestions.map(s => (
+                      <li key={s.sku} style={{ fontSize: 12, color: C.text, display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', overflowWrap: 'anywhere' }}>
+                        <span style={{ flex: '1 1 220px' }}>
+                          <strong>{s.sku}</strong>{s.name ? ` · ${s.name}` : ''}
+                          <span style={{ color: C.dim }}> · {t('analogy.suggest_score', { pct: Math.round(s.score * 100) })}</span>
+                          <span style={{ display: 'block', color: C.dim }}>
+                            {s.reasons.map(r => t(`analogy.reason.${r.code}`, {
+                              ...r.params,
+                              level: Math.round(Number(r.params.level_ratio ?? 0) * 100),
+                            })).join(' · ')}
+                          </span>
+                        </span>
+                        <button type="button" disabled={refs.includes(s.sku)} onClick={() => useReference(s.sku)} style={{
+                          all: 'unset', cursor: refs.includes(s.sku) ? 'default' : 'pointer', fontSize: 12, fontWeight: 600,
+                          color: 'var(--accent)', minHeight: touch, padding: narrow ? '0 6px' : undefined,
+                          opacity: refs.includes(s.sku) ? 0.5 : 1,
+                        }}>{refs.includes(s.sku) ? t('analogy.suggest_added') : t('analogy.suggest_add')}</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p style={{ margin: '6px 0 0', fontSize: 11, color: C.dim }}>{t('analogy.suggest_note')}</p>
+              </div>
+            )}
+          </div>
           {limits && refs.length > limits.max_references && (
             <p role="alert" style={{ gridColumn: '1 / -1', margin: 0, fontSize: 12, color: C.red }}>
               {t('errors.analogy_references_invalid', { min: limits.min_references, max: limits.max_references })}

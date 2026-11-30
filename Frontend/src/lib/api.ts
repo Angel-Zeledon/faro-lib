@@ -2227,6 +2227,9 @@ export const createSkuAnalogy = (body: {
   new_sku: string; reference_skus: string[]; scale_factor: number
   start_date?: string; note?: string
 }) => request<import('./types').SkuAnalogy>('POST', '/sku-analogies', body)
+export const getSkuAnalogySuggestions = (sku: string) =>
+  request<import('./types').AnalogySuggestions>(
+    'GET', `/sku-analogies/suggestions?sku=${encodeURIComponent(sku)}`)
 export const revertSkuAnalogy = (analogyId: string) =>
   request<import('./types').SkuAnalogy>('POST', `/sku-analogies/${analogyId}/revert`, {})
 // ── Committed demand (customer orders placed ahead of time) ─────────────────

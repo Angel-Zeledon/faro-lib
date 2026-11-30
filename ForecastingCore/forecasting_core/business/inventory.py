@@ -101,6 +101,8 @@ class InventoryAdvisor:
         forecast: np.ndarray,
         current_stock: Optional[float] = None,
         demand_std: Optional[float] = None,
+        demand_history: Optional[np.ndarray] = None,
+        intermittency_threshold: float = 0.4,
     ) -> InventoryRecommendation:
         """
         Generate an inventory recommendation for one SKU.
@@ -114,6 +116,19 @@ class InventoryAdvisor:
                            distinct from an actual zero, which is a caller
                            telling us the shelf is empty.
             demand_std:    Daily demand standard deviation (estimated from forecast if None).
+            demand_history: The SKU's observed demand per day, oldest first. Optional:
+                           without it (the default) the normal-curve cushion below
+                           is used for every SKU, exactly as before. With it, a
+                           SKU whose share of zero-demand days is at least
+                           `intermittency_threshold` (the same rule the trainer
+                           uses to call a series intermittent) is sized from the
+                           EMPIRICAL distribution of its own lead-time demand:
+                           the reorder point is the `service_level` quantile of
+                           the sums of `lead_time_days` consecutive observed days,
+                           because a bell curve fitted to rare, lumpy orders
+                           under-covers (see `evaluation/lead_time_demand.py`).
+                           A smooth SKU, or a history too short to describe the
+                           tail, keeps the normal formula.
 
         Returns:
             InventoryRecommendation dataclass.
@@ -139,6 +154,12 @@ class InventoryAdvisor:
             demand_std = float(np.std(forecast)) if len(forecast) > 1 else daily_demand * 0.3
 
         safety_stock = self._z * demand_std * np.sqrt(self.lead_time_days)
+        safety_method = "normal"
+        empirical = self._empirical_safety_stock(
+            forecast, demand_history, intermittency_threshold)
+        if empirical is not None:
+            safety_stock = empirical
+            safety_method = "empirical_lead_time_demand"
         reorder_point = daily_demand * self.lead_time_days + safety_stock
 
         if current_stock is None:
@@ -188,15 +209,42 @@ class InventoryAdvisor:
                 "service_level":     self.service_level,
                 "daily_demand":      round(daily_demand, 2),
                 "demand_std":        round(demand_std, 2),
+                "safety_stock_method": safety_method,
                 "current_stock":     current_stock,
             },
         )
+
+    def _empirical_safety_stock(
+        self, forecast: np.ndarray, history: Optional[np.ndarray],
+        intermittency_threshold: float,
+    ) -> Optional[float]:
+        """Safety stock from the SKU's own lead-time demand, or None to keep the
+        normal formula (no history, a smooth series, or too little history)."""
+        if history is None:
+            return None
+        from forecasting_core.evaluation.lead_time_demand import (
+            intermittent_lead_time_offsets,
+        )
+        h = np.asarray(history, float)
+        h = h[np.isfinite(h)]
+        if h.size == 0 or float((h == 0).mean()) < intermittency_threshold:
+            return None
+        horizon = max(1, int(np.ceil(self.lead_time_days)))
+        bands = intermittent_lead_time_offsets(h, forecast, [horizon], [self.service_level])
+        offset = (bands.get(horizon) or {}).get(float(self.service_level))
+        if offset is None:
+            return None
+        # offset = quantile - sum(forecast[:horizon]); the reorder point is
+        # `daily_demand * L + safety`, so re-express the quantile against that.
+        quantile = float(offset) + float(np.clip(forecast[:horizon], 0.0, None).sum())
+        return max(0.0, quantile - float(np.mean(forecast)) * self.lead_time_days)
 
     def batch_recommend(
         self,
         forecasts_by_sku: dict,
         stocks_by_sku: Optional[dict] = None,
         std_by_sku: Optional[dict] = None,
+        history_by_sku: Optional[dict] = None,
     ) -> List[InventoryRecommendation]:
         """
         Recommend for all SKUs at once.
@@ -223,6 +271,7 @@ class InventoryAdvisor:
                 forecast=fc,
                 current_stock=stocks.get(sku),
                 demand_std=stds.get(sku),
+                demand_history=(history_by_sku or {}).get(sku),
             )
             results.append(rec)
         return sorted(
