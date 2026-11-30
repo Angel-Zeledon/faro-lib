@@ -157,9 +157,11 @@ def _template(tenant_id: str, session_id: str) -> dict:
 
 
 def _sql_parent(tenant_id: str, dataset_id: str) -> Optional[dict]:
-    """The SQL source a snapshot dataset was materialized from, if any."""
+    """The SQL source a snapshot dataset was materialized from, if any, with the
+    query that produced the snapshot (`snapshot_query`, NULL on snapshots made
+    before it was kept)."""
     row = query_one(
-        "SELECT p.id, p.name FROM datasets d JOIN datasets p "
+        "SELECT p.id, p.name, d.saved_query AS snapshot_query FROM datasets d JOIN datasets p "
         "ON p.id = d.parent_id AND p.tenant_id = d.tenant_id "
         "WHERE d.id = %s AND d.tenant_id = %s AND p.source_type = 'sql'",
         (dataset_id, tenant_id),
@@ -236,8 +238,11 @@ def _current_dataset(
     )
     from backend.datasources.service import materialize_sql_source
     try:
+        # The snapshot's own query: the source's saved one may since have been
+        # replaced by an exploration of another table.
         fresh = materialize_sql_source(
             tenant_id, user_id, parent["id"],
+            sql=parent.get("snapshot_query") or None,
             name=(old or {}).get("name"),
         )
     except Exception as exc:

@@ -905,22 +905,30 @@ def materialize_sql_source(
         """INSERT INTO datasets
            (id, tenant_id, name, description, original_filename, file_type, file_path,
             size_bytes, row_count, column_count, source_type, connection_status,
-            parent_id, uploaded_by, uploaded_at, updated_at)
-           VALUES (%s,%s,%s,%s,%s,'csv',%s,%s,%s,%s,'file','connected',%s,%s,NOW(),NOW())""",
+            parent_id, uploaded_by, uploaded_at, updated_at, saved_query)
+           VALUES (%s,%s,%s,%s,%s,'csv',%s,%s,%s,%s,'file','connected',%s,%s,NOW(),NOW(),%s)""",
         (
             new_id, tenant_id, display_name, src.get("description"),
             f"{display_name}.csv", str(file_path),
-            size_bytes, row_count, len(columns), source_id, user_id,
+            size_bytes, row_count, len(columns), source_id, user_id, query_sql,
         ),
     )
-    # Remember the query that produced the snapshot, so re-materializing after
-    # fresh rows land in the customer's DB is one click, not a rewrite. The
-    # row/column counts land on the SOURCE too: its metadata card would
-    # otherwise show dashes forever, since a connection has no file to measure.
+    # The snapshot keeps the query that produced it: a scheduled re-forecast of a
+    # session trained on it re-reads THAT query (retrain_service), not whatever
+    # the source was asked last.
+    #
+    # The source remembers it too, so re-materializing after fresh rows land in
+    # the customer's DB is one click — unless the source's sales are kept in step:
+    # the sync reads the source's saved query, and an exploratory "use as
+    # dataset" on another table must not swap what the live sales are (found in
+    # production on 2026-11-29: it stopped the sync). The row/column counts land
+    # on the SOURCE either way: its card would otherwise show dashes forever.
+    synced = query_one("SELECT 1 FROM sales_syncs WHERE tenant_id = %s AND source_id = %s",
+                       (tenant_id, source_id))
     execute(
-        "UPDATE datasets SET saved_query=%s, row_count=%s, column_count=%s, "
-        "updated_at=NOW() WHERE id=%s AND tenant_id=%s",
-        (query_sql, row_count, len(columns), source_id, tenant_id),
+        "UPDATE datasets SET saved_query = CASE WHEN %s THEN saved_query ELSE %s END, "
+        "row_count=%s, column_count=%s, updated_at=NOW() WHERE id=%s AND tenant_id=%s",
+        (bool(synced), query_sql, row_count, len(columns), source_id, tenant_id),
     )
     mark_reachable(tenant_id, source_id)
     _track_new_sales(tenant_id, new_id)
