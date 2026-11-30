@@ -187,7 +187,9 @@ function ConnectionCard({ conn, canEdit, onChanged, onRemoved, onData }: {
           <div role="status" style={{ fontSize: 12.5, color: tone, fontWeight: 600, marginTop: 2 }}>
             {t(`commerce.state.${state}`, { date: day(conn.latest_date) })}
           </div>
-          {lastError && conn.enabled && (
+          {/* A first load that failed leaves the connection off (enabled is set only
+              when data arrives): its reason is the only thing the person came for. */}
+          {lastError && (conn.enabled || !hasData) && (
             <div role="alert" style={{ fontSize: 12.5, color: C.text, marginTop: 4, lineHeight: 1.5 }}>{lastError}</div>
           )}
           {hasData && (
