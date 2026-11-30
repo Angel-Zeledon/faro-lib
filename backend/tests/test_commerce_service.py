@@ -430,3 +430,75 @@ class TestDeleteKeepsData:
         assert row(cid) is None
         assert query_one("SELECT 1 AS x FROM datasets WHERE id=%s AND tenant_id=%s", (ds_id, tid))
         assert len(dataset_rows(tid, ds_id)) == 4
+
+
+class TestMercadoLibreRefreshRace:
+    """The refresh token is single-use: the worker, a test and a preview can all
+    find the access token expired in the same second."""
+
+    def _connection(self, tid, creds):
+        return query_one(
+            """INSERT INTO commerce_connections (tenant_id, vendor, name, shop_ref, credentials_enc, status)
+               VALUES (%s,'mercadolibre','ML','8812345',%s,'tested') RETURNING *""",
+            (tid, secrets.encrypt(json.dumps(creds))))
+
+    def test_a_second_process_adopts_the_pair_the_first_stored_and_spends_nothing(
+            self, registered_user, monkeypatch):
+        import time
+        monkeypatch.setattr(service, "app_credentials", lambda vendor, tenant_id=None: ("APP", "SECRET"))
+        fake = FakeVendor()
+        monkeypatch.setattr(chttp, "_transport", httpx.MockTransport(fake))
+        monkeypatch.setattr(chttp, "sleep", lambda s: None)
+        fake.when(lambda r: r.url.path == "/oauth/token",
+                  R(body={"access_token": "NEVER", "refresh_token": "NEVER", "expires_in": 21600}))
+        fake.when(lambda r: r.url.path == "/orders/search", R(body={"results": [], "paging": {"total": 0}}))
+        tid = registered_user["tenant"]["id"]
+        stale = {"access_token": "OLD", "refresh_token": "R1", "user_id": "8812345", "expires_at": 1}
+        conn_row = self._connection(tid, stale)
+        loser = service.connector_for(conn_row)             # built from the stale pair
+        # Meanwhile the worker refreshed: R1 is spent, the row holds R2.
+        fresh = {**stale, "access_token": "NEW", "refresh_token": "R2", "expires_at": int(time.time()) + 20000}
+        execute("UPDATE commerce_connections SET credentials_enc = %s WHERE id = %s",
+                (secrets.encrypt(json.dumps(fresh)), conn_row["id"]))
+        loser.read_sales(__import__("datetime").date.today().isoformat())
+        assert not [r for r in fake.requests if r.url.path == "/oauth/token"]
+        sent = [r for r in fake.requests if r.url.path == "/orders/search"][0]
+        assert sent.headers["Authorization"] == "Bearer NEW"
+        stored = json.loads(secrets.decrypt(row(conn_row["id"])["credentials_enc"]))
+        assert stored["refresh_token"] == "R2"
+
+    def test_a_refresh_stores_the_new_pair_in_the_row(self, registered_user, monkeypatch):
+        monkeypatch.setattr(service, "app_credentials", lambda vendor, tenant_id=None: ("APP", "SECRET"))
+        fake = FakeVendor()
+        monkeypatch.setattr(chttp, "_transport", httpx.MockTransport(fake))
+        monkeypatch.setattr(chttp, "sleep", lambda s: None)
+        fake.when(lambda r: r.url.path == "/oauth/token",
+                  R(body={"access_token": "A2", "refresh_token": "R2", "expires_in": 21600}))
+        fake.when(lambda r: r.url.path == "/orders/search", R(body={"results": [], "paging": {"total": 0}}))
+        tid = registered_user["tenant"]["id"]
+        conn_row = self._connection(tid, {"access_token": "OLD", "refresh_token": "R1",
+                                          "user_id": "8812345", "expires_at": 1})
+        service.connector_for(conn_row).read_sales(__import__("datetime").date.today().isoformat())
+        stored = json.loads(secrets.decrypt(row(conn_row["id"])["credentials_enc"]))
+        assert stored["refresh_token"] == "R2" and stored["access_token"] == "A2"
+        assert stored["user_id"] == "8812345"
+
+
+class TestTwoFirstLoadsRacing:
+    def test_the_run_that_loses_the_first_load_drops_its_dataset_and_keeps_the_winners(
+            self, client, analyst_headers, registered_user, vendor, monkeypatch):
+        tid = registered_user["tenant"]["id"]
+        cid = connect_tested(client, analyst_headers)["id"]
+        real = service._create_dataset
+
+        def create_then_lose(*args, **kwargs):
+            made = real(*args, **kwargs)
+            # Another run (a lapsed lease) attached its own dataset in the meantime.
+            execute("UPDATE commerce_connections SET sales_dataset_id = 'ds_winner' WHERE id = %s", (cid,))
+            return made
+        monkeypatch.setattr(service, "_create_dataset", create_then_lose)
+        before = {r["id"] for r in query("SELECT id FROM datasets WHERE tenant_id=%s", (tid,))}
+        out = client.post(f"/api/v1/commerce/connections/{cid}/sync", headers=analyst_headers)
+        assert out.status_code == 200 and out.json()["data"]["run"]["error"] == "commerce_running"
+        assert row(cid)["sales_dataset_id"] == "ds_winner"
+        assert {r["id"] for r in query("SELECT id FROM datasets WHERE tenant_id=%s", (tid,))} == before
