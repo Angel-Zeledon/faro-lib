@@ -326,7 +326,11 @@ def update(tenant_id: str, sync_id: str, body: dict) -> dict:
         params.append(enabled)
         if enabled and row["status"] == STATUS_BLOCKED:
             # Turning a stopped sync back on is the person saying "I fixed it".
-            sets += ["status = 'ok'", "next_run_at = NOW()"]
+            # The old reason goes with the block: left on the row, the card read
+            # "Al día" beside it (prod QA 2026-11-30). The run queued for now
+            # puts it back if nothing was fixed.
+            sets += ["status = 'ok'", "next_run_at = NOW()",
+                     "last_error_code = NULL", "last_error_params = NULL"]
     if not sets:
         return public(row)
     sets.append("updated_at = NOW()")

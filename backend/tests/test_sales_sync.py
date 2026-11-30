@@ -272,6 +272,32 @@ class TestRun:
         assert out["run"]["error"] == "sales_sync_dataset_missing"
         assert _sync_row(tid, source["id"])["status"] == "blocked"
 
+    def test_resuming_a_blocked_sync_drops_the_old_reason(
+            self, client, auth_headers, test_tenant, source):
+        # Prod QA 2026-11-30: after "Reanudar" the card read "Al día" next to the
+        # stale block message, because the error stayed on the row until a run
+        # succeeded. The next run tells the truth again if nothing was fixed.
+        tid = test_tenant["id"]
+        _create(client, auth_headers, source["id"])
+        sync = _sync_row(tid, source["id"])
+        execute("UPDATE datasets SET file_path = %s WHERE id = %s",
+                ("/nonexistent/data.csv", sync["dataset_id"]))
+        _run(client, auth_headers, source["id"])
+        blocked = _sync_row(tid, source["id"])
+        assert blocked["status"] == "blocked"
+        assert blocked["last_error_code"] == "sales_sync_dataset_missing"
+        resp = client.patch(f"/api/v1/data-sources/{source['id']}/sales-sync",
+                            json={"enabled": True}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        resumed = _sync_row(tid, source["id"])
+        assert resumed["status"] == "ok"
+        assert resumed["last_error_code"] is None and resumed["last_error_params"] is None
+        # Nothing was fixed: the next run blocks again and says why.
+        out = _run(client, auth_headers, source["id"])
+        assert out["run"]["error"] == "sales_sync_dataset_missing"
+        again = _sync_row(tid, source["id"])
+        assert again["status"] == "blocked" and again["last_error_code"] == "sales_sync_dataset_missing"
+
     def test_a_viewer_cannot_run_or_change_a_sync(
             self, client, auth_headers, viewer_headers, test_tenant, source):
         tid = test_tenant["id"]
