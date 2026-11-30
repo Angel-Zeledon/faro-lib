@@ -7,7 +7,7 @@ import type {
   DataSource, DataPreview, EditableTable, SqlQueryResult, SqlEngine,
   SqlSslMode, ConnectionProbe, ParsedConnectionString, SchemaTables, SchemaColumns,
   InventoryStock, InventoryStatusResponse, InventoryDashboardSummary,
-  InventoryEvent, InventoryROISummary, POLogEntry, POLineDecision,
+  InventoryEvent, Promotion, PromotionInput, PromotionMechanic, InventoryROISummary, POLogEntry, POLineDecision,
   CalendarCatalogResponse, CalendarSeedResult, EventMultiplier,
   Supplier, SkuSupplier, MorningBriefing, DeadCapitalResponse, OptimizationResponse, PurchasePlanResponse,
   SupplierCostInflationResponse, MarginErosionResponse, ForecastMoneyResponse,
@@ -1962,6 +1962,20 @@ export const createInventoryEvent  = (body: Omit<InventoryEvent, 'id' | 'tenant_
   request<InventoryEvent>('POST', '/inventory/events', body)
 export const updateInventoryEvent  = (id: string, body: Partial<InventoryEvent>) =>
   request<InventoryEvent>('PATCH', `/inventory/events/${id}`, body)
+
+// ── Planned promotions with a learned uplift ──────────────────────────────────
+export const listPromotions = () =>
+  request<{ items: Promotion[]; mechanics: PromotionMechanic[] }>('GET', '/promotions')
+export const createPromotion = (body: PromotionInput) =>
+  request<Promotion>('POST', '/promotions', body)
+export const updatePromotion = (id: string, body: Partial<PromotionInput> & { active?: boolean }) =>
+  request<Promotion>('PATCH', `/promotions/${encodeURIComponent(id)}`, body)
+export const deletePromotion = (id: string) =>
+  request<void>('DELETE', `/promotions/${encodeURIComponent(id)}`)
+export const refreshPromotionUplift = (id: string) =>
+  request<Promotion>('POST', `/promotions/${encodeURIComponent(id)}/refresh-uplift`)
+export const evaluatePromotion = (id: string) =>
+  request<Promotion>('POST', `/promotions/${encodeURIComponent(id)}/evaluate`)
 
 // ── Multiplicadores por product dentro de un event ────────────────────────
 export const listEventMultipliers = (eventId: string) =>

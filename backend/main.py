@@ -434,6 +434,8 @@ from backend.api.v1 import sandbox as sandbox_router  # noqa: E402
 app.include_router(sandbox_router.router, prefix=_PREFIX)
 from backend.api.v1 import forecast_adjustments as forecast_adjustments_router  # noqa: E402
 app.include_router(forecast_adjustments_router.router, prefix=_PREFIX)
+from backend.api.v1 import promotions as promotions_router  # noqa: E402
+app.include_router(promotions_router.router, prefix=_PREFIX)
 from backend.api.v1 import committed_demand as committed_demand_router  # noqa: E402
 app.include_router(committed_demand_router.router, prefix=_PREFIX)
 from backend.api.v1 import purchase_budget as purchase_budget_router  # noqa: E402

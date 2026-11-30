@@ -2175,6 +2175,9 @@ _MIGRATIONS += _SALES_SYNC
 # Sandbox tenants for building an integration (backend/sandbox/).
 from backend.sandbox.migrations import MIGRATIONS as _SANDBOX  # noqa: E402
 _MIGRATIONS += _SANDBOX
+# Planned promotions with a learned uplift (backend/inventory/promotion_service.py).
+from backend.inventory.promotion_migrations import MIGRATIONS as _PROMOTIONS  # noqa: E402
+_MIGRATIONS += _PROMOTIONS
 
 
 # ── Inventory status snapshot (docs/status-performance.md) ───────────────────
@@ -2201,6 +2204,8 @@ STATUS_INPUT_TABLES = (
     # A published consensus moves demand the same way (the same active_by_sku
     # reads it), so approving or withdrawing one must invalidate the cache.
     "consensus_versions",
+    # A planned promotion lifts demand in its window the way a declared event does.
+    "promotions",
 )
 
 

@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 308,
-  "read": 176,
-  "write": 132
+  "total": 316,
+  "read": 178,
+  "write": 138
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -8673,18 +8673,22 @@
            {
             "name": "sku",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
            },
            {
             "name": "display_name",
             "required": false,
             "type": "string",
+            "max_length": 500,
             "nullable": true
            },
            {
             "name": "supplier",
             "required": false,
             "type": "string",
+            "max_length": 200,
             "nullable": true
            },
            {
@@ -9016,7 +9020,9 @@
            {
             "name": "sku",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
            },
            {
             "name": "qty",
@@ -9044,6 +9050,7 @@
             "name": "display_name",
             "required": false,
             "type": "string",
+            "max_length": 500,
             "nullable": true
            }
           ]
@@ -13683,6 +13690,502 @@
         "description": "Last order date in the window (default: today)"
        },
        "example": "2026-10-01"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "tag": "inventory-promotions",
+   "endpoints": [
+    {
+     "id": "get-promotions",
+     "method": "GET",
+     "path": "/promotions",
+     "tag": "inventory-promotions",
+     "scope": "read",
+     "summary": "List Promotions",
+     "description": "List planned promotions with the uplift learned for each and, once measured, planned vs actual.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-promotions",
+     "method": "POST",
+     "path": "/promotions",
+     "tag": "inventory-promotions",
+     "scope": "write",
+     "summary": "Create Promotion",
+     "description": "Plan a promotion; StockAI learns its uplift from the company history and lifts purchase demand in its window.",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "name",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 200
+        },
+        {
+         "name": "start_date",
+         "required": true,
+         "type": "string"
+        },
+        {
+         "name": "end_date",
+         "required": true,
+         "type": "string"
+        },
+        {
+         "name": "mechanic",
+         "required": true,
+         "type": "string"
+        },
+        {
+         "name": "discount_pct",
+         "required": false,
+         "type": "number",
+         "maximum": 100.0,
+         "exclusive_minimum": 0.0,
+         "nullable": true
+        },
+        {
+         "name": "promo_price",
+         "required": false,
+         "type": "number",
+         "maximum": 1000000000000.0,
+         "exclusive_minimum": 0.0,
+         "nullable": true
+        },
+        {
+         "name": "scope_type",
+         "required": true,
+         "type": "string"
+        },
+        {
+         "name": "scope_values",
+         "required": true,
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "name": "warehouse",
+         "required": false,
+         "type": "string",
+         "max_length": 200,
+         "nullable": true
+        },
+        {
+         "name": "typed_multiplier",
+         "required": false,
+         "type": "number",
+         "maximum": 50.0,
+         "exclusive_minimum": 0.0,
+         "default": 1.0
+        },
+        {
+         "name": "note",
+         "required": false,
+         "type": "string",
+         "max_length": 1000,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "name": "Example name",
+       "start_date": "2026-10-01",
+       "end_date": "2026-10-01",
+       "mechanic": "mechanic",
+       "scope_type": "scope_type",
+       "scope_values": [
+        "scope_values"
+       ]
+      }
+     },
+     "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-promotions-evaluate-due",
+     "method": "POST",
+     "path": "/promotions/evaluate-due",
+     "tag": "inventory-promotions",
+     "scope": "write",
+     "summary": "Evaluate Due Promotions",
+     "description": "Measure every finished, unmeasured promotion against what really sold.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "delete-promotions-promotion_id",
+     "method": "DELETE",
+     "path": "/promotions/{promotion_id}",
+     "tag": "inventory-promotions",
+     "scope": "write",
+     "summary": "Delete Promotion",
+     "description": "Delete a promotion that has not been measured yet.",
+     "parameters": [
+      {
+       "name": "promotion_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<promotion_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 204,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-promotions-promotion_id",
+     "method": "GET",
+     "path": "/promotions/{promotion_id}",
+     "tag": "inventory-promotions",
+     "scope": "read",
+     "summary": "Get Promotion",
+     "description": "Read one promotion with its learned uplift and outcome.",
+     "parameters": [
+      {
+       "name": "promotion_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<promotion_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "patch-promotions-promotion_id",
+     "method": "PATCH",
+     "path": "/promotions/{promotion_id}",
+     "tag": "inventory-promotions",
+     "scope": "write",
+     "summary": "Patch Promotion",
+     "description": "Change a promotion that has not been measured yet; the uplift is learned again.",
+     "parameters": [
+      {
+       "name": "promotion_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<promotion_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "name",
+         "required": false,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 200,
+         "nullable": true
+        },
+        {
+         "name": "start_date",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "end_date",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "mechanic",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "discount_pct",
+         "required": false,
+         "type": "number",
+         "maximum": 100.0,
+         "exclusive_minimum": 0.0,
+         "nullable": true
+        },
+        {
+         "name": "promo_price",
+         "required": false,
+         "type": "number",
+         "maximum": 1000000000000.0,
+         "exclusive_minimum": 0.0,
+         "nullable": true
+        },
+        {
+         "name": "scope_type",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "scope_values",
+         "required": false,
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "nullable": true
+        },
+        {
+         "name": "warehouse",
+         "required": false,
+         "type": "string",
+         "max_length": 200,
+         "nullable": true
+        },
+        {
+         "name": "typed_multiplier",
+         "required": false,
+         "type": "number",
+         "maximum": 50.0,
+         "exclusive_minimum": 0.0,
+         "nullable": true
+        },
+        {
+         "name": "note",
+         "required": false,
+         "type": "string",
+         "max_length": 1000,
+         "nullable": true
+        },
+        {
+         "name": "active",
+         "required": false,
+         "type": "boolean",
+         "nullable": true
+        }
+       ]
+      },
+      "example": {}
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-promotions-promotion_id-evaluate",
+     "method": "POST",
+     "path": "/promotions/{promotion_id}/evaluate",
+     "tag": "inventory-promotions",
+     "scope": "write",
+     "summary": "Evaluate Promotion",
+     "description": "Measure a finished promotion and store planned vs actual; a measured promotion is history.",
+     "parameters": [
+      {
+       "name": "promotion_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<promotion_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-promotions-promotion_id-refresh-uplift",
+     "method": "POST",
+     "path": "/promotions/{promotion_id}/refresh-uplift",
+     "tag": "inventory-promotions",
+     "scope": "write",
+     "summary": "Refresh Promotion Uplift",
+     "description": "Learn the uplift again from the history as it is now.",
+     "parameters": [
+      {
+       "name": "promotion_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<promotion_id>"
       }
      ],
      "request_body": null,

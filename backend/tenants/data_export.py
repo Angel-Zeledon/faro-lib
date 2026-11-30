@@ -59,6 +59,7 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     ("inventory_snapshots", "inventory_snapshots", "*"),
     ("inventory_events", "inventory_events", "*"),
     ("inventory_event_multipliers", "inventory_event_multipliers", "*"),
+    ("promotions", "promotions", "*"),
     ("inventory_po_log", "inventory_po_log", "*"),
     ("inventory_po_items", "inventory_po_items", "*"),
     # Supplier confirmation links. The link's token hash is a credential and is
@@ -434,6 +435,7 @@ _DELETE_ORDER: list[str] = [
     "suppliers",
     "inventory_event_multipliers",
     "inventory_events",
+    "promotions",
     "bom_items",
     "inventory_transfer_items",
     "inventory_transfer_log",
