@@ -36,6 +36,14 @@ Concretely:
   one-plan-everything-free rule of 2026-08-16.
   **Never reintroduce**: a feature gate, a `require_feature`, a plan comparison
   screen, or a payment flow. A limit is a number, never a locked door.
+  **Optional modules** (2026-11-30, owner's request): quality & production
+  waste, strategic purchasing, prices & margins live in `backend/modules/`.
+  They are OFF until a company's own administrator switches them on in
+  Configuración › Módulos opcionales (`tenant_modules`). That switch is the
+  company's choice, not a plan or payment lock — never tie it to `tier`.
+  A company that never switches one on must see exactly today's product: a
+  module writes only its own tables, adds no column to core tables, and core
+  never imports a module.
   **Trial accounts** (2026-10-01, owner's request): the landing's "Probar sin
   registrarme" → `/prueba` → `POST /trial` (`backend/trial/`) mints a throwaway
   tenant on a third ceiling set, `demo` (30 SKUs, 1 user, 1 job at a time,
