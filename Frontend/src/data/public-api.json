@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 308,
-  "read": 176,
-  "write": 132
+  "total": 322,
+  "read": 182,
+  "write": 140
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -8673,18 +8673,22 @@
            {
             "name": "sku",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
            },
            {
             "name": "display_name",
             "required": false,
             "type": "string",
+            "max_length": 500,
             "nullable": true
            },
            {
             "name": "supplier",
             "required": false,
             "type": "string",
+            "max_length": 200,
             "nullable": true
            },
            {
@@ -9016,7 +9020,9 @@
            {
             "name": "sku",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
            },
            {
             "name": "qty",
@@ -9044,6 +9050,7 @@
             "name": "display_name",
             "required": false,
             "type": "string",
+            "max_length": 500,
             "nullable": true
            }
           ]
@@ -17003,6 +17010,798 @@
       "example": {
        "reference": "reference",
        "supplier_id": "<supplier_id>"
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "tag": "quality",
+   "endpoints": [
+    {
+     "id": "get-quality-datasets",
+     "method": "GET",
+     "path": "/quality/datasets",
+     "tag": "quality",
+     "scope": "read",
+     "summary": "List Datasets",
+     "description": "List the production datasets of the company, with whether each has been analyzed.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-quality-datasets",
+     "method": "POST",
+     "path": "/quality/datasets",
+     "tag": "quality",
+     "scope": "write",
+     "summary": "Import File",
+     "description": "Import production runs from an uploaded CSV or Excel file with the confirmed column mapping (multipart: file, name, mapping JSON).",
+     "parameters": [],
+     "request_body": {
+      "content_type": "multipart/form-data",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "file",
+         "required": true,
+         "type": "file"
+        },
+        {
+         "name": "name",
+         "required": true,
+         "type": "string"
+        },
+        {
+         "name": "mapping",
+         "required": true,
+         "type": "string"
+        }
+       ]
+      },
+      "example": {
+       "file": "@sales.csv",
+       "name": "Example name",
+       "mapping": "mapping"
+      }
+     },
+     "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-quality-datasets-from-dataset",
+     "method": "POST",
+     "path": "/quality/datasets/from-dataset",
+     "tag": "quality",
+     "scope": "write",
+     "summary": "Import From Dataset",
+     "description": "Import production runs from an existing dataset (such as a materialized SQL query) with the confirmed column mapping.",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "name",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 200
+        },
+        {
+         "name": "dataset_id",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 100
+        },
+        {
+         "name": "mapping",
+         "required": true,
+         "type": "object",
+         "fields": [
+          {
+           "name": "timestamp",
+           "required": false,
+           "type": "string",
+           "nullable": true
+          },
+          {
+           "name": "line",
+           "required": false,
+           "type": "string",
+           "nullable": true
+          },
+          {
+           "name": "product",
+           "required": false,
+           "type": "string",
+           "nullable": true
+          },
+          {
+           "name": "lot",
+           "required": false,
+           "type": "string",
+           "nullable": true
+          },
+          {
+           "name": "qty_in",
+           "required": false,
+           "type": "string",
+           "nullable": true
+          },
+          {
+           "name": "qty_scrap",
+           "required": false,
+           "type": "string",
+           "nullable": true
+          },
+          {
+           "name": "qty_out",
+           "required": false,
+           "type": "string",
+           "nullable": true
+          },
+          {
+           "name": "waste_pct",
+           "required": false,
+           "type": "string",
+           "nullable": true
+          },
+          {
+           "name": "parameters",
+           "required": false,
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "nullable": true
+          }
+         ]
+        }
+       ]
+      },
+      "example": {
+       "name": "Example name",
+       "dataset_id": "<dataset_id>",
+       "mapping": {}
+      }
+     },
+     "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "delete-quality-datasets-dataset_id",
+     "method": "DELETE",
+     "path": "/quality/datasets/{dataset_id}",
+     "tag": "quality",
+     "scope": "write",
+     "summary": "Delete Dataset",
+     "description": "Delete a production dataset with its runs and analysis. Core inventory data is untouched.",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-quality-datasets-dataset_id",
+     "method": "GET",
+     "path": "/quality/datasets/{dataset_id}",
+     "tag": "quality",
+     "scope": "read",
+     "summary": "Get Dataset",
+     "description": "One production dataset: its mapping, parameters, rejected-row counts and settings.",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-quality-datasets-dataset_id-analysis",
+     "method": "GET",
+     "path": "/quality/datasets/{dataset_id}/analysis",
+     "tag": "quality",
+     "scope": "read",
+     "summary": "Get Analysis",
+     "description": "The latest stored analysis of a dataset, or its stored refusal code.",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-quality-datasets-dataset_id-analyze",
+     "method": "POST",
+     "path": "/quality/datasets/{dataset_id}/analyze",
+     "tag": "quality",
+     "scope": "write",
+     "summary": "Analyze",
+     "description": "Run the scrap model, influence, process-control and lot-effect analysis and store it. Refuses with a code when the data cannot support it.",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-quality-datasets-dataset_id-material-impact",
+     "method": "GET",
+     "path": "/quality/datasets/{dataset_id}/material-impact",
+     "tag": "quality",
+     "scope": "read",
+     "summary": "Material Impact",
+     "description": "Read-only: what predicted scrap means for raw-material use through the bill of materials. Changes no purchase recommendation.",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-quality-datasets-dataset_id-narrative",
+     "method": "POST",
+     "path": "/quality/datasets/{dataset_id}/narrative",
+     "tag": "quality",
+     "scope": "write",
+     "summary": "Narrative",
+     "description": "A short plain-language summary of the findings; written by AI when available, otherwise the rule-based findings.",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "lang",
+         "required": false,
+         "type": "string",
+         "default": "en"
+        }
+       ]
+      },
+      "example": {
+       "lang": "en"
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-quality-datasets-dataset_id-runs",
+     "method": "GET",
+     "path": "/quality/datasets/{dataset_id}/runs",
+     "tag": "quality",
+     "scope": "read",
+     "summary": "List Runs",
+     "description": "The stored production runs of a dataset, newest first.",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 50
+       },
+       "example": 50
+      },
+      {
+       "name": "offset",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+       },
+       "example": 0
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "patch-quality-datasets-dataset_id-settings",
+     "method": "PATCH",
+     "path": "/quality/datasets/{dataset_id}/settings",
+     "tag": "quality",
+     "scope": "write",
+     "summary": "Update Settings",
+     "description": "Set the target scrap percentage and the number of baseline runs used for control limits.",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "target_scrap_pct",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 100.0,
+         "nullable": true
+        },
+        {
+         "name": "baseline_runs",
+         "required": false,
+         "type": "integer",
+         "minimum": 5.0,
+         "maximum": 5000.0,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "target_scrap_pct": 1.0,
+       "baseline_runs": 5
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-quality-preview",
+     "method": "POST",
+     "path": "/quality/preview",
+     "tag": "quality",
+     "scope": "write",
+     "summary": "Preview Upload",
+     "description": "Columns of a file and a guessed mapping, to confirm before importing.",
+     "parameters": [],
+     "request_body": {
+      "content_type": "multipart/form-data",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "file",
+         "required": true,
+         "type": "file"
+        }
+       ]
+      },
+      "example": {
+       "file": "@sales.csv"
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-quality-source-datasets-dataset_id-preview",
+     "method": "GET",
+     "path": "/quality/source-datasets/{dataset_id}/preview",
+     "tag": "quality",
+     "scope": "read",
+     "summary": "Preview Source Dataset",
+     "description": "Columns and a guessed mapping of a dataset already stored (for example a materialized SQL query).",
+     "parameters": [
+      {
+       "name": "dataset_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<dataset_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-quality-sources-source_id-materialize",
+     "method": "POST",
+     "path": "/quality/sources/{source_id}/materialize",
+     "tag": "quality",
+     "scope": "write",
+     "summary": "Materialize Source",
+     "description": "Snapshot a SQL data source's query as a dataset and preview it.",
+     "parameters": [
+      {
+       "name": "source_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "sql",
+         "required": false,
+         "type": "string",
+         "max_length": 20000,
+         "nullable": true
+        },
+        {
+         "name": "name",
+         "required": false,
+         "type": "string",
+         "max_length": 200,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "sql": "SELECT sku, date, quantity FROM sales",
+       "name": "Example name"
       }
      },
      "success_status": 200,

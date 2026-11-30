@@ -49,6 +49,8 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
     "inventory-decision-quality",
     "scenarios", "ai-insights", "entitlements", "currency", "timezone",
     "freshness", "alerts",
+    # Optional module `quality`: production runs, scrap model, process control.
+    "quality",
     # Inventory sync STATUS: profiles, their freshness and run history (reads).
     "inventory-sync-status",
     # Inventory sync CONFIGURATION too (owner, 2026-10-12): the customer's

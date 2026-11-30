@@ -103,7 +103,7 @@ def analyze_quality(
 
     result = {
         "data": {
-            "runs": n, "first_run": df["run_ts"].iloc[0].isoformat(), "last_run": df["run_ts"].iloc[-1].isoformat(),
+            "runs": n, "recent_cutoff": cutoff.isoformat(), "first_run": df["run_ts"].iloc[0].isoformat(), "last_run": df["run_ts"].iloc[-1].isoformat(),
             "parameters": used, "dropped_parameters": dropped,
             "lines": sorted(df["line"].dropna().astype(str).unique().tolist())[:50],
             "skus": int(df["sku"].nunique()), "lots": int(df["lot"].nunique()),

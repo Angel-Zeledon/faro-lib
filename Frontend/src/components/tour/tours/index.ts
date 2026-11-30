@@ -6,6 +6,7 @@ import { configTour } from './config'
 import { hoyTour } from './hoy'
 import { inventoryTour } from './inventory'
 import { pedidosTour } from './pedidos'
+import { qualityTour } from './quality'
 import { inventorySetupTour } from './inventorySetup'
 import { quickStartTour } from './quickStart'
 import { roiTour } from './roi'
@@ -37,6 +38,7 @@ export const TOURS: TourDefinition[] = [
   suppliersTour,
   roiTour,
   pedidosTour,
+  qualityTour,
   skusTour,
   dataTour,
   usersTour,
