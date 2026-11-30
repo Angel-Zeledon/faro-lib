@@ -160,19 +160,30 @@ def _line(line_no: int, code: Optional[str], description: Optional[str],
 _REF_NAME = re.compile(r"(orden|pedido|compra|order|purchase|ped|oc)", re.IGNORECASE)
 
 
+MAX_REFERENCES = 200
+
+
 def _addenda_refs(root: ET.Element) -> list[str]:
     """Purchase-order references buried in a CFDI Addenda (free-form per buyer):
-    the text and attributes of any element whose name mentions an order."""
+    the text and attributes of any element whose name mentions an order.
+
+    One pass over the tree, in document order, tracking whether the walk is
+    inside an Addenda. (Walking each Addenda's subtree separately is quadratic
+    when Addenda nest, which a 5 MB file can make take hours.)"""
     out: list[str] = []
-    for add in _descendants(root, "Addenda"):
-        for el in add.iter():
+    stack: list[tuple[ET.Element, bool]] = [(root, False)]
+    while stack and len(out) < MAX_REFERENCES:
+        el, inside = stack.pop()
+        inside = inside or _local(el.tag) == "Addenda"
+        if inside:
             name = _local(el.tag)
             if _REF_NAME.search(name) and el.text and el.text.strip():
                 out.append(el.text.strip())
             for k, v in el.attrib.items():
                 if _REF_NAME.search(_local(k)) and v and v.strip():
                     out.append(v.strip())
-    return out
+        stack.extend((c, inside) for c in reversed(list(el)))
+    return out[:MAX_REFERENCES]
 
 
 def _parse_cfdi(root: ET.Element) -> list[dict]:
