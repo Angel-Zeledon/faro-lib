@@ -1866,6 +1866,16 @@ export interface InventoryCalcEventApplied {
   /** 'event' = the event's own multiplier; 'sku' | 'family' | 'category' =
    *  an override the tenant set took effect instead. */
   multiplier_source:  'sku' | 'family' | 'category' | 'event'
+  /** Present only on a planned promotion (or the dip after one) that moved the
+   *  number; calendar events carry no `kind`. */
+  kind?:              'promotion' | 'promotion_dip'
+  promotion_id?:      string
+  /** Where the multiplier came from: learned from the company's own history,
+   *  the category's figure, or the number a person typed. */
+  uplift_source?:     'learned' | 'category' | 'typed'
+  n_promotions?:      number
+  uplift_low?:        number | null
+  uplift_high?:       number | null
   overlap_days:        number
   window_days:         number
   /** What was actually applied to the window's demand after blending for
@@ -1873,6 +1883,84 @@ export interface InventoryCalcEventApplied {
    *  only part of the lead-time window. */
   blended_multiplier: number
 }
+
+/** What StockAI learned (or was told) a promotion does to demand, for one SKU or category. */
+export interface PromotionUplift {
+  uplift:        number
+  /** 80% interval; null when the history cannot tell the spread. */
+  low:           number | null
+  high:          number | null
+  /** Past promotions behind the figure (0 = it is the category's). */
+  n_promotions:  number
+  /** 'sku' = its own promotions, 'shrunk' = few of its own pulled toward the
+   *  category, 'category' = the category's. */
+  source:        'sku' | 'shrunk' | 'category'
+  raw_uplift:    number | null
+  /** Sales after the promotion against ordinary periods (below 1 = a dip). */
+  dip_factor:    number | null
+  n_dip:         number
+}
+
+export interface PromotionSnapshot {
+  status:         'learned' | 'no_history'
+  reason:         string | null
+  learned_at:     string
+  history_source: 'flags' | 'planned' | 'flags+planned' | 'none' | null
+  skus:           Record<string, PromotionUplift>
+  categories:     Record<string, PromotionUplift & { n_skus?: number }>
+}
+
+export interface PromotionOutcomeSku {
+  sku:             string
+  planned_uplift:  number | null
+  planned_source:  'learned' | 'category' | 'typed' | null
+  actual_uplift:   number
+  promo_units:     number
+  baseline_units:  number
+  dip_ratio:       number | null
+}
+
+export interface PromotionOutcome {
+  status:  'measured' | 'insufficient_data'
+  reason:  string | null
+  skus:    PromotionOutcomeSku[]
+  overall: {
+    planned_uplift: number | null
+    actual_uplift:  number | null
+    /** (planned / actual - 1) in percent: negative = the plan was too low. */
+    error_pct:      number | null
+    n_skus:         number
+    extra_units:    number
+    dip_ratio:      number | null
+  } | null
+}
+
+export type PromotionMechanic = 'discount_pct' | 'price' | 'two_for_one' | 'display'
+
+export interface Promotion {
+  id:               string
+  name:             string
+  start_date:       string
+  end_date:         string
+  mechanic:         PromotionMechanic
+  discount_pct:     number | null
+  promo_price:      number | null
+  scope_type:       'sku' | 'category'
+  scope_values:     string[]
+  warehouse:        string | null
+  /** Used only while there is no history to learn from. */
+  typed_multiplier: number
+  note:             string | null
+  active:           boolean
+  uplift_snapshot:  PromotionSnapshot | null
+  outcome:          PromotionOutcome | null
+  evaluated_at:     string | null
+  created_at:       string
+}
+
+export type PromotionInput = Pick<Promotion,
+  'name' | 'start_date' | 'end_date' | 'mechanic' | 'scope_type' | 'scope_values' | 'typed_multiplier'> &
+  Partial<Pick<Promotion, 'discount_pct' | 'promo_price' | 'warehouse' | 'note'>>
 
 export interface InventoryEvent {
   id:         string

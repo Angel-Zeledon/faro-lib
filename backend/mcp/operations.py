@@ -48,6 +48,12 @@ MCP_PATH = "/mcp"
 # (method, path without /api/v1) -> why it is irreversible. Every DELETE is
 # destructive by rule and is not listed here.
 DESTRUCTIVE_WRITES: dict[tuple[str, str], str] = {
+    ("POST", "/promotions/{promotion_id}/evaluate"):
+        "closes a finished promotion with its measured result; a measured promotion is "
+        "history and can no longer be edited or deleted",
+    ("POST", "/promotions/evaluate-due"):
+        "closes every finished promotion with its measured result; a measured promotion is "
+        "history and can no longer be edited or deleted",
     ("POST", "/inventory/log-po"):
         "records a purchase order; there is no way to void a recorded order through the API, "
         "and its units start counting as stock on the way",

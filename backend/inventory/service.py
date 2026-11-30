@@ -2304,7 +2304,7 @@ def _compute_inventory_status(
     active_events = _active_events_window(tenant_id, today)
     overrides_by_event: dict[str, dict] = {
         ev["id"]: _index_overrides(get_event_multipliers(tenant_id, ev["id"]))
-        for ev in active_events
+        for ev in active_events if not ev.get("_promotion")
     }
     # Manual forecast adjustments ("+15%, promotion", by who): one query for the
     # whole tenant, applied beside the events below and always named on the row.
@@ -3000,7 +3000,7 @@ def get_inventory_status_by_warehouse(
     active_events = _active_events_window(tenant_id, today)
     overrides_by_event: dict[str, dict] = {
         ev["id"]: _index_overrides(get_event_multipliers(tenant_id, ev["id"]))
-        for ev in active_events
+        for ev in active_events if not ev.get("_promotion")
     }
     # Manual forecast adjustments ("+15%, promotion", by who): one query for the
     # whole tenant, applied beside the events below and always named on the row.
@@ -3121,7 +3121,7 @@ def get_inventory_status_by_warehouse(
                 # lead_time_std`, proportional to demand by construction.
                 event_mult, events_applied = _event_demand_multiplier(
                     {"sku": sku, "family": stock.get("family") if stock else None,
-                     "category": category},
+                     "category": category, "warehouse": wh},
                     today, lead_time, active_events, overrides_by_event,
                 ) if active_events else (1.0, [])
                 adj_mult, adjustments_applied = _fa_svc.demand_multiplier(
@@ -3663,12 +3663,18 @@ def _active_events_window(tenant_id: str, today: date) -> list[dict]:
     is what `_event_window_overlap_days` decides per SKU); a past one
     (end_date < today) never is, which is what keeps a lapsed event from
     ever reaching a forward-looking decision."""
-    return query(
+    events = query(
         """SELECT * FROM inventory_events
            WHERE tenant_id = %s AND active IS TRUE AND end_date >= %s
            ORDER BY start_date""",
         (tenant_id, today),
     )
+    # Planned promotions travel the same road (one more tenant-wide query):
+    # event-shaped dicts marked `_promotion`, resolved per SKU further down.
+    # A company with none gets exactly the list above.
+    from backend.inventory import promotion_service as _promo_svc
+    promos = _promo_svc.event_shaped(tenant_id, today)
+    return events + promos if promos else events
 
 
 def _event_window_overlap_days(today: date, lead_time_days: float, event: dict) -> int:
@@ -3742,8 +3748,18 @@ def _event_demand_multiplier(
         overlap_days = _event_window_overlap_days(today, lead_time_days, ev)
         if overlap_days <= 0:
             continue
-        idx = overrides_by_event.get(ev["id"]) or {s: {} for s in _MULTIPLIER_SCOPES}
-        sku_mult, mult_source = _resolve_multiplier(item, float(ev["multiplier"]), idx)
+        promo_extra: dict = {}
+        if ev.get("_promotion"):
+            # A planned promotion: its multiplier is the uplift learned for this
+            # SKU (or the one typed), and only SKUs in its scope are touched.
+            from backend.inventory import promotion_service as _promo_svc
+            resolved = _promo_svc.resolve_for_item(ev, item)
+            if resolved is None:
+                continue
+            sku_mult, mult_source, promo_extra = resolved
+        else:
+            idx = overrides_by_event.get(ev["id"]) or {s: {} for s in _MULTIPLIER_SCOPES}
+            sku_mult, mult_source = _resolve_multiplier(item, float(ev["multiplier"]), idx)
         fraction = min(1.0, overlap_days / float(lead_time_days))
         blended = 1.0 + fraction * (sku_mult - 1.0)
         combined *= blended
@@ -3760,6 +3776,7 @@ def _event_demand_multiplier(
             # blending for partial overlap — the number that explains why the
             # recommendation moved by less than the raw multiplier suggests.
             "blended_multiplier": round(blended, 4),
+            **promo_extra,
         })
     return combined, applied
 

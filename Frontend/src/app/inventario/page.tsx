@@ -3,6 +3,7 @@ import FreshnessChip from '@/components/inventory/FreshnessChip'
 import SyncOwnedNotice, { ownedAmong, useSyncOwnership } from '@/components/inventory/SyncOwnedNotice'
 import { type SyncOwnerProfile } from '@/lib/api'
 import ClearDataControl from '@/components/inventory/ClearDataControl'
+import PromotionsPanel from '@/components/inventory/PromotionsPanel'
 import StockImportWizard from '@/components/inventory/StockImportWizard'
 import { useState, useEffect, useCallback, useRef, useMemo, Fragment } from 'react'
 import Link from 'next/link'
@@ -695,13 +696,19 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
  <div key={ev.event_id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.text }}>
  <Calendar size={12} color={C.indigo} aria-hidden="true" />
  <span>
- {t('inventory.why_event', {
+ {t(ev.kind === 'promotion_dip' ? 'promotions.why_dip'
+ : ev.kind === 'promotion' ? 'promotions.why_promotion' : 'inventory.why_event', {
  event: ev.event_name,
- multiplier: ev.multiplier.toFixed(1),
+ multiplier: ev.kind === 'promotion_dip' ? ev.multiplier.toFixed(2) : ev.multiplier.toFixed(1),
  overlap: ev.overlap_days,
  window: ev.window_days,
  })}
  </span>
+ {ev.kind && ev.uplift_source && (
+ <span style={{ fontSize: 10, fontWeight: 600, color: C.indigo }}>
+ ({t(`promotions.source_${ev.uplift_source}`, { n: ev.n_promotions ?? 0 })})
+ </span>
+ )}
  {ev.multiplier_source !== 'event' && (
  <span style={{ fontSize: 10, fontWeight: 600, color: C.indigo }}>
  ({t(ev.multiplier_source === 'sku' ? 'inventory.mult_origin_sku'
@@ -1659,7 +1666,7 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
  const { t, lang } = useLanguage()
  const narrow = useIsNarrow()
  const [adding, setAdding] = useState(false)
- const [tab, setTab] = useState<'mine' | 'catalog'>('mine')
+ const [tab, setTab] = useState<'mine' | 'catalog' | 'promotions'>('mine')
  const [form, setForm] = useState({ name: '', start_date: '', end_date: '', multiplier: '1.5', notes: '' })
  // Adding and deleting an event need analyst or above; simulating is a read.
  const canEdit = roleCanEdit()
@@ -1708,9 +1715,13 @@ function EventsPanel({ events, onAdd, onDelete, onSimulate, onCatalogChange }: {
   <button role="tab" aria-selected={tab === 'catalog'} onClick={() => setTab('catalog')} style={tabS(tab === 'catalog')}>
    {t('inventory.events_tab_calendar')}
   </button>
+  <button role="tab" aria-selected={tab === 'promotions'} onClick={() => setTab('promotions')} style={tabS(tab === 'promotions')}>
+   {t('promotions.tab')}
+  </button>
  </div>
 
- {tab === 'catalog' ? <CalendarCatalogPanel onSeeded={onCatalogChange} /> : <>
+ {tab === 'promotions' ? <PromotionsPanel onChanged={onCatalogChange} />
+ : tab === 'catalog' ? <CalendarCatalogPanel onSeeded={onCatalogChange} /> : <>
  {/* Upcoming */}
  {upcoming.map(ev => {
  const until = daysUntil(ev.start_date)

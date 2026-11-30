@@ -44,7 +44,7 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
     "sessions", "datasets", "bi-datasets", "data-sources", "configuration", "training",
     "planning", "forecasts", "artifacts", "reports", "analyst",
     "documents", "webhooks", "schedule",
-    "inventory", "inventory-recommendation-log", "inventory-reversals",
+    "inventory", "inventory-promotions", "inventory-recommendation-log", "inventory-reversals",
     # Purchase decisions scored against what happened (read-only report).
     "inventory-decision-quality",
     "scenarios", "ai-insights", "entitlements", "currency", "timezone",
