@@ -46,9 +46,13 @@ export const FLOWS = [
       await shot(u.page, id)
       const sess = one('SELECT id, granularity FROM sessions WHERE tenant_id=%s AND dataset_id=%s ORDER BY created_at DESC LIMIT 1', [T(s), s.sync_ds])
       const erpSkus = erp('select count(distinct codigo) from erp.ventas')
-      check(m && m[1] === erpSkus, `wizard read ${m && m[1]} products, ERP has ${erpSkus}`)
+      // A second training on the same data reuses the confirmed columns and goes
+      // straight to "learning": the product count is then checked on the results (F14).
+      check(!m || m[1] === erpSkus, `wizard read ${m && m[1]} products, ERP has ${erpSkus}`)
+      check(sess, 'no session on the live dataset')
       s.sess = sess.id
-      return `session ${sess.id} (${sess.granularity}); ${m[1]} products == ERP`
+      s.erpSkus = Number(erpSkus)
+      return `session ${sess.id} on the live dataset; wizard ${m ? m[1] + ' products == ERP' : 'reused the confirmed columns'}`
     } finally { await u.close() }
   }],
 
@@ -68,6 +72,7 @@ export const FLOWS = [
       const nameBox = u.page.getByRole('dialog').locator('input').first()
       if (await nameBox.count()) { await nameBox.fill(`Tienda B ${s.run}`); await u.page.getByRole('dialog').getByRole('button', { name: /Crear|Guardar|Usar/ }).last().click() }
       check(await u.waitText(/Dataset creado/, 60_000), 'no confirmation')
+      for (let i = 0; i < 60 && Number(one("SELECT count(*) AS n FROM jobs WHERE tenant_id=%s AND status IN ('RUNNING','QUEUED')", [T(s)]).n); i++) await sleep(15_000)
       await useDataset(u, `Tienda B ${s.run}`, { weekly: false })
       check(await u.waitText(/Leímos|Revisa esto/, 120_000), 'wizard did not read it')
       await shot(u.page, id)
@@ -82,6 +87,10 @@ export const FLOWS = [
   ['F14', 'the forecast finishes; Pronósticos shows a product and its level matches what the ERP sells', async (s, id) => {
     const st = await waitJob(s.sess, 45)
     check(st === 'COMPLETED', `training ${st}`)
+    // Every product with a real history is forecast (the run's own QA codes have 1-2 days).
+    const nSku = Number(one('SELECT count(*) AS n FROM session_results r, jsonb_object_keys(r.forecasts) k WHERE r.session_id=%s', [s.sess]).n)
+    const withHistory = Number(erp("select count(*) from (select codigo from erp.ventas group by 1 having count(distinct fecha) >= 8) x"))
+    check(nSku >= withHistory, `forecast covers ${nSku} products; the ERP has ${withHistory} with 8+ days of sales`)
     const u = await browser(s.A.email)
     try {
       await u.go('/pronosticos', 5000)
@@ -101,7 +110,7 @@ export const FLOWS = [
       const sold = Number(erp("select coalesce(sum(cantidad),0)/8.0 from erp.ventas where codigo='SKU-010' and fecha > current_date - 57"))
       const ratio = perWeek / sold
       check(ratio > 0.5 && ratio < 1.8, `forecast ${perWeek.toFixed(0)}/week vs ${sold.toFixed(0)}/week sold`)
-      return `${perWeek.toFixed(0)}/week forecast vs ${sold.toFixed(0)}/week sold (${ratio.toFixed(2)}x)`
+      return `${nSku} products forecast (ERP: ${withHistory} with history); SKU-010 ${perWeek.toFixed(0)}/week forecast vs ${sold.toFixed(0)}/week sold (${ratio.toFixed(2)}x)`
     } finally { await u.close() }
   }],
 

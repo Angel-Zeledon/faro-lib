@@ -25,6 +25,8 @@ export function sql(text, params = []) {
 export const one = (text, params) => sql(text, params)[0]
 /** The customer changing their own database. */
 export const erp = text => execFileSync(PY, [join(ROOT, 'db.py'), 'erp', text], { encoding: 'utf8' }).trim()
+/** SQL on the MySQL / SQL Server customer database. */
+export const otherDb = (kind, text) => execFileSync(PY, [join(ROOT, 'db.py'), kind, text], { encoding: 'utf8' }).trim()
 export const erpDocker = cmd => execFileSync(PY, [join(ROOT, 'db.py'), 'docker', cmd], { encoding: 'utf8' })
 
 export class Fail extends Error {}
@@ -56,6 +58,10 @@ export async function browser(email, { lang = 'es' } = {}) {
   })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
+  // For the blank-screen watchman: script and chunk loads that failed or answered badly.
+  const loads = []
+  page.on('requestfailed', r => loads.push(`FAILED ${r.url().slice(-80)} ${r.failure()?.errorText}`))
+  page.on('response', r => { if (/_next\/static/.test(r.url()) && r.status() >= 300) loads.push(`${r.status()} ${r.url().slice(-80)}`) })
   if (!fresh) {
     await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' })
     await page.fill('input[type=email]', email)
@@ -79,7 +85,7 @@ export async function browser(email, { lang = 'es' } = {}) {
     const n = await page.evaluate(() => document.querySelectorAll('*').length).catch(() => 0)
     if (n < 120) {
       appendFileSync(join(RUN, 'blank_screens.jsonl'), JSON.stringify({ at: new Date().toISOString(), email, path, elements: n,
-        api: api.slice(-25), errors: errors.slice(-5) }) + '\n')
+        api: api.slice(-25), errors: errors.slice(-5), loads: loads.slice(-15) }) + '\n')
       await page.screenshot({ path: join(RUN, 'shots', `BLANK-${path.replace(/\W/g, '_')}-${Date.now()}.png`) })
       await page.reload({ waitUntil: 'domcontentloaded' })
       await page.waitForTimeout(wait + 3000)

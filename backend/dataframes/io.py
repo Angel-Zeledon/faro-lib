@@ -403,6 +403,17 @@ def count_table(source: _Source, suffix: str) -> tuple[Optional[int], Optional[i
                                         read_only=True, data_only=True)
             try:
                 ws = wb.worksheets[0]
+                if ws.max_row is None or ws.max_column is None:
+                    # No <dimension> tag (Google Sheets' xlsx export has none):
+                    # max_row is None in read-only mode and the file was taken
+                    # for EMPTY and held (production QA, 2026-11-29). Count.
+                    rows = cols = 0
+                    for r in ws.iter_rows(values_only=True):
+                        filled = [i for i, v in enumerate(r) if v not in (None, "")]
+                        if filled:
+                            rows += 1
+                            cols = max(cols, filled[-1] + 1)
+                    return max(0, rows - 1), cols
                 return max(0, (ws.max_row or 1) - 1), (ws.max_column or 0)
             finally:
                 wb.close()
