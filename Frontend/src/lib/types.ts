@@ -1166,6 +1166,9 @@ export interface InventoryCalcExplanation {
   lead_time_rule_scope?: RuleScope | null
   lead_time_demand?: number
   safety_stock?:      number
+  // What set the safety stock: 'normal' (z-score formula) or the engine's
+  // measured band — 'lead_time_sums' is the empirical rule for intermittent SKUs.
+  safety_stock_method?: 'normal' | 'lead_time_sums' | 'residual_bank' | 'statistical_backtest' | string
   current_stock?:      number
   antes_moq?:         number
   // Units already on their way (sent POs + transfers in transit), subtracted
@@ -2816,6 +2819,20 @@ export interface SkuAnalogy {
   reverted_at: string | null
   /** Set once, when a trained model took over and the analogy stopped applying. */
   superseded_at: string | null
+}
+/** One reason a product was suggested as a reference; rendered by `analogy.reason.<code>`. */
+export interface AnalogySuggestionReason { code: string; params: Record<string, string | number | null> }
+export interface AnalogySuggestion {
+  sku: string; name: string | null; score: number; reasons: AnalogySuggestionReason[]
+}
+/** Ranked reference products for a new SKU; a list to read, nothing is applied. */
+export interface AnalogySuggestions {
+  sku: string
+  basis: 'attributes' | 'early_sales' | 'attributes+early_sales' | null
+  /** `not_enough_data` or `no_similar_product` when the list is empty. */
+  reason: string | null
+  history_status: string
+  suggestions: AnalogySuggestion[]
 }
 export interface AnalogyLimits {
   min_references: number; max_references: number; min_scale: number; max_scale: number
