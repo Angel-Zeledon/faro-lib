@@ -131,6 +131,9 @@ EVENTS: dict[str, EventSpec] = {
     # An administrator switched an optional module on or off (backend/modules/).
     "module.enabled": EventSpec(kind="account", severity=INFO, detail_keys=("module",)),
     "module.disabled": EventSpec(kind="account", severity=INFO, detail_keys=("module",)),
+    # Procurement module: a person confirmed a supplier quotation, or removed one.
+    "procurement.quote_saved": EventSpec(kind="purchase", severity=INFO, detail_keys=("supplier", "lines")),
+    "procurement.quote_deleted": EventSpec(kind="purchase", severity=INFO, detail_keys=("supplier", "lines")),
     # Demand plan versions (inventory/demand_plan_service.py): a frozen plan and
     # its sign-off. A record and a measurement; none of these moves a purchase.
     "demand_plan.created": EventSpec(

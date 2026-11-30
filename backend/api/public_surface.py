@@ -45,6 +45,8 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
     "planning", "forecasts", "artifacts", "reports", "analyst",
     "documents", "webhooks", "schedule",
     "inventory", "inventory-recommendation-log", "inventory-reversals",
+    # Optional module: procurement intelligence (backend/modules/procurement/).
+    "procurement",
     # Purchase decisions scored against what happened (read-only report).
     "inventory-decision-quality",
     "scenarios", "ai-insights", "entitlements", "currency", "timezone",

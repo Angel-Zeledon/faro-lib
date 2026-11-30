@@ -123,6 +123,8 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     ("consensus_evidence", "consensus_evidence", "*"),
     ("spike_edits", "spike_edits", "*"),
     ("tenant_modules", "tenant_modules", "*"),
+    ("procurement_quotes", "procurement_quotes", "*"),
+    ("procurement_quote_lines", "procurement_quote_lines", "*"),
     ("spike_edit_applications", "spike_edit_applications", "*"),
     ("sku_analogies", "sku_analogies", "*"),
     # Inventory sync: the profiles (no secrets live here; the connection's
@@ -404,6 +406,9 @@ _DELETE_ORDER: list[str] = [
     "consensus_evidence",
     "spike_edit_applications",
     "spike_edits",
+    # Procurement module: lines reference their quote, so they go first.
+    "procurement_quote_lines",
+    "procurement_quotes",
     "tenant_modules",
     "sku_analogies",
     # Cached advice text (backend/advice/): derived, cascades from the tenant.
