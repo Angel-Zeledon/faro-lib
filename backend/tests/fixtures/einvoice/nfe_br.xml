@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe>
+    <infNFe Id="NFe35261112345678000190550010000012341000012349" versao="4.00">
+      <ide><cUF>35</cUF><natOp>Venda</natOp><mod>55</mod><serie>1</serie><nNF>1234</nNF><dhEmi>2026-11-18T09:30:00-03:00</dhEmi><tpNF>1</tpNF><finNFe>1</finNFe></ide>
+      <emit><CNPJ>12345678000190</CNPJ><xNome>Fornecedora Paulista Ltda</xNome></emit>
+      <dest><CNPJ>98765432000110</CNPJ><xNome>Cliente Demo</xNome></dest>
+      <det nItem="1"><prod><cProd>PAR-010</cProd><cEAN>SEM GTIN</cEAN><xProd>Parafuso sextavado 6mm</xProd><uCom>UN</uCom><qCom>200.0000</qCom><vUnCom>1.2000000000</vUnCom><vProd>240.00</vProd><xPed>__PO_REF__</xPed></prod></det>
+      <det nItem="2"><prod><cProd>POR-020</cProd><cEAN>SEM GTIN</cEAN><xProd>Porca sextavada 6mm</xProd><uCom>UN</uCom><qCom>100.0000</qCom><vUnCom>0.8000000000</vUnCom><vProd>80.00</vProd><xPed>__PO_REF__</xPed></prod></det>
+      <total><ICMSTot><vProd>320.00</vProd><vNF>320.00</vNF></ICMSTot></total>
+    </infNFe>
+  </NFe>
+  <protNFe versao="4.00"><infProt><chNFe>35261112345678000190550010000012341000012349</chNFe><nProt>135260000000001</nProt></infProt></protNFe>
+</nfeProc>

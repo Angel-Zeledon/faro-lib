@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<DTE xmlns="http://www.sii.cl/SiiDte" version="1.0">
+  <Documento ID="F2210T33">
+    <Encabezado>
+      <IdDoc><TipoDTE>33</TipoDTE><Folio>2210</Folio><FchEmis>2026-11-19</FchEmis></IdDoc>
+      <Emisor><RUTEmisor>76123456-7</RUTEmisor><RznSoc>Comercial Andes SpA</RznSoc><GiroEmis>Venta de ferreteria</GiroEmis></Emisor>
+      <Receptor><RUTRecep>77888999-0</RUTRecep><RznSocRecep>Cliente Demo</RznSocRecep></Receptor>
+      <Totales><MntNeto>1000</MntNeto><IVA>190</IVA><MntTotal>1190</MntTotal></Totales>
+    </Encabezado>
+    <Detalle><NroLinDet>1</NroLinDet><CdgItem><TpoCodigo>INT1</TpoCodigo><VlrCodigo>CLA-100</VlrCodigo></CdgItem><NmbItem>Clavo de acero 2 pulgadas</NmbItem><QtyItem>50</QtyItem><UnmdItem>KG</UnmdItem><PrcItem>12.5</PrcItem><MontoItem>625</MontoItem></Detalle>
+    <Detalle><NroLinDet>2</NroLinDet><CdgItem><TpoCodigo>INT1</TpoCodigo><VlrCodigo>ALA-200</VlrCodigo></CdgItem><NmbItem>Alambre galvanizado</NmbItem><QtyItem>25</QtyItem><UnmdItem>MT</UnmdItem><PrcItem>15</PrcItem><MontoItem>375</MontoItem></Detalle>
+    <Referencia><NroLinRef>1</NroLinRef><TpoDocRef>801</TpoDocRef><FolioRef>__PO_REF__</FolioRef><FchRef>2026-11-10</FchRef></Referencia>
+  </Documento>
+</DTE>

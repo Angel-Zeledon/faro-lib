@@ -2236,6 +2236,64 @@ export const downloadErpFile = (poIds: string[], format: string, extension: stri
   downloadBlob(
     `/purchase-orders/export/file?po_ids=${encodeURIComponent(poIds.join(','))}&format=${encodeURIComponent(format)}`,
     `purchase_orders_${format}.${extension}`)
+// ── Supplier electronic invoices (XML) as a reception ─────────────────────────
+export interface EInvoiceLine {
+  line_no: number; code: string | null; description: string | null; unit: string | null
+  invoiced_qty: number | null; invoiced_unit_price: number | null; line_total: number | null
+  sku: string | null; po_item_id: string | null
+  match_method: 'code' | 'description' | null; match_confidence: number | null
+  needs_review: boolean
+  po_ordered: number | null; po_pending: number | null; po_unit_cost: number | null
+  qty_status: 'exact' | 'short' | 'over' | null; qty_diff: number | null
+  price_status: 'same' | 'above' | 'below' | 'unknown' | 'not_comparable' | null
+  price_diff_pct: number | null
+  receivable: boolean
+  unmatched_reason: 'no_order' | 'not_in_order' | 'several_warehouses' | null
+}
+export interface EInvoiceDraft {
+  id: string; status: 'draft' | 'confirmed'
+  invoice: {
+    format: 'cfdi' | 'nfe' | 'dte'; invoice_number: string | null; issue_date: string | null
+    currency: string | null; total: number | null
+    supplier_tax_id: string | null; supplier_name: string | null; references: string[]
+  }
+  supplier?: { supplier_id: string; name: string; method: string; confidence: number
+               needs_confirmation: boolean } | null
+  po?: { po_log_id: string; reference: string; method: 'reference' | 'best_fit' | 'chosen'
+         needs_confirmation: boolean } | null
+  candidates?: { po_log_id: string; reference: string; matched_lines: number; selected: boolean }[]
+  lines: EInvoiceLine[]
+  summary?: { lines: number; matched: number; unmatched: number; qty_short: number
+              qty_over: number; price_above: number; price_below: number; needs_review: number }
+  can_confirm: boolean
+}
+export interface EInvoiceListItem {
+  id: string; format: string; invoice_number: string | null; supplier_name: string | null
+  issue_date: string | null; currency: string | null; total: number | null
+  status: 'draft' | 'confirmed'
+}
+export interface EInvoiceImportResult {
+  filename: string; invoice_id?: string; invoice_number?: string | null
+  error?: { code: string; message: string; params: Record<string, unknown> }
+}
+export const importEInvoices = (files: File[]) => {
+  const fd = new FormData()
+  for (const f of files) fd.append('files', f)
+  return request<{ results: EInvoiceImportResult[] }>('POST', '/inventory/einvoices/import', fd)
+}
+export const listEInvoices = (status?: 'draft' | 'confirmed') =>
+  request<EInvoiceListItem[]>('GET', `/inventory/einvoices${status ? `?status=${status}` : ''}`)
+export const getEInvoice = (id: string, poLogId?: string) =>
+  request<EInvoiceDraft>('GET',
+    `/inventory/einvoices/${id}${poLogId ? `?po_log_id=${encodeURIComponent(poLogId)}` : ''}`)
+export const confirmEInvoice = (id: string, body: {
+  po_log_id?: string; received?: { line_no: number; qty: number }[] }) =>
+  request<{ reference: string; reception_status: string
+            prices_recorded: { sku: string; from: number | null; to: number }[] }>(
+    'POST', `/inventory/einvoices/${id}/confirm`, body)
+export const discardEInvoice = (id: string) =>
+  request<{ discarded: boolean }>('DELETE', `/inventory/einvoices/${id}`)
+
 export const setErpReference = (poLogId: string, reference: string, supplierId: string | null) =>
   request<{ changed: boolean; reference: string }>(
     'POST', `/purchase-orders/${poLogId}/erp-reference`,

@@ -9,7 +9,7 @@ import { TransfersPanel } from '@/components/po/TransfersPanel'
 import BulkImportButton from '@/components/inventory/BulkImportButton'
 import { useWarehouses } from '@/components/inventory/WarehouseControls'
 import { EmptyState, ErrorState, LoadingState, SkeletonTable } from '@/components/ui/States'
-import { ClipboardList, FileOutput, Plus, ShoppingCart } from 'lucide-react'
+import { ClipboardList, FileCode, FileOutput, Plus, ShoppingCart } from 'lucide-react'
 import Card from '@/components/ui/Card'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
@@ -18,6 +18,7 @@ import PedidosMobile from './PedidosMobile'
 import { ApprovalInbox } from '@/components/po/POApproval'
 import ApprovalDelegation from '@/components/po/ApprovalDelegation'
 import ErpExportDialog from '@/components/po/ErpExportDialog'
+import EInvoiceDialog from '@/components/po/EInvoiceDialog'
 
 const C = {
   surface: 'var(--surface)', border: 'var(--border)',
@@ -40,6 +41,7 @@ export default function OrdersPage() {
   const [receivingPO, setReceivingPO] = useState<string | null>(null)
   const [creatingPO,  setCreatingPO]  = useState(false)
   const [erpOpen,     setErpOpen]     = useState(false)
+  const [einvoiceOpen, setEinvoiceOpen] = useState(false)
   const canCreate = getUser()?.role !== 'viewer'
   // What is waiting on the buyer is shown as a chip inside the order's row (and
   // in the bell / nav count), never as a banner above the table.
@@ -186,6 +188,19 @@ export default function OrdersPage() {
           )}
           <BulkImportButton kind="orders" onImported={() => load()} />
           <button
+            data-tour="pedidos.einvoice"
+            data-voice-opens
+            onClick={() => setEinvoiceOpen(true)}
+            style={{
+              all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
+              gap: 6, padding: '7px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700,
+              border: `1px solid ${C.border}`, color: C.text,
+            }}
+          >
+            <FileCode size={13} aria-hidden="true" />
+            {t('einvoice.open')}
+          </button>
+          <button
             data-tour="pedidos.erp"
             data-voice-opens
             onClick={() => setErpOpen(true)}
@@ -312,6 +327,7 @@ export default function OrdersPage() {
         />
       )}
       {erpOpen && <ErpExportDialog onClose={() => { setErpOpen(false); load() }} />}
+      {einvoiceOpen && <EInvoiceDialog onClose={() => setEinvoiceOpen(false)} onDone={() => load()} />}
       </>
       )}
     </div>

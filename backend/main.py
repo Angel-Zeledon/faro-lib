@@ -468,6 +468,8 @@ from backend.api.v1 import supplier_portal as supplier_portal_router  # noqa: E4
 app.include_router(supplier_portal_router.router, prefix=_PREFIX)
 from backend.api.v1 import po_confirmations as po_confirmations_router  # noqa: E402
 app.include_router(po_confirmations_router.router, prefix=_PREFIX)
+from backend.api.v1 import einvoices as einvoices_router  # noqa: E402
+app.include_router(einvoices_router.router, prefix=_PREFIX)
 app.include_router(entitlements.router,    prefix=_PREFIX)
 from backend.api.v1 import feedback as feedback_router  # noqa: E402
 app.include_router(feedback_router.router, prefix=_PREFIX)

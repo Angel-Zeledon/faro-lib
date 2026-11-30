@@ -70,6 +70,7 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
      "last_viewed_at, submitted_at, reopened_at, reopened_by, delivered_at"),
     ("po_line_confirmations", "po_line_confirmations", "*"),
     ("po_confirmation_acceptances", "po_confirmation_acceptances", "*"),
+    ("supplier_invoices", "supplier_invoices", "*"),
     # Customer portal links. The link's token hash is a credential and is never
     # exported (nor is the keyed address hash of an answer).
     ("customer_portal_links", "customer_portal_links",
@@ -436,6 +437,7 @@ _DELETE_ORDER: list[str] = [
     # Supplier confirmation answers, newest dependency first. They cascade from
     # the tenant, listed because this is the reviewable answer to "what belongs
     # to a tenant".
+    "supplier_invoices",
     "po_confirmation_acceptances",
     "po_line_confirmations",
     "po_confirmation_requests",

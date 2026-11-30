@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Serie="A" Folio="1043" Fecha="2026-11-20T10:15:00" TipoDeComprobante="I" Moneda="MXN" SubTotal="620.00" Total="719.20" LugarExpedicion="06600" MetodoPago="PUE" FormaPago="03" Exportacion="01">
+  <cfdi:Emisor Rfc="DAZ010203AB1" Nombre="DISTRIBUIDORA AZTECA SA DE CV" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="XAXX010101000" Nombre="CLIENTE DEMO" DomicilioFiscalReceptor="06600" RegimenFiscalReceptor="601" UsoCFDI="G01"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="50202306" NoIdentificacion="TOR-001" Cantidad="100" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Tornillo hexagonal 1/4 pulgada" ValorUnitario="2.50" Importe="250.00" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="31161500" NoIdentificacion="TUE-002" Cantidad="40" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Tuerca hexagonal 1/4 pulgada" ValorUnitario="4.60" Importe="184.00" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="31161600" NoIdentificacion="ZZZ-999" Cantidad="9" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Articulo promocional sin catalogo" ValorUnitario="20.00" Importe="180.00" ObjetoImp="02"/>
+  </cfdi:Conceptos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital Version="1.1" UUID="6F1C2A9E-3B7D-4E58-9A0B-1D2C3E4F5A6B" FechaTimbrado="2026-11-20T10:16:02" RfcProvCertif="SAT970701NN3" SelloCFD="abc" NoCertificadoSAT="00001000000500000000" SelloSAT="def"/>
+  </cfdi:Complemento>
+  <cfdi:Addenda>
+    <buyer:Referencia xmlns:buyer="urn:buyer"><buyer:OrdenCompra>__PO_REF__</buyer:OrdenCompra></buyer:Referencia>
+  </cfdi:Addenda>
+</cfdi:Comprobante>
