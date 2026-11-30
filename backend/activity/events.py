@@ -131,6 +131,12 @@ EVENTS: dict[str, EventSpec] = {
     # An administrator switched an optional module on or off (backend/modules/).
     "module.enabled": EventSpec(kind="account", severity=INFO, detail_keys=("module",)),
     "module.disabled": EventSpec(kind="account", severity=INFO, detail_keys=("module",)),
+    # Optional module `quality` (backend/modules/quality/): production data in,
+    # and runs the analysis found outside control limits or predicted above the
+    # target scrap. The deviations reach the bell; nothing is e-mailed.
+    "quality.dataset_imported": EventSpec(kind="data", severity=INFO, detail_keys=("dataset_name", "runs")),
+    "quality.dataset_deleted": EventSpec(kind="data", severity=INFO, detail_keys=("dataset_name",)),
+    "quality.deviations_found": EventSpec(kind="data", severity=WARNING, detail_keys=("dataset_name", "deviations")),
     # Demand plan versions (inventory/demand_plan_service.py): a frozen plan and
     # its sign-off. A record and a measurement; none of these moves a purchase.
     "demand_plan.created": EventSpec(
@@ -1037,6 +1043,8 @@ REASONS: tuple[str, ...] = (
     "inbound_file_too_large",
     "inbound_duplicate_file",
     "inbound_no_usable_attachment",
+    # quality module: the analysis found runs off the control limits or above the target
+    "quality_runs_off_limits",
     # paying for the plan: the provider confirmed a payment, a subscription
     # ran out (cancelled period over, grace over, expired), a charge bounced
     "payment_confirmed_by_provider",

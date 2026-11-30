@@ -1,0 +1,256 @@
+"""Optional module `quality`: routes, isolation, and the analysis on data with a known answer."""
+import io
+import json
+
+import numpy as np
+import pytest
+
+from backend.db.connection import execute, query, query_one
+
+MOD = "/api/v1/modules/quality"
+Q = "/api/v1/quality"
+
+
+def make_csv(n=420, seed=2, bad_rows=0) -> bytes:
+    """Scrap rises 3 points above 190 degrees; lot L07 adds 2.5. Humidity is noise."""
+    rng = np.random.default_rng(seed)
+    temp = rng.normal(185, 5, n)
+    hum = rng.normal(50, 10, n)
+    speed = rng.normal(100, 8, n)
+    lots = [f"L{(i * 10 // n) + 1:02d}" for i in range(n)]
+    scrap = 2.0 + 3.0 * (temp > 190) + 2.5 * np.array([lot == "L07" for lot in lots]) + rng.normal(0, 0.4, n)
+    scrap = np.clip(scrap, 0, 100)
+    lines = ["timestamp,line,product,raw_lot,input_units,scrap_units,temperature,humidity,line_speed"]
+    for i in range(n):
+        ts = f"2026-03-{1 + (i // 24) % 28:02d}T{i % 24:02d}:{(i * 7) % 60:02d}:00Z"
+        lines.append(f"{ts},{'A' if i % 2 else 'B'},WIDGET,{lots[i]},1000,{1000 * scrap[i] / 100:.2f},"
+                     f"{temp[i]:.2f},{hum[i]:.2f},{speed[i]:.2f}")
+    for k in range(bad_rows):
+        lines.append(f"not-a-date,A,WIDGET,L01,1000,10,180,50,100")
+    return ("\n".join(lines) + "\n").encode()
+
+
+MAPPING = {"timestamp": "timestamp", "line": "line", "product": "product", "lot": "raw_lot",
+           "qty_in": "input_units", "qty_scrap": "scrap_units"}
+
+
+def switch(client, headers, on=True):
+    r = client.put(MOD, json={"enabled": on}, headers=headers)
+    assert r.status_code == 200, r.text
+
+
+def upload(client, headers, content, mapping=MAPPING, name="Line 1"):
+    return client.post(f"{Q}/datasets", headers=headers,
+                       files={"file": ("runs.csv", io.BytesIO(content), "text/csv")},
+                       data={"name": name, "mapping": json.dumps(mapping)})
+
+
+def count(table, tid):
+    return query_one(f"SELECT COUNT(*) AS n FROM {table} WHERE tenant_id=%s", (tid,))["n"]
+
+
+@pytest.fixture
+def on(client, auth_headers):
+    switch(client, auth_headers)
+
+
+def test_module_off_answers_409_and_writes_nothing(client, auth_headers, analyst_headers, test_tenant):
+    tid = test_tenant["id"]
+    r = client.get(f"{Q}/datasets", headers=analyst_headers)
+    assert r.status_code == 409 and r.json()["error_code"] == "module_not_enabled"
+    assert upload(client, analyst_headers, make_csv(40)).status_code == 409
+    assert client.post(f"{Q}/preview", headers=analyst_headers,
+                       files={"file": ("r.csv", io.BytesIO(make_csv(40)), "text/csv")}).status_code == 409
+    assert client.post(f"{Q}/datasets/qd_x/analyze", headers=analyst_headers).status_code == 409
+    assert count("quality_datasets", tid) == 0 and count("quality_runs", tid) == 0
+
+
+def test_viewer_cannot_import_analyse_or_delete_and_state_is_unchanged(client, auth_headers, viewer_headers,
+                                                                       analyst_headers, test_tenant, on):
+    tid = test_tenant["id"]
+    assert upload(client, viewer_headers, make_csv(40)).status_code == 403
+    assert count("quality_datasets", tid) == 0
+    ds = upload(client, analyst_headers, make_csv(60)).json()["data"]["id"]
+    assert client.post(f"{Q}/datasets/{ds}/analyze", headers=viewer_headers).status_code == 403
+    assert client.delete(f"{Q}/datasets/{ds}", headers=viewer_headers).status_code == 403
+    assert client.patch(f"{Q}/datasets/{ds}/settings", json={"target_scrap_pct": 3}, headers=viewer_headers).status_code == 403
+    assert count("quality_datasets", tid) == 1
+    assert query_one("SELECT target_scrap_pct FROM quality_datasets WHERE id=%s", (ds,))["target_scrap_pct"] is None
+    assert client.get(f"{Q}/datasets", headers=viewer_headers).status_code == 200
+
+
+def test_preview_guesses_the_mapping_from_the_headers(client, analyst_headers, on):
+    r = client.post(f"{Q}/preview", headers=analyst_headers,
+                    files={"file": ("r.csv", io.BytesIO(make_csv(40)), "text/csv")})
+    assert r.status_code == 200, r.text
+    m = r.json()["data"]["suggested_mapping"]
+    assert m["timestamp"] == "timestamp" and m["line"] == "line" and m["product"] == "product"
+    assert m["lot"] == "raw_lot"
+    assert set(m["parameters"]) == {"temperature", "humidity", "line_speed"}
+
+
+def test_import_stores_runs_and_counts_what_it_rejected(client, analyst_headers, test_tenant, on):
+    tid = test_tenant["id"]
+    r = upload(client, analyst_headers, make_csv(60, bad_rows=3))
+    assert r.status_code == 201, r.text
+    d = r.json()["data"]
+    assert d["run_count"] == 60 and d["rejected"] == {"bad_timestamp": 3}
+    assert sorted(d["parameters"]) == ["humidity", "line_speed", "temperature"]
+    assert count("quality_runs", tid) == 60
+    row = query_one("SELECT params, lot, sku FROM quality_runs WHERE tenant_id=%s ORDER BY run_ts LIMIT 1", (tid,))
+    assert set(row["params"]) == {"temperature", "humidity", "line_speed"} and row["sku"] == "WIDGET"
+    ev = query("SELECT action FROM activity_logs WHERE tenant_id=%s AND action='quality.dataset_imported'", (tid,))
+    assert len(ev) == 1
+
+
+def test_a_bad_mapping_is_refused_with_a_code_and_stores_nothing(client, analyst_headers, test_tenant, on):
+    tid = test_tenant["id"]
+    for mp, field, problem in [
+        ({**MAPPING, "timestamp": None}, "timestamp", "required"),
+        ({**MAPPING, "lot": "nope"}, "lot", "unknown_column"),
+        ({"timestamp": "timestamp", "qty_in": "input_units"}, "scrap", "scrap_source_missing"),
+        ({**MAPPING, "lot": "line"}, "lot", "column_reused"),
+    ]:
+        r = upload(client, analyst_headers, make_csv(40), mapping=mp)
+        assert r.status_code == 422, r.text
+        e = r.json()
+        assert e["error_code"] == "quality_mapping_invalid" and e["error_params"]["field"] == field and e["error_params"]["problem"] == problem
+    assert count("quality_datasets", tid) == 0 and count("quality_runs", tid) == 0
+
+
+def test_waste_pct_column_and_output_quantity_are_accepted(client, analyst_headers, on):
+    csv = b"ts,in,out,temp\n" + b"".join(
+        f"2026-03-01T{h:02d}:00:00Z,100,{96 - (h % 3)},{180 + h}\n".encode() for h in range(24))
+    r = upload(client, analyst_headers, csv, mapping={"timestamp": "ts", "qty_in": "in", "qty_out": "out"})
+    assert r.status_code == 201, r.text
+    ds = r.json()["data"]["id"]
+    pct = query("SELECT scrap_pct, qty_scrap FROM quality_runs WHERE dataset_id=%s ORDER BY run_ts", (ds,))
+    assert pct[0]["scrap_pct"] == pytest.approx(4.0) and pct[0]["qty_scrap"] == pytest.approx(4.0)
+    csv2 = b"ts,w,temp\n" + b"".join(f"2026-03-01T{h:02d}:00:00Z,{2 + h % 3}%,{180 + h}\n".encode() for h in range(24))
+    r = upload(client, analyst_headers, csv2, mapping={"timestamp": "ts", "waste_pct": "w"})
+    assert r.status_code == 201, r.text
+    row = query_one("SELECT scrap_pct, qty_in, qty_scrap FROM quality_runs WHERE dataset_id=%s ORDER BY run_ts LIMIT 1",
+                    (r.json()["data"]["id"],))
+    assert row["scrap_pct"] == pytest.approx(2.0) and row["qty_in"] is None and row["qty_scrap"] is None
+
+
+def test_analysis_finds_the_temperature_threshold_and_the_bad_lot(client, analyst_headers, viewer_headers,
+                                                                   test_tenant, on):
+    tid = test_tenant["id"]
+    execute("INSERT INTO inventory_stock (tenant_id, sku, current_stock, unit_cost) VALUES (%s,'WIDGET',0,2.0)", (tid,))
+    ds = upload(client, analyst_headers, make_csv()).json()["data"]["id"]
+    r = client.post(f"{Q}/datasets/{ds}/analyze", headers=analyst_headers)
+    assert r.status_code == 200, r.text
+    stored = query_one("SELECT status, result FROM quality_analyses WHERE dataset_id=%s", (ds,))
+    assert stored["status"] == "ok"
+    res = stored["result"]
+    assert res["model"]["reliable"] and res["model"]["kind"] == "gradient_boosting"
+    top = res["influence"][0]
+    assert top["parameter"] == "temperature" and abs(top["effect"]["threshold"] - 190) < 1.5
+    assert {x["lot"] for x in res["lots"]["lots"] if x["significant"] and x["worse"]} == {"L07"}
+    codes = [x["code"] for x in res["recommendations"]]
+    assert "threshold_effect" in codes and "lot_effect" in codes
+    total = res["waste"]["total"]
+    runs = query("SELECT qty_scrap FROM quality_runs WHERE dataset_id=%s", (ds,))
+    assert total["qty_scrap"] == pytest.approx(sum(x["qty_scrap"] for x in runs))
+    assert total["cost_of_waste"] == pytest.approx(2.0 * total["qty_scrap"])
+    # A viewer reads the analysis but cannot rerun it.
+    assert client.get(f"{Q}/datasets/{ds}/analysis", headers=viewer_headers).json()["data"]["result"]["model"]["reliable"]
+
+
+def test_too_few_runs_is_refused_with_a_code_and_the_refusal_is_stored(client, analyst_headers, on):
+    ds = upload(client, analyst_headers, make_csv(12)).json()["data"]["id"]
+    r = client.post(f"{Q}/datasets/{ds}/analyze", headers=analyst_headers)
+    assert r.status_code == 422
+    e = r.json()
+    assert e["error_code"] == "quality_too_few_runs" and e["error_params"]["runs"] == 12
+    row = query_one("SELECT status, refusal_code, result FROM quality_analyses WHERE dataset_id=%s", (ds,))
+    assert row["status"] == "refused" and row["refusal_code"] == "quality_too_few_runs" and row["result"] is None
+
+
+def test_bell_gets_one_warning_for_new_deviations_and_none_when_nothing_is_new(client, analyst_headers, test_tenant, on):
+    tid = test_tenant["id"]
+    ds = upload(client, analyst_headers, make_csv()).json()["data"]["id"]
+    client.patch(f"{Q}/datasets/{ds}/settings", json={"target_scrap_pct": 3.0}, headers=analyst_headers)
+    # Make the newest runs hot so predicted scrap is above the target.
+    last = query("SELECT id, params FROM quality_runs WHERE dataset_id=%s ORDER BY run_ts DESC LIMIT 5", (ds,))
+    for row in last:
+        execute("UPDATE quality_runs SET params = jsonb_set(params, '{temperature}', '205') WHERE id=%s", (row["id"],))
+    assert client.post(f"{Q}/datasets/{ds}/analyze", headers=analyst_headers).status_code == 200
+    ev = query("SELECT context FROM activity_logs WHERE tenant_id=%s AND action='quality.deviations_found'", (tid,))
+    assert len(ev) == 1
+    ctx = ev[0]["context"]
+    assert ctx["severity"] == "warning" and ctx["reason"] == "quality_runs_off_limits" and ctx["deviations"] >= 1
+    assert client.post(f"{Q}/datasets/{ds}/analyze", headers=analyst_headers).status_code == 200
+    assert len(query("SELECT 1 FROM activity_logs WHERE tenant_id=%s AND action='quality.deviations_found'", (tid,))) == 1
+    # No e-mail went out: the module has no e-mail path at all.
+    assert not query("SELECT 1 FROM activity_logs WHERE tenant_id=%s AND action LIKE '%%email%%'", (tid,))
+
+
+def test_material_impact_reads_the_bom_and_changes_nothing(client, analyst_headers, test_tenant, on):
+    tid = test_tenant["id"]
+    execute("INSERT INTO inventory_stock (tenant_id, sku, current_stock) VALUES (%s,'RESIN',500)", (tid,))
+    execute("INSERT INTO bom_items (tenant_id, parent_sku, child_sku, quantity) VALUES (%s,'WIDGET','RESIN',0.5)", (tid,))
+    ds = upload(client, analyst_headers, make_csv()).json()["data"]["id"]
+    client.post(f"{Q}/datasets/{ds}/analyze", headers=analyst_headers)
+    before = query("SELECT sku, current_stock FROM inventory_stock WHERE tenant_id=%s ORDER BY sku", (tid,))
+    r = client.get(f"{Q}/datasets/{ds}/material-impact", headers=analyst_headers)
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert d["available"] and d["items"][0]["sku"] == "WIDGET" and d["items"][0]["has_bom"]
+    m = d["items"][0]["materials"][0]
+    assert m["sku"] == "RESIN" and m["scrap_qty_per_run"] == pytest.approx(0.5 * d["items"][0]["scrap_units_per_run"])
+    assert query("SELECT sku, current_stock FROM inventory_stock WHERE tenant_id=%s ORDER BY sku", (tid,)) == before
+
+
+def test_narrative_falls_back_to_the_rule_text_without_an_ai_client(client, analyst_headers, monkeypatch, on):
+    ds = upload(client, analyst_headers, make_csv()).json()["data"]["id"]
+    assert client.post(f"{Q}/datasets/{ds}/narrative", json={"lang": "es"}, headers=analyst_headers).status_code == 409
+    client.post(f"{Q}/datasets/{ds}/analyze", headers=analyst_headers)
+
+    def none(*a, **k):
+        raise RuntimeError("no key")
+    monkeypatch.setattr("backend.ai.local_llm.get_llm_client", none)
+    r = client.post(f"{Q}/datasets/{ds}/narrative", json={"lang": "es"}, headers=analyst_headers)
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert d["source"] == "rules" and d["degraded_reason"] == "not_configured" and "temperature" in d["narrative"]
+    stored = query_one("SELECT narrative, narrative_source FROM quality_analyses WHERE dataset_id=%s", (ds,))
+    assert stored["narrative_source"] == "rules" and stored["narrative"] == d["narrative"]
+
+
+def test_another_company_cannot_see_touch_or_analyse_a_dataset(client, analyst_headers, make_tenant_user_headers, test_tenant, on):
+    ds = upload(client, analyst_headers, make_csv(60)).json()["data"]["id"]
+    other, other_tid = make_tenant_user_headers(role="admin", return_tenant_id=True)
+    client.put(MOD, json={"enabled": True}, headers=other)
+    for method, url in [("get", f"{Q}/datasets/{ds}"), ("get", f"{Q}/datasets/{ds}/runs"),
+                        ("get", f"{Q}/datasets/{ds}/analysis"), ("post", f"{Q}/datasets/{ds}/analyze"),
+                        ("delete", f"{Q}/datasets/{ds}"), ("get", f"{Q}/datasets/{ds}/material-impact")]:
+        r = getattr(client, method)(url, headers=other)
+        assert r.status_code == 404 and r.json()["error_code"] == "quality_dataset_not_found", (method, url)
+    assert client.get(f"{Q}/datasets", headers=other).json()["data"] == []
+    assert query_one("SELECT COUNT(*) AS n FROM quality_datasets WHERE id=%s", (ds,))["n"] == 1
+
+
+def test_delete_removes_runs_and_analysis_and_keeps_core_tables(client, analyst_headers, test_tenant, on):
+    tid = test_tenant["id"]
+    ds = upload(client, analyst_headers, make_csv()).json()["data"]["id"]
+    client.post(f"{Q}/datasets/{ds}/analyze", headers=analyst_headers)
+    assert client.delete(f"{Q}/datasets/{ds}", headers=analyst_headers).status_code == 200
+    assert count("quality_datasets", tid) == 0 and count("quality_runs", tid) == 0 and count("quality_analyses", tid) == 0
+    assert query_one("SELECT COUNT(*) AS n FROM activity_logs WHERE tenant_id=%s AND action='quality.dataset_deleted'", (tid,))["n"] == 1
+
+
+def test_a_company_that_never_used_the_module_has_no_rows_in_its_tables(client, auth_headers, test_tenant):
+    client.get("/api/v1/modules", headers=auth_headers)
+    tid = test_tenant["id"]
+    assert all(count(t, tid) == 0 for t in ("quality_datasets", "quality_runs", "quality_analyses"))
+
+
+def test_settings_validate_and_persist(client, analyst_headers, on):
+    ds = upload(client, analyst_headers, make_csv(60)).json()["data"]["id"]
+    r = client.patch(f"{Q}/datasets/{ds}/settings", json={"target_scrap_pct": 3.5, "baseline_runs": 30}, headers=analyst_headers)
+    assert r.status_code == 200
+    row = query_one("SELECT target_scrap_pct, baseline_runs FROM quality_datasets WHERE id=%s", (ds,))
+    assert row["target_scrap_pct"] == 3.5 and row["baseline_runs"] == 30
+    assert client.patch(f"{Q}/datasets/{ds}/settings", json={"target_scrap_pct": 150}, headers=analyst_headers).status_code == 422

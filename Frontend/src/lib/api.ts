@@ -4519,3 +4519,101 @@ export const getLearningMe = () =>
   request<LearningMe>('GET', '/learning/me', undefined, { silent: true, authFlow: true })
 export const getLearningTeam = () =>
   request<LearningTeamRow[]>('GET', '/learning/team', undefined, { silent: true })
+
+// ── Optional module `quality` (backend/modules/quality/): production waste ───────
+export interface QualityMapping {
+  timestamp: string | null; line: string | null; product: string | null; lot: string | null
+  qty_in: string | null; qty_scrap: string | null; qty_out: string | null; waste_pct: string | null
+  parameters: string[] | null
+}
+export interface QualityPreview {
+  dataset_id?: string
+  columns: string[]
+  sample: Record<string, string | number | boolean | null>[]
+  suggested_mapping: QualityMapping
+}
+export interface QualityDataset {
+  id: string; name: string; source_kind: 'upload' | 'sql' | 'dataset'; source_ref: string | null
+  mapping: QualityMapping; parameters: string[]; run_count: number; rejected: Record<string, number>
+  target_scrap_pct: number | null; baseline_runs: number | null; created_at: string
+  analyzed?: boolean; analysis_status?: 'ok' | 'refused' | null; analyzed_at?: string | null
+}
+export interface QualityBlock {
+  runs: number; qty_in: number | null; qty_scrap: number | null; waste_pct: number
+  cost_of_waste: number | null; costed_scrap_units: number; uncosted_scrap_units: number
+}
+export interface QualityEffect {
+  threshold: number; n_low: number; n_high: number; mean_low: number; mean_high: number
+  p_adjusted: number; significant: boolean; higher_side_is_worse: boolean
+}
+export interface QualityRecommendation { code: string; params: Record<string, number | string>; text: string }
+export interface QualityDeviation {
+  kind: 'control_limit' | 'predicted_above_target'; run_id: number; run_ts: string
+  line: string | null; sku: string | null; series: string; rule: string; side: 'high' | 'low'
+  value: number; center: number | null; limit: number
+}
+export interface QualityResult {
+  data: { runs: number; first_run: string; last_run: string; parameters: string[]
+          dropped_parameters: { parameter: string; reason: string }[]; lines: string[]; skus: number; lots: number }
+  waste: {
+    total: QualityBlock; units_known: boolean; cost_known: boolean; granularity: 'day' | 'week' | 'month'
+    trend: { period: string; runs: number; waste_pct: number; qty_scrap: number | null; cost_of_waste: number | null }[]
+    by_line: (QualityBlock & { line: string | null })[]
+    by_sku: (QualityBlock & { sku: string | null; costed: boolean; unit_cost: number | null })[]
+  }
+  model: { kind: 'gradient_boosting' | 'linear'; runs: number; folds: number; cv_mae: number; cv_rmse: number
+           cv_r2: number; baseline_mae: number; reliable: boolean }
+  influence: { parameter: string; share: number; direction: 'up' | 'down' | 'none'; effect: QualityEffect | null }[]
+  best_ranges: { parameter: string; best_low: number; best_high: number; overall_median: number }[]
+  lots: { available: boolean; reason?: string; significant?: boolean; tested_lots?: number; untested_lots?: number
+          min_lot_runs?: number
+          lots: { lot: string; runs: number; mean_scrap_pct: number; rest_mean_scrap_pct: number
+                  significant: boolean; worse: boolean; p_adjusted: number }[] }
+  control: { charts: { line: string | null; series: string; mean: number; ucl: number; lcl: number
+                       baseline_runs: number; runs: number }[]
+             skipped_lines: { line: string | null; runs: number }[] }
+  deviations: QualityDeviation[]; deviation_total: number; target_pct: number | null
+  recommendations: QualityRecommendation[]
+}
+export interface QualityAnalysis {
+  status: 'none' | 'ok' | 'refused'; result: QualityResult | null
+  refusal_code?: string | null; refusal_params?: Record<string, unknown> | null
+  narrative?: string | null; narrative_source?: 'llm' | 'rules' | null; analyzed_at?: string
+}
+export interface QualityMaterialImpact {
+  available: boolean; reason: string | null
+  items: { sku: string; recent_runs: number; predicted_scrap_pct: number; baseline_scrap_pct: number
+           avg_qty_in: number; scrap_units_per_run: number; extra_scrap_units_per_run: number; has_bom: boolean
+           materials: { sku: string; name: string | null; unit: string | null; per_unit: number
+                        current_stock: number | null; scrap_qty_per_run: number; extra_qty_per_run: number }[] }[]
+}
+const _qualityForm = (file: File, extra: Record<string, string> = {}) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  for (const [k, v] of Object.entries(extra)) fd.append(k, v)
+  return fd
+}
+const _qid = (id: string) => encodeURIComponent(id)
+export const qualityPreviewFile = (file: File) =>
+  request<QualityPreview>('POST', '/quality/preview', _qualityForm(file))
+export const qualityMaterializeSource = (sourceId: string, body: { sql?: string; name?: string }) =>
+  request<QualityPreview>('POST', `/quality/sources/${_qid(sourceId)}/materialize`, body)
+export const qualityImportFile = (file: File, name: string, mapping: QualityMapping) =>
+  request<QualityDataset>('POST', '/quality/datasets', _qualityForm(file, { name, mapping: JSON.stringify(mapping) }))
+export const qualityImportDataset = (datasetId: string, name: string, mapping: QualityMapping) =>
+  request<QualityDataset>('POST', '/quality/datasets/from-dataset', { dataset_id: datasetId, name, mapping })
+export const listQualityDatasets = (opts?: RequestOpts) =>
+  request<QualityDataset[]>('GET', '/quality/datasets', undefined, opts)
+export const deleteQualityDataset = (id: string) =>
+  request<{ deleted: boolean }>('DELETE', `/quality/datasets/${_qid(id)}`)
+export const updateQualitySettings = (id: string, body: { target_scrap_pct: number | null; baseline_runs: number | null }) =>
+  request<QualityDataset>('PATCH', `/quality/datasets/${_qid(id)}/settings`, body)
+export const analyzeQuality = (id: string) =>
+  request<QualityAnalysis>('POST', `/quality/datasets/${_qid(id)}/analyze`)
+export const getQualityAnalysis = (id: string, opts?: RequestOpts) =>
+  request<QualityAnalysis>('GET', `/quality/datasets/${_qid(id)}/analysis`, undefined, opts)
+export const qualityNarrative = (id: string, lang: string) =>
+  request<{ narrative: string; source: 'llm' | 'rules'; degraded_reason: string | null }>(
+    'POST', `/quality/datasets/${_qid(id)}/narrative`, { lang })
+export const getQualityMaterialImpact = (id: string, opts?: RequestOpts) =>
+  request<QualityMaterialImpact>('GET', `/quality/datasets/${_qid(id)}/material-impact`, undefined, opts)
