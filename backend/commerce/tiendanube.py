@@ -102,33 +102,38 @@ class Tiendanube(Connector):
                            status_code=502, params={"status": resp.status_code})
         return resp
 
-    def _pages(self, path: str, params: dict):
+    def _pages(self, path: str, params: dict, report: Report):
         """Every page of a list, following the `Link: rel=next` URLs the docs say
-        to use. A next URL on another host is never followed (the token is sent
-        with it). A 404 past the last page ends the list."""
+        to use. A next URL on another host or over plain http is never followed
+        (the token is sent with it) and the report says the list stopped short.
+        A 404 past the last page ends the list."""
         url: Optional[str] = f"{self._base}{path}"
         query: Optional[dict] = {**params, "per_page": PER_PAGE}
         for page in range(MAX_PAGES):
             resp = self._get(url, query, allow_missing=page > 0)
             if resp is None:
                 return
-            body = http.json_body(resp)
-            yield body if isinstance(body, list) else []
+            yield http.json_body(resp, list)
             nxt = _LINK_NEXT.search(resp.headers.get("Link", ""))
             if not nxt:
                 return
             url, query = nxt.group(1), None
-            host = urlparse(url).hostname or ""
-            if host != API_HOST:
+            parts = urlparse(url)
+            if parts.scheme != "https" or (parts.hostname or "") != API_HOST:
+                report.warn("pagination_unfollowed")
                 return
+        report.warn("pagination_page_limit")
 
     # ── sales ────────────────────────────────────────────────────────────────
     def read_sales(self, since: str, limit: Optional[int] = None) -> tuple[list[dict], Report]:
         rows: list[dict] = []
         report = Report()
         cap = min(limit, MAX_ORDER_ROWS) if limit else MAX_ORDER_ROWS
-        for orders in self._pages("/orders", {"created_at_min": f"{since}T00:00:00+00:00", "status": "any"}):
+        for orders in self._pages("/orders", {"created_at_min": f"{since}T00:00:00+00:00", "status": "any"}, report):
             for order in orders:
+                if not isinstance(order, dict):
+                    report.skip("bad_record")
+                    continue
                 if str(order.get("status") or "") == "cancelled" or order.get("cancelled_at"):
                     report.skip("cancelled_order")
                     continue
@@ -160,8 +165,11 @@ class Tiendanube(Connector):
         stock: dict[str, dict] = {}
         report = Report()
         cap = min(limit, MAX_STOCK_ROWS) if limit else MAX_STOCK_ROWS
-        for products in self._pages("/products", {}):
+        for products in self._pages("/products", {}, report):
             for product in products:
+                if not isinstance(product, dict):
+                    report.skip("bad_record")
+                    continue
                 name = _text(product.get("name")) or str(product.get("id") or "")
                 for variant in product.get("variants") or []:
                     sku = clean_sku(variant.get("sku"))

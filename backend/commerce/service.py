@@ -155,10 +155,33 @@ def _creds(row: dict) -> dict:
     return json.loads(secrets.decrypt(raw))
 
 
-def _store_creds(connection_id: str, creds: dict) -> None:
+def _refresh_guard(connection_id: str):
+    """Serialise MercadoLibre token refreshes of one connection across processes.
+
+    The sync worker, a "Probar conexión" and a preview can all find the token
+    expired at once; the refresh token is single-use, so the loser would be told
+    the authorisation is revoked and the connection blocked. The stored
+    credentials are locked (`FOR UPDATE`) for the refresh: a caller that arrives
+    second reads the pair the first one stored and spends nothing."""
     from backend.datasources import secrets
-    execute("UPDATE commerce_connections SET credentials_enc = %s, updated_at = NOW() WHERE id = %s",
-            (secrets.encrypt(json.dumps(creds)), connection_id))
+    from backend.db.connection import transaction
+
+    def guard(current: dict, do_refresh) -> dict:
+        import time
+        with transaction() as conn:
+            r = query_one("SELECT credentials_enc FROM commerce_connections WHERE id = %s FOR UPDATE",
+                          (connection_id,), conn=conn)
+            if not r or not r.get("credentials_enc"):
+                return do_refresh(current)           # deleted meanwhile: nothing to store
+            stored = json.loads(secrets.decrypt(r["credentials_enc"]))
+            if (stored.get("refresh_token") != current.get("refresh_token")
+                    and int(stored.get("expires_at") or 0) - time.time() > mercadolibre.REFRESH_MARGIN_S):
+                return stored                         # somebody else just refreshed
+            fresh = do_refresh(stored)
+            execute("UPDATE commerce_connections SET credentials_enc = %s, updated_at = NOW() WHERE id = %s",
+                    (secrets.encrypt(json.dumps(fresh)), connection_id), conn=conn)
+            return fresh
+    return guard
 
 
 def connector_for(row: dict) -> base.Connector:
@@ -173,7 +196,7 @@ def connector_for(row: dict) -> base.Connector:
     if vendor == "mercadolibre":
         cid, secret = require_configured(vendor, row["tenant_id"])
         return mercadolibre.MercadoLibre(creds, client_id=cid, client_secret=secret,
-                                         on_tokens=lambda c: _store_creds(row["id"], c))
+                                         guard=_refresh_guard(row["id"]))
     raise _bad("commerce_vendor_unknown", "Unknown store vendor.", 422, vendor=str(vendor)[:20])
 
 
@@ -488,6 +511,19 @@ def _create_dataset(tenant_id: str, user_id: str, row: dict, rows: list[dict]) -
     return dataset_id, size
 
 
+def _discard_dataset(tenant_id: str, dataset_id: str) -> None:
+    """Remove a dataset this module created seconds ago and no one has read."""
+    from backend.storage import paths
+    execute("DELETE FROM datasets WHERE id = %s AND tenant_id = %s", (dataset_id, tenant_id))
+    folder = paths.dataset_dir(tenant_id, dataset_id)
+    for p in folder.glob("*"):
+        p.unlink(missing_ok=True)
+    try:
+        folder.rmdir()
+    except OSError:
+        pass
+
+
 def _initial_load(row: dict, conn: base.Connector, stats: dict) -> None:
     from backend.datasources import service as ds
     since = (datetime.now(timezone.utc).date() - timedelta(days=int(row["history_days"]))).isoformat()
@@ -499,8 +535,13 @@ def _initial_load(row: dict, conn: base.Connector, stats: dict) -> None:
                    409, since=since)
     dataset_id, _ = _create_dataset(row["tenant_id"], row.get("created_by") or "system", row, rows)
     newest = max(r["date"] for r in rows)
-    execute("UPDATE commerce_connections SET sales_dataset_id = %s, latest_date = %s, enabled = TRUE "
-            "WHERE id = %s", (dataset_id, newest, row["id"]))
+    won = query_one("UPDATE commerce_connections SET sales_dataset_id = %s, latest_date = %s, enabled = TRUE "
+                    "WHERE id = %s AND sales_dataset_id IS NULL RETURNING id", (dataset_id, newest, row["id"]))
+    if not won:
+        # A second run (the lease of a very long read had lapsed) loaded first. Its
+        # dataset is the connection's; this one was never shared, so it is dropped.
+        _discard_dataset(row["tenant_id"], dataset_id)
+        raise _bad("commerce_running", "This connection is already syncing.", 409)
     row["sales_dataset_id"], row["latest_date"], row["enabled"] = dataset_id, newest, True
     ds._track_new_sales(row["tenant_id"], dataset_id)
     stats.update(initial_load=True, total_rows=len(rows), latest_date=newest, changed=True)
@@ -572,7 +613,8 @@ def run(row: dict) -> dict:
             stats["stock"] = _sync_stock(row, conn)
     except AppError as exc:
         stats["error"] = exc.code
-        _fail(row, exc)
+        if exc.code != "commerce_running":      # the other run owns the state and the lease
+            _fail(row, exc)
     except Exception as exc:  # noqa: BLE001 - the last net: the state must say it failed
         log.exception("commerce sync %s failed", row.get("id"))
         stats["error"] = "commerce_sync_failed"

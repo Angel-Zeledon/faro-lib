@@ -53,6 +53,16 @@ def normalize_domain(text: Any) -> str:
     return raw
 
 
+def _stuck(sent: Optional[str], page_info: dict) -> bool:
+    """True when a page claims there is more but its cursor did not move: asking
+    again would return the same page for ever."""
+    return bool(page_info.get("hasNextPage")) and page_info.get("endCursor") == sent
+
+
+def _stuck_error() -> AppError:
+    return AppError("commerce_bad_response", "Shopify kept answering the same page.", status_code=502)
+
+
 ORDERS_QUERY = """
 query Orders($first: Int!, $after: String, $q: String!, $lines: Int!) {
   orders(first: $first, after: $after, query: $q, sortKey: CREATED_AT) {
@@ -196,11 +206,13 @@ class Shopify(Connector):
                 nodes = list(lines.get("nodes") or [])
                 page = lines.get("pageInfo") or {}
                 while page.get("hasNextPage"):
-                    more = self._gql(MORE_LINES_QUERY, {"id": order.get("id"), "after": page.get("endCursor"),
-                                                        "lines": 50})
+                    sent = page.get("endCursor")
+                    more = self._gql(MORE_LINES_QUERY, {"id": order.get("id"), "after": sent, "lines": 50})
                     extra = ((more.get("node") or {}).get("lineItems")) or {}
                     nodes += extra.get("nodes") or []
                     page = extra.get("pageInfo") or {}
+                    if _stuck(sent, page):
+                        raise _stuck_error()
                 for line in nodes:
                     sku = clean_sku(line.get("sku"))
                     if not sku:
@@ -222,6 +234,8 @@ class Shopify(Connector):
             info = conn.get("pageInfo") or {}
             if not info.get("hasNextPage"):
                 return rows, report
+            if _stuck(after, info):
+                raise _stuck_error()
             after = info.get("endCursor")
             if not after:
                 report.warn("pagination_cursor_missing")
@@ -268,6 +282,8 @@ class Shopify(Connector):
                     report.warn("truncated")
                     return list(totals.values()), report
             info = conn.get("pageInfo") or {}
+            if _stuck(after, info):
+                raise _stuck_error()
             after = info.get("endCursor")
             if not info.get("hasNextPage") or not after:
                 return list(totals.values()), report

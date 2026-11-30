@@ -83,3 +83,14 @@ def test_a_product_that_borrows_its_forecast_is_not_offered(client, viewer_heade
     svc.create(tid, "usr_test", new_sku="BORROWER", reference_skus=["REAL"])
     data = client.get(URL, params={"sku": "NEW"}, headers=viewer_headers).json()["data"]
     assert [s["sku"] for s in data["suggestions"]] == ["REAL"]
+
+
+def test_a_sku_stocked_in_two_warehouses_is_suggested_once(client, viewer_headers, registered_user):
+    tid = registered_user["tenant"]["id"]
+    _catalog(tid)
+    # The same sibling also lives in a second warehouse: one product, two stock rows.
+    _stock(tid, "SIB", display_name="Cafe Molido Premium 250g", category="cafe", brand="ALTURA",
+           unit_of_measure="bag", sale_price=8.5, warehouse="norte")
+    assert len(query("SELECT 1 FROM inventory_stock WHERE tenant_id = %s AND sku = 'SIB'", (tid,))) == 2
+    data = client.get(URL, params={"sku": "NEW"}, headers=viewer_headers).json()["data"]
+    assert [s["sku"] for s in data["suggestions"]] == ["SIB"]
