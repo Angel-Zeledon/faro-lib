@@ -502,3 +502,46 @@ class TestTwoFirstLoadsRacing:
         assert out.status_code == 200 and out.json()["data"]["run"]["error"] == "commerce_running"
         assert row(cid)["sales_dataset_id"] == "ds_winner"
         assert {r["id"] for r in query("SELECT id FROM datasets WHERE tenant_id=%s", (tid,))} == before
+
+
+class TestLeaseLostDuringARead:
+    def test_a_run_whose_lease_was_taken_over_does_not_swap_the_window(
+            self, client, analyst_headers, registered_user, vendor, monkeypatch):
+        from backend.commerce.shopify import Shopify
+        tid = registered_user["tenant"]["id"]
+        cid = connect_tested(client, analyst_headers)["id"]
+        sync(client, analyst_headers, cid)
+        ds_id = row(cid)["sales_dataset_id"]
+        before = dataset_rows(tid, ds_id)
+        # The store now has a cancelled order, so this run WOULD change the data.
+        p2 = fx("shopify_orders_page2.json")
+        p2["data"]["orders"]["nodes"][0]["cancelledAt"] = "2024-01-05T00:00:00Z"
+        vendor.orders(fx("shopify_orders_page1.json"), p2)
+        leased = service.claim_due.__globals__["query"](
+            "UPDATE commerce_connections SET lease_until = NOW() + interval '30 minutes' WHERE id = %s RETURNING *",
+            (cid,))[0]
+        real = Shopify.read_sales
+
+        def read_while_another_run_claims(self, *a, **kw):
+            out = real(self, *a, **kw)
+            execute("UPDATE commerce_connections SET lease_until = NOW() + interval '31 minutes' WHERE id = %s",
+                    (cid,))
+            return out
+        monkeypatch.setattr(Shopify, "read_sales", read_while_another_run_claims)
+        stats = service.run(dict(leased))
+        assert stats["error"] == "commerce_running"
+        assert dataset_rows(tid, ds_id) == before
+        assert row(cid)["lease_until"] is not None          # the new owner's lease is untouched
+
+
+class TestPendingOauthRows:
+    def test_starting_again_replaces_the_persons_unfinished_start(self, client, analyst_headers,
+                                                                   registered_user, monkeypatch):
+        monkeypatch.setattr(settings, "tiendanube_client_id", "APP")
+        monkeypatch.setattr(settings, "tiendanube_client_secret", "S")
+        tid = registered_user["tenant"]["id"]
+        for _ in range(3):
+            assert client.post("/api/v1/commerce/oauth/start", json={"vendor": "tiendanube"},
+                               headers=analyst_headers).status_code == 200
+        assert query_one("SELECT COUNT(*) AS n FROM commerce_connections WHERE tenant_id=%s "
+                         "AND status='pending_oauth'", (tid,))["n"] == 1
