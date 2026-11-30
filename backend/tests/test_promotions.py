@@ -84,6 +84,13 @@ def _body(skus, start, end, **kw):
             "scope_values": list(skus), **kw}
 
 
+@pytest.fixture(autouse=True)
+def _skus_exist_for_these_tests(monkeypatch):
+    """These tests plan promotions on bare SKU codes; the real "unknown SKU" check
+    is exercised in test_polish_core.py."""
+    monkeypatch.setattr(svc, "_unknown_skus", lambda tenant_id, skus: [])
+
+
 @pytest.fixture
 def tid(registered_user):
     return registered_user["tenant"]["id"]

@@ -20,12 +20,14 @@ import { formatMoney } from '@/lib/currency'
 import { localeFor } from '@/lib/numberLocale'
 import type { ExpiryRiskResponse } from '@/lib/types'
 import { useErrorDetail } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 
 const C = { border: 'var(--border)', text: 'var(--text)', muted: 'var(--muted)', dim: 'var(--dim)', red: '#C0504D', amber: '#B7791F' }
 
 export default function ExpiryRiskPanel() {
   const { t, lang } = useLanguage()
   const errorDetail = useErrorDetail()
+  const confirm = useConfirm()
   const narrow = useIsNarrow()
   const role = getUser()?.role
   const canEdit = role === 'admin' || role === 'analyst'
@@ -76,6 +78,11 @@ export default function ExpiryRiskPanel() {
   }
 
   async function remove(lotId: string) {
+    const ok = await confirm({
+      title: t('expiry.remove_title'), message: t('expiry.remove_body'),
+      confirmLabel: t('expiry.remove'), danger: true,
+    })
+    if (!ok) return
     try { await deleteLot(lotId); load() } catch (e: unknown) { setError(errorDetail(e) || t('common.error')) }
   }
 

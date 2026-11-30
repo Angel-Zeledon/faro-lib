@@ -29,6 +29,8 @@ class TestPromotionMeasuredTooEarly:
     def test_measuring_before_the_sales_are_loaded_does_not_lock_the_promotion(
             self, client, auth_headers, analyst_headers, tid):
         a = _sku()
+        from backend.inventory import service as inv_svc
+        inv_svc.upsert_stock(tid, a, {"current_stock": 5})
         start = H0 + timedelta(days=200)
         pid = client.post("/api/v1/promotions", headers=analyst_headers,
                           json=_body([a], start, start + timedelta(days=5),
@@ -124,3 +126,38 @@ class TestShelfLifeThroughPatch:
                              json={"shelf_life_days": 45, "warehouse": wh}, headers=analyst_headers)
             assert r.status_code == 200, r.text
         assert self._stock_rows(tid, "SL-TWO") == {"principal": 45, "Norte": 45}
+
+
+# ── Promotions: unknown SKUs ─────────────────────────────────────────────────
+
+class TestPromotionUnknownSkus:
+    def test_unknown_skus_are_refused_with_a_code_and_nothing_is_written(
+            self, client, analyst_headers, test_tenant):
+        from backend.inventory import service as inv_svc
+        tid = test_tenant["id"]
+        inv_svc.upsert_stock(tid, "REAL-1", {"current_stock": 3})
+        today = H0 + timedelta(days=400)
+        r = client.post("/api/v1/promotions", headers=analyst_headers,
+                        json=_body(["REAL-1", "TYPO-9", "TYPO-8"], today, today + timedelta(days=3)))
+        assert r.status_code == 422, r.text
+        body = r.json()
+        assert body["error_code"] == "promotion_unknown_skus"
+        assert "TYPO-9" in body["error_params"]["skus"] and "TYPO-8" in body["error_params"]["skus"]
+        assert "REAL-1" not in body["error_params"]["skus"]
+        assert query_one("SELECT COUNT(*) AS n FROM promotions WHERE tenant_id = %s", (tid,))["n"] == 0
+
+    def test_known_skus_are_accepted_and_a_patch_cannot_introduce_a_typo(
+            self, client, analyst_headers, test_tenant):
+        from backend.inventory import service as inv_svc
+        tid = test_tenant["id"]
+        inv_svc.upsert_stock(tid, "REAL-2", {"current_stock": 3})
+        today = H0 + timedelta(days=400)
+        r = client.post("/api/v1/promotions", headers=analyst_headers,
+                        json=_body(["REAL-2"], today, today + timedelta(days=3)))
+        assert r.status_code == 201, r.text
+        pid = r.json()["data"]["id"]
+        r = client.patch(f"/api/v1/promotions/{pid}", headers=analyst_headers,
+                         json={"scope_values": ["REAL-2", "NOPE"]})
+        assert r.status_code == 422 and r.json()["error_code"] == "promotion_unknown_skus"
+        row = query_one("SELECT scope_values FROM promotions WHERE id = %s", (pid,))
+        assert row["scope_values"] == ["REAL-2"]

@@ -101,6 +101,15 @@ def _clean_scope(scope_type: str, values: list[str]) -> list[str]:
     return list(seen.values())
 
 
+def _unknown_skus(tenant_id: str, skus: list[str]) -> list[str]:
+    """SKUs of the list that have no stock row (a typo would plan a promotion
+    that silently moves nothing)."""
+    known = {r["sku"] for r in query(
+        "SELECT DISTINCT sku FROM inventory_stock WHERE tenant_id = %s AND sku = ANY(%s)",
+        (tenant_id, list(skus)))}
+    return [s for s in skus if s not in known]
+
+
 def _validate(tenant_id: str, data: dict) -> dict:
     try:
         start = date.fromisoformat(str(data["start_date"])[:10])
@@ -127,6 +136,13 @@ def _validate(tenant_id: str, data: dict) -> dict:
     if scope_type not in SCOPE_TYPES:
         raise AppError("promotion_scope_invalid", "scope_type must be 'sku' or 'category'")
     scope_values = _clean_scope(scope_type, data.get("scope_values") or [])
+    if scope_type == "sku":
+        missing = _unknown_skus(tenant_id, scope_values)
+        if missing:
+            raise AppError("promotion_unknown_skus",
+                           "These SKUs are not in the inventory: " + ", ".join(missing[:20]),
+                           status_code=422,
+                           params={"skus": ", ".join(missing[:20]), "count": len(missing)})
     warehouse = (data.get("warehouse") or "").strip() or None
     if warehouse and not query_one(
             "SELECT 1 FROM warehouses WHERE tenant_id = %s AND lower(name) = lower(%s)",
