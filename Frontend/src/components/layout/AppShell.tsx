@@ -25,6 +25,7 @@ import { CapabilitiesProvider } from '@/lib/capabilities'
 import { UpgradeProvider } from '@/components/limits/UpgradeDialog'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import VerifyEmailBanner from './VerifyEmailBanner'
+import IdentitySync from './IdentitySync'
 import TrialBanner from './TrialBanner'
 import AppIntro from './AppIntro'
 import { PwaRegister } from './PwaRegister'
@@ -151,6 +152,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <TrialBanner />
           <ReadOnlyBanner />
           <VerifyEmailBanner />
+          <IdentitySync />
           <DesktopOnlyNotice />
           {/* One entrance for every route, instead of the four screens that
               each hand-rolled their own fade at a different duration. Keyed on
