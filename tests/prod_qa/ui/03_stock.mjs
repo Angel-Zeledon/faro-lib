@@ -160,6 +160,8 @@ export const FLOWS = [
     const u = await browser(s.A.email)
     try {
       await u.go('/inventario', 5000)
+      // The app shows its loading splash first; wait for the totals to paint.
+      await u.waitText(/Total de productos/, 60_000)
       await shot(u.page, id)
       const t = await u.text()
       const m = t.match(/(\d+)\s*Total de productos/)

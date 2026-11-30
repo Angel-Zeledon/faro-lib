@@ -1,14 +1,18 @@
 // Area 5 - suppliers, warehouses, transfers, losses and counts on the database-fed stock.
-import { browser, runFlows, check, one, shot } from './lib.mjs'
+import { browser, runFlows, check, one, shot, BASE } from './lib.mjs'
 
 const T = s => s.A.tenant_id
 const stockOf = (s, sku, wh) => Number((one('SELECT current_stock FROM inventory_stock WHERE tenant_id=%s AND sku=%s AND warehouse=%s', [T(s), sku, wh]) || {}).current_stock ?? NaN)
-const call = (u, method, path, body) => u.page.evaluate(async ([m, p, b]) => {
+/** The API helper reads the token from the app's storage: a blank page has none, so open the app first. */
+const ensureOnApp = async u => {
+  if (!u.page.url().startsWith(BASE)) { await u.page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }); await u.page.waitForTimeout(1500) }
+}
+const call = (u, method, path, body) => ensureOnApp(u).then(() => u.page.evaluate(async ([m, p, b]) => {
   const t = localStorage.getItem('fp_access_token')
   const r = await fetch('/api' + p, { method: m, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
   let j = null; try { j = await r.json() } catch { /* empty */ }
   return { status: r.status, body: j }
-}, [method, path, body])
+}, [method, path, body]))
 const supName = s => `Molinos del Valle ${s.run}`
 
 async function supplierForm(u) {
@@ -63,7 +67,8 @@ export const FLOWS = [
       await u.page.waitForTimeout(800)
       await u.page.locator('[name=supplier_email]').fill('')
       await u.page.locator('[name=supplier_notes]').fill('')
-      await u.button(/^(Guardar|Guardar cambios)$/).click()
+      // The edit form is a modal with its own "Actualizar" button (the page has others).
+      await u.page.getByRole('button', { name: /^(Guardar|Guardar cambios|Actualizar)$/ }).last().click()
       await u.page.waitForTimeout(2500)
       await shot(u.page, id)
       const row = one('SELECT email, notes, lead_time_days FROM suppliers WHERE id=%s', [s.sup])
@@ -126,14 +131,16 @@ export const FLOWS = [
       await u.button(/Empezar conteo/).click()
       await u.page.waitForTimeout(3000)
       await shot(u.page, id, 'started')
-      const c = one('SELECT id FROM stock_counts WHERE tenant_id=%s ORDER BY created_at DESC LIMIT 1', [T(s)])
+      const c = one('SELECT id, warehouse FROM stock_counts WHERE tenant_id=%s ORDER BY created_at DESC LIMIT 1', [T(s)])
       check(c, 'no count started')
-      const before = stockOf(s, 'SKU-043', 'Central')
-      const line = await call(u, 'PUT', `/inventory/stock-counts/${c.id}/lines`, { sku: 'SKU-043', warehouse: 'Central', counted_qty: before + 7 })
+      // The count is for the warehouse the screen opened (the line takes its warehouse from the count).
+      const before = stockOf(s, 'SKU-043', c.warehouse)
+      const line = await call(u, 'PUT', `/inventory/stock-counts/${c.id}/lines`, { sku: 'SKU-043', quantity: before + 7, mode: 'set' })
+      check(line.status === 200, `counting one line answered ${line.status} ${JSON.stringify(line.body?.error_code || '')}`)
       await call(u, 'POST', `/inventory/stock-counts/${c.id}/close`)
       const a1 = await call(u, 'POST', `/inventory/stock-counts/${c.id}/apply`, {})
       const a2 = await call(u, 'POST', `/inventory/stock-counts/${c.id}/apply`, {})
-      const after = stockOf(s, 'SKU-043', 'Central')
+      const after = stockOf(s, 'SKU-043', c.warehouse)
       check(after === before + 7, `stock ${before} -> ${after}`)
       check(a2.status >= 400 || after === before + 7, 'second apply moved stock again')
       return `line ${line.status}; apply ${a1.status}, again ${a2.status}; ${before} -> ${after}`

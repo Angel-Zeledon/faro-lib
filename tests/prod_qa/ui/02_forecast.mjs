@@ -1,9 +1,26 @@
 // Area 2 - forecasting from the customer's database (Mis ventas, Pronósticos, Historial).
-import { browser, runFlows, check, sql, one, erp, shot } from './lib.mjs'
+import { browser, runFlows, check, sql, one, erp, shot, secret, RUN } from './lib.mjs'
+import { join } from 'node:path'
 
 const T = s => s.A.tenant_id
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const sourceName = s => `ERP cliente ${s.run}`
+const HOST = process.env.QA_CLIENT_DB_HOST || '179.236.228.223'
+const PORT = process.env.QA_CLIENT_DB_PORT || '6543'
+
+// Same form as 01_sources.mjs (the customer Postgres, TLS verify-ca).
+async function fillDb(u, { name, password }) {
+  const p = u.page
+  await p.locator('input[name=name]').fill(name)
+  await p.locator('select[name=engine]').selectOption('postgresql').catch(() => {})
+  await p.locator('input[name=host]').fill(HOST)
+  await p.locator('input[name=port]').fill(String(PORT))
+  await p.locator('input[name=database]').fill('postgres')
+  await p.locator('input[name=username]').fill('stockai_ro')
+  await p.locator('input[name=password]').fill(password)
+  await p.locator('select[name=ssl_mode]').selectOption('verify-ca')
+  await p.locator('input[type=file]').last().setInputFiles(join(RUN, 'ca.crt'))
+}
 
 async function useDataset(u, name, { weekly = true } = {}) {
   const p = u.page
@@ -57,23 +74,31 @@ export const FLOWS = [
   }],
 
   ['F13', 'a messy ERP table becomes a dataset from the editor and the wizard explains every problem', async (s, id) => {
+    // Its own connection: the query editor saves the source's query, and the
+    // sales sync of sourceName(s) must keep its own query (F15/F16 read it).
+    const messyName = `Tienda B ${s.run}`
     const u = await browser(s.A.email)
     try {
       await u.go('/archivos', 2500)
-      await u.page.getByText(sourceName(s), { exact: true }).first().click()
-      await u.page.waitForTimeout(2500)
+      await u.button(/Nueva fuente de datos/).click()
+      await u.page.waitForTimeout(500)
+      await u.button(/^Base de datos$/).click()
+      await u.page.waitForTimeout(800)
+      await fillDb(u, { name: messyName, password: secret('client_db_password') })
+      await u.button(/Crear conexión/).click()
+      check(await u.waitText(/Conectada/, 60_000), 'no "Conectada" for the messy table source')
+      await u.page.waitForTimeout(1500)
       const ed = u.page.locator('.cm-content, textarea').last()
       await ed.click(); await u.page.keyboard.press('Control+A'); await u.page.keyboard.press('Delete')
       await u.page.keyboard.insertText('select * from tienda_b.sales')
       await u.button(/^Ejecutar$/).click()
       await u.page.waitForTimeout(3000)
       await u.button(/Usar como dataset/).click()
-      await u.page.waitForTimeout(1500)
-      const nameBox = u.page.getByRole('dialog').locator('input').first()
-      if (await nameBox.count()) { await nameBox.fill(`Tienda B ${s.run}`); await u.page.getByRole('dialog').getByRole('button', { name: /Crear|Guardar|Usar/ }).last().click() }
+      // "Usar como dataset" creates the dataset at once, with no dialog, named
+      // after the source plus " (SQL)" (the toast says so).
       check(await u.waitText(/Dataset creado/, 60_000), 'no confirmation')
       for (let i = 0; i < 60 && Number(one("SELECT count(*) AS n FROM jobs WHERE tenant_id=%s AND status IN ('RUNNING','QUEUED')", [T(s)]).n); i++) await sleep(15_000)
-      await useDataset(u, `Tienda B ${s.run}`, { weekly: false })
+      await useDataset(u, `${messyName} (SQL)`, { weekly: false })
       check(await u.waitText(/Leímos|Revisa esto/, 120_000), 'wizard did not read it')
       await shot(u.page, id)
       const t = await u.text()
@@ -128,7 +153,7 @@ export const FLOWS = [
       await shot(u.page, id)
       let run
       for (let i = 0; i < 40; i++) {
-        run = one('SELECT * FROM schedule_runs WHERE tenant_id=%s ORDER BY created_at DESC LIMIT 1', [T(s)])
+        run = one('SELECT * FROM schedule_runs WHERE tenant_id=%s ORDER BY ran_at DESC LIMIT 1', [T(s)])
         if (Number(one('SELECT count(*) AS n FROM schedule_runs WHERE tenant_id=%s', [T(s)]).n) > Number(before)) break
         await sleep(15_000)
       }
@@ -167,7 +192,8 @@ export const FLOWS = [
       await u.page.getByRole('button', { name: /Eliminar/ }).first().click()
       await u.page.waitForTimeout(800)
       const dlg = u.page.getByRole('dialog').last()
-      if (await dlg.count()) await dlg.getByRole('button', { name: /Eliminar/ }).last().click()
+      // The dialog asks 'Eliminar "<name>"?' and its confirm button is "Confirmar".
+      if (await dlg.count()) await dlg.getByRole('button', { name: /^Confirmar$/ }).click()
       await u.page.waitForTimeout(3000)
       await shot(u.page, id)
       const row = one('SELECT id FROM datasets WHERE id=%s', [s.src])

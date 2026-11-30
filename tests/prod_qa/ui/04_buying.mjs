@@ -1,18 +1,30 @@
 // Area 4 - buying on the stock and forecast that came from the database (Panel de compras, Pedidos).
-import { browser, runFlows, check, sql, one, shot } from './lib.mjs'
+import { browser, runFlows, check, sql, one, shot, BASE } from './lib.mjs'
 
 const T = s => s.A.tenant_id
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const stockOf = (s, sku, wh) => Number((one('SELECT current_stock FROM inventory_stock WHERE tenant_id=%s AND sku=%s AND warehouse=%s', [T(s), sku, wh]) || {}).current_stock ?? NaN)
 const lastPo = s => one('SELECT * FROM inventory_po_log WHERE tenant_id=%s ORDER BY generated_at DESC LIMIT 1', [T(s)])
-const call = (u, method, path, body) => u.page.evaluate(async ([m, p, b]) => {
+/** The API helper reads the token from the app's storage: a blank page has none, so open the app first. */
+const ensureOnApp = async u => {
+  if (!u.page.url().startsWith(BASE)) { await u.page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }); await u.page.waitForTimeout(1500) }
+}
+const call = (u, method, path, body) => ensureOnApp(u).then(() => u.page.evaluate(async ([m, p, b]) => {
   const t = localStorage.getItem('fp_access_token')
   const r = await fetch('/api' + p, { method: m, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
   let j = null; try { j = await r.json() } catch { /* empty */ }
   return { status: r.status, body: j }
-}, [method, path, body])
+}, [method, path, body]))
+
+/** Switches the company's hard budgets off, so later flows that order unpriced lines are not refused by them. */
+async function deactivateHardBudgets(u, s) {
+  const rows = sql('SELECT root_id, revision FROM purchase_budgets WHERE tenant_id=%s AND hard_cap AND active AND superseded_by IS NULL', [T(s)])
+  for (const r of rows) await call(u, 'PATCH', `/inventory/budgets/${r.root_id}`, { expected_revision: r.revision, active: false })
+}
 
 async function ensureSuppliers(u, s) {
+  // The API helper reads the token from the page's storage: the page must be on the app first.
+  await u.go('/pedidos', 2500)
   const list = (await call(u, 'GET', '/inventory/suppliers')).body?.data || []
   const find = n => list.find(x => x.name === n)
   if (!find('Distribuidora Andina S.A.'))
@@ -26,9 +38,11 @@ async function newOrder(u, { supplier, warehouse = 'Central', lines }) {
   const p = u.page
   await u.go('/pedidos', 3000)
   await u.button(/^Nueva orden$/).click()
-  const dlg = p.getByRole('dialog').last()
-  await dlg.getByLabel('Proveedor').first().selectOption({ label: supplier })
-  await dlg.getByLabel('Bodega de destino').selectOption(warehouse).catch(() => {})
+  // The manual-order modal is a plain div (no role=dialog), so it is found by its heading and button.
+  const dlg = p.locator('div').filter({ hasText: 'Nueva orden de compra' }).filter({ has: p.getByRole('button', { name: 'Crear orden', exact: true }) }).last()
+  await dlg.waitFor({ timeout: 15_000 })
+  await dlg.locator('select').nth(0).selectOption({ label: supplier })
+  await dlg.locator('select').nth(1).selectOption(warehouse).catch(() => {})
   for (let i = 0; i < lines.length; i++) {
     if (i > 0) await dlg.getByRole('button', { name: /Agregar producto/ }).click()
     const row = dlg.locator('tbody tr, [data-line]').nth(i)
@@ -71,11 +85,11 @@ export const FLOWS = [
       const ap = u.page.getByRole('button', { name: /^Aprobar$/ })
       await ap.nth(0).click(); await u.page.waitForTimeout(700)
       await ap.nth(0).click(); await u.page.waitForTimeout(700)
-      const make = u.page.getByRole('button', { name: /pedido de compra|Generar pedido|Bajar pedido/ }).last()
+      const make = u.page.getByRole('button', { name: /Descargar orden de compra|pedido de compra|Generar pedido|Bajar pedido/ }).last()
       await make.click()
       await u.page.waitForTimeout(4000)
       const dlg = u.page.getByRole('dialog').last()
-      if (await dlg.count()) { const ok = dlg.getByRole('button', { name: /Confirmar|Generar|Crear|Bajar/ }).last(); if (await ok.count()) await ok.click(); await u.page.waitForTimeout(3000) }
+      if (await dlg.count()) { const ok = dlg.getByRole('button', { name: /Confirmar|Generar|Crear|Bajar|Descargar/ }).last(); if (await ok.count()) await ok.click(); await u.page.waitForTimeout(3000) }
       await shot(u.page, id)
       const after = Number(one('SELECT count(*) AS n FROM inventory_po_log WHERE tenant_id=%s', [T(s)]).n)
       check(after === before + 1, `orders ${before} -> ${after}`)
@@ -113,6 +127,7 @@ export const FLOWS = [
     const u = await browser(s.A.email)
     try {
       const before = Number(one('SELECT count(*) AS n FROM inventory_po_log WHERE tenant_id=%s', [T(s)]).n)
+      await u.go('/pedidos', 2500)
       const st = (await call(u, 'GET', '/inventory/budget/status')).body?.data
       if (!JSON.stringify(st || {}).includes('hard')) {
         await call(u, 'POST', '/inventory/budgets', { period_type: 'month', period_start: new Date().toISOString().slice(0, 8) + '01', amount: 1000, scope_type: 'company', hard_cap: true })
@@ -126,7 +141,7 @@ export const FLOWS = [
       check(after === before, 'the order over the hard budget was created')
       check(/presupuesto|tope/i.test(t), 'no budget explanation on screen')
       return 'refused with a budget message'
-    } finally { await u.close() }
+    } finally { await deactivateHardBudgets(u, s).catch(() => {}); await u.close() }
   }],
 
   ['F30', 'a small manual order is created, then received in two parts: stock rises by exactly what arrived', async (s, id) => {
@@ -196,6 +211,7 @@ export const FLOWS = [
   ['F33', 'a received order cannot be cancelled; an open one can, and its stock stays', async (s, id) => {
     const u = await browser(s.A.email)
     try {
+      await u.go('/pedidos', 2500)
       const recv = await call(u, 'POST', `/inventory/po/${s.po}/cancel`, { reason: 'qa' })
       check(recv.status === 409, `cancel of a received order answered ${recv.status}`)
       await u.go('/pedidos', 3000)
