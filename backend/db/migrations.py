@@ -2172,6 +2172,9 @@ _MIGRATIONS += _DECISION_OUTCOMES
 # Sales kept in step with a company's database (backend/sales_sync/).
 from backend.sales_sync.migrations import MIGRATIONS as _SALES_SYNC  # noqa: E402
 _MIGRATIONS += _SALES_SYNC
+# Online-store connections (backend/commerce/).
+from backend.commerce.migrations import MIGRATIONS as _COMMERCE  # noqa: E402
+_MIGRATIONS += _COMMERCE
 # Sandbox tenants for building an integration (backend/sandbox/).
 from backend.sandbox.migrations import MIGRATIONS as _SANDBOX  # noqa: E402
 _MIGRATIONS += _SANDBOX

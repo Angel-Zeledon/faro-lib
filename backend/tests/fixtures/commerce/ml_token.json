@@ -1,0 +1,12 @@
+{
+  "_source": "https://developers.mercadolibre.com.ar/en_us/authentication-and-authorization",
+  "_provenance": "The vendor's developer site refused automated fetches (HTTP 403) when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification. Fields: access_token, token_type, expires_in (21600 = 6 h), scope, user_id, refresh_token.",
+  "body": {
+    "access_token": "APP_USR-123-new",
+    "token_type": "Bearer",
+    "expires_in": 21600,
+    "scope": "offline_access read write",
+    "user_id": 8812345,
+    "refresh_token": "TG-new-refresh"
+  }
+}

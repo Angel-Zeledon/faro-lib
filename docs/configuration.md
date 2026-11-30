@@ -289,6 +289,40 @@ Step-by-step console instructions: `docs/social-login.md`. An existing account i
 
 Writable from the panel: `SOCIAL_LOGIN_ENABLED`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `MICROSOFT_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_SECRET`, `APPLE_OAUTH_SERVICE_ID`, `APPLE_OAUTH_TEAM_ID`, `APPLE_OAUTH_KEY_ID`, `APPLE_OAUTH_PRIVATE_KEY`.
 
+## `mercadolibre` - MercadoLibre sales and stock connector (beta, read-only).
+
+*Kind:* external service. *Editable from the panel:* yes. *Per tenant:* no. *Connection test:* no.
+
+**What is lost without it:** The MercadoLibre option under 'Online store' in Data sources reports itself unavailable and names this setting. Shopify and Tiendanube, uploads and database connections keep working.
+
+**Minimum to turn it on:** `MERCADOLIBRE_CLIENT_ID`, `MERCADOLIBRE_CLIENT_SECRET`
+
+Create an application in the MercadoLibre developers site and register this redirect URI: <FRONTEND_URL>/api/v1/commerce/oauth/callback . The connector only reads orders and listings; it never writes to the store.
+
+| Variable | Default | Notes | What it does |
+|---|---|---|---|
+| `MERCADOLIBRE_CLIENT_ID` | - | required | App ID of the MercadoLibre application whose users authorise StockAI. |
+| `MERCADOLIBRE_CLIENT_SECRET` | - | required, secret | Secret key of that MercadoLibre application. |
+
+Writable from the panel: `MERCADOLIBRE_CLIENT_ID`, `MERCADOLIBRE_CLIENT_SECRET`.
+
+## `tiendanube` - Tiendanube / Nuvemshop sales and stock connector (beta, read-only).
+
+*Kind:* external service. *Editable from the panel:* yes. *Per tenant:* no. *Connection test:* no.
+
+**What is lost without it:** The Tiendanube option under 'Online store' in Data sources reports itself unavailable and names this setting. Shopify and MercadoLibre, uploads and database connections keep working.
+
+**Minimum to turn it on:** `TIENDANUBE_CLIENT_ID`, `TIENDANUBE_CLIENT_SECRET`
+
+Register an application in the Tiendanube partners portal with the read_orders and read_products scopes and this redirect URL: <FRONTEND_URL>/api/v1/commerce/oauth/callback . The client id is the application's id in the authorise URL.
+
+| Variable | Default | Notes | What it does |
+|---|---|---|---|
+| `TIENDANUBE_CLIENT_ID` | - | required | Application id (client id) of the Tiendanube application. |
+| `TIENDANUBE_CLIENT_SECRET` | - | required, secret | Client secret of that Tiendanube application. |
+
+Writable from the panel: `TIENDANUBE_CLIENT_ID`, `TIENDANUBE_CLIENT_SECRET`.
+
 ## `inbound_email` - Receive sales files forwarded by e-mail to a private per-account address.
 
 *Kind:* deployment. *Editable from the panel:* no. *Per tenant:* no. *Connection test:* no.

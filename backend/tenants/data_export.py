@@ -123,6 +123,13 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     ("consensus_evidence", "consensus_evidence", "*"),
     ("spike_edits", "spike_edits", "*"),
     ("tenant_modules", "tenant_modules", "*"),
+    # Online-store connections: everything but the encrypted credentials and the
+    # one-time authorisation hashes.
+    ("commerce_connections", "commerce_connections",
+     "id, tenant_id, vendor, name, shop_ref, status, enabled, sync_stock, sales_dataset_id, "
+     "stock_profile_id, interval_minutes, window_days, history_days, reforecast_on_change, "
+     "latest_date, tested_at, last_run_at, last_ok_at, last_changed_at, last_error_code, "
+     "stock_state, created_by, created_at, updated_at"),
     ("spike_edit_applications", "spike_edit_applications", "*"),
     ("sku_analogies", "sku_analogies", "*"),
     # Inventory sync: the profiles (no secrets live here; the connection's
@@ -349,6 +356,7 @@ _DELETE_ORDER: list[str] = [
     # same reason as the rest. `sales_syncs` and `po_erp_references` are only
     # cleaned here.
     "sales_syncs",
+    "commerce_connections",
     "file_drop_files",
     "file_drop_sources",
     "po_erp_references",

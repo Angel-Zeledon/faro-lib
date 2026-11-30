@@ -701,6 +701,13 @@ def _sales_sync_loop() -> None:
     loop()
 
 
+# Online stores (backend/commerce/): Shopify, MercadoLibre, Tiendanube. Same
+# claim-loop shape as the sales sync.
+def _commerce_sync_loop() -> None:
+    from backend.commerce.scheduler import loop
+    loop()
+
+
 def enabled_components() -> list[str]:
     """Thread names start() will launch under the current settings.
 
@@ -714,6 +721,7 @@ def enabled_components() -> list[str]:
         components.append("inventory-sync")
         components.append("file-drop")
         components.append("sales-sync")
+        components.append("commerce-sync")
     if settings.scheduler_enabled:
         components += [
             "job-scheduler", "inventory-alerts", "overstock-snapshot",
@@ -737,6 +745,7 @@ _COMPONENT_TARGETS = {
     "inventory-sync":     _inventory_sync_loop,
     "file-drop":          _file_drop_loop,
     "sales-sync":         _sales_sync_loop,
+    "commerce-sync":      _commerce_sync_loop,
 }
 
 

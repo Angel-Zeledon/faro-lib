@@ -1,0 +1,140 @@
+{
+  "_source": "https://shopify.dev/docs/api/admin-graphql/latest/queries/inventoryItems",
+  "_provenance": "inventoryItems(first) with id, sku, tracked follows the documentation's example (element-151 tracked, draft-151). The nested inventoryLevels / location / quantities(names: [\"available\"]) shape follows the Admin GraphQL reference for InventoryItem and InventoryLevel (quantity name 'available' is listed in https://shopify.dev/docs/apps/build/orders-fulfillment/inventory-management-apps); the documentation pages fetched carried no sample response for it, so the response is derived by us.",
+  "body": {
+    "data": {
+      "inventoryItems": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": "S1"
+        },
+        "nodes": [
+          {
+            "id": "gid://shopify/InventoryItem/30322695",
+            "sku": "element-151",
+            "tracked": true,
+            "variant": {
+              "displayName": "Element 151"
+            },
+            "inventoryLevels": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "location": {
+                    "id": "gid://shopify/Location/1",
+                    "name": "Warehouse",
+                    "isActive": true
+                  },
+                  "quantities": [
+                    {
+                      "name": "available",
+                      "quantity": 7
+                    }
+                  ]
+                },
+                {
+                  "location": {
+                    "id": "gid://shopify/Location/2",
+                    "name": "Shop",
+                    "isActive": true
+                  },
+                  "quantities": [
+                    {
+                      "name": "available",
+                      "quantity": 3
+                    }
+                  ]
+                },
+                {
+                  "location": {
+                    "id": "gid://shopify/Location/3",
+                    "name": "Closed",
+                    "isActive": false
+                  },
+                  "quantities": [
+                    {
+                      "name": "available",
+                      "quantity": 500
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "gid://shopify/InventoryItem/30322696",
+            "sku": "draft-151",
+            "tracked": true,
+            "variant": {
+              "displayName": "Draft - 151cm"
+            },
+            "inventoryLevels": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "location": {
+                    "id": "gid://shopify/Location/1",
+                    "name": "Warehouse",
+                    "isActive": true
+                  },
+                  "quantities": [
+                    {
+                      "name": "available",
+                      "quantity": 20
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "gid://shopify/InventoryItem/30322697",
+            "sku": null,
+            "tracked": true,
+            "variant": {
+              "displayName": "Mystery variant"
+            },
+            "inventoryLevels": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "location": {
+                    "id": "gid://shopify/Location/1",
+                    "name": "Warehouse",
+                    "isActive": true
+                  },
+                  "quantities": [
+                    {
+                      "name": "available",
+                      "quantity": 9
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "gid://shopify/InventoryItem/30322698",
+            "sku": "gift-card",
+            "tracked": false,
+            "variant": {
+              "displayName": "Gift card"
+            },
+            "inventoryLevels": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": []
+            }
+          }
+        ]
+      }
+    }
+  }
+}

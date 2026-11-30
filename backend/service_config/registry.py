@@ -1450,6 +1450,67 @@ AI_PROVIDER = Service(
 )
 
 
+MERCADOLIBRE = Service(
+    key="mercadolibre",
+    kind="external",
+    summary="MercadoLibre sales and stock connector (beta, read-only).",
+    what_breaks=(
+        "The MercadoLibre option under 'Online store' in Data sources reports "
+        "itself unavailable and names this setting. Shopify and Tiendanube, "
+        "uploads and database connections keep working."
+    ),
+    docs_note=(
+        "Create an application in the MercadoLibre developers site and register "
+        "this redirect URI: <FRONTEND_URL>/api/v1/commerce/oauth/callback . "
+        "The connector only reads orders and listings; it never writes to the store."
+    ),
+    fields=(
+        ConfigField(
+            key="mercadolibre_client_id", env="MERCADOLIBRE_CLIENT_ID", required=True,
+            doc="App ID of the MercadoLibre application whose users authorise StockAI.",
+            example="1234567890123456",
+        ),
+        ConfigField(
+            key="mercadolibre_client_secret", env="MERCADOLIBRE_CLIENT_SECRET",
+            required=True, secret=True,
+            doc="Secret key of that MercadoLibre application.",
+            example="change-me",
+        ),
+    ),
+)
+
+
+TIENDANUBE = Service(
+    key="tiendanube",
+    kind="external",
+    summary="Tiendanube / Nuvemshop sales and stock connector (beta, read-only).",
+    what_breaks=(
+        "The Tiendanube option under 'Online store' in Data sources reports "
+        "itself unavailable and names this setting. Shopify and MercadoLibre, "
+        "uploads and database connections keep working."
+    ),
+    docs_note=(
+        "Register an application in the Tiendanube partners portal with the "
+        "read_orders and read_products scopes and this redirect URL: "
+        "<FRONTEND_URL>/api/v1/commerce/oauth/callback . The client id is the "
+        "application's id in the authorise URL."
+    ),
+    fields=(
+        ConfigField(
+            key="tiendanube_client_id", env="TIENDANUBE_CLIENT_ID", required=True,
+            doc="Application id (client id) of the Tiendanube application.",
+            example="1234",
+        ),
+        ConfigField(
+            key="tiendanube_client_secret", env="TIENDANUBE_CLIENT_SECRET",
+            required=True, secret=True,
+            doc="Client secret of that Tiendanube application.",
+            example="change-me",
+        ),
+    ),
+)
+
+
 SERVICES: tuple[Service, ...] = (
     CORE,
     LLM,
@@ -1462,6 +1523,8 @@ SERVICES: tuple[Service, ...] = (
     CONTACT,
     BILLING,
     SOCIAL_LOGIN,
+    MERCADOLIBRE,
+    TIENDANUBE,
     INBOUND_EMAIL,
     ENTERPRISE_SSO,
     WORKER,

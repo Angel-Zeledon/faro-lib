@@ -1,0 +1,9 @@
+{
+  "_source": "https://developers.mercadolibre.com.ar/en_us/authentication-and-authorization",
+  "_provenance": "The vendor's developer site refused automated fetches (HTTP 403) when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification.",
+  "body": {
+    "id": 8812345,
+    "nickname": "DISTRIBUIDORA.DEMO",
+    "site_id": "MLA"
+  }
+}

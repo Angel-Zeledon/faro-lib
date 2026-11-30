@@ -4519,3 +4519,81 @@ export const getLearningMe = () =>
   request<LearningMe>('GET', '/learning/me', undefined, { silent: true, authFlow: true })
 export const getLearningTeam = () =>
   request<LearningTeamRow[]>('GET', '/learning/team', undefined, { silent: true })
+
+// ── Online stores: Shopify, MercadoLibre, Tiendanube (backend/commerce/, beta) ──
+export type StoreVendor = 'shopify' | 'mercadolibre' | 'tiendanube'
+export interface StoreVendorInfo {
+  vendor: StoreVendor
+  available: boolean
+  auth: 'token' | 'oauth'
+  /** Installation settings that are missing when the connector is unavailable. */
+  missing: string[]
+  beta: boolean
+}
+export interface StoreProbeStep {
+  id: 'domain' | 'auth' | 'scopes' | 'sample'
+  status: 'ok' | 'failed' | 'skipped'
+  code?: string
+  params?: Record<string, unknown>
+}
+export interface StoreProbe {
+  ok: boolean
+  failed_step: string | null
+  steps: StoreProbeStep[]
+  facts: Record<string, unknown>
+}
+export interface StoreConnection {
+  id: string
+  vendor: StoreVendor
+  name: string
+  shop_ref: string | null
+  status: 'untested' | 'tested' | 'ok' | 'error' | 'blocked' | 'pending_oauth'
+  enabled: boolean
+  sync_stock: boolean
+  sales_dataset_id: string | null
+  dataset_name: string | null
+  stock_profile_id: string | null
+  interval_minutes: number
+  window_days: number
+  history_days: number
+  reforecast_on_change: boolean
+  latest_date: string | null
+  tested_at: string | null
+  last_test: StoreProbe | null
+  last_run_at: string | null
+  last_ok_at: string | null
+  last_changed_at: string | null
+  last_error_code: string | null
+  last_error_params: Record<string, unknown> | null
+  last_stats: Record<string, unknown> | null
+  stock_state: 'ok' | 'held' | 'error' | null
+  stock_stats: Record<string, unknown> | null
+  next_run_at: string | null
+  has_credentials: boolean
+  running: boolean
+}
+export interface StoreReport { skipped: Record<string, number>; samples: Record<string, string[]>; warnings: string[] }
+export interface StorePreview {
+  since: string
+  sales: { rows: number; skus: number; first_date: string | null; last_date: string | null; sample: Record<string, unknown>[]; report: StoreReport }
+  stock: { rows: number; sample: Record<string, unknown>[]; report: StoreReport; enabled: boolean }
+}
+export const getStoreVendors = () => request<StoreVendorInfo[]>('GET', '/commerce/vendors')
+export const getStoreConnections = () => request<StoreConnection[]>('GET', '/commerce/connections')
+export const createShopifyConnection = (body: {
+  name?: string; shop_domain: string; access_token: string; sync_stock?: boolean
+}) => request<StoreConnection>('POST', '/commerce/connections', body)
+export const probeStoreCredentials = (body: { vendor: StoreVendor; shop_domain?: string; access_token?: string }) =>
+  request<StoreProbe>('POST', '/commerce/probe', body)
+export const startStoreOauth = (body: { vendor: StoreVendor; name?: string; country?: string; sync_stock?: boolean }) =>
+  request<{ connection_id: string; authorize_url: string }>('POST', '/commerce/oauth/start', body)
+export const testStoreConnection = (id: string) => request<StoreProbe>('POST', `/commerce/connections/${id}/test`)
+export const previewStoreConnection = (id: string) => request<StorePreview>('POST', `/commerce/connections/${id}/preview`)
+export const syncStoreConnection = (id: string) =>
+  request<{ run: { error: string | null; changed?: boolean; total_rows?: number }; connection: StoreConnection }>(
+    'POST', `/commerce/connections/${id}/sync`)
+export const updateStoreConnection = (id: string, body: Partial<Pick<StoreConnection,
+  'name' | 'enabled' | 'sync_stock' | 'interval_minutes' | 'window_days' | 'reforecast_on_change'>>) =>
+  request<StoreConnection>('PATCH', `/commerce/connections/${id}`, body)
+export const deleteStoreConnection = (id: string) =>
+  request<{ deleted: boolean; dataset_id: string | null }>('DELETE', `/commerce/connections/${id}`)

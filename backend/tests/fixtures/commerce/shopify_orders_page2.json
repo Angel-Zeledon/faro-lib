@@ -1,0 +1,52 @@
+{
+  "_source": "https://shopify.dev/docs/api/admin-graphql/latest/queries/orders",
+  "_provenance": "Derived: the second page of the cursor walk (hasNextPage false).",
+  "body": {
+    "data": {
+      "orders": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": "CURSOR-2"
+        },
+        "nodes": [
+          {
+            "id": "gid://shopify/Order/158040888",
+            "name": "#2003",
+            "createdAt": "2024-01-04T15:00:00Z",
+            "cancelledAt": null,
+            "lineItems": {
+              "pageInfo": {
+                "hasNextPage": false,
+                "endCursor": null
+              },
+              "nodes": [
+                {
+                  "id": "gid://shopify/LineItem/5",
+                  "name": "Draft - 151cm",
+                  "quantity": 3,
+                  "sku": "draft-151",
+                  "originalUnitPriceSet": {
+                    "shopMoney": {
+                      "amount": "12.50"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "extensions": {
+      "cost": {
+        "requestedQueryCost": 101,
+        "actualQueryCost": 30,
+        "throttleStatus": {
+          "maximumAvailable": 1000.0,
+          "currentlyAvailable": 940,
+          "restoreRate": 50.0
+        }
+      }
+    }
+  }
+}

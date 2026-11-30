@@ -24,6 +24,7 @@ import { pt } from './serviceConfig.pt'
 export type ServiceKey =
   | 'core' | 'llm' | 'email' | 'whatsapp' | 'sms' | 'rag'
   | 'secret_storage' | 'contact' | 'billing' | 'social_login' | 'inbound_email' | 'enterprise_sso' | 'worker' | 'limits' | 'api_surface' | 'operations'
+  | 'mercadolibre' | 'tiendanube'
   | 'secret_storage' | 'contact' | 'social_login' | 'inbound_email' | 'enterprise_sso' | 'worker' | 'limits' | 'sql_sources' | 'api_surface' | 'operations' | 'ai_provider'
 
 /** Field keys, exactly as the registry declares them (= `Settings` attributes). */
@@ -50,6 +51,7 @@ export type FieldKey =
   | 'microsoft_oauth_client_id' | 'microsoft_oauth_client_secret'
   | 'apple_oauth_service_id' | 'apple_oauth_team_id' | 'apple_oauth_key_id'
   | 'apple_oauth_private_key'
+  | 'mercadolibre_client_id' | 'mercadolibre_client_secret' | 'tiendanube_client_id' | 'tiendanube_client_secret'
   | 'inbound_email_domain' | 'inbound_email_secret'
   | 'enterprise_sso_enabled'
   | 'worker_enabled' | 'scheduler_enabled' | 'worker_id'
@@ -228,6 +230,18 @@ const es: ServiceConfigCopy = {
       whatBreaks: 'Desaparecen los botones «Continuar con Google / Microsoft / Apple» del inicio de sesión y del registro; correo y contraseña siguen funcionando igual. Quien solo entraba con un proveedor debe usar «¿Olvidaste tu contraseña?» para crear una. Viene apagado: una instalación nueva muestra solo el formulario de correo hasta que configuras un proveedor Y enciendes SOCIAL_LOGIN_ENABLED.',
       note: 'Cada proveedor muestra su botón solo con el interruptor encendido y TODOS sus campos llenos; uno a medias nunca se ofrece. La URL de redirección que pide cada consola sale de FRONTEND_URL: <FRONTEND_URL>/api/v1/auth/oauth/google/callback, <FRONTEND_URL>/api/v1/auth/oauth/microsoft/callback y <FRONTEND_URL>/api/v1/auth/oauth/apple/callback. Paso a paso: docs/social-login.md. Una cuenta existente solo se vincula por un correo que el PROVEEDOR verificó; si aquí ese correo nunca se había verificado, se le quita la contraseña al vincular, porque quien la eligió nunca demostró ser dueño del buzón. Microsoft no verifica el correo de las cuentas de trabajo o escuela: ahí solo cuenta como verificado si envía `xms_edov` (agrégalo como reclamación opcional del token de ID en el registro de la app) o `email_verified`; las cuentas personales de Microsoft (outlook.com, hotmail.com…) se aceptan porque Microsoft verifica esos correos. Sin esa prueba, Microsoft no puede crear ni vincular una cuenta, solo entrar a una identidad vinculada antes.',
     },
+    mercadolibre: {
+      name: 'MercadoLibre (tienda en línea, beta)',
+      summary: 'Lee las ventas y las publicaciones de un vendedor de MercadoLibre. Solo lectura.',
+      whatBreaks: 'La opción MercadoLibre en «Tienda en línea» de Datos se declara no disponible y nombra este ajuste. Shopify, Tiendanube, los archivos y las bases de datos siguen funcionando.',
+      note: 'Crea una aplicación en el sitio de desarrolladores de MercadoLibre y registra esta URI de redirección: <FRONTEND_URL>/api/v1/commerce/oauth/callback. El conector solo lee pedidos y publicaciones; nunca escribe en la tienda.',
+    },
+    tiendanube: {
+      name: 'Tiendanube / Nuvemshop (tienda en línea, beta)',
+      summary: 'Lee los pedidos y las existencias de una tienda Tiendanube. Solo lectura.',
+      whatBreaks: 'La opción Tiendanube en «Tienda en línea» de Datos se declara no disponible y nombra este ajuste. Shopify, MercadoLibre, los archivos y las bases de datos siguen funcionando.',
+      note: 'Registra una aplicación en el portal de socios de Tiendanube con los permisos read_orders y read_products y esta URL de redirección: <FRONTEND_URL>/api/v1/commerce/oauth/callback. El ID de cliente es el ID de la aplicación en la URL de autorización.',
+    },
     inbound_email: {
       name: 'Ventas por correo',
       summary: 'Recibir archivos de ventas reenviados por correo a una dirección privada de cada cuenta.',
@@ -343,6 +357,10 @@ const es: ServiceConfigCopy = {
     apple_oauth_team_id: 'Team ID de 10 caracteres de Apple Developer; firma el client secret que este servidor genera en cada inicio de sesión con Apple.',
     apple_oauth_key_id: 'Key ID de la llave privada de Sign in with Apple (.p8).',
     apple_oauth_private_key: 'Contenido del archivo .p8, con las líneas BEGIN/END. Pegarlo en una sola línea está bien: los saltos de línea se reconstruyen. Sin ella no se le puede pedir un token a Apple y su botón no aparece.',
+    mercadolibre_client_id: 'ID de la aplicación de MercadoLibre cuyos usuarios autorizan a StockAI.',
+    mercadolibre_client_secret: 'Clave secreta de esa aplicación de MercadoLibre.',
+    tiendanube_client_id: 'ID de aplicación (ID de cliente) de la aplicación de Tiendanube.',
+    tiendanube_client_secret: 'Secreto de cliente de esa aplicación de Tiendanube.',
     inbound_email_domain: 'Dominio donde viven las direcciones de cada cuenta (sales+<token>@<dominio>). Su registro MX debe apuntar a tu proveedor de correo entrante.',
     inbound_email_secret: 'Secreto compartido que autentica las llamadas del webhook del proveedor. Usa una cadena larga y aleatoria; si lo cambias, actualiza también el webhook del proveedor.',
     worker_enabled: 'Corre en este proceso el ciclo que toma y entrena los trabajos.',
@@ -533,6 +551,18 @@ const en: ServiceConfigCopy = {
       whatBreaks: 'The "Continue with Google / Microsoft / Apple" buttons disappear from the login and signup screens; email + password keeps working exactly as before. People who only signed in with a provider must use "Forgot password?" to set one. Off by default: a new install shows only the email form until you configure a provider AND turn SOCIAL_LOGIN_ENABLED on.',
       note: 'Each provider shows its button only when the switch is on AND every one of its fields is set; a half-filled provider is never offered. The redirect URL each console asks for is built from FRONTEND_URL: <FRONTEND_URL>/api/v1/auth/oauth/google/callback, <FRONTEND_URL>/api/v1/auth/oauth/microsoft/callback and <FRONTEND_URL>/api/v1/auth/oauth/apple/callback. Step by step: docs/social-login.md. An existing account is linked only through an email the PROVIDER verified; if that email had never been verified here, its password is removed on linking, because whoever chose it never proved they own the mailbox. Microsoft does not verify the email claim of work or school accounts: there an address counts as verified only when Microsoft sends `xms_edov` (add it as an optional ID-token claim in the app registration) or `email_verified`; personal Microsoft accounts (outlook.com, hotmail.com...) are accepted because Microsoft verifies those addresses itself. Without that proof Microsoft sign-in cannot create or link an account, only sign in an identity linked earlier.',
     },
+    mercadolibre: {
+      name: 'MercadoLibre (online store, beta)',
+      summary: "Reads a MercadoLibre seller's sales and listings. Read-only.",
+      whatBreaks: 'The MercadoLibre option under "Online store" in Data reports itself unavailable and names this setting. Shopify, Tiendanube, uploads and database connections keep working.',
+      note: 'Create an application in the MercadoLibre developers site and register this redirect URI: <FRONTEND_URL>/api/v1/commerce/oauth/callback. The connector only reads orders and listings; it never writes to the store.',
+    },
+    tiendanube: {
+      name: 'Tiendanube / Nuvemshop (online store, beta)',
+      summary: "Reads a Tiendanube store's orders and stock. Read-only.",
+      whatBreaks: 'The Tiendanube option under "Online store" in Data reports itself unavailable and names this setting. Shopify, MercadoLibre, uploads and database connections keep working.',
+      note: 'Register an application in the Tiendanube partners portal with the read_orders and read_products scopes and this redirect URL: <FRONTEND_URL>/api/v1/commerce/oauth/callback. The client id is the application id in the authorise URL.',
+    },
     inbound_email: {
       name: 'Sales by e-mail',
       summary: 'Receive sales files forwarded by e-mail to a private per-account address.',
@@ -648,6 +678,10 @@ const en: ServiceConfigCopy = {
     apple_oauth_team_id: '10-character Apple Developer Team ID; the issuer of the client secret this server signs for every Apple sign-in.',
     apple_oauth_key_id: 'Key ID of the Sign in with Apple private key (.p8).',
     apple_oauth_private_key: 'Contents of the .p8 key file, BEGIN/END lines included. Pasting it on one line is fine; the line breaks are restored. Without it Apple cannot be asked for a token and its button is not shown.',
+    mercadolibre_client_id: 'App ID of the MercadoLibre application whose users authorise StockAI.',
+    mercadolibre_client_secret: 'Secret key of that MercadoLibre application.',
+    tiendanube_client_id: 'Application id (client id) of the Tiendanube application.',
+    tiendanube_client_secret: 'Client secret of that Tiendanube application.',
     inbound_email_domain: 'Domain the per-account addresses live on (sales+<token>@<domain>). Its MX record must point at your inbound mail provider.',
     inbound_email_secret: 'Shared secret that authenticates the webhook calls from the mail provider. Use a long random string; changing it requires updating the webhook settings at the provider too.',
     worker_enabled: 'Runs the job-claim and training loop in this process.',

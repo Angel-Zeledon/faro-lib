@@ -1,0 +1,11 @@
+{
+  "_source": "https://tiendanube.github.io/api-documentation/resources/store",
+  "_provenance": "Derived: GET /store.",
+  "body": {
+    "id": 1234567,
+    "name": {
+      "es": "Tienda Demo"
+    },
+    "main_currency": "ARS"
+  }
+}
