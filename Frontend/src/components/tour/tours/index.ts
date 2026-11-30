@@ -6,6 +6,7 @@ import { configTour } from './config'
 import { hoyTour } from './hoy'
 import { inventoryTour } from './inventory'
 import { pedidosTour } from './pedidos'
+import { pricingTour } from './pricing'
 import { inventorySetupTour } from './inventorySetup'
 import { quickStartTour } from './quickStart'
 import { roiTour } from './roi'
@@ -45,6 +46,7 @@ export const TOURS: TourDefinition[] = [
   analystTour,
   sessionsTour,
   syncTour,
+  pricingTour,
 ]
 
 /** The tour whose route best matches `pathname`, or null. */

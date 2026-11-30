@@ -2141,6 +2141,8 @@ _MIGRATIONS += _STOCK_ALLOCATION
 # Optional modules (backend/modules/): which ones each company switched on.
 from backend.modules.migrations import MIGRATIONS as _MODULES  # noqa: E402
 _MIGRATIONS += _MODULES
+from backend.modules.pricing.migrations import MIGRATIONS as _PRICING  # noqa: E402
+_MIGRATIONS += _PRICING
 # S&OP forecast consensus: after demand plans, whose approvers it reuses.
 from backend.inventory.consensus_migrations import MIGRATIONS as _CONSENSUS  # noqa: E402
 _MIGRATIONS += _CONSENSUS

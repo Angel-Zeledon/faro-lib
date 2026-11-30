@@ -131,6 +131,14 @@ EVENTS: dict[str, EventSpec] = {
     # An administrator switched an optional module on or off (backend/modules/).
     "module.enabled": EventSpec(kind="account", severity=INFO, detail_keys=("module",)),
     "module.disabled": EventSpec(kind="account", severity=INFO, detail_keys=("module",)),
+    # Optional pricing module (backend/modules/pricing/): what a person recorded or approved.
+    "pricing.price_recorded": EventSpec(kind="data", severity=INFO, detail_keys=("sku", "price")),
+    "pricing.competitor_prices_recorded": EventSpec(
+        kind="data", severity=INFO, detail_keys=("competitor", "pricing_rows")),
+    "pricing.recommendation_approved": EventSpec(kind="data", severity=INFO, detail_keys=("sku", "price")),
+    "pricing.sale_price_written": EventSpec(kind="data", severity=INFO, detail_keys=("sku", "price")),
+    "pricing.settings_changed": EventSpec(kind="account", severity=INFO, detail_keys=("pricing_option",)),
+    "pricing.analysis_run": EventSpec(kind="data", severity=INFO, detail_keys=("pricing_rows",)),
     # Demand plan versions (inventory/demand_plan_service.py): a frozen plan and
     # its sign-off. A record and a measurement; none of these moves a purchase.
     "demand_plan.created": EventSpec(

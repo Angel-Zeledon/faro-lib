@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 308,
-  "read": 176,
-  "write": 132
+  "total": 326,
+  "read": 186,
+  "write": 140
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -8673,18 +8673,22 @@
            {
             "name": "sku",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
            },
            {
             "name": "display_name",
             "required": false,
             "type": "string",
+            "max_length": 500,
             "nullable": true
            },
            {
             "name": "supplier",
             "required": false,
             "type": "string",
+            "max_length": 200,
             "nullable": true
            },
            {
@@ -9016,7 +9020,9 @@
            {
             "name": "sku",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
            },
            {
             "name": "qty",
@@ -9044,6 +9050,7 @@
             "name": "display_name",
             "required": false,
             "type": "string",
+            "max_length": 500,
             "nullable": true
            }
           ]
@@ -16780,6 +16787,929 @@
       {
        "status": 403,
        "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "tag": "pricing",
+   "endpoints": [
+    {
+     "id": "post-pricing-analysis-run",
+     "method": "POST",
+     "path": "/pricing/analysis/run",
+     "tag": "pricing",
+     "scope": "write",
+     "summary": "Run Analysis",
+     "description": "",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "session_id",
+         "required": false,
+         "type": "string",
+         "max_length": 100,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "session_id": "<session_id>"
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-competitors",
+     "method": "GET",
+     "path": "/pricing/competitors",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Competitors",
+     "description": "Our price against the competitors on file, one row per product with data.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-pricing-competitors",
+     "method": "POST",
+     "path": "/pricing/competitors",
+     "tag": "pricing",
+     "scope": "write",
+     "summary": "Add Competitor",
+     "description": "",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "sku",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 200
+        },
+        {
+         "name": "competitor",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 120
+        },
+        {
+         "name": "price",
+         "required": true,
+         "type": "number"
+        },
+        {
+         "name": "observed_on",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "url",
+         "required": false,
+         "type": "string",
+         "max_length": 500,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "sku": "SKU-001",
+       "competitor": "competitor",
+       "price": 1.0,
+       "observed_on": "observed_on",
+       "url": "https://example.com/hooks/stockai"
+      }
+     },
+     "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-pricing-competitors-import",
+     "method": "POST",
+     "path": "/pricing/competitors/import",
+     "tag": "pricing",
+     "scope": "write",
+     "summary": "Import Competitors",
+     "description": "",
+     "parameters": [],
+     "request_body": {
+      "content_type": "multipart/form-data",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "file",
+         "required": true,
+         "type": "file"
+        }
+       ]
+      },
+      "example": {
+       "file": "@sales.csv"
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-competitors-sku-history",
+     "method": "GET",
+     "path": "/pricing/competitors/{sku}/history",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Competitor History",
+     "description": "",
+     "parameters": [
+      {
+       "name": "sku",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "SKU-001"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-elasticity",
+     "method": "GET",
+     "path": "/pricing/elasticity",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "List Elasticity",
+     "description": "",
+     "parameters": [
+      {
+       "name": "search",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "max_length": 200
+       },
+       "example": "<search>"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 100
+       },
+       "example": 100
+      },
+      {
+       "name": "offset",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+       },
+       "example": 0
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-overview",
+     "method": "GET",
+     "path": "/pricing/overview",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Overview",
+     "description": "",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-price-log",
+     "method": "GET",
+     "path": "/pricing/price-log",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Price Log",
+     "description": "",
+     "parameters": [
+      {
+       "name": "sku",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "max_length": 200
+       },
+       "example": "SKU-001"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 200
+       },
+       "example": 200
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-pricing-price-log",
+     "method": "POST",
+     "path": "/pricing/price-log",
+     "tag": "pricing",
+     "scope": "write",
+     "summary": "Record Price",
+     "description": "",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "sku",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 200
+        },
+        {
+         "name": "price",
+         "required": true,
+         "type": "number"
+        },
+        {
+         "name": "effective_date",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "note",
+         "required": false,
+         "type": "string",
+         "max_length": 500,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "sku": "SKU-001",
+       "price": 1.0,
+       "effective_date": "2026-10-01",
+       "note": "Free-text note"
+      }
+     },
+     "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-recommendations",
+     "method": "GET",
+     "path": "/pricing/recommendations",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "List Recommendations",
+     "description": "",
+     "parameters": [
+      {
+       "name": "status",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "default": "proposed"
+       },
+       "example": "proposed"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 200
+       },
+       "example": 200
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-pricing-recommendations-generate",
+     "method": "POST",
+     "path": "/pricing/recommendations/generate",
+     "tag": "pricing",
+     "scope": "write",
+     "summary": "Generate",
+     "description": "",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-pricing-recommendations-rec_id-approve",
+     "method": "POST",
+     "path": "/pricing/recommendations/{rec_id}/approve",
+     "tag": "pricing",
+     "scope": "write",
+     "summary": "Approve",
+     "description": "",
+     "parameters": [
+      {
+       "name": "rec_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<rec_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-pricing-recommendations-rec_id-dismiss",
+     "method": "POST",
+     "path": "/pricing/recommendations/{rec_id}/dismiss",
+     "tag": "pricing",
+     "scope": "write",
+     "summary": "Dismiss",
+     "description": "",
+     "parameters": [
+      {
+       "name": "rec_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<rec_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-settings",
+     "method": "GET",
+     "path": "/pricing/settings",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Get Settings",
+     "description": "",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "put-pricing-settings",
+     "method": "PUT",
+     "path": "/pricing/settings",
+     "tag": "pricing",
+     "scope": "write",
+     "summary": "Put Settings",
+     "description": "",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "min_margin_pct",
+         "required": false,
+         "type": "number",
+         "nullable": true
+        },
+        {
+         "name": "max_step_pct",
+         "required": false,
+         "type": "number",
+         "nullable": true
+        },
+        {
+         "name": "target_coverage_days",
+         "required": false,
+         "type": "number",
+         "nullable": true
+        },
+        {
+         "name": "competitor_band_pct",
+         "required": false,
+         "type": "number",
+         "nullable": true
+        },
+        {
+         "name": "write_sale_price",
+         "required": false,
+         "type": "boolean",
+         "nullable": true
+        },
+        {
+         "name": "clear_competitor_band",
+         "required": false,
+         "type": "boolean",
+         "default": false
+        }
+       ]
+      },
+      "example": {
+       "min_margin_pct": 1.0,
+       "max_step_pct": 1.0,
+       "target_coverage_days": 1.0,
+       "competitor_band_pct": 1.0,
+       "write_sale_price": false,
+       "clear_competitor_band": false
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-pricing-simulate",
+     "method": "POST",
+     "path": "/pricing/simulate",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Simulate",
+     "description": "",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "sku",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 200
+        },
+        {
+         "name": "new_price",
+         "required": true,
+         "type": "number"
+        },
+        {
+         "name": "elasticity",
+         "required": false,
+         "type": "number",
+         "nullable": true
+        },
+        {
+         "name": "horizon_days",
+         "required": false,
+         "type": "integer",
+         "default": 30
+        }
+       ]
+      },
+      "example": {
+       "sku": "SKU-001",
+       "new_price": 1.0,
+       "elasticity": 1.0,
+       "horizon_days": 30
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-skus-sku",
+     "method": "GET",
+     "path": "/pricing/skus/{sku}",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Sku Detail",
+     "description": "",
+     "parameters": [
+      {
+       "name": "sku",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "SKU-001"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-skus-sku-price-history",
+     "method": "GET",
+     "path": "/pricing/skus/{sku}/price-history",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Sku Price History",
+     "description": "",
+     "parameters": [
+      {
+       "name": "sku",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "SKU-001"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
       },
       {
        "status": 429,

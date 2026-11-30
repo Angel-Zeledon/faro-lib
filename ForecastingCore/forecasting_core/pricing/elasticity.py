@@ -135,9 +135,8 @@ def _fit(y: np.ndarray, lp: np.ndarray, controls: np.ndarray, *, intercept: bool
     e = float(beta[0])
     ss_tot = float(((y - y.mean()) ** 2).sum()) if intercept else float((y ** 2).sum())
     r2 = 1.0 - float(resid @ resid) / ss_tot if ss_tot > 0 else 0.0
-    promo_coef = None
     return {"elasticity": e, "se": se, "ci_low": e - tcrit * se, "ci_high": e + tcrit * se,
-            "df": int(df), "r2": r2, "promo_coef": promo_coef, "beta": beta, "kept": keep}
+            "df": int(df), "r2": r2, "beta": beta, "kept": keep}
 
 
 def _price_summary(c: dict) -> dict:
@@ -189,20 +188,8 @@ def estimate_elasticity(dates: Sequence, units: Sequence[float], prices: Sequenc
         "ci_low": fit["ci_low"], "ci_high": fit["ci_high"],
         "confidence": confidence, "df": fit["df"], "r2": fit["r2"],
         "controls": names, "n_promo": int(c["promo"].sum()),
-        "recent_units_per_day": _recent_rate(c), **summary, **base,
+        **summary, **base,
     }
-
-
-def _recent_rate(c: dict, window_days: int = 28) -> float:
-    """Units per day over the last `window_days` observed (zero-sale days dropped
-    by the cleaning are NOT counted here either: a rate of sales days only is
-    reported and labelled as such by callers that need the caveat)."""
-    d, u = c["d"], c["u"]
-    period = _period_days(d)
-    cutoff = d.max() - np.timedelta64(int(max(window_days, period * 4)), "D")
-    sel = d > cutoff
-    span = max(float((d[sel].max() - d[sel].min()).astype(float)) + period, period)
-    return float(u[sel].sum() / span)
 
 
 def estimate_elasticity_pooled(groups: Sequence[dict], *, confidence: float = 0.95) -> dict:
