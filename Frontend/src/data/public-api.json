@@ -18927,6 +18927,13 @@
          "nullable": true
         },
         {
+         "name": "client_token",
+         "required": false,
+         "type": "string",
+         "max_length": 100,
+         "nullable": true
+        },
+        {
          "name": "valid_until",
          "required": false,
          "type": "string",

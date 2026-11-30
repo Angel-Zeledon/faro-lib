@@ -44,6 +44,7 @@ class QuoteIn(BaseModel):
     currency: Optional[str] = Field(default=None, max_length=8)
     source_filename: Optional[str] = Field(default=None, max_length=300)
     source_kind: Optional[str] = Field(default=None, max_length=20)
+    client_token: Optional[str] = Field(default=None, max_length=100)
     valid_until: Optional[str] = None
     shipment_cost: Optional[float] = None
     notes: Optional[str] = Field(default=None, max_length=2000)
@@ -90,8 +91,9 @@ def save_quote(body: QuoteIn, user: CurrentUser = Depends(_write)):
     Stores the lines a person reviewed and confirmed; lines without a product are kept but excluded from comparison.
     """
     q = svc.save_quote(user.tenant_id, user.user_id, body.model_dump())
-    record_event(user.tenant_id, user.user_id, "procurement.quote_saved", resource=q["id"],
-                 details={"supplier": q["supplier_name"], "lines": len(q["lines"])})
+    if not q.get("deduplicated"):
+        record_event(user.tenant_id, user.user_id, "procurement.quote_saved", resource=q["id"],
+                     details={"supplier": q["supplier_name"], "lines": len(q["lines"])})
     return ok(q)
 
 

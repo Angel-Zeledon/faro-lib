@@ -21,6 +21,13 @@ MIGRATIONS: list[tuple[str, str]] = [
      )"""),
     ("create_procurement_quotes_idx",
      "CREATE INDEX IF NOT EXISTS procurement_quotes_tenant_idx ON procurement_quotes (tenant_id, created_at DESC)"),
+    # One screen "confirm" = one token: a repeated save (double click, retry after
+    # a timeout) answers with the quote it already made instead of a second one.
+    ("add_procurement_quotes_client_token",
+     "ALTER TABLE procurement_quotes ADD COLUMN IF NOT EXISTS client_token TEXT"),
+    ("create_procurement_quotes_token_uq",
+     "CREATE UNIQUE INDEX IF NOT EXISTS procurement_quotes_token_uq "
+     "ON procurement_quotes (tenant_id, client_token) WHERE client_token IS NOT NULL"),
     ("create_procurement_quote_lines",
      """CREATE TABLE IF NOT EXISTS procurement_quote_lines (
          id               TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,

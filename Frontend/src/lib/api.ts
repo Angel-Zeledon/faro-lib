@@ -1620,6 +1620,8 @@ export interface ProcQuoteInput {
   supplier_name: string; quote_ref?: string | null; currency?: string | null
   source_filename?: string | null; source_kind?: string; valid_until?: string | null
   shipment_cost?: number | null; notes?: string | null
+  /** One value per confirmation: a repeated save answers with the first quote. */
+  client_token?: string
   lines: {
     code: string | null; description: string | null; sku: string | null
     match_method?: string; match_confidence?: number; quantity: number | null

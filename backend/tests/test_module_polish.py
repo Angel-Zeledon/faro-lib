@@ -124,3 +124,75 @@ def test_quality_preview_maps_qty_scrap_and_offers_only_numeric_parameters(clien
     assert "operator" in d["columns"] and "operator" not in d["numeric_columns"]
     assert "temperature" in d["numeric_columns"]
     assert "operator" not in d["suggested_mapping"]["parameters"]
+
+
+# ── quality: the dataset ceiling holds under simultaneous imports ──────────────
+
+def test_two_simultaneous_imports_cannot_exceed_the_dataset_ceiling(client, auth_headers, test_tenant, monkeypatch):
+    import threading
+    from backend.dataframes import quality as dq
+    from backend.modules.quality import service as qsvc
+
+    switch(client, auth_headers)
+    tid = test_tenant["id"]
+    uid = query_one("SELECT id FROM users WHERE tenant_id=%s LIMIT 1", (tid,))["id"]
+    monkeypatch.setattr(qsvc, "MAX_DATASETS", 1)
+    gate = threading.Barrier(2, timeout=20)
+    real = dq.parse_runs
+
+    def parse_after_both_checked(*a, **k):
+        gate.wait()                       # both imports have passed the early count check
+        return real(*a, **k)
+    monkeypatch.setattr(dq, "parse_runs", parse_after_both_checked)
+    content = make_csv(40)
+    results = []
+
+    def go(name):
+        try:
+            qsvc.import_file(tid, uid, name, content, "r.csv", MAPPING)
+            results.append("ok")
+        except Exception as exc:  # noqa: BLE001
+            results.append(getattr(exc, "code", repr(exc)))
+
+    ts = [threading.Thread(target=go, args=(n,)) for n in ("a", "b")]
+    [t.start() for t in ts]
+    [t.join(60) for t in ts]
+    assert sorted(results) == ["ok", "quality_dataset_limit"], results
+    assert query_one("SELECT COUNT(*)::int AS n FROM quality_datasets WHERE tenant_id=%s", (tid,))["n"] == 1
+
+
+# ── pricing: previous_price follows the dates, not the order of entry ──────────
+
+def test_a_backdated_price_gets_the_entry_before_it_and_fixes_the_one_after(client, auth_headers,
+                                                                          analyst_headers, test_tenant):
+    tid = test_tenant["id"]
+    assert client.put("/api/v1/modules/pricing", json={"enabled": True}, headers=auth_headers).status_code == 200
+    _stock(tid, "PL-1", "Price log product")
+    for price, day in ((10.0, "2026-01-01"), (14.0, "2026-03-01"), (12.0, "2026-02-01")):
+        r = client.post(f"{PRICING}/price-log", json={"sku": "PL-1", "price": price, "effective_date": day},
+                        headers=analyst_headers)
+        assert r.status_code == 201, r.text
+    rows = {str(r["effective_date"]): r["previous_price"] for r in
+            __import__("backend.db.connection", fromlist=["query"]).query(
+                "SELECT effective_date, previous_price FROM pricing_price_log WHERE tenant_id=%s AND sku='PL-1'",
+                (tid,))}
+    assert rows == {"2026-01-01": None, "2026-02-01": 10.0, "2026-03-01": 12.0}
+
+
+# ── procurement: confirming the same quote twice saves it once ─────────────────
+
+def test_saving_a_quote_twice_with_the_same_token_creates_one_quote(client, auth_headers, analyst_headers,
+                                                                   test_tenant):
+    tid = test_tenant["id"]
+    _on(client, auth_headers)
+    _stock(tid, "P-1", "Prod 1")
+    body = _quote_body("Acme", [_line("P-1", 5.0)], client_token="tok-1")
+    first = client.post(f"{PROC}/quotes", json=body, headers=analyst_headers)
+    second = client.post(f"{PROC}/quotes", json=body, headers=analyst_headers)
+    assert first.status_code == 201 and second.status_code == 201, (first.text, second.text)
+    assert first.json()["data"]["id"] == second.json()["data"]["id"]
+    assert query_one("SELECT COUNT(*)::int AS n FROM procurement_quotes WHERE tenant_id=%s", (tid,))["n"] == 1
+    assert query_one("SELECT COUNT(*)::int AS n FROM procurement_quote_lines WHERE tenant_id=%s", (tid,))["n"] == 1
+    # a different confirmation is a different quote
+    third = client.post(f"{PROC}/quotes", json={**body, "client_token": "tok-2"}, headers=analyst_headers)
+    assert third.status_code == 201 and third.json()["data"]["id"] != first.json()["data"]["id"]
