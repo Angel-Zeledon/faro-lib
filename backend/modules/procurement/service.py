@@ -441,6 +441,8 @@ def negotiation_facts(tenant_id: str, supplier: str, months: int, premium: float
     key = supplier.strip().lower()
     obs, unconverted = received_observations(tenant_id, months)
     own = [o for o in obs if o["supplier"].lower() == key]
+    if own:
+        supplier = own[-1]["supplier"]            # the spelling the company's own orders use
     others = [o for o in obs if o["supplier"].lower() != key]
     total_value = sum(o["price"] * o["qty"] for o in obs)
     own_value = sum(o["price"] * o["qty"] for o in own)

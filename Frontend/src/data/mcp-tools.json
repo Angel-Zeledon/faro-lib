@@ -12,7 +12,7 @@
   "read": 21,
   "write": 8,
   "destructive": 4,
-  "operations_reachable": 307
+  "operations_reachable": 317
  },
  "tools": [
   {

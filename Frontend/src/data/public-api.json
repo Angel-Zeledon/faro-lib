@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 308,
-  "read": 176,
-  "write": 132
+  "total": 318,
+  "read": 183,
+  "write": 135
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -8673,18 +8673,22 @@
            {
             "name": "sku",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
            },
            {
             "name": "display_name",
             "required": false,
             "type": "string",
+            "max_length": 500,
             "nullable": true
            },
            {
             "name": "supplier",
             "required": false,
             "type": "string",
+            "max_length": 200,
             "nullable": true
            },
            {
@@ -9016,7 +9020,9 @@
            {
             "name": "sku",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "min_length": 1,
+            "max_length": 200
            },
            {
             "name": "qty",
@@ -9044,6 +9050,7 @@
             "name": "display_name",
             "required": false,
             "type": "string",
+            "max_length": 500,
             "nullable": true
            }
           ]
@@ -16766,6 +16773,623 @@
      "scope": "read",
      "summary": "Planning context",
      "description": "The active planning period and `active_session_id` — the session the app's own screens show.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "tag": "procurement",
+   "endpoints": [
+    {
+     "id": "get-procurement-comparison",
+     "method": "GET",
+     "path": "/procurement/comparison",
+     "tag": "procurement",
+     "scope": "read",
+     "summary": "Comparison",
+     "description": "Compare open quotes per product.",
+     "parameters": [
+      {
+       "name": "sku",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "max_length": 200
+       },
+       "example": "SKU-001"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-procurement-negotiation-brief",
+     "method": "GET",
+     "path": "/procurement/negotiation-brief",
+     "tag": "procurement",
+     "scope": "read",
+     "summary": "Negotiation Brief",
+     "description": "Negotiation brief for a supplier.",
+     "parameters": [
+      {
+       "name": "supplier",
+       "in": "query",
+       "required": true,
+       "schema": {
+        "type": "string",
+        "max_length": 200
+       },
+       "example": "Distribuidora Andina"
+      },
+      {
+       "name": "months",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer"
+       },
+       "example": 1
+      },
+      {
+       "name": "walk_away_premium_pct",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "number"
+       },
+       "example": 1.0
+      },
+      {
+       "name": "narrative",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "boolean",
+        "default": false
+       },
+       "example": false
+      },
+      {
+       "name": "lang",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "max_length": 5,
+        "default": "es"
+       },
+       "example": "es"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-procurement-price-forecast",
+     "method": "GET",
+     "path": "/procurement/price-forecast",
+     "tag": "procurement",
+     "scope": "read",
+     "summary": "Price Forecast",
+     "description": "Forecast the price of a product.",
+     "parameters": [
+      {
+       "name": "sku",
+       "in": "query",
+       "required": true,
+       "schema": {
+        "type": "string",
+        "max_length": 200
+       },
+       "example": "SKU-001"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-procurement-price-gaps",
+     "method": "GET",
+     "path": "/procurement/price-gaps",
+     "tag": "procurement",
+     "scope": "read",
+     "summary": "Price Gaps",
+     "description": "Price gaps across suppliers and branches.",
+     "parameters": [
+      {
+       "name": "months",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer"
+       },
+       "example": 1
+      },
+      {
+       "name": "min_gap_pct",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100,
+        "default": 1.0
+       },
+       "example": 1.0
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-procurement-quotes",
+     "method": "GET",
+     "path": "/procurement/quotes",
+     "tag": "procurement",
+     "scope": "read",
+     "summary": "List Quotes",
+     "description": "List saved supplier quotations.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-procurement-quotes",
+     "method": "POST",
+     "path": "/procurement/quotes",
+     "tag": "procurement",
+     "scope": "write",
+     "summary": "Save Quote",
+     "description": "Save a supplier quotation.",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "supplier_name",
+         "required": true,
+         "type": "string",
+         "max_length": 200
+        },
+        {
+         "name": "quote_ref",
+         "required": false,
+         "type": "string",
+         "max_length": 100,
+         "nullable": true
+        },
+        {
+         "name": "currency",
+         "required": false,
+         "type": "string",
+         "max_length": 8,
+         "nullable": true
+        },
+        {
+         "name": "source_filename",
+         "required": false,
+         "type": "string",
+         "max_length": 300,
+         "nullable": true
+        },
+        {
+         "name": "source_kind",
+         "required": false,
+         "type": "string",
+         "max_length": 20,
+         "nullable": true
+        },
+        {
+         "name": "valid_until",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "shipment_cost",
+         "required": false,
+         "type": "number",
+         "nullable": true
+        },
+        {
+         "name": "notes",
+         "required": false,
+         "type": "string",
+         "max_length": 2000,
+         "nullable": true
+        },
+        {
+         "name": "lines",
+         "required": true,
+         "type": "array",
+         "items": {
+          "type": "object",
+          "fields": [
+           {
+            "name": "code",
+            "required": false,
+            "type": "string",
+            "max_length": 200,
+            "nullable": true
+           },
+           {
+            "name": "description",
+            "required": false,
+            "type": "string",
+            "max_length": 500,
+            "nullable": true
+           },
+           {
+            "name": "sku",
+            "required": false,
+            "type": "string",
+            "max_length": 200,
+            "nullable": true
+           },
+           {
+            "name": "match_method",
+            "required": false,
+            "type": "string",
+            "max_length": 40,
+            "nullable": true
+           },
+           {
+            "name": "match_confidence",
+            "required": false,
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "nullable": true
+           },
+           {
+            "name": "quantity",
+            "required": false,
+            "type": "number",
+            "nullable": true
+           },
+           {
+            "name": "unit_price",
+            "required": true,
+            "type": "number"
+           },
+           {
+            "name": "delivery_days",
+            "required": false,
+            "type": "integer",
+            "minimum": 0.0,
+            "maximum": 3650.0,
+            "nullable": true
+           },
+           {
+            "name": "moq",
+            "required": false,
+            "type": "number",
+            "nullable": true
+           },
+           {
+            "name": "valid_until",
+            "required": false,
+            "type": "string",
+            "nullable": true
+           }
+          ]
+         }
+        }
+       ]
+      },
+      "example": {
+       "supplier_name": "supplier_name",
+       "lines": [
+        {
+         "unit_price": 1.0
+        }
+       ]
+      }
+     },
+     "success_status": 201,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-procurement-quotes-parse",
+     "method": "POST",
+     "path": "/procurement/quotes/parse",
+     "tag": "procurement",
+     "scope": "write",
+     "summary": "Parse Quote",
+     "description": "Read a quotation file.",
+     "parameters": [],
+     "request_body": {
+      "content_type": "multipart/form-data",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "file",
+         "required": true,
+         "type": "file"
+        },
+        {
+         "name": "mapping",
+         "required": false,
+         "type": "string",
+         "nullable": true
+        },
+        {
+         "name": "use_ai",
+         "required": false,
+         "type": "boolean",
+         "default": false
+        }
+       ]
+      },
+      "example": {
+       "file": "@sales.csv",
+       "mapping": "mapping",
+       "use_ai": false
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "delete-procurement-quotes-quote_id",
+     "method": "DELETE",
+     "path": "/procurement/quotes/{quote_id}",
+     "tag": "procurement",
+     "scope": "write",
+     "summary": "Delete Quote",
+     "description": "Delete a supplier quotation.",
+     "parameters": [
+      {
+       "name": "quote_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<quote_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-procurement-quotes-quote_id",
+     "method": "GET",
+     "path": "/procurement/quotes/{quote_id}",
+     "tag": "procurement",
+     "scope": "read",
+     "summary": "Get Quote",
+     "description": "Get one supplier quotation with its lines.",
+     "parameters": [
+      {
+       "name": "quote_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<quote_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-procurement-suppliers",
+     "method": "GET",
+     "path": "/procurement/suppliers",
+     "tag": "procurement",
+     "scope": "read",
+     "summary": "Suppliers",
+     "description": "List supplier names.",
      "parameters": [],
      "request_body": null,
      "success_status": 200,
