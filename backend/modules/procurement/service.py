@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -187,6 +188,19 @@ def parse_file(tenant_id: str, filename: str, data: bytes, mapping: Optional[dic
 
 # ── quotes: saving what a person confirmed ────────────────────────────────────
 
+MAX_AMOUNT = 1e12      # well inside NUMERIC(20, 4): a bigger figure is a typo, not a price
+
+
+def _ok_number(v: Any, *, positive: bool = False) -> bool:
+    """A real, finite number in range. NaN and infinity pass every `< 0` test, so
+    they are refused here, before they reach a column or a ranking."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(f) and abs(f) <= MAX_AMOUNT and (f > 0 if positive else f >= 0)
+
+
 def _date_or_none(v: Any, code: str) -> Optional[date]:
     if v in (None, ""):
         return None
@@ -208,17 +222,17 @@ def save_quote(tenant_id: str, user_id: str, body: dict) -> dict:
     base = fx.base_currency(tenant_id)
     currency = fx.clean_line_currency(body.get("currency"), base)
     shipment = body.get("shipment_cost")
-    if shipment is not None and float(shipment) < 0:
+    if shipment is not None and not _ok_number(shipment):
         raise AppError("procurement_shipment_invalid", "The shipment cost cannot be negative.", status_code=422)
     known = {c["sku"] for c in catalogue(tenant_id)}
     clean = []
     for i, ln in enumerate(raw_lines, start=1):
         price = ln.get("unit_price")
-        if price is None or float(price) <= 0:
+        if price is None or not _ok_number(price, positive=True):
             raise AppError("procurement_line_price_invalid", "Every line needs a unit price above zero.",
                            status_code=422, params={"line": i})
         for k in ("quantity", "moq"):
-            if ln.get(k) is not None and float(ln[k]) < 0:
+            if ln.get(k) is not None and not _ok_number(ln[k]):
                 raise AppError("procurement_line_number_invalid", "Quantities cannot be negative.",
                                status_code=422, params={"line": i, "field": k})
         sku = (ln.get("sku") or None)
@@ -514,7 +528,7 @@ def negotiation_brief(tenant_id: str, supplier: str, months: Optional[int] = Non
         raise AppError("procurement_supplier_required", "A supplier name is required.", status_code=422)
     m = _months(months)
     prem = neg.DEFAULT_WALK_AWAY_PREMIUM_PCT if premium is None else float(premium)
-    if prem < 0 or prem > 50:
+    if not (0 <= prem <= 50):          # also refuses NaN, which passes both `<` and `>`
         raise AppError("procurement_invalid_premium", "The walk-away premium must be between 0 and 50.",
                        status_code=422, params={"min": 0, "max": 50})
     facts = negotiation_facts(tenant_id, supplier, m, prem)
