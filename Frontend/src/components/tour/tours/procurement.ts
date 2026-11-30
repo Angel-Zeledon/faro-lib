@@ -1,0 +1,67 @@
+import type { TourDefinition } from '../types'
+
+/**
+ * /compras-estrategicas (optional module "procurement"): quotes, comparison,
+ * price gaps, price outlook and the negotiation brief. Steps whose anchor is not
+ * on screen (another tab is open) are skipped.
+ */
+export const procurementTour: TourDefinition = {
+  id: 'procurement-v1',
+  route: '/compras-estrategicas',
+  name: 'name',
+  steps: [
+    { title: 'intro_title', body: 'intro_body' },
+    { anchor: 'proc.tabs', title: 'tabs_title', body: 'tabs_body' },
+    { anchor: 'proc.upload', title: 'upload_title', body: 'upload_body' },
+    { anchor: 'proc.review', title: 'review_title', body: 'review_body' },
+    { anchor: 'proc.compare', title: 'compare_title', body: 'compare_body' },
+    { anchor: 'proc.gaps', title: 'gaps_title', body: 'gaps_body' },
+    { anchor: 'proc.forecast', title: 'forecast_title', body: 'forecast_body' },
+    { anchor: 'proc.brief', title: 'brief_title', body: 'brief_body' },
+    { title: 'outro_title', body: 'outro_body' },
+  ],
+  copy: {
+    es: {
+      name: 'Cómo usar Compras estratégicas',
+      intro_title: 'Negociar con números, no con intuición',
+      intro_body: 'Este módulo junta lo que ya compraste con las cotizaciones que recibes. Todo número sale de compras recibidas o de cotizaciones que tú confirmas: si falta el dato, la pantalla lo dice en vez de inventarlo.',
+      tabs_title: 'Cinco herramientas',
+      tabs_body: 'Cotizaciones (subir y confirmar), Comparar (lado a lado), Brechas de precio (dónde pagaste distinto por lo mismo), Precio futuro (tendencia de un producto) y Negociación (resumen por proveedor).',
+      upload_title: 'Sube la cotización del proveedor',
+      upload_body: 'PDF, Excel o CSV. Se leen las líneas y se emparejan con tus productos por código y, si no hay, por descripción parecida, siempre mostrando qué tan seguro es el emparejamiento. Un PDF escaneado no tiene texto y no se puede leer: usa el Excel.',
+      review_title: 'Nada se guarda sin tu revisión',
+      review_body: 'Corrige precios, cantidades y el producto de cada línea. Si activaste la IA para un PDF desordenado, revisa con más cuidado: puede equivocarse. Al confirmar, la cotización queda guardada con la vigencia que indiques.',
+      compare_title: 'La mejor opción, con su ahorro',
+      compare_body: 'Los precios se llevan a tu moneda con tus tipos de cambio. Si todas las cotizaciones traen costo de envío se compara el precio puesto en bodega; si no, el unitario. Una moneda sin tipo de cambio se muestra pero no se compara. El ahorro es contra el último precio que pagaste.',
+      gaps_title: 'Dónde pagaste distinto por lo mismo',
+      gaps_body: 'Solo cuentan compras ya recibidas. El ahorro posible es lo que habrías gastado de menos comprando todo al mejor precio promedio entre proveedores y sucursales.',
+      forecast_title: 'Hacia dónde va el precio',
+      forecast_body: 'Una tendencia robusta sobre tus compras recibidas, con rango del 80%. Con muy pocas compras o muy poco tiempo no estima nada y te dice cuánto falta.',
+      brief_title: 'El resumen para la reunión',
+      brief_body: 'Cuánto le compras, cómo cumple, cuánto más caro está que la mejor alternativa y a qué precio apuntar, con un límite para irte. Se puede copiar o imprimir. El texto con IA es opcional y siempre se apoya en las mismas cifras.',
+      outro_title: 'Listo',
+      outro_body: 'Puedes repetir esta guía con el botón «?». Si algo no aparece, casi siempre es porque aún no hay compras recibidas o cotizaciones guardadas.',
+    },
+    en: {
+      name: 'How to use Strategic purchasing',
+      intro_title: 'Negotiate with numbers, not hunches',
+      intro_body: 'This module puts what you already bought next to the quotes you receive. Every number comes from received purchases or quotes you confirm: when data is missing the screen says so instead of making it up.',
+      tabs_title: 'Five tools',
+      tabs_body: 'Quotes (upload and confirm), Compare (side by side), Price gaps (where you paid differently for the same thing), Price outlook (a product trend) and Negotiation (a per-supplier brief).',
+      upload_title: 'Upload the supplier quote',
+      upload_body: 'PDF, Excel or CSV. Lines are read and matched to your products by code and, failing that, by similar description, always showing how sure the match is. A scanned PDF has no text and cannot be read: use the Excel.',
+      review_title: 'Nothing is saved without your review',
+      review_body: 'Fix prices, quantities and each line\'s product. If you turned on AI for a messy PDF, check more carefully: it can be wrong. On confirm, the quote is stored with the validity you give.',
+      compare_title: 'The best option, with its saving',
+      compare_body: 'Prices are brought to your currency with your exchange rates. When every quote has a shipment cost the landed price is compared; otherwise the unit price. A currency with no rate is shown but not compared. The saving is against the last price you paid.',
+      gaps_title: 'Where you paid differently for the same thing',
+      gaps_body: 'Only received purchases count. The possible saving is what you would have spent less buying everything at the best average price across suppliers and branches.',
+      forecast_title: 'Where the price is heading',
+      forecast_body: 'A robust trend over your received purchases with an 80% range. With too few purchases or too short a time it estimates nothing and tells you how much is missing.',
+      brief_title: 'The brief for the meeting',
+      brief_body: 'How much you buy, how they perform, how much dearer they are than the best alternative and which price to aim for, with a walk-away limit. It can be copied or printed. The AI text is optional and always rests on the same figures.',
+      outro_title: 'Done',
+      outro_body: 'You can replay this guide with the "?" button. If something does not show up, it is almost always because there are no received purchases or saved quotes yet.',
+    },
+  },
+}

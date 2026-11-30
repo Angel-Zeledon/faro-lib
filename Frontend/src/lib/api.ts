@@ -1594,6 +1594,107 @@ export const listModules = (opts?: RequestOpts) =>
 export const setModule = (key: ModuleKey, enabled: boolean) =>
   request<ModuleState[]>('PUT', `/modules/${key}`, { enabled })
 
+// ── Procurement module (backend/modules/procurement/) ──
+export interface ProcQuoteLine {
+  code: string | null; description: string | null; sku: string | null
+  sku_name?: string | null
+  match_method: string; match_confidence: number; ambiguous?: boolean
+  quantity: number | null; unit_price: number; currency?: string | null
+  delivery_days: number | null; moq: number | null; valid_until: string | null
+  source?: string; confidence?: number
+}
+export interface ProcParsedQuote {
+  kind: 'pdf' | 'excel' | 'csv'
+  headers: string[] | null; mapping: Record<string, number> | null; fields: string[]
+  header: { currency: string | null; valid_until: string | null; delivery_days: number | null } | null
+  lines: ProcQuoteLine[]; skipped: number
+  catalogue: { sku: string; name: string | null }[]
+  warnings: { code: string; params: Record<string, unknown> }[]
+}
+export interface ProcQuoteSummary {
+  id: string; supplier_name: string; quote_ref: string | null; currency: string | null
+  source_filename: string | null; source_kind: string; valid_until: string | null
+  shipment_cost: number | null; created_at: string; n_lines: number; n_unmatched: number
+}
+export interface ProcQuoteInput {
+  supplier_name: string; quote_ref?: string | null; currency?: string | null
+  source_filename?: string | null; source_kind?: string; valid_until?: string | null
+  shipment_cost?: number | null; notes?: string | null
+  lines: {
+    code: string | null; description: string | null; sku: string | null
+    match_method?: string; match_confidence?: number; quantity: number | null
+    unit_price: number; delivery_days: number | null; moq: number | null; valid_until: string | null
+  }[]
+}
+export interface ProcOption {
+  quote_line_id: string; quote_id: string; supplier: string; quote_ref: string | null
+  currency: string; unit_price: number; unit_price_base: number | null; unconverted: boolean
+  quantity: number | null; moq: number | null; delivery_days: number | null
+  landed_unit_base: number | null; valid_until: string | null
+  on_time_rate: number | null; on_time_measurable: boolean
+  fill_rate: number | null; fill_measurable: boolean
+  rank: number | null; vs_best_pct: number | null; is_best: boolean
+}
+export interface ProcComparison {
+  base_currency: string; unmatched_lines: number; total_savings_vs_last_paid: number
+  skus: {
+    sku: string; name: string | null; options: ProcOption[]; ranked_by: 'landed' | 'unit_price' | null
+    best_quote_line_id: string | null; last_paid_price: number | null
+    best_vs_last_paid_pct: number | null; savings_vs_last_paid: number | null
+  }[]
+}
+export interface ProcPriceGaps {
+  months: number; base_currency: string; total_savings: number; n_observations: number
+  unconverted_lines: number
+  gaps: {
+    sku: string; name: string | null; gap_pct: number; savings: number; qty_bought: number
+    best: { supplier: string | null; warehouse: string | null; avg_price: number }
+    groups: { supplier: string | null; warehouse: string | null; avg_price: number; qty: number; n_receptions: number }[]
+  }[]
+}
+export interface ProcPriceForecast {
+  sku: string; name: string | null; base_currency: string; method: string
+  n_observations: number; span_days: number; last_price: number
+  change_per_30_days: number; change_pct_per_30_days: number | null
+  trend: 'up' | 'down' | 'flat'; interval: string
+  forecast: { horizon_days: number; price: number; low: number; high: number }[]
+  history: { at: string; price: number; supplier: string }[]
+}
+export interface ProcBriefSku {
+  sku: string; name: string | null; own_price: number | null; own_qty: number; own_value: number
+  benchmark_price: number | null; benchmark_supplier: string | null; benchmark_source: 'paid' | 'quote' | null
+  status: 'above_market' | 'competitive' | 'no_benchmark'; gap_pct: number | null
+  target_price: number | null; walk_away_price: number | null; potential_saving: number | null
+  trend: { trend: string; change_pct_per_30_days: number | null } | null
+}
+export interface ProcBrief {
+  supplier: string; window_months: number; base_currency: string; walk_away_premium_pct: number; unconverted_lines: number
+  volume: { value: number | null; qty: number; n_orders: number; n_skus: number; share_pct: number | null }
+  performance: {
+    on_time_rate: number | null; on_time_measurable: boolean; fill_rate: number | null
+    fill_measurable: boolean; n_receptions: number | null
+  } | null
+  skus: ProcBriefSku[]
+  findings: { code: string; params: Record<string, number | string | null> }[]
+  text: string; narrative: string | null; narrative_status: string | null
+}
+export const procSuppliers = () => request<string[]>('GET', '/procurement/suppliers')
+export const procParseQuote = (fd: FormData) =>
+  request<ProcParsedQuote>('POST', '/procurement/quotes/parse', fd)
+export const procSaveQuote = (body: ProcQuoteInput) =>
+  request<{ id: string }>('POST', '/procurement/quotes', body)
+export const procListQuotes = () => request<ProcQuoteSummary[]>('GET', '/procurement/quotes')
+export const procDeleteQuote = (id: string) =>
+  request<{ id: string }>('DELETE', `/procurement/quotes/${encodeURIComponent(id)}`)
+export const procComparison = () => request<ProcComparison>('GET', '/procurement/comparison')
+export const procPriceGaps = (months: number) =>
+  request<ProcPriceGaps>('GET', `/procurement/price-gaps?months=${months}`)
+export const procPriceForecast = (sku: string) =>
+  request<ProcPriceForecast>('GET', `/procurement/price-forecast?sku=${encodeURIComponent(sku)}`)
+export const procBrief = (supplier: string, narrative: boolean, lang: string) =>
+  request<ProcBrief>('GET',
+    `/procurement/negotiation-brief?supplier=${encodeURIComponent(supplier)}&narrative=${narrative}&lang=${lang}`)
+
 export const listApiKeys = (opts?: RequestOpts) =>
   request<import('./types').ApiKey[]>('GET', '/api-keys', undefined, opts)
 

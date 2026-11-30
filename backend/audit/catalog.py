@@ -271,6 +271,8 @@ LEGACY: dict[str, tuple[str, str]] = {
     "quality.dataset_imported":        ("quality_dataset", "quality_dataset.imported"),
     "quality.dataset_deleted":         ("quality_dataset", "quality_dataset.deleted"),
     "quality.deviations_found":        ("quality_dataset", "quality_dataset.deviations_found"),
+    "procurement.quote_saved":         ("procurement_quote", "procurement_quote.created"),
+    "procurement.quote_deleted":       ("procurement_quote", "procurement_quote.deleted"),
     "committed_demand.created":        ("committed_demand", "committed_demand.created"),
     "committed_demand.imported":       ("committed_demand", "committed_demand.imported"),
     "committed_demand.changed":        ("committed_demand", "committed_demand.changed"),
