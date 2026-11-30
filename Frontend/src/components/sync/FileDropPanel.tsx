@@ -94,6 +94,17 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
   // loader is stable and the refreshKey effect does not re-run forever.
   const errorRef = useRef(errorDetail)
   errorRef.current = errorDetail
+  // Arriving from Fuentes de datos ("Google Sheets, OneDrive..."): open the
+  // form on the link type and bring it into view.
+  const sectionRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get('nueva') !== 'enlace') return
+    } catch { return }
+    setForm(f => ({ ...f, kind: 'url' as FileDropKind, pattern: '' }))
+    setAdding(true)
+    setTimeout(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+  }, [])
   const load = useCallback(() => {
     Promise.all([listFileDropSources({ silent: true }), listFileDropFiles(50, { silent: true })])
       .then(([s, f]) => { setSources(s); setFiles(f) })
@@ -166,6 +177,7 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
   if (sources.length === 0 && !isAdmin) return null
 
   return (
+    <section id="carpetas" ref={sectionRef}>
     <Card padding={16}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <h2 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>{t('filedrop.title')}</h2>
@@ -426,5 +438,6 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
         </div>
       )}
     </Card>
+    </section>
   )
 }

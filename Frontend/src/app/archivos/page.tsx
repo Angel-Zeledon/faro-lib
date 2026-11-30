@@ -2120,6 +2120,12 @@ function NewSourcePanel({ onCreated, onCancel }:
  <Database size={13} /> {t('data.sql_database')}
  </button>
  </div>
+ {/* Spreadsheets in the cloud and folders are read on a schedule from the
+     file-drop panel; it lives on /sincronizacion, so the people looking for
+     "Google Sheets" here are sent straight to its link form. */}
+ <Link href="/sincronizacion?nueva=enlace#carpetas" style={{ fontSize: 12.5, color: C.blue, textDecoration: 'none', lineHeight: 1.45 }}>
+ {t('data.cloud_link_hint')}
+ </Link>
  {err && <div style={errorBlock}>{err}</div>}
  {file ? (
  <div>
@@ -2189,6 +2195,12 @@ function NewSourcePanel({ onCreated, onCancel }:
  <Database size={13} /> {t('data.sql_database')}
  </button>
  </div>
+ {/* Spreadsheets in the cloud and folders are read on a schedule from the
+     file-drop panel; it lives on /sincronizacion, so the people looking for
+     "Google Sheets" here are sent straight to its link form. */}
+ <Link href="/sincronizacion?nueva=enlace#carpetas" style={{ fontSize: 12.5, color: C.blue, textDecoration: 'none', lineHeight: 1.45 }}>
+ {t('data.cloud_link_hint')}
+ </Link>
  {err && <div style={errorBlock}>{err}</div>}
  <SqlConnectionForm
  mode="create"
