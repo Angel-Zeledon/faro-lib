@@ -28,6 +28,21 @@ RUN pip install --no-cache-dir \
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 
+# SQL Server data sources go through pyodbc, which needs unixODBC and Microsoft's
+# ODBC driver. Without them pyodbc cannot even be imported (libodbc.so.2), and
+# every SQL Server connection in production failed with "driver missing" (found
+# by the production QA of 2026-11-29). The repository follows the base image's
+# Debian release. ACCEPT_EULA: msodbcsql18 is installed under Microsoft's licence.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && . /etc/os-release \
+    && curl -fsSL -o /tmp/packages-microsoft-prod.deb \
+       "https://packages.microsoft.com/config/debian/${VERSION_ID}/packages-microsoft-prod.deb" \
+    && dpkg -i /tmp/packages-microsoft-prod.deb && rm /tmp/packages-microsoft-prod.deb \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 unixodbc \
+    && rm -rf /var/lib/apt/lists/*
+
 # --no-deps: its dependencies ARE the pinned layer above.
 COPY ForecastingCore /app/ForecastingCore
 RUN pip install --no-cache-dir --no-deps /app/ForecastingCore

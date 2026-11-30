@@ -240,7 +240,7 @@ export default function SalesSyncCard({ sourceId, sourceName, hasSavedQuery, col
           <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '3px 12px', margin: '10px 0 0', fontSize: 12 }}>
             <dt style={{ color: C.dim }}>{t('salessync.last_ok')}</dt><dd style={{ margin: 0, color: C.text }}>{when(sync.last_ok_at)}</dd>
             <dt style={{ color: C.dim }}>{t('salessync.last_change')}</dt><dd style={{ margin: 0, color: C.text }}>{when(sync.last_changed_at)}</dd>
-            {sync.enabled && <><dt style={{ color: C.dim }}>{t('salessync.next_run')}</dt><dd style={{ margin: 0, color: C.text }}>{when(sync.next_run_at)}</dd></>}
+            {sync.enabled && sync.status !== 'blocked' && <><dt style={{ color: C.dim }}>{t('salessync.next_run')}</dt><dd style={{ margin: 0, color: C.text }}>{when(sync.next_run_at)}</dd></>}
             {typeof stats.total_rows === 'number' && <><dt style={{ color: C.dim }}>{t('salessync.rows')}</dt><dd style={{ margin: 0, color: C.text, fontVariantNumeric: 'tabular-nums' }}>{(stats.total_rows as number).toLocaleString()}</dd></>}
             <dt style={{ color: C.dim }}>{t('salessync.date_column')}</dt><dd style={{ margin: 0, color: C.text, fontFamily: 'monospace' }}>{sync.date_column}</dd>
             <dt style={{ color: C.dim }}>{t('salessync.filter')}</dt><dd style={{ margin: 0, color: C.text }}>{t(`salessync.filter_${sync.date_filter}`)}</dd>
@@ -275,9 +275,18 @@ export default function SalesSyncCard({ sourceId, sourceName, hasSavedQuery, col
                 {busy === 'run' || sync.running ? t('salessync.running') : t('salessync.run_now')}
               </button>
             )}
-            <button type="button" onClick={() => change({ enabled: !sync.enabled })} disabled={!!busy} style={btn()}>
-              {sync.enabled ? t('salessync.pause') : t('salessync.resume')}
-            </button>
+            {/* A stopped sync (status blocked) is still "enabled": the way back is
+                "Reanudar" (the hint above says so), which tells the server the
+                cause was fixed. It used to offer only "Pausar" (prod QA 2026-11-29). */}
+            {sync.enabled && sync.status === 'blocked' ? (
+              <button type="button" onClick={() => change({ enabled: true })} disabled={!!busy} style={btn(true)}>
+                {t('salessync.resume')}
+              </button>
+            ) : (
+              <button type="button" onClick={() => change({ enabled: !sync.enabled })} disabled={!!busy} style={btn()}>
+                {sync.enabled ? t('salessync.pause') : t('salessync.resume')}
+              </button>
+            )}
             <button type="button" onClick={stop} disabled={!!busy} style={{ ...btn(), color: C.danger }}>
               {t('salessync.stop')}
             </button>
