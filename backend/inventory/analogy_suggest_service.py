@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from backend.db.connection import query, query_one
+from backend.db.connection import query
 from backend.errors import AppError
 from backend.inventory import analogy_service
 
@@ -36,6 +36,19 @@ def _catalog_row(r: dict) -> dict:
         "brand": r.get("brand"), "supplier": r.get("supplier"),
         "unit_of_measure": r.get("unit_of_measure"), "price": price,
     }
+
+
+def _one_row_per_sku(rows: list[dict]) -> list[dict]:
+    """`inventory_stock` holds one row per (sku, warehouse); a product is one
+    candidate however many warehouses stock it. Each attribute is the first one
+    any of its rows recorded."""
+    merged: dict[str, dict] = {}
+    for r in rows or []:
+        base = merged.setdefault(r["sku"], dict(r))
+        for key, value in r.items():
+            if base.get(key) is None and value is not None:
+                base[key] = value
+    return list(merged.values())
 
 
 def _load_sales(tenant_id: str) -> tuple[dict[str, list[float]], str]:
@@ -79,16 +92,17 @@ def suggest(tenant_id: str, sku: str, limit: int = 5) -> dict:
     """Up to ``limit`` (max 5) existing products that look like ``sku``."""
     from forecasting_core.inference.analogy_suggest import suggest_references
 
-    target_row = query_one(
-        f"SELECT {_COLUMNS} FROM inventory_stock WHERE tenant_id = %s AND sku = %s",
+    target_rows = query(
+        f"SELECT {_COLUMNS} FROM inventory_stock WHERE tenant_id = %s AND sku = %s ORDER BY warehouse",
         (tenant_id, sku))
-    if not target_row:
+    if not target_rows:
         raise AppError("analogy_sku_unknown", "That product is not in your catalogue.",
                        status_code=404, params={"sku": sku})
 
-    others = query(
-        f"SELECT {_COLUMNS} FROM inventory_stock WHERE tenant_id = %s AND sku <> %s",
-        (tenant_id, sku))
+    target_row = _one_row_per_sku(target_rows)[0]
+    others = _one_row_per_sku(query(
+        f"SELECT {_COLUMNS} FROM inventory_stock WHERE tenant_id = %s AND sku <> %s ORDER BY sku, warehouse",
+        (tenant_id, sku)))
     # A product that itself borrows its forecast is no reference for another.
     borrowing = set(analogy_service.active_by_sku(tenant_id))
     sales, history_status = _load_sales(tenant_id)
