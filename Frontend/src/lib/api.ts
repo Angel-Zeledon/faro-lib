@@ -1698,20 +1698,24 @@ export const procBrief = (supplier: string, narrative: boolean, lang: string) =>
 export interface PricingSettings {
   min_margin_pct: number; max_step_pct: number; target_coverage_days: number
   competitor_band_pct: number | null; write_sale_price: boolean; stored: boolean
+}
 export interface PricingEffective {
   elasticity: number | null; ci_low: number | null; ci_high: number | null
   source: 'sku' | 'category' | null; significant: boolean; code: string | null
   category_code?: string | null; n_obs?: number; n_skus?: number
   price_min?: number; price_max?: number; confidence?: number
+}
 export interface PricingOverview {
   analysis: { session_id: string; dataset_id: string; status: string; computed_at: string;
               meta: { first_date?: string; last_date?: string; n_skus_in_file?: number; n_skus_skipped?: number } } | null
   counts: { skus: number; estimated_own: number; estimated_category: number; significant: number;
             refused: Record<string, number> } | null
   settings: PricingSettings; open_recommendations: number; price_log_entries: number; competitor_skus: number
+}
 export interface PricingElasticityRow extends PricingEffective {
   sku: string; category_name: string | null; recent_units_per_day: number | null
   recent_price: number | null; price_last: number | null; n_distinct_prices: number | null
+}
 export interface PricingOutcome { units: number; revenue: number; margin: number | null }
 export interface PricingRecResult {
   action: 'raise' | 'lower' | 'promotion' | 'hold'; code: string; recommended_price: number | null
@@ -1720,6 +1724,7 @@ export interface PricingRecResult {
   extrapolated?: boolean; promotion_days?: number | null; horizon_days?: number
   coverage_days_now?: number | null; coverage_days_new?: number | null
   bounds?: { low: number; high: number; low_rule: string; high_rule: string }
+}
 export interface PricingInputs {
   sku: string; elasticity: PricingEffective; current_price: number | null; price_source: string | null
   unit_cost: number | null; below_cost: boolean; units_per_day: number | null
@@ -1727,28 +1732,36 @@ export interface PricingInputs {
   signal: string | null; dead_capital: boolean; current_stock: number | null; coverage_days: number | null
   category: string | null; display_name: string | null
   competitor: { low: number; high: number; median: number; n: number; newest: string; stale: boolean } | null
+}
 export interface PricingRecommendation {
   id: string; sku: string; status: string; action: string; current_price: number
   recommended_price: number; created_at: string; decided_at: string | null; sale_price_written: boolean
   payload: { inputs: PricingInputs; result: PricingRecResult }
+}
 export interface PricingPosition {
   our_price: number; low: number; high: number; median: number; n: number; newest: string; stale: boolean
   where: 'below_all' | 'within' | 'above_all'; gap_vs_low_pct: number; gap_vs_median_pct: number
+}
 export interface PricingCompetitorRow {
   sku: string; our_price: number | null; position: PricingPosition | null
   low: number; high: number; median: number; n: number; newest: string; stale: boolean
+}
 export interface PricingCompetitorPrice {
   id: string; sku: string; competitor: string; price: number; observed_on: string; url: string | null; source: string
+}
 export interface PricingPriceLogEntry {
   id: string; sku: string; price: number; previous_price: number | null; effective_date: string
   source: string; recommendation_id: string | null; note: string | null; created_at: string
+}
 export interface PricingSkuDetail {
   sku: string; inputs: PricingInputs; recommendation: PricingRecResult; position: PricingPosition | null
   own: { status: string; code?: string | null; elasticity: number | null; ci_low: number | null
          ci_high: number | null; n_obs?: number; price_min?: number; price_max?: number } | null
   competitor_prices: PricingCompetitorPrice[]; price_log: PricingPriceLogEntry[]
+}
 export interface PricingHistoryRun {
   from: string; to: string; price: number; units: number; days_with_sales: number; promo: boolean
+}
 export interface PricingSimulation {
   horizon_days: number; change_pct: number; elasticity: number; elasticity_source: string | null
   current: PricingOutcome; expected: PricingOutcome; delta: PricingOutcome
@@ -1756,6 +1769,7 @@ export interface PricingSimulation {
   coverage_days_now: number | null; coverage_days_new: number | null; warnings: string[]
   inputs: { current_price: number; price_source: string | null; unit_cost: number | null
             units_per_day: number; baseline_source: string | null; signal: string | null; current_stock: number | null }
+}
 const PRICING = '/pricing'
 export const getPricingOverview = (opts?: RequestOpts) =>
   request<PricingOverview>('GET', `${PRICING}/overview`, undefined, opts)
@@ -4912,16 +4926,19 @@ export interface StoreVendorInfo {
   /** Installation settings that are missing when the connector is unavailable. */
   missing: string[]
   beta: boolean
+}
 export interface StoreProbeStep {
   id: 'domain' | 'auth' | 'scopes' | 'sample'
   status: 'ok' | 'failed' | 'skipped'
   code?: string
   params?: Record<string, unknown>
+}
 export interface StoreProbe {
   ok: boolean
   failed_step: string | null
   steps: StoreProbeStep[]
   facts: Record<string, unknown>
+}
 export interface StoreConnection {
   id: string
   vendor: StoreVendor
@@ -4951,11 +4968,13 @@ export interface StoreConnection {
   next_run_at: string | null
   has_credentials: boolean
   running: boolean
+}
 export interface StoreReport { skipped: Record<string, number>; samples: Record<string, string[]>; warnings: string[] }
 export interface StorePreview {
   since: string
   sales: { rows: number; skus: number; first_date: string | null; last_date: string | null; sample: Record<string, unknown>[]; report: StoreReport }
   stock: { rows: number; sample: Record<string, unknown>[]; report: StoreReport; enabled: boolean }
+}
 export const getStoreVendors = () => request<StoreVendorInfo[]>('GET', '/commerce/vendors')
 export const getStoreConnections = () => request<StoreConnection[]>('GET', '/commerce/connections')
 export const createShopifyConnection = (body: {
