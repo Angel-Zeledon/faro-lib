@@ -106,16 +106,18 @@ def list_elasticity(search: Optional[str] = Query(default=None, max_length=200),
     return ok(analysis.list_elasticity(user.tenant_id, search, limit, offset))
 
 
-@router.get("/skus/{sku}")
-def sku_detail(sku: str, user: CurrentUser = Depends(reader)):
-    """One SKU's inputs, elasticity, current suggestion, competitor position and price log."""
-    return ok(recommend.sku_detail(user.tenant_id, sku))
-
-
-@router.get("/skus/{sku}/price-history")
+# `{sku:path}`: a SKU may contain "/" (the screen sends it percent-encoded, but
+# the server decodes it before routing). The suffix route is declared first.
+@router.get("/skus/{sku:path}/price-history")
 def sku_price_history(sku: str, user: CurrentUser = Depends(reader)):
     """The prices a SKU actually sold at, as runs of constant price from the sales file."""
     return ok(analysis.price_history(user.tenant_id, sku))
+
+
+@router.get("/skus/{sku:path}")
+def sku_detail(sku: str, user: CurrentUser = Depends(reader)):
+    """One SKU's inputs, elasticity, current suggestion, competitor position and price log."""
+    return ok(recommend.sku_detail(user.tenant_id, sku))
 
 
 @router.post("/recommendations/generate")
@@ -181,7 +183,7 @@ def competitors(user: CurrentUser = Depends(reader)):
     return ok({"items": rows, "stale_after_days": ledger.STALE_DAYS})
 
 
-@router.get("/competitors/{sku}/history")
+@router.get("/competitors/{sku:path}/history")
 def competitor_history(sku: str, user: CurrentUser = Depends(reader)):
     """Every competitor price recorded for a SKU, newest first."""
     return ok(ledger.competitor_history(user.tenant_id, sku))
