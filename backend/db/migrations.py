@@ -3110,6 +3110,21 @@ def _run_all(*, strict: bool = True) -> None:
             )
             failures.append((name, sqlstate or "unknown", str(exc)))
 
+    # The tenant-cascade sweep sits in the middle of the list, so on a virgin
+    # database every table created AFTER it (15 of them on 2026-11-30, among
+    # them stock_counts, outbound_messages, webhook_deliveries) stayed without
+    # ON DELETE CASCADE until a second boot re-ran the list — deleting a tenant
+    # in between orphaned their rows. The sweep only touches tables still
+    # lacking the key, so running it once more at the end is a no-op on a
+    # migrated database and closes the gap on a fresh one.
+    sweep = dict(_MIGRATIONS).get("cascade_tenant_id_foreign_keys")
+    if sweep:
+        try:
+            execute(sweep)
+        except Exception as exc:  # the sweep is per-table non-fatal already
+            log.error("Final tenant-cascade sweep failed: %s", exc)
+            failures.append(("cascade_tenant_id_foreign_keys (final)", "unknown", str(exc)))
+
     if failures and strict:
         detail = "; ".join(f"{n} (sqlstate={s}): {m}" for n, s, m in failures)
         raise MigrationError(f"{len(failures)} migration(s) failed: {detail}")
