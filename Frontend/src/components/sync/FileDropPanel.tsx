@@ -97,14 +97,25 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
   // Arriving from Fuentes de datos ("Google Sheets, OneDrive..."): open the
   // form on the link type and bring it into view.
   const sectionRef = useRef<HTMLElement | null>(null)
+  const wantsLink = useRef(false)
   useEffect(() => {
+    // Only an admin can add a source: for anybody else the form would open on a
+    // save the server refuses.
+    if (!isAdmin) return
     try {
       if (new URLSearchParams(window.location.search).get('nueva') !== 'enlace') return
     } catch { return }
     setForm(f => ({ ...f, kind: 'url' as FileDropKind, pattern: '' }))
     setAdding(true)
-    setTimeout(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
-  }, [])
+    wantsLink.current = true
+  }, [isAdmin])
+  // The section renders nothing until the sources are loaded, so the scroll
+  // waits for it: scrolling before then finds no element and does nothing.
+  useEffect(() => {
+    if (!wantsLink.current || sources === null) return
+    wantsLink.current = false
+    setTimeout(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+  }, [sources])
   const load = useCallback(() => {
     Promise.all([listFileDropSources({ silent: true }), listFileDropFiles(50, { silent: true })])
       .then(([s, f]) => { setSources(s); setFiles(f) })
