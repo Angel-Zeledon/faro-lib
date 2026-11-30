@@ -148,7 +148,7 @@ export default function ImportWizard({ onImported, onCancel }: {
             <h3 style={{ margin: '0 0 4px', fontSize: 14 }}>{t('quality.params_title')}</h3>
             <p style={{ margin: '0 0 8px', fontSize: 12.5, color: 'var(--muted)' }}>{t('quality.params_desc')}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {preview.columns.filter(c => !mapped.has(c)).map(c => (
+              {preview.columns.filter(c => !mapped.has(c) && (!preview.numeric_columns || preview.numeric_columns.includes(c))).map(c => (
                 <label key={c} style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize: 13, padding: '3px 8px', border: '1px solid var(--border)', borderRadius: 14 }}>
                   <input type="checkbox" checked={mapping.parameters?.includes(c) ?? false} onChange={() => toggleParam(c)} />{c}
                 </label>

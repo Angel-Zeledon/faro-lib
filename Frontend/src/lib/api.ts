@@ -4831,6 +4831,8 @@ export interface QualityPreview {
   columns: string[]
   sample: Record<string, string | number | boolean | null>[]
   suggested_mapping: QualityMapping
+  /** Columns whose values are numbers: the only ones that can be process parameters. */
+  numeric_columns?: string[]
 }
 export interface QualityDataset {
   id: string; name: string; source_kind: 'upload' | 'sql' | 'dataset'; source_ref: string | null
