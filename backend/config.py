@@ -294,6 +294,14 @@ class Settings(BaseSettings):
     # install shows exactly the email + password form it always did. Read only
     # through `service_config.resolver.effective()`; see backend/auth/social/.
     social_login_enabled: bool = False
+    # Online-store connectors (backend/commerce/). Shopify needs nothing here (the
+    # merchant pastes a token from their own admin); MercadoLibre and Tiendanube
+    # authorise through an app WE registered, so their credentials are installation
+    # settings. Empty = that connector reports itself unavailable.
+    mercadolibre_client_id: str = ""
+    mercadolibre_client_secret: str = ""
+    tiendanube_client_id: str = ""
+    tiendanube_client_secret: str = ""
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""
     microsoft_oauth_client_id: str = ""

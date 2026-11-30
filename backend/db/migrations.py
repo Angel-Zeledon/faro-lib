@@ -2184,6 +2184,9 @@ _MIGRATIONS += _SALES_SYNC
 # Shelf life per product and lots with expiry dates (backend/inventory/lot_service.py).
 from backend.inventory.shelf_life_migrations import MIGRATIONS as _SHELF_LIFE  # noqa: E402
 _MIGRATIONS += _SHELF_LIFE
+# Online-store connections (backend/commerce/).
+from backend.commerce.migrations import MIGRATIONS as _COMMERCE  # noqa: E402
+_MIGRATIONS += _COMMERCE
 # Sandbox tenants for building an integration (backend/sandbox/).
 from backend.sandbox.migrations import MIGRATIONS as _SANDBOX  # noqa: E402
 _MIGRATIONS += _SANDBOX

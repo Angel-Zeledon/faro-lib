@@ -1,0 +1,26 @@
+{
+  "_source": "https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits",
+  "_provenance": "The cost block and its field names (requestedQueryCost, actualQueryCost, throttleStatus.maximumAvailable / currentlyAvailable / restoreRate) are the documentation's example values (101 / 46 / 1000 / 954 / 50). The THROTTLED error object (extensions.code = 'THROTTLED') is the documented error code; the surrounding JSON is assembled by us.",
+  "body": {
+    "errors": [
+      {
+        "message": "Throttled",
+        "extensions": {
+          "code": "THROTTLED",
+          "documentation": "https://shopify.dev/api/usage/rate-limits"
+        }
+      }
+    ],
+    "extensions": {
+      "cost": {
+        "requestedQueryCost": 101,
+        "actualQueryCost": 0,
+        "throttleStatus": {
+          "maximumAvailable": 1000.0,
+          "currentlyAvailable": 12,
+          "restoreRate": 50.0
+        }
+      }
+    }
+  }
+}

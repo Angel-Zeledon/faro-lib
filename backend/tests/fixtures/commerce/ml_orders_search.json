@@ -1,0 +1,74 @@
+{
+  "_source": "https://developers.mercadolibre.com.ar/en_us/manage-sales",
+  "_provenance": "The vendor's developer site refused automated fetches (HTTP 403) when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification. Fields: results[] with id, status, date_created, order_items[] (item.id/title/seller_sku/seller_custom_field, quantity, unit_price) and paging {total, offset, limit}.",
+  "body": {
+    "query": "8812345",
+    "results": [
+      {
+        "id": 2000001,
+        "status": "paid",
+        "date_created": "2026-11-02T10:15:00.000-03:00",
+        "order_items": [
+          {
+            "item": {
+              "id": "MLA111",
+              "title": "Cable USB",
+              "seller_sku": "CAB-USB",
+              "seller_custom_field": null
+            },
+            "quantity": 2,
+            "unit_price": 1500.5
+          },
+          {
+            "item": {
+              "id": "MLA222",
+              "title": "Funda sin SKU",
+              "seller_sku": null,
+              "seller_custom_field": null
+            },
+            "quantity": 1,
+            "unit_price": 900
+          }
+        ]
+      },
+      {
+        "id": 2000002,
+        "status": "cancelled",
+        "date_created": "2026-11-03T08:00:00.000-03:00",
+        "order_items": [
+          {
+            "item": {
+              "id": "MLA111",
+              "title": "Cable USB",
+              "seller_sku": "CAB-USB"
+            },
+            "quantity": 50,
+            "unit_price": 1500.5
+          }
+        ]
+      },
+      {
+        "id": 2000003,
+        "status": "paid",
+        "date_created": "2026-11-04T19:45:00.000-03:00",
+        "order_items": [
+          {
+            "item": {
+              "id": "MLA333",
+              "title": "Cargador",
+              "seller_sku": null,
+              "seller_custom_field": "CARG-01"
+            },
+            "quantity": 3,
+            "unit_price": 2500
+          }
+        ]
+      }
+    ],
+    "paging": {
+      "total": 3,
+      "offset": 0,
+      "limit": 50
+    }
+  }
+}

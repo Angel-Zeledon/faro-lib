@@ -1,0 +1,10 @@
+{
+  "_source": "https://tiendanube.github.io/api-documentation/authentication",
+  "_provenance": "Response fields (access_token, token_type 'bearer', scope as a comma-separated string, user_id = the store id) follow the documentation; the values are invented.",
+  "body": {
+    "access_token": "tn-token-abc",
+    "token_type": "bearer",
+    "scope": "read_orders,read_products",
+    "user_id": 1234567
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "_source": "https://shopify.dev/docs/api/admin-graphql/latest/objects/AppInstallation",
+  "_provenance": "Derived: currentAppInstallation { accessScopes { handle } }.",
+  "body": {
+    "data": {
+      "currentAppInstallation": {
+        "accessScopes": [
+          {
+            "handle": "read_orders"
+          },
+          {
+            "handle": "read_products"
+          },
+          {
+            "handle": "read_inventory"
+          },
+          {
+            "handle": "read_locations"
+          }
+        ]
+      }
+    }
+  }
+}

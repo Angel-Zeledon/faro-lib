@@ -1,0 +1,29 @@
+{
+  "_source": "https://shopify.dev/docs/api/admin-graphql/latest/queries/orders",
+  "_provenance": "Derived: the rest of order #2002's line items (node(id) query).",
+  "body": {
+    "data": {
+      "node": {
+        "lineItems": {
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": null
+          },
+          "nodes": [
+            {
+              "id": "gid://shopify/LineItem/6",
+              "name": "Element 152",
+              "quantity": 4,
+              "sku": "element-152",
+              "originalUnitPriceSet": {
+                "shopMoney": {
+                  "amount": "31.00"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

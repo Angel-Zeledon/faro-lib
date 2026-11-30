@@ -1,0 +1,50 @@
+{
+  "_source": "https://tiendanube.github.io/api-documentation/resources/product-variant",
+  "_provenance": "Variant fields (id, product_id, sku 'BSG1234A', stock 5, stock_management true) follow the documented example response; the documentation states stock is null when stock_management is false (infinite stock). GET /products carrying a variants array is the documented product resource shape recalled by us, not re-read.",
+  "body": [
+    {
+      "id": 1234,
+      "name": {
+        "es": "Bolso"
+      },
+      "variants": [
+        {
+          "id": 101,
+          "product_id": 1234,
+          "stock_management": true,
+          "stock": 5,
+          "sku": "BSG1234A"
+        },
+        {
+          "id": 102,
+          "product_id": 1234,
+          "stock_management": true,
+          "stock": 8,
+          "sku": null
+        },
+        {
+          "id": 103,
+          "product_id": 1234,
+          "stock_management": false,
+          "stock": null,
+          "sku": "BSG1234C"
+        }
+      ]
+    },
+    {
+      "id": 1235,
+      "name": {
+        "es": "Mochila"
+      },
+      "variants": [
+        {
+          "id": 201,
+          "product_id": 1235,
+          "stock_management": true,
+          "stock": 11,
+          "sku": "MOCH-1"
+        }
+      ]
+    }
+  ]
+}

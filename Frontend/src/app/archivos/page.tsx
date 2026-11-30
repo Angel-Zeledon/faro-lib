@@ -18,7 +18,7 @@ import {
  CheckCircle2, XCircle, Edit2, X,
  Play, Save, Link2, Table2, AlertTriangle, Eye,
  Layers, ArrowLeft, BarChart2, ChevronUp, ChevronDown,
- Terminal, Search,
+ Terminal, Search, Store,
 } from 'lucide-react'
 import Input, { FieldLabel, Select } from '@/components/ui/Input'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -38,6 +38,7 @@ import ConnectionTestResult from '@/components/datasources/ConnectionTestResult'
 import SchemaBrowser from '@/components/datasources/SchemaBrowser'
 import SalesAssistant from '@/components/datasources/SalesAssistant'
 import SalesSyncCard from '@/components/datasources/SalesSyncCard'
+import StoreConnections from '@/components/datasources/StoreConnections'
 import { errorOr, friendlyError } from '@/lib/userFacingError'
 
 /** Phone: rows of a result set as cards, `PAGE` at a time. A spreadsheet of
@@ -2070,7 +2071,9 @@ function NewSourcePanel({ onCreated, onCancel }:
  // Phone: the screen's own header carries the title and the way back.
  const narrow = useIsNarrow()
  const errorDetail = useErrorDetail()
- const [mode, setMode] = useState<'file' | 'sql'>('file')
+ // Coming back from a store's authorisation screen lands on the store tab.
+ const [mode, setMode] = useState<'file' | 'sql' | 'store'>(() =>
+ typeof window !== 'undefined' && /[?&]store(_error)?=/.test(window.location.search) ? 'store' : 'file')
  const [busy, setBusy] = useState(false)
  const [err, setErr] = useState<string | null>(null)
  const [file, setFile] = useState<File | null>(null)
@@ -2118,6 +2121,9 @@ function NewSourcePanel({ onCreated, onCancel }:
  </button>
  <button data-voice-opens style={typeTabStyle(false, C.blue)} onClick={() => { setMode('sql'); setErr(null) }}>
  <Database size={13} /> {t('data.sql_database')}
+ </button>
+ <button data-voice-opens style={typeTabStyle(false, C.green)} onClick={() => { setMode('store'); setErr(null) }}>
+ <Store size={13} /> {t('data.online_store')}
  </button>
  </div>
  {/* Spreadsheets in the cloud and folders are read on a schedule from the
@@ -2179,6 +2185,31 @@ function NewSourcePanel({ onCreated, onCancel }:
  )
  }
 
+ if (mode === 'store') {
+ return (
+ <div style={{ padding: narrow ? '16px 0' : '24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+ <div style={{ display: narrow ? 'none' : 'flex', alignItems: 'center', gap: 10 }}>
+ <h3 style={{ margin: 0, color: C.text, fontSize: 16, fontWeight: 700, flex: 1 }}>{t('data.new_data_source')}</h3>
+ <button onClick={onCancel} aria-label={t('common.close')} style={{ background: 'transparent', border: 'none', color: C.muted, cursor: 'pointer' }}>
+ <X size={16} aria-hidden="true" />
+ </button>
+ </div>
+ <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+ <button data-voice-opens style={typeTabStyle(false, C.green)} onClick={() => { setMode('file'); setErr(null) }}>
+ <FileSpreadsheet size={13} /> {t('data.file_upload')}
+ </button>
+ <button data-voice-opens style={typeTabStyle(false, C.blue)} onClick={() => { setMode('sql'); setErr(null) }}>
+ <Database size={13} /> {t('data.sql_database')}
+ </button>
+ <button data-voice-opens style={typeTabStyle(true, C.green)} onClick={() => setMode('store')}>
+ <Store size={13} /> {t('data.online_store')}
+ </button>
+ </div>
+ <StoreConnections />
+ </div>
+ )
+ }
+
  return (
  <div style={{ padding: narrow ? '16px 0' : '24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
  <div style={{ display: narrow ? 'none' : 'flex', alignItems: 'center', gap: 10 }}>
@@ -2193,6 +2224,9 @@ function NewSourcePanel({ onCreated, onCancel }:
  </button>
  <button data-voice-opens style={typeTabStyle(true, C.blue)} onClick={() => setMode('sql')}>
  <Database size={13} /> {t('data.sql_database')}
+ </button>
+ <button data-voice-opens style={typeTabStyle(false, C.green)} onClick={() => { setMode('store'); setErr(null) }}>
+ <Store size={13} /> {t('data.online_store')}
  </button>
  </div>
  {/* Spreadsheets in the cloud and folders are read on a schedule from the

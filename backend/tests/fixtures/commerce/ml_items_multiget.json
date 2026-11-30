@@ -1,0 +1,77 @@
+{
+  "_source": "https://developers.mercadolibre.com.ar/en_us/items-and-searches",
+  "_provenance": "The vendor's developer site refused automated fetches (HTTP 403) when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification. GET /items?ids=... returns a list of {code, body}.",
+  "body": [
+    {
+      "code": 200,
+      "body": {
+        "id": "MLA111",
+        "title": "Cable USB",
+        "status": "active",
+        "seller_custom_field": "CAB-USB",
+        "available_quantity": 40,
+        "variations": []
+      }
+    },
+    {
+      "code": 200,
+      "body": {
+        "id": "MLA333",
+        "title": "Cargador",
+        "status": "active",
+        "seller_custom_field": null,
+        "attributes": [
+          {
+            "id": "SELLER_SKU",
+            "value_name": "CARG-01"
+          }
+        ],
+        "available_quantity": 12,
+        "variations": []
+      }
+    },
+    {
+      "code": 200,
+      "body": {
+        "id": "MLA444",
+        "title": "Remera",
+        "status": "active",
+        "seller_custom_field": null,
+        "available_quantity": 30,
+        "variations": [
+          {
+            "id": 1,
+            "available_quantity": 10,
+            "seller_custom_field": "REM-S",
+            "attributes": []
+          },
+          {
+            "id": 2,
+            "available_quantity": 20,
+            "seller_custom_field": null,
+            "attributes": [
+              {
+                "id": "SELLER_SKU",
+                "value_name": "REM-M"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "available_quantity": 5,
+            "seller_custom_field": null,
+            "attributes": []
+          }
+        ]
+      }
+    },
+    {
+      "code": 404,
+      "body": {
+        "message": "Item not found",
+        "error": "not_found",
+        "status": 404
+      }
+    }
+  ]
+}

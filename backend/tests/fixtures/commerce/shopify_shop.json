@@ -1,0 +1,13 @@
+{
+  "_source": "https://shopify.dev/docs/api/admin-graphql/latest/queries/shop",
+  "_provenance": "Derived: { shop { name myshopifyDomain currencyCode } }.",
+  "body": {
+    "data": {
+      "shop": {
+        "name": "Distribuidora Demo",
+        "myshopifyDomain": "demo-shop.myshopify.com",
+        "currencyCode": "USD"
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "_source": "https://tiendanube.github.io/api-documentation/resources/order",
+  "_provenance": "The first order is the documentation's example (id 871254203, status open, created_at '2022-11-15T19:36:59+0000', product 111334785 / variant '426215948' sku '12389012348124801234890', quantity '1', price '6000.00'). The cancelled order and the SKU-less line are derived by us from the documented fields (status 'cancelled', cancelled_at).",
+  "body": [
+    {
+      "id": 871254203,
+      "number": 101,
+      "status": "open",
+      "cancelled_at": null,
+      "created_at": "2022-11-15T19:36:59+0000",
+      "products": [
+        {
+          "product_id": 111334785,
+          "variant_id": "426215948",
+          "sku": "12389012348124801234890",
+          "quantity": "1",
+          "price": "6000.00",
+          "name": "Remera"
+        },
+        {
+          "product_id": 111334786,
+          "variant_id": "426215949",
+          "sku": "",
+          "quantity": "2",
+          "price": "100.00",
+          "name": {
+            "es": "Gorra sin SKU"
+          }
+        }
+      ]
+    },
+    {
+      "id": 871254204,
+      "number": 102,
+      "status": "cancelled",
+      "cancelled_at": "2022-11-16T10:00:00+0000",
+      "created_at": "2022-11-16T09:00:00+0000",
+      "products": [
+        {
+          "product_id": 111334785,
+          "variant_id": "426215948",
+          "sku": "12389012348124801234890",
+          "quantity": "40",
+          "price": "6000.00",
+          "name": "Remera"
+        }
+      ]
+    }
+  ]
+}

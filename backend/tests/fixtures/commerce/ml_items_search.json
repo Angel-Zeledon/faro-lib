@@ -1,0 +1,18 @@
+{
+  "_source": "https://developers.mercadolibre.com.ar/en_us/items-and-searches",
+  "_provenance": "The vendor's developer site refused automated fetches (HTTP 403) when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification. users/{id}/items/search returns results[] of item ids and paging.",
+  "body": {
+    "seller_id": "8812345",
+    "results": [
+      "MLA111",
+      "MLA333",
+      "MLA444",
+      "MLA999"
+    ],
+    "paging": {
+      "limit": 100,
+      "offset": 0,
+      "total": 4
+    }
+  }
+}
