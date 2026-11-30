@@ -65,6 +65,10 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
     # One endpoint speaking MCP (backend/mcp/): its tools reach this same surface,
     # each operation as a real request carrying the caller's key (2026-11-11).
     "mcp",
+    # Optional pricing module (backend/modules/pricing/): reads for viewers, the
+    # price log, competitor prices and approvals for analysts. Off for a company
+    # that never switched it on (409 module_not_enabled).
+    "pricing",
 })
 
 # ── Tags a key never reaches, and why ────────────────────────────────────────

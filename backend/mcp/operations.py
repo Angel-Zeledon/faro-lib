@@ -54,6 +54,9 @@ DESTRUCTIVE_WRITES: dict[tuple[str, str], str] = {
     ("POST", "/promotions/evaluate-due"):
         "closes every finished promotion with its measured result; a measured promotion is "
         "history and can no longer be edited or deleted",
+    ("POST", "/pricing/recommendations/{rec_id}/approve"):
+        "records the approved price in the pricing log and, when the company enabled it, "
+        "overwrites the sale price on its stock rows; the previous price is only in the log",
     ("POST", "/inventory/log-po"):
         "records a purchase order; there is no way to void a recorded order through the API, "
         "and its units start counting as stock on the way",

@@ -410,6 +410,8 @@ from backend.api.v1 import quality as quality_router  # noqa: E402
 app.include_router(quality_router.router, prefix=_PREFIX)
 from backend.api.v1 import procurement as procurement_router  # noqa: E402
 app.include_router(procurement_router.router, prefix=_PREFIX)
+from backend.api.v1 import pricing as pricing_router  # noqa: E402
+app.include_router(pricing_router.router, prefix=_PREFIX)
 from backend.api.v1 import inventory_import as inventory_import_router  # noqa: E402
 app.include_router(inventory_import_router.router, prefix=_PREFIX)
 from backend.api.v1 import inventory_recommendation_log as recommendation_log_router  # noqa: E402

@@ -2148,6 +2148,8 @@ from backend.modules.quality.migrations import MIGRATIONS as _QUALITY  # noqa: E
 _MIGRATIONS += _QUALITY
 from backend.modules.procurement.migrations import MIGRATIONS as _PROCUREMENT  # noqa: E402
 _MIGRATIONS += _PROCUREMENT
+from backend.modules.pricing.migrations import MIGRATIONS as _PRICING  # noqa: E402
+_MIGRATIONS += _PRICING
 # S&OP forecast consensus: after demand plans, whose approvers it reuses.
 from backend.inventory.consensus_migrations import MIGRATIONS as _CONSENSUS  # noqa: E402
 _MIGRATIONS += _CONSENSUS

@@ -131,6 +131,12 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     ("quality_analyses", "quality_analyses", "*"),
     ("procurement_quotes", "procurement_quotes", "*"),
     ("procurement_quote_lines", "procurement_quote_lines", "*"),
+    ("pricing_settings", "pricing_settings", "*"),
+    ("pricing_price_log", "pricing_price_log", "*"),
+    ("pricing_competitor_prices", "pricing_competitor_prices", "*"),
+    ("pricing_analysis", "pricing_analysis", "*"),
+    ("pricing_elasticity", "pricing_elasticity", "*"),
+    ("pricing_recommendations", "pricing_recommendations", "*"),
     ("spike_edit_applications", "spike_edit_applications", "*"),
     ("sku_analogies", "sku_analogies", "*"),
     # Inventory sync: the profiles (no secrets live here; the connection's
@@ -420,6 +426,13 @@ _DELETE_ORDER: list[str] = [
     "procurement_quote_lines",
     "procurement_quotes",
     "tenant_modules",
+    # Optional pricing module (backend/modules/pricing/).
+    "pricing_recommendations",
+    "pricing_elasticity",
+    "pricing_analysis",
+    "pricing_competitor_prices",
+    "pricing_price_log",
+    "pricing_settings",
     "sku_analogies",
     # Cached advice text (backend/advice/): derived, cascades from the tenant.
     "ai_advice_cache",

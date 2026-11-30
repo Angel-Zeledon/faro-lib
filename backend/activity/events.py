@@ -140,6 +140,14 @@ EVENTS: dict[str, EventSpec] = {
     # Procurement module: a person confirmed a supplier quotation, or removed one.
     "procurement.quote_saved": EventSpec(kind="purchase", severity=INFO, detail_keys=("supplier", "lines")),
     "procurement.quote_deleted": EventSpec(kind="purchase", severity=INFO, detail_keys=("supplier", "lines")),
+    # Optional pricing module (backend/modules/pricing/): what a person recorded or approved.
+    "pricing.price_recorded": EventSpec(kind="data", severity=INFO, detail_keys=("sku", "price")),
+    "pricing.competitor_prices_recorded": EventSpec(
+        kind="data", severity=INFO, detail_keys=("competitor", "pricing_rows")),
+    "pricing.recommendation_approved": EventSpec(kind="data", severity=INFO, detail_keys=("sku", "price")),
+    "pricing.sale_price_written": EventSpec(kind="data", severity=INFO, detail_keys=("sku", "price")),
+    "pricing.settings_changed": EventSpec(kind="account", severity=INFO, detail_keys=("pricing_option",)),
+    "pricing.analysis_run": EventSpec(kind="data", severity=INFO, detail_keys=("pricing_rows",)),
     # Demand plan versions (inventory/demand_plan_service.py): a frozen plan and
     # its sign-off. A record and a measurement; none of these moves a purchase.
     "demand_plan.created": EventSpec(

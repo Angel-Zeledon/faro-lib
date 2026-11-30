@@ -1694,6 +1694,107 @@ export const procPriceForecast = (sku: string) =>
 export const procBrief = (supplier: string, narrative: boolean, lang: string) =>
   request<ProcBrief>('GET',
     `/procurement/negotiation-brief?supplier=${encodeURIComponent(supplier)}&narrative=${narrative}&lang=${lang}`)
+// ── Pricing module (backend/modules/pricing/) ──
+export interface PricingSettings {
+  min_margin_pct: number; max_step_pct: number; target_coverage_days: number
+  competitor_band_pct: number | null; write_sale_price: boolean; stored: boolean
+export interface PricingEffective {
+  elasticity: number | null; ci_low: number | null; ci_high: number | null
+  source: 'sku' | 'category' | null; significant: boolean; code: string | null
+  category_code?: string | null; n_obs?: number; n_skus?: number
+  price_min?: number; price_max?: number; confidence?: number
+export interface PricingOverview {
+  analysis: { session_id: string; dataset_id: string; status: string; computed_at: string;
+              meta: { first_date?: string; last_date?: string; n_skus_in_file?: number; n_skus_skipped?: number } } | null
+  counts: { skus: number; estimated_own: number; estimated_category: number; significant: number;
+            refused: Record<string, number> } | null
+  settings: PricingSettings; open_recommendations: number; price_log_entries: number; competitor_skus: number
+export interface PricingElasticityRow extends PricingEffective {
+  sku: string; category_name: string | null; recent_units_per_day: number | null
+  recent_price: number | null; price_last: number | null; n_distinct_prices: number | null
+export interface PricingOutcome { units: number; revenue: number; margin: number | null }
+export interface PricingRecResult {
+  action: 'raise' | 'lower' | 'promotion' | 'hold'; code: string; recommended_price: number | null
+  change_pct?: number; current?: PricingOutcome; expected?: PricingOutcome; delta?: PricingOutcome
+  delta_if_elasticity_low?: PricingOutcome; delta_if_elasticity_high?: PricingOutcome
+  extrapolated?: boolean; promotion_days?: number | null; horizon_days?: number
+  coverage_days_now?: number | null; coverage_days_new?: number | null
+  bounds?: { low: number; high: number; low_rule: string; high_rule: string }
+export interface PricingInputs {
+  sku: string; elasticity: PricingEffective; current_price: number | null; price_source: string | null
+  unit_cost: number | null; below_cost: boolean; units_per_day: number | null
+  baseline_units_per_day: number | null; baseline_source: string | null; baseline_price: number | null
+  signal: string | null; dead_capital: boolean; current_stock: number | null; coverage_days: number | null
+  category: string | null; display_name: string | null
+  competitor: { low: number; high: number; median: number; n: number; newest: string; stale: boolean } | null
+export interface PricingRecommendation {
+  id: string; sku: string; status: string; action: string; current_price: number
+  recommended_price: number; created_at: string; decided_at: string | null; sale_price_written: boolean
+  payload: { inputs: PricingInputs; result: PricingRecResult }
+export interface PricingPosition {
+  our_price: number; low: number; high: number; median: number; n: number; newest: string; stale: boolean
+  where: 'below_all' | 'within' | 'above_all'; gap_vs_low_pct: number; gap_vs_median_pct: number
+export interface PricingCompetitorRow {
+  sku: string; our_price: number | null; position: PricingPosition | null
+  low: number; high: number; median: number; n: number; newest: string; stale: boolean
+export interface PricingCompetitorPrice {
+  id: string; sku: string; competitor: string; price: number; observed_on: string; url: string | null; source: string
+export interface PricingPriceLogEntry {
+  id: string; sku: string; price: number; previous_price: number | null; effective_date: string
+  source: string; recommendation_id: string | null; note: string | null; created_at: string
+export interface PricingSkuDetail {
+  sku: string; inputs: PricingInputs; recommendation: PricingRecResult; position: PricingPosition | null
+  own: { status: string; code?: string | null; elasticity: number | null; ci_low: number | null
+         ci_high: number | null; n_obs?: number; price_min?: number; price_max?: number } | null
+  competitor_prices: PricingCompetitorPrice[]; price_log: PricingPriceLogEntry[]
+export interface PricingHistoryRun {
+  from: string; to: string; price: number; units: number; days_with_sales: number; promo: boolean
+export interface PricingSimulation {
+  horizon_days: number; change_pct: number; elasticity: number; elasticity_source: string | null
+  current: PricingOutcome; expected: PricingOutcome; delta: PricingOutcome
+  delta_if_elasticity_low?: PricingOutcome; delta_if_elasticity_high?: PricingOutcome
+  coverage_days_now: number | null; coverage_days_new: number | null; warnings: string[]
+  inputs: { current_price: number; price_source: string | null; unit_cost: number | null
+            units_per_day: number; baseline_source: string | null; signal: string | null; current_stock: number | null }
+const PRICING = '/pricing'
+export const getPricingOverview = (opts?: RequestOpts) =>
+  request<PricingOverview>('GET', `${PRICING}/overview`, undefined, opts)
+export const putPricingSettings = (body: Partial<PricingSettings> & { clear_competitor_band?: boolean }) =>
+  request<PricingSettings>('PUT', `${PRICING}/settings`, body)
+export const runPricingAnalysis = (session_id?: string) =>
+  request<{ analysis: PricingOverview['analysis']; counts: PricingOverview['counts'] }>(
+    'POST', `${PRICING}/analysis/run`, { session_id: session_id ?? null })
+export const listPricingElasticity = (search = '', limit = 100, offset = 0) =>
+  request<{ total: number; items: PricingElasticityRow[] }>(
+    'GET', `${PRICING}/elasticity?search=${encodeURIComponent(search)}&limit=${limit}&offset=${offset}`)
+export const getPricingSku = (sku: string) =>
+  request<PricingSkuDetail>('GET', `${PRICING}/skus/${encodeURIComponent(sku)}`)
+export const getPricingPriceHistory = (sku: string) =>
+  request<{ status: string; runs: PricingHistoryRun[]; n_runs?: number }>(
+    'GET', `${PRICING}/skus/${encodeURIComponent(sku)}/price-history`)
+export const generatePricingRecommendations = () =>
+  request<{ created: number; holds: Record<string, number>; skus_considered: number }>(
+    'POST', `${PRICING}/recommendations/generate`, {})
+export const listPricingRecommendations = (status = 'proposed') =>
+  request<PricingRecommendation[]>('GET', `${PRICING}/recommendations?status=${status}`)
+export const approvePricingRecommendation = (id: string) =>
+  request<{ recommendation: PricingRecommendation; sale_price_written: boolean; sale_price_skipped_reason: string | null }>(
+    'POST', `${PRICING}/recommendations/${id}/approve`, {})
+export const dismissPricingRecommendation = (id: string) =>
+  request<PricingRecommendation>('POST', `${PRICING}/recommendations/${id}/dismiss`, {})
+export const simulatePricing = (body: { sku: string; new_price: number; elasticity?: number | null; horizon_days?: number }) =>
+  request<PricingSimulation>('POST', `${PRICING}/simulate`, body)
+export const listPricingPriceLog = (sku?: string) =>
+  request<PricingPriceLogEntry[]>('GET', `${PRICING}/price-log${sku ? `?sku=${encodeURIComponent(sku)}` : ''}`)
+export const recordPricingPrice = (body: { sku: string; price: number; effective_date?: string; note?: string }) =>
+  request<PricingPriceLogEntry>('POST', `${PRICING}/price-log`, body)
+export const listPricingCompetitors = () =>
+  request<{ items: PricingCompetitorRow[]; stale_after_days: number }>('GET', `${PRICING}/competitors`)
+export const addPricingCompetitor = (body: { sku: string; competitor: string; price: number; observed_on?: string; url?: string }) =>
+  request<PricingCompetitorPrice>('POST', `${PRICING}/competitors`, body)
+export const importPricingCompetitors = (fd: FormData) =>
+  request<{ imported: number; rejected_count: number; rejected: { row: number; code: string }[] }>(
+    'POST', `${PRICING}/competitors/import`, fd)
 
 export const listApiKeys = (opts?: RequestOpts) =>
   request<import('./types').ApiKey[]>('GET', '/api-keys', undefined, opts)
