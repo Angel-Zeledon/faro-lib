@@ -459,7 +459,12 @@ def evaluate(tenant_id: str, promotion_id: str, today: Optional[date] = None) ->
             outcome["reason"] = hist["error"]
         else:
             outcome = _measure_all(promo, hist["observations"], measure_promotion, cats)
-    execute("UPDATE promotions SET outcome = %s, evaluated_at = NOW(), updated_at = NOW() "
+    # Only a real measurement closes the promotion. "No sales file yet" / "the
+    # file stops before the last day" is a reason to try again once the sales
+    # are loaded, not a verdict: locking it would leave the promotion unable to
+    # ever be measured, edited or deleted.
+    stamp = "evaluated_at = NOW(), " if outcome.get("status") == "measured" else ""
+    execute(f"UPDATE promotions SET outcome = %s, {stamp}updated_at = NOW() "
             "WHERE tenant_id = %s AND id = %s", (_json(outcome), tenant_id, promotion_id))
     return require(tenant_id, promotion_id)
 

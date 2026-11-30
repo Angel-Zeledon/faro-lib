@@ -98,7 +98,10 @@ export default function PromotionsPanel({ onChanged }: { onChanged?: () => void 
 
   async function handleSave() {
     const values = form.scope.split(',').map(s => s.trim()).filter(Boolean)
-    if (!form.name.trim() || !values.length || !form.start || !form.end) return
+    // A save that silently does nothing reads as a broken button: say what is missing.
+    if (!form.name.trim() || !values.length || !form.start || !form.end) {
+      setError(t('promotions.err_required')); return
+    }
     const body: PromotionInput = {
       name: form.name.trim(), start_date: form.start, end_date: form.end,
       mechanic: form.mechanic, scope_type: form.scope_type, scope_values: values,

@@ -14,7 +14,7 @@ import { CalendarClock } from 'lucide-react'
 
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
-import { createLot, deleteLot, getExpiryRisk } from '@/lib/api'
+import { createLot, deleteLot, getExpiryRisk, listSkuStockRows } from '@/lib/api'
 import { getUser } from '@/lib/auth'
 import { formatMoney } from '@/lib/currency'
 import { localeFor } from '@/lib/numberLocale'
@@ -34,11 +34,29 @@ export default function ExpiryRiskPanel() {
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState({ sku: '', lot_code: '', expiry_date: '', quantity: '' })
   const [saving, setSaving] = useState(false)
+  // Warehouses the typed SKU is stocked in. With several the lot must name one
+  // (the server will not guess); with one it is implied.
+  const [warehouses, setWarehouses] = useState<string[]>([])
+  const [warehouse, setWarehouse] = useState('')
 
   const load = useCallback(() => {
     getExpiryRisk().then(d => { setData(d); setError(null) }).catch(() => setData(null))
   }, [])
   useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    const sku = form.sku.trim()
+    setWarehouse('')
+    if (!sku) { setWarehouses([]); return }
+    let stale = false
+    const timer = setTimeout(() => {
+      listSkuStockRows(sku)
+        .then(rows => { if (!stale) setWarehouses((rows ?? []).map(r => r.warehouse).filter((w): w is string => !!w)) })
+        .catch(() => { if (!stale) setWarehouses([]) })
+    }, 300)
+    return () => { stale = true; clearTimeout(timer) }
+  }, [form.sku])
+  const needsWarehouse = warehouses.length > 1
 
   const loc = localeFor(lang)
   const num = (n: number) => n.toLocaleString(loc, { maximumFractionDigits: 1 })
@@ -47,7 +65,7 @@ export default function ExpiryRiskPanel() {
     setSaving(true); setError(null)
     try {
       await createLot({
-        sku: form.sku.trim(), lot_code: form.lot_code.trim() || undefined,
+        sku: form.sku.trim(), warehouse: needsWarehouse ? warehouse : undefined, lot_code: form.lot_code.trim() || undefined,
         expiry_date: form.expiry_date, quantity: Number(form.quantity),
       })
       setForm({ sku: '', lot_code: '', expiry_date: '', quantity: '' })
@@ -139,12 +157,19 @@ export default function ExpiryRiskPanel() {
                 onChange={e => setForm(f => ({ ...f, sku: e.target.value }))} />
               <input style={{ ...input, width: narrow ? '100%' : 110 }} name="lot_code" value={form.lot_code} placeholder={t('expiry.col_lot')} aria-label={t('expiry.col_lot')}
                 onChange={e => setForm(f => ({ ...f, lot_code: e.target.value }))} />
+              {needsWarehouse && (
+                <select style={input} name="lot_warehouse" value={warehouse} aria-label={t('expiry.col_warehouse')}
+                  onChange={e => setWarehouse(e.target.value)}>
+                  <option value="">{t('expiry.col_warehouse')}</option>
+                  {warehouses.map(w => <option key={w} value={w}>{w}</option>)}
+                </select>
+              )}
               <input style={input} type="date" name="lot_expiry" value={form.expiry_date} aria-label={t('expiry.col_expires')}
                 onChange={e => setForm(f => ({ ...f, expiry_date: e.target.value }))} />
               <input style={{ ...input, width: narrow ? '100%' : 90 }} type="number" min={0} step="any" inputMode="decimal" name="lot_qty" value={form.quantity}
                 placeholder={t('expiry.col_quantity')} aria-label={t('expiry.col_quantity')}
                 onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} />
-              <button type="button" onClick={save} disabled={saving || !form.sku.trim() || !form.expiry_date || !(Number(form.quantity) > 0)}
+              <button type="button" onClick={save} disabled={saving || (needsWarehouse && !warehouse) || !form.sku.trim() || !form.expiry_date || !(Number(form.quantity) > 0)}
                 style={{ ...input, cursor: 'pointer', fontWeight: 600, padding: '0 14px', background: 'var(--accent)', color: '#fff', border: 'none' }}>
                 {saving ? t('common.saving') : t('expiry.add_lot')}
               </button>

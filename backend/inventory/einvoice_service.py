@@ -138,8 +138,11 @@ def resolve_sku(line: dict, pool: list[dict]) -> Optional[dict]:
 
 
 def price_status(invoiced: Optional[float], ordered: Optional[float]) -> tuple[str, Optional[float]]:
-    """('same'|'above'|'below'|'unknown', relative difference)."""
-    if invoiced is None or ordered is None or ordered <= 0:
+    """('same'|'above'|'below'|'unknown', relative difference).
+
+    A zero or negative invoiced price is a bonus unit or a discount line, not a
+    price: it is never compared (it would be booked as the line's new cost)."""
+    if invoiced is None or ordered is None or ordered <= 0 or invoiced <= 0:
         return "unknown", None
     pct = (invoiced - ordered) / ordered
     if abs(pct) <= PRICE_TOLERANCE:

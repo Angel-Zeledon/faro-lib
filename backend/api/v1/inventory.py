@@ -3956,6 +3956,9 @@ def expiry_risk(user: CurrentUser = Depends(get_current_user)):
     without lots."""
     from backend.inventory import lot_service as lot_svc
     wscope.require_company_wide(user)
+    if not lot_svc.has_lots(user.tenant_id):
+        # Nothing to judge: do not compute the whole status to say so.
+        return ok(lot_svc.no_lots_risk())
     session_id = planning_service.resolve_active_session(user.tenant_id)
     period = planning_service.get_planning(user.tenant_id).get("period", "daily")
     if session_id:

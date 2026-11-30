@@ -136,6 +136,18 @@ def status_lots(tenant_id: str) -> dict[str, list[dict]]:
     return out
 
 
+def has_lots(tenant_id: str) -> bool:
+    """Whether the company records any lot at all (one indexed probe), so a
+    screen can skip computing the whole status for a company that does not."""
+    return query_one("SELECT 1 AS one FROM inventory_lots WHERE tenant_id = %s LIMIT 1",
+                     (tenant_id,)) is not None
+
+
+def no_lots_risk() -> dict:
+    """The expiry-risk answer for a company with no lots."""
+    return {"items": [], "summary": math_.risk_summary([]), "tracked_skus": 0}
+
+
 def _daily_demand(row: dict) -> Optional[float]:
     calc = row.get("calc_explanation") or {}
     value = calc.get("daily_demand")

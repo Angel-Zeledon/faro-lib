@@ -187,19 +187,22 @@ export default function OrdersPage() {
             </span>
           )}
           <BulkImportButton kind="orders" onImported={() => load()} />
-          <button
-            data-tour="pedidos.einvoice"
-            data-voice-opens
-            onClick={() => setEinvoiceOpen(true)}
-            style={{
-              all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
-              gap: 6, padding: '7px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700,
-              border: `1px solid ${C.border}`, color: C.text,
-            }}
-          >
-            <FileCode size={13} aria-hidden="true" />
-            {t('einvoice.open')}
-          </button>
+          {/* Importing an invoice books a reception: analysts and above only. */}
+          {canCreate && (
+            <button
+              data-tour="pedidos.einvoice"
+              data-voice-opens
+              onClick={() => setEinvoiceOpen(true)}
+              style={{
+                all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
+                gap: 6, padding: '7px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700,
+                border: `1px solid ${C.border}`, color: C.text,
+              }}
+            >
+              <FileCode size={13} aria-hidden="true" />
+              {t('einvoice.open')}
+            </button>
+          )}
           <button
             data-tour="pedidos.erp"
             data-voice-opens

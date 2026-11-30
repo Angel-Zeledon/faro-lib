@@ -59,7 +59,7 @@ export default function EInvoiceDialog({ onClose, onDone }: { onClose: () => voi
   useEffect(() => { loadDrafts() }, [loadDrafts])
 
   const open = useCallback(async (id: string, po?: string) => {
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setDone(null)
     try {
       const d = await getEInvoice(id, po)
       setDraft(d); setPoChoice(po); setReceived({})
@@ -69,7 +69,7 @@ export default function EInvoiceDialog({ onClose, onDone }: { onClose: () => voi
 
   const upload = async (files: FileList | null) => {
     if (!files || files.length === 0) return
-    setBusy(true); setError(null); setResults([])
+    setBusy(true); setError(null); setResults([]); setDone(null)
     try {
       const r = await importEInvoices(Array.from(files))
       setResults(r.results)
