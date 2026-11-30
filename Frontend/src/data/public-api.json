@@ -20042,7 +20042,7 @@
      "tag": "quality",
      "scope": "write",
      "summary": "Update Settings",
-     "description": "Set the target scrap percentage and the number of baseline runs used for control limits.",
+     "description": "Set the target scrap percentage and the number of baseline runs used for control limits. A field left out keeps its value; an explicit null clears it.",
      "parameters": [
       {
        "name": "dataset_id",
