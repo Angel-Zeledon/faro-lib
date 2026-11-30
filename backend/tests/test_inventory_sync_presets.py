@@ -31,7 +31,7 @@ URL = "/api/v1/inventory-sync"
 def _defaults(pr: dict) -> dict:
     sample = {"sap_client": "100", "code": "USMF", "code_list": "1000,1100", "int_list": "204,207",
               "int": "1", "decimals": "2", "schema": "SAPSR3", "bc_company": "CRONUS USA, Inc.",
-              "guid": "437dbf0e-84ff-417a-965d-ed2bb9650972", "prefix": "wp_"}
+              "guid": "437dbf0e-84ff-417a-965d-ed2bb9650972", "prefix": "wp_", "flag": "1"}
     out = {}
     for p in pr["params"]:
         v = sample[p["kind"]]
@@ -79,7 +79,8 @@ class TestRender:
             presets.render(pid, eng, params)
         assert e.value.code == "inventory_sync_preset_invalid" and e.value.params["reason"] == reason
 
-    @pytest.mark.parametrize("pid", ["sap_ecc_mard", "sap_ecc_mchb", "dynamics_inventsum", "odoo_stock_quant"])
+    @pytest.mark.parametrize("pid", ["sap_ecc_mard", "sap_ecc_mchb", "dynamics_inventsum", "odoo_stock_quant",
+                                     "sap_b1_oitw"])
     def test_erp_presets_bring_their_warehouse_master(self, pid):
         from backend.inventory_sync import masters
         pr = presets.PRESETS[pid]
@@ -99,6 +100,64 @@ class TestRender:
     def test_jde_decimals_become_a_multiplier(self):
         body = presets.render("jde_item_location", "oracle", {"decimals": "2"})["profile"]
         assert body["mapping"]["current_stock"]["multiplier"] == pytest.approx(0.01)
+
+
+class TestSapBusinessOne:
+    """SAP Business One (SQL Server): OITW stock, OITM item master, OWHS warehouses.
+
+    The SQL is T-SQL and runs only on the mssql engine: no replica can run it
+    here, so these tests assert the rendered text and the guard, as for the
+    other mssql-only recipes. Unverified against a live B1 system."""
+
+    def _body(self, **params):
+        return presets.render("sap_b1_oitw", "mssql", params)["profile"]
+
+    def test_stock_is_onhand_of_inventory_items_that_are_not_frozen(self):
+        body = self._body()
+        sql = body["source_query"]
+        assert "t.OnHand AS current_stock" in sql and "IsCommited" not in sql
+        assert "FROM OITW t" in sql and "JOIN OITM i ON i.ItemCode = t.ItemCode" in sql
+        assert "i.InvntItem = 'Y'" in sql and "COALESCE(i.frozenFor, 'N') <> 'Y'" in sql
+        assert body["stock_model"] == "snapshot"
+        assert body["mapping"]["display_name"] == {"column": "display_name"}
+        assert "ItemName" in sql
+
+    def test_net_of_committed_subtracts_is_commited(self):
+        sql = self._body(net_of_committed="1")["source_query"]
+        assert "t.OnHand - COALESCE(t.IsCommited, 0) AS current_stock" in sql
+        assert "t.OnHand AS current_stock" not in sql
+
+    def test_warehouse_filter_and_schema_land_in_the_sql(self):
+        sql = self._body(warehouses="WH01,WH02", schema="SBODEMOUS")["source_query"]
+        assert "AND t.WhsCode IN ('WH01', 'WH02')" in sql
+        assert "FROM SBODEMOUS.OITW t" in sql
+        assert "IN (" not in self._body()["source_query"]
+
+    @pytest.mark.parametrize("value", ["2", "yes", "1;DROP"])
+    def test_flag_other_than_zero_or_one_is_refused(self, value):
+        with pytest.raises(AppError) as e:
+            self._body(net_of_committed=value)
+        assert e.value.params["reason"] == "param_format"
+
+    def test_refuses_every_engine_but_mssql(self):
+        assert presets.PRESETS["sap_b1_oitw"]["engines"] == ("mssql",)
+        with pytest.raises(AppError) as e:
+            presets.render("sap_b1_oitw", "postgresql", {})
+        assert e.value.params["reason"] == "engine"
+
+    def test_warehouse_master_marks_inactive_warehouses(self):
+        wh = self._body()["masters"]["warehouses"]
+        assert "FROM OWHS" in wh["source_query"] and "Inactive = 'Y'" in wh["source_query"]
+        assert wh["active_column"] == "active"
+
+    def test_stays_unverified(self):
+        assert presets.render("sap_b1_oitw", "mssql", {})["preset"]["verified"] is False
+
+    def test_existing_sap_presets_are_unchanged_by_the_new_recipe(self):
+        body = presets.render("sap_ecc_mard", "oracle", {"client": "100"})["profile"]
+        assert body["mapping"] == {"sku": {"column": "sku"}, "warehouse": {"column": "warehouse"},
+                                   "current_stock": {"column": "current_stock"}}
+        assert body["masters"]["warehouses"]["active_column"] is None
 
 
 class TestApi:
