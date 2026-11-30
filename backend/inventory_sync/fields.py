@@ -51,13 +51,13 @@ def clean_text(text: str) -> str:
 CANONICAL_FIELDS: tuple[str, ...] = (
     "sku", "warehouse", "current_stock", "min_stock", "unit_cost", "supplier",
     "lead_time_days", "category", "brand", "unit_of_measure", "barcode",
-    "sale_price", "display_name",
+    "sale_price", "display_name", "shelf_life_days",
 )
 REQUIRED_FIELDS: tuple[str, ...] = ("sku", "current_stock")
 KEY_FIELDS: tuple[str, ...] = ("sku", "warehouse")
 
 NUMBER_FIELDS: tuple[str, ...] = ("current_stock", "min_stock", "unit_cost", "sale_price")
-INTEGER_FIELDS: tuple[str, ...] = ("lead_time_days",)
+INTEGER_FIELDS: tuple[str, ...] = ("lead_time_days", "shelf_life_days")
 TEXT_FIELDS: tuple[str, ...] = (
     "sku", "warehouse", "supplier", "category", "brand", "unit_of_measure",
     "barcode", "display_name",
@@ -74,6 +74,7 @@ BOUNDS: dict[str, tuple[float, float]] = {
     "unit_cost": (0, _MAX_MONEY),
     "sale_price": (0, _MAX_MONEY),
     "lead_time_days": (1, 365),
+    "shelf_life_days": (1, 3650),
 }
 MAX_TEXT = 500
 MAX_SKU = 200

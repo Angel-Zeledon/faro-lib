@@ -40,7 +40,7 @@ MAX_SAMPLE = 50
 LOCK_RETRIES = 3
 
 _NUM = ("current_stock", "min_stock", "unit_cost", "sale_price")
-_INT = ("lead_time_days",)
+_INT = ("lead_time_days", "shelf_life_days")
 _TXT = ("supplier", "category", "brand", "unit_of_measure", "barcode", "display_name")
 _PROVENANCE = {"unit_cost": "unit_cost_set_by", "lead_time_days": "lead_time_set_by"}
 

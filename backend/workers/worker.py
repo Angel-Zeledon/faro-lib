@@ -357,6 +357,13 @@ def _inventory_alert_loop() -> None:
         except Exception as e:
             log.error("Contract renewal alert error: %s", e, exc_info=True)
         try:
+            # Lots within 30 / 7 days of expiry (or past it) with stock left.
+            # Idempotent: the event row records which threshold was raised.
+            from backend.inventory.lot_service import run_daily_lot_expiry_alerts
+            run_daily_lot_expiry_alerts()
+        except Exception as e:
+            log.error("Lot expiry alert error: %s", e, exc_info=True)
+        try:
             from backend.inventory.service import run_daily_inventory_alerts
             run_daily_inventory_alerts()
         except Exception as e:

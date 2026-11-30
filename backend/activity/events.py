@@ -290,6 +290,28 @@ EVENTS: dict[str, EventSpec] = {
         detail_keys=("customer", "days_left", "lead_days", "expiry_date",
                      "notice_deadline", "auto_renew"),
     ),
+    # Lots with expiry dates (inventory/lot_service.py). A person recorded,
+    # changed or removed a lot by hand; receptions and imports record the lot
+    # inside their own events.
+    "inventory.lot_recorded": EventSpec(
+        kind="purchase", severity=INFO,
+        detail_keys=("sku", "lot_code", "expiry_date", "quantity"),
+    ),
+    "inventory.lots_imported": EventSpec(
+        kind="purchase", severity=INFO,
+        detail_keys=("rows",),
+    ),
+    "inventory.lot_removed": EventSpec(
+        kind="purchase", severity=INFO,
+        detail_keys=("sku", "lot_code", "expiry_date", "quantity"),
+    ),
+    # Raised by the daily pass at 30 and 7 days before a lot with stock left
+    # expires, and once on/after its date. A warning: stock past its date
+    # cannot be sold, and nobody opens the lot list every morning.
+    "inventory.lot_expiring": EventSpec(
+        kind="purchase", severity=WARNING,
+        detail_keys=("sku", "lot_code", "expiry_date", "days_left", "lead_days", "quantity"),
+    ),
     # Purchase budgets (inventory/purchase_budget_service.py): who set or changed
     # a cap, and every order that went past what a cap had left (with the reason
     # a person gave, when an administrator overrode a hard cap).
@@ -1078,6 +1100,8 @@ REASONS: tuple[str, ...] = (
     # contract renewal alerts: the end date is near, the notice deadline is near,
     # the end date passed with the contract still active
     "contract_expiring",
+    "lot_expiring",
+    "lot_expired",
     "contract_notice_deadline",
     "contract_expired",
     # scheduled management reports

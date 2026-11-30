@@ -98,6 +98,9 @@ class StockUpsert(BaseModel):
     case_pack:      Optional[float] = Field(default=None, ge=0, le=_MAX_MOQ)
     unit_volume_m3: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
     unit_weight_kg: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    # Days a unit stays sellable after it is received (optional; absent = does
+    # not expire, and nothing about the product changes).
+    shelf_life_days: Optional[int] = Field(default=None, ge=0, le=3650)
 
 
 class StockPatch(BaseModel):
@@ -121,6 +124,9 @@ class StockPatch(BaseModel):
     case_pack:      Optional[float] = Field(default=None, ge=0, le=_MAX_MOQ)
     unit_volume_m3: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
     unit_weight_kg: Optional[float] = Field(default=None, ge=0, le=_MAX_QTY)
+    # Days a unit stays sellable after it is received (optional; absent = does
+    # not expire, and nothing about the product changes).
+    shelf_life_days: Optional[int] = Field(default=None, ge=0, le=3650)
 
 
 # ── Stock CRUD ─────────────────────────────────────────────────────────────────
@@ -2190,6 +2196,9 @@ def po_history_page(
 class ReceptionLine(BaseModel):
     sku: str
     received_qty: float = Field(ge=0)
+    # Optional: the lot these units belong to and the day it expires.
+    lot_code: Optional[str] = Field(default=None, max_length=120)
+    expiry_date: Optional[str] = None
 
 
 class ReceptionRequest(BaseModel):
@@ -3824,6 +3833,136 @@ def dead_capital(
     result = dead_capital_svc.get_dead_capital(
         user.tenant_id, window_days=window_days, session_id=session_id)
     return ok(result)
+
+
+# ── Shelf life: lots with expiry dates and stock at risk ──────────────────────
+# Optional end to end: a company that never records a lot or a shelf life has
+# nothing here (see `backend/inventory/lot_service.py`).
+
+class LotBody(BaseModel):
+    sku: str = Field(min_length=1, max_length=200)
+    warehouse: Optional[str] = None
+    lot_code: Optional[str] = Field(default=None, max_length=120)
+    expiry_date: str
+    quantity: float = Field(gt=0, le=_MAX_QTY)
+
+
+class LotPatch(BaseModel):
+    lot_code: Optional[str] = Field(default=None, max_length=120)
+    expiry_date: Optional[str] = None
+    quantity: Optional[float] = Field(default=None, gt=0, le=_MAX_QTY)
+
+
+class LotBulkBody(BaseModel):
+    rows: list[LotBody] = Field(min_length=1, max_length=5000)
+
+
+def _lot_event_details(lot: dict) -> dict:
+    return {"sku": lot["sku"], "lot_code": lot.get("lot_code"),
+            "expiry_date": lot["expiry_date"], "quantity": lot["quantity"]}
+
+
+def _require_lot_stock(user: CurrentUser, sku: str, requested: Optional[str]) -> str:
+    warehouse = _put_target_warehouse(user, sku, requested)
+    wscope.require_in_scope(user, warehouse)
+    if not svc.get_stock(user.tenant_id, sku, warehouse=warehouse):
+        raise AppError("stock_sku_not_found", f"SKU '{sku}' not found in inventory",
+                       status_code=404, params={"sku": sku})
+    return warehouse
+
+
+@router.get("/lots")
+def list_lots(
+    sku: Optional[str] = Query(default=None),
+    warehouse: Optional[str] = Query(default=None),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Lots with expiry dates, earliest expiry first."""
+    from backend.inventory import lot_service as lot_svc
+    return ok(wscope.filter_rows(user, lot_svc.list_lots(user.tenant_id, sku=sku, warehouse=warehouse)))
+
+
+@router.post("/lots", status_code=201)
+def create_lot(body: LotBody, user: CurrentUser = Depends(require_analyst_or_above)):
+    """Record a lot of one product: units that share an expiry date."""
+    from backend.inventory import lot_service as lot_svc
+    warehouse = _require_lot_stock(user, body.sku, body.warehouse)
+    lot = lot_svc.create_lot(user.tenant_id, body.sku, warehouse, body.lot_code,
+                             body.expiry_date, body.quantity, user.user_id)
+    record_event(user.tenant_id, user.user_id, "inventory.lot_recorded",
+                 resource=lot["id"], details=_lot_event_details(lot))
+    return ok(lot)
+
+
+@router.post("/lots/bulk", status_code=201)
+def create_lots_bulk(body: LotBulkBody, user: CurrentUser = Depends(require_analyst_or_above)):
+    """Record many lots at once (an import of a lot list). All or nothing: one
+    bad row refuses the whole call and names its position."""
+    from backend.db.connection import transaction
+    from backend.inventory import lot_service as lot_svc
+    prepared = []
+    for position, row in enumerate(body.rows, start=1):
+        try:
+            warehouse = _require_lot_stock(user, row.sku, row.warehouse)
+            lot_svc.parse_expiry(row.expiry_date)
+        except AppError as e:
+            e.params = {**(e.params or {}), "row": position}
+            raise
+        prepared.append((row, warehouse))
+    created = []
+    with transaction() as conn:
+        for row, warehouse in prepared:
+            created.append(lot_svc.create_lot(
+                user.tenant_id, row.sku, warehouse, row.lot_code, row.expiry_date, row.quantity,
+                user.user_id, source="import", conn=conn))
+    record_event(user.tenant_id, user.user_id, "inventory.lots_imported",
+                 details={"rows": len(created)})
+    return ok({"created": len(created), "lots": created})
+
+
+@router.patch("/lots/{lot_id}")
+def update_lot(lot_id: str, body: LotPatch, user: CurrentUser = Depends(require_analyst_or_above)):
+    """Change a lot's code, expiry date or quantity."""
+    from backend.inventory import lot_service as lot_svc
+    row = lot_svc.get_lot(user.tenant_id, lot_id)
+    if not row:
+        raise AppError("lot_not_found", "Lot not found", status_code=404)
+    wscope.require_in_scope(user, row["warehouse"])
+    lot = lot_svc.update_lot(user.tenant_id, lot_id, body.model_dump(exclude_none=True))
+    record_event(user.tenant_id, user.user_id, "inventory.lot_recorded",
+                 resource=lot_id, details=_lot_event_details(lot))
+    return ok(lot)
+
+
+@router.delete("/lots/{lot_id}", status_code=204)
+def delete_lot(lot_id: str, user: CurrentUser = Depends(require_analyst_or_above)):
+    """Remove a lot (its stock stays; only the expiry record goes)."""
+    from backend.inventory import lot_service as lot_svc
+    row = lot_svc.get_lot(user.tenant_id, lot_id)
+    if not row:
+        raise AppError("lot_not_found", "Lot not found", status_code=404)
+    wscope.require_in_scope(user, row["warehouse"])
+    lot_svc.delete_lot(user.tenant_id, lot_id)
+    record_event(user.tenant_id, user.user_id, "inventory.lot_removed", resource=lot_id,
+                 details={"sku": row["sku"], "lot_code": row.get("lot_code"),
+                          "expiry_date": row["expiry_date"].isoformat(),
+                          "quantity": float(row["quantity"])})
+
+
+@router.get("/expiry-risk")
+def expiry_risk(user: CurrentUser = Depends(get_current_user)):
+    """Units expected to expire before they sell (first-expired-first-out
+    against the forecast), with the money they cost. Empty for a company
+    without lots."""
+    from backend.inventory import lot_service as lot_svc
+    wscope.require_company_wide(user)
+    session_id = planning_service.resolve_active_session(user.tenant_id)
+    period = planning_service.get_planning(user.tenant_id).get("period", "daily")
+    if session_id:
+        rows = svc.get_inventory_status(user.tenant_id, session_id, period=period)
+    else:
+        rows = svc.get_stock_only_status(user.tenant_id, period=period)
+    return ok(lot_svc.get_expiry_risk(user.tenant_id, rows))
 
 
 # ── Supplier cost inflation / Margin erosion ─────────────────────────────────

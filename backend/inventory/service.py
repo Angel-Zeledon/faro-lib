@@ -208,7 +208,7 @@ def upsert_stock(
         "lead_time_days", "unit_cost", "moq", "supplier", "notes",
         "service_level",
         "sale_price", "category", "family", "brand", "unit_of_measure", "barcode",
-        "warehouse", "case_pack", "unit_volume_m3", "unit_weight_kg",
+        "warehouse", "case_pack", "unit_volume_m3", "unit_weight_kg", "shelf_life_days",
     }
 
     # warehouse is NOT NULL with a DB default of 'principal', but the ON CONFLICT
@@ -219,6 +219,9 @@ def upsert_stock(
     safe = {k: v for k, v in data.items() if k in allowed}
     if not safe:
         raise ValueError("No valid fields to update")
+    # 0 means "does not expire" (the column holds NULL, never 0).
+    if "shelf_life_days" in safe and not safe["shelf_life_days"]:
+        safe["shelf_life_days"] = None
 
     # Numeric floor guard — mirrors the _DATASET_STOCK_MIN sanitization applied
     # in sync_stock_from_dataset. upsert_stock is the one chokepoint every
@@ -2031,6 +2034,11 @@ def _aggregate_stock_rows_by_sku(
         rows_sorted = sorted(rows, key=_key)
         representative = dict(rows_sorted[0])
         representative["current_stock"] = sum(float(r["current_stock"] or 0) for r in rows)
+        # Shelf life is typed on whichever row the buyer edited: when the
+        # representative has none, the first row that does speaks for the SKU.
+        if representative.get("shelf_life_days") is None:
+            representative["shelf_life_days"] = next(
+                (r["shelf_life_days"] for r in rows_sorted[1:] if r.get("shelf_life_days")), None)
         result[sku] = representative
     return result
 
@@ -2315,6 +2323,10 @@ def _compute_inventory_status(
         log.debug("stock history sparkline batch failed tenant=%s: %s", tenant_id, e)
 
     items: list[dict] = []
+    # Lots with expiry dates (empty for a company that does not use them).
+    from backend.inventory import lot_service as _lots
+    from backend.inventory import shelf_life_math as _shelf
+    lots_by_sku = _lots.status_lots(tenant_id)
 
     for sku in all_skus:
         stock = stock_map.get(sku)
@@ -2391,6 +2403,8 @@ def _compute_inventory_status(
         # stock, so it must sum every warehouse's incoming too. Hoisted above the
         # branch so a row without a forecast still reports what is on its way.
         sku_incoming = incoming_by_sku.get(sku, 0)
+        shelf_days = stock.get("shelf_life_days") if stock else None
+        shelf_note = expiry_info = None
 
         if has_forecast and has_stock:
             # Per-period demand: average over as many forecast buckets as the
@@ -2492,6 +2506,15 @@ def _compute_inventory_status(
                 lead_time_std=lt_std_periods, review_period=review_periods,
             )
             recommended = _gate_recommended_by_signal(signal, recommended)
+            # Shelf life: never recommend more than can sell before it expires,
+            # and report what is already going to expire. Both are None for a
+            # SKU with no shelf life and no lots, which leaves the row as it was.
+            if shelf_days or lots_by_sku.get(sku):
+                recommended, shelf_note, expiry_info = _shelf.assess(
+                    shelf_days, lots_by_sku.get(sku, []), current_stock,
+                    avg_daily_eff / _days_per_period(period), sku_incoming,
+                    float(stock["unit_cost"]) if stock and stock.get("unit_cost") is not None else None,
+                    recommended, moq, today)
             inventory_value = (
                 round(current_stock * float(stock["unit_cost"]), 2)
                 if stock.get("unit_cost") is not None else None
@@ -2548,6 +2571,8 @@ def _compute_inventory_status(
                 # breakdown never reads as a trained forecast. Empty otherwise.
                 "analogy_applied": analogy_applied,
             }
+            if shelf_note is not None:
+                calc_explanation["shelf_life"] = shelf_note
             if recommended <= 0:
                 # Enough stock: keep the numbers (the what-if simulator needs
                 # them) but flag it so the tooltip shows "no ordering needed".
@@ -2580,6 +2605,13 @@ def _compute_inventory_status(
             coverage_days = None
             signal = "SIN_DATOS"
             recommended = None
+            if lots_by_sku.get(sku) and has_stock:
+                # No forecast: only lots already past their date can be called
+                # lost; nothing is projected.
+                _, _, expiry_info = _shelf.assess(
+                    shelf_days, lots_by_sku[sku], current_stock, None, sku_incoming,
+                    float(stock["unit_cost"]) if stock.get("unit_cost") is not None else None,
+                    None, moq, today)
             # What the stock is worth is stock x cost: it needs no forecast. A
             # company that imported stock with costs and had not trained yet
             # read "Valor inventario —" over products whose every unit and
@@ -2734,6 +2766,12 @@ def _compute_inventory_status(
             "calc_explanation":  calc_explanation,
             "demand_trend_pct":  None,  # populated by morning_briefing; None by default in status
         })
+        # Optional shelf-life fields exist only on products that use them, so
+        # every other row is byte-for-byte what it was.
+        if shelf_days:
+            items[-1]["shelf_life_days"] = int(shelf_days)
+        if expiry_info is not None:
+            items[-1]["expiry"] = expiry_info
         if committed_only is not None:
             # This row's signal came from its commitments alone (no forecast or
             # no stock row). Named so no screen mistakes it for the semaphore's

@@ -27,7 +27,7 @@ TEXT_FIELDS = (
 )
 FLOAT_FIELDS = ("current_stock", "min_stock", "unit_cost", "moq", "sale_price",
                 "case_pack", "unit_volume_m3", "unit_weight_kg")
-INT_FIELDS = ("lead_time_days",)
+INT_FIELDS = ("lead_time_days", "shelf_life_days")
 NUMERIC_FIELDS = FLOAT_FIELDS + INT_FIELDS
 # Order matters: this is the order the mapping wizard lists the fields in, so
 # it runs from what every file has (a code, a name, a quantity) down to the
@@ -36,7 +36,7 @@ CANONICAL_FIELDS = (
     "sku", "display_name", "current_stock", "unit_cost", "sale_price",
     "lead_time_days", "supplier", "min_stock", "moq", "category", "brand",
     "unit_of_measure", "barcode", "warehouse", "notes",
-    "case_pack", "unit_volume_m3", "unit_weight_kg",
+    "case_pack", "unit_volume_m3", "unit_weight_kg", "shelf_life_days",
 )
 
 # Ordered alias table. Written WITHOUT accents and in lowercase: normalize()
@@ -94,6 +94,11 @@ _ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("case_pack", (
         "case pack", "units per case", "pack size", "unidades por caja",
         "unidades por empaque", "unidades por bulto",
+    )),
+    ("shelf_life_days", (
+        "shelf life days", "shelf life", "shelf-life", "vida util", "vida util dias",
+        "dias de vida util", "dias vida util", "vida de anaquel", "dias de caducidad",
+        "caducidad dias", "dias vencimiento", "dias de vencimiento",
     )),
     ("unit_volume_m3", (
         "unit volume m3", "volume m3", "volumen m3", "volumen unitario m3",

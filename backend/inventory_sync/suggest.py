@@ -92,6 +92,10 @@ _EXACT: dict[str, tuple[str, ...]] = {
         "leadtimedays", "leadtime", "diasentrega", "tiempoentrega", "plazoentrega",
         "plifz", "deliverydays", "diasreposicion", "leadtimeindays",
     ),
+    "shelf_life_days": (
+        "shelflifedays", "shelflife", "vidautil", "diasvidautil", "vidaanaquel",
+        "diascaducidad", "diasvencimiento", "mhdhb", "maxshelflife",
+    ),
     "category": (
         "category", "categoria", "rubro", "linea", "familia", "departamento", "grupo",
         "matkl", "categid", "itemgroup", "itemgroupid", "productcategory",
@@ -119,6 +123,7 @@ _TOKENS: dict[str, tuple[str, ...]] = {
     "sale_price": ("price", "precio", "pvp"),
     "supplier": ("supplier", "proveedor", "vendor"),
     "lead_time_days": ("lead", "entrega", "plazo"),
+    "shelf_life_days": ("shelf", "vida", "caducidad", "vencimiento"),
     "category": ("category", "categoria", "familia", "group", "grupo"),
     "brand": ("brand", "marca"),
     "unit_of_measure": ("uom", "unidad", "measure"),

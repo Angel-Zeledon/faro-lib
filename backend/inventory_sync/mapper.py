@@ -236,8 +236,9 @@ def map_row(row: dict, mapping: dict, *, default_warehouse: Optional[str] = None
     for field, (lo, hi) in F.BOUNDS.items():
         if field in out and not (lo <= out[field] <= hi):
             raise Rejected("out_of_range", field=field, value=out[field], min=lo, max=hi)
-    if "lead_time_days" in out:
-        out["lead_time_days"] = int(out["lead_time_days"])
+    for field in ("lead_time_days", "shelf_life_days"):
+        if field in out:
+            out[field] = int(out[field])
     return out
 
 
