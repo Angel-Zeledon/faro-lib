@@ -189,8 +189,15 @@ Do NOT run `npm run build` while `next dev` is running — it corrupts the dev s
   backend root. Walls: `test_mcp_oauth.py`.
 - **Removed 2026-09-20**: the Alegra and Siigo accounting integrations, the
   `/integraciones` screen and `integration_connections`. Written, never run
-  against a live account. Do not reintroduce an ERP connector without an account
-  to verify it against first.
+  against a live account.
+  **Superseded 2026-11-30 (owner: "no me hagas crear cuentas para todo, hazlo
+  diferente")**: a connector to another software IS built without a live
+  account, against the vendor's official API documentation, with contract
+  tests on the documented example payloads. It ships labelled beta/unverified
+  and safe for the first customer who connects it: read-only, a preview before
+  anything is written, the stock-sync safety brake, and "Probar conexión"
+  explaining in words what failed. The first real connection is the
+  verification; never claim "verified" before it.
 
 ## Language (mandatory)
 
