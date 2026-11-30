@@ -105,8 +105,8 @@ export const FLOWS = [
       await u.page.getByRole('tab', { name: /API Keys/ }).first().click().catch(() => u.page.getByText('API Keys', { exact: true }).first().click())
       await u.page.waitForTimeout(1500)
       await u.page.locator('tr', { hasText: `QA ${s.run}` }).getByRole('button', { name: /Revocar/ }).click()
-      const d2 = u.page.getByRole('dialog').last()
-      if (await d2.count()) await d2.getByRole('button', { name: /Revocar/ }).last().click()
+      // The revoke confirmation is a plain div modal; its button is "Confirmar".
+      await u.page.getByRole('button', { name: /^Confirmar$/ }).last().click()
       await u.page.waitForTimeout(2000)
       const after = await call(u, 'GET', '/inventory/stock?limit=1', null, key[0])
       check(ok.status === 200 && after.status === 401, `before ${ok.status}, after revoke ${after.status}`)
