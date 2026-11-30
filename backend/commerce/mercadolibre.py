@@ -86,29 +86,42 @@ class MercadoLibre(Connector):
     vendor = "mercadolibre"
 
     def __init__(self, creds: dict, *, client_id: str, client_secret: str,
-                 on_tokens: Optional[Callable[[dict], None]] = None):
+                 on_tokens: Optional[Callable[[dict], None]] = None,
+                 guard: Optional[Callable[[dict, Callable[[dict], dict]], dict]] = None):
         self.creds = dict(creds)
         self.client_id, self.client_secret = client_id, client_secret
         self.on_tokens = on_tokens
+        # `guard(current, do_refresh)` runs the refresh while holding the stored
+        # credentials' lock and returns the credentials to use from then on. The
+        # refresh token is single-use: two processes spending the same one makes
+        # the second fail and the connection look revoked.
+        self.guard = guard
 
     @property
     def seller(self) -> str:
         return str(self.creds.get("user_id") or "")
 
     # ── tokens ───────────────────────────────────────────────────────────────
-    def refresh(self) -> None:
-        if not self.creds.get("refresh_token"):
+    def _spend(self, creds: dict) -> dict:
+        """Exchange `creds`' refresh token for a new pair; returns the new credentials."""
+        if not creds.get("refresh_token"):
             raise AppError("commerce_token_refresh_failed",
                            "MercadoLibre sent no refresh token. Connect the account again.", status_code=409)
         fresh = tokens_from(_token_call({"grant_type": "refresh_token", "client_id": self.client_id,
                                          "client_secret": self.client_secret,
-                                         "refresh_token": self.creds["refresh_token"]}))
-        fresh["user_id"] = fresh["user_id"] or self.seller
-        self.creds.update({k: v for k, v in fresh.items() if v})
+                                         "refresh_token": creds["refresh_token"]}))
+        fresh["user_id"] = fresh["user_id"] or str(creds.get("user_id") or "")
+        return {**creds, **{k: v for k, v in fresh.items() if v}}
+
+    def refresh(self) -> None:
+        if self.guard:
+            self.creds = dict(self.guard(dict(self.creds), self._spend))
+            return
+        self.creds = self._spend(self.creds)
         if self.on_tokens:
             self.on_tokens(dict(self.creds))   # the old refresh token is spent: store the new one NOW
 
-    def _get(self, path: str, params: Optional[dict] = None) -> Any:
+    def _get(self, path: str, params: Optional[dict] = None, expect: type = dict) -> Any:
         if int(self.creds.get("expires_at") or 0) - time.time() < REFRESH_MARGIN_S:
             self.refresh()
         for attempt in (0, 1):
@@ -127,7 +140,7 @@ class MercadoLibre(Connector):
             if resp.status_code != 200:
                 raise AppError("commerce_bad_response", "MercadoLibre answered unexpectedly.",
                                status_code=502, params={"status": resp.status_code})
-            return http.json_body(resp)
+            return http.json_body(resp, expect)
         raise AppError("commerce_auth_failed", "MercadoLibre rejected the authorisation.", status_code=401)
 
     # ── sales ────────────────────────────────────────────────────────────────
@@ -161,6 +174,9 @@ class MercadoLibre(Connector):
             start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
             end = datetime(nxt.year, nxt.month, nxt.day, tzinfo=timezone.utc) - timedelta(seconds=1)
             for order in self._orders_chunk(start, end, report):
+                if not isinstance(order, dict):
+                    report.skip("bad_record")
+                    continue
                 if str(order.get("status") or "") in SKIPPED_STATUSES:
                     report.skip("cancelled_order")
                     continue
@@ -169,6 +185,9 @@ class MercadoLibre(Connector):
                     report.skip("order_without_date", str(order.get("id") or ""))
                     continue
                 for line in order.get("order_items") or []:
+                    if not isinstance(line, dict):
+                        report.skip("bad_record")
+                        continue
                     item = line.get("item") or {}
                     sku = clean_sku(item.get("seller_sku")) or clean_sku(item.get("seller_custom_field"))
                     if not sku:
@@ -239,7 +258,7 @@ class MercadoLibre(Connector):
             batch = ids[i:i + MULTIGET]
             body = self._get("/items", {"ids": ",".join(batch),
                                         "attributes": "id,title,status,seller_custom_field,"
-                                                      "available_quantity,attributes,variations"})
+                                                      "available_quantity,attributes,variations"}, list)
             for entry in body if isinstance(body, list) else []:
                 if not isinstance(entry, dict) or entry.get("code") != 200 or not isinstance(entry.get("body"), dict):
                     report.skip("listing_unreadable", str((entry or {}).get("code") or ""))

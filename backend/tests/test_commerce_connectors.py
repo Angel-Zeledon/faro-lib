@@ -502,3 +502,68 @@ class TestTiendanubeStockAndProbe:
         assert sent == {"client_id": "42", "client_secret": "SECRET", "grant_type": "authorization_code", "code": "CODE"}
         assert creds == {"access_token": "tn-token-abc", "store_id": "1234567", "scope": "read_orders,read_products"}
         assert urlparse(tiendanube.authorize_url("42", "ST")).path == "/apps/42/authorize"
+
+
+# ── A store answering garbage must end the read, never spin or crash it ─────
+
+def _runaway(vendor, matcher, page):
+    """Answers every matching request with `page`; a read that never ends fails
+    the test instead of hanging it."""
+    def serve(request):
+        if len(vendor.requests) > 60:
+            raise AssertionError("the connector kept paging a store that never advances")
+        return httpx.Response(200, json=page)
+    vendor.rules.insert(0, {"match": matcher, "fn": serve})
+
+
+class TestGarbageFromTheStore:
+    def test_shopify_orders_that_never_advance_fail_the_read(self, vendor):
+        stuck = {"data": {"orders": {"pageInfo": {"hasNextPage": True, "endCursor": "same"}, "nodes": []}}}
+        _runaway(vendor, gql("query Orders"), stuck)
+        with pytest.raises(AppError) as exc:
+            shop().read_sales("2024-01-01")
+        assert exc.value.code == "commerce_bad_response"
+
+    def test_shopify_line_pages_that_never_end_fail_the_read(self, vendor):
+        order = {"id": "gid://shopify/Order/1", "name": "#1", "createdAt": "2024-05-01T10:00:00Z",
+                 "cancelledAt": None,
+                 "lineItems": {"pageInfo": {"hasNextPage": True, "endCursor": "l1"}, "nodes": []}}
+        vendor.when(gql("query Orders"), R(body={"data": {"orders": {
+            "pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [order]}}}))
+        _runaway(vendor, gql("query MoreLines"), {"data": {"node": {"lineItems": {
+            "pageInfo": {"hasNextPage": True, "endCursor": "l1"}, "nodes": []}}}})
+        with pytest.raises(AppError) as exc:
+            shop().read_sales("2024-01-01")
+        assert exc.value.code == "commerce_bad_response"
+
+    def test_shopify_stock_that_never_advances_fails_the_read(self, vendor):
+        stuck = {"data": {"inventoryItems": {"pageInfo": {"hasNextPage": True, "endCursor": "same"},
+                                             "nodes": []}}}
+        _runaway(vendor, gql("query Stock"), stuck)
+        with pytest.raises(AppError) as exc:
+            shop().read_stock()
+        assert exc.value.code == "commerce_bad_response"
+
+    def test_a_json_list_where_an_object_is_expected_is_a_coded_error(self, vendor):
+        vendor.when(gql("query Orders"), R(body=[1, 2, 3]))
+        with pytest.raises(AppError) as exc:
+            shop().read_sales("2024-01-01")
+        assert exc.value.code == "commerce_bad_response"
+
+    def test_tiendanube_never_follows_a_plain_http_next_link(self, vendor):
+        plain = '<http://api.tiendanube.com/2025-03/1234567/orders?page=2>; rel="next"'
+        vendor.when(is_orders, R(body=fx("tn_orders_page1.json"), headers={"Link": plain}))
+        tn().read_sales("2022-11-01")
+        assert [r for r in vendor.requests if r.url.scheme != "https"] == []
+        assert len(vendor.requests) == 1
+
+    def test_tiendanube_says_when_a_next_link_was_left_unfollowed(self, vendor):
+        foreign = '<https://evil.example/2025-03/1234567/orders?page=2>; rel="next"'
+        vendor.when(is_orders, R(body=fx("tn_orders_page1.json"), headers={"Link": foreign}))
+        _, report = tn().read_sales("2022-11-01")
+        assert "pagination_unfollowed" in report.warnings
+
+    def test_tiendanube_orders_that_are_not_objects_are_skipped_not_fatal(self, vendor):
+        vendor.when(is_orders, R(body=[None, "x", 7]))
+        rows, report = tn().read_sales("2022-11-01")
+        assert rows == [] and report.skipped.get("bad_record") == 3

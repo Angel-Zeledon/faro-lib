@@ -67,9 +67,16 @@ def request(method: str, url: str, *, headers: Optional[dict] = None, params: Op
                    status_code=502, params={"status": last.status_code})
 
 
-def json_body(resp: httpx.Response) -> Any:
+def json_body(resp: httpx.Response, expect: type = dict) -> Any:
+    """The parsed body, which must be a JSON `expect` (object by default, or
+    list): a store answering an array where an object belongs, or the reverse, is
+    a coded failure here instead of an AttributeError in the caller."""
     try:
-        return resp.json()
+        body = resp.json()
     except ValueError:
         raise AppError("commerce_bad_response", "The store answered with something that is not JSON.",
                        status_code=502, params={"status": resp.status_code}) from None
+    if not isinstance(body, expect):
+        raise AppError("commerce_bad_response", "The store answered with an unexpected JSON shape.",
+                       status_code=502, params={"status": resp.status_code})
+    return body
