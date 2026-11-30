@@ -3,12 +3,16 @@ import { browser, runFlows, check, sql, one, erp, shot, BASE, PW } from './lib.m
 
 const T = s => s.A.tenant_id
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-const call = (u, method, path, body, token) => u.page.evaluate(async ([m, p, b, tk]) => {
+/** The API helper reads the token from the app's storage: a blank page has none, so open the app first. */
+const ensureOnApp = async u => {
+  if (!u.page.url().startsWith(BASE)) { await u.page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }); await u.page.waitForTimeout(1500) }
+}
+const call = (u, method, path, body, token) => ensureOnApp(u).then(() => u.page.evaluate(async ([m, p, b, tk]) => {
   const t = tk || localStorage.getItem('fp_access_token')
   const r = await fetch('/api' + p, { method: m, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
   let j = null; try { j = await r.json() } catch { /* empty */ }
   return { status: r.status, body: j }
-}, [method, path, body, token])
+}, [method, path, body, token]))
 
 export const FLOWS = [
   ['F45', 'invite a person from Usuarios: the account exists, waiting for its own confirmation', async (s, id) => {
@@ -20,7 +24,8 @@ export const FLOWS = [
       await u.page.locator('[name=full_name]').fill('Compradora Norte')
       await u.page.locator('[name=email]').fill(email)
       await u.page.locator('[name=role]').selectOption('analyst')
-      await u.page.getByRole('dialog').last().getByRole('button', { name: /Crear|Invitar|Guardar/ }).last().click()
+      // The create form is a plain div modal (no role=dialog); its submit is "Crear usuario".
+      await u.page.getByRole('button', { name: /^Crear usuario$/ }).last().click()
       await u.page.waitForTimeout(3000)
       await shot(u.page, id)
       const row = one('SELECT role, status FROM users WHERE tenant_id=%s AND email=%s', [T(s), email])
@@ -36,7 +41,7 @@ export const FLOWS = [
     try {
       await an.go('/proveedores', 3000)
       await ad.go('/usuarios', 3000)
-      const row = ad.page.locator('tr', { hasText: s.A.analyst.email }).first()
+      const row = ad.page.getByText(s.A.analyst.email, { exact: true }).first().locator('xpath=ancestor::*[.//button][2]')
       await row.getByRole('button', { name: /Cambiar estado/ }).click()
       await ad.page.getByRole('button', { name: /^Inactivo$/ }).first().click()
       await ad.page.waitForTimeout(800)
@@ -84,27 +89,33 @@ export const FLOWS = [
       await u.page.waitForTimeout(1500)
       await u.button(/Generar key/).click()
       await u.page.waitForTimeout(800)
-      const dlg = u.page.getByRole('dialog').last()
-      await dlg.locator('input').first().fill(`QA ${s.run}`)
-      await dlg.getByRole('button', { name: /Generar|Crear/ }).last().click()
+      // The key form is a plain div modal (no role=dialog).
+      await u.page.locator("input[placeholder*='Nombre de la key']").fill(`QA ${s.run}`)
+      await u.page.getByRole('button', { name: /^Crear$/ }).last().click()
       await u.page.waitForTimeout(2500)
-      const key = (await u.text()).match(/sk_live_[A-Za-z0-9_-]{20,}/)
+      // The key sits in a read-only input: innerText does not carry input values, so read the values.
+      const shownValues = await u.page.evaluate(() => [...document.querySelectorAll('input, textarea')].map(i => i.value).join(' '))
+      const key = shownValues.match(/sk_live_[A-Za-z0-9_-]{20,}/)
       await shot(u.page, id, 'created')
       check(key, 'the key is not shown')
       const ok = await call(u, 'GET', '/inventory/stock?limit=1', null, key[0])
       const write = await call(u, 'POST', '/inventory/suppliers', { name: 'via key' }, key[0])
-      const k = one('SELECT id FROM api_keys WHERE tenant_id=%s AND name=%s AND revoked_at IS NULL', [T(s), `QA ${s.run}`])
+      const k = one('SELECT id FROM api_keys WHERE tenant_id=%s AND name=%s', [T(s), `QA ${s.run}`])
       await u.go('/automatizacion', 3000)
       await u.page.getByRole('tab', { name: /API Keys/ }).first().click().catch(() => u.page.getByText('API Keys', { exact: true }).first().click())
       await u.page.waitForTimeout(1500)
       await u.page.locator('tr', { hasText: `QA ${s.run}` }).getByRole('button', { name: /Revocar/ }).click()
-      const d2 = u.page.getByRole('dialog').last()
-      if (await d2.count()) await d2.getByRole('button', { name: /Revocar/ }).last().click()
+      // The revoke confirmation is a plain div modal; its button is "Confirmar".
+      await u.page.getByRole('button', { name: /^Confirmar$/ }).last().click()
       await u.page.waitForTimeout(2000)
       const after = await call(u, 'GET', '/inventory/stock?limit=1', null, key[0])
       check(ok.status === 200 && after.status === 401, `before ${ok.status}, after revoke ${after.status}`)
       return `read ${ok.status}, write with a read key ${write.status}, after revoke ${after.status} (key ${k && k.id ? 'row found' : 'row?'})`
-    } finally { await u.close() }
+    } finally {
+      // A failed run must not leave its key behind: it would take the plan's key slot from the next flow.
+      for (const left of sql('SELECT id FROM api_keys WHERE tenant_id=%s AND name=%s', [T(s), `QA ${s.run}`])) await call(u, 'DELETE', `/api-keys/${left.id}`).catch(() => {})
+      await u.close()
+    }
   }],
 
   ['F49', 'a free company at its 100-product ceiling gets a clear message, also when 12 try at once', async (s, id) => {
