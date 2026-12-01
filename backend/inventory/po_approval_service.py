@@ -496,16 +496,25 @@ DECISION_CHANNELS = (None, "message")
 
 
 def decide(tenant_id: str, po_log_id: str, user_id: str, decision: str,
-           comment: Optional[str] = None, *, channel: Optional[str] = None) -> dict:
+           comment: Optional[str] = None, *, channel: Optional[str] = None,
+           link_id: Optional[str] = None) -> dict:
     """Approve or reject the open request. Idempotent: repeating the decision
     that was already taken changes nothing; the opposite one is refused.
 
     `channel` is how the decision reached us: None = the app, `message` = a
     decision link in an email or WhatsApp message (`po_approval_link_service`).
     The rules are the same for both: this one function is the only place an
-    approval is decided, so a link can never do what the app would refuse."""
+    approval is decided, so a link can never do what the app would refuse.
+
+    `link_id` is the `po_approval_links` row a message decision spends (it
+    implies `channel="message"`). The link is consumed INSIDE the decision's
+    transaction, so "used" and "decided" are one fact, and every answer that
+    would be an idempotent "already done" for the app is instead the one neutral
+    `approval_link_not_found`: a replayed link must not get a 200."""
     if decision not in ("approved", "rejected"):
         raise ValueError(decision)
+    if link_id is not None:
+        channel = "message"
     if channel not in DECISION_CHANNELS:
         raise ValueError(channel)
     po = _get_po(tenant_id, po_log_id)
@@ -520,6 +529,9 @@ def decide(tenant_id: str, po_log_id: str, user_id: str, decision: str,
         raise AppError("po_approval_not_requested",
                        "Nobody has asked for approval on this order", status_code=409)
     if latest["status"] != "requested":
+        if link_id is not None:
+            from backend.inventory import po_approval_link_service as links
+            raise links.not_found()
         if latest["status"] == decision:
             return {**describe(tenant_id, po_log_id, user_id), "changed": False}
         raise AppError("po_approval_already_decided",
@@ -554,6 +566,17 @@ def decide(tenant_id: str, po_log_id: str, user_id: str, decision: str,
 
     amount_now = req["amount"] if req.get("amount") is not None else latest["amount"]
     with transaction() as conn:
+        if link_id is not None:
+            # Spend the link first: a concurrent second use blocks here on the
+            # row lock, then finds it used and is refused, whatever it asked for.
+            from backend.inventory import po_approval_link_service as links
+            spent = query_one(
+                """UPDATE po_approval_links SET used_at = NOW(), used_decision = %s
+                    WHERE id = %s AND used_at IS NULL AND revoked_at IS NULL
+                      AND expires_at > NOW() RETURNING id""",
+                (decision, link_id), conn=conn)
+            if spent is None:
+                raise links.not_found()
         won = query_one(
             """UPDATE po_approvals
                   SET status = %s, decided_by = %s, decided_at = NOW(), comment = %s,
@@ -576,6 +599,11 @@ def decide(tenant_id: str, po_log_id: str, user_id: str, decision: str,
                 (APPROVED if decision == "approved" else REJECTED,
                  float(amount_now) if decision == "approved" else None,
                  po_log_id, tenant_id), conn=conn)
+        elif link_id is not None:
+            # Another decision landed between the read and the write: nothing of
+            # this call survives (the link, if any, is not spent).
+            from backend.inventory import po_approval_link_service as links
+            raise links.not_found()
     if won is None:
         # Another decision landed between the read and the write.
         latest = _latest(po_log_id) or {}

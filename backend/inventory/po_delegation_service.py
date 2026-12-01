@@ -2,10 +2,9 @@
 
 An approver (a user an admin flagged, see `po_approval_service`) can name a
 substitute while they are away. Creating, listing and revoking a delegation is
-served by Rust only (`backend-rs/src/routes/po_delegations.rs`; there is no
-Python route and no failover). This module is the other half: the Python
-decision path (`po_approval_service.decide`, still Python) honours the rows
-Rust writes, with the same rules:
+served by `backend/api/v1/po_approvals.py` through the functions below (they
+were Rust-only until the port back to Python). The decision path
+(`po_approval_service.decide`) honours the rows with the same rules:
 
 * never to yourself, never to a viewer, never to somebody inactive or outside
   the tenant; only a current approver may delegate (nothing to hand over
@@ -25,11 +24,13 @@ Rust writes, with the same rules:
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any, Optional
 
 from backend.db.connection import query, query_one
+from backend.errors import AppError
 
-# "Today" is the UTC date, the same clock the Rust service reads, so the two
+# "Today" is the UTC date: one clock for listing, creating and deciding, so they
 # never disagree about whether a delegation is in force.
 _TODAY = "(NOW() AT TIME ZONE 'UTC')::date"
 ACTIVE_SQL = f"d.revoked_at IS NULL AND d.starts_on <= {_TODAY} AND d.ends_on >= {_TODAY}"
@@ -137,3 +138,127 @@ def authority_for(tenant_id: str, delegate_id: str, po: dict, request_row: dict,
         return d, True
     return None, bool(candidates)
 
+
+
+# ── Management: list, create, revoke ─────────────────────────────────────────
+
+MAX_DAYS = 366
+MAX_NOTE_LENGTH = 500
+
+
+def not_found() -> AppError:
+    return AppError("po_delegation_not_found", "Delegation not found", status_code=404)
+
+
+def get(tenant_id: str, delegation_id: str) -> dict:
+    row = query_one(f"{_SELECT} WHERE d.tenant_id = %s AND d.id = %s", (tenant_id, delegation_id))
+    if row is None:
+        raise not_found()
+    return _shape(dict(row))
+
+
+def candidates_for(tenant_id: str, user_id: str) -> list[dict]:
+    """The people an approver may pick as a substitute; empty for anybody who is
+    not a current approver (the same test as `po_approval_service.list_approvers`)."""
+    if not _is_current_approver(tenant_id, user_id):
+        return []
+    rows = query(
+        """SELECT id, COALESCE(NULLIF(full_name, ''), split_part(email, '@', 1)) AS name, role
+             FROM users
+            WHERE tenant_id = %s AND status = 'active' AND role IN ('admin', 'analyst') AND id <> %s
+            ORDER BY full_name NULLS LAST, email""", (tenant_id, user_id))
+    return [{"id": r["id"], "name": r["name"], "role": r["role"]} for r in rows]
+
+
+def _is_current_approver(tenant_id: str, user_id: str) -> bool:
+    return query_one(
+        """SELECT id FROM users
+            WHERE id = %s AND tenant_id = %s AND can_approve_po AND status = 'active'
+              AND role IN ('admin', 'analyst')""", (user_id, tenant_id)) is not None
+
+
+def list_for(tenant_id: str, user_id: str, *, everyone: bool) -> dict:
+    sql = f"{_SELECT} WHERE d.tenant_id = %s"
+    params: tuple = (tenant_id,)
+    if not everyone:
+        sql += " AND (d.delegator_id = %s OR d.delegate_id = %s)"
+        params = (tenant_id, user_id, user_id)
+    sql += " ORDER BY d.created_at DESC, d.id DESC"
+    return {"items": [_shape(dict(r)) for r in query(sql, params)],
+            "candidates": candidates_for(tenant_id, user_id)}
+
+
+def _dates_invalid(message: str, **extra: Any) -> AppError:
+    return AppError("po_delegation_dates_invalid", message, status_code=422,
+                    params={"field": "ends_on", **extra})
+
+
+def check_window(starts_on: date, ends_on: date, today: date) -> None:
+    """Not backwards, not longer than MAX_DAYS, not already over."""
+    if ends_on < starts_on:
+        raise _dates_invalid("The end date cannot be before the start date")
+    if (ends_on - starts_on).days + 1 > MAX_DAYS:
+        raise _dates_invalid(f"A delegation cannot cover more than {MAX_DAYS} days", max_days=MAX_DAYS)
+    if ends_on < today:
+        raise _dates_invalid("The delegation would already be over")
+
+
+def _as_date(value: str, field: str) -> date:
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        raise AppError("date_invalid_iso", f"{field} must be an ISO date (YYYY-MM-DD)",
+                       status_code=422, params={"field": field}) from None
+
+
+def create(tenant_id: str, user_id: str, *, delegate_id: str, starts_on: str, ends_on: str,
+           note: Optional[str]) -> dict:
+    delegate_id = delegate_id.strip()
+    start = _as_date(starts_on, "starts_on")
+    end = _as_date(ends_on, "ends_on")
+    if delegate_id == user_id:
+        raise AppError("po_delegation_self", "You cannot delegate to yourself", status_code=422)
+    today = query_one(f"SELECT {_TODAY} AS today")["today"]
+    check_window(start, end, today)
+    if not _is_current_approver(tenant_id, user_id):
+        raise AppError("po_delegation_not_approver", "Only an approver can delegate approvals",
+                       status_code=403)
+    target = query_one("SELECT role, status FROM users WHERE id = %s AND tenant_id = %s",
+                       (delegate_id, tenant_id))
+    if target is None:
+        raise AppError("user_not_found", "User not found", status_code=404)
+    if target["role"] not in ("admin", "analyst"):
+        raise AppError("po_delegation_delegate_role",
+                       "Only an admin or an analyst can stand in as an approver", status_code=409)
+    if target["status"] != "active":
+        raise AppError("po_delegation_delegate_inactive", "That user is not active", status_code=409)
+    clean_note = (note or "").strip()[:MAX_NOTE_LENGTH] or None
+    overlap = query_one(
+        """SELECT 1 AS one FROM po_approval_delegations
+            WHERE tenant_id = %s AND delegator_id = %s AND delegate_id = %s
+              AND revoked_at IS NULL AND starts_on <= %s AND ends_on >= %s LIMIT 1""",
+        (tenant_id, user_id, delegate_id, end, start))
+    if overlap is not None:
+        raise AppError("po_delegation_overlap",
+                       "You already delegate to that person in those dates", status_code=409)
+    created = query_one(
+        """INSERT INTO po_approval_delegations
+               (tenant_id, delegator_id, delegate_id, starts_on, ends_on, note, created_by)
+           VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+        (tenant_id, user_id, delegate_id, start, end, clean_note, user_id))
+    return get(tenant_id, created["id"])
+
+
+def revoke(tenant_id: str, user_id: str, role: str, delegation_id: str) -> tuple[dict, bool]:
+    """(delegation, changed). Its giver or an admin may end it; for anybody else
+    it does not exist. Two simultaneous revocations stamp it once."""
+    current = get(tenant_id, delegation_id)
+    if current["delegator_id"] != user_id and role != "admin":
+        raise not_found()
+    if current["revoked_at"] is not None:
+        return current, False
+    won = query_one(
+        """UPDATE po_approval_delegations SET revoked_at = NOW(), revoked_by = %s
+            WHERE id = %s AND tenant_id = %s AND revoked_at IS NULL RETURNING id""",
+        (user_id, delegation_id, tenant_id))
+    return get(tenant_id, delegation_id), won is not None
