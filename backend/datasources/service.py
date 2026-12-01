@@ -273,12 +273,14 @@ async def replace_file_source(
 
 
 def swap_dataset_file(tenant_id: str, dataset_id: str, content: bytes, suffix: str,
-                      filename: Optional[str], *, compress_previous: bool = False) -> None:
+                      filename: Optional[str], *, compress_previous: bool = False,
+                      conn: Optional[Any] = None) -> None:
     """Put `content` in place of a dataset's file and update its row. Size
     checks are the caller's (an upload and a database sync answer to different
     ceilings). `compress_previous` gzips the superseded copy: a sales sync
     re-writes a large file many times a day, and keeping every version as
-    plain text would fill the disk."""
+    plain text would fill the disk. `conn`: run the row update on the caller's
+    transaction (see `db.connection.transaction`) so it commits with the caller's."""
     size_bytes = len(content)
     from backend.storage import paths
     dst_dir = paths.dataset_dir(tenant_id, dataset_id)
@@ -329,6 +331,7 @@ def swap_dataset_file(tenant_id: str, dataset_id: str, content: bytes, suffix: s
            WHERE id=%s AND tenant_id=%s""",
         (filename, suffix.lstrip("."), str(file_path), size_bytes, row_count, col_count,
          dataset_id, tenant_id),
+        conn=conn,
     )
 
 
