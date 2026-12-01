@@ -550,12 +550,14 @@ def _initial_load(row: dict, conn: base.Connector, stats: dict) -> None:
     stats.update(initial_load=True, total_rows=len(rows), latest_date=newest, changed=True)
 
 
-def _still_leased(row: dict) -> bool:
-    """Whether this run still owns the connection: no other run has claimed it
-    since (a claim writes a new `lease_until`). Checked just before a write, so a
-    run whose lease lapsed during a long read cannot swap over a newer run's."""
+def _lock_if_still_leased(row: dict, conn) -> bool:
+    """Lock the connection row inside the caller's transaction and say whether this
+    run still owns it: no other run has claimed it since (a claim writes a new
+    `lease_until`). The lock is held until the transaction ends, so a claim cannot
+    slip in between this check and the swap that follows."""
     return query_one("SELECT 1 AS x FROM commerce_connections WHERE id = %s "
-                     "AND lease_until IS NOT DISTINCT FROM %s", (row["id"], row.get("lease_until"))) is not None
+                     "AND lease_until IS NOT DISTINCT FROM %s FOR UPDATE",
+                     (row["id"], row.get("lease_until")), conn=conn) is not None
 
 
 def _window_sync(row: dict, conn: base.Connector, stats: dict) -> bool:
@@ -588,12 +590,14 @@ def _window_sync(row: dict, conn: base.Connector, stats: dict) -> bool:
                        since=since, before=before, after=after)
         if content is None:
             return False
-        if not _still_leased(row):
-            raise _bad("commerce_running", "This connection is already syncing.", 409)
+        from backend.db.connection import transaction
         _enforce_dataset_size(tenant_id, len(content))
-        ds.swap_dataset_file(tenant_id, row["sales_dataset_id"], content, ".csv",
-                             target.get("original_filename") or f"{target.get('name')}.csv",
-                             compress_previous=True)
+        with transaction() as conn:
+            if not _lock_if_still_leased(row, conn):
+                raise _bad("commerce_running", "This connection is already syncing.", 409)
+            ds.swap_dataset_file(tenant_id, row["sales_dataset_id"], content, ".csv",
+                                 target.get("original_filename") or f"{target.get('name')}.csv",
+                                 compress_previous=True, conn=conn)
         ds._track_new_sales(tenant_id, row["sales_dataset_id"])
         return True
     finally:
