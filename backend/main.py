@@ -455,6 +455,14 @@ from backend.api.v1 import demand_plans as demand_plans_router  # noqa: E402
 app.include_router(demand_plans_router.router, prefix=_PREFIX)
 from backend.api.v1 import consensus_evidence as consensus_evidence_router  # noqa: E402
 app.include_router(consensus_evidence_router.router, prefix=_PREFIX)
+from backend.api.v1 import consensus as consensus_router  # noqa: E402
+app.include_router(consensus_router.router, prefix=_PREFIX)
+from backend.api.v1 import commitment_outlook as commitment_outlook_router  # noqa: E402
+app.include_router(commitment_outlook_router.router, prefix=_PREFIX)
+from backend.api.v1 import allocation as allocation_router  # noqa: E402
+app.include_router(allocation_router.router, prefix=_PREFIX)
+from backend.api.v1 import organization as organization_router  # noqa: E402
+app.include_router(organization_router.router, prefix=_PREFIX)
 from backend.api.v1 import spike_edits as spike_edits_router  # noqa: E402
 app.include_router(spike_edits_router.router, prefix=_PREFIX)
 from backend.api.v1 import sku_analogies as sku_analogies_router  # noqa: E402

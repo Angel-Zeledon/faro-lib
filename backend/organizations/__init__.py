@@ -1,8 +1,8 @@
 """Organization hierarchy: a holding with subsidiary tenants (2026-10-06).
 
-WHO owns what. The schema lives here (Python owns every table); the routes and
-the consolidated queries are written in Rust (`backend-rs/src/routes/org*.rs`),
-so this package carries only what Python itself must honour:
+WHO owns what. The schema, the routes (`api/v1/organization.py`) and the
+consolidated queries (`views.py`, `scope.py`) all live in Python. This package
+carries:
 
 * the migrations (`migrations.py`);
 * whole-tenant erasure and the data export (`service.py`), called from
