@@ -191,7 +191,6 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
 # vocabulary is one list. `test_every_catalogued_route_is_a_real_route` allows
 # exactly these.
 RUST_ONLY_ROUTES: dict[tuple[str, str], AuditRoute] = {
-<<<<<<< HEAD
     # Custom roles (backend-rs/src/routes/roles.rs): audited with before/after.
     ("POST", "/roles"):                             _r("role.created", "role"),
     ("PATCH", "/roles/{role_id}"):                  _r("role.updated", "role", "role_id"),
@@ -205,12 +204,10 @@ RUST_ONLY_ROUTES: dict[tuple[str, str], AuditRoute] = {
     ("POST", "/audit-stream/rotate-secret"):        _r("audit_stream.secret_rotated", "audit_stream"),
     ("POST", "/audit-stream/replay"):               _r("audit_stream.replayed", "audit_stream"),
     ("POST", "/audit-stream/test"):                 _r("audit_stream.tested", "audit_stream"),
-=======
     # Two-step sign-in: an admin changes the tenant policy, or clears a
     # locked-out person's enrollment (backend-rs/src/routes/mfa/).
     ("PUT", "/mfa/policy"):                         _r("config.changed", "setting"),
     ("POST", "/mfa/users/{user_id}/reset"):         _r("user.mfa_reset", "user", "user_id"),
->>>>>>> port/rust-e
 }
 ROUTES.update(RUST_ONLY_ROUTES)
 
