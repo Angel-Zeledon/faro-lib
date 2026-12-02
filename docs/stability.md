@@ -5189,3 +5189,8 @@ owner to choose.
   the gateway (the frontend's BACKEND_URL) can be removed after a quiet period —
   removing the gateway changes the proxy hop count (`TRUSTED_PROXY_HOPS`), which
   the IP allowlist and rate limits read, so it needs its own careful change.
+- **Seen once, not reproduced (2026-12-02, prod QA F98):** after confirming
+  "¿Quitar este lote?" the lot was still listed; by hand the DELETE answered 204
+  and the rerun passed. Possibly the list re-read before the delete committed.
+  Watch for it; if it shows again, make the panel wait for the DELETE before
+  reloading.
