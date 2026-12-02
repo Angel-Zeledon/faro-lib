@@ -58,6 +58,10 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
     ("POST", "/data-cleanup/suppliers"):            _r("data.suppliers_cleared", "data_cleanup"),
     ("POST", "/data-cleanup/{cleanup_id}/restore"): _r("data.cleanup_restored", "data_cleanup", "cleanup_id"),
     ("POST", "/data-sources/file"):                 _r("dataset.created", "dataset"),
+    # Two-step sign-in: an admin changes the tenant policy, or clears a
+    # locked-out person's enrollment (backend/api/v1/mfa.py).
+    ("PUT", "/mfa/policy"):                         _r("config.changed", "setting"),
+    ("POST", "/mfa/users/{user_id}/reset"):         _r("user.mfa_reset", "user", "user_id"),
     ("POST", "/data-sources/sql"):                  _r("dataset.created", "dataset"),
     ("POST", "/data-sources/{source_id}/file"):     _r("dataset.replaced", "dataset", "source_id"),
     ("POST", "/data-sources/{source_id}/append"):   _r("dataset.appended", "dataset", "source_id"),
@@ -174,10 +178,6 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
 # vocabulary is one list. `test_every_catalogued_route_is_a_real_route` allows
 # exactly these.
 RUST_ONLY_ROUTES: dict[tuple[str, str], AuditRoute] = {
-    # Two-step sign-in: an admin changes the tenant policy, or clears a
-    # locked-out person's enrollment (backend-rs/src/routes/mfa/).
-    ("PUT", "/mfa/policy"):                         _r("config.changed", "setting"),
-    ("POST", "/mfa/users/{user_id}/reset"):         _r("user.mfa_reset", "user", "user_id"),
     # Custom roles (backend-rs/src/routes/roles.rs): audited with before/after.
     ("POST", "/roles"):                             _r("role.created", "role"),
     ("PATCH", "/roles/{role_id}"):                  _r("role.updated", "role", "role_id"),

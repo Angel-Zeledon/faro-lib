@@ -1,10 +1,11 @@
 """Per-tenant IP allowlist: the client address, the match and the refusal.
 
-Enforced here for everything Python still serves (JWT and `sk_live_*` calls in
-`backend/auth/guards.py`, login and refresh in `backend/api/v1/auth.py`, the
-training-progress websocket). The same rules are implemented in
-`backend-rs/src/ip_allowlist.rs`, which also owns the admin routes. The schema
-(`ip_allowlist_policies`, `ip_allowlist_entries`) is owned by Python.
+Enforced here for JWT and `sk_live_*` calls (`backend/auth/guards.py`), login
+and refresh (`backend/api/v1/auth.py`) and the training-progress websocket. The
+admin routes that edit the entries and the policy are `backend/api/v1/
+ip_allowlist.py`. Rows written earlier by the retired Rust service
+(`backend-rs/src/ip_allowlist.rs`) are normalised the same way (`parse_cidr`)
+and read here unchanged.
 
 With no policy row, or a disabled one, nothing here changes any answer.
 
@@ -77,13 +78,50 @@ def client_ip_of(conn: HTTPConnection) -> Optional[IPAddress]:
 
 
 def covers(cidr: str, ip: IPAddress) -> bool:
-    try:
-        return ip in ipaddress.ip_network(cidr, strict=False)
-    except ValueError:
-        # A row nobody should have written (the Rust routes normalise before
+    network = parse_cidr(cidr)
+    if network is None:
+        # A row nobody should have written (the admin routes normalise before
         # storing): covers nothing, which only ever narrows access.
         log.warning("ip_allowlist: unreadable entry %r ignored", cidr)
         return False
+    return ip in ipaddress.ip_network(network)
+
+
+MAX_ENTRIES = 100
+
+
+def parse_cidr(text: str) -> Optional[str]:
+    """The normalised `network-address/prefix` text of an entry, or None.
+
+    `1.2.3.4`, `10.0.0.0/8`, `2001:db8::/32`. A bare address is a single host;
+    host bits are masked off (`10.0.0.5/24` is `10.0.0.0/24`). IPv4-mapped IPv6
+    notation is refused: clients are matched in IPv4 form (see `parse_ip`).
+    """
+    text = (text or "").strip()
+    addr_text, sep, prefix_text = text.partition("/")
+    if not addr_text or any(c in addr_text for c in " ,[]%"):
+        return None
+    try:
+        addr = ipaddress.ip_address(addr_text)
+    except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return None
+    longest = 32 if addr.version == 4 else 128
+    if not sep:
+        prefix = longest
+    else:
+        if (not prefix_text or len(prefix_text) > 3
+                or not (prefix_text.isascii() and prefix_text.isdigit())):
+            return None
+        prefix = int(prefix_text)
+        if prefix > longest:
+            return None
+    return str(ipaddress.ip_network(f"{addr}/{prefix}", strict=False))
+
+
+def any_covers(cidrs: list[str], ip: IPAddress) -> bool:
+    return any(covers(c, ip) for c in cidrs)
 
 
 def policy_entries(tenant_id: str) -> Optional[list[str]]:

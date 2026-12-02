@@ -429,6 +429,34 @@ def require_role(*roles: str):
 require_admin = require_role("admin")
 
 
+def require_admin_even_if_suspended(
+    request: Request, user: CurrentUser = Depends(get_current_user),
+) -> CurrentUser:
+    """Admin role only: the same refusals as `require_admin` but WITHOUT the
+    suspended-tenant (expired trial) write refusal. For the account-security
+    routes the retired Rust service served without that check (two-step
+    sign-in policy, IP allowlist, SAML configuration): an administrator of an
+    expired trial must still be able to secure or recover the account."""
+    if user.role != "admin" and user.is_machine:
+        raise AppError(
+            "api_key_scope_insufficient",
+            "This endpoint writes and the API key is read-only. Use a write key.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            params={"required_scope": "write", "key_scope": "read"},
+        )
+    if user.role != "admin":
+        raise AppError(
+            "role_not_permitted",
+            f"Role '{user.role}' not permitted. Required: ['admin']",
+            status_code=status.HTTP_403_FORBIDDEN,
+            params={"role": user.role, "required": ["admin"]},
+        )
+    return user
+
+
+require_admin_even_if_suspended.allowed_roles = ("admin",)
+
+
 def require_analyst_or_above(
     user: CurrentUser = Depends(require_role("admin", "analyst")),
 ) -> CurrentUser:
