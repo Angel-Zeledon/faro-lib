@@ -74,10 +74,9 @@ already implemented were switched to Python in the production gateway; on
 (`backend/tests/test_port_*.py`), compared in production (39 GET paths, same
 answers on both sides with live data) and switched too. Every gateway file is
 now in `deploy/rust-api/routes.d/off/`, in git and on the server. `backend-rs/`
-is no longer served; never add work there. The `api-rs` container and the
-gateway can be removed once a quiet period has passed (the gateway is still
-the frontend's BACKEND_URL — removing it needs a frontend rebuild pointing
-at `api:8010`).
+is no longer served; never add work there. On 2026-12-02 the `api-rs` container
+and the gateway were removed: production deploys with `deploy/docker-compose.prod.yml`
+ONLY (the frontend's BACKEND_URL is `api:8010`) and `TRUSTED_PROXY_HOPS=2`.
 
 Do not put ML logic in `backend/` or business logic in `Frontend/`. pandas/numpy live only in `backend/dataframes/`, `backend/utils/temporal_agg.py`, and `backend/workers/runner.py`; no other backend module imports them (enforced by `backend/tests/test_no_pandas_in_backend.py`). Every tabular read/analysis in the API/service layer routes through the `backend/dataframes/` boundary, which returns plain Python (a DataFrame only ever crosses out via the explicit ForecastingCore-bridge helpers).
 
