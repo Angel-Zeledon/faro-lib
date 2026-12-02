@@ -449,8 +449,18 @@ from backend.api.v1 import committed_demand as committed_demand_router  # noqa: 
 app.include_router(committed_demand_router.router, prefix=_PREFIX)
 from backend.api.v1 import purchase_budget as purchase_budget_router  # noqa: E402
 app.include_router(purchase_budget_router.router, prefix=_PREFIX)
+# Renewals BEFORE the contracts router: its `GET /supply-contracts/{root_id}`
+# would read the literal "renewals" as a contract id.
+from backend.api.v1 import contract_renewals as contract_renewals_router  # noqa: E402
+app.include_router(contract_renewals_router.router, prefix=_PREFIX)
 from backend.api.v1 import supply_contracts as supply_contracts_router  # noqa: E402
 app.include_router(supply_contracts_router.router, prefix=_PREFIX)
+from backend.api.v1 import recurring_deliveries as recurring_deliveries_router  # noqa: E402
+app.include_router(recurring_deliveries_router.router, prefix=_PREFIX)
+from backend.api.v1 import cost_centers as cost_centers_router  # noqa: E402
+app.include_router(cost_centers_router.router, prefix=_PREFIX)
+from backend.api.v1 import customer_portal as customer_portal_router  # noqa: E402
+app.include_router(customer_portal_router.router, prefix=_PREFIX)
 from backend.api.v1 import demand_plans as demand_plans_router  # noqa: E402
 app.include_router(demand_plans_router.router, prefix=_PREFIX)
 from backend.api.v1 import consensus_evidence as consensus_evidence_router  # noqa: E402
