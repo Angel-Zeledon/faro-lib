@@ -347,6 +347,17 @@ def _inventory_alert_loop() -> None:
         except Exception as e:
             log.error("Contract materialisation error: %s", e, exc_info=True)
         try:
+            # Recurring delivery schedules: top up each active schedule's
+            # commitments to its rolling horizon. Schedules created or edited
+            # through the API materialise at once; this pass covers the days
+            # that go by. Idempotent (unique index, ON CONFLICT DO NOTHING).
+            from backend.inventory.recurring_delivery_service import (
+                run_daily_recurring_materialisation,
+            )
+            run_daily_recurring_materialisation()
+        except Exception as e:
+            log.error("Recurring delivery materialisation error: %s", e, exc_info=True)
+        try:
             # Renewal and expiry alerts for active contracts (60/30/7 days by
             # default). Independent of the passes around it; idempotent (the
             # event row records what was already raised).

@@ -112,6 +112,8 @@ INTERNAL_TAGS: dict[str, str] = {
     "committed-demand": "a commitment is a customer order a person entered; it moves purchase decisions, so it is recorded under a person's name",
     "purchase-budgets": "a budget cap and its overrides are a person's decision about company money, recorded under their name; a key must not set or lift one",
     "supply-contracts": "a blanket contract is a customer agreement a person entered; its releases become commitments that move purchase decisions, so it is recorded under a person's name",
+    "recurring-deliveries": "a standing delivery instruction moves purchase decisions, so it is recorded under a person's name",
+    "customer-portal": "a private link shows a customer their own commitments; creating or changing one is a person's decision, recorded under their name, and the two token routes are public by design (the link's 256-bit token is the credential)",
     "demand-plans": "a demand plan version is approved by a person with the authority; who approved it must name a person, not a key",
     "spike-edits": "excluding a past spike is a person's judgement about their history, recorded under their name",
     "sku-analogies": "an analogy is a person's judgement that a new product sells like others, recorded under their name",
