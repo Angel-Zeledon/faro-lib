@@ -119,6 +119,9 @@ class TestEveryMutatingRouteIsDeclared:
             # Everyone manages their OWN second factor; the tenant policy and
             # another person's reset have their own rules.
             "/mfa",
+            # The learning section records a person's OWN attempts and
+            # certificate; nothing in it touches company data.
+            "/learning",
         ])
 
 

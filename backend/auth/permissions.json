@@ -100,6 +100,13 @@
     {"class": "write", "prefix": "/webhooks", "permission": "manage_integrations"},
     {"class": "write", "prefix": "/purchase-orders", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/file-drop", "permission": "manage_data_sources"},
+    {"class": "write", "prefix": "/commerce", "permission": "manage_data_sources"},
+    {"class": "write", "prefix": "/quality", "permission": "manage_inventory"},
+    {"class": "write", "prefix": "/procurement", "permission": "manage_inventory"},
+    {"class": "write", "prefix": "/pricing", "permission": "manage_inventory"},
+    {"class": "write", "prefix": "/promotions", "permission": "manage_inventory"},
+    {"class": "write", "prefix": "/modules", "permission": "manage_settings"},
+    {"class": "write", "prefix": "/learning", "permission": "open"},
     {"class": "write", "prefix": "/sandbox", "permission": "manage_integrations"},
     {"class": "write", "prefix": "/inbound-email", "permission": "manage_integrations"},
     {"class": "write", "prefix": "/audit-stream", "permission": "manage_integrations"},
@@ -158,6 +165,11 @@
     {"class": "read", "prefix": "/webhooks", "permission": "manage_integrations"},
     {"class": "read", "prefix": "/purchase-orders", "permission": "view_inventory"},
     {"class": "read", "prefix": "/file-drop", "permission": "view_data_sources"},
+    {"class": "read", "prefix": "/commerce", "permission": "view_data_sources"},
+    {"class": "read", "prefix": "/quality", "permission": "view_inventory"},
+    {"class": "read", "prefix": "/procurement", "permission": "view_inventory"},
+    {"class": "read", "prefix": "/pricing", "permission": "view_inventory"},
+    {"class": "read", "prefix": "/promotions", "permission": "view_inventory"},
     {"class": "read", "prefix": "/sandbox", "permission": "manage_integrations"},
     {"class": "read", "prefix": "/inbound-email", "permission": "manage_integrations"},
     {"class": "read", "prefix": "/service-config", "permission": "manage_settings"},
@@ -212,6 +224,10 @@
     ["POST", "/allocation/preview", "view_inventory"],
     ["POST", "/allocation/apply", "manage_inventory"],
     ["POST", "/approval-links/{token}/decision", "open"],
-    ["POST", "/internal/scheduled-reports/render", "open"]
+    ["POST", "/internal/scheduled-reports/render", "open"],
+    ["POST", "/quality/datasets", "manage_inventory"],
+    ["PUT", "/modules/{key}", "manage_settings"],
+    ["POST", "/commerce/connections", "manage_data_sources"],
+    ["GET", "/pricing/settings", "view_inventory"]
   ]
 }
