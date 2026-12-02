@@ -53,6 +53,15 @@ _VERBS = {"get", "post", "put", "patch", "delete"}
 
 # "module.py:function" -> why a warehouse-scoped user needs no special handling.
 ALLOWED: dict[str, str] = {
+    "inventory.py:create_lot":
+        "Scoped in `_require_lot_stock`, which calls wscope.require_in_scope on the "
+        "target warehouse before anything is written (test_shelf_life covers it).",
+    "inventory.py:create_lots_bulk":
+        "Every row goes through `_require_lot_stock` (wscope.require_in_scope) before "
+        "the all-or-nothing insert.",
+    "pricing.py:competitors":
+        "Prices are per product for the whole company (sale_price, competitor "
+        "prices); no stock quantity or warehouse figure is returned.",
     "inventory.py:list_shrinkage_reasons":
         "A static list of reason codes; no tenant data.",
     "inventory.py:download_po_pdf":

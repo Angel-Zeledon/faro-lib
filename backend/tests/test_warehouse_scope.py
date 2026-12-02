@@ -770,3 +770,38 @@ class TestOtherChannels:
     def test_the_whatsapp_bot_declines_a_scoped_user(self, world):
         from backend.notifications.locale import render_es
         assert "bodegas" in render_es("wa_scoped_user")
+
+
+# ── Lots with expiry dates (shelf life, 2026-11-30) ──────────────────────────
+
+class TestLotsRespectTheScope:
+    """The lot routes reach the scope through `_require_lot_stock`; the coverage
+    scan cannot see that, so this is the proof it holds."""
+
+    _LOT = {"expiry_date": "2027-06-30", "quantity": 5}
+
+    def _lots(self, world, sku):
+        return query("SELECT warehouse FROM inventory_lots WHERE tenant_id = %s AND sku = %s",
+                     (world.tid, sku))
+
+    def test_a_norte_analyst_cannot_record_a_lot_in_principal(self, world):
+        r = world.client.post("/api/v1/inventory/lots",
+                              json={"sku": "C", "warehouse": "principal", **self._LOT},
+                              headers=world.norte_h)
+        _refused(r, OUT)
+        assert self._lots(world, "C") == []
+
+    def test_a_norte_analyst_records_a_lot_in_norte(self, world):
+        r = world.client.post("/api/v1/inventory/lots",
+                              json={"sku": "B", "warehouse": "Norte", **self._LOT},
+                              headers=world.norte_h)
+        _data(r)
+        assert [x["warehouse"] for x in self._lots(world, "B")] == ["Norte"]
+
+    def test_the_bulk_import_refuses_the_whole_list_for_one_foreign_row(self, world):
+        rows = [{"sku": "B", "warehouse": "Norte", **self._LOT},
+                {"sku": "C", "warehouse": "principal", **self._LOT}]
+        r = world.client.post("/api/v1/inventory/lots/bulk", json={"rows": rows},
+                              headers=world.norte_h)
+        _refused(r, OUT)
+        assert self._lots(world, "B") == [] and self._lots(world, "C") == []
