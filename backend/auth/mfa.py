@@ -2,12 +2,14 @@
 
 Scope, stated once because three things look alike and are not:
 
-* **This module is the VERIFY half.** Enrolling, confirming, disabling,
-  regenerating recovery codes and the tenant policy are routes in the Rust
-  service (``backend-rs/src/routes/mfa/``), which read and write the same
-  tables. Both sides must agree bit for bit on the TOTP algorithm, the recovery
-  code hash and the secret encryption; ``backend-rs/test-vectors/mfa.json``
-  holds the fixed vectors both test suites read.
+* **This module holds the primitives of both halves.** The VERIFY half is the
+  sign-in; the MANAGE half (enrolling, confirming, disabling, regenerating
+  recovery codes, the tenant policy) is ``backend/api/v1/mfa.py``, which uses
+  the helpers at the bottom. Rows enrolled earlier by the retired Rust service
+  (``backend-rs/src/routes/mfa/``) use the same tables, TOTP algorithm,
+  recovery-code hash and Fernet secret encryption, bit for bit;
+  ``backend-rs/test-vectors/mfa.json`` holds the fixed vectors the test suites
+  read.
 * **Only the password door asks for a code.** Social and enterprise (OIDC /
   SCIM-provisioned) sign-ins are the identity provider's own proof of the
   person, with the provider's own MFA policy; they never reach this module and
@@ -30,6 +32,7 @@ import hmac
 import secrets
 import struct
 import time
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -117,7 +120,7 @@ def looks_like_totp(code: str) -> bool:
     return len(c) == DIGITS and c.isascii() and c.isdigit()
 
 
-# ── Enrollment state (written by the Rust routes, read here) ─────────────────
+# ── Enrollment state (rows the manage routes and the retired Rust ones write) ─
 
 def active_enrollment(user_id: str) -> Optional[dict]:
     return query_one(
@@ -132,9 +135,45 @@ def tenant_requires_mfa(tenant_id: str) -> bool:
     return bool(row and row.get("mfa_required"))
 
 
+class SecretUnreadable(Exception):
+    """The stored TOTP secret cannot be decrypted, or cannot be stored: no key
+    is configured, or it is not the key the secret was encrypted with."""
+
+
+def _fernet():
+    """The Fernet for MFA secrets: `INTEGRATIONS_SECRET_KEY`, else the key file
+    the instance already has under `storage/`. NEVER generates a key (unlike
+    `service_config.crypto`): a fresh key would make every stored secret
+    unreadable and lock enrolled people out. No key means 503 `mfa_unavailable`."""
+    from pathlib import Path
+
+    from cryptography.fernet import Fernet
+
+    key = settings.integrations_secret_key
+    if not key:
+        try:
+            key = (Path(settings.storage_path) / "instance_secret.key").read_text(encoding="utf-8").strip()
+        except OSError:
+            key = ""
+    if not key:
+        raise SecretUnreadable("no encryption key configured")
+    try:
+        return Fernet(key.encode())
+    except Exception as exc:  # noqa: BLE001 - malformed key
+        raise SecretUnreadable(str(exc)) from None
+
+
+def encrypt_secret(secret: str) -> str:
+    return _fernet().encrypt(secret.encode()).decode()
+
+
 def _secret(row: dict) -> str:
-    from backend.service_config.crypto import decrypt_value
-    return decrypt_value(row["secret_enc"])
+    try:
+        return _fernet().decrypt(row["secret_enc"].encode()).decode()
+    except SecretUnreadable:
+        raise
+    except Exception as exc:  # noqa: BLE001 - InvalidToken, bad bytes
+        raise SecretUnreadable(str(exc) or type(exc).__name__) from None
 
 
 # ── Challenges ───────────────────────────────────────────────────────────────
@@ -238,3 +277,36 @@ def recovery_codes_remaining(user_id: str) -> int:
         (user_id,),
     )
     return int(row["n"]) if row else 0
+
+
+# ── Manage half: generating what an enrollment stores ────────────────────────
+
+RECOVERY_CODE_COUNT = 10
+# 32 symbols without the lookalikes 0/O/1/I, so a code read off a printout is
+# not ambiguous; exactly 32 long, so `byte & 31` is uniform.
+RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+ISSUER = "StockAI"
+
+
+def generate_recovery_codes() -> list[str]:
+    """Ten `XXXXX-XXXXX` codes, 50 bits each."""
+    codes = []
+    for _ in range(RECOVERY_CODE_COUNT):
+        chars = [RECOVERY_ALPHABET[b & 31] for b in secrets.token_bytes(10)]
+        codes.append("".join(chars[:5]) + "-" + "".join(chars[5:]))
+    return codes
+
+
+def _uri_quote(text: str) -> str:
+    # Everything but ASCII alphanumerics and `.-_` is percent-encoded (so `~`
+    # too), which is what the enrollment URI has always looked like.
+    return urllib.parse.quote(text, safe="").replace("~", "%7E")
+
+
+def otpauth_uri(issuer: str, account: str, secret_b32: str) -> str:
+    """`otpauth://totp/<issuer>:<account>?...` for an authenticator app."""
+    return (
+        f"otpauth://totp/{_uri_quote(issuer)}:{_uri_quote(account)}"
+        f"?secret={secret_b32}&issuer={_uri_quote(issuer)}"
+        f"&algorithm=SHA1&digits={DIGITS}&period={PERIOD_SECONDS}"
+    )
