@@ -1,3 +1,7 @@
+# RETIRED 2026-12-02: Python serves every route and production no longer
+# includes this file (deploy with docker-compose.prod.yml only). Kept for the
+# record of the Rust migration (docs/rust-migration.md); do not deploy it.
+#
 # DISABLED EXAMPLE - an override file for deploy/docker-compose.prod.yml that
 # adds the Rust API and the internal gateway. Nothing deploys it; nothing in
 # deploy.sh references it. To try it on a staging box:

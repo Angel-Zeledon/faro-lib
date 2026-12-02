@@ -212,7 +212,8 @@ CORE = Service(
             key="trusted_proxy_hops", env="TRUSTED_PROXY_HOPS", kind="int",
             editable=False,
             doc="How many reverse proxies in front of the API append to "
-                "X-Forwarded-For (public proxy, web server, internal gateway). "
+                "X-Forwarded-For (public proxy, then the web server: 2 in the "
+                "standard deployment since the Rust gateway was removed). "
                 "The client address the per-tenant IP allowlist judges is the "
                 "entry that many hops from the right of the header chain; "
                 "anything a client writes further left is ignored. 0 (default) "
