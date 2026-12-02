@@ -122,15 +122,20 @@ class TestEveryMutatingRouteIsDeclared:
         ])
 
 
-class TestRolesRoutesAreRustOnly:
-    def test_python_does_not_serve_the_role_routes(self):
-        """No Python failover: if somebody adds them, the owner decides
-        which side owns them."""
+class TestRolesRoutesAreServedByPython:
+    def test_python_serves_the_role_routes(self):
+        """The management routes were Rust-only; Python serves them now
+        (`backend/api/v1/roles.py`), and each is covered by a permission rule."""
         from fastapi.routing import APIRoute
         from backend.main import app
 
-        paths = {r.path for r in app.routes if isinstance(r, APIRoute)}
-        assert not any(p.startswith("/api/v1/roles") or p.endswith("/custom-role") for p in paths)
+        served = {(m, r.path) for r in app.routes if isinstance(r, APIRoute) for m in r.methods}
+        for method, path in [("GET", "/api/v1/roles"), ("POST", "/api/v1/roles"),
+                             ("GET", "/api/v1/roles/permissions"), ("GET", "/api/v1/roles/me"),
+                             ("GET", "/api/v1/roles/{role_id}"), ("PATCH", "/api/v1/roles/{role_id}"),
+                             ("DELETE", "/api/v1/roles/{role_id}"),
+                             ("PUT", "/api/v1/users/{user_id}/custom-role")]:
+            assert (method, path) in served, (method, path)
 
 
 @pytest.mark.parametrize("method,path,expected", [
