@@ -5151,3 +5151,41 @@ settled. This is the backlog item and the reasons it is parked.
   whole-tenant erasure removes them with the rest.
 - **Open question for the owner.** Whether the salesperson or the customer is the
   right recipient, and who pays the per-message cost (there is no billing).
+
+## 2026-12-02 — after the new features and the Rust retirement
+
+Found while building, polishing and testing in production the features shipped
+2026-11-30 (optional modules, promotions, shelf life, e-invoices, online stores,
+SAP B1, analog suggestions). Defects found were FIXED with a failing test first;
+what follows is what was left on purpose — improvements, not defects — for the
+owner to choose.
+
+- **Promotions:** measuring planned vs actual is a button (`POST /promotions/evaluate-due`),
+  no nightly job; mechanic and discount depth are recorded but not modelled;
+  cannibalisation between products is not modelled; learning reads only the
+  planning session's file, and a warehouse promotion learns from company-wide history.
+- **Shelf life:** the purchase cap is not applied in the per-warehouse view; the
+  30/7/0-day alert thresholds are constants; the phone product editor has no
+  shelf-life box; the physical count does not read lots; a stock sync cannot
+  carry lots (use `/inventory/lots/bulk`).
+- **E-invoices:** not connected to inbound e-mail; units of measure are not
+  converted; a credit note in a batch refuses the whole file; a SKU on two
+  warehouse lines of one order is received by hand.
+- **Online stores:** refunds are not netted out of sales; Shopify stock is one
+  total per SKU (not per location); the scheduled "refresh first" hook only knows
+  database syncs; the "Tienda en línea" tab has no guided-tour text. MercadoLibre
+  fixtures were written from the documented shape without re-reading the page
+  (the developer site refused automated reads): the first real connection is the
+  verification.
+- **Quality module:** analysis runs inside the request (slow near the 50,000-run
+  cap — a background job would fix it); SPC treats all products of a line
+  together; cross-validation is random, not ordered by time.
+- **Procurement module:** scanned PDFs need OCR (refused today); the quote file
+  itself is not stored; the quote list is capped at 500 without saying so.
+- **Pricing module:** competitor import rejects decimal-comma prices ("12,50") as
+  invalid rows; a competitor price cannot be deleted, only superseded.
+- **Analog suggestions:** no server-side cap on catalogue size for very large tenants.
+- **Rust:** every route is Python since 2026-12-02; the idle `api-rs` container and
+  the gateway (the frontend's BACKEND_URL) can be removed after a quiet period —
+  removing the gateway changes the proxy hop count (`TRUSTED_PROXY_HOPS`), which
+  the IP allowlist and rate limits read, so it needs its own careful change.
