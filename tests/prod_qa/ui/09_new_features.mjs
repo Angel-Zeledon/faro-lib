@@ -233,27 +233,50 @@ export const FLOWS = [
       await shot(u.page, id, 'edit')
       await u.button(/^Guardar$/).click(); await u.page.waitForTimeout(3500)
       const r1 = sql('SELECT shelf_life_days, unit_cost FROM inventory_stock WHERE tenant_id=%s AND sku=%s', [T(s), 'SKU-004'])
-      const defects = []
-      if (!r1.every(r => Number(r.shelf_life_days) === 30)) {
-        // PRODUCT DEFECT seen 2026-11-30: PATCH /inventory/stock answers 200 and the shelf life stays NULL.
-        defects.push(`shelf life NOT saved by the Editar form (PATCH 200, DB ${JSON.stringify(r1.map(r => r.shelf_life_days))})`)
-        sql('UPDATE inventory_stock SET shelf_life_days=30 WHERE tenant_id=%s AND sku=%s RETURNING 1 AS x', [T(s), 'SKU-004'])
-      }
+      // Fixed 2026-11-30 (the route was served by Rust, now Python): the shelf life typed in the edit row is stored.
+      check(r1.length > 0 && r1.every(r => Number(r.shelf_life_days) === 30), `shelf life NOT saved by the Editar form (DB ${JSON.stringify(r1.map(r => r.shelf_life_days))})`)
       check(r1.every(r => Number(r.unit_cost) === 4), `unit cost ${JSON.stringify(r1)}`)
-      // The lot form has no warehouse box: for a product held in two warehouses it must still work, or say what to do.
+      // A product held in two warehouses: the lot form must ask which one, and store the lot there.
       const exp = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10)
-      await u.page.locator('[data-testid="expiry-risk-panel"] button').first().click(); await u.page.waitForTimeout(800)
+      const whs = sql('SELECT warehouse FROM inventory_stock WHERE tenant_id=%s AND sku=%s ORDER BY warehouse', [T(s), 'SKU-020']).map(r => r.warehouse)
+      check(whs.length >= 2, `SKU-020 is in ${whs.length} warehouses, cannot test the warehouse selector`)
+      const panel0 = u.page.locator('[data-testid="expiry-risk-panel"]')
+      await panel0.locator('button').first().click(); await u.page.waitForTimeout(800)
+      const sel = u.page.locator('[name=lot_warehouse]')
       await u.page.locator('[name=lot_sku]').fill('SKU-020'); await u.page.locator('[name=lot_code]').fill(`QA2-${s.run}`)
+      await sel.waitFor({ timeout: 6000 }).catch(() => {})
+      check(await sel.count() === 1, 'the add-lot form shows no warehouse selector for a product held in several warehouses')
       await u.page.locator('[name=lot_expiry]').fill(exp); await u.page.locator('[name=lot_qty]').fill('5')
+      check(await u.button(/^Registrar lote$/).isDisabled(), 'Registrar lote is enabled before a warehouse is chosen')
+      const chosen = whs[whs.length - 1]
+      await sel.selectOption(chosen)
       await u.button(/^Registrar lote$/).click(); await u.page.waitForTimeout(3000)
       await shot(u.page, id, 'multiwh')
-      const multi = one('SELECT id FROM inventory_lots WHERE tenant_id=%s AND lot_code=%s', [T(s), `QA2-${s.run}`])
-      if (!multi) defects.push('the Vencimientos form refuses a lot for a product held in 2 warehouses ("Indica cuál quieres actualizar") and has no warehouse box to answer with')
-      else sql('DELETE FROM inventory_lots WHERE id=%s RETURNING 1 AS x', [multi.id])
-      await u.page.locator('[name=lot_sku]').fill('')
+      const multi = one('SELECT id, warehouse FROM inventory_lots WHERE tenant_id=%s AND lot_code=%s', [T(s), `QA2-${s.run}`])
+      check(multi, 'the lot for a 2-warehouse product was not saved after choosing a warehouse')
+      check(multi.warehouse === chosen, `lot saved in warehouse ${multi.warehouse}, chose ${chosen}`)
+      // Removing a lot asks first: cancel keeps it, confirm removes it. The lot only shows in the list when it is at risk.
+      const row = panel0.locator('tr', { hasText: `QA2-${s.run}` })
+      let removeNote = 'lot removal confirmation not exercised on screen (the 5-unit lot is not at risk, so not listed); removed by SQL'
+      if (await row.count()) {
+        await row.getByRole('button', { name: 'Quitar' }).click(); await u.page.waitForTimeout(800)
+        const dlg = u.page.getByRole('dialog')
+        check(await dlg.count() === 1 && /Quitar este lote/.test(await dlg.innerText()), 'removing a lot did not ask for confirmation')
+        await shot(u.page, id, 'remove-confirm')
+        await dlg.locator('[data-confirm-dialog=cancel]').click(); await u.page.waitForTimeout(1500)
+        check(one('SELECT 1 AS x FROM inventory_lots WHERE id=%s', [multi.id]), 'cancelling the confirmation still removed the lot')
+        await panel0.locator('tr', { hasText: `QA2-${s.run}` }).getByRole('button', { name: 'Quitar' }).click(); await u.page.waitForTimeout(800)
+        await u.page.getByRole('dialog').locator('[data-confirm-dialog=accept]').click(); await u.page.waitForTimeout(2500)
+        check(!one('SELECT 1 AS x FROM inventory_lots WHERE id=%s', [multi.id]), 'confirming did not remove the lot')
+        removeNote = 'lot removal: dialog, cancel keeps, confirm removes'
+      } else sql('DELETE FROM inventory_lots WHERE id=%s RETURNING 1 AS x', [multi.id])
+      appendNote(`F84 ${removeNote}`)
+      await u.page.locator('[name=lot_warehouse]').selectOption('').catch(() => {})
       // Record a lot of everything on hand, expiring in 10 days.
       await u.page.locator('[name=lot_sku]').fill('SKU-004')
       await u.page.locator('[name=lot_code]').fill(`QA-${s.run}`)
+      await u.page.waitForTimeout(1200)
+      if (await u.page.locator('[name=lot_warehouse]').count()) await u.page.locator('[name=lot_warehouse]').selectOption(rows0[0].warehouse)
       await u.page.locator('[name=lot_expiry]').fill(exp)
       await u.page.locator('[name=lot_qty]').fill(String(Math.floor(onHand)))
       await u.button(/^Registrar lote$/).click(); await u.page.waitForTimeout(3500)
@@ -264,14 +287,21 @@ export const FLOWS = [
       const panel = await u.page.locator('[data-testid="expiry-risk-panel"]').innerText()
       check(/SKU-004/.test(panel) && /QA-/.test(panel), `the at-risk list does not show the lot: ${panel.slice(0, 300)}`)
       check(!/NaN|undefined/.test(panel), 'NaN/undefined in the panel')
+      // Removing a lot asks first; cancelling keeps it (the confirmed removal is exercised by the clean-up flow).
+      const lotRow = u.page.locator('[data-testid="expiry-risk-panel"] tr', { hasText: `QA-${s.run}` })
+      await lotRow.getByRole('button', { name: 'Quitar' }).click(); await u.page.waitForTimeout(800)
+      const dlg2 = u.page.getByRole('dialog')
+      check(await dlg2.count() === 1 && /Quitar este lote/.test(await dlg2.innerText()), 'removing a lot did not ask for confirmation')
+      await shot(u.page, id, 'remove-confirm')
+      await dlg2.locator('[data-confirm-dialog=cancel]').click(); await u.page.waitForTimeout(1500)
+      check(one('SELECT 1 AS x FROM inventory_lots WHERE id=%s', [lot.id]), 'cancelling the confirmation still removed the lot')
       const risk = (await call(u, 'GET', '/inventory/expiry-risk')).body
       const d = risk.data ?? risk
       s.riskValue = d.summary.value_at_risk
       check(d.summary.lot_count >= 1 && d.summary.units_at_risk > 0, `summary ${JSON.stringify(d.summary)}`)
       check(Math.abs(d.summary.value_at_risk - d.summary.units_at_risk * 4) < 0.5, `money at risk ${d.summary.value_at_risk} is not units ${d.summary.units_at_risk} x cost 4`)
       const ok = `lot ${Math.floor(onHand)} u exp ${exp}; at risk ${d.summary.units_at_risk} u = ${d.summary.value_at_risk}`
-      check(defects.length === 0, `${defects.join('; ')}; rest of flow OK (shelf life set by SQL): ${ok}`)
-      return `shelf life 30d + cost 4 saved; ${ok}`
+      return `shelf life 30d + cost 4 saved; warehouse selector ok (${chosen}); ${removeNote}; ${ok}`
     } finally { await u.close() }
   }],
 
@@ -341,8 +371,16 @@ export const FLOWS = [
     } finally { await u.close() }
   }],
 
-  ['F87', 'e-invoice: a CFDI for open order 5 (one line dearer than the order) becomes a draft, then a reception; the same file again is refused', async (s, id) => {
-    const PO = '8aac57b6-4040-4dcd-bf47-c63f8300acff', NUM = 5
+  ['F87', 'e-invoice: a CFDI for an open order (one line dearer than the order) becomes a draft, then a reception; the same file again is refused', async (s, id) => {
+    // The flow receives its order, so every run needs a fresh open one: same shape as the order 5 of the first run
+    // (1 line, SKU-031 x 10 at 2.00, Distribuidora Andina, Central), numbered after the last one.
+    const PO = crypto.randomUUID()
+    const NUM = Number(one('SELECT COALESCE(MAX(po_number), 0) + 1 AS n FROM inventory_po_log WHERE tenant_id=%s', [T(s)]).n)
+    sql("DELETE FROM supplier_invoices WHERE tenant_id=%s AND status='draft' RETURNING 1 AS x", [T(s)])
+    sql(`INSERT INTO inventory_po_log (id, tenant_id, generated_at, sku_count, total_units, total_value, reception_status, po_number, destination_warehouse, source)
+         VALUES (%s, %s, now(), 1, 10, 20, 'pending', %s, 'Central', 'manual') RETURNING 1 AS x`, [PO, T(s), NUM])
+    sql(`INSERT INTO inventory_po_items (id, po_log_id, tenant_id, sku, supplier, recommended_qty, final_qty, unit_cost, status, warehouse, supplier_id)
+         VALUES (%s, %s, %s, 'SKU-031', 'Distribuidora Andina S.A.', 0, 10, 2.0, 'approved', 'Central', '6957f182-a13f-4a36-8f45-9e237388be20') RETURNING 1 AS x`, [crypto.randomUUID(), PO, T(s)])
     const uuid = crypto.randomUUID().toUpperCase()
     const xml = (price, qty) => `<?xml version="1.0" encoding="UTF-8"?>
 <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Serie="Q" Folio="${Date.now() % 100000}" Fecha="2026-11-30T10:15:00" TipoDeComprobante="I" Moneda="USD" SubTotal="${(price * qty).toFixed(2)}" Total="${(price * qty).toFixed(2)}">
@@ -667,6 +705,7 @@ export const FLOWS = [
       await shot(v.page, id, 'viewer-inventory')
       await v.go('/pedidos', 3800)
       const imp = await v.page.getByRole('button', { name: /Importar factura XML/ }).count()
+      check(imp === 0, `viewer sees the "Importar factura XML" button (${imp})`)
       notes.push(`viewer sees "Importar factura XML": ${imp}`)
       await shot(v.page, id, 'viewer-pedidos')
       // The server says no as well.
@@ -854,7 +893,10 @@ export const FLOWS = [
       check(risk0.lot_count >= 1, 'no lot at risk to remove')
       await u.go('/inventario', 4000)
       await u.page.locator('[data-testid="expiry-risk-panel"] button').first().click(); await u.page.waitForTimeout(1000)
-      await u.page.locator('[data-testid="expiry-risk-panel"]').getByRole('button', { name: 'Quitar' }).first().click(); await u.page.waitForTimeout(3000)
+      await u.page.locator('[data-testid="expiry-risk-panel"]').getByRole('button', { name: 'Quitar' }).first().click(); await u.page.waitForTimeout(800)
+      // Removing a lot now asks first (deployed 2026-12-01).
+      check(await u.page.getByRole('dialog').count() === 1, 'removing a lot did not ask for confirmation')
+      await u.page.getByRole('dialog').locator('[data-confirm-dialog=accept]').click(); await u.page.waitForTimeout(3000)
       await shot(u.page, id, 'lot-removed')
       const risk1 = (await call(u, 'GET', '/inventory/expiry-risk')).body.data.summary
       check(risk1.value_at_risk < risk0.value_at_risk && risk1.lot_count < risk0.lot_count, `at risk ${JSON.stringify(risk0)} -> ${JSON.stringify(risk1)}`)
@@ -898,7 +940,7 @@ export const FLOWS = [
       for (let i = 0; i < 3; i++) { await u.page.getByRole('button', { name: /^Apagar: / }).first().click(); await u.page.waitForTimeout(1800) }
       await shot(u.page, id)
       check(sql('SELECT module_key FROM tenant_modules WHERE tenant_id=%s AND enabled', [T(s)]).length === 0, 'a module is still on')
-      return 'quality dataset deleted on screen (runs + analysis cascade), pricing/lot rows removed, catalogue restored, modules off. Left: 1 e-invoice (confirmed, PO 5 received), promotions none'
+      return 'quality dataset deleted on screen (runs + analysis cascade), pricing/lot rows removed, catalogue restored, modules off. Left: the e-invoice order the F87 run created (received, invoice confirmed), promotions none'
     } finally { await u.close() }
   }],
 ]
