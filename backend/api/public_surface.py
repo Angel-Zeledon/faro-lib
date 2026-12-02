@@ -87,6 +87,8 @@ INTERNAL_TAGS: dict[str, str] = {
     "learning": "employee training: a person takes a test with their own account and an administrator reads the team's progress; a key is not a person and never takes a test",
     "activity": "a person's own activity feed (/me/activity)",
     "audit": "the tenant's audit trail names its people; an administrator reads it on the screen",
+    "audit-stream": "the audit trail names the tenant's people; an administrator manages its export to their SIEM on the screen",
+    "roles": "custom roles define who may do what; a key must never edit its own limits",
     "api-keys": "key management: a key must never mint, list or revoke keys",
     "oauth": "the OAuth server for MCP connectors: approving and revoking a connection is a signed-in person's act on /autorizar and the API keys screen, and the register/token/revoke endpoints authenticate the client itself, never with a key or an access token",
     "oauth-metadata": "the OAuth discovery documents at /.well-known/, public and outside /api/v1",

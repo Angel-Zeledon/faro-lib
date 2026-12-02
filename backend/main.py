@@ -506,6 +506,13 @@ from backend.api.v1 import ai_provider as ai_provider_router  # noqa: E402
 app.include_router(ai_provider_router.router, prefix=_PREFIX)
 from backend.api.v1 import audit as audit_router  # noqa: E402
 app.include_router(audit_router.router, prefix=_PREFIX)
+# Ported from the Rust API (custom roles, audit stream, exchange rates).
+from backend.api.v1 import roles as roles_router  # noqa: E402
+from backend.api.v1 import audit_stream as audit_stream_router  # noqa: E402
+from backend.api.v1 import fx_rates as fx_rates_router  # noqa: E402
+app.include_router(roles_router.router, prefix=_PREFIX)
+app.include_router(audit_stream_router.router, prefix=_PREFIX)
+app.include_router(fx_rates_router.router, prefix=_PREFIX)
 # Voice mode: plans UI steps for a spoken command; the browser runs them.
 from backend.api.v1 import voice as voice_router  # noqa: E402
 app.include_router(voice_router.router, prefix=_PREFIX)

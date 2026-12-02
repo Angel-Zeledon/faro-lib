@@ -2,8 +2,8 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 364,
-  "read": 203,
+  "total": 367,
+  "read": 206,
   "write": 161
  },
  "limits": {
@@ -3361,6 +3361,191 @@
       {
        "status": 403,
        "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-tenant-currency-convert",
+     "method": "POST",
+     "path": "/tenant/currency/convert",
+     "tag": "currency",
+     "scope": "read",
+     "summary": "Convert",
+     "description": "A read-only preview: any role, a read key included.",
+     "parameters": [],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "currency",
+         "required": true,
+         "type": "string",
+         "min_length": 1,
+         "max_length": 8
+        },
+        {
+         "name": "amount",
+         "required": true,
+         "type": "any"
+        },
+        {
+         "name": "on",
+         "required": false,
+         "type": "string",
+         "max_length": 32,
+         "nullable": true
+        }
+       ]
+      },
+      "example": {
+       "currency": "CRC",
+       "amount": null,
+       "on": "on"
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-tenant-currency-rates",
+     "method": "GET",
+     "path": "/tenant/currency/rates",
+     "tag": "currency",
+     "scope": "read",
+     "summary": "List Rates",
+     "description": "List the company's exchange rates (every role), saying which one is in force today.",
+     "parameters": [
+      {
+       "name": "currency",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "max_length": 8
+       },
+       "example": "CRC"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 100
+       },
+       "example": 100
+      },
+      {
+       "name": "offset",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+       },
+       "example": 0
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-tenant-currency-rates-resolve",
+     "method": "GET",
+     "path": "/tenant/currency/rates/resolve",
+     "tag": "currency",
+     "scope": "read",
+     "summary": "Resolve",
+     "description": "The exchange rate in force for a currency on a date (default today); 404 when there is none.",
+     "parameters": [
+      {
+       "name": "currency",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string",
+        "max_length": 8
+       },
+       "example": "CRC"
+      },
+      {
+       "name": "on",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<on>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
       },
       {
        "status": 429,
