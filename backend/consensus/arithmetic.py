@@ -1,0 +1,156 @@
+"""The S&OP consensus and forecast-value-added arithmetic.
+
+Pure functions, no I/O. This is the production twin of the reference in
+`tests/contract/consensus_reference.py` (same rules; `test_port_consensus.py`
+holds the two to exact equality).
+
+Percentages are integer basis points (1 bp = 0.01%), so the consensus never
+touches a float. The accuracy sums are plain left-to-right float additions:
+Python 3.12 made the built-in `sum()` compensated, which would differ from the
+sequential order by a last bit.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable, Iterable, Sequence
+
+FUNCTIONS = ("sales", "finance", "operations")
+FVA_MIN_POINTS = 5
+FVA_NEUTRAL_BAND_PCT = 2.0
+
+
+class InconsistentSubmissions(ValueError):
+    """Two current submissions of one function overlap on one SKU."""
+
+    def __init__(self, sku: str):
+        super().__init__(sku)
+        self.sku = sku
+
+
+def div_round_half_away(num: int, den: int) -> int:
+    """num / den rounded to the nearest integer, halves away from zero (den > 0)."""
+    q, r = divmod(abs(num), den)
+    if 2 * r >= den:
+        q += 1
+    return q if num >= 0 else -q
+
+
+def consensus_lines(config: dict, submissions: Sequence[dict]) -> list[dict]:
+    """The consensus per SKU and period.
+
+    config: rule ('priority' | 'weighted'), priority (the three functions, first
+    wins), weights ({function: int 0..1000}), cap_down_bp (<= 0), cap_up_bp (>= 0).
+    submissions: id, sku, function, start, end (ints, inclusive day numbers), pct_bp.
+
+    A SKU's dates are cut at every submission boundary; each piece covered by at
+    least one submission becomes one line. Every submitted figure is first clamped
+    to the caps, then:
+      priority  the first function in `priority` that submitted decides;
+      weighted  the integer weighted average of the functions that submitted
+                (renormalised over them; a weight of 0 is no vote).
+    A piece nobody can decide (only zero-weight functions covered it) has no line.
+    """
+    low = min(config["cap_down_bp"], config["cap_up_bp"])
+    high = max(config["cap_down_bp"], config["cap_up_bp"])
+    by_sku: dict[str, list[dict]] = {}
+    for s in submissions:
+        by_sku.setdefault(s["sku"], []).append(s)
+    lines: list[dict] = []
+    for sku in sorted(by_sku):
+        subs = by_sku[sku]
+        points = sorted({s["start"] for s in subs} | {s["end"] + 1 for s in subs})
+        for a, b in zip(points, points[1:]):
+            covering = [s for s in subs if s["start"] <= a <= s["end"]]
+            if not covering:
+                continue
+            funcs = [s["function"] for s in covering]
+            if len(set(funcs)) != len(funcs):
+                raise InconsistentSubmissions(sku)
+            covering.sort(key=lambda s: FUNCTIONS.index(s["function"]))
+            inputs = []
+            for s in covering:
+                clamped = min(max(s["pct_bp"], low), high)
+                inputs.append({"function": s["function"], "pct_bp": s["pct_bp"],
+                               "submission_id": s["id"], "capped": clamped != s["pct_bp"],
+                               "_clamped": clamped})
+            source, pct = None, None
+            if config["rule"] == "priority":
+                for name in config["priority"]:
+                    hit = next((i for i in inputs if i["function"] == name), None)
+                    if hit is not None:
+                        source, pct = name, hit["_clamped"]
+                        break
+            else:
+                voters = [i for i in inputs if config["weights"][i["function"]] > 0]
+                if voters:
+                    num = sum(config["weights"][i["function"]] * i["_clamped"] for i in voters)
+                    den = sum(config["weights"][i["function"]] for i in voters)
+                    pct = div_round_half_away(num, den)
+            if pct is None:
+                continue
+            lines.append({"sku": sku, "start": a, "end": b - 1, "pct_bp": pct, "source": source,
+                          "inputs": [{k: v for k, v in i.items() if k != "_clamped"} for i in inputs]})
+    return lines
+
+
+# -- Forecast value added -----------------------------------------------------
+
+def _safe_div(a: float, b: float):
+    return None if b == 0 else a / b
+
+
+def _seq_sum(values: Iterable[float]) -> float:
+    total = 0.0
+    for v in values:
+        total += v
+    return total
+
+
+def adjusted_value(base: float, pct_bp: int) -> float:
+    """The forecast after a percentage given in basis points: base * (1 + pct/100)."""
+    return base * (1.0 + (pct_bp / 100.0) / 100.0)
+
+
+def forecast_value_added(points: Sequence[dict]) -> dict:
+    """The engine's `forecast_value_added` over {base, pct_bp, actual} points,
+    with sequential sums, and one deliberate difference: a perfect statistical
+    forecast that an adjustment spoiled is "worsened", not "neutral"."""
+    n = len(points)
+    if n == 0:
+        return {"n_points": 0, "base_error": 0.0, "adjusted_error": 0.0, "actual_total": 0.0,
+                "base_wape": None, "adjusted_wape": None, "base_bias": None, "adjusted_bias": None,
+                "improvement_pct": None, "better_points": 0, "worse_points": 0, "verdict": "no_data"}
+    adj = [adjusted_value(p["base"], p["pct_bp"]) for p in points]
+    base_err = _seq_sum(abs(p["base"] - p["actual"]) for p in points)
+    adj_err = _seq_sum(abs(a - p["actual"]) for a, p in zip(adj, points))
+    total = _seq_sum(p["actual"] for p in points)
+    better = sum(1 for a, p in zip(adj, points) if abs(a - p["actual"]) < abs(p["base"] - p["actual"]))
+    worse = sum(1 for a, p in zip(adj, points) if abs(a - p["actual"]) > abs(p["base"] - p["actual"]))
+    base_bias = _safe_div(_seq_sum(p["base"] for p in points) - total, total)
+    adjusted_bias = _safe_div(_seq_sum(adj) - total, total)
+    improvement = None if base_err <= 0 else (base_err - adj_err) / base_err * 100.0
+    if n < FVA_MIN_POINTS:
+        verdict = "too_little"
+    elif improvement is None:
+        verdict = "worsened" if adj_err > 0 else "neutral"
+    elif improvement > FVA_NEUTRAL_BAND_PCT:
+        verdict = "improved"
+    elif improvement < -FVA_NEUTRAL_BAND_PCT:
+        verdict = "worsened"
+    else:
+        verdict = "neutral"
+    return {"n_points": n, "base_error": base_err, "adjusted_error": adj_err, "actual_total": total,
+            "base_wape": _safe_div(base_err, total), "adjusted_wape": _safe_div(adj_err, total),
+            "base_bias": base_bias, "adjusted_bias": adjusted_bias, "improvement_pct": improvement,
+            "better_points": better, "worse_points": worse, "verdict": verdict}
+
+
+def forecast_value_added_by(items: Sequence[Any], key: Callable[[Any], str],
+                            point: Callable[[Any], dict]) -> list[tuple[str, dict]]:
+    """One reading per distinct key, best improvement first, undefined last (a
+    stable sort, so equal readings keep their first-seen order)."""
+    groups: dict[str, list[dict]] = {}
+    for it in items:
+        groups.setdefault(key(it), []).append(point(it))
+    rows = [(k, forecast_value_added(v)) for k, v in groups.items()]
+    rows.sort(key=lambda r: (r[1]["improvement_pct"] is None, -(r[1]["improvement_pct"] or 0.0)))
+    return rows

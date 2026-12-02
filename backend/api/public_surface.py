@@ -115,6 +115,8 @@ INTERNAL_TAGS: dict[str, str] = {
     "sku-analogies": "an analogy is a person's judgement that a new product sells like others, recorded under their name",
     "forecast-adjustments": "a forecast adjustment is a person's judgement, recorded under their name and graded per person",
     "consensus": "a consensus adjustment is one function's judgement and its publication a sign-off by a person with the authority; both are recorded under a person's name and graded per function",
+    "allocation": "sharing scarce stock among customers is a decision recorded under a person's name; it reserves units for named customers",
+    "organization": "subsidiary links and consolidated views belong to a signed-in person; an API key or MCP client never reaches beyond its own tenant",
     "feedback": "a report names the person who read the confirmation step and pressed Send; a key has no such person",
     "trial": "unauthenticated trial signup",
     "supplier-portal": "public by design: a supplier answers a purchase order with the link in the message, no account; the link's 256-bit token is the credential, and a key must never read or write it",
