@@ -54,7 +54,15 @@ _NUMBER = re.compile(r"\+?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", re.ASCII)
 
 
 class FxError(ValueError):
-    """An input the rules refuse (not a number, negative, too precise)."""
+    """An input the rules refuse (not a number, negative, too precise).
+
+    `code` is the machine reason the rate routes report (the same words as the
+    Rust core's `FxError::code`): not_a_number, too_large, too_many_decimals,
+    rate_out_of_range, rate_too_precise."""
+
+    def __init__(self, message: str, code: str = "not_a_number"):
+        super().__init__(message)
+        self.code = code
 
 
 def to_decimal(value: Any) -> Decimal:
@@ -89,9 +97,9 @@ def to_decimal(value: Any) -> Decimal:
         raise FxError("amount must not be negative")
     # Bounds shared with the Rust core, so both refuse the same inputs.
     if d >= AMOUNT_LIMIT:
-        raise FxError("amount too large")
+        raise FxError("amount too large", "too_large")
     if -d.as_tuple().exponent > MAX_DECIMALS:
-        raise FxError("amount has too many decimals")
+        raise FxError("amount has too many decimals", "too_many_decimals")
     return d
 
 
@@ -105,9 +113,9 @@ def parse_rate(value: Any) -> Decimal:
     silently rounded), within [RATE_MIN, RATE_MAX]."""
     d = to_decimal(value)
     if d < RATE_MIN or d > RATE_MAX:
-        raise FxError("rate out of range")
+        raise FxError("rate out of range", "rate_out_of_range")
     if d != d.quantize(Decimal(1).scaleb(-RATE_DECIMALS), context=_CTX):
-        raise FxError("rate has more than 10 decimals")
+        raise FxError("rate has more than 10 decimals", "rate_too_precise")
     return d
 
 
