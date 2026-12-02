@@ -60,6 +60,15 @@ node ui/06_people.mjs         # F45-F54  people, roles, keys, other companies, c
 ssh "$QA_SSH_HOST" "docker rm -f qa-client-db; rm -rf /root/qa-client"
 ```
 
+## Areas 7 and 8: MySQL, SQL Server and the cloud Excel
+
+`client_db/make_other_dbs.sh` recreates the other fake customer systems on the
+server (MySQL 8.4 on 3316, SQL Server 2022 on 14333, an nginx serving
+`ventas.xlsx` on 8099), with passwords from the environment. SQL Server alone
+takes 2.2 GB of the server's memory: create them for a run, remove them after
+(`docker rm -f qa-client-mysql qa-client-mssql qa-files`). The catalogue of
+every flow is `FLOWS.md`.
+
 ## Rules the flows keep
 
 * **Production is shared.** No load test: concurrency is a handful of requests
