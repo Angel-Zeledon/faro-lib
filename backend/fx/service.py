@@ -1,9 +1,8 @@
 """Database side of multi-currency: rate lookups and pricing purchase-order lines.
 
 The rules live in `reference.py`; this module only fetches rows and applies them.
-Rate CRUD is Rust (`backend-rs/src/routes/fx_rates.rs`) and has no Python
-twin: Python READS the same table, so a purchase order written by Python uses the
-rates a person entered through the Rust routes.
+Rate CRUD is `backend/api/v1/fx_rates.py`; a purchase order written here uses the
+rates a person entered through those routes.
 """
 from __future__ import annotations
 

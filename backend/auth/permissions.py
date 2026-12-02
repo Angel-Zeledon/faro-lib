@@ -61,6 +61,9 @@ def _load() -> dict:
 _DATA = _load()
 PERMISSIONS: tuple[str, ...] = tuple(p["name"] for p in _DATA["permissions"])
 PERMISSION_SET: frozenset[str] = frozenset(PERMISSIONS)
+# (name, description) in catalogue order: what `GET /roles/permissions` lists.
+PERMISSION_DESCRIPTIONS: tuple[tuple[str, str], ...] = tuple(
+    (p["name"], p["description"]) for p in _DATA["permissions"])
 LEGACY_PERMISSIONS: tuple[str, ...] = tuple(_DATA["legacy_permissions"])
 
 
