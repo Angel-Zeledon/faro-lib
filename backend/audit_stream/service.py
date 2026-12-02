@@ -26,14 +26,13 @@ WHAT IS PROMISED (and what is not)
 * Rows written before the feature existed are not streamed (the CSV export
   covers history).
 
-WHY A PYTHON WORKER LOOP, NOT RUST (docs/rust-migration.md): delivery has to
-POST through the webhook SSRF guard (`backend/datasources/network.py`: resolve,
-refuse private/metadata addresses, connect to the CHECKED address, never
-follow redirects), which exists once, in Python, and the webhook retry and
-signing code is reused rather than ported a second time. The configuration and
-cursor routes are Rust; they only write `audit_streams`. The at-least-once /
-no-loss proof does not depend on the language: it rests on the compare-and-set
-on the cursor and the xmin gate below, both plain SQL.
+The loop is a Python worker (delivery has to POST through the webhook SSRF
+guard in `backend/datasources/network.py`: resolve, refuse private/metadata
+addresses, connect to the CHECKED address, never follow redirects; the webhook
+retry and signing code is reused). The configuration and cursor routes
+(`backend/api/v1/audit_stream.py`) only write `audit_streams`. The at-least-once
+/ no-loss proof rests on the compare-and-set on the cursor and the xmin gate
+below, both plain SQL.
 """
 
 from __future__ import annotations
