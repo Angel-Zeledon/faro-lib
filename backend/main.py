@@ -433,6 +433,10 @@ from backend.api.v1 import po_cancellation as po_cancellation_router  # noqa: E4
 app.include_router(po_cancellation_router.router, prefix=_PREFIX)
 from backend.api.v1 import po_approvals as po_approvals_router  # noqa: E402
 app.include_router(po_approvals_router.router, prefix=_PREFIX)
+from backend.api.v1 import approval_links as approval_links_router  # noqa: E402
+app.include_router(approval_links_router.router, prefix=_PREFIX)
+from backend.api.v1 import scheduled_reports as scheduled_reports_router  # noqa: E402
+app.include_router(scheduled_reports_router.router, prefix=_PREFIX)
 from backend.api.v1 import po_erp as po_erp_router  # noqa: E402
 app.include_router(po_erp_router.router, prefix=_PREFIX)
 from backend.api.v1 import file_drop as file_drop_router  # noqa: E402

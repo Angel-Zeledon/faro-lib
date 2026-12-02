@@ -107,6 +107,8 @@ INTERNAL_TAGS: dict[str, str] = {
     # An approval is a person with the authority deciding; a machine key is not
     # that person, and "who approved this" must name one.
     "inventory-approvals": "purchase-order approval rules and decisions belong to the people who hold that authority",
+    "approval-links": "public by design: an approver decides a purchase order with the link in the message, no account; the link's 256-bit token is the credential, and a key must never read or decide with it",
+    "scheduled-reports": "a recurring report names company recipients and mails company figures; a person defines it under their name, and the unsubscribe link is public by design (its signed token is the credential)",
     "committed-demand": "a commitment is a customer order a person entered; it moves purchase decisions, so it is recorded under a person's name",
     "purchase-budgets": "a budget cap and its overrides are a person's decision about company money, recorded under their name; a key must not set or lift one",
     "supply-contracts": "a blanket contract is a customer agreement a person entered; its releases become commitments that move purchase decisions, so it is recorded under a person's name",

@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 _NOTE_KEY = "stockai_audit_note"
+_SKIP_KEY = "stockai_audit_skip"
 
 
 def note(
@@ -28,6 +29,16 @@ def note(
         if value is not None:
             existing[key] = value
     request.scope[_NOTE_KEY] = existing
+
+
+def skip(request: Any) -> None:
+    """Say that this successful call changed nothing worth an audit row (an
+    idempotent repeat), so the middleware writes none."""
+    request.scope[_SKIP_KEY] = True
+
+
+def skipped(scope: dict) -> bool:
+    return bool(scope.get(_SKIP_KEY))
 
 
 def read_note(scope: dict) -> dict:

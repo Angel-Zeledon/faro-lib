@@ -15,7 +15,7 @@ import logging
 
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from backend.audit import read_note
+from backend.audit import read_note, skipped
 from backend.audit.catalog import ROUTES, audit_action
 
 log = logging.getLogger(__name__)
@@ -50,6 +50,8 @@ class AuditMiddleware(BaseHTTPMiddleware):
     @staticmethod
     def _record(request, response) -> None:
         if response.status_code >= 400:
+            return
+        if skipped(request.scope):
             return
         route = request.scope.get("route")
         template = getattr(route, "path", None)

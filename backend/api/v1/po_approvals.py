@@ -10,7 +10,7 @@ Nothing here changes how orders behave for a tenant with no active rule.
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from backend.activity.events import record_event
@@ -18,7 +18,10 @@ from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import (
     CurrentUser, get_current_user, require_admin, require_analyst_or_above,
 )
+from backend.errors import AppError
+from backend.inventory import po_approval_link_service as link_svc
 from backend.inventory import po_approval_service as svc
+from backend.inventory import po_delegation_service as delegation_svc
 from backend.inventory.roi_service import format_po_number
 from backend.schemas.common import ok
 
@@ -52,6 +55,13 @@ class RequestBody(BaseModel):
 
 class DecisionBody(BaseModel):
     comment: Optional[str] = Field(default=None, max_length=svc.MAX_COMMENT_LENGTH)
+
+
+class DelegationBody(BaseModel):
+    delegate_id: str = Field(min_length=1, max_length=64)
+    starts_on: str
+    ends_on: str
+    note: Optional[str] = Field(default=None, max_length=delegation_svc.MAX_NOTE_LENGTH)
 
 
 # ── Configuration (admin) ────────────────────────────────────────────────────
@@ -113,6 +123,41 @@ def set_approver(user_id: str, body: ApproverBody,
     return ok(svc.set_approver(user.tenant_id, user_id, body.can_approve))
 
 
+# ── Delegation: a substitute approver for a date range ───────────────────────
+# Whether one is in force is decided from the dates at decision time (see
+# `po_delegation_service`); nothing ever flips a flag. An approver's own act,
+# recorded under their name: this tag is internal, so no API key reaches it.
+
+@router.get("/po-approval/delegations")
+def list_delegations(all: bool = Query(default=False),   # noqa: A002 - the query name
+                     user: CurrentUser = Depends(get_current_user)):
+    if all and user.role != "admin":
+        # The whole company's delegations: an admin's view.
+        raise AppError("role_not_permitted",
+                       f"Role '{user.role}' not permitted. Required: ['admin']",
+                       status_code=403, params={"role": user.role, "required": ["admin"]})
+    return ok(delegation_svc.list_for(user.tenant_id, user.user_id, everyone=all))
+
+
+@router.post("/po-approval/delegations", status_code=201)
+def create_delegation(body: DelegationBody, user: CurrentUser = Depends(require_analyst_or_above)):
+    row = delegation_svc.create(user.tenant_id, user.user_id, delegate_id=body.delegate_id,
+                                starts_on=body.starts_on, ends_on=body.ends_on, note=body.note)
+    record_event(user.tenant_id, user.user_id, "approval_delegation.created", resource=row["id"],
+                 details={"delegate": row["delegate_name"], "starts_on": row["starts_on"],
+                          "ends_on": row["ends_on"]})
+    return ok(row)
+
+
+@router.post("/po-approval/delegations/{delegation_id}/revoke")
+def revoke_delegation(delegation_id: str, user: CurrentUser = Depends(require_analyst_or_above)):
+    row, changed = delegation_svc.revoke(user.tenant_id, user.user_id, user.role, delegation_id)
+    if changed:
+        record_event(user.tenant_id, user.user_id, "approval_delegation.revoked",
+                     resource=delegation_id, details={"delegate": row["delegate_name"]})
+    return ok({**row, "changed": changed})
+
+
 # ── The approver's inbox ─────────────────────────────────────────────────────
 
 @router.get("/po-approval/pending")
@@ -167,6 +212,22 @@ def reject(po_log_id: str, body: DecisionBody,
            user: CurrentUser = Depends(require_analyst_or_above),
            _scope: None = Depends(wscope.po_guard)):
     return ok(_decide(user, po_log_id, "rejected", body.comment))
+
+
+# Decision links (see `po_approval_link_service`): re-issue and queue the
+# messages, or kill every open link of the order. The public page they open is
+# `api/v1/approval_links.py`.
+
+@router.post("/po/{po_log_id}/approval/links")
+def send_links(po_log_id: str, user: CurrentUser = Depends(require_analyst_or_above),
+               _scope: None = Depends(wscope.po_guard)):
+    return ok(link_svc.issue_for_order(user.tenant_id, user.user_id, po_log_id))
+
+
+@router.post("/po/{po_log_id}/approval/links/revoke")
+def revoke_links(po_log_id: str, user: CurrentUser = Depends(require_analyst_or_above),
+                 _scope: None = Depends(wscope.po_guard)):
+    return ok(link_svc.revoke_for_order(user.tenant_id, user.user_id, po_log_id))
 
 
 def _reference(tenant_id: str, po_log_id: str) -> str:
