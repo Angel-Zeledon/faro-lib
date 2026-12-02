@@ -67,19 +67,17 @@ backend/                            FastAPI multi-tenant SaaS API — pure orche
 Frontend/                           Next.js 14 (pages under src/app/, API client in src/lib/api.ts)
 ```
 
-**Rust is being retired (owner, 2026-11-30: "dejemos rust y sigamos con
-python").** `backend-rs/` and the `api-gateway` in front of it stay only until
-the route groups that exist ONLY in Rust are ported back to Python. New work
-goes in Python, never in `backend-rs/`. On 2026-11-30 the 23 groups Python
-already implements were switched off in the production gateway (moved to
-`routes.d/off/` on the server). The 18 still active — the files tracked in
-`deploy/rust-api/routes.d/` that are not `.example` (audit stream, cost
-centers/approval chains, approval links, commitment outlook, customer portal,
-IP allowlist, MFA, consensus, PO approval delegations, scheduled reports,
-contract renewals, custom roles, multi-currency rates, organization, recurring
-deliveries, SAML config, session policy, stock allocation) — are each ported to
-Python with the same JSON contract and tests, then moved to `off/` (in git and
-on the server). When none is left, `api-rs` and the gateway go.
+**Rust is retired (owner, 2026-11-30: "dejemos rust y sigamos con
+python").** Python serves EVERY route. On 2026-11-30 the 23 groups Python
+already implemented were switched to Python in the production gateway; on
+2026-12-02 the 18 groups that existed only in Rust were ported to Python
+(`backend/tests/test_port_*.py`), compared in production (39 GET paths, same
+answers on both sides with live data) and switched too. Every gateway file is
+now in `deploy/rust-api/routes.d/off/`, in git and on the server. `backend-rs/`
+is no longer served; never add work there. The `api-rs` container and the
+gateway can be removed once a quiet period has passed (the gateway is still
+the frontend's BACKEND_URL — removing it needs a frontend rebuild pointing
+at `api:8010`).
 
 Do not put ML logic in `backend/` or business logic in `Frontend/`. pandas/numpy live only in `backend/dataframes/`, `backend/utils/temporal_agg.py`, and `backend/workers/runner.py`; no other backend module imports them (enforced by `backend/tests/test_no_pandas_in_backend.py`). Every tabular read/analysis in the API/service layer routes through the `backend/dataframes/` boundary, which returns plain Python (a DataFrame only ever crosses out via the explicit ForecastingCore-bridge helpers).
 
