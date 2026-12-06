@@ -436,3 +436,131 @@ def test_brief_for_a_supplier_never_bought_from_says_so_instead_of_inventing(cli
     d = client.get(f"{URL}/negotiation-brief", params={"supplier": "Nobody"}, headers=viewer_headers).json()["data"]
     assert d["volume"]["value"] is None and d["skus"] == []
     assert "no_purchases" in [f["code"] for f in d["findings"]]
+
+
+# ── polish 2026-12-06: what a person was told vs what was true ────────────────
+
+def test_a_table_quote_in_one_foreign_currency_carries_it_to_the_quote(client, auth_headers, analyst_headers,
+                                                                       test_tenant):
+    """A spreadsheet whose lines all say USD used to come back with no quote
+    currency (only PDFs had a header), so the screen left the currency box empty
+    and the quote was saved - and compared - as if USD prices were the company's
+    own currency."""
+    _on(client, auth_headers)
+    _stock(test_tenant["id"], "A1", "Alpha")
+    r = _parse(client, analyst_headers, "q.csv", b"code,price,currency\nA1,5,usd\nB2,7,USD\n")
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert d["header"]["currency"] == "USD"
+    assert "mixed_currencies" not in [w["code"] for w in d["warnings"]]
+
+
+def test_a_table_quote_in_two_currencies_says_so_instead_of_picking_one(client, auth_headers, analyst_headers):
+    _on(client, auth_headers)
+    r = _parse(client, analyst_headers, "q.csv", b"code,price,currency\nA1,5,USD\nB2,7,EUR\nC3,1,\n")
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert (d["header"] or {}).get("currency") is None
+    warn = [w for w in d["warnings"] if w["code"] == "mixed_currencies"]
+    assert warn and warn[0]["params"]["currencies"] == "EUR, USD"
+
+
+@pytest.mark.parametrize("bad", [9, -1, True])
+def test_a_mapping_to_a_column_that_does_not_exist_is_refused(client, auth_headers, analyst_headers, bad):
+    """Index 9 of a 2-column file used to read every price as blank (all lines
+    skipped, 200); -1 silently read the LAST column."""
+    _on(client, auth_headers)
+    r = _parse(client, analyst_headers, "q.csv", b"code,price\nA1,5\n",
+               mapping=json.dumps({"code": 0, "unit_price": bad}))
+    assert r.status_code == 422 and r.json()["error_code"] == "procurement_mapping_invalid", r.text
+
+
+def test_a_mapping_by_index_reaches_a_column_whose_header_is_blank(client, auth_headers, analyst_headers):
+    _on(client, auth_headers)
+    r = _parse(client, analyst_headers, "q.csv", b"code,,price\nA1,4.5,99\n",
+               mapping=json.dumps({"code": 0, "unit_price": 1}))
+    assert r.status_code == 200, r.text
+    assert [l["unit_price"] for l in r.json()["data"]["lines"]] == [4.5]
+
+
+def _xlsx_sheets(sheets) -> bytes:
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.remove(wb.active)
+    for name, rows in sheets:
+        ws = wb.create_sheet(name)
+        for r in rows:
+            ws.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_an_excel_quote_whose_lines_are_not_on_the_first_sheet_is_read(client, auth_headers, analyst_headers):
+    """The first non-empty sheet was the only one read: a cover sheet of
+    conditions answered "no lines found" for a file full of prices."""
+    _on(client, auth_headers)
+    data = _xlsx_sheets([("Condiciones", [["Payment 30 days"], ["Delivery FOB"]]),
+                         ("Items", [["Code", "Price"], ["A1", 5], ["B2", 6]])])
+    d = _parse(client, analyst_headers, "q.xlsx", data).json()["data"]
+    assert [l["code"] for l in d["lines"]] == ["A1", "B2"]
+    assert "sheets_ignored" not in [w["code"] for w in d["warnings"]]
+
+
+def test_an_excel_quote_with_prices_on_two_sheets_names_the_sheet_it_did_not_read(client, auth_headers,
+                                                                                  analyst_headers):
+    _on(client, auth_headers)
+    data = _xlsx_sheets([("Tools", [["Code", "Price"], ["A1", 5]]),
+                         ("Parts", [["Code", "Price"], ["B2", 6], ["B3", 7]])])
+    d = _parse(client, analyst_headers, "q.xlsx", data).json()["data"]
+    assert [l["code"] for l in d["lines"]] == ["A1"]
+    warn = [w for w in d["warnings"] if w["code"] == "sheets_ignored"]
+    assert warn and warn[0]["params"] == {"used": "Tools", "sheets": "Parts"}
+
+
+def _scope_user(tid, user, names):
+    ids = []
+    for n in names:
+        row = query_one("SELECT id FROM warehouses WHERE tenant_id=%s AND name=%s", (tid, n))
+        if not row:
+            row = query_one("INSERT INTO warehouses (tenant_id, name, is_default) VALUES (%s,%s,false) RETURNING id",
+                            (tid, n))
+        ids.append(row["id"])
+    execute("UPDATE users SET warehouse_scope = %s::jsonb WHERE id = %s", (json.dumps(ids), user["user"]["id"]))
+
+
+def test_a_user_limited_to_one_warehouse_sees_only_its_purchases(client, auth_headers, viewer_headers, viewer_user,
+                                                                 test_tenant):
+    """Price gaps listed every branch's prices and quantities, and the forecast
+    and the brief were built from every branch's purchases, for a person whose
+    access is limited to one warehouse."""
+    tid = test_tenant["id"]
+    _on(client, auth_headers)
+    _stock(tid, "G-1", "Widget G")
+    _reception(tid, "G-1", "Acme", 10.0, 100, 100, warehouse="Norte")
+    _reception(tid, "G-1", "Beta", 12.0, 50, 60, warehouse="Norte")
+    _reception(tid, "G-1", "Acme", 30.0, 70, 20, warehouse="Sur")
+    _scope_user(tid, viewer_user, ["Norte"])
+
+    gaps = client.get(f"{URL}/price-gaps", params={"months": 12}, headers=viewer_headers).json()["data"]
+    assert {r["warehouse"] for g in gaps["gaps"] for r in g["groups"]} == {"Norte"}
+    assert gaps["n_observations"] == 2
+    assert gaps["total_savings"] == pytest.approx(100.0)             # 50 x (12 - 10)
+
+    brief = client.get(f"{URL}/negotiation-brief", params={"supplier": "Acme"}, headers=viewer_headers).json()["data"]
+    assert brief["volume"]["value"] == pytest.approx(1000.0) and brief["volume"]["n_orders"] == 1
+
+    # the last price paid behind a quote comparison is a Norte price, not Sur's
+    analyst_sees = client.post(f"{URL}/quotes", json=_quote_body("Gamma", [_line("G-1", 11.0, 10)]),
+                               headers=auth_headers)
+    assert analyst_sees.status_code == 201, analyst_sees.text
+    row = client.get(f"{URL}/comparison", headers=viewer_headers).json()["data"]["skus"][0]
+    assert row["last_paid_price"] == 12.0
+
+    r = client.get(f"{URL}/price-forecast", params={"sku": "G-1"}, headers=viewer_headers)
+    assert r.status_code == 422 and r.json()["error_params"]["n_observations"] == 2
+
+    # the same company, unrestricted, still sees every branch
+    full = client.get(f"{URL}/price-gaps", params={"months": 12}, headers=auth_headers).json()["data"]
+    assert full["n_observations"] == 3
+    assert client.get(f"{URL}/comparison", headers=auth_headers).json()["data"]["skus"][0]["last_paid_price"] == 30.0

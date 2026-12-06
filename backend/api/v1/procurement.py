@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from backend.activity.events import record_event
 from backend.api.v1.modules import module_user
+from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.errors import AppError
 from backend.modules.procurement import files as quote_files
@@ -133,7 +134,7 @@ def comparison(sku: Optional[str] = Query(default=None, max_length=200), user: C
 
     Latest valid quote per supplier, converted to the company currency, ranked by landed or unit price, with the saving against the last price paid.
     """
-    return ok(svc.comparison(user.tenant_id, sku))
+    return ok(svc.comparison(user.tenant_id, sku, wscope.scope_names(user)))
 
 
 @router.get("/price-gaps")
@@ -143,7 +144,7 @@ def price_gaps(months: Optional[int] = Query(default=None), min_gap_pct: float =
 
     Products bought at different average prices in the window, with the saving at the best price.
     """
-    return ok(svc.price_gaps(user.tenant_id, months, min_gap_pct))
+    return ok(svc.price_gaps(user.tenant_id, months, min_gap_pct, wscope.scope_names(user)))
 
 
 @router.get("/price-forecast")
@@ -152,7 +153,7 @@ def price_forecast(sku: str = Query(max_length=200), user: CurrentUser = Depends
 
     Robust trend of received purchase costs with an 80% interval; refuses with a code when history is too short.
     """
-    return ok(svc.price_forecast(user.tenant_id, sku))
+    return ok(svc.price_forecast(user.tenant_id, sku, scope=wscope.scope_names(user)))
 
 
 @router.get("/negotiation-brief")
@@ -168,4 +169,5 @@ def negotiation_brief(
 
     Volume, performance, price versus the best alternative, target and walk-away prices, rule-based findings and an optional AI-written text.
     """
-    return ok(svc.negotiation_brief(user.tenant_id, supplier, months, walk_away_premium_pct, narrative, lang))
+    return ok(svc.negotiation_brief(user.tenant_id, supplier, months, walk_away_premium_pct, narrative, lang,
+                                    wscope.scope_names(user)))
