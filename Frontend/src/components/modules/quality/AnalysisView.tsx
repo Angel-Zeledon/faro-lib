@@ -13,7 +13,8 @@ import {
   type QualityAnalysis, type QualityMaterialImpact, type QualityRecommendation, type QualityResult,
 } from '@/lib/api'
 import { formatMoney } from '@/lib/currency'
-import { fmtNum } from '@/lib/numberLocale'
+import { fmtNum, localeFor } from '@/lib/numberLocale'
+import { getUser } from '@/lib/auth'
 import { ShareBars, TrendChart } from './charts'
 
 const muted = { color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.5 } as const
@@ -59,12 +60,16 @@ function recText(t: (k: string, p?: Record<string, unknown>) => string, r: Quali
   }
 }
 
-export default function AnalysisView({ datasetId, analysis, targetPct }: {
-  datasetId: string; analysis: QualityAnalysis; targetPct: number | null
+export default function AnalysisView({ datasetId, analysis }: {
+  datasetId: string; analysis: QualityAnalysis
 }) {
   const { t, lang } = useLanguage()
   const seriesLabel = useSeriesLabel()
+  const canWrite = ['admin', 'analyst'].includes(getUser()?.role ?? '')
   const res = analysis.result as QualityResult
+  // The target this analysis was computed with, not the one typed since: the
+  // KPI, the chart line and the "predicted above target" rows must agree.
+  const targetPct = res.target_pct
   const [impact, setImpact] = useState<QualityMaterialImpact | null>(null)
   const [impactErr, setImpactErr] = useState<unknown>(null)
   const [story, setStory] = useState<{ text: string; source: 'llm' | 'rules' } | null>(
@@ -116,21 +121,28 @@ export default function AnalysisView({ datasetId, analysis, targetPct }: {
       <Card data-tour="quality.recs">
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' }}>
           <h3 style={h3}>{t('quality.recs_title')}</h3>
-          <button type="button" className="btn" onClick={tell} disabled={storyBusy} data-tour="quality.narrative">
-            {storyBusy ? t('quality.narrative_busy') : t('quality.narrative_btn')}
-          </button>
+          {/* Writing the summary stores it (analyst or above): a viewer's click was a 403. */}
+          {canWrite && (
+            <button type="button" className="btn" onClick={tell} disabled={storyBusy} data-tour="quality.narrative">
+              {storyBusy ? t('quality.narrative_busy') : t('quality.narrative_btn')}
+            </button>
+          )}
         </div>
         {res.recommendations.length === 0
           ? <p style={muted}>{t('quality.recs_none')}</p>
           : <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 14, lineHeight: 1.5 }}>
               {res.recommendations.map((r, i) => <li key={i}>{recText(t, r)}</li>)}
             </ul>}
-        {story && (
+        {/* Without AI the stored text is the findings' English rule sentences:
+            the list above already says them in the reader's language, so only
+            the note is shown, never the English copy of the list. */}
+        {story && story.source === 'llm' && (
           <div style={{ marginTop: 12, padding: '10px 12px', background: 'var(--surface-2)', borderRadius: 8, fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
             {story.text}
-            <div style={{ ...muted, marginTop: 6 }}>{story.source === 'llm' ? t('quality.narrative_ai') : t('quality.narrative_rules')}</div>
+            <div style={{ ...muted, marginTop: 6 }}>{t('quality.narrative_ai')}</div>
           </div>
         )}
+        {story && story.source !== 'llm' && <p style={{ ...muted, marginTop: 10 }}>{t('quality.narrative_rules')}</p>}
         {storyErr != null && <InlineError error={storyErr} onDismiss={() => setStoryErr(null)} />}
       </Card>
 
@@ -147,7 +159,7 @@ export default function AnalysisView({ datasetId, analysis, targetPct }: {
               <tbody>
                 {res.deviations.slice(0, 15).map((d, i) => (
                   <tr key={i}>
-                    <Td>{new Date(d.run_ts).toLocaleString()}</Td><Td>{d.line ?? '—'}</Td><Td>{seriesLabel(d.series)}</Td>
+                    <Td>{new Date(d.run_ts).toLocaleString(localeFor(lang))}</Td><Td>{d.line ?? '—'}</Td><Td>{seriesLabel(d.series)}</Td>
                     <Td>{t(`quality.rule.${d.rule}`)}</Td><Td align="right">{num(d.value)}</Td><Td align="right">{num(d.limit)}</Td>
                   </tr>
                 ))}

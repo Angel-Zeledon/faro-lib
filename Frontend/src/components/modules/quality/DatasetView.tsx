@@ -6,10 +6,11 @@ import { InlineError, LoadingState } from '@/components/ui/States'
 import Card from '@/components/ui/Card'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import {
-  analyzeQuality, deleteQualityDataset, getQualityAnalysis, updateQualitySettings,
+  analyzeQuality, deleteQualityDataset, getQualityAnalysis, isApiError, updateQualitySettings,
   type QualityAnalysis, type QualityDataset,
 } from '@/lib/api'
 import { getUser } from '@/lib/auth'
+import { UserFacingError } from '@/lib/userFacingError'
 import AnalysisView from './AnalysisView'
 
 const input = { padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 13, width: 110 } as const
@@ -36,15 +37,26 @@ export default function DatasetView({ dataset, onChanged, onDeleted }: {
   }, [dataset.id, dataset.target_scrap_pct, dataset.baseline_runs])
 
   const run = async () => {
+    // A typo used to reach the backend as NaN, which JSON sends as null: "3,5%"
+    // or "abc" silently CLEARED the target and the analysis ran without one.
+    const num = (s: string) => (s.trim() === '' ? null : Number(s.trim().replace(/\s*%$/, '').replace(',', '.')))
+    const targetPct = num(target), baselineRuns = num(baseline)
+    if (targetPct != null && !(Number.isFinite(targetPct) && targetPct >= 0 && targetPct <= 100)) {
+      setError(new UserFacingError(t('quality.set_target_invalid'))); return
+    }
+    if (baselineRuns != null && !(Number.isInteger(baselineRuns) && baselineRuns >= 5 && baselineRuns <= 5000)) {
+      setError(new UserFacingError(t('quality.set_baseline_invalid'))); return
+    }
     setBusy(true); setError(null)
     try {
-      const num = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')))
-      await updateQualitySettings(dataset.id, { target_scrap_pct: num(target), baseline_runs: num(baseline) })
+      await updateQualitySettings(dataset.id, { target_scrap_pct: targetPct, baseline_runs: baselineRuns })
       setAnalysis(await analyzeQuality(dataset.id)); onChanged()
     } catch (e) {
-      setError(e)
-      // A refusal is stored: show it where the analysis would be.
-      getQualityAnalysis(dataset.id).then(setAnalysis).catch(() => undefined)
+      // A refusal is stored and shown where the analysis would be; printing it a
+      // second time above it said the same sentence twice.
+      const stored = await getQualityAnalysis(dataset.id).catch(() => null)
+      if (stored) setAnalysis(stored)
+      if (!(stored?.status === 'refused' && isApiError(e) && e.code === stored.refusal_code)) setError(e)
     } finally { setBusy(false) }
   }
   const remove = async () => {
@@ -95,7 +107,7 @@ export default function DatasetView({ dataset, onChanged, onDeleted }: {
       {analysis?.status === 'refused' && (
         <Card><p role="alert" style={{ margin: 0, fontSize: 13.5 }}>{t(`errors.${analysis.refusal_code}`, analysis.refusal_params ?? {})}</p></Card>
       )}
-      {analysis?.status === 'ok' && <AnalysisView datasetId={dataset.id} analysis={analysis} targetPct={dataset.target_scrap_pct} />}
+      {analysis?.status === 'ok' && <AnalysisView datasetId={dataset.id} analysis={analysis} />}
     </div>
   )
 }

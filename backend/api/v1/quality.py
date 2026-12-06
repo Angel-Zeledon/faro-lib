@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from backend.api.v1.modules import module_user
+from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.errors import AppError
 from backend.modules.quality import service as svc
@@ -54,14 +55,20 @@ class NarrativeBody(BaseModel):
     lang: str = Field(default="en", pattern="^(es|en|pt)$")
 
 
-async def _read_upload(file: UploadFile) -> bytes:
-    return await file.read()
+async def _read_upload(file: UploadFile, tenant_id: str) -> bytes:
+    """The upload's bytes under the company's own per-file ceiling (25 MB free,
+    5 MB trial), refused before they reach memory — as every other upload is.
+    Reading the whole file first and checking only the installation's ceiling
+    let a free company push a file of any size through this module."""
+    from backend.inventory.bulk_import import check_file_size
+    from backend.utils.uploads import read_capped
+    return await read_capped(file, refuse=lambda n: check_file_size(tenant_id, n))
 
 
 @router.post("/preview")
 async def preview_upload(file: UploadFile = File(...), user: CurrentUser = Depends(_WRITE)):
     """Columns of a file and a guessed mapping, to confirm before importing."""
-    return ok(svc.preview_file(await _read_upload(file), file.filename or ""))
+    return ok(svc.preview_file(await _read_upload(file, user.tenant_id), file.filename or ""))
 
 
 @router.get("/source-datasets/{dataset_id}/preview")
@@ -90,8 +97,9 @@ async def import_file(
             raise ValueError
     except ValueError:
         raise AppError("quality_mapping_invalid", "Column mapping is not valid JSON.", status_code=422,
-                       params={"field": "mapping", "problem": "not_json"}) from None
-    return ok(svc.import_file(user.tenant_id, user.user_id, name, await _read_upload(file), file.filename or "", mp))
+                       params={"field": "mapping", "problem": "not_json", "reason": "not_json"}) from None
+    return ok(svc.import_file(user.tenant_id, user.user_id, name, await _read_upload(file, user.tenant_id),
+                              file.filename or "", mp))
 
 
 @router.post("/datasets/from-dataset", status_code=201)
@@ -154,4 +162,6 @@ def narrative(dataset_id: str, body: NarrativeBody, user: CurrentUser = Depends(
 @router.get("/datasets/{dataset_id}/material-impact")
 def material_impact(dataset_id: str, user: CurrentUser = Depends(_READ)):
     """Read-only: what predicted scrap means for raw-material use through the bill of materials. Changes no purchase recommendation."""
-    return ok(svc.material_impact(user.tenant_id, dataset_id))
+    # Each material's stock on hand is summed over the warehouses the caller may see.
+    return ok(svc.material_impact(user.tenant_id, dataset_id,
+                                  visible=lambda rows: wscope.filter_rows(user, rows)))
