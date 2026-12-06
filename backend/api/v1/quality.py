@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from backend.api.v1.modules import module_user
+from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.errors import AppError
 from backend.modules.quality import service as svc
@@ -90,7 +91,7 @@ async def import_file(
             raise ValueError
     except ValueError:
         raise AppError("quality_mapping_invalid", "Column mapping is not valid JSON.", status_code=422,
-                       params={"field": "mapping", "problem": "not_json"}) from None
+                       params={"field": "mapping", "problem": "not_json", "reason": "not_json"}) from None
     return ok(svc.import_file(user.tenant_id, user.user_id, name, await _read_upload(file), file.filename or "", mp))
 
 
@@ -154,4 +155,6 @@ def narrative(dataset_id: str, body: NarrativeBody, user: CurrentUser = Depends(
 @router.get("/datasets/{dataset_id}/material-impact")
 def material_impact(dataset_id: str, user: CurrentUser = Depends(_READ)):
     """Read-only: what predicted scrap means for raw-material use through the bill of materials. Changes no purchase recommendation."""
-    return ok(svc.material_impact(user.tenant_id, dataset_id))
+    # Each material's stock on hand is summed over the warehouses the caller may see.
+    return ok(svc.material_impact(user.tenant_id, dataset_id,
+                                  visible=lambda rows: wscope.filter_rows(user, rows)))

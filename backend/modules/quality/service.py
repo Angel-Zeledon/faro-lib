@@ -11,7 +11,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import psycopg2.extras
 
@@ -50,8 +50,12 @@ def _get(tenant_id: str, dataset_id: str) -> dict:
 def clean_mapping(mapping: dict, columns: list[str]) -> dict:
     """Check a mapping against the file's columns; every problem is a code."""
     def bad(field: str, problem: str, **extra) -> AppError:
+        # `reason` is what the screen keys its sentence on
+        # (`errors.quality_mapping_invalid.<reason>`); without it the generic
+        # sentence printed the raw codes, "(lot: column_reused)".
         return AppError("quality_mapping_invalid", f"Column mapping is not valid: {field} ({problem}).",
-                        status_code=_REJECTED, params={"field": field, "problem": problem, **extra})
+                        status_code=_REJECTED,
+                        params={"field": field, "problem": problem, "reason": problem, **extra})
 
     m = {f: (mapping.get(f) or None) for f in FIELDS}
     if not m["timestamp"]:
@@ -360,9 +364,41 @@ def narrative(tenant_id: str, dataset_id: str, lang: str) -> dict:
 
 # ── Link to core (read only) ───────────────────────────────────────────────────
 
-def material_impact(tenant_id: str, dataset_id: str) -> dict:
+def _materials(tenant_id: str, parent_sku: str,
+                visible: Callable[[list[dict]], list[dict]]) -> list[dict]:
+    """The bill of materials of one product, one row per material.
+
+    Stock is per (product, warehouse): joining it straight onto the BOM listed a
+    material once per warehouse that holds it. `current_stock` is the sum over
+    the warehouses the caller may see (`visible`), None when none of them holds
+    the material — never another warehouse's figure."""
+    bom = query("SELECT child_sku, quantity, unit FROM bom_items WHERE tenant_id = %s AND parent_sku = %s "
+                "ORDER BY child_sku", (tenant_id, parent_sku))
+    if not bom:
+        return []
+    stock = query("SELECT sku, warehouse, display_name, current_stock FROM inventory_stock "
+                  "WHERE tenant_id = %s AND sku = ANY(%s) ORDER BY sku, warehouse",
+                  (tenant_id, [b["child_sku"] for b in bom]))
+    names: dict[str, str] = {}
+    for s in stock:
+        if s["display_name"] and s["sku"] not in names:
+            names[s["sku"]] = s["display_name"]
+    on_hand: dict[str, float] = {}
+    for s in visible(stock):
+        if s["current_stock"] is not None:
+            on_hand[s["sku"]] = on_hand.get(s["sku"], 0.0) + float(s["current_stock"])
+    return [{"sku": b["child_sku"], "name": names.get(b["child_sku"]), "unit": b["unit"],
+             "per_unit": float(b["quantity"]), "current_stock": on_hand.get(b["child_sku"])} for b in bom]
+
+
+def material_impact(tenant_id: str, dataset_id: str,
+                    visible: Optional[Callable[[list[dict]], list[dict]]] = None) -> dict:
     """What the predicted scrap of recent runs means for raw-material use, from
-    the bill of materials. Read-only: nothing here reaches a purchase decision."""
+    the bill of materials. Read-only: nothing here reaches a purchase decision.
+
+    `visible` narrows per-warehouse stock rows to the caller's warehouse scope
+    (the router passes `warehouse_scope.filter_rows`); None means every warehouse."""
+    visible = visible or (lambda rows: rows)
     a = get_analysis(tenant_id, dataset_id)
     if a["status"] != "ok":
         return {"available": False, "reason": "not_analyzed", "items": []}
@@ -376,18 +412,13 @@ def material_impact(tenant_id: str, dataset_id: str) -> dict:
             continue
         scrap_units = avg_in * s["predicted_scrap_pct"] / 100
         extra = avg_in * (s["predicted_scrap_pct"] - s["baseline_scrap_pct"]) / 100
-        bom = query(
-            """SELECT b.child_sku, b.quantity, b.unit, st.display_name, st.current_stock
-               FROM bom_items b LEFT JOIN inventory_stock st ON st.tenant_id = b.tenant_id AND st.sku = b.child_sku
-               WHERE b.tenant_id = %s AND b.parent_sku = %s ORDER BY b.child_sku""", (tenant_id, s["sku"]))
+        bom = _materials(tenant_id, s["sku"], visible)
         items.append({
             "sku": s["sku"], "recent_runs": s["recent_runs"], "predicted_scrap_pct": s["predicted_scrap_pct"],
             "baseline_scrap_pct": s["baseline_scrap_pct"], "avg_qty_in": avg_in,
             "scrap_units_per_run": scrap_units, "extra_scrap_units_per_run": extra, "has_bom": bool(bom),
-            "materials": [{"sku": b["child_sku"], "name": b["display_name"], "unit": b["unit"],
-                           "per_unit": float(b["quantity"]), "current_stock": b["current_stock"],
-                           "scrap_qty_per_run": float(b["quantity"]) * scrap_units,
-                           "extra_qty_per_run": float(b["quantity"]) * extra} for b in bom],
+            "materials": [{**b, "scrap_qty_per_run": b["per_unit"] * scrap_units,
+                           "extra_qty_per_run": b["per_unit"] * extra} for b in bom],
         })
     items.sort(key=lambda i: i["extra_scrap_units_per_run"], reverse=True)
     return {"available": True, "reason": None, "items": items}
