@@ -261,9 +261,12 @@ def simulate(tenant_id: str, sku: str, new_price, elasticity=None, horizon_days:
                        status_code=409, params={"sku": sku})
     if not 1 <= int(horizon_days) <= 365:
         raise AppError("pricing_invalid_horizon", "The horizon is 1 to 365 days", status_code=422)
+    # A cost of 0 is a cost nobody entered: the recommendation holds on it with
+    # `no_unit_cost`, so the simulator must not show the revenue as margin.
+    cost = inp["unit_cost"] if inp["unit_cost"] is not None and inp["unit_cost"] > 0 else None
     try:
         out = simulate_price(
-            current_price=inp["current_price"], new_price=p_new, unit_cost=inp["unit_cost"],
+            current_price=inp["current_price"], new_price=p_new, unit_cost=cost,
             units_per_day=inp["units_per_day"], elasticity=eff["elasticity"],
             ci_low=eff.get("ci_low"), ci_high=eff.get("ci_high"), current_stock=inp["current_stock"],
             observed_min=eff.get("price_min"), observed_max=eff.get("price_max"),
@@ -279,5 +282,6 @@ def simulate(tenant_id: str, sku: str, new_price, elasticity=None, horizon_days:
     out["elasticity_source"] = source
     out["inputs"] = {k: inp[k] for k in ("current_price", "price_source", "unit_cost", "units_per_day",
                                          "baseline_source", "signal", "current_stock")}
+    out["inputs"]["unit_cost"] = cost
     out["elasticity"] = eff.get("elasticity")
     return out

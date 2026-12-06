@@ -43,7 +43,11 @@ def update(tenant_id: str, user_id: str, changes: dict) -> dict:
         if num is None or not (low <= num <= high):
             raise AppError("pricing_invalid_setting",
                            f"{key} must be a number between {low:g} and {high:g}",
-                           status_code=422, params={"field": key, "min": low, "max": high})
+                           status_code=422,
+                           # `reason` picks the screen's sentence for THIS setting
+                           # (errors.pricing_invalid_setting.<field>): the field
+                           # name itself is an identifier, not copy.
+                           params={"field": key, "reason": key, "min": low, "max": high})
         new[key] = num
     execute(
         """INSERT INTO pricing_settings (tenant_id, min_margin_pct, max_step_pct, target_coverage_days,

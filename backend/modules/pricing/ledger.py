@@ -151,6 +151,36 @@ def _find(header: list[str], field: str) -> Optional[str]:
     return next((by_norm[a] for a in _IMPORT_ALIASES[field] if a in by_norm), None)
 
 
+def _cell_text(value) -> str:
+    """A cell as the text the person typed. Excel hands a code column with a
+    blank cell back as floats, and str() would turn the product 12345 into
+    "12345.0" — an unknown product (same rule as `stock_import.apply_mapping`)."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and not isinstance(value, bool) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def _price_reader(values: list):
+    """How this file writes its prices, decided once for the whole column with
+    the stock importer's rule (`backend/utils/stock_import.py`): a decimal comma
+    anywhere ("12,50") makes the dot a thousands separator; a dot followed by one
+    or two digits ("9.50") makes it a decimal point. When neither settles it, a
+    cell like "1.250" is 1250 or 1.25 and the row is refused, never guessed."""
+    from backend.utils import stock_import
+
+    samples = [str(v) for v in values if isinstance(v, str) and v.strip()]
+    decimal_comma = stock_import.has_decimal_comma(samples)
+    unsettled = bool(stock_import.dot_is_ambiguous(samples))
+
+    def read(raw) -> float:
+        if isinstance(raw, str) and unsettled and stock_import.dot_is_ambiguous([raw]):
+            raise AppError("ambiguous_price", "a dot before three digits: thousands or decimals")
+        return _price(stock_import.parse_number(raw, decimal_comma=decimal_comma))
+    return read
+
+
 def import_competitor_prices(tenant_id: str, user_id: str, filename: str, content: bytes) -> dict:
     """Import a CSV/Excel of `sku, competitor, price[, date][, url]` rows.
 
@@ -178,16 +208,17 @@ def import_competitor_prices(tenant_id: str, user_id: str, filename: str, conten
         raise AppError("pricing_import_columns", "The file needs sku, competitor and price columns",
                        status_code=422, params={"missing": ",".join(missing)})
     known = known_skus(tenant_id)
+    read_price = _price_reader([r.get(cols["price"]) for r in rows])
     good, rejected = [], []
     for i, r in enumerate(rows, start=2):  # row 1 is the header
         try:
-            sku = str(r.get(cols["sku"]) or "").strip()
-            comp = str(r.get(cols["competitor"]) or "").strip()
+            sku = _cell_text(r.get(cols["sku"]))
+            comp = _cell_text(r.get(cols["competitor"]))
             if sku not in known:
                 raise AppError("unknown_sku", "unknown product")
             if not comp or len(comp) > 120:
                 raise AppError("invalid_competitor", "competitor")
-            p = _price(r.get(cols["price"]))
+            p = read_price(r.get(cols["price"]))
             day = _day(r.get(cols["observed_on"]) if cols["observed_on"] else None)
             url = str(r.get(cols["url"]) or "").strip()[:500] if cols["url"] else ""
             good.append((tenant_id, sku, comp, p, day, url or None, user_id))
