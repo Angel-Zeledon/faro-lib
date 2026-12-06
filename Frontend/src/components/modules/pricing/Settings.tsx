@@ -30,6 +30,12 @@ export default function Settings({ settings, onChanged }: { settings: PricingSet
     })
   }, [settings])
 
+  // Number('') is 0: a cleared "minimum margin" was saved as a 0 % margin (in
+  // range, so the server accepted it) and the toast said "saved". Only the
+  // competitor band may be left empty — empty there means "no band".
+  const requiredBlank = [form.min_margin_pct, form.max_step_pct, form.target_coverage_days]
+    .some(v => v.trim() === '')
+
   const save = async () => {
     setBusy(true); setError(null)
     try {
@@ -73,7 +79,8 @@ export default function Settings({ settings, onChanged }: { settings: PricingSet
         </span>
       </label>
       {error ? <InlineError error={error} onDismiss={() => setError(null)} /> : null}
-      {canWrite && <div><Button variant="primary" size="sm" loading={busy} onClick={save}>{t('pricing.settings_save')}</Button></div>}
+      {canWrite && <div><Button variant="primary" size="sm" loading={busy} onClick={save}
+        disabled={requiredBlank}>{t('pricing.settings_save')}</Button></div>}
     </div>
   )
 }

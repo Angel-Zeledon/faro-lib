@@ -3,7 +3,7 @@
 // confidence interval and the price range it was observed on, or the code
 // that says why none could be estimated. Selecting a product shows the prices
 // it actually sold at (from the company's sales file, never invented).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   getPricingPriceHistory, getPricingSku, listPricingElasticity, runPricingAnalysis,
   type PricingElasticityRow, type PricingHistoryRun, type PricingOverview, type PricingSkuDetail,
@@ -26,9 +26,16 @@ export default function Elasticity({ overview, onChanged }: { overview: PricingO
   const a = overview.analysis
   const hasRows = a?.status === 'ok'
 
+  // One request per keystroke: only the newest may land. An older, slower answer
+  // ("A") arriving after the newer one ("AB") left the table filtered by a
+  // search the box no longer shows.
+  const seq = useRef(0)
   const load = useCallback(() => {
+    const mine = ++seq.current
     setError(null)
-    listPricingElasticity(search).then(r => setRows(r.items)).catch(setError)
+    listPricingElasticity(search)
+      .then(r => { if (mine === seq.current) setRows(r.items) })
+      .catch(e => { if (mine === seq.current) setError(e) })
   }, [search])
   useEffect(() => { if (hasRows) load() }, [hasRows, load])
 
@@ -120,9 +127,13 @@ function SkuPanel({ sku }: { sku: string }) {
   const [runs, setRuns] = useState<PricingHistoryRun[] | null>(null)
   const [error, setError] = useState<unknown>(null)
   useEffect(() => {
+    // Clicking another product before this one's answers arrive must not let
+    // them land under the new product's name.
+    let alive = true
     setDetail(null); setRuns(null); setError(null)
-    getPricingSku(sku).then(setDetail).catch(setError)
-    getPricingPriceHistory(sku).then(h => setRuns(h.runs)).catch(setError)
+    getPricingSku(sku).then(d => { if (alive) setDetail(d) }).catch(e => { if (alive) setError(e) })
+    getPricingPriceHistory(sku).then(h => { if (alive) setRuns(h.runs) }).catch(e => { if (alive) setError(e) })
+    return () => { alive = false }
   }, [sku])
   if (error) return <ErrorState error={error} compact />
   if (!detail || !runs) return <LoadingState />

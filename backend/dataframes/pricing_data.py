@@ -55,6 +55,33 @@ def resolve_price_columns(header: list[str], mapped: dict) -> dict:
     return out
 
 
+class _Ambiguous(Exception):
+    """A number column whose dot may be a thousands separator or a decimal point."""
+
+
+def _numeric(series: pd.Series) -> pd.Series:
+    """A column as numbers, read the way the person wrote them.
+
+    pandas reads "12,50" as text and `to_numeric` then makes it missing: a LatAm
+    file lost every price (each product refused with `no_price`) and every
+    fractional quantity. A text column is read with the stock importer's rule
+    (`backend/utils/stock_import.py`), decided once per column: a decimal comma
+    anywhere makes the dot a thousands separator, a dot before one or two digits
+    makes it a decimal point. When neither settles it, "1.250" is 1250 or 1.25
+    and `_Ambiguous` is raised rather than a guess."""
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors="coerce")
+    from backend.utils import stock_import
+
+    texts = series.dropna().astype(str).str.strip()
+    uniq = [u for u in texts.unique().tolist() if u]
+    decimal_comma = stock_import.has_decimal_comma(uniq)
+    if not decimal_comma and stock_import.dot_is_ambiguous(uniq):
+        raise _Ambiguous()
+    parsed = {u: stock_import.parse_number(u, decimal_comma=decimal_comma) for u in uniq}
+    return texts.map(parsed).reindex(series.index).astype(float)
+
+
 def _load(path: str, cols: dict) -> tuple[Optional[pd.DataFrame], Optional[str]]:
     """One row per (sku, date): units, units-weighted price, promo flag."""
     df = read_dataframe(path)
@@ -66,16 +93,19 @@ def _load(path: str, cols: dict) -> tuple[Optional[pd.DataFrame], Optional[str]]
     if not px["price"] and not (px["promo_price"] and px["regular_price"]):
         return None, "no_price_column"
 
+    try:
+        units = _numeric(df[cols["units"]])
+        regular = _numeric(df[px["regular_price"]]) if px["regular_price"] else None
+        promo_price = _numeric(df[px["promo_price"]]) if px["promo_price"] else None
+        price = _numeric(df[px["price"]]) if px["price"] else None
+    except _Ambiguous:
+        return None, "ambiguous_number_format"
     work = pd.DataFrame({
         "sku": df[cols["sku"]].astype(str),
         "date": pd.to_datetime(df[cols["date"]], errors="coerce").dt.normalize(),
-        "units": pd.to_numeric(df[cols["units"]], errors="coerce"),
+        "units": units,
     })
-    regular = pd.to_numeric(df[px["regular_price"]], errors="coerce") if px["regular_price"] else None
-    promo_price = pd.to_numeric(df[px["promo_price"]], errors="coerce") if px["promo_price"] else None
-    if px["price"]:
-        price = pd.to_numeric(df[px["price"]], errors="coerce")
-    else:
+    if price is None:
         price = promo_price.where(promo_price > 0, regular)
     work["price"] = price
     promo = pd.Series(False, index=df.index)

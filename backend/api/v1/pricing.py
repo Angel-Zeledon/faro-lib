@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from backend.api.v1.modules import module_user
+from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.db.connection import query
 from backend.errors import AppError
@@ -20,8 +21,26 @@ from backend.schemas.common import ok
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
 
-reader = module_user("pricing", get_current_user)
-writer = module_user("pricing", require_analyst_or_above)
+
+def _pricing_user(guard):
+    """The role `guard`, the module on, and a caller who sees every warehouse.
+
+    Everything here is company-wide: a product has one price for the company,
+    suggestions are judged on its stock summed over every warehouse, and an
+    approval writes the sale price on every warehouse's row. Those totals cannot
+    be recomputed over a subset, so a warehouse-scoped user is refused
+    (`warehouse_scope_company_totals`), as on every other company-wide screen.
+    The module check runs first: a company that has it off is told so."""
+    module_dep = module_user("pricing", guard)
+
+    def dep(user: CurrentUser = Depends(module_dep)) -> CurrentUser:
+        wscope.require_company_wide(user)
+        return user
+    return dep
+
+
+reader = _pricing_user(get_current_user)
+writer = _pricing_user(require_analyst_or_above)
 
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
@@ -201,6 +220,7 @@ def import_competitors(file: UploadFile = File(...), user: CurrentUser = Depends
     """Import competitor prices from a CSV or Excel file; invalid rows are reported, not stored."""
     content = file.file.read(MAX_IMPORT_BYTES + 1)
     if len(content) > MAX_IMPORT_BYTES:
+        # Both ceilings, because the sentence the screen shows names both.
         raise AppError("pricing_import_too_large", "The file is over 5 MB", status_code=413,
-                       params={"max_mb": 5})
+                       params={"max": ledger.MAX_IMPORT_ROWS, "max_mb": 5})
     return ok(ledger.import_competitor_prices(user.tenant_id, user.user_id, file.filename or "", content))
