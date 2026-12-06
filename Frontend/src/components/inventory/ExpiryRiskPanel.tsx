@@ -9,7 +9,7 @@
  * this renders its answer. A company with no lots sees a one-line invitation,
  * never a zero that looks like a verdict.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarClock } from 'lucide-react'
 
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -41,8 +41,16 @@ export default function ExpiryRiskPanel() {
   const [warehouses, setWarehouses] = useState<string[]>([])
   const [warehouse, setWarehouse] = useState('')
 
+  // Adding a lot and removing one each reload, and the answer is slow (it runs
+  // against the forecast). Without this, the reload started by "add" could land
+  // after the one started by "remove" and paint the removed lot back (seen once
+  // in prod QA F98). Only the newest request may set the panel.
+  const latestLoad = useRef(0)
   const load = useCallback(() => {
-    getExpiryRisk().then(d => { setData(d); setError(null) }).catch(() => setData(null))
+    const req = ++latestLoad.current
+    getExpiryRisk()
+      .then(d => { if (req === latestLoad.current) { setData(d); setError(null) } })
+      .catch(() => { if (req === latestLoad.current) setData(null) })
   }, [])
   useEffect(() => { load() }, [load])
 

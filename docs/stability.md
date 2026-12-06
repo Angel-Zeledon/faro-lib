@@ -5185,12 +5185,15 @@ owner to choose.
 - **Pricing module:** competitor import rejects decimal-comma prices ("12,50") as
   invalid rows; a competitor price cannot be deleted, only superseded.
 - **Analog suggestions:** no server-side cap on catalogue size for very large tenants.
-- **Rust:** every route is Python since 2026-12-02; the idle `api-rs` container and
-  the gateway (the frontend's BACKEND_URL) can be removed after a quiet period —
-  removing the gateway changes the proxy hop count (`TRUSTED_PROXY_HOPS`), which
-  the IP allowlist and rate limits read, so it needs its own careful change.
-- **Seen once, not reproduced (2026-12-02, prod QA F98):** after confirming
-  "¿Quitar este lote?" the lot was still listed; by hand the DELETE answered 204
-  and the rerun passed. Possibly the list re-read before the delete committed.
-  Watch for it; if it shows again, make the panel wait for the DELETE before
-  reloading.
+- **Rust:** DONE 2026-12-02. Every route is Python; the `api-rs` container and the
+  gateway were removed the same day (frontend BACKEND_URL=`api:8010`,
+  `TRUSTED_PROXY_HOPS` 3 → 2, the API measured seeing the same client IP before
+  and after). Deploy with `deploy/docker-compose.prod.yml` only.
+- **Seen once in prod QA F98 (2026-12-02) — FIXED 2026-12-06:** after confirming
+  "¿Quitar este lote?" the lot was still listed. Not the DELETE: the panel already
+  awaited it, and the server deletes before answering 204. The cause was
+  `ExpiryRiskPanel.load()` taking whichever `/expiry-risk` answer arrived last.
+  F98 adds a lot and removes it right after, so the slow reload started by "add"
+  (it runs against the forecast) could land after the one started by "remove" and
+  paint the lot back. Only the newest request may now set the panel (`latestLoad`,
+  the pattern of ForecastAdjustPanel/SalesPatternPanel).
