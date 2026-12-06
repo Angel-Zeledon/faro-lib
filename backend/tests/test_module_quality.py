@@ -333,6 +333,29 @@ def test_a_mapping_problem_names_its_reason_for_the_screen(client, analyst_heade
     assert count("quality_datasets", test_tenant["id"]) == 0
 
 
+def test_every_mapping_reason_has_a_sentence_in_every_language():
+    """Each reason `clean_mapping` (and the router's JSON check) can send must be
+    a sentence of its own in es, en and pt — the generic one no longer prints codes."""
+    import inspect
+    import re
+    from pathlib import Path
+
+    from backend.api.v1 import quality as router
+    from backend.modules.quality import service
+
+    src = inspect.getsource(service.clean_mapping) + inspect.getsource(router.import_file)
+    reasons = set(re.findall(r'bad\([^,()]+, "(\w+)"', src)) | set(re.findall(r'"problem": "(\w+)"', src))
+    assert reasons >= {"required", "unknown_column", "column_reused", "scrap_source_missing", "not_json"}
+    ts = (Path(__file__).resolve().parents[2] / "Frontend" / "src" / "i18n" / "translations.ts").read_text(encoding="utf-8")
+    blocks = re.split(r"\n  (?:es|en|pt): \{", ts)[1:]
+    assert len(blocks) == 3
+    for block in blocks:
+        for reason in reasons:
+            assert re.search(rf"""['"]errors\.quality_mapping_invalid\.{reason}['"]:""", block), reason
+        generic = re.search(r"""['"]errors\.quality_mapping_invalid['"]:\s*(.+)""", block).group(1)
+        assert "{field}" not in generic and "{problem}" not in generic, "the generic sentence prints raw codes"
+
+
 def test_material_impact_lists_each_material_once_and_only_the_callers_warehouses(client, analyst_headers,
                                                                                    test_tenant, on):
     from uuid import uuid4

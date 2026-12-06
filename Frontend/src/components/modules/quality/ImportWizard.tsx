@@ -2,7 +2,7 @@
 // Bring production runs in: a file, or a saved query of the company's own SQL
 // data sources; then say which column is which. Same idea as the sales wizard,
 // smaller: the columns that are not mapped and are numeric become parameters.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { InlineError } from '@/components/ui/States'
 import Card from '@/components/ui/Card'
@@ -38,23 +38,37 @@ export default function ImportWizard({ onImported, onCancel }: {
     listDataSources(0, 100).then(r => setSources(r.items.filter(s => s.source_type === 'sql'))).catch(setError)
   }, [mode, sources.length])
 
+  // Only the latest read may fill the mapping: picking file A and then file B
+  // let A's slower preview land last, so B was imported with A's columns.
+  const readSeq = useRef(0)
   const accept = (p: QualityPreview, suggestedName: string) => {
     setPreview(p); setMapping(p.suggested_mapping); setName(n => n || suggestedName)
   }
-  const reset = () => { setPreview(null); setMapping(null); setError(null) }
+  const reset = () => { readSeq.current += 1; setPreview(null); setMapping(null); setError(null); setBusy(false) }
 
   const readFile = async (f: File | null) => {
     setFile(f); reset()
     if (!f) return
+    const seq = readSeq.current
     setBusy(true)
-    try { accept(await qualityPreviewFile(f), f.name.replace(/\.[^.]+$/, '')) } catch (e) { setError(e) } finally { setBusy(false) }
+    try {
+      const p = await qualityPreviewFile(f)
+      if (seq === readSeq.current) accept(p, f.name.replace(/\.[^.]+$/, ''))
+    } catch (e) { if (seq === readSeq.current) setError(e) } finally { if (seq === readSeq.current) setBusy(false) }
   }
   const readSource = async () => {
-    reset(); setBusy(true)
+    reset()
+    const seq = readSeq.current
+    setBusy(true)
     try {
       const src = sources.find(s => s.id === sourceId)
-      accept(await qualityMaterializeSource(sourceId, { sql: sql.trim() || undefined, name: `${src?.name ?? ''} (quality)` }), src?.name ?? '')
-    } catch (e) { setError(e) } finally { setBusy(false) }
+      // This becomes the stored name of a dataset the company sees in its data
+      // sources: in the reader's language, not a hardcoded "(quality)".
+      const p = await qualityMaterializeSource(sourceId, {
+        sql: sql.trim() || undefined, name: t('quality.materialized_name', { name: src?.name ?? '' }),
+      })
+      if (seq === readSeq.current) accept(p, src?.name ?? '')
+    } catch (e) { if (seq === readSeq.current) setError(e) } finally { if (seq === readSeq.current) setBusy(false) }
   }
   const pickSource = (id: string) => {
     setSourceId(id); reset()
