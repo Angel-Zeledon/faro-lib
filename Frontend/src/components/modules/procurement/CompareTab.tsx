@@ -5,7 +5,7 @@ import { procComparison, type ProcComparison } from '@/lib/api'
 import { formatMoney } from '@/lib/currency'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { ErrorState, LoadingState } from '@/components/ui/States'
-import { C, Card, Muted, Scroll, pct, price, td, th } from './shared'
+import { C, Card, Muted, Scroll, num, pct, price, td, th } from './shared'
 
 export default function CompareTab() {
   const { t } = useLanguage()
@@ -63,9 +63,9 @@ export default function CompareTab() {
                         </td>
                         <td style={td}>{o.unit_price_base != null ? price(o.unit_price_base) : `${o.currency} ${o.unit_price}`}</td>
                         <td style={td}>{o.landed_unit_base != null ? price(o.landed_unit_base) : t('procurement.compare.no_shipment')}</td>
-                        <td style={td}>{o.vs_best_pct == null ? '—' : o.is_best ? '—' : `+${o.vs_best_pct.toFixed(1)}%`}</td>
+                        <td style={td}>{o.vs_best_pct == null ? '—' : o.is_best ? '—' : `+${pct(o.vs_best_pct)}`}</td>
                         <td style={td}>{o.delivery_days != null ? t('procurement.compare.days_n', { n: o.delivery_days }) : '—'}</td>
-                        <td style={td}>{o.moq ?? '—'}</td>
+                        <td style={td}>{o.moq != null ? num(o.moq) : '—'}</td>
                         <td style={td}>{rate(o.on_time_rate, o.on_time_measurable)}</td>
                         <td style={td}>{rate(o.fill_rate, o.fill_measurable)}</td>
                       </tr>
@@ -77,9 +77,9 @@ export default function CompareTab() {
                 {s.savings_vs_last_paid == null ? (
                   <span style={{ color: C.dim }}>{t('procurement.compare.no_last_paid')}</span>
                 ) : s.savings_vs_last_paid >= 0 ? (
-                  <span style={{ color: C.good, fontWeight: 600 }}>{t('procurement.compare.saving_line', { amount: formatMoney(s.savings_vs_last_paid), pct: Math.abs(s.best_vs_last_paid_pct ?? 0).toFixed(1) })}</span>
+                  <span style={{ color: C.good, fontWeight: 600 }}>{t('procurement.compare.saving_line', { amount: formatMoney(s.savings_vs_last_paid), pct: num(Math.abs(s.best_vs_last_paid_pct ?? 0), 1) })}</span>
                 ) : (
-                  <span style={{ color: C.warn, fontWeight: 600 }}>{t('procurement.compare.dearer_line', { pct: Math.abs(s.best_vs_last_paid_pct ?? 0).toFixed(1) })}</span>
+                  <span style={{ color: C.warn, fontWeight: 600 }}>{t('procurement.compare.dearer_line', { pct: num(Math.abs(s.best_vs_last_paid_pct ?? 0), 1) })}</span>
                 )}
               </div>
             </Card>

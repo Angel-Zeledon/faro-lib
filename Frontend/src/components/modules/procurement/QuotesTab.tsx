@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Trash2, Upload } from 'lucide-react'
 
 import {
@@ -11,12 +11,24 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import Spinner from '@/components/ui/Spinner'
 import { ErrorState, InlineError } from '@/components/ui/States'
 import { localeFor } from '@/lib/numberLocale'
+import { readNumber } from '@/lib/numberInput'
 import { UserFacingError } from '@/lib/userFacingError'
 import { C, Card, Muted, Scroll, buttonStyle, fieldStyle, td, th } from './shared'
 
-type Row = ProcQuoteLine & { key: number }
+/** A line under review. `unit_price` may be blank while a person retypes it. */
+type Row = Omit<ProcQuoteLine, 'unit_price'> & { unit_price: number | null; key: number }
 
 const FIELD_ORDER = ['code', 'description', 'quantity', 'unit_price', 'currency', 'delivery_days', 'moq', 'valid_until']
+
+/** The number boxes of a line. What a person types is kept as typed (`drafts`)
+ *  and read with `readNumber`: storing the parsed number back into the box ate
+ *  the decimal mark mid-typing ("12," became 12), and an unreadable entry became
+ *  a blank that was saved without a word. */
+type NumField = 'quantity' | 'unit_price' | 'delivery_days' | 'moq'
+const NUM_FIELDS: NumField[] = ['quantity', 'unit_price', 'delivery_days', 'moq']
+
+/** GET /procurement/quotes answers with the newest 500 (service.list_quotes). */
+const HISTORY_CAP = 500
 
 /** One per confirmation: the server answers a repeated save with the quote it already made. */
 const newToken = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -31,8 +43,13 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
   const [useAi, setUseAi] = useState(false)
   const [parsed, setParsed] = useState<ProcParsedQuote | null>(null)
   const [rows, setRows] = useState<Row[]>([])
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [mapping, setMapping] = useState<Record<string, number | ''>>({})
   const [reading, setReading] = useState(false)
+  // Only the latest read may fill the review: picking a second file while the
+  // first is still being read used to show the first file's lines under the
+  // second one's name.
+  const readSeq = useRef(0)
   const tokenRef = useRef(newToken())
   const [saving, setSaving] = useState(false)
   const [savedNote, setSavedNote] = useState(false)
@@ -56,6 +73,7 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
   useEffect(() => { load() }, [load])
 
   const read = async (f: File, map?: Record<string, number | ''>) => {
+    const mine = ++readSeq.current
     setReading(true)
     setActionError(null)
     setSavedNote(false)
@@ -63,48 +81,105 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
       const fd = new FormData()
       fd.append('file', f)
       fd.append('use_ai', String(useAi))
-      if (map && parsed?.headers) {
-        const named: Record<string, string> = {}
-        for (const [k, v] of Object.entries(map)) if (v !== '' && parsed.headers[v as number] != null) named[k] = parsed.headers[v as number]
-        fd.append('mapping', JSON.stringify(named))
+      if (map) {
+        // By column index: a column whose header is blank (shown as "#3") or
+        // repeated has no usable name, and naming it by text dropped the choice.
+        const cols: Record<string, number> = {}
+        for (const [k, v] of Object.entries(map)) if (v !== '') cols[k] = v
+        fd.append('mapping', JSON.stringify(cols))
       }
       const res = await procParseQuote(fd)
+      if (mine !== readSeq.current) return
       setParsed(res)
       setMapping(res.mapping ?? {})
       setRows(res.lines.map((l, i) => ({ ...l, key: i })))
+      setDrafts({})
       if (res.header?.currency) setCurrency(c => c || res.header!.currency!)
       if (res.header?.valid_until) setValidUntil(v => v || res.header!.valid_until!)
     } catch (err) {
+      if (mine !== readSeq.current) return
       setParsed(null)
       setRows([])
       setActionError(err)
     } finally {
-      setReading(false)
+      if (mine === readSeq.current) setReading(false)
     }
+  }
+
+  /** Everything that belongs to one quotation. A new file is a new quotation:
+   *  keeping the previous file's currency, validity or confirmation token made
+   *  the second quote inherit them. */
+  const clearQuote = () => {
+    setParsed(null); setRows([]); setDrafts({}); setMapping({}); setSupplier(''); setRef(''); setCurrency('')
+    setValidUntil(''); setShipment(''); setActionError(null)
+    tokenRef.current = newToken()
   }
 
   const onPick = (f: File | null) => {
     if (!f) return
+    clearQuote()
     setFile(f)
-    setParsed(null)
-    setRows([])
     void read(f)
   }
 
   const reset = () => {
-    setFile(null); setParsed(null); setRows([]); setSupplier(''); setRef(''); setCurrency('')
-    setValidUntil(''); setShipment(''); setActionError(null)
+    readSeq.current++                       // a read still in flight no longer lands
+    setReading(false)
+    setFile(null)
+    clearQuote()
     if (fileRef.current) fileRef.current.value = ''
   }
 
-  const catalogue = parsed?.catalogue ?? []
-  const nameOf = (sku: string | null) => catalogue.find(c => c.sku === sku)?.name ?? null
-  const patch = (key: number, p: Partial<ProcQuoteLine>) =>
+  const catalogue = useMemo(() => parsed?.catalogue ?? [], [parsed])
+  const bySku = useMemo(() => new Map(catalogue.map(c => [c.sku, c])), [catalogue])
+  const byFoldedSku = useMemo(() => new Map(catalogue.map(c => [c.sku.toLowerCase(), c])), [catalogue])
+  const nameOf = (sku: string | null) => (sku ? bySku.get(sku)?.name ?? null : null)
+  const patch = (key: number, p: Partial<Row>) =>
     setRows(rs => rs.map(r => (r.key === key ? { ...r, ...p } : r)))
-  const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
+
+  const draftKey = (r: Row, f: string) => `${r.key}:${f}`
+  const cellText = (r: Row, f: NumField) => drafts[draftKey(r, f)] ?? (r[f] == null ? '' : String(r[f]))
+  const setCell = (r: Row, f: NumField, s: string) => {
+    setDrafts(d => ({ ...d, [draftKey(r, f)]: s }))
+    patch(r.key, { [f]: readNumber(s) } as Partial<Row>)
+  }
+  /** A typed value that cannot be what was meant: unreadable, negative, or a
+   *  fraction of a day. Blank is fine (unknown), except for the price. */
+  const cellBad = (r: Row, f: NumField) => {
+    const raw = drafts[draftKey(r, f)]
+    if (raw == null || raw.trim() === '') return false
+    const n = readNumber(raw)
+    return n == null || n < 0 || (f === 'delivery_days' && !Number.isInteger(n))
+  }
+  /** The product box takes typing: the person writes a code or picks it from
+   *  the list. It used to accept only an exact pick, so every keystroke that
+   *  was not yet a full code was thrown away. A code the list does not show is
+   *  sent as typed and the server says whether it exists. */
+  const setProduct = (r: Row, v: string) => {
+    setDrafts(d => ({ ...d, [draftKey(r, 'sku')]: v }))
+    const s = v.trim()
+    const hit = bySku.get(s) ?? byFoldedSku.get(s.toLowerCase())
+    patch(r.key, s === ''
+      ? { sku: null, match_method: 'none', match_confidence: 0, ambiguous: false }
+      : { sku: hit ? hit.sku : s, match_method: 'manual', match_confidence: 1, ambiguous: false })
+  }
+
+  const firstProblem = (): string | null => {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]
+      const f = NUM_FIELDS.find(x => cellBad(r, x))
+      if (f) return t('procurement.quotes.number_invalid', { line: i + 1, field: t(`procurement.quotes.field.${f}`), value: drafts[draftKey(r, f)] })
+    }
+    if (shipment.trim() !== '' && (readNumber(shipment) == null || readNumber(shipment)! < 0)) {
+      return t('procurement.quotes.shipment_invalid', { value: shipment })
+    }
+    return null
+  }
 
   const save = async () => {
     if (!supplier.trim()) { setActionError(new UserFacingError(t('procurement.quotes.supplier_required'))); return }
+    const problem = firstProblem()
+    if (problem) { setActionError(new UserFacingError(problem)); return }
     setSaving(true)
     setActionError(null)
     try {
@@ -112,10 +187,11 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
         client_token: tokenRef.current,
         supplier_name: supplier.trim(), quote_ref: ref.trim() || null, currency: currency.trim().toUpperCase() || null,
         source_filename: file?.name ?? null, source_kind: parsed?.kind ?? 'manual',
-        valid_until: validUntil || null, shipment_cost: shipment.trim() === '' ? null : Number(shipment.replace(',', '.')),
+        valid_until: validUntil || null, shipment_cost: readNumber(shipment),
         lines: rows.map(r => ({
           code: r.code, description: r.description, sku: r.sku, match_method: r.match_method,
-          match_confidence: r.match_confidence, quantity: r.quantity, unit_price: r.unit_price,
+          // A blank price goes as 0 so the server names the line that needs one.
+          match_confidence: r.match_confidence, quantity: r.quantity, unit_price: r.unit_price ?? 0,
           delivery_days: r.delivery_days, moq: r.moq, valid_until: r.valid_until,
         })),
       })
@@ -137,8 +213,14 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
   }
 
   const when = (iso: string) => new Date(iso).toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'short', year: 'numeric' })
-  const input = (v: string | number | null | undefined, on: (s: string) => void, w = 80, type = 'text') => (
-    <input type={type} value={v ?? ''} onChange={e => on(e.target.value)} style={{ ...fieldStyle, width: w, minHeight: 32 }} />
+  /** A calendar date (YYYY-MM-DD) read as that day, not as UTC midnight. */
+  const day = (iso: string) => when(`${iso.slice(0, 10)}T00:00:00`)
+  /** The comparison keeps a quote while its date is today or later, in UTC (service._open_quote_lines). */
+  const todayUtc = new Date().toISOString().slice(0, 10)
+  const numCell = (r: Row, f: NumField, w: number) => (
+    <input inputMode="decimal" value={cellText(r, f)} onChange={e => setCell(r, f, e.target.value)}
+      aria-invalid={cellBad(r, f) || undefined}
+      style={{ ...fieldStyle, width: w, minHeight: 32, ...(cellBad(r, f) ? { borderColor: C.bad } : {}) }} />
   )
 
   return (
@@ -243,15 +325,11 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
                       <div style={{ fontSize: 12, color: C.muted }}>{r.description}</div>
                     </td>
                     <td style={td}>
-                      <input list="proc-catalogue" value={r.sku ?? ''} placeholder={t('procurement.quotes.no_product')}
-                        onChange={e => {
-                          const v = e.target.value
-                          const hit = catalogue.find(c => c.sku === v)
-                          patch(r.key, hit ? { sku: v, match_method: 'manual', match_confidence: 1, ambiguous: false }
-                            : v === '' ? { sku: null, match_method: 'none', match_confidence: 0 } : { sku: r.sku })
-                        }}
+                      <input list="proc-catalogue" value={drafts[draftKey(r, 'sku')] ?? r.sku ?? ''} placeholder={t('procurement.quotes.no_product')}
+                        onChange={e => setProduct(r, e.target.value)}
                         style={{ ...fieldStyle, width: 150, minHeight: 32 }} />
-                      <div style={{ fontSize: 11.5, marginTop: 2, color: r.ambiguous || (r.match_method === 'fuzzy_description') ? C.warn : C.muted }}>
+                      <div style={{ fontSize: 11.5, marginTop: 2, color: r.ambiguous || (r.match_method === 'fuzzy_description') || (r.sku && !bySku.has(r.sku)) ? C.warn : C.muted }}>
+                        {r.sku && !bySku.has(r.sku) && t('procurement.quotes.not_in_list')}
                         {r.sku && (nameOf(r.sku) ?? '')}
                         {r.sku && r.match_method === 'exact_code' && ` · ${t('procurement.quotes.match_exact')}`}
                         {r.sku && r.match_method === 'fuzzy_description' && ` · ${t('procurement.quotes.match_fuzzy', { pct: Math.round(r.match_confidence * 100) })}`}
@@ -259,10 +337,10 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
                         {r.ambiguous && <div>{t('procurement.quotes.match_ambiguous')}</div>}
                       </div>
                     </td>
-                    <td style={td}>{input(r.quantity, s => patch(r.key, { quantity: num(s) }), 80)}</td>
-                    <td style={td}>{input(r.unit_price, s => patch(r.key, { unit_price: num(s) ?? 0 }), 90)}</td>
-                    <td style={td}>{input(r.delivery_days, s => patch(r.key, { delivery_days: num(s) }), 60)}</td>
-                    <td style={td}>{input(r.moq, s => patch(r.key, { moq: num(s) }), 70)}</td>
+                    <td style={td}>{numCell(r, 'quantity', 80)}</td>
+                    <td style={td}>{numCell(r, 'unit_price', 90)}</td>
+                    <td style={td}>{numCell(r, 'delivery_days', 60)}</td>
+                    <td style={td}>{numCell(r, 'moq', 70)}</td>
                     <td style={td}>
                       <button type="button" aria-label={t('procurement.quotes.remove_line')} title={t('procurement.quotes.remove_line')}
                         onClick={() => setRows(rs => rs.filter(x => x.key !== r.key))}
@@ -296,7 +374,9 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
                   <div style={{ fontSize: 12, color: C.muted }}>
                     {when(q.created_at)} · {t('procurement.quotes.lines_n', { n: q.n_lines })}
                     {q.n_unmatched > 0 && ` · ${t('procurement.quotes.unmatched_n', { n: q.n_unmatched })}`}
-                    {q.valid_until && ` · ${t('procurement.quotes.expires', { date: q.valid_until })}`}
+                    {q.valid_until && ` · ${q.valid_until < todayUtc
+                      ? t('procurement.quotes.expired', { date: day(q.valid_until) })
+                      : t('procurement.quotes.expires', { date: day(q.valid_until) })}`}
                     {q.source_filename && ` · ${q.source_filename}`}
                   </div>
                 </div>
@@ -307,6 +387,9 @@ export default function QuotesTab({ canWrite }: { canWrite: boolean }) {
               </div>
             ))}
           </div>
+        )}
+        {quotes && quotes.length >= HISTORY_CAP && (
+          <Muted style={{ margin: '8px 2px 0' }}>{t('procurement.quotes.history_capped', { n: HISTORY_CAP })}</Muted>
         )}
       </div>
     </div>

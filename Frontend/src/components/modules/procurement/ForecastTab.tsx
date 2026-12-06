@@ -5,7 +5,7 @@ import { procPriceForecast, type ProcPriceForecast } from '@/lib/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import Spinner from '@/components/ui/Spinner'
 import { InlineError } from '@/components/ui/States'
-import { C, Card, Muted, buttonStyle, fieldStyle, price } from './shared'
+import { C, Card, Muted, buttonStyle, fieldStyle, num, price } from './shared'
 
 /** History points and the forecast band drawn as one inline SVG (no chart library). */
 function Spark({ d }: { d: ProcPriceForecast }) {
@@ -67,7 +67,7 @@ export default function ForecastTab() {
             <span style={{ marginLeft: 'auto', fontSize: 14, fontWeight: 700, color: tone }}>{t(`procurement.forecast.trend.${data.trend}`)}</span>
           </div>
           <p style={{ fontSize: 13.5, color: C.text, margin: '8px 0 4px' }}>
-            {t('procurement.forecast.change', { amount: price(data.change_per_30_days), pct: data.change_pct_per_30_days == null ? '—' : data.change_pct_per_30_days.toFixed(1) })}
+            {t('procurement.forecast.change', { amount: price(data.change_per_30_days), pct: data.change_pct_per_30_days == null ? '—' : num(data.change_pct_per_30_days, 1) })}
           </p>
           <Muted style={{ margin: '0 0 10px' }}>
             {t('procurement.forecast.based_on', { n: data.n_observations, days: Math.round(data.span_days), price: price(data.last_price) })}

@@ -7,6 +7,8 @@ import { formatMoney } from '@/lib/currency'
 import { useLanguage } from '@/contexts/LanguageContext'
 import Spinner from '@/components/ui/Spinner'
 import { InlineError } from '@/components/ui/States'
+import { fmtNum } from '@/lib/numberLocale'
+import { UserFacingError } from '@/lib/userFacingError'
 import { C, Card, Muted, Scroll, buttonStyle, fieldStyle, pct, price, td, th } from './shared'
 
 const MONEY_PARAMS = new Set(['value', 'saving'])
@@ -32,7 +34,8 @@ export default function BriefTab() {
   const findingText = (f: ProcBrief['findings'][number]) => {
     const params: Record<string, string | number> = {}
     for (const [k, v] of Object.entries(f.params)) {
-      params[k] = v == null ? '—' : MONEY_PARAMS.has(k) && typeof v === 'number' ? formatMoney(v) : v
+      // Numbers in the reader's language: 93.8 is "93,8" in Spanish.
+      params[k] = v == null ? '—' : typeof v === 'number' ? (MONEY_PARAMS.has(k) ? formatMoney(v) : fmtNum(v)) : v
     }
     const key = f.code === 'volume' && f.params.share_pct != null ? 'volume_share' : f.code
     return t(`procurement.finding.${key}`, params)
@@ -57,8 +60,12 @@ export default function BriefTab() {
     try { await navigator.clipboard.writeText(plain); setCopied(true) } catch { setCopied(false) }
   }
   const print = () => {
-    const w = window.open('', '_blank', 'noopener,width=800,height=900')
-    if (!w) return
+    // No `noopener` here: with it `window.open` returns null by specification,
+    // so this button did nothing at all. The window is a blank page we write
+    // ourselves; the opener link is cut by hand instead.
+    const w = window.open('', '_blank', 'width=800,height=900')
+    if (!w) { setError(new UserFacingError(t('procurement.brief.print_blocked'))); return }
+    w.opener = null
     const esc = plain.replace(/&/g, '&amp;').replace(/</g, '&lt;')
     w.document.write(`<!doctype html><title>${t('procurement.title')}</title><pre style="font:14px/1.6 system-ui,sans-serif;white-space:pre-wrap;margin:32px">${esc}</pre>`)
     w.document.close()
@@ -131,7 +138,7 @@ export default function BriefTab() {
                   </tbody>
                 </table>
               </Scroll>
-              <Muted style={{ margin: '8px 0 0', fontSize: 12.5 }}>{t('procurement.brief.rule', { pct: data.walk_away_premium_pct })}</Muted>
+              <Muted style={{ margin: '8px 0 0', fontSize: 12.5 }}>{t('procurement.brief.rule', { pct: fmtNum(data.walk_away_premium_pct) })}</Muted>
             </>
           )}
 

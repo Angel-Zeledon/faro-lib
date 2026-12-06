@@ -1,20 +1,26 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { procPriceGaps, type ProcPriceGaps } from '@/lib/api'
 import { formatMoney } from '@/lib/currency'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { ErrorState, LoadingState } from '@/components/ui/States'
-import { C, Card, Muted, Scroll, fieldStyle, price, td, th } from './shared'
+import { C, Card, Muted, Scroll, fieldStyle, num, price, td, th } from './shared'
 
 export default function GapsTab() {
   const { t } = useLanguage()
   const [months, setMonths] = useState(12)
   const [data, setData] = useState<ProcPriceGaps | null>(null)
   const [error, setError] = useState<unknown>(null)
+  // Only the answer for the window on screen may land: switching 12 -> 3 months
+  // quickly let the slower 12-month answer arrive last and sit under "3".
+  const live = useRef(0)
   const load = useCallback(() => {
+    const mine = ++live.current
     setError(null)
-    procPriceGaps(months).then(setData).catch(setError)
+    procPriceGaps(months)
+      .then(d => { if (mine === live.current) setData(d) })
+      .catch(e => { if (mine === live.current) setError(e) })
   }, [months])
   useEffect(() => { load() }, [load])
 
@@ -44,7 +50,7 @@ export default function GapsTab() {
                 <span style={{ fontSize: 15, fontWeight: 700, color: C.text }}>{g.sku}</span>
                 <span style={{ fontSize: 13, color: C.muted }}>{g.name}</span>
                 <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: C.warn }}>
-                  {t('procurement.gaps.summary', { pct: g.gap_pct.toFixed(1), amount: formatMoney(g.savings) })}
+                  {t('procurement.gaps.summary', { pct: num(g.gap_pct, 1), amount: formatMoney(g.savings) })}
                 </span>
               </div>
               <Scroll>
@@ -61,7 +67,7 @@ export default function GapsTab() {
                           {i === 0 && <span style={{ marginLeft: 6, fontSize: 11, color: C.good, fontWeight: 700 }}>{t('procurement.gaps.best_tag')}</span>}
                         </td>
                         <td style={td}>{price(r.avg_price)}</td>
-                        <td style={td}>{r.qty.toLocaleString()}</td>
+                        <td style={td}>{num(r.qty)}</td>
                       </tr>
                     ))}
                   </tbody>
