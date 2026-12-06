@@ -83,6 +83,42 @@ class TestLedgerRules:
     def test_hash_is_content_not_name(self):
         assert core.content_hash(b"a") == core.content_hash(b"a") != core.content_hash(b"b")
 
+    def test_a_plain_file_keeps_the_sha256_of_its_bytes(self):
+        # The ledger already holds these digests; they must not move.
+        import hashlib
+        assert core.content_hash(b"sku,qty\nA,1\n") == hashlib.sha256(b"sku,qty\nA,1\n").hexdigest()
+
+    @staticmethod
+    def _zip(entries, stamp):
+        import io
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in entries:
+                z.writestr(zipfile.ZipInfo(name, date_time=stamp), data)
+        return buf.getvalue()
+
+    def test_a_workbook_exported_again_with_new_zip_dates_is_the_same_content(self):
+        # Google Sheets stamps every export of an unchanged sheet with the time of
+        # the download: the bytes differ, the workbook does not. Hashing the bytes
+        # made a shared sheet's first file impossible to confirm and every look a
+        # "new" file.
+        entries = [("xl/worksheets/sheet1.xml", b"<c>480</c>"), ("[Content_Types].xml", b"<Types/>")]
+        first = self._zip(entries, (2026, 12, 6, 17, 11, 0))
+        again = self._zip(entries, (2026, 12, 6, 17, 12, 30))
+        assert first != again
+        assert core.content_hash(first) == core.content_hash(again)
+
+    def test_a_workbook_whose_cells_changed_is_a_different_file(self):
+        a = self._zip([("xl/worksheets/sheet1.xml", b"<c>480</c>")], (2026, 12, 6, 17, 0, 0))
+        b = self._zip([("xl/worksheets/sheet1.xml", b"<c>481</c>")], (2026, 12, 6, 17, 0, 0))
+        assert core.content_hash(a) != core.content_hash(b)
+
+    def test_a_file_that_only_starts_like_a_zip_is_hashed_as_bytes(self):
+        import hashlib
+        junk = b"PK\x03\x04 not really a zip"
+        assert core.content_hash(junk) == hashlib.sha256(junk).hexdigest()
+
     def test_only_failures_are_retried_and_only_a_few_times(self):
         assert core.can_retry("failed", 1) and core.can_retry("applying", 2)
         assert not core.can_retry("failed", core.MAX_ATTEMPTS)

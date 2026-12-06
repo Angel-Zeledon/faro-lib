@@ -73,6 +73,24 @@ def stock_drop(test_tenant, registered_user, monkeypatch):
     return d
 
 
+def _xlsx_export(rows, *, second):
+    """A real workbook, re-zipped with every entry stamped at `second`: what a
+    spreadsheet service sends for each download of an unchanged sheet."""
+    from openpyxl import Workbook
+    wb = Workbook()
+    for r in rows:
+        wb.active.append(list(r))
+    raw = io.BytesIO()
+    wb.save(raw)
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(raw.getvalue())) as src, \
+            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            dst.writestr(zipfile.ZipInfo(info.filename, date_time=(2026, 12, 6, 17, 11, second)),
+                         src.read(info.filename))
+    return out.getvalue()
+
+
 def _loaded(d, text=BASE, name="stock_1.csv"):
     """First file in, confirmed: the state every later test starts from."""
     d.put(name, text)
@@ -361,6 +379,24 @@ class TestHeldLater:
         with pytest.raises(AppError) as e:
             d.confirm()
         assert e.value.code == "file_drop_file_changed" and d.stock() == {}
+
+    def test_a_shared_sheet_exported_again_on_every_read_can_be_confirmed(self, stock_drop):
+        # A Google Sheets link answers every download with the same workbook in a
+        # ZIP stamped with the time of that download (seen 2026-12-06 on a real
+        # shared sheet). Confirming re-reads the file; it must not call that a change.
+        d = stock_drop
+        d.put("sheet.xlsx", _xlsx_export([("sku", "current_stock"), ("PROD_00", 480)], second=0), mtime=500.0)
+        d.settle()
+        assert d.held()[0]["reason_code"] == "file_drop_stock_needs_confirmation"
+        d.put("sheet.xlsx", _xlsx_export([("sku", "current_stock"), ("PROD_00", 480)], second=40), mtime=500.0)
+        out = d.confirm()
+        assert out["status"] == "applied"
+        assert {sku: qty for (sku, _wh), qty in d.stock().items()} == {"PROD_00": 480.0}
+        # The next look downloads yet another stamp of the same sheet: known, not applied again.
+        d.put("sheet.xlsx", _xlsx_export([("sku", "current_stock"), ("PROD_00", 480)], second=55), mtime=500.0)
+        s = d.settle()
+        assert s["applied"] == 0
+        assert [r["status"] for r in d.ledger()] == ["applied"]
 
     def test_a_partial_file_updates_only_what_it_names(self, stock_drop):
         d = _loaded(stock_drop)

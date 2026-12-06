@@ -169,7 +169,8 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
     }
     await createFileDropSource(body)
     setAdding(false); setForm(BLANK)
-    return t('filedrop.created')
+    // Only SFTP has a server key to pin; a link or a bucket is just tested.
+    return t(sftp ? 'filedrop.created' : 'filedrop.created_test')
   })
 
   const test = (s: FileDropSource) => run(`test:${s.id}`, async () => {
@@ -204,7 +205,16 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
         <div style={{ display: 'grid', gap: 10, marginTop: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
           <Field label={t('filedrop.f_name')}><Input value={form.name} onChange={set('name')} maxLength={100} /></Field>
           <Field label={t('filedrop.f_kind')}>
-            <Select value={form.kind} onChange={set('kind')}>
+            <Select value={form.kind} onChange={e => {
+              // A link is checked every hour by default (its hint says so); a
+              // folder or bucket every 15 minutes. Swap only an untouched default.
+              const kind = e.target.value as FileDropKind
+              setForm(f => ({
+                ...f, kind,
+                interval: kind === 'url' && f.interval === '15' ? '60'
+                  : kind !== 'url' && f.interval === '60' ? '15' : f.interval,
+              }))
+            }}>
               <option value="sftp">SFTP</option>
               <option value="s3">{t('filedrop.kind_s3')}</option>
               <option value="url">{t('filedrop.kind_url')}</option>
@@ -382,9 +392,11 @@ export default function FileDropPanel({ refreshKey = 0, focusFileId = null, onCh
                       {tr.host_key.newly_pinned ? t('filedrop.key_pinned', { fp: tr.host_key.fingerprint }) : t('filedrop.key_same')}
                     </p>
                   )}
-                  <p style={{ ...small, marginTop: 4 }}>
-                    {t('filedrop.least_privilege', { list: tr.least_privilege.map(p => t(`filedrop.perm.${p}`)).join(', ') })}
-                  </p>
+                  {tr.least_privilege.length > 0 && (
+                    <p style={{ ...small, marginTop: 4 }}>
+                      {t('filedrop.least_privilege', { list: tr.least_privilege.map(p => t(`filedrop.perm.${p}`)).join(', ') })}
+                    </p>
+                  )}
                   {tr.kind === 's3' && <p style={{ ...small, marginTop: 4, color: C.amber }}>{t('filedrop.s3_unverified')}</p>}
                 </div>
               )}

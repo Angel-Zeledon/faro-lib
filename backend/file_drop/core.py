@@ -79,6 +79,25 @@ def is_stable(previous: Optional[list], size: int, mtime: float, *,
 
 
 def content_hash(content: bytes) -> str:
+    """What makes two files "the same file" in the ledger.
+
+    A plain file: the SHA-256 of its bytes. A ZIP container (.xlsx, and .xls
+    exports some services wrap): the SHA-256 of its entries' names, CRC-32s and
+    uncompressed sizes, read from the central directory without decompressing.
+    Google Sheets stamps every download of an unchanged sheet with that moment's
+    time inside the ZIP, so its bytes never repeat; hashing them made a shared
+    sheet's first file impossible to confirm and every look a "new" file.
+    The ledger's existing digests for plain files are unchanged."""
+    if content[:4] == b"PK\x03\x04":
+        import io
+        import zipfile
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as z:
+                parts = sorted(f"{i.filename}\0{i.CRC:08x}\0{i.file_size}" for i in z.infolist())
+        except (zipfile.BadZipFile, ValueError, OSError):
+            parts = None
+        if parts:
+            return "zip:" + hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
     return hashlib.sha256(content).hexdigest()
 
 

@@ -253,6 +253,20 @@ class TestAsASource:
         third = service.poll(service.get_source(tid, src["id"]))
         assert third["applied"] == 0                     # same bytes: never applied twice
 
+    def test_testing_a_link_asks_for_no_account_permissions(self, test_tenant, registered_user, monkeypatch):
+        # A link is downloaded and nothing else: there is no account to grant
+        # anything to. The screen used to print S3's "list, read, write, delete".
+        tid = test_tenant["id"]
+        monkeypatch.setattr(service, "UrlTransport", lambda cfg, sec, max_bytes: UrlTransport(
+            cfg, sec, max_bytes=max_bytes,
+            client=_client(lambda r: httpx.Response(200, content=CSV, headers={"content-type": "text/csv"}))))
+        src = service.create_source(tid, registered_user["user"]["id"], {
+            "name": f"link-{uuid4().hex[:6]}", "kind": "url",
+            "config": {"url": "https://erp.example.com/export/ventas.csv"}})
+        out = service.test_connection(tid, src["id"])
+        assert out["ok"] is True and out["files_seen"] == 1
+        assert out["least_privilege"] == []
+
     def test_a_link_that_is_not_http_is_refused_at_save(self, test_tenant, registered_user):
         with pytest.raises(AppError) as e:
             service.create_source(test_tenant["id"], registered_user["user"]["id"], {

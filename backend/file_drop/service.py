@@ -397,7 +397,9 @@ def test_connection(tenant_id: str, source_id: str) -> dict:
         "host_key": {"fingerprint": fp, "newly_pinned": newly_pinned} if fp else None,
         "kind": row["kind"],
         # Rendered by the screen through i18n; the permissions the poller needs.
+        # A link is only downloaded: no account, nothing to grant.
         "least_privilege": ["list", "read", "move"] if row["kind"] == "sftp"
+        else [] if row["kind"] == "url"
         else ["list", "get", "put", "delete"],
     }
 
