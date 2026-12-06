@@ -43,18 +43,30 @@ def check_size(data: bytes) -> None:
                        status_code=413, params={"max_mb": MAX_BYTES // (1024 * 1024)})
 
 
+def read_sheets(data: bytes) -> list[tuple[str, list[list[Any]]]]:
+    """Every non-empty sheet of a workbook, in order, as (sheet name, rows).
+    Which one holds the quotation lines is the caller's decision: a cover sheet
+    of conditions often comes first."""
+    try:
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        out: list[tuple[str, list[list[Any]]]] = []
+        for ws in wb.worksheets:
+            rows = [list(r) for r in ws.iter_rows(values_only=True, max_row=MAX_ROWS + 1)]
+            rows = [r for r in rows if any(c not in (None, "") for c in r)]
+            if rows:
+                out.append((str(ws.title), rows))
+        return out
+    except Exception as exc:  # noqa: BLE001 — a corrupt file must answer with a code, not a 500
+        raise AppError("procurement_file_unreadable", "The file could not be read.",
+                       status_code=422, params={"kind": "excel"}) from exc
+
+
 def read_table(data: bytes, kind: str) -> list[list[Any]]:
     try:
         if kind == "excel":
-            from openpyxl import load_workbook
-            wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-            rows: list[list[Any]] = []
-            for ws in wb.worksheets:
-                rows = [list(r) for r in ws.iter_rows(values_only=True, max_row=MAX_ROWS + 1)]
-                rows = [r for r in rows if any(c not in (None, "") for c in r)]
-                if rows:
-                    break
-            return rows
+            sheets = read_sheets(data)
+            return sheets[0][1] if sheets else []
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:

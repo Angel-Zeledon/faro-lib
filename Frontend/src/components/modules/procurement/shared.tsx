@@ -1,6 +1,7 @@
 'use client'
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react'
 import { activeCurrency } from '@/lib/currency'
+import { fmtNum } from '@/lib/numberLocale'
 
 export const C = {
   surface: 'var(--surface)', card: 'var(--surface-2)', border: 'var(--border)',
@@ -31,8 +32,14 @@ export function price(n: number | null | undefined): string {
   })}`
 }
 
+/** A percentage in the interface language ("12,5%" in Spanish, not "12.5%"). */
 export function pct(n: number | null | undefined, digits = 1): string {
-  return n == null || Number.isNaN(n) ? '—' : `${n.toFixed(digits)}%`
+  return n == null || Number.isNaN(n) ? '—' : `${num(n, digits)}%`
+}
+
+/** A plain number in the interface language, with exactly `digits` decimals when given. */
+export function num(n: number, digits?: number): string {
+  return digits == null ? fmtNum(n) : fmtNum(n, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 export function Card({ children, style, ...rest }: { children: ReactNode; style?: CSSProperties } & HTMLAttributes<HTMLDivElement>) {

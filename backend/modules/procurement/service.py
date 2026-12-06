@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -16,6 +17,7 @@ from forecasting_core.procurement import price_history as ph
 from forecasting_core.procurement import quote_comparison as qc
 from forecasting_core.procurement import quote_lines as ql
 
+from backend.auth import warehouse_scope as wscope
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
 from backend.fx import service as fx
@@ -61,11 +63,25 @@ def catalogue(tenant_id: str) -> list[dict]:
 
 # ── reading what was paid (received purchase-order lines) ─────────────────────
 
-def received_observations(tenant_id: str, months: int, sku: Optional[str] = None) -> tuple[list[dict], int]:
+Scope = Optional[frozenset]
+"""Warehouse names a caller is limited to (`warehouse_scope.scope_names`); None = all."""
+
+
+def _in_scope(scope: Scope, warehouse: Optional[str]) -> bool:
+    if scope is None:
+        return True
+    target = wscope.effective_name(warehouse).casefold()
+    return any(n.strip().casefold() == target for n in scope)
+
+
+def received_observations(tenant_id: str, months: int, sku: Optional[str] = None,
+                          scope: Scope = None) -> tuple[list[dict], int]:
     """One observation per received order line in the window, price in the
     company currency. Foreign-currency lines use the value converted when the
     order was written (`value_base`); a line that could not be converted is left
-    out and counted, never priced at its face value."""
+    out and counted, never priced at its face value. A caller limited to some
+    warehouses gets only the lines received into them: every figure built on
+    these (gaps, last price paid, trend, a supplier's volume) is then theirs."""
     since = datetime.now(timezone.utc) - timedelta(days=int(months * 30.44))
     params: list = [tenant_id, since]
     sku_sql = ""
@@ -89,6 +105,8 @@ def received_observations(tenant_id: str, months: int, sku: Optional[str] = None
              ORDER BY pol.received_at ASC""", tuple(params))
     out, skipped = [], 0
     for r in rows:
+        if not _in_scope(scope, r["warehouse"]):
+            continue
         if r["price"] is None or float(r["price"]) <= 0 or not (r["supplier"] or "").strip():
             skipped += 1 if r["unconverted"] else 0
             continue
@@ -136,6 +154,44 @@ def _llm_lines(tenant_id: str, text: str) -> list[dict]:
     return out
 
 
+def _has_price_header(rows: list[list[Any]]) -> bool:
+    return "unit_price" in ql.detect_mapping(rows[ql.find_header_row(rows)]) if rows else False
+
+
+def _quote_sheet(data: bytes, warnings: list[dict]) -> list[list[Any]]:
+    """The rows of the workbook sheet that holds the quotation lines: the first
+    one with a price column (a cover sheet of conditions is passed over). Other
+    sheets that ALSO have a price column are not read, and the answer names them
+    so their lines are not silently missing from the review."""
+    sheets = files.read_sheets(data)
+    priced = [(name, rows) for name, rows in sheets if _has_price_header(rows)]
+    if not priced:
+        return sheets[0][1] if sheets else []
+    if len(priced) > 1:
+        warnings.append({"code": "sheets_ignored",
+                         "params": {"used": priced[0][0], "sheets": ", ".join(n for n, _ in priced[1:])}})
+    return priced[0][1]
+
+
+def _column_map(mapping: dict, headers: list[str]) -> dict[str, int]:
+    """A person's column choice as {field: column index}. A column is named by its
+    index (what the screen sends: it reaches columns whose header is blank or
+    repeated) or by its header text. One that is not a column of the file is
+    refused rather than read as blank cells."""
+    out: dict[str, int] = {}
+    for fld, col in mapping.items():
+        if fld not in ql.FIELDS or col is None or col == "":
+            continue
+        if isinstance(col, int) and not isinstance(col, bool) and 0 <= col < len(headers):
+            out[fld] = col
+        elif isinstance(col, str) and col in headers:
+            out[fld] = headers.index(col)
+        else:
+            raise AppError("procurement_mapping_invalid", "The column mapping names a column the file does not have.",
+                           status_code=422, params={"field": fld})
+    return out
+
+
 def parse_file(tenant_id: str, filename: str, data: bytes, mapping: Optional[dict] = None,
                use_llm: bool = False) -> dict:
     """Read a quotation file into lines for a person to review. Writes nothing."""
@@ -159,21 +215,24 @@ def parse_file(tenant_id: str, filename: str, data: bytes, mapping: Optional[dic
                 log.info("procurement: AI extraction unavailable: %s", exc)
                 warnings.append({"code": "ai_unavailable", "params": {}})
     else:
-        rows = files.read_table(data, kind)
+        rows = _quote_sheet(data, warnings) if kind == "excel" else files.read_table(data, kind)
         idx_map = None
         if mapping:
             headers = [str(c or "") for c in (rows[ql.find_header_row(rows)] if rows else [])]
-            idx_map = {}
-            for fld, col in mapping.items():
-                if fld not in ql.FIELDS or col in (None, ""):
-                    continue
-                if isinstance(col, int):
-                    idx_map[fld] = col
-                elif str(col) in headers:
-                    idx_map[fld] = headers.index(str(col))
+            idx_map = _column_map(mapping, headers)
         t = ql.extract_from_table(rows, idx_map)
         lines, skipped = t["lines"], t["skipped"]
         result.update(headers=t["headers"], mapping=t["mapping"])
+    if not (result["header"] or {}).get("currency"):
+        # A table (or the AI) states the currency per line. The quote is saved in
+        # ONE currency, so it travels up to the header the screen pre-fills; two
+        # currencies are said out loud instead of one being picked for all lines.
+        named = sorted({ln["currency"] for ln in lines if re.fullmatch(r"[A-Z]{3}", ln.get("currency") or "")})
+        if len(named) == 1:
+            result["header"] = {**(result["header"] or {"valid_until": None, "delivery_days": None}),
+                                "currency": named[0]}
+        elif len(named) > 1:
+            warnings.append({"code": "mixed_currencies", "params": {"currencies": ", ".join(named)}})
     if len(lines) > MAX_LINES:
         warnings.append({"code": "lines_truncated", "params": {"max": MAX_LINES}})
         lines = lines[:MAX_LINES]
@@ -349,7 +408,7 @@ def _shipment_shares(tenant_id: str, quote_ids: set[str]) -> dict[str, Optional[
             for r in rows}
 
 
-def comparison(tenant_id: str, sku: Optional[str] = None) -> dict:
+def comparison(tenant_id: str, sku: Optional[str] = None, scope: Scope = None) -> dict:
     today = fx.today_utc()
     base = fx.base_currency(tenant_id)
     lines = _open_quote_lines(tenant_id, today, sku)
@@ -358,7 +417,7 @@ def comparison(tenant_id: str, sku: Optional[str] = None) -> dict:
     shares = _shipment_shares(tenant_id, {l["quote_id"] for l in lines})
     score = _scorecard_by_supplier(tenant_id)
     names = {c["sku"]: c for c in catalogue(tenant_id)}
-    obs, _ = received_observations(tenant_id, MAX_MONTHS, sku)
+    obs, _ = received_observations(tenant_id, MAX_MONTHS, sku, scope)
     last_paid: dict[str, float] = {}
     for o in obs:
         last_paid[o["sku"]] = o["price"]          # ascending by date: the last one wins
@@ -407,9 +466,9 @@ def comparison(tenant_id: str, sku: Optional[str] = None) -> dict:
 
 # ── price gaps and forecast ───────────────────────────────────────────────────
 
-def price_gaps(tenant_id: str, months: Optional[int], min_gap_pct: float = 1.0) -> dict:
+def price_gaps(tenant_id: str, months: Optional[int], min_gap_pct: float = 1.0, scope: Scope = None) -> dict:
     m = _months(months)
-    obs, unconverted = received_observations(tenant_id, m)
+    obs, unconverted = received_observations(tenant_id, m, scope=scope)
     gaps = ph.price_gaps(obs, min_gap_pct)
     for g in gaps:
         for r in g["groups"]:
@@ -424,8 +483,8 @@ def _forecast_points(obs: list[dict]) -> list[tuple[float, float]]:
     return [(_day(o["at"]), o["price"]) for o in obs]
 
 
-def price_forecast(tenant_id: str, sku: str, horizons: Optional[list[int]] = None) -> dict:
-    obs, _ = received_observations(tenant_id, 36, sku)
+def price_forecast(tenant_id: str, sku: str, horizons: Optional[list[int]] = None, scope: Scope = None) -> dict:
+    obs, _ = received_observations(tenant_id, 36, sku, scope)
     name = next((o["name"] for o in obs if o.get("name")), None)
     try:
         res = ph.forecast_price(_forecast_points(obs), tuple(horizons or (30, 60, 90)))
@@ -458,9 +517,9 @@ def list_suppliers(tenant_id: str) -> list[str]:
     return out
 
 
-def negotiation_facts(tenant_id: str, supplier: str, months: int, premium: float) -> dict:
+def negotiation_facts(tenant_id: str, supplier: str, months: int, premium: float, scope: Scope = None) -> dict:
     key = supplier.strip().lower()
-    obs, unconverted = received_observations(tenant_id, months)
+    obs, unconverted = received_observations(tenant_id, months, scope=scope)
     own = [o for o in obs if o["supplier"].lower() == key]
     if own:
         supplier = own[-1]["supplier"]            # the spelling the company's own orders use
@@ -529,7 +588,8 @@ def negotiation_facts(tenant_id: str, supplier: str, months: int, premium: float
 
 
 def negotiation_brief(tenant_id: str, supplier: str, months: Optional[int] = None,
-                      premium: Optional[float] = None, narrative: bool = False, lang: str = "es") -> dict:
+                      premium: Optional[float] = None, narrative: bool = False, lang: str = "es",
+                      scope: Scope = None) -> dict:
     supplier = (supplier or "").strip()
     if not supplier:
         raise AppError("procurement_supplier_required", "A supplier name is required.", status_code=422)
@@ -538,7 +598,7 @@ def negotiation_brief(tenant_id: str, supplier: str, months: Optional[int] = Non
     if not (0 <= prem <= 50):          # also refuses NaN, which passes both `<` and `>`
         raise AppError("procurement_invalid_premium", "The walk-away premium must be between 0 and 50.",
                        status_code=422, params={"min": 0, "max": 50})
-    facts = negotiation_facts(tenant_id, supplier, m, prem)
+    facts = negotiation_facts(tenant_id, supplier, m, prem, scope)
     findings = neg.build_findings(facts)
     text = neg.render_english(facts["supplier"], findings)
     out = {**facts, "findings": findings, "text": text, "narrative": None, "narrative_status": None}
