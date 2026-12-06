@@ -269,6 +269,15 @@ class TestPromisedDates:
     def _put(self, client, h, lid, **body):
         return client.put(f"{BASE}/links/{lid}/promised-dates", json=body, headers=h)
 
+    def test_a_scoped_analyst_cannot_promise_a_date_and_nothing_is_written(self, client, world):
+        # The route is listed as allowed in test_warehouse_scope_coverage because
+        # its scope check lives in `_writer`; this pins that it holds.
+        lid = _link(client, world, share_dates=True)["link"]["id"]
+        target = (date.today() + timedelta(days=45)).isoformat()
+        r = self._put(client, _scoped(world.tid, "analyst"), lid, commitment_id=world.c1, promised_date=target)
+        assert r.status_code == 403 and r.json()["error_code"] == "warehouse_scope_company_totals"
+        assert query("SELECT 1 FROM customer_portal_promised_dates WHERE commitment_id = %s", (world.c1,)) == []
+
     def test_set_change_and_clear(self, client, world, analyst_user):
         lid = _link(client, world, share_dates=True)["link"]["id"]
         target = (date.today() + timedelta(days=45)).isoformat()

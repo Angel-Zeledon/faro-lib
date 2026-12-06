@@ -461,8 +461,12 @@ class TestOverview:
         execute("UPDATE users SET warehouse_scope = '[]'::jsonb WHERE id = %s", (org["p_analyst"]["id"],))
         d = client.get("/api/v1/org/overview", headers=org["p_analyst_h"]).json()["data"]
         assert d["entitled"] is False and d["reason"] == "warehouse_scope_company_totals"
-        r = client.get("/api/v1/org/consolidated/budgets", headers=org["p_analyst_h"])
-        assert r.status_code == 403 and _error(r) == "warehouse_scope_company_totals"
+        # Every consolidated read goes through organizations.scope.resolve, which
+        # refuses a scoped person (why these routes are allowed in
+        # test_warehouse_scope_coverage); committed demand is the one listed there.
+        for path in ("budgets", "committed-demand"):
+            r = client.get(f"/api/v1/org/consolidated/{path}", headers=org["p_analyst_h"])
+            assert r.status_code == 403 and _error(r) == "warehouse_scope_company_totals", path
 
     def test_the_unauthenticated_get_nothing(self, client):
         for path in ("overview", "links", "consolidated/committed-demand"):

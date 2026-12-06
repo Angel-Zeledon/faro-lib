@@ -53,6 +53,28 @@ _VERBS = {"get", "post", "put", "patch", "delete"}
 
 # "module.py:function" -> why a warehouse-scoped user needs no special handling.
 ALLOWED: dict[str, str] = {
+    # Ported from Rust on 2026-12-02; their scope lives one call away, which this
+    # text scan cannot see. Each is pinned by a behaviour test named here.
+    "commitment_outlook.py:list_outlook":
+        "Scoped in `fulfillment.data.load`, which keeps only commitments in the "
+        "caller's warehouses and sums only their stock (test_port_commitment_outlook::"
+        "test_a_warehouse_limited_user_sees_only_their_commitments).",
+    "commitment_outlook.py:outlook_summary":
+        "Same `fulfillment.data.load` as the list; the same test asserts the summary "
+        "counts only the caller's commitments.",
+    "customer_portal.py:set_promised_date":
+        "Depends on `_writer`, which calls wscope.require_company_wide "
+        "(test_port_customer_portal::test_a_scoped_analyst_cannot_promise_a_date_and_nothing_is_written).",
+    "customer_portal.py:public_view":
+        "No caller identity: the unguessable link is the credential, issued by a "
+        "company-wide user, and it shows only that customer's commitments.",
+    "customer_portal.py:public_respond":
+        "No caller identity (the link is the credential); append-only customer answer, "
+        "never reads or writes stock.",
+    "organization.py:consolidated_committed_demand":
+        "`organizations.scope.resolve` calls wscope.require_company_wide for every "
+        "consolidated read (test_port_organization::"
+        "test_a_person_limited_to_warehouses_gets_no_company_totals).",
     "inventory.py:create_lot":
         "Scoped in `_require_lot_stock`, which calls wscope.require_in_scope on the "
         "target warehouse before anything is written (test_shelf_life covers it).",

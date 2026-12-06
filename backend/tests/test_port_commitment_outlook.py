@@ -182,6 +182,11 @@ class TestList:
                 (f'["{wh}"]', viewer_user["user"]["id"]))
         d = client.get(f"{URL}/outlook", headers=viewer_headers).json()["data"]
         assert d["scope"] == "warehouses" and d["total"] == 1 and d["items"][0]["quantity"] == 5.0
+        # The summary reads the same scoped load (it is allowed in
+        # test_warehouse_scope_coverage for that reason): one commitment, 5 units.
+        s = client.get(f"{URL}/outlook/summary", headers=viewer_headers).json()["data"]
+        assert s["scope"] == "warehouses"
+        assert (s["summary"]["total"], s["summary"]["units"]) == (1, 5.0)
 
     def test_another_company_sees_nothing(self, client, make_tenant_user_headers, env):
         _stock(env["tid"], "S1", 1.0)
