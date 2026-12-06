@@ -97,6 +97,10 @@ export default function Competitors({ onChanged }: { onChanged: () => void }) {
                   {report.rejected.slice(0, 10).map(r => (
                     <li key={r.row}>{t('pricing.import_rejected', { row: r.row, why: t(`pricing.import_code.${r.code}`) })}</li>
                   ))}
+                  {/* The list shows 10; the count says how many there are. Say what is not listed. */}
+                  {report.rejected_count > Math.min(10, report.rejected.length) && (
+                    <li>{t('pricing.import_more', { n: report.rejected_count - Math.min(10, report.rejected.length) })}</li>
+                  )}
                 </ul>
               )}
             </div>
