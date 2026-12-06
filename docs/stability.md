@@ -5219,3 +5219,11 @@ owner to choose.
   (it runs against the forecast) could land after the one started by "remove" and
   paint the lot back. Only the newest request may now set the panel (`latestLoad`,
   the pattern of ForecastAdjustPanel/SalesPatternPanel).
+- **Seen walking a live Google Sheet (2026-12-06) — for the owner, not changed:**
+  with a completed forecast, Inventario lists only that session's SKUs (plus open
+  commitments), by design (`_compute_inventory_status`: "Scope strictly to the SKUs
+  forecast in THIS session", so stale SKUs from old sessions do not leak in). The
+  cost: a NEW product that arrives by sync after training is invisible there — the
+  test tenant had 24 stock rows and the screen said "5 total products". Options:
+  list stock rows outside the session as SIN_DATOS with a reason ("no forecast in
+  this session yet"), or one line counting them. Either changes a deliberate rule.
