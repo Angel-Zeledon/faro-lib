@@ -55,14 +55,20 @@ class NarrativeBody(BaseModel):
     lang: str = Field(default="en", pattern="^(es|en|pt)$")
 
 
-async def _read_upload(file: UploadFile) -> bytes:
-    return await file.read()
+async def _read_upload(file: UploadFile, tenant_id: str) -> bytes:
+    """The upload's bytes under the company's own per-file ceiling (25 MB free,
+    5 MB trial), refused before they reach memory — as every other upload is.
+    Reading the whole file first and checking only the installation's ceiling
+    let a free company push a file of any size through this module."""
+    from backend.inventory.bulk_import import check_file_size
+    from backend.utils.uploads import read_capped
+    return await read_capped(file, refuse=lambda n: check_file_size(tenant_id, n))
 
 
 @router.post("/preview")
 async def preview_upload(file: UploadFile = File(...), user: CurrentUser = Depends(_WRITE)):
     """Columns of a file and a guessed mapping, to confirm before importing."""
-    return ok(svc.preview_file(await _read_upload(file), file.filename or ""))
+    return ok(svc.preview_file(await _read_upload(file, user.tenant_id), file.filename or ""))
 
 
 @router.get("/source-datasets/{dataset_id}/preview")
@@ -92,7 +98,8 @@ async def import_file(
     except ValueError:
         raise AppError("quality_mapping_invalid", "Column mapping is not valid JSON.", status_code=422,
                        params={"field": "mapping", "problem": "not_json", "reason": "not_json"}) from None
-    return ok(svc.import_file(user.tenant_id, user.user_id, name, await _read_upload(file), file.filename or "", mp))
+    return ok(svc.import_file(user.tenant_id, user.user_id, name, await _read_upload(file, user.tenant_id),
+                              file.filename or "", mp))
 
 
 @router.post("/datasets/from-dataset", status_code=201)

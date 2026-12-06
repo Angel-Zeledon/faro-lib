@@ -77,6 +77,10 @@ def clean_mapping(mapping: dict, columns: list[str]) -> dict:
         for p in params:
             if p not in columns:
                 raise bad("parameters", "unknown_column", column=str(p)[:100])
+        # The import analyses at most MAX_PARAMETERS; it used to keep the first
+        # ones and drop the rest the person had ticked, without a word.
+        if len(params) > dq.MAX_PARAMETERS:
+            raise bad("parameters", "too_many_parameters", max=dq.MAX_PARAMETERS, chosen=len(params))
     m["parameters"] = params
     return m
 

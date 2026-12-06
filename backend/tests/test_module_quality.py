@@ -333,6 +333,44 @@ def test_a_mapping_problem_names_its_reason_for_the_screen(client, analyst_heade
     assert count("quality_datasets", test_tenant["id"]) == 0
 
 
+def test_an_upload_over_the_plan_file_ceiling_is_refused_and_stores_nothing(client, analyst_headers, test_tenant,
+                                                                            monkeypatch, on):
+    """Every other upload honours the tenant's per-file ceiling (25 MB free,
+    5 MB trial); the module only checked the installation's, so a free company
+    could push a file of any size through it."""
+    from backend.config import settings
+    from backend.db.connection import _json
+
+    monkeypatch.setattr(settings, "testing_mode", False)
+    execute("UPDATE tenants SET quota = %s WHERE id = %s", (_json({"max_dataset_size_mb": 1}), test_tenant["id"]))
+    big = make_csv(40) + b"#" + b"a" * (2 * 1024 * 1024) + b"\n"
+    for r in (upload(client, analyst_headers, big),
+              client.post(f"{Q}/preview", headers=analyst_headers,
+                          files={"file": ("r.csv", io.BytesIO(big), "text/csv")})):
+        assert r.status_code == 403, r.text
+        detail = r.json()["detail"]
+        assert detail["code"] == "PLAN_LIMIT_REACHED" and detail["limit"] == "max_dataset_size_mb"
+    assert count("quality_datasets", test_tenant["id"]) == 0 and count("quality_runs", test_tenant["id"]) == 0
+
+
+def test_more_parameters_than_the_module_analyses_are_refused_not_cut(client, analyst_headers, test_tenant, on):
+    """The import kept the first 40 parameters and dropped the rest without a
+    word; the person had ticked them."""
+    from backend.dataframes.quality import MAX_PARAMETERS
+
+    n = MAX_PARAMETERS + 5
+    header = "timestamp,qty_in,qty_scrap," + ",".join(f"p{i}" for i in range(n))
+    rows = [f"2026-03-01T{h:02d}:00:00Z,100,{2 + h % 3}," + ",".join(str(h + i) for i in range(n)) for h in range(24)]
+    r = upload(client, analyst_headers, ("\n".join([header, *rows]) + "\n").encode(),
+               mapping={"timestamp": "timestamp", "qty_in": "qty_in", "qty_scrap": "qty_scrap",
+                        "parameters": [f"p{i}" for i in range(n)]})
+    assert r.status_code == 422, r.text
+    e = r.json()
+    assert e["error_code"] == "quality_mapping_invalid" and e["error_params"]["reason"] == "too_many_parameters"
+    assert e["error_params"]["max"] == MAX_PARAMETERS
+    assert count("quality_datasets", test_tenant["id"]) == 0
+
+
 def test_every_mapping_reason_has_a_sentence_in_every_language():
     """Each reason `clean_mapping` (and the router's JSON check) can send must be
     a sentence of its own in es, en and pt — the generic one no longer prints codes."""
