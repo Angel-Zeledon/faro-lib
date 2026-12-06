@@ -26,6 +26,7 @@ it is month-first.
 from __future__ import annotations
 
 import io as _io
+import numbers
 import re
 import warnings
 from typing import Any, Optional
@@ -70,14 +71,21 @@ def _norm(name: Any) -> str:
 # ── Reading ──────────────────────────────────────────────────────────────────
 
 def _read(source: Any, fmt: Optional[str], nrows: Optional[int] = None) -> pd.DataFrame:
-    """The table with every CSV cell as written (see the module docstring).
-    Excel, JSON and Parquet carry their own cell types and are read as they are."""
+    """The table with every cell as written (see the module docstring).
+
+    A CSV is read as text. An Excel sheet is read cell by cell as its own type
+    (`dtype=object`): a date cell stays a date and a number a number, but a
+    text cell "00123" stays "00123" — pandas' default re-parses text cells as
+    numbers. JSON and Parquet carry their own types and are read as they are."""
     if fmt is None:
         fmt = "csv" if isinstance(source, bytes) else _fmt_from_path(str(source))
-    if fmt == "csv":
+    if fmt in ("csv", "excel"):
         _refuse_nul_bytes(source, fmt)
         buf = _io.BytesIO(source) if isinstance(source, bytes) else source
-        df = read_csv_any_encoding(buf, nrows=nrows, sep=_csv_sep(source), dtype=str)
+        if fmt == "csv":
+            df = read_csv_any_encoding(buf, nrows=nrows, sep=_csv_sep(source), dtype=str)
+        else:
+            df = pd.read_excel(buf, sheet_name=0, nrows=nrows, dtype=object)
     else:
         df = read_dataframe(source, fmt, nrows=nrows)
     df.columns = [str(c) for c in df.columns]
@@ -128,14 +136,19 @@ def _numbers(series: Optional[pd.Series], decimal_comma: bool) -> Optional[pd.Se
     if pd.api.types.is_numeric_dtype(series):
         return pd.to_numeric(series, errors="coerce").astype(float)
     out = pd.Series(float("nan"), index=series.index, dtype=float)
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return out                      # a date column is not a measurement
     present = series[series.map(lambda v: not _missing(v))]
     if present.empty:
         return out
-    is_text = present.map(lambda v: isinstance(v, str))
-    typed = present[~is_text]
+    is_text = present.map(lambda v: isinstance(v, str)).astype(bool)
+    # A typed cell counts only when it is a number: a date cell of an Excel
+    # column is not a measurement, and neither is a true/false.
+    typed = present[present.map(lambda v: isinstance(v, numbers.Number) and not isinstance(v, bool)
+                                and type(v).__name__ != "bool_").astype(bool)]
     if not typed.empty:
         out[typed.index] = pd.to_numeric(typed, errors="coerce").astype(float)
-    text = present[is_text].str.strip()
+    text = pd.Series([v.strip() for v in present[is_text]], index=present.index[is_text], dtype=object)
     text = text[text != ""]
     if text.empty:
         return out

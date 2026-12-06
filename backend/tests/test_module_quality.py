@@ -324,6 +324,32 @@ def test_a_blank_code_cell_is_empty_not_nan_and_numeric_codes_get_no_decimal(cli
     assert {x["line"] for x in values} == {"1", "2", None}
 
 
+def test_an_excel_sheet_keeps_text_codes_and_reads_date_cells(client, analyst_headers, test_tenant, on):
+    from datetime import datetime
+
+    import pandas as pd
+
+    buf = io.BytesIO()
+    pd.DataFrame({
+        "fecha": [datetime(2026, 1, 1 + d % 28, 8) for d in range(30)],
+        "producto": ["00123"] * 29 + [None],
+        "lote": [451] * 28 + [None, 452],
+        "entrada": [1000] * 30,
+        "merma": [12.5] * 30,
+        "temperatura": [180.5 + i for i in range(30)],
+    }).to_excel(buf, index=False)
+    r = client.post(f"{Q}/datasets", headers=analyst_headers,
+                    files={"file": ("runs.xlsx", io.BytesIO(buf.getvalue()),
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+                    data={"name": "xlsx", "mapping": json.dumps(LATAM_MAPPING | {"line": None})})
+    assert r.status_code == 201, r.text
+    assert r.json()["data"]["rejected"] == {}
+    rows = query("SELECT sku, lot FROM quality_runs WHERE dataset_id=%s", (r.json()["data"]["id"],))
+    assert len(rows) == 30
+    assert {x["sku"] for x in rows} == {"00123", None}, "a text cell '00123' was re-read as the number 123"
+    assert {x["lot"] for x in rows} == {"451", "452", None}
+
+
 def test_a_mapping_problem_names_its_reason_for_the_screen(client, analyst_headers, test_tenant, on):
     """The screen renders `errors.quality_mapping_invalid.<reason>`; without a
     reason it printed the raw field and problem codes ('lot: column_reused')."""
