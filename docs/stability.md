@@ -5189,6 +5189,28 @@ owner to choose.
   gateway were removed the same day (frontend BACKEND_URL=`api:8010`,
   `TRUSTED_PROXY_HOPS` 3 → 2, the API measured seeing the same client IP before
   and after). Deploy with `deploy/docker-compose.prod.yml` only.
+- **Optional modules, polish pass 2026-12-06** (34 defects fixed, each backend one
+  with a failing test first: quality 13, procurement 11, pricing 10). Left on
+  purpose, for the owner:
+  - *Quality:* the SQL path writes a row into the core `datasets` table (against
+    "a module writes only its own tables"; each "Leer consulta" adds a dataset in
+    Datos); waste cost picks one warehouse's unit cost when they differ; a waste
+    column written as a fraction (0.035) reads as 0.035 %; a file with every day
+    ≤ 12 is read day-first without asking; the stored AI summary keeps the
+    language of whoever asked; the bell lists the raw series name `scrap_pct`; a
+    refused analysis replaces the previous good one.
+  - *Procurement:* "1.250" alone reads as 1.25 (1000× for COP/CLP/ARS quotes — the
+    engine's number rule); a quote with the same SKU twice (volume breaks) shows
+    one arbitrary line; the review's product list stops at 5,000 SKUs silently;
+    an unrecognised header row offers the letterhead's cells as columns; the
+    price-forecast screen has no SKU picker ("not enough history (0)" for a typo);
+    a timed-out save stored server-side makes later saves with the same token
+    `deduplicated`, unshown; unmatched-line count ignores line-level expiry.
+  - *Pricing:* "1,250" alone reads as 1250 (stock importer's rule); a sales file
+    with dot-formatted prices is parsed by pandas before the rule sees it;
+    day-first dates in the competitor import are refused; scoped users still see
+    the nav entry and get the refusal; an undated competitor price gets the UTC
+    date (tomorrow in a CR evening); the simulator turns horizon 0/blank into 30.
 - **Seen once in prod QA F98 (2026-12-02) — FIXED 2026-12-06:** after confirming
   "¿Quitar este lote?" the lot was still listed. Not the DELETE: the panel already
   awaited it, and the server deletes before answering 204. The cause was
