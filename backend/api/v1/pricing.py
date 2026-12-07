@@ -15,7 +15,8 @@ from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
 from backend.db.connection import query
 from backend.errors import AppError
-from backend.modules.pricing import analysis, ledger, recommend
+from backend.inventory import dead_capital as dead_capital_svc
+from backend.modules.pricing import analysis, clearance, ledger, recommend
 from backend.modules.pricing import settings as cfg_svc
 from backend.schemas.common import ok
 
@@ -171,6 +172,17 @@ def simulate(body: SimulateBody, user: CurrentUser = Depends(reader)):
     # A read: it computes, stores nothing.
     return ok(recommend.simulate(user.tenant_id, body.sku, body.new_price, body.elasticity,
                                  body.horizon_days))
+
+
+@router.get("/clearance")
+def clearance_view(window_days: int = Query(default=dead_capital_svc.DEFAULT_WINDOW_DAYS, ge=7, le=365,
+                                            description="Minimum days without a stock decrease, as on the dead-capital list"),
+                   weeks: int = Query(default=clearance.DEFAULT_WEEKS, ge=1, le=52,
+                                      description="Clearance horizon in weeks: the target coverage of a markdown"),
+                   user: CurrentUser = Depends(reader)):
+    """Dead capital priced for clearance: floor price, deepest discount and money recovered at the floor; a markdown only where demand and a significant elasticity exist."""
+    # A read: it computes, stores nothing.
+    return ok(clearance.clearance(user.tenant_id, window_days, weeks))
 
 
 @router.get("/price-log")
