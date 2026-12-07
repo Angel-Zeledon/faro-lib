@@ -66,6 +66,19 @@ function recText(t: (k: string, p?: Record<string, unknown>) => string, r: Quali
   }
 }
 
+// A run's timestamp is the plant's wall clock as the file wrote it, stored
+// without a zone (as UTC). Shown in the browser's zone, a run of "2026-09-04"
+// read "3/9/2026, 6:00 p. m." in Costa Rica: the day before. Render it in UTC
+// so it reads as written, and drop the time when the file gave none.
+function runWhen(iso: string, locale: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const midnight = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0
+  return midnight
+    ? d.toLocaleDateString(locale, { timeZone: 'UTC' })
+    : d.toLocaleString(locale, { timeZone: 'UTC', dateStyle: 'short', timeStyle: 'short' })
+}
+
 export default function AnalysisView({ datasetId, analysis }: {
   datasetId: string; analysis: QualityAnalysis
 }) {
@@ -165,7 +178,7 @@ export default function AnalysisView({ datasetId, analysis }: {
               <tbody>
                 {res.deviations.slice(0, 15).map((d, i) => (
                   <tr key={i}>
-                    <Td>{new Date(d.run_ts).toLocaleString(localeFor(lang))}</Td><Td>{d.line ?? '—'}</Td><Td>{seriesLabel(d.series)}</Td>
+                    <Td>{runWhen(d.run_ts, localeFor(lang))}</Td><Td>{d.line ?? '—'}</Td><Td>{seriesLabel(d.series)}</Td>
                     <Td>{t(`quality.rule.${d.rule}`)}</Td><Td align="right">{num(d.value)}</Td><Td align="right">{num(d.limit)}</Td>
                   </tr>
                 ))}
