@@ -5227,3 +5227,15 @@ owner to choose.
   test tenant had 24 stock rows and the screen said "5 total products". Options:
   list stock rows outside the session as SIN_DATOS with a reason ("no forecast in
   this session yet"), or one line counting them. Either changes a deliberate rule.
+- **Owner delegated the open decisions (2026-12-06, "toma las mejores decisiones tú por mí"):**
+  clearance floor stays cost ÷ (1 − margin), the optimizer's rule, so Liquidación and
+  Recomendaciones never show two floors; no "create promotion" button or CSV export
+  (stability over scope); adjustment value-added keeps grading an adjustment a consensus
+  version later replaced (it measures the person's judgment, and the card says what it
+  measures); `consensus/arithmetic.py` keeps its sequential-sum twin of the FVA formula
+  (the port contract holds it bit-equal to the reference; the verdict rules are now the
+  engine's, one rule); the public-surface size check is an absolute floor (300) instead of
+  "fewer excluded than exposed", which the Rust port's internal routes made meaningless;
+  API response examples recaptured (230 of 368). Inventario: the session-scoping rule
+  stays, but the screen must SAY how many stocked SKUs are outside the active forecast —
+  next change.

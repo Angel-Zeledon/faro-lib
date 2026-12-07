@@ -112,8 +112,9 @@ def adjusted_value(base: float, pct_bp: int) -> float:
 
 def forecast_value_added(points: Sequence[dict]) -> dict:
     """The engine's `forecast_value_added` over {base, pct_bp, actual} points,
-    with sequential sums, and one deliberate difference: a perfect statistical
-    forecast that an adjustment spoiled is "worsened", not "neutral"."""
+    with sequential sums (the reason this twin exists). The verdict rules are the
+    engine's, including "a perfect statistical forecast that an adjustment spoiled
+    is worsened, not neutral" (ForecastingCore `evaluation/realized.py`)."""
     n = len(points)
     if n == 0:
         return {"n_points": 0, "base_error": 0.0, "adjusted_error": 0.0, "actual_total": 0.0,

@@ -136,9 +136,17 @@ class TestTheSurfaceIsReal:
 
     def test_the_surface_is_large_and_the_exclusions_are_not(self):
         """The owner asked for every action; guard against a rule bug that
-        quietly exposes nothing (every assertion above could still pass)."""
-        assert len(exposed_routes(app)) > 150
-        assert 0 < len(excluded_routes(app)) < len(exposed_routes(app))
+        quietly exposes nothing (every assertion above could still pass).
+
+        The floor is absolute, not "fewer excluded than exposed": since the Rust
+        port (2026-12-02) the internal surface (auth, SCIM, MFA, roles, approval
+        chains, ...) is about as large as the public one, every exclusion with its
+        own written reason, and that comparison stopped saying anything. 369 were
+        exposed on 2026-12-06; a rule bug that drops a large part trips this."""
+        assert len(exposed_routes(app)) > 300
+        excluded = excluded_routes(app)
+        assert excluded, "nothing is internal: the auth and admin routes are exposed"
+        assert all(reason.strip() for _m, _p, reason in excluded)
 
 
 class TestEveryExposedOperationIsDocumented:

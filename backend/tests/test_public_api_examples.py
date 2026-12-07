@@ -250,9 +250,12 @@ def test_every_captured_response_conforms_to_its_own_schema():
 
 def test_json_responses_use_the_documented_envelope():
     """The guide says every JSON answer is {success, data, meta}. The MCP
-    endpoint is JSON-RPC and says so; nothing else may differ."""
+    endpoint is JSON-RPC and says so; the inventory-sync profile schema is a
+    raw JSON Schema document (editors and validators fetch it by URL, an envelope
+    would make it not a schema); nothing else may differ."""
+    raw_documents = {"post-mcp", "get-inventory-sync-schema-profile.json"}
     for ident, rec in _examples().items():
-        if "example" not in rec or ident == "post-mcp":
+        if "example" not in rec or ident in raw_documents:
             continue
         body = rec["example"]
         assert isinstance(body, dict) and body.get("success") is True and "data" in body and "meta" in body, ident
