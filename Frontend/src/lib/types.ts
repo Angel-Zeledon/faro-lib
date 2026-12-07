@@ -1908,6 +1908,50 @@ export interface PromotionSnapshot {
   history_source: 'flags' | 'planned' | 'flags+planned' | 'none' | null
   skus:           Record<string, PromotionUplift>
   categories:     Record<string, PromotionUplift & { n_skus?: number }>
+  /** What past promotions of these SKUs did to their category / supplier
+   *  mates. Absent on promotions learned before it existed. */
+  sibling_effects?: PromotionSiblingEffects
+}
+
+/** One sibling a promoted SKU consistently took sales from (cannibalized) or
+ *  lent sales to (halo), measured on its past promotions. Advisory only. */
+export interface PromotionSiblingEffect {
+  sku:          string
+  relation:     'category' | 'supplier' | 'category+supplier'
+  direction:    'cannibalized' | 'halo'
+  /** Typical change of the sibling's sales during the promotions, in percent. */
+  change_pct:   number
+  ratio:        number
+  /** Past promotions compared, and how many moved the reported way. */
+  n_windows:    number
+  n_consistent: number
+  z:            number | null
+  windows:      { start_date: string; end_date: string; change_pct: number }[]
+}
+
+export type PromotionSiblingReason =
+  | 'no_history' | 'fewer_than_two_promotions' | 'not_analysed' | 'no_siblings'
+  | 'no_comparable_windows' | 'no_consistent_effect'
+
+export interface PromotionSiblingFocal {
+  sku:              string
+  status:           'effects' | 'insufficient_evidence'
+  reason:           PromotionSiblingReason | null
+  /** This SKU's past promotions the evidence rests on. */
+  n_windows:        number
+  windows:          { start_date: string; end_date: string }[]
+  n_siblings:       number
+  n_siblings_total: number
+  effects:          PromotionSiblingEffect[]
+}
+
+export interface PromotionSiblingEffects {
+  status:         'computed' | 'unavailable'
+  /** Why nothing could be read (no_session, no_dataset, …) when unavailable. */
+  reason:         string | null
+  focal:          PromotionSiblingFocal[]
+  n_focal:        number
+  n_with_effects: number
 }
 
 export interface PromotionOutcomeSku {

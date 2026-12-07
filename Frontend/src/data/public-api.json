@@ -2,8 +2,8 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 368,
-  "read": 207,
+  "total": 369,
+  "read": 208,
   "write": 161
  },
  "limits": {
@@ -14485,6 +14485,64 @@
       {
        "status": 403,
        "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-promotions-sibling-effects",
+     "method": "GET",
+     "path": "/promotions/sibling-effects",
+     "tag": "inventory-promotions",
+     "scope": "read",
+     "summary": "Promotion Sibling Effects",
+     "description": "What past promotions of these SKUs did to the other SKUs of their category or supplier (cannibalisation and halo), read-only; changes no forecast or purchase.",
+     "parameters": [
+      {
+       "name": "scope_type",
+       "in": "query",
+       "required": true,
+       "schema": {
+        "type": "string",
+        "max_length": 20
+       },
+       "example": "<scope_type>"
+      },
+      {
+       "name": "scope_values",
+       "in": "query",
+       "required": true,
+       "schema": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "example": [
+        "scope_values"
+       ]
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
       },
       {
        "status": 429,

@@ -170,6 +170,27 @@ def _stock_categories(tenant_id: str) -> dict[str, str]:
     return {r["sku"]: r["category"] for r in rows}
 
 
+def _stock_attributes(tenant_id: str) -> dict[str, dict]:
+    """Category and supplier of every stock SKU (one row per SKU; when its
+    warehouse rows disagree the alphabetically first non-empty value wins,
+    as `_stock_categories` does)."""
+    rows = query(
+        "SELECT sku, MIN(NULLIF(TRIM(category), '')) AS category, "
+        "MIN(NULLIF(TRIM(supplier), '')) AS supplier FROM inventory_stock "
+        "WHERE tenant_id = %s GROUP BY sku", (tenant_id,))
+    return {r["sku"]: {"category": r["category"], "supplier": r["supplier"]} for r in rows}
+
+
+def _sibling_universe(in_scope: list[str], attrs: dict[str, dict]) -> set[str]:
+    """SKUs that share a category or a supplier with any SKU of the promotion."""
+    def key(v):
+        return str(v).strip().lower() if v else ""
+    cats = {key((attrs.get(s) or {}).get("category")) for s in in_scope} - {""}
+    sups = {key((attrs.get(s) or {}).get("supplier")) for s in in_scope} - {""}
+    return {s for s, a in attrs.items()
+            if key(a.get("category")) in cats or key(a.get("supplier")) in sups}
+
+
 def _sku_universe(tenant_id: str, promo: dict) -> tuple[list[str], dict[str, str]]:
     """(SKUs the promotion covers, category of every stock SKU)."""
     cats = _stock_categories(tenant_id)
@@ -246,7 +267,9 @@ def _read_history(tenant_id: str, src: dict, path: str, skus: set[str],
 
 def learn(tenant_id: str, promo: dict, today: Optional[date] = None) -> dict:
     """The uplift snapshot for this promotion: what StockAI learned for each of
-    its SKUs from past promotions, or why it could not."""
+    its SKUs from past promotions, or why it could not. It also carries
+    `sibling_effects`: what the past promotions of these SKUs did to their
+    category / supplier mates (read-only evidence, never applied to demand)."""
     from forecasting_core.evaluation.promotion_uplift import learn_promotion_uplift
 
     today = today or date.today()
@@ -256,29 +279,96 @@ def learn(tenant_id: str, promo: dict, today: Optional[date] = None) -> dict:
     in_scope, cats = _sku_universe(tenant_id, promo)
     src = _history_columns(tenant_id)
     if "error" in src:
-        return {**base, "reason": src["error"]}
+        return {**base, "reason": src["error"],
+                "sibling_effects": _siblings_unavailable(src["error"])}
     # Category mates give a thin SKU something to be shrunk toward.
     cat_names = {cats[s].strip().lower() for s in in_scope if s in cats}
     relevant = set(in_scope) | {s for s, c in cats.items() if c.strip().lower() in cat_names}
+    attrs = _stock_attributes(tenant_id)
+    read_set = relevant | _sibling_universe(in_scope, attrs)
     windows = _past_windows(tenant_id, today, promo.get("id"), cats)
-    hist = _read_history(tenant_id, src, src["dataset"]["file_path"], relevant,
-                         {s: w for s, w in windows.items() if s in relevant})
+    hist = _read_history(tenant_id, src, src["dataset"]["file_path"], read_set,
+                         {s: w for s, w in windows.items() if s in read_set})
     if "error" in hist:
-        return {**base, "reason": hist["error"]}
+        return {**base, "reason": hist["error"],
+                "sibling_effects": _siblings_unavailable(hist["error"])}
+    observations = hist["observations"]
+    # The uplift learns from exactly the SKUs it always did: supplier mates
+    # read for the sibling evidence must not move its pooled spread.
     learned = learn_promotion_uplift(
-        hist["observations"], {s: c.strip().lower() for s, c in cats.items()})
+        {s: o for s, o in observations.items() if s in relevant},
+        {s: c.strip().lower() for s, c in cats.items()})
+    has_flags = bool(hist.get("flagged_skus", set()) & relevant)
+    siblings = _siblings_from(observations, in_scope, attrs)
     skus = {s: e for s, e in learned["skus"].items() if s in set(in_scope)}
     categories = {c: e for c, e in learned["categories"].items() if c in cat_names}
     if not skus and not categories:
         return {**base, "reason": "no_promotions_in_history",
-                "history_source": "flags" if hist["has_flags"] else "none"}
+                "history_source": "flags" if has_flags else "none",
+                "sibling_effects": siblings}
     return {
         **base, "status": "learned", "session_id": src["session_id"],
         "dataset_id": src["dataset"]["id"],
-        "history_source": ("flags+planned" if hist["has_flags"] and windows else
-                           "flags" if hist["has_flags"] else "planned"),
-        "skus": skus, "categories": categories,
+        "history_source": ("flags+planned" if has_flags and windows else
+                           "flags" if has_flags else "planned"),
+        "skus": skus, "categories": categories, "sibling_effects": siblings,
     }
+
+
+# ── Siblings: what a promotion did to the products around it ────────────────
+# Read-only evidence for the person planning (gap #15, cannibalisation and
+# halo). The rule lives in forecasting_core.evaluation.promotion_siblings; it
+# never changes a forecast or a purchase quantity.
+
+# Focal SKUs returned in full; the rest are counted.
+MAX_SIBLING_FOCAL_ROWS = 100
+
+
+def _siblings_unavailable(reason: str) -> dict:
+    return {"status": "unavailable", "reason": reason, "focal": [],
+            "n_focal": 0, "n_with_effects": 0}
+
+
+def _siblings_from(observations: dict, in_scope: list[str], attrs: dict) -> dict:
+    from forecasting_core.evaluation.promotion_siblings import detect_sibling_effects
+
+    res = detect_sibling_effects(observations, in_scope, attrs)
+    rows = [{"sku": sku, **entry} for sku, entry in res["focal"].items()]
+    rows.sort(key=lambda r: (r["status"] != "effects", -r["n_windows"], r["sku"]))
+    return {
+        "status": "computed", "reason": None,
+        "focal": rows[:MAX_SIBLING_FOCAL_ROWS],
+        "n_focal": res["n_focal"],
+        "n_with_effects": sum(1 for r in rows if r["status"] == "effects"),
+    }
+
+
+def sibling_effects(tenant_id: str, scope_type: str, scope_values: list[str],
+                    today: Optional[date] = None) -> dict:
+    """For a promotion being planned (not saved yet): what the past promotions
+    of its SKUs did to the other SKUs of their category or supplier.
+
+    Returns `{"status": "computed" | "unavailable", "reason", "focal": [...],
+    "n_focal", "n_with_effects"}`; a focal entry with nothing to report says
+    why (`insufficient_evidence` + reason), never an empty answer."""
+    if scope_type not in SCOPE_TYPES:
+        raise AppError("promotion_scope_invalid", "scope_type must be 'sku' or 'category'")
+    values = _clean_scope(scope_type, scope_values)
+    today = today or date.today()
+    in_scope, cats = _sku_universe(tenant_id, {"scope_type": scope_type, "scope_values": values})
+    if not in_scope:
+        return _siblings_unavailable("no_skus_in_scope")
+    src = _history_columns(tenant_id)
+    if "error" in src:
+        return _siblings_unavailable(src["error"])
+    attrs = _stock_attributes(tenant_id)
+    read_set = set(in_scope) | _sibling_universe(in_scope, attrs)
+    windows = _past_windows(tenant_id, today, None, cats)
+    hist = _read_history(tenant_id, src, src["dataset"]["file_path"], read_set,
+                         {s: w for s, w in windows.items() if s in read_set})
+    if "error" in hist:
+        return _siblings_unavailable(hist["error"])
+    return _siblings_from(hist["observations"], in_scope, attrs)
 
 
 def _save_snapshot(tenant_id: str, promotion_id: str, snapshot: dict) -> None:
