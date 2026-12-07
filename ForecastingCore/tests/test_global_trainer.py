@@ -326,3 +326,41 @@ class TestServedModelSeesTheWholeHistory:
         windows, last_date = self._fit_windows(monkeypatch)
         assert len(windows) > 1, "the backtest fitted no fold models"
         assert all(w < last_date for w in windows[:-1])
+
+
+# ---------------------------------------------------------------------------
+# Threads
+# ---------------------------------------------------------------------------
+
+class TestThreads:
+    """The global model fits with one thread unless its params say otherwise.
+
+    It used every core (n_jobs=-1, or max_workers, which sizes the per-SKU pool,
+    not one fit's threads). In production two workers ran it at once on a shared
+    4-core host and OpenMP oversubscription made a 14-SKU trial take 100 minutes;
+    the same LightGBM fit measured there: 136 s with every thread, 9 s with one.
+    The per-SKU models already use one (models/factory.py)."""
+
+    def _fitted(self, **kw):
+        df = _catalogue(n_long=3, long_days=120)
+        trainer = GlobalTrainer(horizon=5, wfv_splits=2, **kw)
+        feats = _features(df)
+        seen = []
+        original = trainer._fit
+
+        def spy(rows, model_features):
+            model = original(rows, model_features)
+            seen.append(model.get_params()["n_jobs"])
+            return model
+
+        trainer._fit = spy
+        trainer.train(feats, group_cols=["sku"], target="demand", dt="date")
+        return seen
+
+    def test_one_thread_by_default_even_with_a_worker_pool(self):
+        seen = self._fitted(max_workers=4)
+        assert seen and set(seen) == {1}
+
+    def test_params_can_still_ask_for_more(self):
+        seen = self._fitted(params={"n_jobs": 3})
+        assert seen and set(seen) == {3}

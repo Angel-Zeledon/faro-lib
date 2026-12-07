@@ -565,8 +565,11 @@ class GlobalTrainer:
             return None
 
         categorical = [c for c in model_features if c.startswith(SERIES_CODE_PREFIX)]
-        n_jobs = self.max_workers if self.max_workers else -1
-        model = LGBMRegressor(**{**self.params, "n_jobs": n_jobs, "verbosity": -1})
+        # One thread unless the params ask for more. max_workers sizes the
+        # per-SKU pool, not one fit's OpenMP threads; with every thread, two
+        # workers on a shared host oversubscribed the CPU quota and one fit took
+        # 136 s instead of 9 s (measured in production, 2026-12-07).
+        model = LGBMRegressor(**{"n_jobs": 1, **self.params, "verbosity": -1})
         try:
             model.fit(
                 rows[model_features], rows["_y"].astype(float),
