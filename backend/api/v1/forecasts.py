@@ -368,6 +368,15 @@ async def reconcile_actuals(
     return ok({"matched_rows": inserted})
 
 
+def _int_or_one(v) -> int:
+    """A metric row's point count field, or 1 when it is missing or not a count."""
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return 1
+    return n if n > 0 else 1
+
+
 @router.get("/sessions/{session_id}/accuracy")
 def get_accuracy(
     session_id: str,
@@ -383,8 +392,13 @@ def get_accuracy(
         (session_id, user.tenant_id),
     )
     snapshots = [dict(r) for r in rows]
-    wapes = [s["wape"] for s in snapshots if s["wape"] is not None]
-    overall_wape = sum(wapes) / len(wapes) if wapes else None
+    # Volume-weighted, like every other accuracy figure: total miss over total
+    # units sold. The plain mean of per-row WAPEs let one day of a SKU that
+    # sold 1 unit (WAPE 300%) outweigh a month of the SKU that sold 10,000.
+    pairs = [(float(s["forecasted"]), float(s["actual"])) for s in snapshots
+             if s.get("forecasted") is not None and s.get("actual") is not None]
+    sold = sum(abs(a) for _, a in pairs)
+    overall_wape = (sum(abs(f - a) for f, a in pairs) / sold) if sold > 0 else None
     return ok({"snapshots": snapshots, "overall_wape": overall_wape, "threshold": threshold})
 
 
@@ -685,7 +699,11 @@ def get_forecast_total(
 
     hist_tot: dict[str, float] = {}
     fc_tot: dict[str, float] = {}
-    wapes: list[float] = []
+    # Units-weighted accuracy of the champions: miss and units per SKU, so the
+    # "all products" figure is total miss over total units, not the plain mean
+    # of WAPEs a long-tail SKU drives below zero.
+    missed_units = 0.0
+    scored_units = 0.0
     n_skus = 0
     for sku, models in forecasts_data.items():
         if not isinstance(models, dict) or not models:
@@ -711,8 +729,12 @@ def get_forecast_total(
                 fc_tot[p["date"]] = fc_tot.get(p["date"], 0.0) + p["value"]
         champ_row = next((r for r in sku_rows if r.get("model") == champion), None)
         w = champ_row.get("wape") if champ_row else None
-        if isinstance(w, (int, float)) and 0 <= w < 1e6:
-            wapes.append(float(w))
+        mae = champ_row.get("mae") if champ_row else None
+        if (isinstance(w, (int, float)) and isinstance(mae, (int, float))
+                and 0 < w < 1e6 and mae >= 0):
+            points = _int_or_one(champ_row.get("horizon_steps")) * _int_or_one(champ_row.get("n_folds"))
+            missed_units += float(mae) * points
+            scored_units += float(mae) * points / float(w)
 
     historical_raw = [{"date": d, "value": v} for d, v in sorted(hist_tot.items())]
     forecast_raw = [{"date": d, "value": v} for d, v in sorted(fc_tot.items())]
@@ -739,7 +761,7 @@ def get_forecast_total(
         "quality":                 None,
         "stats":                   None,
         "n_skus":                  n_skus,
-        "accuracy_wape":           (sum(wapes) / len(wapes)) if wapes else None,
+        "accuracy_wape":           (missed_units / scored_units) if scored_units > 0 else None,
     })
 
 

@@ -62,16 +62,32 @@ def _archived_clause(archived: str, alias: str = "") -> str:
     return f" AND {col} IS NULL"
 
 
-# Headline accuracy of a run, from the metric rows stored with its result:
-# 1 - the mean over SKUs of the best non-baseline model's WAPE. Naive baselines
-# are excluded for the same reason `compute_session_accuracy` excludes them.
-_ACCURACY_SQL = """
-    (SELECT 1 - AVG(best) FROM (
-         SELECT MIN((e->>'wape')::numeric) AS best
+# Headline accuracy of a run, from the metric rows stored with its result.
+# Naive baselines are excluded for the same reason `compute_session_accuracy`
+# excludes them. The headline accuracy is VOLUME-weighted: 1 - total error / total units,
+# over each SKU's best validated model. It used to be 1 - the plain mean of
+# per-SKU WAPEs, and a catalogue is mostly long tail: one SKU that sells next
+# to nothing scored a WAPE of 1,148,819,994 and took a 2,006-SKU run to
+# -94,557,451% ("0 %" on screen) while its volume-weighted accuracy was 24.7%;
+# the opposite run read 95.9% because 1,325 never-selling SKUs scored a perfect
+# 0 each (volume-weighted: 83.7%). Same exclusions as the purchasing panel's
+# `inventory.service` headline: 0/0 SKUs and the epsilon WAPEs (>= 1e6) say
+# nothing. A row's units are recovered as mae * points / wape.
+_NUM_RE = "'^-?[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$'"
+_ACCURACY_SQL = f"""
+    (SELECT CASE WHEN SUM(err / w) > 0 THEN 1 - SUM(err) / SUM(err / w) END FROM (
+         SELECT DISTINCT ON (e->>'sku')
+                (e->>'wape')::numeric AS w,
+                (e->>'mae')::numeric
+                  * GREATEST(CASE WHEN (e->>'horizon_steps') ~ '^[0-9]+$'
+                                  THEN (e->>'horizon_steps')::numeric ELSE 1 END, 1)
+                  * GREATEST(CASE WHEN (e->>'n_folds') ~ '^[0-9]+$'
+                                  THEN (e->>'n_folds')::numeric ELSE 1 END, 1) AS err
          FROM jsonb_array_elements(r.training_result->'metrics'->'rows') AS e
          WHERE COALESCE(e->>'type', '') <> 'baseline'
-           AND (e->>'wape') ~ '^-?[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$'
-         GROUP BY e->>'sku') per_sku)
+           AND (e->>'wape') ~ {_NUM_RE} AND (e->>'mae') ~ {_NUM_RE}
+           AND (e->>'wape')::numeric > 0 AND (e->>'wape')::numeric < 1e6
+         ORDER BY e->>'sku', (e->>'wape')::numeric) best)
 """
 _MODELS_SQL = """
     (SELECT ARRAY_AGG(DISTINCT e->>'model')

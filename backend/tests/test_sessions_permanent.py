@@ -386,8 +386,12 @@ class TestSessionLibrary:
             item["id"])["metrics"]["rows"]
         per_sku_best = {}
         for r in rows:
-            per_sku_best[r["sku"]] = min(per_sku_best.get(r["sku"], 9), r["wape"])
-        assert item["accuracy"] == pytest.approx(1 - sum(per_sku_best.values()) / len(per_sku_best), abs=1e-6)
+            if r["sku"] not in per_sku_best or r["wape"] < per_sku_best[r["sku"]]["wape"]:
+                per_sku_best[r["sku"]] = r
+        # Volume-weighted: total miss over total units (units = mae / wape).
+        missed = sum(r["mae"] for r in per_sku_best.values())
+        units = sum(r["mae"] / r["wape"] for r in per_sku_best.values())
+        assert item["accuracy"] == pytest.approx(1 - missed / units, abs=1e-6)
         by_acc = self._get(client, auth_headers, sort="accuracy", order="desc")
         assert by_acc["items"][0]["id"] == completed_session["id"]
 
