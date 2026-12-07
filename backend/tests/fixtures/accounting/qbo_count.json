@@ -1,0 +1,11 @@
+{
+  "_source": "https://developer.intuit.com/app/developer/qbo/docs/learn/explore-the-quickbooks-online-api/data-queries",
+  "_provenance": "A `select count(*)` query answers QueryResponse.totalCount. Intuit's reference renders in the browser and refused automated reads when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification.",
+  "qbo_not_fetched": true,
+  "body": {
+    "QueryResponse": {
+      "totalCount": 5
+    },
+    "time": "2015-12-09T11:12:44.000-08:00"
+  }
+}

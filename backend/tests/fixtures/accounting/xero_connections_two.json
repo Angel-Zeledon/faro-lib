@@ -1,0 +1,24 @@
+{
+  "_source": "https://developer.xero.com/documentation/guides/oauth2/auth-flow",
+  "_provenance": "Derived: the documented example plus a second organisation and a PRACTICE tenant, as when a person authorises several organisations at once.",
+  "body": [
+    {
+      "id": "7cb59f93-2964-421d-bb5e-a0f7a4572a44",
+      "tenantId": "fe79f7dd-b6d4-4a92-ba7b-538af6289c58",
+      "tenantName": "Demo Company (NZ)",
+      "tenantType": "ORGANISATION"
+    },
+    {
+      "id": "11111111-2964-421d-bb5e-a0f7a4572a44",
+      "tenantId": "22222222-b6d4-4a92-ba7b-538af6289c58",
+      "tenantName": "Second Org Ltd",
+      "tenantType": "ORGANISATION"
+    },
+    {
+      "id": "33333333-2964-421d-bb5e-a0f7a4572a44",
+      "tenantId": "44444444-b6d4-4a92-ba7b-538af6289c58",
+      "tenantName": "An Accounting Practice",
+      "tenantType": "PRACTICE"
+    }
+  ]
+}

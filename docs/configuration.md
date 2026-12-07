@@ -323,6 +323,41 @@ Register an application in the Tiendanube partners portal with the read_orders a
 
 Writable from the panel: `TIENDANUBE_CLIENT_ID`, `TIENDANUBE_CLIENT_SECRET`.
 
+## `quickbooks` - QuickBooks Online accounting connector: stock, costs and suppliers (beta, read-only).
+
+*Kind:* external service. *Editable from the panel:* yes. *Per tenant:* no. *Connection test:* no.
+
+**What is lost without it:** The QuickBooks option under 'Accounting' in Data sources reports itself unavailable and names this setting. Xero, online stores, uploads and database connections keep working.
+
+**Minimum to turn it on:** `QUICKBOOKS_CLIENT_ID`, `QUICKBOOKS_CLIENT_SECRET`
+
+Create an app in the Intuit developer portal with the com.intuit.quickbooks.accounting scope and register this redirect URI: <FRONTEND_URL>/api/v1/accounting/oauth/callback . The connector only reads inventory items and vendors; it never writes to QuickBooks.
+
+| Variable | Default | Notes | What it does |
+|---|---|---|---|
+| `QUICKBOOKS_CLIENT_ID` | - | required | Client ID of the Intuit app whose users authorise StockAI. |
+| `QUICKBOOKS_CLIENT_SECRET` | - | required, secret | Client secret of that Intuit app. |
+| `QUICKBOOKS_SANDBOX` | `false` | - | Read Intuit's sandbox companies instead of real ones. Only for an app's development keys; leave off in production. |
+
+Writable from the panel: `QUICKBOOKS_CLIENT_ID`, `QUICKBOOKS_CLIENT_SECRET`, `QUICKBOOKS_SANDBOX`.
+
+## `xero` - Xero accounting connector: stock, costs and suppliers (beta, read-only).
+
+*Kind:* external service. *Editable from the panel:* yes. *Per tenant:* no. *Connection test:* no.
+
+**What is lost without it:** The Xero option under 'Accounting' in Data sources reports itself unavailable and names this setting. QuickBooks, online stores, uploads and database connections keep working.
+
+**Minimum to turn it on:** `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`
+
+Create a web app in the Xero developer portal and register this redirect URI: <FRONTEND_URL>/api/v1/accounting/oauth/callback . StockAI asks only for offline_access, accounting.settings.read and accounting.contacts.read; it never writes to Xero.
+
+| Variable | Default | Notes | What it does |
+|---|---|---|---|
+| `XERO_CLIENT_ID` | - | required | Client id of the Xero app whose users authorise StockAI. |
+| `XERO_CLIENT_SECRET` | - | required, secret | Client secret of that Xero app. |
+
+Writable from the panel: `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`.
+
 ## `inbound_email` - Receive sales files forwarded by e-mail to a private per-account address.
 
 *Kind:* deployment. *Editable from the panel:* no. *Per tenant:* no. *Connection test:* no.

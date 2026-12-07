@@ -1,0 +1,31 @@
+{
+  "_source": "https://developer.xero.com/documentation/api/accounting/contacts",
+  "_provenance": "Derived: page 2 of 2 of the same walk; its supplier is archived-looking but ACTIVE.",
+  "body": {
+    "Status": "OK",
+    "pagination": {
+      "page": 2,
+      "pageSize": 2,
+      "pageCount": 2,
+      "itemCount": 3
+    },
+    "Contacts": [
+      {
+        "ContactID": "00000000-0000-0000-0000-0000000000a3",
+        "ContactStatus": "ACTIVE",
+        "Name": "Pacific Imports",
+        "EmailAddress": "",
+        "Phones": [
+          {
+            "PhoneType": "DEFAULT",
+            "PhoneNumber": "847-1294",
+            "PhoneAreaCode": "(626)",
+            "PhoneCountryCode": ""
+          }
+        ],
+        "IsSupplier": true,
+        "IsCustomer": false
+      }
+    ]
+  }
+}

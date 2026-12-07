@@ -423,6 +423,9 @@ app.include_router(pricing_router.router, prefix=_PREFIX)
 # Online-store connections: Shopify, MercadoLibre, Tiendanube (backend/commerce/).
 from backend.api.v1 import commerce as commerce_router  # noqa: E402
 app.include_router(commerce_router.router, prefix=_PREFIX)
+# Accounting-system connections: QuickBooks Online, Xero (backend/accounting/).
+from backend.api.v1 import accounting as accounting_router  # noqa: E402
+app.include_router(accounting_router.router, prefix=_PREFIX)
 from backend.api.v1 import inventory_import as inventory_import_router  # noqa: E402
 app.include_router(inventory_import_router.router, prefix=_PREFIX)
 from backend.api.v1 import inventory_recommendation_log as recommendation_log_router  # noqa: E402

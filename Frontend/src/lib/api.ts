@@ -5057,3 +5057,88 @@ export const updateStoreConnection = (id: string, body: Partial<Pick<StoreConnec
   request<StoreConnection>('PATCH', `/commerce/connections/${id}`, body)
 export const deleteStoreConnection = (id: string) =>
   request<{ deleted: boolean; dataset_id: string | null }>('DELETE', `/commerce/connections/${id}`)
+// ── Accounting systems: QuickBooks Online, Xero (backend/accounting/, beta) ──
+export type AccountingVendor = 'quickbooks' | 'xero'
+export interface AccountingVendorInfo {
+  vendor: AccountingVendor
+  available: boolean
+  /** Installation settings that are missing when the connector is unavailable. */
+  missing: string[]
+  beta: boolean
+}
+export interface AccountingProbe {
+  ok: boolean
+  failed_step: string | null
+  steps: { id: 'auth' | 'items' | 'vendors'; status: 'ok' | 'failed' | 'skipped'; code?: string; params?: Record<string, unknown> }[]
+  facts: { company_name?: string | null; items?: number; vendors?: number }
+}
+export interface AccountingStockResult {
+  state: 'ok' | 'held' | 'error'
+  code?: string
+  created?: number | null
+  updated?: number | null
+  rejected?: number | null
+}
+export interface AccountingRunStats {
+  error: string | null
+  items_read?: number
+  vendors_read?: number
+  items_report?: StoreReport
+  vendors_report?: StoreReport
+  suppliers?: { created: number; matched: number; matched_inactive: number }
+  stock?: AccountingStockResult
+  linked?: number
+}
+export interface AccountingConnection {
+  id: string
+  vendor: AccountingVendor
+  name: string
+  company_ref: string | null
+  company_name: string | null
+  company_choices: { id: string; name: string }[] | null
+  status: 'untested' | 'tested' | 'ok' | 'error' | 'blocked' | 'choose_company'
+  enabled: boolean
+  interval_minutes: number
+  stock_profile_id: string | null
+  tested_at: string | null
+  last_test: AccountingProbe | null
+  previewed_at: string | null
+  last_run_at: string | null
+  last_ok_at: string | null
+  last_error_code: string | null
+  last_error_params: Record<string, unknown> | null
+  last_stats: AccountingRunStats | null
+  next_run_at: string | null
+  has_credentials: boolean
+  running: boolean
+}
+export interface AccountingChange { sku: string; before: number | null; after: number }
+export interface AccountingPreview {
+  warehouse: string | null
+  warehouse_ambiguous: boolean
+  items: {
+    read: number; new: number; new_sample: string[]
+    stock_changes: number; stock_sample: AccountingChange[]
+    cost_changes: number; cost_sample: AccountingChange[]
+    unchanged: number; report: StoreReport
+  }
+  ceiling: { max: number | null; current: number; adding: number; exceeds: boolean }
+  suppliers: { read: number; create: number; create_sample: string[]; matched: number; matched_inactive: number; report: StoreReport }
+}
+export const getAccountingVendors = () => request<AccountingVendorInfo[]>('GET', '/accounting/vendors')
+export const getAccountingConnections = () => request<AccountingConnection[]>('GET', '/accounting/connections')
+export const startAccountingOauth = (body: { vendor: AccountingVendor; name?: string }) =>
+  request<{ connection_id: string; authorize_url: string }>('POST', '/accounting/oauth/start', body)
+export const chooseAccountingCompany = (id: string, companyId: string) =>
+  request<AccountingConnection>('POST', `/accounting/connections/${id}/company`, { company_id: companyId })
+export const testAccountingConnection = (id: string) =>
+  request<AccountingProbe>('POST', `/accounting/connections/${id}/test`)
+export const previewAccountingConnection = (id: string) =>
+  request<AccountingPreview>('POST', `/accounting/connections/${id}/preview`)
+export const importAccountingConnection = (id: string) =>
+  request<{ run: AccountingRunStats; connection: AccountingConnection }>('POST', `/accounting/connections/${id}/import`)
+export const updateAccountingConnection = (id: string, body: Partial<Pick<AccountingConnection,
+  'name' | 'enabled' | 'interval_minutes'>>) =>
+  request<AccountingConnection>('PATCH', `/accounting/connections/${id}`, body)
+export const deleteAccountingConnection = (id: string) =>
+  request<{ deleted: boolean }>('DELETE', `/accounting/connections/${id}`)

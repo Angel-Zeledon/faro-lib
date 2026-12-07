@@ -38,7 +38,7 @@ const input: React.CSSProperties = {
 }
 const label: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: C.muted, fontWeight: 600 }
 
-function Beta() {
+export function Beta() {
   const { t } = useLanguage()
   return (
     <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 7px', borderRadius: 999, border: `1px solid ${C.warn}`, color: C.warn, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -74,22 +74,25 @@ function Steps({ probe }: { probe: StoreProbe }) {
   )
 }
 
-function Report({ report }: { report: StoreReport }) {
+/** What a read could not use, in words. `prefix` is the catalogue branch whose
+ *  `<kind>` / `warn.<code>` keys describe it; an unknown kind is left out rather
+ *  than shown as a raw key. */
+export function Report({ report, prefix = 'commerce.report', title }: { report: StoreReport; prefix?: string; title?: string }) {
   const { t } = useLanguage()
   const lines: string[] = []
   for (const [kind, n] of Object.entries(report.skipped || {})) {
     const samples = (report.samples?.[kind] || []).join(', ')
-    const text = t(`commerce.report.${kind}`, { n, samples })
-    if (text !== `commerce.report.${kind}`) lines.push(text)
+    const text = t(`${prefix}.${kind}`, { n, samples })
+    if (text !== `${prefix}.${kind}`) lines.push(text)
   }
   for (const w of report.warnings || []) {
-    const text = t(`commerce.report.warn.${w}`)
-    if (text !== `commerce.report.warn.${w}`) lines.push(text)
+    const text = t(`${prefix}.warn.${w}`)
+    if (text !== `${prefix}.warn.${w}`) lines.push(text)
   }
   if (!lines.length) return null
   return (
     <div style={{ marginTop: 8, fontSize: 12, color: C.text }}>
-      <div style={{ color: C.dim, fontWeight: 600 }}>{t('commerce.report_title')}</div>
+      <div style={{ color: C.dim, fontWeight: 600 }}>{title ?? t('commerce.report_title')}</div>
       <ul style={{ margin: '4px 0 0', paddingLeft: 18, lineHeight: 1.5 }}>
         {lines.map(l => <li key={l}>{l}</li>)}
       </ul>

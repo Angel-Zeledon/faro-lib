@@ -1,0 +1,47 @@
+{
+  "_source": "https://developer.xero.com/documentation/api/accounting/contacts",
+  "_provenance": "Derived: page 1 of 2 of the documented `page` / `pagination` (page, pageSize, pageCount, itemCount) walk.",
+  "body": {
+    "Status": "OK",
+    "pagination": {
+      "page": 1,
+      "pageSize": 2,
+      "pageCount": 2,
+      "itemCount": 3
+    },
+    "Contacts": [
+      {
+        "ContactID": "00000000-0000-0000-0000-0000000000a1",
+        "ContactStatus": "ACTIVE",
+        "Name": "Andina Supplies",
+        "EmailAddress": "ventas@andina.example",
+        "Phones": [
+          {
+            "PhoneType": "DEFAULT",
+            "PhoneNumber": "847-1294",
+            "PhoneAreaCode": "(626)",
+            "PhoneCountryCode": ""
+          }
+        ],
+        "IsSupplier": true,
+        "IsCustomer": false
+      },
+      {
+        "ContactID": "00000000-0000-0000-0000-0000000000a2",
+        "ContactStatus": "ACTIVE",
+        "Name": "Retail Customer",
+        "EmailAddress": "",
+        "Phones": [
+          {
+            "PhoneType": "DEFAULT",
+            "PhoneNumber": "847-1294",
+            "PhoneAreaCode": "(626)",
+            "PhoneCountryCode": ""
+          }
+        ],
+        "IsSupplier": false,
+        "IsCustomer": true
+      }
+    ]
+  }
+}

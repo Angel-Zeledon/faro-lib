@@ -677,6 +677,35 @@ EVENTS: dict[str, EventSpec] = {
         detail_keys=("connection_name",),
     ),
 
+    # ── Accounting systems (backend/accounting/) ─────────────────────────────
+    # Same split as the online stores: connecting and importing are history; a
+    # connection that stopped or keeps failing, and stock held by the brake,
+    # need a person.
+    "accounting.connected": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("connection_name", "vendor"),
+    ),
+    "accounting.sync_applied": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("connection_name", "items", "suppliers_created"),
+    ),
+    "accounting.sync_failed": EventSpec(
+        kind="data", severity=WARNING,
+        detail_keys=("connection_name",),
+    ),
+    "accounting.blocked": EventSpec(
+        kind="data", severity=CRITICAL,
+        detail_keys=("connection_name",),
+    ),
+    "accounting.recovered": EventSpec(
+        kind="data", severity=INFO,
+        detail_keys=("connection_name",),
+    ),
+    "accounting.stock_held": EventSpec(
+        kind="data", severity=WARNING,
+        detail_keys=("connection_name",),
+    ),
+
     # ── File drops (backend/file_drop/) ──────────────────────────────────────
     # A file applied is history. A file held for a person or rejected, and a source
     # that stopped or keeps failing, need a decision, so they reach the bell.
@@ -1163,6 +1192,10 @@ REASONS: tuple[str, ...] = (
     "commerce_sync_stopped",
     "commerce_sync_failing",
     "commerce_stock_held",
+    # an accounting connection stopped, keeps failing, or its stock was held; params: connection_name, code
+    "accounting_sync_stopped",
+    "accounting_sync_failing",
+    "accounting_stock_held",
     # an outbound webhook gave up on `days` different days in a row
     "webhook_failing_for_days",
     # the audit stream gave up on `days` different days, or its address is refused

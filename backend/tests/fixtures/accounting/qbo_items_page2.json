@@ -1,0 +1,79 @@
+{
+  "_source": "https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/item",
+  "_provenance": "Derived: the second (last, short) page of STARTPOSITION/MAXRESULTS paging. Intuit's reference renders in the browser and refused automated reads when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification.",
+  "qbo_not_fetched": true,
+  "body": {
+    "QueryResponse": {
+      "Item": [
+        {
+          "Id": "21",
+          "Name": "Rock Fountain",
+          "FullyQualifiedName": "Rock Fountain",
+          "Type": "Inventory",
+          "Active": true,
+          "TrackQtyOnHand": true,
+          "UnitPrice": 0,
+          "Taxable": false,
+          "sparse": false,
+          "domain": "QBO",
+          "SyncToken": "0",
+          "InvStartDate": "2015-01-01",
+          "IncomeAccountRef": {
+            "value": "79",
+            "name": "Sales of Product Income"
+          },
+          "ExpenseAccountRef": {
+            "value": "80",
+            "name": "Cost of Goods Sold"
+          },
+          "AssetAccountRef": {
+            "value": "81",
+            "name": "Inventory Asset"
+          },
+          "MetaData": {
+            "CreateTime": "2015-12-09T11:12:39-08:00",
+            "LastUpdatedTime": "2015-12-09T11:12:41-08:00"
+          },
+          "QtyOnHand": 2,
+          "PurchaseCost": 125.0
+        },
+        {
+          "Id": "22",
+          "Name": "Sprinkler Pipes",
+          "FullyQualifiedName": "Sprinkler Pipes",
+          "Type": "Inventory",
+          "Active": true,
+          "TrackQtyOnHand": true,
+          "UnitPrice": 0,
+          "Taxable": false,
+          "sparse": false,
+          "domain": "QBO",
+          "SyncToken": "0",
+          "InvStartDate": "2015-01-01",
+          "IncomeAccountRef": {
+            "value": "79",
+            "name": "Sales of Product Income"
+          },
+          "ExpenseAccountRef": {
+            "value": "80",
+            "name": "Cost of Goods Sold"
+          },
+          "AssetAccountRef": {
+            "value": "81",
+            "name": "Inventory Asset"
+          },
+          "MetaData": {
+            "CreateTime": "2015-12-09T11:12:39-08:00",
+            "LastUpdatedTime": "2015-12-09T11:12:41-08:00"
+          },
+          "Sku": "SP-3",
+          "QtyOnHand": -4,
+          "PurchaseCost": 2.75
+        }
+      ],
+      "startPosition": 4,
+      "maxResults": 2
+    },
+    "time": "2015-12-09T11:12:40.100-08:00"
+  }
+}

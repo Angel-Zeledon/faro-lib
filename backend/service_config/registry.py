@@ -1512,6 +1512,74 @@ TIENDANUBE = Service(
 )
 
 
+QUICKBOOKS = Service(
+    key="quickbooks",
+    kind="external",
+    summary="QuickBooks Online accounting connector: stock, costs and suppliers (beta, read-only).",
+    what_breaks=(
+        "The QuickBooks option under 'Accounting' in Data sources reports itself "
+        "unavailable and names this setting. Xero, online stores, uploads and "
+        "database connections keep working."
+    ),
+    docs_note=(
+        "Create an app in the Intuit developer portal with the "
+        "com.intuit.quickbooks.accounting scope and register this redirect URI: "
+        "<FRONTEND_URL>/api/v1/accounting/oauth/callback . The connector only reads "
+        "inventory items and vendors; it never writes to QuickBooks."
+    ),
+    fields=(
+        ConfigField(
+            key="quickbooks_client_id", env="QUICKBOOKS_CLIENT_ID", required=True,
+            doc="Client ID of the Intuit app whose users authorise StockAI.",
+            example="ABcdEF0123456789",
+        ),
+        ConfigField(
+            key="quickbooks_client_secret", env="QUICKBOOKS_CLIENT_SECRET",
+            required=True, secret=True,
+            doc="Client secret of that Intuit app.",
+            example="change-me",
+        ),
+        ConfigField(
+            key="quickbooks_sandbox", env="QUICKBOOKS_SANDBOX", kind="bool",
+            doc="Read Intuit's sandbox companies instead of real ones. Only for an "
+                "app's development keys; leave off in production.",
+            default="false", example="false",
+        ),
+    ),
+)
+
+
+XERO = Service(
+    key="xero",
+    kind="external",
+    summary="Xero accounting connector: stock, costs and suppliers (beta, read-only).",
+    what_breaks=(
+        "The Xero option under 'Accounting' in Data sources reports itself "
+        "unavailable and names this setting. QuickBooks, online stores, uploads "
+        "and database connections keep working."
+    ),
+    docs_note=(
+        "Create a web app in the Xero developer portal and register this redirect "
+        "URI: <FRONTEND_URL>/api/v1/accounting/oauth/callback . StockAI asks only "
+        "for offline_access, accounting.settings.read and accounting.contacts.read; "
+        "it never writes to Xero."
+    ),
+    fields=(
+        ConfigField(
+            key="xero_client_id", env="XERO_CLIENT_ID", required=True,
+            doc="Client id of the Xero app whose users authorise StockAI.",
+            example="0123456789ABCDEF0123456789ABCDEF",
+        ),
+        ConfigField(
+            key="xero_client_secret", env="XERO_CLIENT_SECRET",
+            required=True, secret=True,
+            doc="Client secret of that Xero app.",
+            example="change-me",
+        ),
+    ),
+)
+
+
 SERVICES: tuple[Service, ...] = (
     CORE,
     LLM,
@@ -1526,6 +1594,8 @@ SERVICES: tuple[Service, ...] = (
     SOCIAL_LOGIN,
     MERCADOLIBRE,
     TIENDANUBE,
+    QUICKBOOKS,
+    XERO,
     INBOUND_EMAIL,
     ENTERPRISE_SSO,
     WORKER,

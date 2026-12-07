@@ -1,0 +1,15 @@
+{
+  "_source": "https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/companyinfo",
+  "_provenance": "The CompanyInfo read response (CompanyName, Country, Id = the realmId). Intuit's reference renders in the browser and refused automated reads when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification.",
+  "qbo_not_fetched": true,
+  "body": {
+    "CompanyInfo": {
+      "CompanyName": "Sandbox Company_US_1",
+      "LegalName": "Sandbox Company_US_1",
+      "Country": "US",
+      "Id": "1",
+      "SyncToken": "4"
+    },
+    "time": "2015-12-09T11:12:43.000-08:00"
+  }
+}

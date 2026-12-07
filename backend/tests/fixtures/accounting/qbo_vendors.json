@@ -1,0 +1,43 @@
+{
+  "_source": "https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/vendor",
+  "_provenance": "Vendor 'Books by Bessie' (Id 30: DisplayName, CompanyName, PrimaryEmailAddr, PrimaryPhone) and 'Bob's Burger Joint' (Id 56) follow the sandbox company the reference's examples use. The vendor with only a CompanyName is derived. Intuit's reference renders in the browser and refused automated reads when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification.",
+  "qbo_not_fetched": true,
+  "body": {
+    "QueryResponse": {
+      "Vendor": [
+        {
+          "Id": "30",
+          "DisplayName": "Books by Bessie",
+          "CompanyName": "Books by Bessie",
+          "Active": true,
+          "PrimaryEmailAddr": {
+            "Address": "Books@Intuit.com"
+          },
+          "PrimaryPhone": {
+            "FreeFormNumber": "(650) 555-7745"
+          },
+          "Vendor1099": false,
+          "Balance": 0,
+          "SyncToken": "0"
+        },
+        {
+          "Id": "56",
+          "DisplayName": "Bob's Burger Joint",
+          "Active": true,
+          "Vendor1099": false,
+          "Balance": 0,
+          "SyncToken": "0"
+        },
+        {
+          "Id": "57",
+          "CompanyName": "Hall Properties",
+          "Active": true,
+          "SyncToken": "0"
+        }
+      ],
+      "startPosition": 1,
+      "maxResults": 3
+    },
+    "time": "2015-12-09T11:12:42.000-08:00"
+  }
+}

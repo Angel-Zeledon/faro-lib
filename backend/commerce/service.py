@@ -50,7 +50,6 @@ OAUTH_VENDORS = ("mercadolibre", "tiendanube")
 MAX_CONNECTIONS_PER_TENANT = 5
 LEASE_MINUTES = 30
 OAUTH_TTL_MINUTES = 15
-PART_ROWS = 5000
 STATUS_OK, STATUS_ERROR, STATUS_BLOCKED = "ok", "error", "blocked"
 DATE_COLUMN = "date"
 
@@ -163,25 +162,8 @@ def _refresh_guard(connection_id: str):
     the authorisation is revoked and the connection blocked. The stored
     credentials are locked (`FOR UPDATE`) for the refresh: a caller that arrives
     second reads the pair the first one stored and spends nothing."""
-    from backend.datasources import secrets
-    from backend.db.connection import transaction
-
-    def guard(current: dict, do_refresh) -> dict:
-        import time
-        with transaction() as conn:
-            r = query_one("SELECT credentials_enc FROM commerce_connections WHERE id = %s FOR UPDATE",
-                          (connection_id,), conn=conn)
-            if not r or not r.get("credentials_enc"):
-                return do_refresh(current)           # deleted meanwhile: nothing to store
-            stored = json.loads(secrets.decrypt(r["credentials_enc"]))
-            if (stored.get("refresh_token") != current.get("refresh_token")
-                    and int(stored.get("expires_at") or 0) - time.time() > mercadolibre.REFRESH_MARGIN_S):
-                return stored                         # somebody else just refreshed
-            fresh = do_refresh(stored)
-            execute("UPDATE commerce_connections SET credentials_enc = %s, updated_at = NOW() WHERE id = %s",
-                    (secrets.encrypt(json.dumps(fresh)), connection_id), conn=conn)
-            return fresh
-    return guard
+    from backend.commerce.tokens import stored_refresh_guard
+    return stored_refresh_guard("commerce_connections", connection_id, mercadolibre.REFRESH_MARGIN_S)
 
 
 def connector_for(row: dict) -> base.Connector:
@@ -643,35 +625,13 @@ def run(row: dict) -> dict:
 # ── Stock, through the inventory sync ────────────────────────────────────────
 
 def _ensure_profile(row: dict) -> dict:
-    from backend.inventory_sync import profiles
-    tenant_id = row["tenant_id"]
-    if row.get("stock_profile_id"):
-        existing = profiles.get(tenant_id, row["stock_profile_id"])
-        if existing:
-            return existing
-    name = f"{row['name']} (online store)"[:100]
-    if query_one("SELECT 1 AS x FROM inventory_sync_profiles WHERE tenant_id = %s AND name = %s",
-                 (tenant_id, name)):
-        name = f"{name[:90]} ({row['id'][:6]})"
-    # The store's stock is ONE total per SKU, so it needs ONE warehouse to land in:
-    # a company with none yet gets it created (as the first stock file does); a
-    # company with a default warehouse, or only one, uses that; with several and no
-    # default, the rows are refused (`unknown_warehouse`) and the stock is held
-    # rather than guessed into the wrong place.
-    houses = query("SELECT name, is_default FROM warehouses WHERE tenant_id = %s", (tenant_id,)) or []
-    chosen = next((h["name"] for h in houses if h["is_default"]), None) or (
-        houses[0]["name"] if len(houses) == 1 else None)
-    profile = profiles.create(tenant_id, row.get("created_by") or "system", {
-        "name": name, "source_kind": "push", "stock_model": "snapshot",
-        "allow_new_warehouses": not houses, "default_warehouse": chosen,
-        "mapping": {"sku": {"column": "sku"}, "current_stock": {"column": "current_stock"},
-                    "display_name": {"column": "display_name"}},
-        # A SKU the store does not list is never zeroed because it is absent.
-        "missing_policy": "ignore", "negative_policy": "reject", "duplicate_policy": "reject",
-        "interval_minutes": max(profiles.min_interval(), int(row["interval_minutes"])),
-    })
-    execute("UPDATE commerce_connections SET stock_profile_id = %s WHERE id = %s", (profile["id"], row["id"]))
-    row["stock_profile_id"] = profile["id"]
+    from backend.commerce import stock_push
+    profile = stock_push.ensure_profile(
+        row["tenant_id"], row.get("created_by") or "system", row.get("stock_profile_id"),
+        f"{row['name']} (online store)", int(row["interval_minutes"]), suffix=row["id"])
+    if profile["id"] != row.get("stock_profile_id"):
+        execute("UPDATE commerce_connections SET stock_profile_id = %s WHERE id = %s", (profile["id"], row["id"]))
+        row["stock_profile_id"] = profile["id"]
     return profile
 
 
@@ -688,9 +648,7 @@ def _stock_state(row: dict, state: str, stats: dict, *, event: Optional[tuple[st
 def _sync_stock(row: dict, conn: base.Connector) -> dict:
     """Push the store's stock as one full snapshot through the inventory sync.
     Never raises: stock failing must not undo sales that arrived."""
-    from uuid import uuid4
-
-    from backend.inventory_sync import ingest, profiles
+    from backend.commerce import stock_push
     tenant_id, user_id = row["tenant_id"], row.get("created_by") or "system"
     try:
         rows, report = conn.read_stock()
@@ -704,17 +662,7 @@ def _sync_stock(row: dict, conn: base.Connector) -> dict:
                             event=("commerce_stock_empty", "held"))
     try:
         profile = _ensure_profile(row)
-        if not profile.get("enabled"):
-            ingest.ingest(tenant_id, user_id, profile["id"], batch_id=f"preview-{uuid4().hex[:16]}",
-                          rows=rows[:2000], dry_run=True)
-            profiles.set_enabled(tenant_id, profile["id"], True)
-        key = f"cm-{row['id'][:8]}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
-        pieces = [rows[i:i + PART_ROWS] for i in range(0, len(rows), PART_ROWS)]
-        out: dict = {}
-        for n, piece in enumerate(pieces, start=1):
-            out = ingest.ingest(tenant_id, user_id, profile["id"], batch_id=f"{key}-{n}", rows=piece,
-                                snapshot_id=key, last=(n == len(pieces)))
-        result = out.get("run") or {}
+        result = stock_push.push_snapshot(tenant_id, user_id, profile, rows, f"cm-{row['id'][:8]}")
     except AppError as exc:
         return _stock_state(row, "held" if exc.code == "inventory_sync_paused" else "error",
                             {**stats, "code": exc.code}, event=(exc.code, "held"))

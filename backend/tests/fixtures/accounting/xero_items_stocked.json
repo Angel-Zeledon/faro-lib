@@ -1,0 +1,90 @@
+{
+  "_source": "https://developer.xero.com/documentation/api/accounting/items",
+  "_provenance": "Derived from the documented Item schema (Code, Name, IsTrackedAsInventory, QuantityOnHand, PurchaseDetails.UnitPrice) to exercise stock with quantities, a negative quantity, a tracked item with no purchase price and a duplicated code. The first entry is the documentation's own tracked example with a quantity set.",
+  "body": {
+    "Id": "derived",
+    "Status": "OK",
+    "Items": [
+      {
+        "ItemID": "5a70a272-a481-4bcf-a8ca-efffd923ab48",
+        "Code": "fg78Ac",
+        "Description": "Fender Stratocaster Sunburst",
+        "PurchaseDescription": "Fender Stratocaster Sunburst",
+        "UpdatedDateUTC": "/Date(1552331874000+0000)/",
+        "PurchaseDetails": {
+          "UnitPrice": 1500.0,
+          "COGSAccountCode": "500",
+          "TaxType": ""
+        },
+        "SalesDetails": {
+          "UnitPrice": 5000.0,
+          "AccountCode": "200",
+          "TaxType": "OUTPUT2"
+        },
+        "Name": "Fender Stratocaster",
+        "IsTrackedAsInventory": true,
+        "InventoryAssetAccountCode": "140",
+        "TotalCostPool": 0.0,
+        "QuantityOnHand": 12.0,
+        "QuantityAvailable": 0.0,
+        "QuantityOnBackOrder": 0.0,
+        "IsSold": true,
+        "IsPurchased": true
+      },
+      {
+        "ItemID": "00000000-0000-0000-0000-000000000002",
+        "Code": "STR-09",
+        "Name": "Strings 09 gauge",
+        "IsTrackedAsInventory": true,
+        "QuantityOnHand": 140.0,
+        "PurchaseDetails": {
+          "UnitPrice": 3.25
+        }
+      },
+      {
+        "ItemID": "00000000-0000-0000-0000-000000000003",
+        "Code": "AMP-01",
+        "Name": "Amplifier",
+        "IsTrackedAsInventory": true,
+        "QuantityOnHand": -2.0,
+        "PurchaseDetails": {
+          "UnitPrice": 220.0
+        }
+      },
+      {
+        "ItemID": "00000000-0000-0000-0000-000000000004",
+        "Code": "PICK-1",
+        "Name": "Picks (bag)",
+        "IsTrackedAsInventory": true,
+        "QuantityOnHand": 30.0,
+        "PurchaseDetails": {}
+      },
+      {
+        "ItemID": "00000000-0000-0000-0000-000000000005",
+        "Code": "str-09",
+        "Name": "Strings duplicate",
+        "IsTrackedAsInventory": true,
+        "QuantityOnHand": 1.0,
+        "PurchaseDetails": {
+          "UnitPrice": 3.0
+        }
+      },
+      {
+        "ItemID": "c8c54d65-f3f2-452d-926e-bf450b12fb07",
+        "Code": "123",
+        "Description": "Guitars Fender Strat",
+        "UpdatedDateUTC": "/Date(1551981476267+0000)/",
+        "PurchaseDetails": {},
+        "SalesDetails": {
+          "UnitPrice": 5000.0,
+          "AccountCode": "200",
+          "TaxType": "OUTPUT2"
+        },
+        "Name": "Guitars",
+        "IsTrackedAsInventory": false,
+        "IsSold": true,
+        "IsPurchased": false
+      }
+    ]
+  }
+}

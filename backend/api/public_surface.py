@@ -73,6 +73,7 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
 
 # ── Tags a key never reaches, and why ────────────────────────────────────────
 INTERNAL_TAGS: dict[str, str] = {
+    "accounting": "an accounting connection holds the company's own QuickBooks or Xero authorisation and decides what replaces its stock, costs and suppliers; a person authorises it in the vendor's own screen and previews it on the data screen",
     "commerce": "a store connection holds the company's own store credentials and decides what replaces a sales dataset; a person sets it up on the data screen",
     "modules": "switching an optional module on or off is a company administrator's decision on the settings screen; a key must not change what a company runs",
     "data-cleanup": "a bulk clear of stock or suppliers is a person's decision after a bad upload, confirmed by typing the company's name; a key with write scope must never be able to empty a company",

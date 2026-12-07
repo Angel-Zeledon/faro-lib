@@ -24,7 +24,7 @@ import { pt } from './serviceConfig.pt'
 export type ServiceKey =
   | 'core' | 'llm' | 'email' | 'whatsapp' | 'sms' | 'rag'
   | 'secret_storage' | 'contact' | 'billing' | 'social_login' | 'inbound_email' | 'enterprise_sso' | 'worker' | 'limits' | 'api_surface' | 'operations'
-  | 'mercadolibre' | 'tiendanube'
+  | 'mercadolibre' | 'tiendanube' | 'quickbooks' | 'xero'
   | 'secret_storage' | 'contact' | 'social_login' | 'inbound_email' | 'enterprise_sso' | 'worker' | 'limits' | 'sql_sources' | 'api_surface' | 'operations' | 'ai_provider'
 
 /** Field keys, exactly as the registry declares them (= `Settings` attributes). */
@@ -52,6 +52,8 @@ export type FieldKey =
   | 'apple_oauth_service_id' | 'apple_oauth_team_id' | 'apple_oauth_key_id'
   | 'apple_oauth_private_key'
   | 'mercadolibre_client_id' | 'mercadolibre_client_secret' | 'tiendanube_client_id' | 'tiendanube_client_secret'
+  | 'quickbooks_client_id' | 'quickbooks_client_secret' | 'quickbooks_sandbox'
+  | 'xero_client_id' | 'xero_client_secret'
   | 'inbound_email_domain' | 'inbound_email_secret'
   | 'enterprise_sso_enabled'
   | 'worker_enabled' | 'scheduler_enabled' | 'worker_id'
@@ -242,6 +244,18 @@ const es: ServiceConfigCopy = {
       whatBreaks: 'La opción Tiendanube en «Tienda en línea» de Datos se declara no disponible y nombra este ajuste. Shopify, MercadoLibre, los archivos y las bases de datos siguen funcionando.',
       note: 'Registra una aplicación en el portal de socios de Tiendanube con los permisos read_orders y read_products y esta URL de redirección: <FRONTEND_URL>/api/v1/commerce/oauth/callback. El ID de cliente es el ID de la aplicación en la URL de autorización.',
     },
+    quickbooks: {
+      name: 'QuickBooks Online (contabilidad, beta)',
+      summary: 'Lee existencias, costos de compra y proveedores de QuickBooks Online. Solo lectura.',
+      whatBreaks: 'La opción QuickBooks en «Contabilidad» de Datos se declara no disponible y nombra este ajuste. Xero, las tiendas en línea, los archivos y las bases de datos siguen funcionando.',
+      note: 'Crea una aplicación en el portal de desarrolladores de Intuit con el permiso com.intuit.quickbooks.accounting y registra esta URI de redirección: <FRONTEND_URL>/api/v1/accounting/oauth/callback. El conector solo lee productos de inventario y proveedores; nunca escribe en QuickBooks.',
+    },
+    xero: {
+      name: 'Xero (contabilidad, beta)',
+      summary: 'Lee existencias, costos de compra y proveedores de Xero. Solo lectura.',
+      whatBreaks: 'La opción Xero en «Contabilidad» de Datos se declara no disponible y nombra este ajuste. QuickBooks, las tiendas en línea, los archivos y las bases de datos siguen funcionando.',
+      note: 'Crea una aplicación web en el portal de desarrolladores de Xero y registra esta URI de redirección: <FRONTEND_URL>/api/v1/accounting/oauth/callback. StockAI solo pide offline_access, accounting.settings.read y accounting.contacts.read; nunca escribe en Xero.',
+    },
     inbound_email: {
       name: 'Ventas por correo',
       summary: 'Recibir archivos de ventas reenviados por correo a una dirección privada de cada cuenta.',
@@ -361,6 +375,11 @@ const es: ServiceConfigCopy = {
     mercadolibre_client_secret: 'Clave secreta de esa aplicación de MercadoLibre.',
     tiendanube_client_id: 'ID de aplicación (ID de cliente) de la aplicación de Tiendanube.',
     tiendanube_client_secret: 'Secreto de cliente de esa aplicación de Tiendanube.',
+    quickbooks_client_id: 'ID de cliente de la aplicación de Intuit con la que tus usuarios autorizan a StockAI.',
+    quickbooks_client_secret: 'Secreto de cliente de esa aplicación de Intuit.',
+    quickbooks_sandbox: 'Leer las empresas de prueba (sandbox) de Intuit en vez de las reales. Solo para las llaves de desarrollo; déjalo apagado en producción.',
+    xero_client_id: 'ID de cliente de la aplicación de Xero con la que tus usuarios autorizan a StockAI.',
+    xero_client_secret: 'Secreto de cliente de esa aplicación de Xero.',
     inbound_email_domain: 'Dominio donde viven las direcciones de cada cuenta (sales+<token>@<dominio>). Su registro MX debe apuntar a tu proveedor de correo entrante.',
     inbound_email_secret: 'Secreto compartido que autentica las llamadas del webhook del proveedor. Usa una cadena larga y aleatoria; si lo cambias, actualiza también el webhook del proveedor.',
     worker_enabled: 'Corre en este proceso el ciclo que toma y entrena los trabajos.',
@@ -563,6 +582,18 @@ const en: ServiceConfigCopy = {
       whatBreaks: 'The Tiendanube option under "Online store" in Data reports itself unavailable and names this setting. Shopify, MercadoLibre, uploads and database connections keep working.',
       note: 'Register an application in the Tiendanube partners portal with the read_orders and read_products scopes and this redirect URL: <FRONTEND_URL>/api/v1/commerce/oauth/callback. The client id is the application id in the authorise URL.',
     },
+    quickbooks: {
+      name: 'QuickBooks Online (accounting, beta)',
+      summary: 'Reads stock, purchase costs and suppliers from QuickBooks Online. Read-only.',
+      whatBreaks: 'The QuickBooks option under "Accounting" in Data reports itself unavailable and names this setting. Xero, online stores, uploads and database connections keep working.',
+      note: 'Create an app in the Intuit developer portal with the com.intuit.quickbooks.accounting scope and register this redirect URI: <FRONTEND_URL>/api/v1/accounting/oauth/callback. The connector only reads inventory items and vendors; it never writes to QuickBooks.',
+    },
+    xero: {
+      name: 'Xero (accounting, beta)',
+      summary: 'Reads stock, purchase costs and suppliers from Xero. Read-only.',
+      whatBreaks: 'The Xero option under "Accounting" in Data reports itself unavailable and names this setting. QuickBooks, online stores, uploads and database connections keep working.',
+      note: 'Create a web app in the Xero developer portal and register this redirect URI: <FRONTEND_URL>/api/v1/accounting/oauth/callback. StockAI asks only for offline_access, accounting.settings.read and accounting.contacts.read; it never writes to Xero.',
+    },
     inbound_email: {
       name: 'Sales by e-mail',
       summary: 'Receive sales files forwarded by e-mail to a private per-account address.',
@@ -682,6 +713,11 @@ const en: ServiceConfigCopy = {
     mercadolibre_client_secret: 'Secret key of that MercadoLibre application.',
     tiendanube_client_id: 'Application id (client id) of the Tiendanube application.',
     tiendanube_client_secret: 'Client secret of that Tiendanube application.',
+    quickbooks_client_id: 'Client ID of the Intuit app whose users authorise StockAI.',
+    quickbooks_client_secret: 'Client secret of that Intuit app.',
+    quickbooks_sandbox: "Read Intuit's sandbox companies instead of real ones. Only for an app's development keys; leave off in production.",
+    xero_client_id: 'Client id of the Xero app whose users authorise StockAI.',
+    xero_client_secret: 'Client secret of that Xero app.',
     inbound_email_domain: 'Domain the per-account addresses live on (sales+<token>@<domain>). Its MX record must point at your inbound mail provider.',
     inbound_email_secret: 'Shared secret that authenticates the webhook calls from the mail provider. Use a long random string; changing it requires updating the webhook settings at the provider too.',
     worker_enabled: 'Runs the job-claim and training loop in this process.',

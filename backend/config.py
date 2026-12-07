@@ -302,6 +302,14 @@ class Settings(BaseSettings):
     mercadolibre_client_secret: str = ""
     tiendanube_client_id: str = ""
     tiendanube_client_secret: str = ""
+    # Accounting connectors (backend/accounting/): QuickBooks Online and Xero
+    # authorise through apps WE registered, so their credentials are installation
+    # settings. Empty = that connector reports itself unavailable.
+    quickbooks_client_id: str = ""
+    quickbooks_client_secret: str = ""
+    quickbooks_sandbox: bool = False
+    xero_client_id: str = ""
+    xero_client_secret: str = ""
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""
     microsoft_oauth_client_id: str = ""
