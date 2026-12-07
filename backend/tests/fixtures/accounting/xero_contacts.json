@@ -1,0 +1,60 @@
+{
+  "_source": "https://developer.xero.com/documentation/api/accounting/contacts",
+  "_provenance": "Verbatim in the fields the connector reads (ContactID, ContactStatus, Name, EmailAddress, Phones, IsSupplier, IsCustomer, pagination): the 200 example of GET /Contacts (operationId getContacts) in Xero's OpenAPI description (https://github.com/XeroAPI/Xero-OpenAPI/blob/master/xero_accounting.yaml); addresses, balances and the other fields the connector ignores are left out. Katherine Warren is a supplier, Lisa Parker is not.",
+  "body": {
+    "Id": "04e93d48-e72f-4775-b7dd-15a041fab972",
+    "Status": "OK",
+    "ProviderName": "Xero API Partner",
+    "DateTimeUTC": "/Date(1551399323399)/",
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "itemCount": 2
+    },
+    "Contacts": [
+      {
+        "ContactID": "5cc8cf28-567e-4d43-b287-687cfcaec47c",
+        "ContactStatus": "ACTIVE",
+        "Name": "Katherine Warren",
+        "FirstName": "Katherine",
+        "LastName": "Warren",
+        "EmailAddress": "kat.warren@clampett.com",
+        "Phones": [
+          {
+            "PhoneType": "DDI",
+            "PhoneNumber": "",
+            "PhoneAreaCode": "",
+            "PhoneCountryCode": ""
+          },
+          {
+            "PhoneType": "DEFAULT",
+            "PhoneNumber": "847-1294",
+            "PhoneAreaCode": "(626)",
+            "PhoneCountryCode": ""
+          }
+        ],
+        "IsSupplier": true,
+        "IsCustomer": true
+      },
+      {
+        "ContactID": "3ec601ad-eddc-4ccb-a8ac-736e88293b1b",
+        "ContactStatus": "ACTIVE",
+        "Name": "Lisa Parker",
+        "FirstName": "Lisa",
+        "LastName": "Parker",
+        "EmailAddress": "lparker@parkerandco.com",
+        "Phones": [
+          {
+            "PhoneType": "DEFAULT",
+            "PhoneNumber": "266-3583",
+            "PhoneAreaCode": "(510)",
+            "PhoneCountryCode": ""
+          }
+        ],
+        "IsSupplier": false,
+        "IsCustomer": false
+      }
+    ]
+  }
+}

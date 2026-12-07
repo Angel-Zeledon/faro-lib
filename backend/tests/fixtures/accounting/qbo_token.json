@@ -1,0 +1,12 @@
+{
+  "_source": "https://developer.intuit.com/app/developer/qbo/docs/develop/authentication-and-authorization/oauth-2.0",
+  "_provenance": "The bearer token response fields (token_type, expires_in 3600, refresh_token, x_refresh_token_expires_in, access_token) follow the OAuth 2.0 guide; the values are invented. Intuit's reference renders in the browser and refused automated reads when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification.",
+  "qbo_not_fetched": true,
+  "body": {
+    "token_type": "bearer",
+    "expires_in": 3600,
+    "refresh_token": "AB11-qbo-refresh-new",
+    "x_refresh_token_expires_in": 8726400,
+    "access_token": "eyJ-qbo-access-new"
+  }
+}

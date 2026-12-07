@@ -144,6 +144,11 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
      "stock_profile_id, interval_minutes, window_days, history_days, reforecast_on_change, "
      "latest_date, tested_at, last_run_at, last_ok_at, last_changed_at, last_error_code, "
      "stock_state, created_by, created_at, updated_at"),
+    # Accounting connections: the same, without credentials or authorisation hashes.
+    ("accounting_connections", "accounting_connections",
+     "id, tenant_id, vendor, name, company_ref, company_name, status, enabled, interval_minutes, "
+     "stock_profile_id, tested_at, previewed_at, last_run_at, last_ok_at, last_error_code, "
+     "created_by, created_at, updated_at"),
     ("spike_edit_applications", "spike_edit_applications", "*"),
     ("sku_analogies", "sku_analogies", "*"),
     # Inventory sync: the profiles (no secrets live here; the connection's
@@ -371,6 +376,7 @@ _DELETE_ORDER: list[str] = [
     # cleaned here.
     "sales_syncs",
     "commerce_connections",
+    "accounting_connections",
     "file_drop_files",
     "file_drop_sources",
     "po_erp_references",

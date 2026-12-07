@@ -726,6 +726,13 @@ def _commerce_sync_loop() -> None:
     loop()
 
 
+# Accounting systems (backend/accounting/): QuickBooks Online, Xero. Same
+# claim-loop shape.
+def _accounting_sync_loop() -> None:
+    from backend.accounting.scheduler import loop
+    loop()
+
+
 def enabled_components() -> list[str]:
     """Thread names start() will launch under the current settings.
 
@@ -740,6 +747,7 @@ def enabled_components() -> list[str]:
         components.append("file-drop")
         components.append("sales-sync")
         components.append("commerce-sync")
+        components.append("accounting-sync")
     if settings.scheduler_enabled:
         components += [
             "job-scheduler", "inventory-alerts", "overstock-snapshot",
@@ -764,6 +772,7 @@ _COMPONENT_TARGETS = {
     "file-drop":          _file_drop_loop,
     "sales-sync":         _sales_sync_loop,
     "commerce-sync":      _commerce_sync_loop,
+    "accounting-sync":    _accounting_sync_loop,
 }
 
 

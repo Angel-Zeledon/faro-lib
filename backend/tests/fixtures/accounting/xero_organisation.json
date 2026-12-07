@@ -1,0 +1,17 @@
+{
+  "_source": "https://github.com/XeroAPI/Xero-OpenAPI/blob/master/xero_accounting.yaml",
+  "_provenance": "Verbatim in the fields the connector reads (Name, BaseCurrency, CountryCode, OrganisationID): the 200 example of GET /Organisation (operationId getOrganisations).",
+  "body": {
+    "Id": "27b7a645-a3ee-43c8-b2c6-a2fa7b84c8c5",
+    "Status": "OK",
+    "Organisations": [
+      {
+        "Name": "Dev Evangelist - Sid Test 3 (NZ-2016-02)",
+        "BaseCurrency": "NZD",
+        "CountryCode": "NZ",
+        "OrganisationStatus": "ACTIVE",
+        "OrganisationID": "b2c885a9-4bb9-4a00-9b6e-6c2bf60b1a2b"
+      }
+    ]
+  }
+}

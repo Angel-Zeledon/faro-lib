@@ -2187,6 +2187,9 @@ _MIGRATIONS += _SHELF_LIFE
 # Online-store connections (backend/commerce/).
 from backend.commerce.migrations import MIGRATIONS as _COMMERCE  # noqa: E402
 _MIGRATIONS += _COMMERCE
+# Accounting-system connections (backend/accounting/).
+from backend.accounting.migrations import MIGRATIONS as _ACCOUNTING  # noqa: E402
+_MIGRATIONS += _ACCOUNTING
 # Sandbox tenants for building an integration (backend/sandbox/).
 from backend.sandbox.migrations import MIGRATIONS as _SANDBOX  # noqa: E402
 _MIGRATIONS += _SANDBOX

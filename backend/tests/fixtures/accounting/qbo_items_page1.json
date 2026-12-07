@@ -1,0 +1,121 @@
+{
+  "_source": "https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/item",
+  "_provenance": "The 'Garden Supplies' inventory item (Id 19, TrackQtyOnHand true, QtyOnHand 10, InvStartDate, the three account refs, MetaData) follows the reference's create-item example. Sku, PurchaseCost, PrefVendorRef, the SKU-less item, the negative quantity and the QueryResponse paging fields (startPosition, maxResults) are derived from the documented schema. Intuit's reference renders in the browser and refused automated reads when this fixture was written: the shape follows the documented field names recalled from the reference, NOT a captured or re-read payload. The first real connection is the verification.",
+  "qbo_not_fetched": true,
+  "body": {
+    "QueryResponse": {
+      "Item": [
+        {
+          "Id": "19",
+          "Name": "Garden Supplies",
+          "FullyQualifiedName": "Garden Supplies",
+          "Type": "Inventory",
+          "Active": true,
+          "TrackQtyOnHand": true,
+          "UnitPrice": 0,
+          "Taxable": false,
+          "sparse": false,
+          "domain": "QBO",
+          "SyncToken": "0",
+          "InvStartDate": "2015-01-01",
+          "IncomeAccountRef": {
+            "value": "79",
+            "name": "Sales of Product Income"
+          },
+          "ExpenseAccountRef": {
+            "value": "80",
+            "name": "Cost of Goods Sold"
+          },
+          "AssetAccountRef": {
+            "value": "81",
+            "name": "Inventory Asset"
+          },
+          "MetaData": {
+            "CreateTime": "2015-12-09T11:12:39-08:00",
+            "LastUpdatedTime": "2015-12-09T11:12:41-08:00"
+          },
+          "Sku": "GS-100",
+          "QtyOnHand": 10,
+          "PurchaseCost": 4.5,
+          "PrefVendorRef": {
+            "value": "56",
+            "name": "Bob's Burger Joint"
+          }
+        },
+        {
+          "Id": "20",
+          "Name": "Pump",
+          "FullyQualifiedName": "Pump",
+          "Type": "Inventory",
+          "Active": true,
+          "TrackQtyOnHand": true,
+          "UnitPrice": 0,
+          "Taxable": false,
+          "sparse": false,
+          "domain": "QBO",
+          "SyncToken": "0",
+          "InvStartDate": "2015-01-01",
+          "IncomeAccountRef": {
+            "value": "79",
+            "name": "Sales of Product Income"
+          },
+          "ExpenseAccountRef": {
+            "value": "80",
+            "name": "Cost of Goods Sold"
+          },
+          "AssetAccountRef": {
+            "value": "81",
+            "name": "Inventory Asset"
+          },
+          "MetaData": {
+            "CreateTime": "2015-12-09T11:12:39-08:00",
+            "LastUpdatedTime": "2015-12-09T11:12:41-08:00"
+          },
+          "Sku": "PMP-1",
+          "QtyOnHand": 25,
+          "PurchaseCost": 10.0,
+          "PrefVendorRef": {
+            "value": "30",
+            "name": "Books by Bessie"
+          }
+        },
+        {
+          "Id": "23",
+          "Name": "Sprinkler Heads",
+          "FullyQualifiedName": "Sprinkler Heads",
+          "Type": "Inventory",
+          "Active": true,
+          "TrackQtyOnHand": true,
+          "UnitPrice": 0,
+          "Taxable": false,
+          "sparse": false,
+          "domain": "QBO",
+          "SyncToken": "0",
+          "InvStartDate": "2015-01-01",
+          "IncomeAccountRef": {
+            "value": "79",
+            "name": "Sales of Product Income"
+          },
+          "ExpenseAccountRef": {
+            "value": "80",
+            "name": "Cost of Goods Sold"
+          },
+          "AssetAccountRef": {
+            "value": "81",
+            "name": "Inventory Asset"
+          },
+          "MetaData": {
+            "CreateTime": "2015-12-09T11:12:39-08:00",
+            "LastUpdatedTime": "2015-12-09T11:12:41-08:00"
+          },
+          "Sku": "SH-1",
+          "QtyOnHand": 40,
+          "PurchaseCost": 0
+        }
+      ],
+      "startPosition": 1,
+      "maxResults": 3
+    },
+    "time": "2015-12-09T11:12:39.748-08:00"
+  }
+}
