@@ -174,6 +174,12 @@ def test_value_added_is_negative_when_the_adjustment_hurt():
     # the model alone was exact: nothing to improve on, so no ratio is invented.
     exact = forecast_value_added(_fva_points(5, 100.0, 130.0, 100.0))
     assert exact["base_error"] == 0 and exact["improvement_pct"] is None
+    # ...but an adjustment that moved an exact model off the sale cost something:
+    # "worsened", as the consensus and demand-plan readings already say.
+    assert exact["verdict"] == "worsened" and exact["worse_points"] == 5
+    # Both exact: nothing changed, nothing to grade either way.
+    both = forecast_value_added(_fva_points(5, 100.0, 100.0, 100.0))
+    assert both["improvement_pct"] is None and both["verdict"] == "neutral"
     # model off by 10, planner off by 20: error doubled.
     worse = forecast_value_added(_fva_points(5, 100.0, 130.0, 110.0))
     assert worse["improvement_pct"] == pytest.approx((50 - 100) / 50 * 100)   # -100

@@ -170,6 +170,10 @@ def compare_forecast_to_actuals(
 #   +20  the adjusted forecast's error was 20% SMALLER than the model's
 #   -35  it was 35% LARGER
 # ``None`` when the model alone was exact (nothing to improve on, so no ratio).
+# The verdict then still says what happened: an adjustment that moved an exact
+# model off the sale is "worsened" (it cost something), one that left it exact is
+# "neutral". The consensus reading (`backend/consensus/arithmetic.py`) and the
+# demand plan's (`backend/inventory/demand_plan_math.py`) say the same.
 
 # Compared points below which a group's verdict is "too_little", never a claim.
 FVA_MIN_POINTS = 5
@@ -208,7 +212,7 @@ def forecast_value_added(points: Sequence[dict]) -> dict:
     if n < FVA_MIN_POINTS:
         verdict = "too_little"
     elif improvement is None:
-        verdict = "neutral"
+        verdict = "worsened" if adj_err > 0 else "neutral"
     elif improvement > FVA_NEUTRAL_BAND_PCT:
         verdict = "improved"
     elif improvement < -FVA_NEUTRAL_BAND_PCT:
