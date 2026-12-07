@@ -22,6 +22,11 @@ const C = {
 type Translate = (key: string, params?: Record<string, unknown>) => string
 
 /** `t` echoes an unknown key; never put a raw key on screen. */
+/** A count with its singular: "1 órdenes listas" was the plural for every n. */
+function tn(t: Translate, key: string, n: number): string {
+  return n === 1 ? t(`${key}_one`, { n }) : t(key, { n })
+}
+
 function tOr(t: Translate, key: string, fallbackKey: string, params?: Record<string, unknown>) {
   const text = t(key, params)
   return text === key ? t(fallbackKey, params) : text
@@ -40,8 +45,8 @@ export function reasonText(t: Translate, r: AutopilotReason): string {
 function outcomeText(t: Translate, s: AutopilotRunSummary | null | undefined, outcome: string | null): string {
   if (!s) return outcome === 'failed' ? t('autopilot.outcome.run_failed') : '—'
   if (s.outcome === 'created') {
-    const parts = [t('autopilot.outcome_created', { n: s.orders_created })]
-    if (s.lines_held) parts.push(t('autopilot.outcome_held', { n: s.lines_held }))
+    const parts = [tn(t, 'autopilot.outcome_created', s.orders_created)]
+    if (s.lines_held) parts.push(tn(t, 'autopilot.outcome_held', s.lines_held))
     return parts.join(' · ')
   }
   if (s.outcome === 'failed') return t('autopilot.outcome.run_failed')
@@ -157,8 +162,8 @@ export default function AutopilotPanel({ version = 0 }: {
           <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text, marginBottom: 6 }}>
             {t('autopilot.preview_title')}
             <span style={{ fontWeight: 400, color: C.muted }}>
-              {' · '}{t('autopilot.ready_orders', { n: preview.orders_ready })}
-              {' · '}{t('autopilot.held_lines', { n: preview.lines_held })}
+              {' · '}{tn(t, 'autopilot.ready_orders', preview.orders_ready)}
+              {' · '}{tn(t, 'autopilot.held_lines', preview.lines_held)}
             </span>
           </div>
           {blocks.length === 0 && <p style={{ margin: 0, fontSize: 12.5, color: C.dim }}>{t('autopilot.no_rules')}</p>}
@@ -171,8 +176,8 @@ export default function AutopilotPanel({ version = 0 }: {
             {blocks.flatMap(b => b.orders.map(o => (
               <li key={`${b.supplier_id}-${o.warehouse ?? ''}`}>
                 {o.warehouse
-                  ? t('autopilot.order_line_wh', { supplier: b.supplier_name, warehouse: o.warehouse, lines: o.line_count, total: formatMoney(o.total) })
-                  : t('autopilot.order_line', { supplier: b.supplier_name, lines: o.line_count, total: formatMoney(o.total) })}
+                  ? t(o.line_count === 1 ? 'autopilot.order_line_wh_one' : 'autopilot.order_line_wh', { supplier: b.supplier_name, warehouse: o.warehouse, lines: o.line_count, total: formatMoney(o.total) })
+                  : t(o.line_count === 1 ? 'autopilot.order_line_one' : 'autopilot.order_line', { supplier: b.supplier_name, lines: o.line_count, total: formatMoney(o.total) })}
                 {!b.rule.enabled && <span style={{ color: C.dim }}> ({t('autopilot.rule_off')})</span>}
               </li>
             )))}
