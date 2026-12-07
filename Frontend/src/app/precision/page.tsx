@@ -357,7 +357,10 @@ function PrecisionInner() {
       </div>
 
       {sessionId && <AccuracyTrackingCard sessionId={sessionId} />}
-      {sessionId && <AdjustmentValueCard sessionId={sessionId} />}
+      {sessionId && (
+        <AdjustmentValueCard sessionId={sessionId} datasetId={datasetId}
+                             unit={data?.target_freq ? unit : null} fmtDate={fmtDate} />
+      )}
 
       {/* What this run forecast and what it was trained on. */}
       {data && (
