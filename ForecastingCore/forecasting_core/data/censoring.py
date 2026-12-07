@@ -188,7 +188,11 @@ def recover_censored_demand(
     groups = (out[group_col].astype(str) if group_col and group_col in out.columns
               else pd.Series(["__all__"] * len(out), index=out.index))
 
-    recovered = demand.copy()
+    # Float on purpose: an estimate is fractional, and a file of whole units
+    # parses as int64. pandas 3 refuses to put 30.14 into an int64 column
+    # (it used to upcast with a warning), and that refusal failed every
+    # daily and monthly training of a real account on 2026-12-02.
+    recovered = demand.astype(float)
     affected: List[str] = []
 
     for key, idx in groups.groupby(groups).groups.items():

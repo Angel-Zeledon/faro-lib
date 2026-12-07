@@ -99,6 +99,26 @@ class TestRecovery:
         assert (recovered > 50).all(), f"still reads as a collapse: {list(recovered)}"
         assert (recovered <= 100 * MAX_LIFT_FACTOR).all()
 
+    def test_whole_unit_demand_takes_a_fractional_estimate(self):
+        """A file of whole units parses as int64; the estimate is fractional.
+        Under pandas 3 writing it into the int column raised, and every daily
+        and monthly training of a real account failed (2026-12-02)."""
+        rng = np.random.default_rng(3)
+        df = _series(n=90, level=100.0)
+        df["demand"] = rng.integers(20, 41, size=90).astype("int64")
+        df["inventory"] = np.full(90, 500, dtype="int64")
+        for day in (60, 61, 62):
+            df.loc[day, "inventory"] = 0
+            df.loc[day, "demand"] = 0
+        assert df["demand"].dtype == "int64"
+        out, report = recover_censored_demand(df, "date", "demand", "sku", "inventory")
+        assert report.n_recovered == 3
+        lifted = out.loc[[60, 61, 62], "demand"]
+        assert (lifted > 15).all(), f"stockout not lifted: {list(lifted)}"
+        assert any(v != int(v) for v in lifted), "estimates were rounded or not written"
+        untouched = [i for i in range(90) if i not in (60, 61, 62)]
+        assert (out.loc[untouched, "demand"].to_numpy() == df.loc[untouched, "demand"].to_numpy()).all()
+
     def test_partial_sales_are_never_lowered(self):
         """What sold is a fact; the estimate is only evidence about the rest."""
         df = self._with_stockout(stockout_days=())
