@@ -1206,6 +1206,9 @@ def inventory_status(
                     "overstock":     snap["counts"]["overstock"],
                     "sin_datos":     snap["counts"]["sin_datos"],
                     "total_inventory_value": round(snap["total_value"], 2),
+                    # Stocked SKUs outside this session's list (whole list,
+                    # never narrowed by a filter): see count_stocked_outside.
+                    "stocked_outside_forecast": snap["stocked_outside"],
                 },
                 "computed_at": snap["computed_at"],
             })
@@ -1222,6 +1225,10 @@ def inventory_status(
             user.tenant_id, session_id, service_level, period))
     else:
         items = svc.get_inventory_status(user.tenant_id, session_id, service_level, period)
+    # Counted over the whole list, before any filter narrows it. Not for the
+    # per-warehouse views: their rows are (sku, warehouse) pairs over a scope.
+    stocked_outside = (None if by_warehouse or scoped else
+                       svc.count_stocked_outside(user.tenant_id, {i["sku"] for i in items}))
 
     if signal:
         signal_up = signal.upper()
@@ -1292,6 +1299,7 @@ def inventory_status(
             "overstock":    sum(1 for i in items if i["signal"] == "SOBRESTOCK"),
             "sin_datos":     sum(1 for i in items if i["signal"] == "SIN_DATOS"),
             "total_inventory_value": round(total_value, 2),
+            **({"stocked_outside_forecast": stocked_outside} if stocked_outside is not None else {}),
         },
         "computed_at": datetime.now(timezone.utc).isoformat(),
     })

@@ -5237,5 +5237,6 @@ owner to choose.
   engine's, one rule); the public-surface size check is an absolute floor (300) instead of
   "fewer excluded than exposed", which the Rust port's internal routes made meaningless;
   API response examples recaptured (230 of 368). Inventario: the session-scoping rule
-  stays, but the screen must SAY how many stocked SKUs are outside the active forecast —
-  next change.
+  stays, and the screen now SAYS how many stocked SKUs are outside the active forecast
+  (`summary.stocked_outside_forecast`, snapshot and live paths; a notice with "Entrenar de
+  nuevo" on Inventario; `test_inventory_stock_outside_forecast.py`).

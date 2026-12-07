@@ -326,9 +326,21 @@ def read_status(
                 (tenant_id, session_id, period, sl, gen, page_skus))}
             shown = [by_sku[s] for s in page_skus if s in by_sku]
 
+        # Stocked SKUs the whole generation leaves out (never narrowed by a
+        # filter): the list is scoped to the session's SKUs on purpose, and this
+        # is how the screen says what that scoping hides.
+        outside = query_one(
+            f"""SELECT COUNT(DISTINCT s.sku) AS n FROM inventory_stock s
+                 WHERE s.tenant_id = %s AND NOT EXISTS (
+                       SELECT 1 FROM inventory_status_snapshot x
+                        WHERE x.{_KEY.replace(' AND ', ' AND x.')} AND x.generation = %s
+                          AND x.sku = s.sku)""",
+            (tenant_id, tenant_id, session_id, period, sl, gen))
+
         return {
             "items": shown,
             "total": int(agg["total"]),
+            "stocked_outside": int(outside["n"]),
             "counts": {
                 "order_now": int(agg["order_now"]), "order_soon": int(agg["order_soon"]),
                 "ok": int(agg["ok"]), "without_stock": int(agg["without_stock"]),

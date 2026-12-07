@@ -2894,6 +2894,25 @@ export default function InventoryPage() {
  </div>
  )}
 
+ {/* Stocked SKUs the list leaves out: it is scoped to the active forecast on
+     purpose; this says what the scoping hides (e.g. synced after training). */}
+ {(data?.summary?.stocked_outside_forecast ?? 0) > 0 && (
+ <div style={{ padding: '12px 16px', borderRadius: 10, background: C.surface, border: `1px solid ${C.border}`, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+ <Info size={14} color={C.muted} style={{ flexShrink: 0, marginTop: 1 }} />
+ <div style={{ flex: 1, fontSize: 12.5, color: C.text }}>
+ <span style={{ fontWeight: 600 }}>
+ {data!.summary.stocked_outside_forecast === 1
+   ? t('inventory.stocked_outside_one')
+   : t('inventory.stocked_outside_many', { n: data!.summary.stocked_outside_forecast })}
+ </span>
+ <div style={{ marginTop: 6, fontSize: 11, color: C.dim }}>
+ {t('inventory.stocked_outside_hint')}{' '}
+ <Link href="/ventas" style={{ color: C.indigo, fontWeight: 600 }}>{t('inventory.stocked_outside_cta')}</Link>
+ </div>
+ </div>
+ </div>
+ )}
+
  {/* Upcoming events alert */}
  {upcomingAlerts.length > 0 && (
  <div style={{ padding: '10px 16px', borderRadius: 10, background: C.surface, border: `1px solid ${C.border}`, display: 'flex', alignItems: 'flex-start', gap: 10 }}>

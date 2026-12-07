@@ -4453,6 +4453,17 @@ def _calc_demand_trend(tenant_id: str, sku: str, avg_daily: float, days: int = 1
     return round(trend_pct, 1) if abs(trend_pct) >= 15 else None
 
 
+def count_stocked_outside(tenant_id: str, listed: set) -> int:
+    """Distinct stocked SKUs (any warehouse) that are not in `listed`.
+
+    The status list is scoped to the active session's SKUs on purpose (stale
+    rows from old sessions must not leak in); this count is how the screen says
+    what that scoping leaves out — e.g. a product that arrived by sync after
+    the session was trained."""
+    rows = query("SELECT DISTINCT sku FROM inventory_stock WHERE tenant_id = %s", (tenant_id,))
+    return sum(1 for r in rows if r["sku"] not in listed)
+
+
 def get_excluded_skus(tenant_id: str, session_id: str) -> list[dict]:
     """SKUs uploaded but left out of the forecast (recorded at training time)."""
     from backend.db import session_store
