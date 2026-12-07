@@ -1118,7 +1118,10 @@ function SuppliersPageInner() {
         </div>
       )}
 
-      {!loadError && <AutopilotPanel version={autopilotVersion} />}
+      {/* Rules live on suppliers: with none registered the panel could only say
+          "open a supplier in the table" over an empty page and offer a run that
+          does nothing. Seen in production on a fresh trial, 2026-12-07. */}
+      {!loadError && (total > 0 || !!debouncedSearch) && <AutopilotPanel version={autopilotVersion} />}
 
       {narrow && (
         <SupplierSheet
