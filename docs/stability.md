@@ -5240,3 +5240,11 @@ owner to choose.
   stays, and the screen now SAYS how many stocked SKUs are outside the active forecast
   (`summary.stocked_outside_forecast`, snapshot and live paths; a notice with "Entrenar de
   nuevo" on Inventario; `test_inventory_stock_outside_forecast.py`).
+
+## Recheck — Inventario main-thread time (2026-12-07)
+
+Walking app.stockai.es/inventario on a trial (14 SKUs) the semáforo arrived at
+~10 s: two ~4 s gaps with no request, 17 long tasks (~4.8 s of main-thread
+work in 8.5 s). Measured while three agents ran pytest on the same PC (a plain
+CIM query timed out at 120 s), so the number is not trusted yet. Re-measure on
+an idle machine before treating it as a product defect.
