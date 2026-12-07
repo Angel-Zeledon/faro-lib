@@ -2159,9 +2159,12 @@ function QuickStartPageContent() {
  }}>
  {reusedMapping.missing.length === 0
  ? t('qs.mapping_reused', { session: reusedMapping.from })
- : t('qs.mapping_reuse_failed', {
+ : t(reusedMapping.missing.length === 1 ? 'qs.mapping_reuse_failed_one' : 'qs.mapping_reuse_failed', {
   session: reusedMapping.from,
-  columns: reusedMapping.missing.join(', '),
+  // Quoted: these are the NAMES of the old columns ("cantidad"), and bare
+  // they read as "your file no longer has a quantity" — said in production
+  // over a file whose quantity column the screen had just found.
+  columns: reusedMapping.missing.map(c => `«${c}»`).join(', '),
  })}
  </div>
  )}

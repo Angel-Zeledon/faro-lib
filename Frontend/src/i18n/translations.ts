@@ -2097,7 +2097,8 @@ export const translations = {
     // confirmaron evita rehacer el asistente cada mes, que es el costo
     // recurrente que hace que la gente deje de actualizar al segundo mes.
     'qs.mapping_reused':      'Usamos las mismas columnas que en «{session}», así que no tienes que configurar nada: revisa que se vean bien y continúa.',
-    'qs.mapping_reuse_failed': 'Tu archivo cambió de formato desde «{session}»: ya no trae {columns}. Elegimos las columnas por ti, pero conviene que las revises.',
+    'qs.mapping_reuse_failed': 'Tu archivo cambió de formato desde «{session}»: ya no tiene las columnas {columns} que usaba esa corrida. Elegimos las columnas por ti, pero conviene que las revises.',
+    'qs.mapping_reuse_failed_one': 'Tu archivo cambió de formato desde «{session}»: ya no tiene la columna {columns} que usaba esa corrida. Elegimos las columnas por ti, pero conviene que las revises.',
 
     // Why we recommend what we recommend. The backend sends the code and the
     // numbers; the sentence lives here. The clause that matters is
@@ -4959,6 +4960,7 @@ export const translations = {
     'limits.name.max_voice_transcription_seconds_per_day': 'Segundos de voz transcritos hoy',
     'limits.trainings.left': 'Te quedan {left} de {max} entrenamientos de hoy.',
     'limits.trainings.spent': 'Ya usaste los {max} entrenamientos que tu plan permite por día. Vuelven mañana.',
+    'limits.trainings.spent_one': 'Ya usaste el entrenamiento que tu plan permite por día. Vuelve mañana.',
     'limits.trainings.ask_more': 'Pedir más entrenamientos',
     'limits.dialog.title': 'Llegaste al límite de tu plan',
     'limits.dialog.reached': '{name}: {current} de {max}. Para seguir necesitas más espacio.',
@@ -13546,7 +13548,8 @@ export const translations = {
     // confirmed avoids redoing the wizard every month — the recurring cost
     // that makes people stop updating after the second month.
     'qs.mapping_reused':      'We used the same columns as in "{session}", so there is nothing to configure: check they look right and continue.',
-    'qs.mapping_reuse_failed': 'Your file changed format since "{session}": it no longer has {columns}. We picked the columns for you, but it is worth checking them.',
+    'qs.mapping_reuse_failed': 'Your file changed format since "{session}": it no longer has the columns {columns} that run used. We picked the columns for you, but it is worth checking them.',
+    'qs.mapping_reuse_failed_one': 'Your file changed format since "{session}": it no longer has the column {columns} that run used. We picked the columns for you, but it is worth checking them.',
 
     // Why we recommend what we recommend. The backend sends the code and the
     // numbers; the sentence lives here. `lead_default` is the clause that
@@ -16336,6 +16339,7 @@ export const translations = {
     'limits.name.max_voice_transcription_seconds_per_day': 'Seconds of voice transcribed today',
     'limits.trainings.left': 'You have {left} of {max} trainings left today.',
     'limits.trainings.spent': 'You used the {max} trainings your plan allows per day. They come back tomorrow.',
+    'limits.trainings.spent_one': 'You used the one training your plan allows per day. It comes back tomorrow.',
     'limits.trainings.ask_more': 'Ask for more trainings',
     'limits.dialog.title': 'You reached your plan limit',
     'limits.dialog.reached': '{name}: {current} of {max}. You need more room to continue.',
@@ -24784,7 +24788,8 @@ export const translations = {
     "errors.planning_period_unavailable": "O período «{period}» não está disponível para os seus dados. Escolha um dos períodos disponíveis.",
     "errors.planning_horizon_out_of_range": "O horizonte precisa estar entre 1 e {max_horizon} para o período «{period}».",
     "qs.mapping_reused": "Usamos as mesmas colunas de «{session}», então você não precisa configurar nada: confira se estão corretas e continue.",
-    "qs.mapping_reuse_failed": "Seu arquivo mudou de formato desde «{session}»: ele não traz mais {columns}. Escolhemos as colunas por você, mas vale a pena conferi-las.",
+    "qs.mapping_reuse_failed": "Seu arquivo mudou de formato desde «{session}»: ele não tem mais as colunas {columns} que aquela execução usava. Escolhemos as colunas por você, mas vale a pena conferi-las.",
+    "qs.mapping_reuse_failed_one": "Seu arquivo mudou de formato desde «{session}»: ele não tem mais a coluna {columns} que aquela execução usava. Escolhemos as colunas por você, mas vale a pena conferi-las.",
     "explain.day_one": "um dia",
     "explain.day_many": "{n} dias",
     "explain.base": "Restam {stock} unidades e você vende {demand} por dia, então {coverage}. Como {lead}, o ponto de pedido fica em {reorder} unidades",
@@ -27464,6 +27469,7 @@ export const translations = {
     "limits.name.max_voice_transcription_seconds_per_day": "Segundos de voz transcritos hoje",
     "limits.trainings.left": "Restam {left} de {max} treinamentos hoje.",
     "limits.trainings.spent": "Você já usou os {max} treinamentos que o seu plano permite por dia. Eles voltam amanhã.",
+    "limits.trainings.spent_one": "Você já usou o treinamento que o seu plano permite por dia. Ele volta amanhã.",
     "limits.trainings.ask_more": "Pedir mais treinamentos",
     "limits.dialog.title": "Você atingiu o limite do seu plano",
     "limits.dialog.reached": "{name}: {current} de {max}. Para continuar, você precisa de mais espaço.",

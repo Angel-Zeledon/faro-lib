@@ -37,7 +37,7 @@ export default function TrainingBudgetNote() {
       }}
     >
       {spent
-        ? t('limits.trainings.spent', { max })
+        ? t(max === 1 ? 'limits.trainings.spent_one' : 'limits.trainings.spent', { max })
         : t('limits.trainings.left', { left, max })}
       {spent && (
         <>
