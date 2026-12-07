@@ -151,6 +151,8 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     ("inventory_sync_profiles", "inventory_sync_profiles", "*"),
     ("inventory_sync_runs", "inventory_sync_runs", "*"),
     ("po_approval_rules", "po_approval_rules", "*"),
+    ("po_autopilot_rules", "po_autopilot_rules", "*"),
+    ("po_autopilot_runs", "po_autopilot_runs", "*"),
     ("po_approvals", "po_approvals", "*"),
     ("po_approval_delegations", "po_approval_delegations", "*"),
     ("po_approval_steps", "po_approval_steps", "*"),
@@ -390,6 +392,9 @@ _DELETE_ORDER: list[str] = [
     "po_approval_links",
     "po_approvals",
     "po_approval_rules",
+    # Purchasing autopilot (both cascade from tenants; listed for review).
+    "po_autopilot_runs",
+    "po_autopilot_rules",
     "approval_chain_bands",
     "approval_chains",
     "cost_centers",

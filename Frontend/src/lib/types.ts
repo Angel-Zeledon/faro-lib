@@ -2849,7 +2849,7 @@ export interface POLogEntry {
   // NULL for manual orders (source === 'manual'), which have no forecast
   // session behind them.
   session_id:        string | null
-  source?:           'forecast' | 'manual'
+  source?:           'forecast' | 'manual' | 'export' | 'autopilot'
   generated_at:      string
   sku_count:         number
   total_units:       number
@@ -2913,7 +2913,7 @@ export interface POApprovalEntry {
   /** One per level, only on a request made under an approval chain. */
   steps?: ChainStep[]
   /** null = decided in the app; 'message' = through a decision link in an email or WhatsApp message */
-  decided_channel?: 'message' | null
+  decided_channel?: 'message' | 'autopilot' | null
 }
 export type POApprovalDelegationStatus = 'active' | 'scheduled' | 'expired' | 'revoked'
 export interface POApprovalDelegation {
@@ -4765,4 +4765,81 @@ export interface PurchasePlanResponse {
                products?: number; products_without_stock?: number;
                value: number; unknown_cost_lines: number; uncovered_lines: number }
   session_id: string
+}
+
+// ── Purchasing autopilot (backend/inventory/po_autopilot_service.py) ─────────
+export type AutopilotMode = 'draft' | 'approve'
+export interface AutopilotRule {
+  id: string
+  supplier_id: string
+  supplier_name: string
+  enabled: boolean
+  mode: AutopilotMode
+  max_order_total: number
+  min_receptions: number
+  require_within_budget: boolean
+  approve_authority_id: string | null
+  approve_authority_name: string | null
+  updated_at: string | null
+}
+/** A reason code and its numbers; the sentence is built by i18n. */
+export interface AutopilotReason { code: string; params: Record<string, string | number | boolean> }
+export interface AutopilotLine {
+  sku: string
+  display_name: string | null
+  warehouse: string | null
+  qty: number
+  unit_cost: number | null
+  value: number | null
+  supplier_name?: string
+  reasons?: AutopilotReason[]
+}
+export interface AutopilotOrder { warehouse: string | null; total: number; line_count: number; lines: AutopilotLine[] }
+export interface AutopilotSupplierBlock {
+  rule: AutopilotRule
+  supplier_id: string
+  supplier_name: string
+  candidates: number
+  orders: AutopilotOrder[]
+  exceptions: AutopilotLine[]
+}
+export interface AutopilotPreview {
+  session_id: string | null
+  suppliers: AutopilotSupplierBlock[]
+  orders_ready: number
+  lines_held: number
+  outcome_reason: string | null
+}
+export interface AutopilotCreatedOrder {
+  po_log_id: string
+  reference: string
+  supplier_id: string
+  supplier_name: string
+  warehouse: string | null
+  lines: number
+  total: number | null
+  mode: AutopilotMode
+  approval: { status: 'approved' | 'draft'; reason: string | null }
+}
+export interface AutopilotRunSummary {
+  run_id: string
+  trigger: 'schedule' | 'manual'
+  outcome: 'created' | 'nothing_created' | 'failed'
+  outcome_reason: string | null
+  created?: AutopilotCreatedOrder[]
+  orders_created: number
+  orders_failed: number
+  lines_held: number
+  exceptions?: AutopilotLine[]
+  error_code?: string
+}
+export interface AutopilotRun {
+  id: string
+  run_date: string
+  trigger: 'schedule' | 'manual'
+  status: 'running' | 'completed' | 'failed'
+  outcome: string | null
+  summary: AutopilotRunSummary | null
+  started_at: string
+  finished_at: string | null
 }

@@ -1,7 +1,7 @@
 import type { TourDefinition } from '../types'
 
 export const suppliersTour: TourDefinition = {
-  id: 'suppliers-v2',
+  id: 'suppliers-v3',
   route: '/proveedores',
   name: 'name',
   steps: [
@@ -13,6 +13,7 @@ export const suppliersTour: TourDefinition = {
     { anchor: 'sup.contact', title: 'contact_title', body: 'contact_body' },
     { anchor: 'sup.pricebreaks', title: 'breaks_title', body: 'breaks_body' },
     { anchor: 'sup.scorecard', title: 'scorecard_title', body: 'scorecard_body' },
+    { anchor: 'sup.autopilot', title: 'autopilot_title', body: 'autopilot_body' },
   ],
   copy: {
     es: {
@@ -32,6 +33,8 @@ export const suppliersTour: TourDefinition = {
       breaks_title: 'Escalas de precio por volumen',
       breaks_body: 'El botón de la etiqueta abre las escalas de ese proveedor. Cada renglón es un escalón y se llena con tres datos: SKU (el código exacto del producto), Cantidad mínima (desde cuántas unidades aplica) y Precio unitario (lo que cuesta CADA unidad a partir de ahí, no el total). Notas es opcional.\n\nEjemplo de una lista real: SKU-001 · 100 · 1.200, y otro renglón SKU-001 · 500 · 1.050. Un escalón por tramo, del mismo producto, y sin repetir la cantidad.\n\nSi no se los das, no podemos verlos por ti: la app pedirá la cantidad correcta, pero al precio de lista, y el descuento que ya negociaste se queda sin usar.',
       scorecard_title: 'Cómo se ha portado, con números',
+      autopilot_title: 'Piloto automático: lo de siempre se pide solo',
+      autopilot_body: 'Abre un proveedor (el botón de la etiqueta) y, al final, activa su piloto automático. Cada mañana StockAI crea la orden que el plan ya dice «pedir ya» para ese proveedor, pero solo si cumple todo: que la orden no pase el monto máximo que pusiste, que cada producto tenga las recepciones mínimas con ese proveedor, que quepa en el presupuesto, y que no dependa de un costo o un tiempo de entrega supuestos ni de datos con alerta de calidad.\n\nLo que no cumple queda en esta tarjeta, en Excepciones, con el motivo de cada línea. Ahí está tu trabajo del día.\n\nNunca envía nada al proveedor: la orden queda en Pedidos con la etiqueta «Piloto automático» y la envías tú, o la cancelas como cualquier otra. Ejecutar ahora hace lo mismo sin esperar a mañana.',
       scorecard_body: 'La ficha comparativa mide a cada proveedor por lo que hizo: recepciones registradas, tiempo de entrega real contra el declarado, puntualidad, qué tan completas llegaron las entregas y cuánto le compraste.\n\nTambién marca las desviaciones: cuando sus últimas entregas se salen de su propio historial, te lo dice antes de que lo sientas en la bodega.\n\nSe llena sola con las recepciones que registras, así que al principio estará vacía. Es con lo que se entra a negociar precio, y con lo que decides a quién le confías el producto que no te puedes dar el lujo de que falte.',
     },
     en: {
@@ -51,6 +54,8 @@ export const suppliersTour: TourDefinition = {
       breaks_title: 'Volume price breaks',
       breaks_body: 'The tag button opens that supplier\'s tiers. Each line is one tier and takes three figures: SKU (the exact product code), Min. quantity (from how many units it applies) and Unit price (what EACH unit costs from there on, not the total). Notes is optional.\n\nStraight off a real price list: SKU-001 · 100 · 1,200, then a second line SKU-001 · 500 · 1,050. One line per bracket, same product, never repeating a quantity.\n\nIf you do not give them to us, we cannot see them for you: the app will order the right quantity, but at list price, and the discount you already negotiated goes unused.',
       scorecard_title: 'How they have behaved, in numbers',
+      autopilot_title: 'Autopilot: the routine orders place themselves',
+      autopilot_body: 'Open a supplier (the tag button) and, at the bottom, switch on its autopilot. Every morning StockAI creates the order the plan already says to place now for that supplier, but only if everything checks out: the order stays under the largest amount you set, each product has the minimum receptions from that supplier, it fits the budget, and it does not rest on an assumed cost or lead time or on data with a quality alert.\n\nWhatever does not qualify stays on this card, under Exceptions, with the reason for each line. That is your work for the day.\n\nIt never sends anything to the supplier: the order waits in Orders tagged "Autopilot" and you send it, or cancel it like any other. Run now does the same without waiting for tomorrow.',
       scorecard_body: 'The comparison sheet measures each supplier by what they did: receptions recorded, real lead time against the declared one, punctuality, how complete the deliveries arrived and how much you bought from them.\n\nIt also flags deviations: when their recent deliveries drift out of their own history, it says so before you feel it in the warehouse.\n\nIt fills itself from the receptions you record, so it starts out empty. That is what you walk into a price negotiation with, and what you use to decide who gets the product you cannot afford to be out of.',
     },
   },

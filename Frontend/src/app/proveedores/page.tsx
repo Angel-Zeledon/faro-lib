@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import {
   listSuppliersPage, createSupplier, updateSupplier, deleteSupplier, reactivateSupplier, ApiError,
+  listAutopilotRules,
 } from '@/lib/api'
-import type { Supplier, SupplierLeadTimeAlert } from '@/lib/types'
+import type { AutopilotRule, Supplier, SupplierLeadTimeAlert } from '@/lib/types'
 import { useAttention } from '@/hooks/useAttention'
 import AttentionChip from '@/components/layout/AttentionChip'
 import Spinner from '@/components/ui/Spinner'
@@ -22,6 +23,8 @@ import PhoneInput from '@/components/ui/PhoneInput'
 import Table, { Th, Td } from '@/components/ui/Table'
 import Tooltip from '@/components/ui/Tooltip'
 import PriceBreakManager from '@/components/suppliers/PriceBreakManager'
+import AutopilotPanel from '@/components/suppliers/AutopilotPanel'
+import AutopilotRuleEditor from '@/components/suppliers/AutopilotRuleEditor'
 import BulkImportButton from '@/components/inventory/BulkImportButton'
 import ClearDataControl from '@/components/inventory/ClearDataControl'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
@@ -477,8 +480,10 @@ function SupplierChips({ missingContact, slow, onEdit }: {
 }
 
 // ── Phone: supplier detail sheet ──────────────────────────────────────────────
-function SupplierSheet({ supplier, onClose, onEdit, onDelete, missingContact, slow }: {
+function SupplierSheet({ supplier, onClose, onEdit, onDelete, missingContact, slow, autopilotRule, onAutopilotSaved }: {
   supplier: SupplierWithLearning | null
+  autopilotRule: AutopilotRule | null | undefined
+  onAutopilotSaved: (rule: AutopilotRule) => void
   missingContact: boolean
   slow?: SupplierLeadTimeAlert
   onClose: () => void
@@ -531,6 +536,7 @@ function SupplierSheet({ supplier, onClose, onEdit, onDelete, missingContact, sl
           )}
           {s.notes && <p style={{ margin: 0, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>{s.notes}</p>}
           <PriceBreakManager supplier={s} />
+          <AutopilotRuleEditor supplier={s} rule={autopilotRule} onSaved={onAutopilotSaved} />
         </div>
       )}
     </BottomSheet>
@@ -548,7 +554,11 @@ function SupplierRow({
   missingContact,
   slow,
   highlighted,
+  autopilotRule,
+  onAutopilotSaved,
 }: {
+  autopilotRule: AutopilotRule | null | undefined
+  onAutopilotSaved: (rule: AutopilotRule) => void
   missingContact: boolean
   slow?: SupplierLeadTimeAlert
   /** The row a deep link (?focus=) pointed at: tinted for a moment. */
@@ -654,6 +664,7 @@ function SupplierRow({
         <tr style={{ borderBottom: `1px solid ${C.border}` }}>
           <td colSpan={7} style={{ padding: '0 16px 14px' }}>
             <PriceBreakManager supplier={supplier} />
+            <AutopilotRuleEditor supplier={supplier} rule={autopilotRule} onSaved={onAutopilotSaved} />
           </td>
         </tr>
       )}
@@ -744,6 +755,21 @@ function SuppliersPageInner() {
   }, [page, debouncedSearch])
 
   useEffect(() => { load() }, [load])
+
+  // Purchasing autopilot: one rule per supplier, edited in the expanded row;
+  // a save refreshes the panel's preview below the table.
+  const [autopilotRules, setAutopilotRules] = useState<AutopilotRule[]>([])
+  const [autopilotVersion, setAutopilotVersion] = useState(0)
+  // A failed read must not look like "no rule yet": the editor would then
+  // offer an empty form whose save overwrites the rule nobody could see.
+  const [autopilotUnavailable, setAutopilotUnavailable] = useState(false)
+  useEffect(() => {
+    listAutopilotRules()
+      .then(r => { setAutopilotRules(r.items); setAutopilotUnavailable(false) })
+      .catch(() => setAutopilotUnavailable(true))
+  }, [autopilotVersion])
+  const ruleFor = (id: string) => autopilotRules.find(r => r.supplier_id === id) ?? null
+  const onAutopilotSaved = useCallback(() => setAutopilotVersion(v => v + 1), [])
 
   const pageCount = Math.max(1, Math.ceil(total / SUPPLIERS_PAGE_SIZE))
   // A page that no longer exists (the last row of it was deleted) pulls back in.
@@ -1075,6 +1101,8 @@ function SuppliersPageInner() {
                     missingContact={missingContactNames.has(s.name.toLowerCase())}
                     slow={slowByName.get(s.name.toLowerCase())}
                     highlighted={highlightId === s.id}
+                    autopilotRule={autopilotUnavailable ? undefined : ruleFor(s.id)}
+                    onAutopilotSaved={onAutopilotSaved}
                   />
                 ))}
               </tbody>
@@ -1090,6 +1118,8 @@ function SuppliersPageInner() {
         </div>
       )}
 
+      {!loadError && <AutopilotPanel version={autopilotVersion} />}
+
       {narrow && (
         <SupplierSheet
           supplier={detailId && !isFormOpen ? suppliers.find(s => s.id === detailId) ?? null : null}
@@ -1098,6 +1128,8 @@ function SuppliersPageInner() {
           onDelete={handleDelete}
           missingContact={!!detailId && missingContactNames.has((suppliers.find(s => s.id === detailId)?.name ?? '').toLowerCase())}
           slow={slowByName.get((suppliers.find(s => s.id === detailId)?.name ?? '').toLowerCase())}
+          autopilotRule={autopilotUnavailable ? undefined : detailId ? ruleFor(detailId) : null}
+          onAutopilotSaved={onAutopilotSaved}
         />
       )}
       {narrow && canEditSuppliers() && !loading && !loadError && (suppliers.length > 0 || !!debouncedSearch) && (

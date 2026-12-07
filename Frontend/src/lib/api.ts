@@ -2885,6 +2885,25 @@ export const upsertPriceBreak = (
 export const deletePriceBreak = (priceBreakId: string) =>
   request<void>('DELETE', `/inventory/price-breaks/${priceBreakId}`)
 
+// ── Purchasing autopilot ────────────────────────────────────────────────────
+export const listAutopilotRules = () =>
+  request<{ items: import('./types').AutopilotRule[] }>('GET', '/inventory/autopilot/rules')
+
+export const saveAutopilotRule = (
+  supplierId: string,
+  body: Partial<Pick<import('./types').AutopilotRule,
+    'enabled' | 'mode' | 'max_order_total' | 'min_receptions' | 'require_within_budget'>>,
+) => request<import('./types').AutopilotRule>('PUT', `/inventory/autopilot/rules/${supplierId}`, body)
+
+export const getAutopilotPreview = () =>
+  request<import('./types').AutopilotPreview>('GET', '/inventory/autopilot/preview')
+
+export const runAutopilotNow = () =>
+  request<import('./types').AutopilotRunSummary>('POST', '/inventory/autopilot/run')
+
+export const listAutopilotRuns = (limit = 5) =>
+  request<{ items: import('./types').AutopilotRun[] }>('GET', `/inventory/autopilot/runs?limit=${limit}`)
+
 // Evaluated against the cart the browser holds, so the quantities the buyer
 // actually edited are what gets judged.
 export const evaluatePriceBreaks = (

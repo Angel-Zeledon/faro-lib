@@ -116,6 +116,9 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
     ("PUT", "/inventory/signal-thresholds"):        _r("config.changed", "setting"),
     # purchase-order approval: who must approve what is company policy
     ("POST", "/inventory/po-approval/rules"):       _r("config.changed", "setting"),
+    # Purchasing autopilot: a rule per supplier, and a person asking for a run.
+    ("PUT", "/inventory/autopilot/rules/{supplier_id}"): _r("autopilot_rule.saved", "autopilot_rule", "supplier_id"),
+    ("POST", "/inventory/autopilot/run"):           _r("autopilot_rule.run_requested", "autopilot_rule"),
     ("PATCH", "/inventory/po-approval/rules/{rule_id}"): _r("config.changed", "setting", "rule_id"),
     ("DELETE", "/inventory/po-approval/rules/{rule_id}"): _r("config.changed", "setting", "rule_id"),
     ("PUT", "/inventory/po-approval/approvers/{user_id}"): _r("user.permissions_changed", "user", "user_id"),
@@ -251,6 +254,10 @@ LEGACY: dict[str, tuple[str, str]] = {
     "account.oauth_grant_created":     ("oauth_grant", "oauth_grant.created"),
     "account.oauth_grant_revoked":     ("oauth_grant", "oauth_grant.revoked"),
     "purchase.order_generated":        ("purchase_order", "purchase_order.created"),
+    # Written by the purchasing autopilot (actor: who ran it, or "system").
+    "purchase.order_autopilot":        ("purchase_order", "purchase_order.autopilot_created"),
+    "purchase.autopilot_run":          ("autopilot_rule", "autopilot_rule.run_completed"),
+    "purchase.autopilot_run_failed":   ("autopilot_rule", "autopilot_rule.run_failed"),
     "purchase.order_sent":             ("purchase_order", "purchase_order.sent"),
     "purchase.order_not_sent":         ("purchase_order", "purchase_order.not_sent"),
     "purchase.supplier_confirmed":     ("purchase_order", "purchase_order.supplier_confirmed"),
