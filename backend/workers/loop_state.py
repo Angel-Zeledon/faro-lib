@@ -178,6 +178,11 @@ HEARTBEAT_EVERY_SECONDS = 30.0
 _last_beat_monotonic = -HEARTBEAT_EVERY_SECONDS
 
 
+def worker_beat_key(worker: str) -> str:
+    """The heartbeat row of one worker id."""
+    return f"{WORKER_HEARTBEAT}:{worker}"[:200]
+
+
 def beat(worker: str) -> None:
     """Record that the claim loop is alive. Never raises."""
     import time
@@ -188,15 +193,19 @@ def beat(worker: str) -> None:
         return
     _last_beat_monotonic = now
     try:
-        execute(
-            """INSERT INTO system_loop_runs (loop, last_boundary, last_run_at,
-                                             last_status, last_error)
-               VALUES (%s, NOW(), NOW(), %s, NULL)
-               ON CONFLICT (loop) DO UPDATE
-                   SET last_boundary = NOW(), last_run_at = NOW(),
-                       last_status = EXCLUDED.last_status""",
-            (WORKER_HEARTBEAT, worker[:200]),
-        )
+        # The shared row says "some worker is alive" (the operations surface);
+        # the per-worker row says WHICH, so a job whose owner went silent can be
+        # told from one whose owner is an hour into a long training run.
+        for key in (WORKER_HEARTBEAT, worker_beat_key(worker)):
+            execute(
+                """INSERT INTO system_loop_runs (loop, last_boundary, last_run_at,
+                                                 last_status, last_error)
+                   VALUES (%s, NOW(), NOW(), %s, NULL)
+                   ON CONFLICT (loop) DO UPDATE
+                       SET last_boundary = NOW(), last_run_at = NOW(),
+                           last_status = EXCLUDED.last_status""",
+                (key, worker[:200]),
+            )
     except Exception:  # noqa: BLE001 - bookkeeping must not stop the worker
         log.exception("loop_state: could not record the worker heartbeat")
 

@@ -150,3 +150,66 @@ class TestWorkerOpensItsOwnPool:
             if opened is not None and opened is not original:
                 opened.closeall()
             connection._pool = original
+
+
+class TestJobsOfSilentWorkers:
+    """A worker that is gone for good leaves its RUNNING job to nobody.
+
+    Seen in production on 2026-12-07: `worker-extra` has no fixed WORKER_ID, so
+    its id is the container's hostname and changes on every recreate. A deploy
+    recreated it mid-training and its job stayed RUNNING with an owner that
+    would never come back: the session read "training" forever and the trial's
+    one-job ceiling refused every new run. Each worker now beats under its own
+    id; a RUNNING job whose owner has been silent past the limit is failed,
+    and a young job (its owner may not have beaten yet) is left alone.
+    """
+
+    def _beat_row(self, wid: str, minutes_ago: int) -> None:
+        execute(
+            "INSERT INTO system_loop_runs (loop, last_boundary, last_run_at, last_status) "
+            "VALUES (%s, NOW() - %s * INTERVAL '1 minute', NOW() - %s * INTERVAL '1 minute', %s) "
+            "ON CONFLICT (loop) DO UPDATE SET last_run_at = EXCLUDED.last_run_at, "
+            "last_boundary = EXCLUDED.last_boundary",
+            (f"{worker.loop_state.WORKER_HEARTBEAT}:{wid}", minutes_ago, minutes_ago, wid),
+        )
+
+    def _age(self, job_id: str, minutes: int) -> None:
+        execute("UPDATE jobs SET started_at = NOW() - %s * INTERVAL '1 minute' WHERE id = %s",
+                (minutes, job_id))
+
+    def test_a_vanished_or_silent_owner_loses_its_job_a_live_one_keeps_it(
+        self, monkeypatch, client, test_tenant, registered_user,
+    ):
+        tid, uid = test_tenant["id"], registered_user["user"]["id"]
+        me, gone, silent, alive, young = (f"w-{k}-{uuid4().hex[:8]}"
+                                          for k in ("me", "gone", "silent", "alive", "young"))
+        gone_job, gone_sess = _running_job(tid, uid, gone, "silent-gone")
+        silent_job, _ = _running_job(tid, uid, silent, "silent-stale")
+        alive_job, alive_sess = _running_job(tid, uid, alive, "silent-alive")
+        young_job, _ = _running_job(tid, uid, young, "silent-young")
+        for j in (gone_job, silent_job, alive_job):
+            self._age(j, 60)
+        self._beat_row(silent, 30)      # beat once, long ago
+        self._beat_row(alive, 0)        # beating right now, an hour into a long run
+
+        monkeypatch.setattr(settings, "worker_id", me)
+        assert worker.recover_jobs_of_silent_workers() >= 2
+
+        for j in (gone_job, silent_job):
+            row = query_one("SELECT status, error, completed_at FROM jobs WHERE id = %s", (j,))
+            assert (row["status"], row["error"]) == ("FAILED", "worker_restarted")
+            assert row["completed_at"] is not None
+        assert query_one("SELECT status FROM sessions WHERE id = %s", (gone_sess,))["status"] == "FAILED"
+
+        alive_row = query_one("SELECT status, error FROM jobs WHERE id = %s", (alive_job,))
+        assert (alive_row["status"], alive_row["error"]) == ("RUNNING", None)
+        assert query_one("SELECT status FROM sessions WHERE id = %s", (alive_sess,))["status"] != "FAILED"
+        assert query_one("SELECT status FROM jobs WHERE id = %s", (young_job,))["status"] == "RUNNING"
+
+    def test_the_claim_loop_beat_is_recorded_under_the_workers_own_id(self, monkeypatch):
+        wid = f"w-beat-{uuid4().hex[:8]}"
+        monkeypatch.setattr(worker.loop_state, "_last_beat_monotonic", -1e9)
+        worker.loop_state.beat(wid)
+        row = query_one("SELECT last_run_at FROM system_loop_runs WHERE loop = %s",
+                        (f"{worker.loop_state.WORKER_HEARTBEAT}:{wid}",))
+        assert row is not None and row["last_run_at"] is not None

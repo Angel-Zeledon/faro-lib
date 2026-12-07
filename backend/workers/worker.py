@@ -81,6 +81,74 @@ def recover_orphaned_jobs() -> int:
     return len(stuck)
 
 
+# A worker beats every 30 s from its claim loop, which keeps polling while a
+# job trains in the pool. Ten minutes of silence is a worker that is gone, not
+# a busy one; the same span is the grace a freshly claimed job gets.
+SILENT_WORKER_SECONDS = 600
+_SILENT_SWEEP_EVERY_SECONDS = 300.0
+_last_silent_sweep = -_SILENT_SWEEP_EVERY_SECONDS
+
+
+def recover_jobs_of_silent_workers() -> int:
+    """Fail RUNNING jobs whose owner has stopped beating.
+
+    `recover_orphaned_jobs` only sees jobs under THIS instance's id. A worker
+    without a fixed WORKER_ID is named after its container, which changes on
+    every recreate (`worker-extra` on 2026-12-07), and a worker that dies and
+    is never restarted recovers nothing at all: either way its job stays
+    RUNNING for good, the session reads "training" and the tenant's job
+    ceiling refuses the next run. A job is failed here only when it is older
+    than the silence limit AND its owner's own heartbeat is missing or older
+    than that limit, so a live sibling's long run is never touched.
+    """
+    from backend.sessions.service import force_status
+
+    stuck = query(
+        """SELECT j.id, j.tenant_id, j.session_id, j.worker_id FROM jobs j
+           WHERE j.status = 'RUNNING' AND j.worker_id IS NOT NULL AND j.worker_id <> %s
+             AND j.started_at < NOW() - %s * INTERVAL '1 second'
+             AND NOT EXISTS (
+                 SELECT 1 FROM system_loop_runs h
+                  WHERE h.loop = %s || ':' || j.worker_id
+                    AND h.last_run_at > NOW() - %s * INTERVAL '1 second')""",
+        (worker_id(), SILENT_WORKER_SECONDS, loop_state.WORKER_HEARTBEAT, SILENT_WORKER_SECONDS),
+    )
+    recovered = 0
+    for job in stuck:
+        # Conditional: the owner may have finished it a moment ago.
+        changed = query_one(
+            "UPDATE jobs SET status = 'FAILED', completed_at = NOW(), error = %s "
+            "WHERE id = %s AND status = 'RUNNING' RETURNING id",
+            ("worker_restarted", job["id"]),
+        )
+        if not changed:
+            continue
+        recovered += 1
+        try:
+            force_status(job["tenant_id"], job["session_id"], "FAILED")
+            log.warning("Recovered job %s of silent worker %s (session %s) → FAILED",
+                        job["id"], job["worker_id"], job["session_id"])
+        except Exception as exc:
+            log.error(
+                "Job %s of silent worker %s marked FAILED but session %s could NOT be "
+                "moved off RUNNING: %s", job["id"], job["worker_id"], job["session_id"], exc,
+            )
+    return recovered
+
+
+def _sweep_silent_workers() -> None:
+    """Throttled call from the claim loop. Never raises."""
+    global _last_silent_sweep
+    now = time.monotonic()
+    if now - _last_silent_sweep < _SILENT_SWEEP_EVERY_SECONDS:
+        return
+    _last_silent_sweep = now
+    try:
+        recover_jobs_of_silent_workers()
+    except Exception as e:  # noqa: BLE001 - recovery must not stop the claim loop
+        log.error(f"Silent-worker recovery failed (continuing): {e}", exc_info=True)
+
+
 def _tenant_at_concurrent_job_limit(tenant_id: str) -> bool:
     """True when the tenant already has as many RUNNING jobs as its plan (or
     per-tenant quota override) allows — its next QUEUED job must wait, while
@@ -122,6 +190,7 @@ async def _loop() -> None:
     while True:
         try:
             loop_state.beat(worker_id())
+            _sweep_silent_workers()
             if len(_running_jobs) < settings.max_concurrent_jobs:
                 # One statement takes the job and marks it RUNNING. The old
                 # dequeue -> get_job -> mark_running sequence let two workers
