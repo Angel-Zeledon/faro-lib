@@ -98,7 +98,8 @@ def value_added(tenant_id: str, session: dict, dataset_id: Optional[str] = None)
     """The forecast-value-added reading of one session's adjustments.
 
     ``status``: ok | no_adjustments | no_forecast | no_data_yet | dataset_not_found
-    | unreadable | columns_missing ... (the loader's own reasons pass through).
+    | unreadable | columns_missing | no_rows (the loader's own reasons pass through).
+    ``period``: the first and last graded date when ``status`` is ok, else None.
     """
     from forecasting_core.evaluation.realized import (
         forecast_value_added, forecast_value_added_by,
@@ -108,7 +109,7 @@ def value_added(tenant_id: str, session: dict, dataset_id: Optional[str] = None)
     adjustments = [a for a in adj_svc.list_for_session(tenant_id, session_id)
                    if float(a["pct"]) != 0.0]
     base = {"session_id": session_id, "n_adjustments": len(adjustments), "source": None,
-            "aggregate": None, "by_user": [], "by_reason": []}
+            "period": None, "aggregate": None, "by_user": [], "by_reason": []}
     if not adjustments:
         return {**base, "status": "no_adjustments"}
     forecasts = fc_service._champion_forecasts(tenant_id, session_id)
@@ -134,6 +135,7 @@ def value_added(tenant_id: str, session: dict, dataset_id: Optional[str] = None)
     return {
         **base, "status": "ok",
         "source": {"dataset_id": ds["id"], "name": ds["name"]},
+        "period": {"first": min(p["date"] for p in points), "last": max(p["date"] for p in points)},
         "n_adjustments_graded": len(graded),
         "aggregate": forecast_value_added(points),
         "by_user": by_user,

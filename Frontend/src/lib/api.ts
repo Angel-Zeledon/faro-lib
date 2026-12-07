@@ -2742,9 +2742,12 @@ export const refreshConsensusEvidence = (sessionId: string) =>
   request<import('./types').ConsensusEvidenceRefresh>(
     'POST', `/sessions/${encodeURIComponent(sessionId)}/consensus/evidence/refresh`, {})
 
-export const getAdjustmentValueAdded = (sessionId: string, opts?: RequestOpts) =>
+/** `datasetId`: grade against this sales file; omitted, the backend picks the
+ *  one with the most graded points (the same file /precision compares with). */
+export const getAdjustmentValueAdded = (sessionId: string, datasetId?: string, opts?: RequestOpts) =>
   request<import('./types').AdjustmentValueAdded>(
-    'GET', `/sessions/${sessionId}/adjustments/value-added`, undefined, opts)
+    'GET', `/sessions/${encodeURIComponent(sessionId)}/adjustments/value-added${
+      datasetId ? `?dataset_id=${encodeURIComponent(datasetId)}` : ''}`, undefined, opts)
 
 export const sendPOToSuppliers = (poLogId: string, opts?: { requestConfirmation?: boolean }) =>
   request<import('./types').SendPOResult>(

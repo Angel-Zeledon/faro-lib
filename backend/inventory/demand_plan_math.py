@@ -371,15 +371,9 @@ def compare_points(snapshot: dict, actuals: dict[str, dict[str, float]],
 
 def _rename(fva: dict) -> dict:
     """ForecastingCore's FVA reading in this screen's words: `base` is the
-    statistical forecast, `adjusted` the approved plan.
-
-    One correction: when the model was exact there is no ratio, and ForecastingCore
-    answers "neutral". If the plan then missed, calling it neutral would tell the
-    company its consensus cost nothing when it did; it is "worsened"."""
-    verdict = fva["verdict"]
-    if (verdict == "neutral" and fva["improvement_pct"] is None
-            and fva["adjusted_error"] > fva["base_error"] + _EPS):
-        verdict = "worsened"
+    statistical forecast, `adjusted` the approved plan. The verdict is
+    ForecastingCore's own: a plan that missed where the model was exact is
+    "worsened" there, never "neutral" (decided once, in `realized.py`)."""
     return {
         "n_points": fva["n_points"],
         "actual_total": _r(fva["actual_total"]),
@@ -388,7 +382,7 @@ def _rename(fva: dict) -> dict:
         "plan_bias": _r(fva["adjusted_bias"]), "model_bias": _r(fva["base_bias"]),
         "improvement_pct": _r(fva["improvement_pct"]),
         "better_points": fva["better_points"], "worse_points": fva["worse_points"],
-        "verdict": verdict,
+        "verdict": fva["verdict"],
     }
 
 

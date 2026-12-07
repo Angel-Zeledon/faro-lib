@@ -3051,12 +3051,19 @@ export interface ValueAddedGroup {
   worse_points: number
   verdict: 'improved' | 'worsened' | 'neutral' | 'too_little' | 'no_data'
 }
+/** `backend/forecast_check/adjustment_value.py value_added`. A status outside
+ *  this list (a new loader reason) must still render, as an unreadable file. */
+export type AdjustmentValueStatus =
+  | 'ok' | 'no_adjustments' | 'no_forecast' | 'no_data_yet' | 'dataset_not_found'
+  | 'unreadable' | 'columns_missing' | 'no_rows'
 export interface AdjustmentValueAdded {
   session_id: string
-  status: string
+  status: AdjustmentValueStatus | (string & {})
   n_adjustments: number
   n_adjustments_graded?: number
   source: { dataset_id: string; name: string } | null
+  /** First and last graded period (ISO dates) when `status` is ok, else null. */
+  period: { first: string; last: string } | null
   aggregate: ValueAddedGroup | null
   by_user: (ValueAddedGroup & { user: string; name: string | null })[]
   by_reason: (ValueAddedGroup & { reason: AdjustmentReason })[]

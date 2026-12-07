@@ -248,10 +248,12 @@ class TestValueAdded:
             self, client, auth_headers, analyst_headers, completed_session, registered_user):
         tid, sid = registered_user["tenant"]["id"], completed_session["id"]
         url = f"/api/v1/sessions/{sid}/adjustments/value-added"
-        assert client.get(url, headers=auth_headers).json()["data"]["status"] == "no_adjustments"
+        none = client.get(url, headers=auth_headers).json()["data"]
+        assert none["status"] == "no_adjustments" and none["period"] is None
         skus, fc, dates = _first_series(tid, sid)
         _adj_api(client, analyst_headers, sid, skus[0], dates[skus[0]], 10, "promotion")
-        assert client.get(url, headers=auth_headers).json()["data"]["status"] == "no_data_yet"
+        waiting = client.get(url, headers=auth_headers).json()["data"]
+        assert waiting["status"] == "no_data_yet" and waiting["period"] is None
 
     def test_known_answer_aggregate_per_user_and_per_reason(
             self, client, auth_headers, analyst_headers, viewer_headers, completed_session,
@@ -272,6 +274,10 @@ class TestValueAdded:
         d = r.json()["data"]
         assert d["status"] == "ok" and d["source"]["dataset_id"] == ds["id"]
         assert d["n_adjustments"] == 2 and d["n_adjustments_graded"] == 2
+        # The dates the reading covers: the first and last graded period, so the
+        # screen can say "from ... to ..." instead of leaving it to be guessed.
+        graded_days = dates[a] + dates[b]
+        assert d["period"] == {"first": min(graded_days), "last": max(graded_days)}
 
         fa = sum(fc[a][x] for x in dates[a])
         fb = sum(fc[b][x] for x in dates[b])
@@ -310,6 +316,27 @@ class TestValueAdded:
         assert d["aggregate"]["adjusted_error"] == pytest.approx(0.0, abs=1e-3)
         assert d["aggregate"]["verdict"] == "improved"      # model alone was 20% off; planner exact
         assert d["aggregate"]["improvement_pct"] == pytest.approx(100.0, abs=0.1)
+
+    def test_spoiling_an_exact_model_is_worsened_not_neutral(
+            self, client, auth_headers, analyst_headers, completed_session, registered_user):
+        # The model was exact; the person added 30%. There is no ratio to compute
+        # (the model's error is zero), but calling that "neutral" told the company
+        # its adjustment cost nothing when it moved every point off the sale.
+        # /consenso and the demand plan already said "worsened" for the same case.
+        tid, sid = registered_user["tenant"]["id"], completed_session["id"]
+        skus, fc, dates = _first_series(tid, sid, n_dates=6)
+        a = skus[0]
+        _adj_api(client, analyst_headers, sid, a, dates[a], 30, "promotion")
+        # Unrounded: str(float) round-trips, so the model's error is exactly zero
+        # (a rounded sale would leave a tiny error and an enormous ratio instead).
+        _upload(client, auth_headers, [(d, a, fc[a][d]) for d in dates[a]])
+        agg = client.get(f"/api/v1/sessions/{sid}/adjustments/value-added",
+                         headers=auth_headers).json()["data"]["aggregate"]
+        assert agg["n_points"] == 6
+        assert agg["base_error"] == pytest.approx(0.0, abs=1e-3)
+        assert agg["adjusted_error"] > 0
+        assert agg["improvement_pct"] is None
+        assert agg["verdict"] == "worsened"
 
     def test_other_tenants_session_is_404(self, client, completed_session, make_tenant_user_headers):
         other = make_tenant_user_headers(role="admin")
