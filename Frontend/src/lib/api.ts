@@ -7,7 +7,7 @@ import type {
   DataSource, DataPreview, EditableTable, SqlQueryResult, SqlEngine,
   SqlSslMode, ConnectionProbe, ParsedConnectionString, SchemaTables, SchemaColumns,
   InventoryStock, InventoryStatusResponse, InventoryDashboardSummary,
-  InventoryEvent, Promotion, PromotionInput, PromotionMechanic, InventoryROISummary, POLogEntry, POLineDecision,
+  InventoryEvent, Promotion, PromotionInput, PromotionMechanic, PromotionSiblingEffects, InventoryROISummary, POLogEntry, POLineDecision,
   CalendarCatalogResponse, CalendarSeedResult, EventMultiplier,
   Supplier, SkuSupplier, MorningBriefing, DeadCapitalResponse, OptimizationResponse, PurchasePlanResponse,
   SupplierCostInflationResponse, MarginErosionResponse, ForecastMoneyResponse,
@@ -2224,6 +2224,13 @@ export const refreshPromotionUplift = (id: string) =>
   request<Promotion>('POST', `/promotions/${encodeURIComponent(id)}/refresh-uplift`)
 export const evaluatePromotion = (id: string) =>
   request<Promotion>('POST', `/promotions/${encodeURIComponent(id)}/evaluate`)
+/** Read-only: what past promotions of these SKUs (or categories) did to the
+ *  other products of their category or supplier. Changes nothing. */
+export const getPromotionSiblingEffects = (scopeType: 'sku' | 'category', values: string[]) => {
+  const qs = new URLSearchParams({ scope_type: scopeType })
+  values.forEach(v => qs.append('scope_values', v))
+  return request<PromotionSiblingEffects>('GET', `/promotions/sibling-effects?${qs.toString()}`)
+}
 
 // ── Multiplicadores por product dentro de un event ────────────────────────
 export const listEventMultipliers = (eventId: string) =>

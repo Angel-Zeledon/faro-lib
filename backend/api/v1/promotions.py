@@ -10,7 +10,7 @@ holds that warehouse.
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from backend.auth import warehouse_scope as wscope
@@ -81,6 +81,16 @@ def evaluate_due_promotions(user: CurrentUser = Depends(require_analyst_or_above
     """Measure every finished, unmeasured promotion against what really sold."""
     wscope.require_company_setting(user)
     return ok({"items": svc.evaluate_due(user.tenant_id)})
+
+
+@router.get("/promotions/sibling-effects")
+def promotion_sibling_effects(
+    scope_type: str = Query(..., max_length=20),
+    scope_values: list[str] = Query(..., max_length=svc.MAX_SCOPE_VALUES),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """What past promotions of these SKUs did to the other SKUs of their category or supplier (cannibalisation and halo), read-only; changes no forecast or purchase."""
+    return ok(svc.sibling_effects(user.tenant_id, scope_type, scope_values))
 
 
 @router.get("/promotions/{promotion_id}")

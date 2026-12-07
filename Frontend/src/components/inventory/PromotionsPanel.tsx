@@ -12,10 +12,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Megaphone, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import {
-  createPromotion, deletePromotion, evaluatePromotion, listPromotions,
+  createPromotion, deletePromotion, evaluatePromotion, getPromotionSiblingEffects, listPromotions,
   listWarehouses, refreshPromotionUplift, updatePromotion,
 } from '@/lib/api'
-import type { Promotion, PromotionInput, PromotionMechanic, Warehouse } from '@/lib/types'
+import type {
+  Promotion, PromotionInput, PromotionMechanic, PromotionSiblingEffect, PromotionSiblingEffects, Warehouse,
+} from '@/lib/types'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
@@ -44,6 +46,104 @@ function phaseOf(p: Promotion): Phase {
 
 const x = (n: number) => `x${n.toFixed(2)}`
 
+// Why a promoted SKU has nothing to report about its siblings (codes from the engine).
+const SIB_REASON: Record<string, string> = {
+  no_history: 'promotions.siblings_reason_no_history',
+  fewer_than_two_promotions: 'promotions.siblings_reason_fewer_than_two_promotions',
+  not_analysed: 'promotions.siblings_reason_not_analysed',
+  no_siblings: 'promotions.siblings_reason_no_siblings',
+  no_comparable_windows: 'promotions.siblings_reason_no_comparable_windows',
+  no_consistent_effect: 'promotions.siblings_reason_no_consistent_effect',
+}
+// Why the history could not be read at all.
+const SIB_UNAVAILABLE: Record<string, string> = {
+  no_session: 'promotions.reason_no_session',
+  no_dataset: 'promotions.reason_no_dataset',
+  columns_missing: 'promotions.reason_columns_missing',
+  unreadable: 'promotions.reason_unreadable',
+  no_rows: 'promotions.reason_no_rows',
+  no_skus_in_scope: 'promotions.siblings_reason_no_skus_in_scope',
+}
+const SIB_REL: Record<PromotionSiblingEffect['relation'], string> = {
+  category: 'promotions.siblings_rel_category',
+  supplier: 'promotions.siblings_rel_supplier',
+  'category+supplier': 'promotions.siblings_rel_both',
+}
+// Focal SKUs shown one by one; the rest are counted.
+const SIB_MAX_FOCAL = 5
+const SIB_MAX_WINDOWS = 6
+
+/**
+ * Cannibalisation / halo evidence: what past promotions of these SKUs did to
+ * the other products of their category or supplier. Advisory only — the server
+ * never applies it to demand. Never silent: no evidence is said as such.
+ */
+function SiblingEffectsNote({ data, fmtDate }: {
+  data: PromotionSiblingEffects
+  fmtDate: (d: string) => string
+}) {
+  const { t } = useLanguage()
+  const box: React.CSSProperties = { fontSize: 11.5, color: C.muted, display: 'flex', flexDirection: 'column', gap: 3 }
+  if (data.status === 'unavailable') {
+    const why = data.reason && SIB_UNAVAILABLE[data.reason] ? ` ${t(SIB_UNAVAILABLE[data.reason])}` : ''
+    return (
+      <div style={box} data-tour="inv.promo_siblings">
+        <strong style={{ color: C.text }}>{t('promotions.siblings_title')}</strong>
+        <span>{t('promotions.siblings_unavailable')}{why}</span>
+      </div>
+    )
+  }
+  const withEffects = data.focal.filter(f => f.status === 'effects')
+  const without = data.focal.filter(f => f.status !== 'effects')
+  // Promoted SKUs with no evidence that are not listed one by one (many of
+  // them, or beyond the rows the server returns) are still counted.
+  const hiddenWithout = Math.max(0, data.n_focal - data.n_with_effects - (without.length <= 3 ? without.length : 0))
+  const range = (w: { start_date: string; end_date: string }) => `${fmtDate(w.start_date)} – ${fmtDate(w.end_date)}`
+  return (
+    <div style={box} data-tour="inv.promo_siblings">
+      <strong style={{ color: C.text }}>{t('promotions.siblings_title')}</strong>
+      {withEffects.slice(0, SIB_MAX_FOCAL).map(f => (
+        <div key={f.sku} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ color: C.text }}>{t('promotions.siblings_lead', { focal: f.sku })}</span>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {f.effects.map(e => {
+              const p = {
+                sibling: e.sku, pct: Math.abs(e.change_pct).toFixed(0),
+                relation: t(SIB_REL[e.relation]), k: e.n_consistent, n: e.n_windows,
+              }
+              return (
+                <li key={e.sku} style={{ color: e.direction === 'cannibalized' ? C.amber : C.green }}>
+                  {e.direction === 'cannibalized'
+                    ? t('promotions.siblings_cannibalized', p)
+                    : t('promotions.siblings_halo', p)}
+                </li>
+              )
+            })}
+          </ul>
+          <span style={{ color: C.dim }}>
+            {t('promotions.siblings_based_on', {
+              windows: f.windows.slice(-SIB_MAX_WINDOWS).map(range).join(', '),
+            })}
+          </span>
+        </div>
+      ))}
+      {without.length <= 3
+        ? without.map(f => (
+          <span key={f.sku}>
+            {t('promotions.siblings_insufficient', {
+              focal: f.sku, reason: f.reason && SIB_REASON[f.reason] ? t(SIB_REASON[f.reason]) : '',
+            })}
+          </span>
+        ))
+        : null}
+      {hiddenWithout > 0 && (
+        <span>{t('promotions.siblings_insufficient_many', { n: hiddenWithout })}</span>
+      )}
+      <span style={{ color: C.dim, fontStyle: 'italic' }}>{t('promotions.siblings_advisory')}</span>
+    </div>
+  )
+}
+
 export default function PromotionsPanel({ onChanged }: { onChanged?: () => void } = {}) {
   const { t, lang } = useLanguage()
   const confirm = useConfirm()
@@ -62,6 +162,24 @@ export default function PromotionsPanel({ onChanged }: { onChanged?: () => void 
     start: today(), end: today(), multiplier: '1.5', note: '',
   }
   const [form, setForm] = useState(blank)
+  // Evidence about other products for the promotion being typed (read-only).
+  const [siblings, setSiblings] = useState<PromotionSiblingEffects | null>(null)
+  const [siblingsState, setSiblingsState] = useState<'idle' | 'loading' | 'error'>('idle')
+
+  useEffect(() => {
+    const values = form.scope.split(',').map(s => s.trim()).filter(Boolean)
+    if (!adding || values.length === 0) {
+      setSiblings(null); setSiblingsState('idle'); return
+    }
+    let stale = false
+    const timer = setTimeout(() => {
+      setSiblingsState('loading')
+      getPromotionSiblingEffects(form.scope_type, values)
+        .then(r => { if (!stale) { setSiblings(r); setSiblingsState('idle') } })
+        .catch(() => { if (!stale) { setSiblings(null); setSiblingsState('error') } })
+    }, 700)
+    return () => { stale = true; clearTimeout(timer) }
+  }, [adding, form.scope, form.scope_type])
 
   const load = useCallback(() => {
     listPromotions().then(r => setItems(r.items)).catch(e => {
@@ -198,6 +316,13 @@ export default function PromotionsPanel({ onChanged }: { onChanged?: () => void 
           <label style={{ gridColumn: '1 / -1' }}>{t('promotions.scope_values')}
             <input style={inputS} value={form.scope} onChange={e => setForm({ ...form, scope: e.target.value })} />
           </label>
+          {(siblings || siblingsState !== 'idle') && (
+            <div style={{ gridColumn: '1 / -1', border: `1px dashed ${C.border}`, borderRadius: 8, padding: '8px 10px' }}>
+              {siblingsState === 'loading' && <div style={{ fontSize: 11.5, color: C.dim }}>{t('promotions.siblings_loading')}</div>}
+              {siblingsState === 'error' && <div role="alert" style={{ fontSize: 11.5, color: C.red }}>{t('promotions.siblings_err')}</div>}
+              {siblingsState === 'idle' && siblings && <SiblingEffectsNote data={siblings} fmtDate={fmtDate} />}
+            </div>
+          )}
           <label>{t('promotions.warehouse')}
             <select style={inputS} value={form.warehouse} onChange={e => setForm({ ...form, warehouse: e.target.value })}>
               <option value="">{t('promotions.warehouse_all')}</option>
@@ -254,6 +379,9 @@ export default function PromotionsPanel({ onChanged }: { onChanged?: () => void 
             <div style={{ fontSize: 12, color: C.text }}>{upliftLine(p)}</div>
             {noHistory && <div style={{ fontSize: 11, color: C.dim }}>{t(`promotions.reason_${noHistory}`)}</div>}
             {dipLine(p) && <div style={{ fontSize: 11, color: C.dim }}>{dipLine(p)}</div>}
+            {snap?.sibling_effects && phase !== 'measured' && (
+              <SiblingEffectsNote data={snap.sibling_effects} fmtDate={fmtDate} />
+            )}
             {p.note && <div style={{ fontSize: 11.5, color: C.dim }}>{p.note}</div>}
 
             {out && (

@@ -35,5 +35,17 @@ tab "Promociones".
 returns exactly what it did; calendar-event entries gain no keys. Pinned by
 `test_promotions.py::TestInvisibleWithoutPromotions`.
 
+**Cannibalisation and halo (read-only, gap #15).** For each SKU of a promotion,
+its past promotion windows are compared with the sales of the other SKUs of its
+category or supplier against their own baseline (same baseline as the uplift).
+A sibling is reported as cannibalized (or halo) only when at least 2 windows
+agree in direction and the change clears its normal noise, with a stricter bar
+the more siblings are checked; the rule and its constants are in
+`ForecastingCore/forecasting_core/evaluation/promotion_siblings.py`. Shown while
+planning (`GET /promotions/sibling-effects`) and stored with the promotion
+(`uplift_snapshot.sibling_effects`). A SKU with nothing to report says why. It
+never changes a forecast or a purchase quantity.
+
 **Not done.** No automatic nightly measurement (button / `POST /promotions/evaluate-due`);
-no activity-feed events; cannibalisation between SKUs is not modelled.
+no activity-feed events; cannibalisation is shown, not applied to the siblings'
+purchase quantities.

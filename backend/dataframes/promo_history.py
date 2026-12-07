@@ -42,8 +42,12 @@ def read_observations(
     only_skus: Optional[set] = None,
     extra_windows: Optional[dict] = None,
 ) -> dict:
-    """``{"observations": {sku: [(iso, units, promoted)]}, "has_flags": bool}``
-    or ``{"error": code}``.
+    """``{"observations": {sku: [(iso, units, promoted)]}, "has_flags": bool,
+    "flagged_skus": set}`` or ``{"error": code}``.
+
+    ``flagged_skus`` names the SKUs the FILE flags as promoted on some row (the
+    planned windows below do not count), so a caller that read more SKUs than
+    it learns from can tell whether its own subset had flags.
 
     ``extra_windows`` is ``{sku: [(start_iso, end_iso), ...]}``: the days of those
     windows that fall inside the SKU's own history count as promoted.
@@ -78,6 +82,9 @@ def read_observations(
 
     grouped = work.groupby([sku_col, "__day"], as_index=False).agg(
         units=(target_col, "sum"), promo=("__promo", "max"))
+    flagged_skus = (
+        {str(s) for s in grouped.loc[grouped["promo"].astype(bool), sku_col]}
+        if flag_cols else set())
     out: dict[str, list] = {}
     for sku, day, units, promo in zip(grouped[sku_col], grouped["__day"],
                                       grouped["units"], grouped["promo"]):
@@ -101,4 +108,5 @@ def read_observations(
             while d <= e:
                 rows.append((d.isoformat(), 0.0, True))
                 d += timedelta(days=1)
-    return {"observations": out, "has_flags": bool(flag_cols) and bool(flag.any())}
+    return {"observations": out, "has_flags": bool(flag_cols) and bool(flag.any()),
+            "flagged_skus": flagged_skus}
