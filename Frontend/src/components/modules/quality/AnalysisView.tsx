@@ -20,11 +20,12 @@ import { ShareBars, TrendChart } from './charts'
 
 const muted = { color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.5 } as const
 const h3 = { margin: '0 0 10px', fontSize: 15, fontWeight: 600 } as const
-const pct = (n: number) => `${fmtNum(n, { maximumFractionDigits: 2 })}%`
+// Always two decimals: "4,5%" under "4,71%" in one column reads as two precisions.
+const pct = (n: number) => `${fmtNum(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 const num = (n: number) => fmtNum(n, { maximumFractionDigits: 3 })
 // Scrap percentages: two decimals, like the headline figure ("6,569%" next to
 // "3,17%" in one sentence read as two different precisions).
-const pctNum = (n: number) => fmtNum(n, { maximumFractionDigits: 2 })
+const pctNum = (n: number) => fmtNum(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
