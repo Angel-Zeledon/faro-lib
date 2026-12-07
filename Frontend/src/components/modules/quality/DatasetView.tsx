@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { InlineError, LoadingState } from '@/components/ui/States'
 import Card from '@/components/ui/Card'
+import Button from '@/components/ui/Button'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import {
   analyzeQuality, deleteQualityDataset, getQualityAnalysis, isApiError, updateQualitySettings,
@@ -80,7 +81,7 @@ export default function DatasetView({ dataset, onChanged, onDeleted }: {
               </p>
             )}
           </div>
-          {canWrite && <div><button type="button" className="btn" onClick={remove} disabled={busy}>{t('quality.delete')}</button></div>}
+          {canWrite && <div><Button type="button" variant="danger" size="sm" onClick={remove} disabled={busy}>{t('quality.delete')}</Button></div>}
         </div>
         {canWrite && (
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 14 }} data-tour="quality.settings">
@@ -92,10 +93,9 @@ export default function DatasetView({ dataset, onChanged, onDeleted }: {
               <span>{t('quality.set_baseline')}</span>
               <input value={baseline} onChange={e => setBaseline(e.target.value)} inputMode="numeric" style={input} placeholder={t('quality.set_auto')} />
             </label>
-            <button type="button" className="btn" onClick={run} disabled={busy} data-tour="quality.analyze"
-              style={{ background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }}>
+            <Button type="button" variant="primary" onClick={run} disabled={busy} data-tour="quality.analyze">
               {busy ? t('quality.analyzing') : analysis?.status === 'ok' ? t('quality.reanalyze') : t('quality.analyze')}
-            </button>
+            </Button>
           </div>
         )}
         <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--muted)' }}>{t('quality.set_hint')}</p>

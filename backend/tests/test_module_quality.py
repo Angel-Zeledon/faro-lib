@@ -295,6 +295,21 @@ def test_codes_keep_their_leading_zeros_and_decimal_commas_are_read(client, anal
     assert row["params"]["temperatura"] == pytest.approx(180.5), "a decimal-comma parameter was stored as empty"
 
 
+def test_preview_recognises_quantities_that_carry_their_unit(client, analyst_headers, on):
+    """Plants write the unit into the header ("kg_entrada", "merma_kg"). Seen in
+    production on 2026-12-06: both were offered as process PARAMETERS and the
+    scrap had to be mapped by hand — a parameter equal to the scrap is leakage."""
+    lines = ["fecha,linea,kg_entrada,merma_kg,unidades_salida,temperatura,tension"]
+    for i in range(30):
+        lines.append(f"2026-09-{1 + i % 28:02d},L1,{1000 + i},{30 + i % 7},{960 + i},{180 + i % 9},{5 + i % 3}")
+    r = client.post(f"{Q}/preview", headers=analyst_headers,
+                    files={"file": ("r.csv", io.BytesIO("\n".join(lines).encode()), "text/csv")})
+    assert r.status_code == 200, r.text
+    m = r.json()["data"]["suggested_mapping"]
+    assert (m["qty_in"], m["qty_scrap"], m["qty_out"]) == ("kg_entrada", "merma_kg", "unidades_salida")
+    assert m["parameters"] == ["temperatura", "tension"]
+
+
 def test_preview_offers_decimal_comma_columns_as_numbers(client, analyst_headers, on):
     r = client.post(f"{Q}/preview", headers=analyst_headers,
                     files={"file": ("r.csv", io.BytesIO(_latam_csv(30)), "text/csv")})

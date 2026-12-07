@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { InlineError } from '@/components/ui/States'
 import Card from '@/components/ui/Card'
+import Button from '@/components/ui/Button'
 import Table, { Th, Td } from '@/components/ui/Table'
 import {
   getQualityMaterialImpact, qualityNarrative,
@@ -21,6 +22,9 @@ const muted = { color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.5 } as cons
 const h3 = { margin: '0 0 10px', fontSize: 15, fontWeight: 600 } as const
 const pct = (n: number) => `${fmtNum(n, { maximumFractionDigits: 2 })}%`
 const num = (n: number) => fmtNum(n, { maximumFractionDigits: 3 })
+// Scrap percentages: two decimals, like the headline figure ("6,569%" next to
+// "3,17%" in one sentence read as two different precisions).
+const pctNum = (n: number) => fmtNum(n, { maximumFractionDigits: 2 })
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -44,18 +48,19 @@ function recText(t: (k: string, p?: Record<string, unknown>) => string, r: Quali
       const above = p.worse_side === 'above'
       return t(above ? 'quality.rec.threshold_above' : 'quality.rec.threshold_below', {
         parameter: p.parameter, threshold: num(Number(p.threshold)),
-        worse: num(Number(above ? p.mean_high : p.mean_low)), better: num(Number(above ? p.mean_low : p.mean_high)),
+        worse: pctNum(Number(above ? p.mean_high : p.mean_low)), better: pctNum(Number(above ? p.mean_low : p.mean_high)),
         n_worse: above ? p.n_high : p.n_low, n_better: above ? p.n_low : p.n_high,
       })
     }
     case 'best_range':
       return t('quality.rec.best_range', { parameter: p.parameter, low: num(Number(p.low)), high: num(Number(p.high)), median: num(Number(p.overall_median)) })
     case 'lot_effect':
-      return t('quality.rec.lot_effect', { lot: p.lot, mean: num(Number(p.mean)), rest: num(Number(p.rest_mean)), runs: p.runs })
+      return t('quality.rec.lot_effect', { lot: p.lot, mean: pctNum(Number(p.mean)), rest: pctNum(Number(p.rest_mean)), runs: p.runs })
     case 'model_unreliable':
       return t('quality.rec.model_unreliable', { r2: num(Number(p.cv_r2)), runs: p.runs })
     case 'no_clear_threshold': return t('quality.rec.no_clear_threshold')
-    case 'control_deviations': return t('quality.rec.control_deviations', { count: p.count })
+    case 'control_deviations':
+      return Number(p.count) === 1 ? t('quality.rec.control_deviations_one') : t('quality.rec.control_deviations', { count: p.count })
     default: return r.text
   }
 }
@@ -123,9 +128,9 @@ export default function AnalysisView({ datasetId, analysis }: {
           <h3 style={h3}>{t('quality.recs_title')}</h3>
           {/* Writing the summary stores it (analyst or above): a viewer's click was a 403. */}
           {canWrite && (
-            <button type="button" className="btn" onClick={tell} disabled={storyBusy} data-tour="quality.narrative">
+            <Button type="button" size="sm" onClick={tell} disabled={storyBusy} data-tour="quality.narrative">
               {storyBusy ? t('quality.narrative_busy') : t('quality.narrative_btn')}
-            </button>
+            </Button>
           )}
         </div>
         {res.recommendations.length === 0
@@ -150,7 +155,7 @@ export default function AnalysisView({ datasetId, analysis }: {
         <h3 style={h3}>{t('quality.dev_title')}</h3>
         {res.deviations.length === 0 ? <p style={muted}>{t('quality.dev_none')}</p> : (
           <>
-            <p style={muted}>{t('quality.dev_total', { total: res.deviation_total, shown: Math.min(res.deviations.length, 15) })}</p>
+            <p style={muted}>{res.deviation_total === 1 ? t('quality.dev_total_one') : t('quality.dev_total', { total: res.deviation_total, shown: Math.min(res.deviations.length, 15) })}</p>
             <Table size="sm">
               <thead><tr>
                 <Th>{t('quality.col_when')}</Th><Th>{t('quality.col_line')}</Th><Th>{t('quality.col_series')}</Th>

@@ -12,6 +12,7 @@ import { Factory } from 'lucide-react'
 
 import { useLanguage } from '@/contexts/LanguageContext'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
+import Button from '@/components/ui/Button'
 import { isApiError, listQualityDatasets, type QualityDataset } from '@/lib/api'
 import { getUser } from '@/lib/auth'
 import DatasetView from '@/components/modules/quality/DatasetView'
@@ -65,7 +66,7 @@ export default function QualityPage() {
                 {items.map(d => <option key={d.id} value={d.id}>{d.name} ({d.run_count})</option>)}
               </select>
             </label>
-            {canWrite && <button type="button" className="btn" onClick={() => setImporting(true)}>{t('quality.import_btn')}</button>}
+            {canWrite && <Button type="button" size="sm" onClick={() => setImporting(true)}>{t('quality.import_btn')}</Button>}
           </div>
           {current && <DatasetView key={current.id} dataset={current} onChanged={() => load()} onDeleted={() => { setSelected(null); load() }} />}
         </>

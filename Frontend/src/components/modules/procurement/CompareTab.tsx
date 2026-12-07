@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { procComparison, type ProcComparison } from '@/lib/api'
 import { formatMoney } from '@/lib/currency'
+import { fmtNum } from '@/lib/numberLocale'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { ErrorState, LoadingState } from '@/components/ui/States'
 import { C, Card, Muted, Scroll, num, pct, price, td, th } from './shared'
@@ -61,7 +62,7 @@ export default function CompareTab() {
                           <div style={{ fontWeight: 600 }}>{o.supplier}{o.is_best && <span style={{ marginLeft: 6, fontSize: 11, color: C.good, fontWeight: 700 }}>{t('procurement.compare.best')}</span>}</div>
                           {o.unconverted && <div style={{ fontSize: 11.5, color: C.warn }}>{t('procurement.compare.unconverted', { currency: o.currency })}</div>}
                         </td>
-                        <td style={td}>{o.unit_price_base != null ? price(o.unit_price_base) : `${o.currency} ${o.unit_price}`}</td>
+                        <td style={td}>{o.unit_price_base != null ? price(o.unit_price_base) : `${o.currency} ${fmtNum(o.unit_price, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`}</td>
                         <td style={td}>{o.landed_unit_base != null ? price(o.landed_unit_base) : t('procurement.compare.no_shipment')}</td>
                         <td style={td}>{o.vs_best_pct == null ? '—' : o.is_best ? '—' : `+${pct(o.vs_best_pct)}`}</td>
                         <td style={td}>{o.delivery_days != null ? t('procurement.compare.days_n', { n: o.delivery_days }) : '—'}</td>

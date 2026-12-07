@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { InlineError } from '@/components/ui/States'
 import Card from '@/components/ui/Card'
+import Button from '@/components/ui/Button'
 import {
   listDataSources, qualityImportDataset, qualityImportFile, qualityMaterializeSource, qualityPreviewFile,
   type QualityDataset, type QualityMapping, type QualityPreview,
@@ -108,11 +109,11 @@ export default function ImportWizard({ onImported, onCancel }: {
 
       <div role="tablist" style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         {(['file', 'sql'] as const).map(m => (
-          <button key={m} type="button" role="tab" aria-selected={mode === m} className="btn"
+          <Button key={m} type="button" role="tab" aria-selected={mode === m} size="sm"
             onClick={() => { setMode(m); reset() }}
             style={mode === m ? { borderColor: 'var(--accent)', fontWeight: 600 } : undefined}>
             {t(`quality.import_${m}`)}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -131,7 +132,7 @@ export default function ImportWizard({ onImported, onCancel }: {
             <>
               <textarea value={sql} onChange={e => setSql(e.target.value)} rows={4} spellCheck={false}
                 aria-label={t('quality.import_sql')} style={{ ...field, fontFamily: 'monospace' }} />
-              <div><button type="button" className="btn" onClick={readSource} disabled={busy || !sql.trim()}>{t('quality.import_read')}</button></div>
+              <div><Button type="button" onClick={readSource} disabled={busy || !sql.trim()}>{t('quality.import_read')}</Button></div>
             </>
           )}
         </div>
@@ -180,9 +181,8 @@ export default function ImportWizard({ onImported, onCancel }: {
 
       {error != null && <InlineError error={error} onDismiss={() => setError(null)} />}
       <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-        <button type="button" className="btn" onClick={submit} disabled={!ready || busy}
-          style={{ background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }}>{t('quality.import_go')}</button>
-        <button type="button" className="btn" onClick={onCancel}>{t('quality.cancel')}</button>
+        <Button type="button" variant="primary" onClick={submit} disabled={!ready || busy}>{t('quality.import_go')}</Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>{t('quality.cancel')}</Button>
       </div>
     </Card>
   )

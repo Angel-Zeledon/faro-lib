@@ -68,6 +68,28 @@ def _norm(name: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", str(name).lower())
 
 
+# Units plants write into a quantity's header ("kg_entrada", "merma_kg").
+_UNITS = ("unidades", "piezas", "litros", "units", "unds", "pzas", "kgs", "lbs", "tons", "lts",
+          "und", "uds", "pcs", "kg", "gr", "lb", "ton", "tn", "lt", "g", "l")
+
+
+def _alias_of(field: str, name: Any) -> bool:
+    """Whether a header means `field`: its normalised form is an alias, or is one
+    once a unit is taken off its start or end ("kgentrada" -> "entrada"). The
+    second chance only ever lands on a listed alias, so a unit-like letter can
+    never turn an unrelated header into a field."""
+    n = _norm(name)
+    aliases = _ALIASES[field]
+    if n in aliases:
+        return True
+    for u in _UNITS:
+        if n.startswith(u) and n[len(u):] in aliases:
+            return True
+        if n.endswith(u) and n[:-len(u)] in aliases:
+            return True
+    return False
+
+
 # ── Reading ──────────────────────────────────────────────────────────────────
 
 def _read(source: Any, fmt: Optional[str], nrows: Optional[int] = None) -> pd.DataFrame:
@@ -235,7 +257,7 @@ def preview(source: Any, fmt: Optional[str], sample_rows: int = 5) -> dict:
     taken: set[str] = set()
     for field in ("waste_pct", "qty_scrap", "qty_in", "qty_out", "lot", "line", "product", "timestamp"):
         for c in columns:
-            if c in taken or _norm(c) not in _ALIASES[field]:
+            if c in taken or not _alias_of(field, c):
                 continue
             if field in ("qty_in", "qty_scrap", "qty_out", "waste_pct") and share[c] < 0.8:
                 continue
