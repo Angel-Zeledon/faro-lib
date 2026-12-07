@@ -2087,6 +2087,8 @@ from backend.notifications.outbox_migrations import MIGRATIONS as _OUTBOX  # noq
 _MIGRATIONS += _OUTBOX
 from backend.inventory.po_delegation_migrations import MIGRATIONS as _PO_DELEGATIONS  # noqa: E402
 _MIGRATIONS += _PO_DELEGATIONS
+from backend.inventory.po_autopilot_migrations import MIGRATIONS as _PO_AUTOPILOT  # noqa: E402
+_MIGRATIONS += _PO_AUTOPILOT
 from backend.inventory.customer_portal_migrations import MIGRATIONS as _CUSTOMER_PORTAL  # noqa: E402
 _MIGRATIONS += _CUSTOMER_PORTAL
 from backend.fx.migrations import MIGRATIONS as _FX  # noqa: E402

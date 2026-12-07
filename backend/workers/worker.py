@@ -387,6 +387,15 @@ def _inventory_alert_loop() -> None:
             run_daily_freshness_reminders()
         except Exception as e:
             log.error("Data-freshness reminder error: %s", e, exc_info=True)
+        try:
+            # After the alerts, so the digest describes the plan before the
+            # autopilot wrote anything. Once per tenant per day (a unique index
+            # in po_autopilot_runs, not this loop), only for tenants with an
+            # enabled rule; one tenant failing never stops the next.
+            from backend.inventory.po_autopilot_service import run_daily_po_autopilot
+            run_daily_po_autopilot()
+        except Exception as e:
+            log.error("Purchasing autopilot pass error: %s", e, exc_info=True)
         # The boundary is recorded once the three passes have been attempted.
         # Attempted, not succeeded: each one already reports its own failure,
         # and re-running the whole pass on the next restart would mail a second

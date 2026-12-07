@@ -319,6 +319,7 @@ def log_po_generation(
     idempotency_key: str | None = None,
     cost_center_id: str | None = None,
     chain_escalate: bool = False,
+    source: str | None = None,
 ) -> dict:
     """
     Called every time a user exports a PO.
@@ -348,6 +349,10 @@ def log_po_generation(
 
     `idempotency_key`: see `_write_po_atomically`. A replay comes back with
     `replayed: True` and writes nothing.
+
+    `source` overrides the stored origin of the order. Only the purchasing
+    autopilot passes it ('autopilot', see po_autopilot_service): the order is
+    written by this same function, and /pedidos tells it apart by the value.
     """
     # Normalize status + forbid 0-unit orders (see _normalize_decisions).
     norm = _normalize_decisions(items)
@@ -366,6 +371,8 @@ def log_po_generation(
         # Only when set, so the fingerprint of every order without a center is
         # what it always was; the same cart for another center is another order.
         **({"cost_center_id": cost_center_id} if cost_center_id else {}),
+        # Same rule: only when set, so every other order hashes as before.
+        **({"source": source} if source else {}),
     })
 
     # No key: fall back to the content. A keyed submission keeps its own,
@@ -434,7 +441,7 @@ def log_po_generation(
              # line by line". 'export' says the rows came from a download with
              # no decisions attached, so a later reader can tell why this order
              # contributes nothing to adoption.
-             "forecast" if decisions_recorded else "export",
+             source or ("forecast" if decisions_recorded else "export"),
              sku_count, total_units, total_value,
              skus_order_now, skus_order_soon,
              suggested_count, approved_count, modified_count, rejected_count,

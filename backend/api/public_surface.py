@@ -89,6 +89,9 @@ INTERNAL_TAGS: dict[str, str] = {
     # An approval is a person with the authority deciding; a machine key is not
     # that person, and "who approved this" must name one.
     "inventory-approvals": "purchase-order approval rules and decisions belong to the people who hold that authority",
+    # The purchasing autopilot writes (and, in approve mode, approves) orders with
+    # nobody looking; who switched that on must be a person on the supplier screen.
+    "inventory-autopilot": "an autopilot rule decides which purchase orders are written, and possibly approved, without a person; a person sets it next to its preview",
     "committed-demand": "a commitment is a customer order a person entered; it moves purchase decisions, so it is recorded under a person's name",
     "purchase-budgets": "a budget cap and its overrides are a person's decision about company money, recorded under their name; a key must not set or lift one",
     "supply-contracts": "a blanket contract is a customer agreement a person entered; its releases become commitments that move purchase decisions, so it is recorded under a person's name",

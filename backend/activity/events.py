@@ -324,6 +324,25 @@ EVENTS: dict[str, EventSpec] = {
         kind="purchase", severity=INFO,
         detail_keys=("reference", "lines", "value", "suppliers"),
     ),
+    # The purchasing autopilot wrote an order on its own (po_autopilot_service).
+    # Info: the order exists and can be cancelled like any other; the checks it
+    # passed and the rule that wrote it travel with the event.
+    "purchase.order_autopilot": EventSpec(
+        kind="purchase", severity=INFO,
+        detail_keys=("reference", "lines", "value", "supplier", "autopilot_mode",
+                     "autopilot_rule", "autopilot_checks", "autopilot_approval"),
+    ),
+    # One autopilot run. Info either way; when it wrote nothing, or held lines,
+    # the reason says why so a quiet morning is never mistaken for a run that
+    # did not happen.
+    "purchase.autopilot_run": EventSpec(
+        kind="purchase", severity=INFO,
+        detail_keys=("created", "autopilot_held"),
+    ),
+    "purchase.autopilot_run_failed": EventSpec(
+        kind="purchase", severity=WARNING,
+        detail_keys=("created", "autopilot_held"),
+    ),
     "purchase.order_sent": EventSpec(
         kind="purchase", severity=INFO,
         detail_keys=("reference", "sent", "skipped"),
@@ -1011,6 +1030,13 @@ REASONS: tuple[str, ...] = (
     "report_failed_repeatedly",
     "report_missed_window",
     "report_no_recipients",
+    # purchasing autopilot: lines held for a person, nothing to order, no plan to
+    # read, every order failing to write, the run itself failing (`error_code`)
+    "autopilot_lines_held",
+    "autopilot_nothing_to_order",
+    "autopilot_no_active_session",
+    "autopilot_orders_failed",
+    "autopilot_run_failed",
     # generic tail — an event whose cause the call site genuinely does not know
     "unknown",
 )

@@ -554,6 +554,13 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
             }}>
               <td style={{ padding: '11px 14px', color: C.text, fontFamily: 'monospace', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {formatPoNumber(entry.po_number)}
+                {entry.source === 'autopilot' && (
+                  <span title={t('po.autopilot_badge_hint')} style={{
+                    display: 'block', width: 'fit-content', marginTop: 3, padding: '1px 7px', borderRadius: 20,
+                    fontFamily: 'inherit', fontSize: 10.5, fontWeight: 600,
+                    background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent)',
+                  }}>{t('po.autopilot_badge')}</span>
+                )}
               </td>
               <td style={{ padding: '11px 14px', color: C.text, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                 {fmtDateTime(entry.generated_at, lang)}

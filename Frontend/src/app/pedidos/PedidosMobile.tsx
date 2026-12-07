@@ -244,7 +244,7 @@ function OrderCard({ entry, overdue, onOpen, onReceive }: {
               <AttentionChip dot={false}>{t('attention.chip_late_days', { n: overdue.days_overdue })}</AttentionChip>
             </span>
           )}
-          {(entry.skus_order_now > 0 || entry.skus_order_soon > 0 || entry.source === 'manual') && (
+          {(entry.skus_order_now > 0 || entry.skus_order_soon > 0 || entry.source === 'manual' || entry.source === 'autopilot') && (
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
               {entry.skus_order_now > 0 && (
                 <StatusBadge tone="danger" label={countText(t, entry.skus_order_now, 'urgent', '1 urgent', 'urgent')} />
@@ -254,6 +254,9 @@ function OrderCard({ entry, overdue, onOpen, onReceive }: {
               )}
               {entry.source === 'manual' && (
                 <StatusBadge tone="neutral" label={tOr(t, 'mobile.pedidos_manual_badge', 'Manual')} />
+              )}
+              {entry.source === 'autopilot' && (
+                <StatusBadge tone="neutral" label={t('po.autopilot_badge')} />
               )}
             </span>
           )}
