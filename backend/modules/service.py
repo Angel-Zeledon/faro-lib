@@ -44,6 +44,6 @@ def require_enabled(tenant_id: str, key: str) -> None:
     if not is_enabled(tenant_id, key):
         raise AppError(
             "module_not_enabled",
-            "This optional module is off for this company. An administrator can switch it on in Configuración.",
+            "This optional module is off for this company. An administrator can switch it on in Settings.",
             status_code=409, params={"module": key},
         )

@@ -135,6 +135,17 @@ _ALLOWED = {
     # it says. Model-output vocabulary it parses, never shown to anyone.
     "assistant/grounding.py",
     "dataframes/canonical.py",
+    # More readers of user data, same category: header aliases of the pricing,
+    # competitor-price and quality uploads ("precio", "tienda", "fecha"), the
+    # units plants write into a quantity header ("kg_entrada", "unidades"), the
+    # values of a promotion flag that mean "not promoted" ("sin promoción"),
+    # and the element/attribute names the Mexican and Brazilian electronic
+    # invoice schemas define ("Cantidad", "Fecha", "compra"). Read, never shown.
+    "dataframes/pricing_data.py",
+    "dataframes/promo_history.py",
+    "dataframes/quality.py",
+    "modules/pricing/ledger.py",
+    "inventory/einvoice_parse.py",
     # Canonical COLUMN names, not copy: this module writes a CSV that StockAI's own
     # detector reads back, and the quick-start config names the columns in it.
     # Renaming them would break the round trip, not translate anything.
