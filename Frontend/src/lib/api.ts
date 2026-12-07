@@ -1811,6 +1811,36 @@ export const addPricingCompetitor = (body: { sku: string; competitor: string; pr
 export const importPricingCompetitors = (fd: FormData) =>
   request<{ imported: number; rejected_count: number; rejected: { row: number; code: string }[] }>(
     'POST', `${PRICING}/competitors/import`, fd)
+export interface PricingClearanceMarkdown {
+  recommended_price: number; change_pct: number; code: string
+  units_per_day: number; units_per_day_low: number; units_per_day_high: number
+  days_to_clear: number | null; coverage_days_now: number | null; promotion_days: number | null
+  extrapolated: boolean
+}
+export interface PricingClearanceRow {
+  sku: string; display_name: string | null; category: string | null; supplier: string | null
+  signal: string | null; days_still: number; days_still_exact: boolean
+  current_stock: number; unit_cost: number | null
+  current_price: number | null; price_source: string | null
+  floor_price: number | null; capital_at_cost: number | null; recovery_at_floor: number | null
+  recovery_vs_capital: number | null; max_discount_pct: number | null; price_below_floor: boolean
+  baseline_units_per_day: number | null; baseline_source: string | null
+  elasticity: { elasticity: number | null; ci_low: number | null; ci_high: number | null
+                source: 'sku' | 'category' | null; significant: boolean }
+  markdown: PricingClearanceMarkdown | null; hold_code: string | null
+}
+export interface PricingClearance {
+  window_days: number; weeks: number; target_coverage_days: number
+  min_margin_pct: number; max_step_pct: number
+  analysis: { session_id: string; computed_at: string } | null
+  /** The stored analysis's status when it is not usable ('no_price_column', …); null when none ran. */
+  analysis_status: string | null
+  items: PricingClearanceRow[]; sku_count: number; with_markdown: number; holds: Record<string, number>
+  total_capital_at_cost: number; total_recovery_at_floor: number
+  unpriced_sku_count: number; excluded_no_history: number
+}
+export const getPricingClearance = (windowDays: number, weeks: number) =>
+  request<PricingClearance>('GET', `${PRICING}/clearance?window_days=${windowDays}&weeks=${weeks}`)
 
 export const listApiKeys = (opts?: RequestOpts) =>
   request<import('./types').ApiKey[]>('GET', '/api-keys', undefined, opts)

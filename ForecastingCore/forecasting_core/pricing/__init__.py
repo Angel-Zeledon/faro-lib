@@ -9,11 +9,13 @@ from forecasting_core.pricing.elasticity import (
 )
 from forecasting_core.pricing.optimizer import (
     bounds,
+    floor_economics,
     recommend_price,
     simulate_price,
+    units_at,
 )
 
 __all__ = [
     "estimate_elasticity", "estimate_elasticity_pooled",
-    "bounds", "recommend_price", "simulate_price",
+    "bounds", "floor_economics", "recommend_price", "simulate_price", "units_at",
 ]

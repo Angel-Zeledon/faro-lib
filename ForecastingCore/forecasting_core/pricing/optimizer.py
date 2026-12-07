@@ -177,6 +177,35 @@ def recommend_price(*, current_price: Optional[float], unit_cost: Optional[float
     }
 
 
+def floor_economics(*, units: float, unit_cost: Optional[float], min_margin_pct: float,
+                    current_price: Optional[float]) -> dict:
+    """What clearing `units` at the company's floor price would bring back.
+
+    No demand curve is involved: this is the part of a clearance that holds
+    even when nothing has sold and no elasticity exists. The floor is the SAME
+    `cost` floor `bounds` applies (`unit_cost / (1 - min_margin_pct/100)`,
+    rounded up to the cent), so a clearance view and a recommendation never
+    disagree on how low a price may go. A missing or non-positive cost is a
+    code, never a zero: a zero would read as "nothing at risk".
+    """
+    out = {"floor_price": None, "capital_at_cost": None, "recovery_at_floor": None,
+           "recovery_vs_capital": None, "max_discount_pct": None, "price_below_floor": False,
+           "code": None}
+    if unit_cost is None or unit_cost <= 0:
+        return {**out, "code": "no_unit_cost"}
+    floor = _round_up(unit_cost / max(1.0 - min_margin_pct / 100.0, 0.01))
+    capital = units * unit_cost
+    recovery = units * floor
+    out.update(floor_price=floor, capital_at_cost=capital, recovery_at_floor=recovery,
+               recovery_vs_capital=recovery - capital)
+    if current_price is None or current_price <= 0:
+        out["code"] = "no_current_price"
+        return out
+    out["price_below_floor"] = current_price < floor - 1e-9
+    out["max_discount_pct"] = round(max(0.0, (1.0 - floor / current_price) * 100.0), 2)
+    return out
+
+
 def simulate_price(*, current_price: float, new_price: float, unit_cost: Optional[float],
                    units_per_day: float, elasticity: float,
                    ci_low: Optional[float] = None, ci_high: Optional[float] = None,

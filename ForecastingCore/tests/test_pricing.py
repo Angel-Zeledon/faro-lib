@@ -235,3 +235,49 @@ def test_simulator_warns_instead_of_silently_allowing():
     no_cost = simulate_price(current_price=10.0, new_price=9.0, unit_cost=None, units_per_day=20.0,
                              elasticity=-1.0)
     assert "no_unit_cost" in no_cost["warnings"] and no_cost["expected"]["margin"] is None
+
+
+# ── Clearance floor economics (2026-12-06) ────────────────────────────────────
+
+def test_clearance_floor_is_the_same_floor_the_recommendation_uses():
+    from forecasting_core.pricing import floor_economics
+    f = floor_economics(units=50.0, unit_cost=6.0, min_margin_pct=20.0, current_price=10.0)
+    # 6 / (1 - 0.20) = 7.50, the `cost` floor of `bounds`.
+    assert f["floor_price"] == 7.5
+    assert f["floor_price"] == bounds(current_price=10.0, unit_cost=6.0, min_margin_pct=20.0,
+                                      max_step_pct=50.0, signal=None)["low"]
+    assert f["max_discount_pct"] == 25.0
+    assert f["capital_at_cost"] == pytest.approx(300.0)
+    assert f["recovery_at_floor"] == pytest.approx(375.0)
+    assert f["recovery_vs_capital"] == pytest.approx(75.0)
+    assert f["price_below_floor"] is False and f["code"] is None
+
+
+def test_clearance_floor_rounds_up_to_the_cent_so_it_never_dips_under_the_margin():
+    from forecasting_core.pricing import floor_economics
+    f = floor_economics(units=3.0, unit_cost=1.0, min_margin_pct=10.0, current_price=2.0)
+    assert f["floor_price"] == 1.12          # 1 / 0.9 = 1.111…, rounded UP
+    assert f["max_discount_pct"] == 44.0
+
+
+def test_clearance_with_a_price_already_under_the_floor_allows_no_discount():
+    from forecasting_core.pricing import floor_economics
+    f = floor_economics(units=10.0, unit_cost=6.0, min_margin_pct=20.0, current_price=7.0)
+    assert f["price_below_floor"] is True and f["max_discount_pct"] == 0.0
+
+
+def test_clearance_without_a_price_still_gives_the_floor_but_no_discount():
+    from forecasting_core.pricing import floor_economics
+    f = floor_economics(units=10.0, unit_cost=6.0, min_margin_pct=0.0, current_price=None)
+    assert f["floor_price"] == 6.0 and f["recovery_at_floor"] == pytest.approx(60.0)
+    assert f["max_discount_pct"] is None and f["code"] == "no_current_price"
+
+
+@pytest.mark.parametrize("cost", [None, 0.0, -1.0])
+def test_clearance_without_a_cost_is_a_code_never_a_zero(cost):
+    from forecasting_core.pricing import floor_economics
+    f = floor_economics(units=10.0, unit_cost=cost, min_margin_pct=10.0, current_price=9.0)
+    assert f["code"] == "no_unit_cost"
+    for key in ("floor_price", "capital_at_cost", "recovery_at_floor", "recovery_vs_capital",
+                "max_discount_pct"):
+        assert f[key] is None, key

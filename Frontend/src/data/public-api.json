@@ -2,8 +2,8 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 367,
-  "read": 206,
+  "total": 368,
+  "read": 207,
   "write": 161
  },
  "limits": {
@@ -17912,6 +17912,66 @@
        "session_id": "<session_id>"
       }
      },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-pricing-clearance",
+     "method": "GET",
+     "path": "/pricing/clearance",
+     "tag": "pricing",
+     "scope": "read",
+     "summary": "Clearance View",
+     "description": "Dead capital priced for clearance: floor price, deepest discount and money recovered at the floor; a markdown only where demand and a significant elasticity exist.",
+     "parameters": [
+      {
+       "name": "window_days",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 7,
+        "maximum": 365,
+        "default": 90,
+        "description": "Minimum days without a stock decrease, as on the dead-capital list"
+       },
+       "example": 90
+      },
+      {
+       "name": "weeks",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 52,
+        "default": 8,
+        "description": "Clearance horizon in weeks: the target coverage of a markdown"
+       },
+       "example": 8
+      }
+     ],
+     "request_body": null,
      "success_status": 200,
      "response_content_types": [
       "application/json"

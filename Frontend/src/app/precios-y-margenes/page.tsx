@@ -1,7 +1,8 @@
 'use client'
 /**
  * Optional module "Precios y márgenes": elasticity, competitor prices, price and
- * promotion suggestions inside guard-rails, and a what-if simulator.
+ * promotion suggestions inside guard-rails, a read-only clearance view of dead
+ * capital, and a what-if simulator.
  *
  * Off for a company until an administrator switches it on in Configuración
  * (backend answers 409 `module_not_enabled`); then this screen says so and
@@ -17,6 +18,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import Spinner from '@/components/ui/Spinner'
 import { ErrorState } from '@/components/ui/States'
 import Recommendations from '@/components/modules/pricing/Recommendations'
+import Clearance from '@/components/modules/pricing/Clearance'
 import Elasticity from '@/components/modules/pricing/Elasticity'
 import Competitors from '@/components/modules/pricing/Competitors'
 import Simulator from '@/components/modules/pricing/Simulator'
@@ -24,7 +26,7 @@ import PriceLog from '@/components/modules/pricing/PriceLog'
 import Settings from '@/components/modules/pricing/Settings'
 import { C } from '@/components/modules/pricing/shared'
 
-const TABS = ['recommendations', 'elasticity', 'competitors', 'simulator', 'log', 'settings'] as const
+const TABS = ['recommendations', 'clearance', 'elasticity', 'competitors', 'simulator', 'log', 'settings'] as const
 type Tab = typeof TABS[number]
 
 export default function PricingPage() {
@@ -72,6 +74,7 @@ export default function PricingPage() {
         ))}
       </div>
       {tab === 'recommendations' && <Recommendations overview={overview} onChanged={load} />}
+      {tab === 'clearance' && <Clearance />}
       {tab === 'elasticity' && <Elasticity overview={overview} onChanged={load} />}
       {tab === 'competitors' && <Competitors onChanged={load} />}
       {tab === 'simulator' && <Simulator overview={overview} />}
