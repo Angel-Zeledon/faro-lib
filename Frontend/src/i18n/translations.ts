@@ -19755,7 +19755,7 @@ export const translations = {
     'forecast_adj.value_detail': 'Compared on {n} points: the adjustment landed closer to what sold on {better} and farther on {worse}.',
     'forecast_adj.value_bias': 'Direction of the error, model → adjustment:',
     'forecast_adj.value_note': 'Each adjustment is compared with the model\'s untouched forecast on the same real sales.',
-    'forecast_adj.value_none': 'Nobody has adjusted this run's forecast. Once someone adjusts it in Inventory and the sales for those periods arrive, you will see here whether the adjustment helped.',
+    'forecast_adj.value_none': 'Nobody has adjusted this run\'s forecast. Once someone adjusts it in Inventory and the sales for those periods arrive, you will see here whether the adjustment helped.',
     'forecast_adj.value_no_forecast': '{n} adjustments saved, but this run has no stored forecast to compare them with.',
     'forecast_adj.value_dataset_not_found': '{n} adjustments saved, but the chosen sales file no longer exists. Pick another one in "Compare with" to measure them.',
     'forecast_adj.value_no_rows': '{n} adjustments saved, but the sales file has no dated rows to measure them with.',
