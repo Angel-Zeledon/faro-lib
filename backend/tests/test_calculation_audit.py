@@ -666,7 +666,7 @@ class TestClassifyABC:
         """One item is 100% of revenue → cumulative pct = 1.0 <= 0.80? No, 1.0 > 0.80.
         Wait: 100% > 80%, so it goes to B? Let's verify the exact boundary logic."""
         items = [{"sku": "A", "daily_demand": 10.0, "unit_cost": 10.0}]
-        abc = _classify_abc(items)
+        abc, _basis = _classify_abc(items)
         # Only item: cumulative = 100%. pct = 1.0. 1.0 <= 0.80 is False, 1.0 <= 0.95 is False → C?
         # Actually: pct = cumulative/total. After adding 100/100 = 1.0. 1.0 <= 0.80 False.
         # 1.0 <= 0.95 False. → "C". This seems counterintuitive for a single item.
@@ -699,7 +699,7 @@ class TestClassifyABC:
             {"sku": "HERO",  "daily_demand": 1000.0, "unit_cost": 100.0},  # 100k
             {"sku": "SMALL", "daily_demand": 1.0,    "unit_cost": 1.0},    # 1
         ]
-        abc = _classify_abc(items)
+        abc, _basis = _classify_abc(items)
         # FIXED: the algorithm now assigns the tier based on cumulative share
         # BEFORE adding the item, so the dominant SKU correctly lands in A.
         assert abc["HERO"] == "A"
@@ -714,7 +714,7 @@ class TestClassifyABC:
             {"sku": "SKU1", "daily_demand": 85.0, "unit_cost": 1.0},
             {"sku": "SKU2", "daily_demand": 15.0, "unit_cost": 1.0},
         ]
-        abc = _classify_abc(items)
+        abc, _basis = _classify_abc(items)
         # SKU1 is evaluated at cumulative 0.0 (< 0.80) → A; SKU2 at 0.85 (< 0.95) → B.
         assert abc["SKU1"] == "A"
         assert abc["SKU2"] == "B"
@@ -726,7 +726,7 @@ class TestClassifyABC:
             {"sku": "SKU2", "daily_demand": 15.0, "unit_cost": 1.0},
             {"sku": "SKU3", "daily_demand": 5.0,  "unit_cost": 1.0},
         ]
-        abc = _classify_abc(items)
+        abc, _basis = _classify_abc(items)
         # cumulative after SKU1: 80/100=0.80 → pct=0.80 ≤ 0.80 → A
         # cumulative after SKU2: 95/100=0.95 → pct=0.95 ≤ 0.95 → B
         # cumulative after SKU3: 100/100=1.00 → C
@@ -740,20 +740,18 @@ class TestClassifyABC:
             {"sku": "X", "daily_demand": 0.0, "unit_cost": 0.0},
             {"sku": "Y", "daily_demand": 0.0, "unit_cost": 0.0},
         ]
-        abc = _classify_abc(items)
+        abc, _basis = _classify_abc(items)
         assert abc["X"] == "C"
         assert abc["Y"] == "C"
 
-    def test_no_cost_uses_1_as_proxy(self):
-        """
-        BEHAVIOR DOCUMENTED: unit_cost=None → `cost = item.get(...) or 1.0`
-        Revenue proxy = daily_demand * 1.0. Not using 0, so demand still ranks items.
-        """
+    def test_no_cost_anywhere_ranks_by_units(self):
+        """With no cost on file for any SKU the ranking is by units and every
+        row says so (`units`) — it used to price them at an invented 1."""
         items = [
             {"sku": "BIG",   "daily_demand": 100.0, "unit_cost": None},
             {"sku": "SMALL", "daily_demand": 1.0,   "unit_cost": None},
         ]
-        abc = _classify_abc(items)
+        abc, _basis = _classify_abc(items)
         # BIG: 100/(100+1) = 0.990 > 0.95 → C? Or A if 0.990 > 0.80...
         # cumulative after BIG = 100/101 = 0.99. 0.99 <= 0.80 False, 0.99 <= 0.95 False → C
         # BEHAVIOR: with only 2 items and 99% concentration, BIG gets C because
@@ -762,6 +760,7 @@ class TestClassifyABC:
         assert abc["BIG"] in ("A", "B", "C")    # Let code define the boundary
         # SMALL is always lower-ranked than BIG
         assert abc.get("SMALL") in ("B", "C")
+        assert _basis == {"BIG": "units", "SMALL": "units"}
 
 
 # ─────────────────────────────────────────────────────────────────────────────

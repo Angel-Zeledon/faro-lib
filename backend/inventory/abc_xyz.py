@@ -9,7 +9,9 @@ Two independent axes, each with ONE definition:
        cumulative share of the total: A while the running share BEFORE adding the
        SKU is under 80%, B under 95%, C after that. Annual value is the same
        ranking as daily value (a constant factor), so no period conversion is
-       needed to classify.
+       needed to classify. A SKU with no cost on file is never valued at an
+       invented cost of 1 (`demand_values` says what is done instead, and the
+       row is marked estimated).
   XYZ  how predictable the demand is. The coefficient of variation the ENGINE
        already computes per series (`forecasting_core/analysis/distribution.py`,
        stored in the training result's `data_quality[sku]["cv"]`). This module
@@ -39,6 +41,68 @@ ABC_CLASSES: tuple[str, ...] = ("A", "B", "C")
 # few SKUs that carry the money, accept more stockout risk on the long tail.
 # A suggestion, never applied by itself.
 SUGGESTED_SERVICE_LEVEL: dict[str, float] = {"A": 0.98, "B": 0.95, "C": 0.90}
+
+
+# Which money an ABC class rests on, per SKU.
+#   value           the SKU's own demand x its own unit cost.
+#   estimated_cost  no cost on file: its demand x the MEDIAN unit cost of the
+#                   priced SKUs. Among themselves the unpriced SKUs then rank by
+#                   units (one shared multiplier), and against the priced ones
+#                   they sit where a typical product of this catalogue would.
+#   units           nobody in the catalogue has a cost: the whole ranking is by
+#                   units sold, said as such.
+ABC_BASIS_VALUE = "value"
+ABC_BASIS_ESTIMATED_COST = "estimated_cost"
+ABC_BASIS_UNITS = "units"
+
+
+def _usable_cost(value) -> Optional[float]:
+    """A unit cost to rank with, or None. Zero is a blank (the import default
+    for a missing column), not a price - the same rule the optimizer applies."""
+    if value is None:
+        return None
+    cost = float(value)
+    return cost if cost > 0 else None
+
+
+def _median(values: list[float]) -> float:
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[mid]
+    return (ordered[mid - 1] + ordered[mid]) / 2.0
+
+
+def demand_values(items: Iterable[dict]) -> tuple[dict[str, float], dict[str, str]]:
+    """`[{sku, daily_demand, unit_cost}]` -> (`{sku: value}`, `{sku: basis}`).
+
+    The value ABC ranks on, and what it rests on (`ABC_BASIS_*`). It used to be
+    `daily_demand * (unit_cost or 1.0)`: an unpriced catalogue was silently
+    ranked by units under a "value" label, and in a mixed one every unpriced
+    SKU, whatever it really costs, was valued as if it cost one peso and sank
+    to C. Nothing here invents a price the buyer did not give: an unpriced SKU
+    is placed at the catalogue's typical cost and flagged, so the screen can
+    say its class is an estimate.
+    """
+    rows = [(it["sku"], float(it.get("daily_demand") or 0.0), _usable_cost(it.get("unit_cost")))
+            for it in items]
+    known = [cost for _, _, cost in rows if cost is not None]
+    values: dict[str, float] = {}
+    basis: dict[str, str] = {}
+    if not known:
+        for sku, demand, _ in rows:
+            values[sku] = demand
+            basis[sku] = ABC_BASIS_UNITS
+        return values, basis
+    typical = _median(known)
+    for sku, demand, cost in rows:
+        if cost is None:
+            values[sku] = demand * typical
+            basis[sku] = ABC_BASIS_ESTIMATED_COST
+        else:
+            values[sku] = demand * cost
+            basis[sku] = ABC_BASIS_VALUE
+    return values, basis
 
 
 def classify_xyz(cv: Optional[float]) -> str:

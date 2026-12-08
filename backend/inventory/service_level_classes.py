@@ -60,9 +60,12 @@ def _resolve_session(tenant_id: str, session_id: Optional[str]) -> tuple[Optiona
 
 
 def _rows(items: list[dict]) -> list[dict]:
-    """The per-SKU facts the summary needs. Value is the same proxy the ABC
-    ranking used (demand x cost, cost 1.0 when unknown), so the shares add up to
-    the classification the SKU column shows."""
+    """The per-SKU facts the summary needs. Value is the same one the ABC
+    ranking used (`abc_xyz.demand_values`: demand x cost, the catalogue's median
+    cost for an unpriced SKU, units when nobody has a cost), so the shares add
+    up to the classification the SKU column shows."""
+    # Valued over every row the ranking saw, so the median cost matches it.
+    values, _ = abc_xyz.demand_values(items)
     out = []
     for it in items:
         if it.get("abc") not in abc_xyz.ABC_CLASSES:
@@ -70,7 +73,7 @@ def _rows(items: list[dict]) -> list[dict]:
         out.append({
             "sku": it["sku"],
             "abc": it["abc"],
-            "value": (it.get("daily_demand") or 0.0) * (it.get("unit_cost") or 1.0),
+            "value": values.get(it["sku"], 0.0),
             "service_level": it.get("service_level"),
             "owned": it.get("service_level_source") != SOURCE_DEFAULT,
         })

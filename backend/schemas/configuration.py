@@ -502,8 +502,10 @@ class BusinessConfigRequest(BaseModel):
     service_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     lead_time_days: int = Field(default=7, ge=1, le=365)
     holding_cost_pct: float = Field(default=0.20, ge=0.0, le=10.0)
-    # The MILP optimizer (backend/inventory/optimizer_service.py) derives
-    # stockout_cost = order_cost * stockout_cost_multiplier. A value < 1
+    # The MILP optimizer (backend/inventory/optimizer_service.py
+    # `_stockout_cost`) prices a stockout at the lost margin when the SKU has a
+    # sale price, and at order_cost * multiplier otherwise or when this field
+    # holds anything but its default (a person's own choice). A value < 1
     # would make stockout_cost < order_cost, at which point the solver finds
     # it mathematically cheaper to leave demand permanently unmet than to
     # ever place an order — silently zeroing out every recommendation.

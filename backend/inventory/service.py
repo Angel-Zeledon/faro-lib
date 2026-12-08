@@ -1142,16 +1142,17 @@ def _classify_xyz(cv: Optional[float]) -> str:
     return _abc_xyz.classify_xyz(cv)
 
 
-def _classify_abc(items: list[dict]) -> dict[str, str]:
+def _classify_abc(items: list[dict]) -> tuple[dict[str, str], dict[str, str]]:
     """A = top 80% cumulative value, B = next 15%, C = rest.
 
-    Value proxy = daily_demand * unit_cost (or just daily_demand if no cost).
-    The math is `abc_xyz.classify_abc`, pure and tested on its own.
+    Returns `({sku: class}, {sku: basis})`. The value is demand x unit cost;
+    a SKU with no cost is valued at the catalogue's median cost, and a
+    catalogue with no cost at all is ranked by units (`abc_xyz.demand_values`
+    - never at an invented cost of 1). The math is `abc_xyz`, pure and tested
+    on its own.
     """
-    return _abc_xyz.classify_abc(
-        (item["sku"], (item.get("daily_demand") or 0.0) * (item.get("unit_cost") or 1.0))
-        for item in items
-    )
+    values, basis = _abc_xyz.demand_values(items)
+    return _abc_xyz.classify_abc(values.items()), basis
 
 
 # ── Signal calculation ────────────────────────────────────────────────────────
@@ -2167,6 +2168,8 @@ def get_stock_only_status(tenant_id: str, service_level: float = 0.95, period: s
         # (every row would read "C", a verdict nobody made).
         item["abc"] = "?"
         item["abc_xyz"] = "?"
+        item["abc_basis"] = None
+        item["abc_estimated"] = False
         item["warehouses"] = sorted(by_sku.get(item["sku"], []), key=lambda w: str(w["warehouse"] or ""))
     return items
 
@@ -2637,6 +2640,10 @@ def _compute_inventory_status(
                 "review_period_days":      round(review_period_days, 2),
                 "review_period_source":    _resolve_review_period_source(supplier, review_period_sources),
                 "protection_interval_days": round(lead_time + review_period_days, 2),
+                # The service level the safety stock above was sized for: this
+                # SKU's own (SKU > rule > tenant preference), so the breakdown
+                # names the real target instead of a fixed 95%.
+                "service_level":   sku_service_level,
                 # Which declared event(s) moved this number and by how much —
                 # empty when none apply. A number that silently changed is
                 # worse than one that did not change at all (CLAUDE.md /
@@ -2866,10 +2873,16 @@ def _compute_inventory_status(
             items[-1]["committed_stock_unknown"] = committed_only["stock_unknown"]
 
     # ABC classification across all items (needs demand info so done after building list)
-    abc_map = _classify_abc(items)
+    abc_map, abc_basis = _classify_abc(items)
     for item in items:
         item["abc"] = abc_map.get(item["sku"], "?")
         item["abc_xyz"] = f"{item['abc']}{item['xyz']}" if item["xyz"] != "?" else item["abc"]
+        # What the class rests on: value | estimated_cost | units. Anything but
+        # `value` is an estimate (no cost on file for this SKU, or for any SKU),
+        # and the screen marks the class as such instead of presenting a
+        # units ranking as a money ranking.
+        item["abc_basis"] = abc_basis.get(item["sku"])
+        item["abc_estimated"] = item["abc_basis"] not in (None, _abc_xyz.ABC_BASIS_VALUE)
 
     items.sort(key=lambda x: (_SIGNAL_PRIORITY.get(x["signal"], 5), x["coverage_days"] or 9999))
 

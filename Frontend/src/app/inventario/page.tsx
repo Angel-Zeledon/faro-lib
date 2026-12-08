@@ -29,7 +29,7 @@ import type {
  EventMultiplier,
  SupplierCostInflationResponse, MarginErosionResponse, ForecastMoneyResponse,
  CostOfIgnoringResponse, WhyChangedResponse, WhyChangedFieldOrigin,
- SignalThresholdsState, InventoryStatusSort,
+ SignalThresholdsState, InventoryStatusSort, AbcBasis,
 } from '@/lib/types'
 import { useAutoSession } from '@/hooks/useAutoSession'
 import Pagination, { usePage, PAGE_SIZE } from '@/components/table/Pagination'
@@ -317,13 +317,24 @@ function ThTip({ label, tip, sortKey, sort, onSort, dataTour }: {
 // ── ABC-XYZ badge ─────────────────────────────────────────────────────────────
 const ABC_COLOR: Record<string, string> = { A: '#22c55e', B: '#f59e0b', C: '#64748b', '?': '#334155' }
 const XYZ_COLOR: Record<string, string> = { X: 'var(--accent)', Y: '#f59e0b', Z: '#ef4444', '?': '#334155' }
-function AbcXyzBadge({ value }: { value: string }) {
+// `basis` says what the ABC letter rests on (backend `abc_xyz.demand_values`):
+// 'value' is the SKU's own demand x cost; 'estimated_cost' (no cost on file,
+// valued at the catalogue's median cost) and 'units' (no SKU has a cost, ranked
+// by units) are estimates, and the letter carries a mark saying so.
+function AbcXyzBadge({ value, basis }: { value: string; basis?: AbcBasis | null }) {
+ const { t } = useLanguage()
  if (!value || value === '?') return <span style={{ color: C.dim }}>—</span>
  const abc = value[0], xyz = value[1] || ''
+ const estimated = basis === 'estimated_cost' || basis === 'units'
+ const tip = basis === 'units'
+  ? tOr(t, 'inventory.abc_estimated_units_tip', 'No product has a unit cost on file, so A/B/C ranks by units sold, not by money.')
+  : tOr(t, 'inventory.abc_estimated_cost_tip', 'This product has no unit cost on file: its A/B/C class assumes the typical cost of your catalogue. Add its cost to classify it by its real value.')
  return (
- <span style={{ display: 'inline-flex', gap: 2, fontFamily: 'monospace', fontWeight: 700, fontSize: 11 }}>
+ <span style={{ display: 'inline-flex', gap: 2, fontFamily: 'monospace', fontWeight: 700, fontSize: 11 }}
+  title={estimated ? tip : undefined} data-testid={estimated ? 'abc-estimated' : undefined}>
  <span style={{ color: ABC_COLOR[abc] ?? C.dim }}>{abc}</span>
  <span style={{ color: XYZ_COLOR[xyz] ?? C.dim }}>{xyz}</span>
+ {estimated && <span aria-label={tip} style={{ color: C.dim, fontWeight: 400 }}>*</span>}
  </span>
  )
 }
@@ -539,8 +550,11 @@ function PlanningValues({ item }: {
 }
 
 // ── Why is this being recommended? ──────────────────────────────────────────
-function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: number }) {
+// `serviceLevel` is the row's own level, the fallback for a breakdown cached
+// before `exp.service_level` existed; the footer used to print a fixed 95%.
+function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanation; moq: number; serviceLevel?: number | null }) {
  const { t } = useLanguage()
+ const level = exp.service_level ?? serviceLevel
 
  // Shelf life: the order was cut to what can sell before it expires. Shown
  // under the arithmetic, and also when the cut left nothing to order.
@@ -641,7 +655,9 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
    ? t('inventory.calc_footer_safety_stock_min', { min: Math.round(exp.min_stock_floor) })
    : exp.safety_stock_method === 'lead_time_sums'
    ? t('inventory.calc_footer_safety_stock_empirical')
-   : t('inventory.calc_footer_safety_stock')}
+   : level != null
+   ? t('inventory.calc_footer_safety_stock', { level: `${fmtNum(level * 100, { maximumFractionDigits: 1 })}%` })
+   : t('inventory.calc_footer_safety_stock_no_level')}
  </div>
  {shelfNote}
  {/* A declared event (stability.md 19.5) that overlaps this sku's lead-time
@@ -1881,7 +1897,7 @@ function ProviderGroup({ name, items, onEdit, coverageUnit, partial }: {
  : <span style={{ color: C.dim }}>—</span>}
  </span>
  <span style={{ color: C.dim }}>{item.current_stock?.toFixed(0) ?? '—'}</span>
- <AbcXyzBadge value={item.abc_xyz} />
+ <AbcXyzBadge value={item.abc_xyz} basis={item.abc_basis} />
  {roleCanEdit() && <button data-voice-opens onClick={() => onEdit(item)} aria-label={t('inventory.title_edit')} title={t('inventory.title_edit')} style={{ all: 'unset', cursor: 'pointer', color: C.dim, display: 'flex', padding: 4 }} onMouseEnter={e => (e.currentTarget.style.color = C.indigo)} onMouseLeave={e => (e.currentTarget.style.color = C.dim)}><Edit2 size={12} aria-hidden="true" /></button>}
  </div>
  ))}
@@ -2062,7 +2078,7 @@ function ExpandedCalcPanel({ item, sessionId, coverageUnit, onOrdered, onEdit }:
       <div style={{ padding: '0 16px 12px 48px' }}>
        {/* Why this signal, and what to do about it: first, before the maths. */}
        <RowActions item={item} sessionId={sessionId} coverageUnit={coverageUnit} onOrdered={onOrdered} onEdit={onEdit} />
-       {item.calc_explanation && <CalcExplainer exp={item.calc_explanation} moq={item.moq} />}
+       {item.calc_explanation && <CalcExplainer exp={item.calc_explanation} moq={item.moq} serviceLevel={item.service_level} />}
        {/* "Was it my business or your opinion" (stability.md 19.7) — sits right
            under the calculation it explains the CHANGE to, not on its own
            screen: the buyer is already looking at this sku. */}
@@ -4587,7 +4603,7 @@ export default function InventoryPage() {
  <input style={{ ...inputS, width: 90 }} name={`edit-shelf-life-${item.sku}`} aria-label={t('inventory.edit_shelf_life')} placeholder={t('inventory.edit_shelf_life')} title={t('inventory.edit_shelf_life')} type="number" min={0} step={1} value={editState.shelf_life_days ?? ''} onChange={e => setEditState(s => s ? { ...s, shelf_life_days: e.target.value } : s)} />
  </div>
  </td>
- <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}><AbcXyzBadge value={item.abc_xyz} /></td>
+ <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}><AbcXyzBadge value={item.abc_xyz} basis={item.abc_basis} /></td>
  <td style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
  <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
  <span style={{ fontSize: 11, color: C.dim }}>$</span>
@@ -4717,7 +4733,7 @@ export default function InventoryPage() {
  <SourceBadge source={item.lead_time_source} /></td>
  <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}`, color: C.muted }}>{fmt(item.moq, 0)}
  <SourceBadge source={item.moq_source} /></td>
- <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}><AbcXyzBadge value={item.abc_xyz} /></td>
+ <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}><AbcXyzBadge value={item.abc_xyz} basis={item.abc_basis} /></td>
  <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}`, fontFamily: 'monospace', fontSize: 11, color: C.muted }}>{item.inventory_value != null ? fmtCurrency(item.inventory_value) : '—'}</td>
  <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}>
  <div style={{ display: 'flex', gap: 4 }}>
@@ -4823,7 +4839,7 @@ export default function InventoryPage() {
      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <RowActions item={detail} sessionId={sessionId} coverageUnit={data?.coverage_unit}
        onOrdered={() => { void load(sessionId) }} />
-      {detail.calc_explanation && <CalcExplainer exp={detail.calc_explanation} moq={detail.moq} />}
+      {detail.calc_explanation && <CalcExplainer exp={detail.calc_explanation} moq={detail.moq} serviceLevel={detail.service_level} />}
       <WhyChangedPanel sku={detail.sku} />
       <ForecastAdjustPanel sku={detail.sku} />
       <PlanningValues item={detail} />

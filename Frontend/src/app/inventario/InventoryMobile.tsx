@@ -301,7 +301,15 @@ export function MobileSkuSheet({
             <Fact label={t('inventory.col_demand_lt')}>{it.lead_time_demand != null ? fmtNum(Math.round(it.lead_time_demand)) : '—'}</Fact>
             <Fact label={t('inventory.col_lead_time')}>{it.lead_time_days != null ? `${it.lead_time_days}d` : '—'}</Fact>
             <Fact label="MOQ">{it.moq != null ? fmtNum(it.moq) : '—'}</Fact>
-            <Fact label="ABC-XYZ">{it.abc_xyz || '—'}</Fact>
+            <Fact label="ABC-XYZ">
+              {it.abc_xyz || '—'}
+              {/* No hover on a phone: the estimate is said in words. */}
+              {it.abc_xyz && it.abc_xyz !== '?' && (it.abc_basis === 'estimated_cost' || it.abc_basis === 'units') && (
+                <div data-testid="abc-estimated" style={{ fontSize: 12, fontWeight: 400, color: 'var(--dim)' }}>
+                  {t(it.abc_basis === 'units' ? 'inventory.abc_estimated_units_tip' : 'inventory.abc_estimated_cost_tip')}
+                </div>
+              )}
+            </Fact>
             <Fact label={t('inventory.col_warehouse_value')}>{it.inventory_value != null ? formatMoney(it.inventory_value) : '—'}</Fact>
             <Fact label={t('inventory.col_provider')}>{it.supplier || '—'}</Fact>
           </div>
