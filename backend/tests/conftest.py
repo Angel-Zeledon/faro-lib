@@ -564,3 +564,16 @@ def completed_session(configured_session, registered_user):
     sid = configured_session["id"]
     seed_completed_session(tid, sid, n_skus=3)
     return {**configured_session, "status": "COMPLETED"}
+
+
+@pytest.fixture
+def no_review_period(monkeypatch):
+    """Plan with no order cadence (the pre-2026-12-07 arithmetic) for tests
+    whose subject is something else — committed orders, consensus, events,
+    lead time — and whose expected numbers are worked by hand over the lead
+    time alone. The cadence (declared > learned > assumed weekly) has its own
+    tests in test_supplier_review_period.py; this keeps the others about
+    their own subject. Opt in per file with
+    `pytestmark = pytest.mark.usefixtures("no_review_period")`."""
+    from backend.inventory import service as inv_svc
+    monkeypatch.setattr(inv_svc, "DEFAULT_REVIEW_PERIOD_DAYS", 0)

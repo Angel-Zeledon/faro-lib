@@ -50,9 +50,12 @@ from backend.inventory.service import (
     _calc_signal,
     _lead_time_in_periods,
     _resolve_review_period_days,
+    _resolve_review_period_source,
     _safety_stock,
     build_explanation,
 )
+from backend.db.connection import execute
+from backend.inventory.defaults import DEFAULT_REVIEW_PERIOD_DAYS
 from backend.sessions.service import create_session
 
 
@@ -257,18 +260,25 @@ class TestSignalStaysAlignedWithReviewPeriod:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 5 — _resolve_review_period_days: no supplier -> always 0, even when other
-# suppliers in the map have a cadence configured.
+# 5 — _resolve_review_period_days: a supplier with no declared or learned
+# cadence (or no supplier) is planned on the assumed weekly cycle, never on
+# another supplier's cadence. It used to be 0: continuous review, i.e. a
+# distributor that buys every day (business audit 2026-12-07).
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestResolveReviewPeriodDays:
 
-    def test_no_supplier_name_is_zero(self):
-        assert _resolve_review_period_days(None, {"acme": 7.0}) == 0.0
-        assert _resolve_review_period_days("", {"acme": 7.0}) == 0.0
+    def test_no_supplier_name_is_the_assumed_weekly_cycle(self):
+        assert _resolve_review_period_days(None, {"acme": 30.0}) == DEFAULT_REVIEW_PERIOD_DAYS
+        assert _resolve_review_period_days("", {"acme": 30.0}) == DEFAULT_REVIEW_PERIOD_DAYS
+        assert _resolve_review_period_source(None, {"acme": "user"}) == "default"
 
-    def test_unknown_supplier_is_zero(self):
-        assert _resolve_review_period_days("Other Co", {"acme": 7.0}) == 0.0
+    def test_unknown_supplier_is_the_assumed_weekly_cycle(self):
+        assert _resolve_review_period_days("Other Co", {"acme": 30.0}) == DEFAULT_REVIEW_PERIOD_DAYS
+        assert _resolve_review_period_source("Other Co", {"acme": "user"}) == "default"
+
+    def test_the_assumption_is_weekly(self):
+        assert DEFAULT_REVIEW_PERIOD_DAYS == 7
 
     def test_known_supplier_is_case_insensitive(self):
         assert _resolve_review_period_days("ACME Imports", {"acme imports": 7.0}) == 7.0
@@ -277,7 +287,7 @@ class TestResolveReviewPeriodDays:
     def test_negative_configured_value_is_clamped(self):
         """Defensive: the DB CHECK (review_period_days >= 0) should make this
         unreachable, but the resolver does not trust that alone."""
-        assert _resolve_review_period_days("acme", {"acme": -5.0}) == 0.0
+        assert _resolve_review_period_days("acme", {"acme": -5.0}) == DEFAULT_REVIEW_PERIOD_DAYS
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -409,10 +419,11 @@ class TestSupplierServiceReviewPeriod:
 
 class TestGetInventoryStatusReviewPeriod:
 
-    def test_no_supplier_row_reproduces_todays_numbers_exactly(self, test_tenant):
-        """A SKU whose supplier name matches no row in `suppliers` at all
-        (the overwhelming majority of today's data) must be completely
-        unaffected — `_resolve_review_period_days` falls through to 0."""
+    def test_an_unknown_cadence_is_planned_weekly_and_says_so(self, test_tenant):
+        """A SKU whose supplier has no declared cadence and no orders is
+        planned on the assumed weekly cycle, labelled as an assumption — not
+        on 0, which ordered only up to the reorder point and re-flagged the
+        SKU the next day."""
         sku = _sku()
         session_id = _new_session(test_tenant)
         inv_svc.upsert_stock(test_tenant["id"], sku, {
@@ -424,16 +435,18 @@ class TestGetInventoryStatusReviewPeriod:
         })
 
         status = _status_of(test_tenant, session_id, sku)
-        assert status["calc_explanation"]["review_period_days"] == 0
-        # demand_lt = 10*15 = 150, safety_stock = 0 (no upper/q90) -> raw=50
-        assert status["recommended_qty"] == pytest.approx(50.0)
-        assert status["calc_explanation"]["lead_time_demand"] == pytest.approx(150.0)
-        assert status["explanation_code"] == "inventory_explain_reorder"
+        assert status["calc_explanation"]["review_period_days"] == 7
+        assert status["calc_explanation"]["review_period_source"] == "default"
+        # demand over 15 + 7 days = 220, safety_stock = 0 (no upper/q90) -> 120
+        assert status["recommended_qty"] == pytest.approx(120.0)
+        assert status["calc_explanation"]["lead_time_demand"] == pytest.approx(220.0)
+        assert status["explanation_code"] == "inventory_explain_reorder_review"
+        assert status["explanation_params"]["review_period_source"] == "default"
 
     def test_other_suppliers_review_period_does_not_leak_onto_this_sku(self, test_tenant):
         """The map has entries (another supplier in the same tenant has a
-        cadence configured); this SKU's own supplier does not, and must stay
-        at review_period=0."""
+        cadence configured); this SKU's own supplier does not, and must get
+        the assumed weekly cycle, not the other supplier's 30 days."""
         sku = _sku()
         session_id = _new_session(test_tenant)
         sup_svc.create_supplier(test_tenant["id"], {
@@ -448,14 +461,14 @@ class TestGetInventoryStatusReviewPeriod:
         })
 
         status = _status_of(test_tenant, session_id, sku)
-        assert status["calc_explanation"]["review_period_days"] == 0
-        assert status["recommended_qty"] == pytest.approx(50.0)
+        assert status["calc_explanation"]["review_period_days"] == 7
+        assert status["recommended_qty"] == pytest.approx(120.0)
 
-    def test_configuring_a_review_period_raises_the_recommendation(self, test_tenant):
-        """Before: no supplier row, today's arithmetic. After: the same
-        supplier gets a 7-day review period, and the SAME SKU (same session,
-        same forecast, same stock) orders strictly more, matching the
-        protection-interval formula exactly."""
+    def test_a_declared_review_period_replaces_the_assumption(self, test_tenant):
+        """Before: no supplier row, the assumed weekly cycle. After: the
+        supplier is declared at 14 days, and the SAME SKU (same session, same
+        forecast, same stock) orders exactly the protection-interval formula
+        on the declared number."""
         sku = _sku()
         session_id = _new_session(test_tenant)
         supplier_name = f"Prov-{uuid4().hex[:6]}"
@@ -468,40 +481,39 @@ class TestGetInventoryStatusReviewPeriod:
         })
 
         before = _status_of(test_tenant, session_id, sku)
-        assert before["recommended_qty"] == pytest.approx(50.0)   # 10*15 - 100
-        assert before["calc_explanation"]["review_period_days"] == 0
-        assert before["explanation_code"] == "inventory_explain_reorder"
+        assert before["recommended_qty"] == pytest.approx(120.0)   # 10*22 - 100
+        assert before["calc_explanation"]["review_period_source"] == "default"
 
         # lead_time_std=0 and lead_time_days=15 (matching the stock row) so
         # only the review period moves the number — isolates its effect.
         sup_svc.create_supplier(test_tenant["id"], {
             "name": supplier_name, "lead_time_days": 15, "lead_time_std": 0,
-            "review_period_days": 7,
+            "review_period_days": 14,
         })
 
         after = _status_of(test_tenant, session_id, sku)
-        # protection_interval = 22 -> demand_lt = 220, safety=0 -> raw = 120
-        assert after["recommended_qty"] == pytest.approx(120.0)
-        assert after["recommended_qty"] > before["recommended_qty"]
-        assert after["calc_explanation"]["review_period_days"] == 7
-        assert after["calc_explanation"]["protection_interval_days"] == pytest.approx(22.0)
-        assert after["calc_explanation"]["lead_time_demand"] == pytest.approx(220.0)
+        # protection_interval = 29 -> demand_lt = 290, safety=0 -> raw = 190
+        assert after["recommended_qty"] == pytest.approx(190.0)
+        assert after["calc_explanation"]["review_period_days"] == 14
+        assert after["calc_explanation"]["review_period_source"] == "user"
+        assert after["calc_explanation"]["protection_interval_days"] == pytest.approx(29.0)
+        assert after["calc_explanation"]["lead_time_demand"] == pytest.approx(290.0)
         assert after["explanation_code"] == "inventory_explain_reorder_review"
-        assert "review_period_days" in after["explanation_params"]
+        assert after["explanation_params"]["review_period_source"] == "user"
 
     def test_signal_and_reorder_point_move_together_end_to_end(self, test_tenant):
-        """A SKU whose coverage sits between the no-review reorder point and
-        the with-review one: PEDIR_PRONTO with the cadence configured, OK
-        without it — the signal must follow the reorder point it is judged
-        against, not lag behind it."""
+        """A SKU whose coverage sits between a 1-day-cadence reorder point and
+        the assumed weekly one: PEDIR_PRONTO on the weekly assumption, OK once
+        the buyer declares they order daily — the signal follows the reorder
+        point it is judged against, not lag behind it."""
         sku = _sku()
         session_id = _new_session(test_tenant)
         supplier_name = f"Prov-{uuid4().hex[:6]}"
-        # avg_daily=10, lead=10 -> demand_lt(no review)=100; stock=110 covers
-        # it (OK/SOBRESTOCK territory). With a 7-day review the protection
-        # interval is 17 days -> demand_lt=170 > 110 (ordering territory).
+        # avg_daily=10, lead=10, stock=120 (12 days of cover). Weekly: the
+        # protection interval is 17 days -> reorder at 170 (ordering
+        # territory). Declared daily: 11 days -> reorder at 110 (covered).
         inv_svc.upsert_stock(test_tenant["id"], sku, {
-            "current_stock": 110.0, "lead_time_days": 10, "moq": 1.0,
+            "current_stock": 120.0, "lead_time_days": 10, "moq": 1.0,
             "supplier": supplier_name,
         })
         session_store.set_forecasts(test_tenant["id"], session_id, {
@@ -509,17 +521,17 @@ class TestGetInventoryStatusReviewPeriod:
         })
 
         before = _status_of(test_tenant, session_id, sku)
-        assert before["signal"] in ("OK", "SOBRESTOCK")
-        assert before["recommended_qty"] == 0.0
+        assert before["signal"] == "PEDIR_PRONTO", before
+        assert before["recommended_qty"] == pytest.approx(50.0)
 
         sup_svc.create_supplier(test_tenant["id"], {
             "name": supplier_name, "lead_time_days": 10, "lead_time_std": 0,
-            "review_period_days": 7,
+            "review_period_days": 1,
         })
 
         after = _status_of(test_tenant, session_id, sku)
-        assert after["signal"] == "PEDIR_PRONTO", after
-        assert after["recommended_qty"] > 0.0
+        assert after["signal"] in ("OK", "SOBRESTOCK"), after
+        assert after["recommended_qty"] == 0.0
 
     def test_daily_and_weekly_grain_agree_on_the_same_underlying_cadence(self, test_tenant):
         """Same real demand (10/day == 70/week), same real supplier (14-day
@@ -637,3 +649,83 @@ class TestSupplierApiReviewPeriod:
 
         row = query_one("SELECT review_period_days FROM suppliers WHERE id = %s", (sup_id,))
         assert row["review_period_days"] == 21
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 9 — The cadence is learned from the buyer's own purchase orders. It was
+# documented as unlearnable; the order book dates every order and names its
+# supplier.
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _po(tenant_id, supplier, days_ago, *, cancelled=False, status="approved", qty=10.0,
+        sent_days_ago=None):
+    po_id = f"po_{uuid4().hex[:10]}"
+    execute(
+        "INSERT INTO inventory_po_log (id, tenant_id, session_id, generated_at, sent_at, cancelled_at) "
+        "VALUES (%s, %s, 'sess_x', NOW() - (%s || ' days')::interval, "
+        "CASE WHEN %s IS NULL THEN NULL ELSE NOW() - (%s || ' days')::interval END, "
+        "CASE WHEN %s THEN NOW() ELSE NULL END)",
+        (po_id, tenant_id, str(days_ago), sent_days_ago, str(sent_days_ago), cancelled))
+    execute(
+        "INSERT INTO inventory_po_items (po_log_id, tenant_id, sku, supplier, final_qty, status) "
+        "VALUES (%s, %s, 'SKU-1', %s, %s, %s)", (po_id, tenant_id, supplier, qty, status))
+
+
+class TestLearnedReviewPeriod:
+
+    def test_median_gap_between_order_days(self, test_tenant):
+        name = f"Prov-{uuid4().hex[:6]}"
+        for ago in (40, 30, 20, 9, 0):        # gaps 10, 10, 11, 9 -> median 10
+            _po(test_tenant["id"], name, ago)
+        learned = sup_svc.get_learned_review_period_map(test_tenant["id"])
+        assert learned[name.lower()] == 10.0
+        days, sources = sup_svc.get_effective_review_periods(test_tenant["id"])
+        assert days[name.lower()] == 10.0 and sources[name.lower()] == "learned"
+
+    def test_two_orders_are_not_a_cadence(self, test_tenant):
+        name = f"Prov-{uuid4().hex[:6]}"
+        _po(test_tenant["id"], name, 20)
+        _po(test_tenant["id"], name, 0)
+        assert name.lower() not in sup_svc.get_learned_review_period_map(test_tenant["id"])
+
+    def test_cancelled_rejected_and_same_day_orders_do_not_count(self, test_tenant):
+        name = f"Prov-{uuid4().hex[:6]}"
+        _po(test_tenant["id"], name, 30)
+        _po(test_tenant["id"], name, 30)                      # same day: one order day
+        _po(test_tenant["id"], name, 15, cancelled=True)
+        _po(test_tenant["id"], name, 10, status="rejected")
+        _po(test_tenant["id"], name, 5, qty=0)
+        _po(test_tenant["id"], name, 0)
+        # Only days 30 and 0 count: two order days, not a cadence.
+        assert name.lower() not in sup_svc.get_learned_review_period_map(test_tenant["id"])
+
+    def test_an_order_counts_on_the_day_it_was_sent(self, test_tenant):
+        name = f"Prov-{uuid4().hex[:6]}"
+        # Written on days 60, 45, 30 but sent on 42, 28, 14: gaps of 14.
+        for written, sent in ((60, 42), (45, 28), (30, 14)):
+            _po(test_tenant["id"], name, written, sent_days_ago=sent)
+        assert sup_svc.get_learned_review_period_map(test_tenant["id"])[name.lower()] == 14.0
+
+    def test_a_declared_cadence_beats_the_learned_one(self, test_tenant):
+        name = f"Prov-{uuid4().hex[:6]}"
+        for ago in (30, 20, 10, 0):
+            _po(test_tenant["id"], name, ago)
+        sup_svc.create_supplier(test_tenant["id"], {"name": name, "review_period_days": 30})
+        days, sources = sup_svc.get_effective_review_periods(test_tenant["id"])
+        assert days[name.lower()] == 30.0 and sources[name.lower()] == "user"
+
+    def test_the_learned_cadence_sizes_the_order_end_to_end(self, test_tenant):
+        sku = _sku()
+        session_id = _new_session(test_tenant)
+        name = f"Prov-{uuid4().hex[:6]}"
+        for ago in (42, 28, 14, 0):            # every 14 days
+            _po(test_tenant["id"], name, ago)
+        inv_svc.upsert_stock(test_tenant["id"], sku, {
+            "current_stock": 100.0, "lead_time_days": 15, "moq": 1.0, "supplier": name,
+        })
+        session_store.set_forecasts(test_tenant["id"], session_id, {sku: _flat_forecast(10.0)})
+        status = _status_of(test_tenant, session_id, sku)
+        assert status["calc_explanation"]["review_period_days"] == 14
+        assert status["calc_explanation"]["review_period_source"] == "learned"
+        assert status["recommended_qty"] == pytest.approx(10.0 * 29 - 100)   # 190
+        assert status["explanation_params"]["review_period_source"] == "learned"

@@ -188,3 +188,42 @@ class TestReceivePO:
         assert data["reception_status"] == "pending"
         assert data["items"][0]["sku"] == sku
         assert data["items"][0]["received_qty"] is None
+
+
+class TestLeadTimeCountsFromTheSendDate:
+    """Lead time is how long the SUPPLIER took: counted from the day the order
+    was sent, not the day the buyer wrote the draft (business audit
+    2026-12-07 — an order often waits for the owner's approval)."""
+
+    def test_a_draft_that_waited_does_not_lengthen_the_supplier(
+        self, client, auth_headers, test_tenant
+    ):
+        tid = test_tenant["id"]
+        sku = f"REC-{uuid.uuid4().hex[:6]}"
+        po_id = _make_po(client, auth_headers, tid, skus={sku: (40, "Prov Clock")})
+        # Written 20 days ago, sent 12 days ago, received now: the supplier took 12.
+        execute("UPDATE inventory_po_log SET generated_at = NOW() - INTERVAL '20 days', "
+                "sent_at = NOW() - INTERVAL '12 days' WHERE id = %s", (po_id,))
+        resp = client.post(f"/api/v1/inventory/po/{po_id}/receive", json={}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        obs = query_one("SELECT lead_time_days FROM supplier_lead_time_obs WHERE po_log_id = %s", (po_id,))
+        assert round(float(obs["lead_time_days"])) == 12
+
+    def test_never_marked_sent_counts_from_the_draft(self, client, auth_headers, test_tenant):
+        tid = test_tenant["id"]
+        sku = f"REC-{uuid.uuid4().hex[:6]}"
+        po_id = _make_po(client, auth_headers, tid, skus={sku: (40, "Prov Clock2")})
+        execute("UPDATE inventory_po_log SET generated_at = NOW() - INTERVAL '9 days', "
+                "sent_at = NULL WHERE id = %s", (po_id,))
+        resp = client.post(f"/api/v1/inventory/po/{po_id}/receive", json={}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        obs = query_one("SELECT lead_time_days FROM supplier_lead_time_obs WHERE po_log_id = %s", (po_id,))
+        assert round(float(obs["lead_time_days"])) == 9
+
+    def test_order_clock_ignores_a_send_date_before_the_draft(self):
+        from datetime import datetime, timezone
+        from backend.inventory.reception_service import order_clock
+        g = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        assert order_clock({"generated_at": g, "sent_at": datetime(2026, 11, 1, tzinfo=timezone.utc)}) == g
+        s = datetime(2026, 12, 4, tzinfo=timezone.utc)
+        assert order_clock({"generated_at": g, "sent_at": s}) == s

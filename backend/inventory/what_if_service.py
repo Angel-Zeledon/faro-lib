@@ -344,7 +344,8 @@ def compute_what_if(tenant_id: str, months: int) -> dict:
 
     from backend.inventory import supplier_service as sup_svc
     from backend.inventory.service import (
-        _aggregate_stock_rows_by_sku, _resolve_review_period_days, list_stock,
+        _aggregate_stock_rows_by_sku, _resolve_review_period_days,
+        _resolve_review_period_source, list_stock,
     )
     stock = _aggregate_stock_rows_by_sku(list_stock(tenant_id))
     # The order cadence the Panel's recommendation uses (`_calc_recommended`'s
@@ -353,10 +354,11 @@ def compute_what_if(tenant_id: str, months: int) -> dict:
     # used to review EVERY bucket regardless, so a buyer who orders weekly was
     # shown a policy that ordered daily: hundreds of times the order lines and
     # far less stock than the recommendation it claims to replay would carry.
-    # No declared cadence still means "every bucket", as before, and the
-    # payload says how many SKUs that was.
+    # Declared, else learned from the order book, else the assumed weekly
+    # cycle — the same resolution as the semáforo; the payload counts the
+    # SKUs that ran on the assumption.
     primary_suppliers = sup_svc.get_primary_suppliers_map(tenant_id)
-    review_period_map = sup_svc.get_review_period_map(tenant_id)
+    review_period_map, review_period_sources = sup_svc.get_effective_review_periods(tenant_id)
     record = _stock_points(tenant_id, skus, since, until)
     lines = _order_lines(tenant_id, skus, since, until)
     backtest = _backtest_forecast(tenant_id, grain, labels[start])
@@ -372,7 +374,7 @@ def compute_what_if(tenant_id: str, months: int) -> dict:
         row = stock.get(sku) or {}
         supplier = row.get("supplier") or (primary_suppliers.get(sku) or {}).get("supplier_name")
         review_days = _resolve_review_period_days(supplier, review_period_map)
-        if review_days <= 0:
+        if _resolve_review_period_source(supplier, review_period_sources) == "default":
             defaults["review"] += 1
         review = max(1, int(round(review_days / BUCKET_DAYS[grain])))
         review_used.append(review)

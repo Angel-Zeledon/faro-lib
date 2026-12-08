@@ -13,7 +13,7 @@ it the way that owner does, and says so:
   credited to the destination), but read per LINE so a line the supplier
   promised a date for keeps its own date;
 * the date of a purchase-order line: `reception_service.get_overdue_receptions`
-  (an accepted supplier promise, else generated_at + the supplier's lead time
+  (an accepted supplier promise, else the send date + the supplier's lead time
   learned from real receptions or declared on the supplier card);
 * the lead time of a NEW order for a SKU: `optimizer_service.
   resolve_planning_inputs` (learned from the supplier's receptions > set on the
@@ -30,6 +30,7 @@ from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser
 from backend.db.connection import query
 from backend.fulfillment import core, money
+from backend.inventory.reception_service import order_clock
 from backend.inventory.roi_service import format_po_number
 from backend.inventory.warehouse_service import name_precedence_key
 
@@ -218,7 +219,8 @@ def load(user: CurrentUser, today: date) -> Loaded:
                 card = cards.get(key)
                 po_lead = core.po_lead_days(obs[0] if obs else None, obs[1] if obs else 0,
                                             card[0] if card else None, card[1] if card else False)
-            generated = day_number(line["generated_at"].astimezone(timezone.utc).date())
+            # From the day the supplier got the order (reception_service.order_clock).
+            generated = day_number(order_clock(line).date())
             promise = promises.get(line["item_id"])
             a = core.po_line_arrival(generated, po_lead, day_number(promise) if promise else None, day_today)
             arrivals.append({"day": a["day"], "qty": line["qty"], "kind": "po"})
@@ -381,7 +383,7 @@ def _open_po_lines(tenant_id: str, skus: list[str]) -> list[dict]:
     rows = query(
         """SELECT poi.id AS item_id, poi.sku, poi.warehouse, poi.supplier,
                   GREATEST(poi.final_qty - COALESCE(poi.received_qty, 0), 0)::float8 AS qty,
-                  pol.id AS po_id, pol.po_number, pol.generated_at
+                  pol.id AS po_id, pol.po_number, pol.generated_at, pol.sent_at
              FROM inventory_po_items poi
              JOIN inventory_po_log pol ON pol.id = poi.po_log_id
             WHERE poi.tenant_id = %s AND pol.tenant_id = %s

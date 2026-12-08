@@ -5248,3 +5248,46 @@ Walking app.stockai.es/inventario on a trial (14 SKUs) the semáforo arrived at
 work in 8.5 s). Measured while three agents ran pytest on the same PC (a plain
 CIM query timed out at 120 s), so the number is not trusted yet. Re-measure on
 an idle machine before treating it as a product defect.
+
+## 2026-12-07 — business-logic audit (how distributors really buy)
+
+Owner's request: question the premises, not the code. Sector research (LatAm
+distributor field studies, Netstock / Streamline / Inventory Planner practice)
+against the planning rules in `backend/inventory/service.py`. Fixed:
+
+- **Order cadence.** Unset meant 0 — continuous review, a distributor that buys
+  every day. They buy on a cycle per supplier. Now: declared on the supplier >
+  learned from the buyer's own POs (median gap between order days, last 180
+  days, 3+ order days) > assumed weekly, labelled as an assumption on "Ver por
+  qué". `supplier_service.get_effective_review_periods`; optimizer and what-if
+  read the same map.
+- **Boxes.** `case_pack` was read only by the constrained plan; the daily
+  recommendation is now whole boxes (after the MOQ floor), the shelf-life cap
+  rounds down to boxes that sell in time, and the breakdown names the box.
+- **Stock mínimo.** Imported on every file and sync, shown, never used. It is
+  now a floor under the safety stock (reorder point, signal and quantity move
+  together); a company's minimum is the sum of its warehouses'.
+- **Lead time clock.** Measured from the draft (`generated_at`); an order that
+  waited for the owner's approval made the supplier look slower and called it
+  late early. Now from `sent_at` when the order was sent
+  (`reception_service.order_clock`): learning, overdue, fill-rate window and
+  expected arrival in fulfilment.
+
+Checked and found right: an order already on its way — Compras says "cubierto
+por lo que viene" instead of asking to buy again.
+
+Left for the owner (report only):
+
+- **Event multipliers vs learned seasonality.** A declared holiday multiplies a
+  forecast whose model may already have learned that holiday from history —
+  double counting is possible for recurring events.
+- **Overdue orders count as incoming forever.** A PO weeks past its expected
+  arrival still reduces the next order in full; a supplier that will never
+  deliver hides a real need.
+- **ABC with no cost.** A SKU with no unit cost is valued as cost 1 for ABC, so
+  the class of an unpriced catalogue is by units, silently.
+- **Stockout cost = 3× unit cost** (optimizer default, `stockout_cost_multiplier`). The real cost is the lost
+  margin (plus the customer), which varies by product and is available when a
+  sale price is loaded.
+- **Footer says "(95%)"** under the safety stock whatever the service level is.
+- **Failed trainings in Historial** say "try again" with no retry button.

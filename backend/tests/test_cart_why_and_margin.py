@@ -33,6 +33,10 @@ from backend.inventory.service import (
     resolve_lead_time,
 )
 
+# Hand-worked numbers over the lead time alone: see conftest.no_review_period.
+pytestmark = pytest.mark.usefixtures("no_review_period")
+
+
 
 # ── Fixture override: @pytest.local fails email-validator — use @example.com ──
 

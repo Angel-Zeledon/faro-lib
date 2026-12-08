@@ -38,6 +38,28 @@ DEFAULT_MOQ = 1.0
 # the only other place this number is currently assumed.
 DEFAULT_HOLDING_COST_PCT = 0.20
 
+# How often the buyer places an order with a supplier, when they have not
+# declared it and their own purchase orders do not show it yet.
+#
+# Why not 0. 0 was "no cadence": the order only had to last until it arrived,
+# which is continuous review — a distributor that buys every day. None does.
+# They buy on a cycle per supplier: the rep's weekly visit, a fixed order day,
+# a monthly import (business audit 2026-12-07: two LatAm distributor field
+# studies review about every 6 days; Netstock and Streamline make the cycle a
+# core per-supplier setting). With 0 an order lifted the stock exactly back to
+# the reorder point, so the SKU fell into PEDIR_PRONTO again the next day for
+# a few units: daily noise, and orders too small for the cycle the buyer works.
+# Why 7. The shortest common cycle — the weekly visit — so the assumption
+# errs toward the smaller order. It is labelled an assumption on screen, and a
+# supplier's real cadence replaces it as soon as three of its orders show it.
+DEFAULT_REVIEW_PERIOD_DAYS = 7
+# A learned cadence needs this many distinct order days with the supplier in
+# the lookback window, and is clamped to the range a cycle can mean.
+LEARNED_REVIEW_MIN_ORDERS = 3
+LEARNED_REVIEW_LOOKBACK_DAYS = 180
+LEARNED_REVIEW_MIN_DAYS = 1
+LEARNED_REVIEW_MAX_DAYS = 90
+
 
 # ── Provenance vocabulary ────────────────────────────────────────────────────
 # The five real ways a planning value gets its number. This replaces THREE

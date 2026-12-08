@@ -69,20 +69,20 @@ function money(value: number | null, pricedSkus: number, skus: number): string {
 }
 
 /** How often each side placed orders, said next to the numbers it explains.
- *  StockAI follows each supplier's declared order cadence; with none declared
- *  it reviews every bucket, which is why it can show hundreds of order lines
- *  and little stock against a monthly rule — the reader must not have to open
- *  "how it was computed" to learn that. */
+ *  StockAI follows each supplier's cadence — declared, else learned from the
+ *  buyer's orders, else assumed weekly — and the reader must not have to open
+ *  "how it was computed" to learn which. */
 function cadenceNote(t: T, r: WhatIfReport): string {
   const a = r.assumptions!
   const grain = r.grain!
   const rv = a.review_buckets
   const total = r.skus_simulated ?? 0
   const period = buckets(t, grain, a.rule_period_buckets)
-  const bucket = t(`roi.what_if.bucket_${grain}`)
-  if (rv.undeclared_skus >= total) return t('roi.what_if.cadence_none', { bucket, period })
+  if (rv.undeclared_skus >= total) {
+    return t('roi.what_if.cadence_none', { every: buckets(t, grain, rv.min), period })
+  }
   if (rv.undeclared_skus > 0) {
-    return t('roi.what_if.cadence_some', { n: rv.undeclared_skus, total, bucket, period })
+    return t('roi.what_if.cadence_some', { n: rv.undeclared_skus, total, period })
   }
   return rv.min === rv.max
     ? t('roi.what_if.cadence_all_same', { every: buckets(t, grain, rv.min), period })

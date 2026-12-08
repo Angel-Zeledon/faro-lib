@@ -25,9 +25,12 @@ export interface ExplanationParams {
   lead_time_source?: ValueSource
   lead_time_rule_scope?: RuleScope | null
   reorder_point?: number
-  /** The buyer's own order cadence for this supplier, in days. 0 or absent
-   *  means none was declared, and the sentence says nothing about it. */
+  /** How often the buyer orders from this supplier, in days. 0 or absent
+   *  (older payloads) and the sentence says nothing about it. */
   review_period_days?: number
+  /** Where the cadence came from: `user` (declared), `learned` (the buyer's
+   *  own orders) or `default` (assumed weekly — the sentence says so). */
+  review_period_source?: string
   /** lead time + review period: how long the order actually has to last,
    *  which is what the reorder point is built from once a cadence exists. */
   protection_interval_days?: number
@@ -104,8 +107,15 @@ export function renderExplanation(
     reorder: (params.reorder_point ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 }),
   })
 
+  // Where the cadence came from: declared on the supplier, learned from the
+  // buyer's own orders, or assumed (weekly) — an assumption must read as one.
+  const cadenceKey = params.review_period_source === 'default'
+    ? 'explain.review_period_assumed'
+    : params.review_period_source === 'learned'
+      ? 'explain.review_period_learned'
+      : 'explain.review_period'
   const cadence = (params.review_period_days ?? 0) > 0
-    ? t('explain.review_period', {
+    ? t(cadenceKey, {
         review: days(t, params.review_period_days as number),
         protection: days(t, params.protection_interval_days as number),
       })

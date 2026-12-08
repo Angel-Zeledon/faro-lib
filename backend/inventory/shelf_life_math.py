@@ -106,7 +106,8 @@ def purchase_cap(shelf_life_days: Optional[float], daily_demand: Optional[float]
             "usable_stock": round(float(usable), 2), "cap": cap}
 
 
-def apply_cap(recommended: Optional[float], cap: Optional[dict], moq: float) -> tuple[Optional[float], Optional[dict]]:
+def apply_cap(recommended: Optional[float], cap: Optional[dict], moq: float,
+              case_pack: Optional[float] = None) -> tuple[Optional[float], Optional[dict]]:
     """Cap a recommended quantity. Returns (quantity, explanation).
 
     The explanation is None when there was nothing to cap (no shelf life, no
@@ -119,7 +120,10 @@ def apply_cap(recommended: Optional[float], cap: Optional[dict], moq: float) -> 
     if float(recommended) <= cap["cap"]:
         return recommended, None
     qty = float(cap["cap"])
-    below_moq = 0 < qty < float(moq or 1)
+    if case_pack and case_pack > 0:
+        # The cap is what sells before it expires: whole boxes, rounded DOWN.
+        qty = math.floor(qty / float(case_pack) + 1e-9) * float(case_pack)
+    below_moq = qty < float(moq or 1) and float(cap["cap"]) > 0
     if below_moq:
         qty = 0.0
     return qty, {**cap, "uncapped_qty": float(recommended), "capped_qty": qty,
@@ -141,6 +145,7 @@ def risk_summary(rows: list[dict]) -> dict[str, Any]:
 def assess(shelf_life_days: Optional[float], lots: list[dict], current_stock: float,
            daily_demand: Optional[float], incoming: float, unit_cost: Optional[float],
            recommended: Optional[float], moq: float, today: date,
+           case_pack: Optional[float] = None,
            ) -> tuple[Optional[float], Optional[dict], Optional[dict]]:
     """One product's shelf-life verdict, for the status row.
 
@@ -176,5 +181,5 @@ def assess(shelf_life_days: Optional[float], lots: list[dict], current_stock: fl
             }
     cap = purchase_cap(shelf_life_days, daily_demand,
                        usable_stock(current_stock, at_risk_units, incoming))
-    quantity, note = apply_cap(recommended, cap, moq)
+    quantity, note = apply_cap(recommended, cap, moq, case_pack)
     return quantity, note, expiry

@@ -9,7 +9,10 @@ from typing import Optional
 
 from backend.db.connection import query, query_one, execute, transaction
 from backend.errors import AppError
-from backend.inventory.defaults import DEFAULT_LEAD_TIME_DAYS, SOURCE_USER
+from backend.inventory.defaults import (
+    DEFAULT_LEAD_TIME_DAYS, LEARNED_REVIEW_LOOKBACK_DAYS, LEARNED_REVIEW_MAX_DAYS,
+    LEARNED_REVIEW_MIN_DAYS, LEARNED_REVIEW_MIN_ORDERS, SOURCE_LEARNED, SOURCE_USER,
+)
 
 log = logging.getLogger(__name__)
 
@@ -211,12 +214,9 @@ def get_review_period_map(tenant_id: str) -> dict[str, float]:
     lower-cased name so `service._resolve_review_period_days` can match it the
     same way `_resolve_lead_time_std` matches the lead-time maps.
 
-    Unlike the lead time, this number has no "learned" counterpart — it is
-    not something a delivery reveals, it is how often THIS BUYER chooses to
-    place an order with this supplier, so the supplier record is the only
-    source. `0` (the column's default) means no cadence has been declared,
-    and `_resolve_review_period_days` treats that identically to "no
-    supplier": the protection interval collapses back to the lead time alone.
+    Only the DECLARED cadence: `0` (the column's default) means nobody typed
+    one. `get_effective_review_periods` puts the learned one and the default
+    behind it.
     """
     rows = query(
         "SELECT LOWER(name) AS name, review_period_days FROM suppliers "
@@ -228,6 +228,60 @@ def get_review_period_map(tenant_id: str) -> dict[str, float]:
         for r in rows
         if r.get("name") and r.get("review_period_days") is not None
     }
+
+
+def get_learned_review_period_map(tenant_id: str) -> dict[str, float]:
+    """How often this buyer really orders from each supplier, read from their
+    own purchase orders: the median number of days between consecutive order
+    days with that supplier over the last `LEARNED_REVIEW_LOOKBACK_DAYS`.
+
+    It was documented as unlearnable ("a reception tells you how long a
+    shipment took, never how often you chose to ask for one"). A reception
+    does not, but the order book does: every PO is dated and names its
+    supplier. An order counts on the day it was sent, or written when it was
+    never marked sent; cancelled orders and rejected or empty lines do not
+    count, and several orders on one day are one order day. Needs
+    `LEARNED_REVIEW_MIN_ORDERS` order days; clamped to a cycle's range.
+    """
+    rows = query(
+        """SELECT LOWER(TRIM(i.supplier)) AS name,
+                  DATE(COALESCE(l.sent_at, l.generated_at)) AS day
+           FROM inventory_po_log l
+           JOIN inventory_po_items i ON i.po_log_id = l.id AND i.tenant_id = l.tenant_id
+           WHERE l.tenant_id = %s
+             AND l.cancelled_at IS NULL
+             AND COALESCE(i.status, 'approved') <> 'rejected'
+             AND COALESCE(i.final_qty, 0) > 0
+             AND TRIM(COALESCE(i.supplier, '')) <> ''
+             AND COALESCE(l.sent_at, l.generated_at) >= NOW() - (%s || ' days')::interval
+           GROUP BY 1, 2
+           ORDER BY 1, 2""",
+        (tenant_id, str(LEARNED_REVIEW_LOOKBACK_DAYS)),
+    )
+    days_by_supplier: dict[str, list] = {}
+    for r in rows:
+        days_by_supplier.setdefault(r["name"], []).append(r["day"])
+    out: dict[str, float] = {}
+    for name, days in days_by_supplier.items():
+        if len(days) < LEARNED_REVIEW_MIN_ORDERS:
+            continue
+        gaps = sorted((b - a).days for a, b in zip(days, days[1:]))
+        mid = len(gaps) // 2
+        median = gaps[mid] if len(gaps) % 2 else (gaps[mid - 1] + gaps[mid]) / 2
+        out[name] = float(min(LEARNED_REVIEW_MAX_DAYS, max(LEARNED_REVIEW_MIN_DAYS, round(median))))
+    return out
+
+
+def get_effective_review_periods(tenant_id: str) -> tuple[dict[str, float], dict[str, str]]:
+    """The cadence each supplier is planned with, and where it came from:
+    declared on the supplier card (`user`) beats learned from the order book
+    (`learned`). A supplier in neither map gets `DEFAULT_REVIEW_PERIOD_DAYS`
+    from `service._resolve_review_period_days`, labelled `default`."""
+    declared = {k: v for k, v in get_review_period_map(tenant_id).items() if v > 0}
+    learned = get_learned_review_period_map(tenant_id)
+    days = {**learned, **declared}
+    sources = {k: (SOURCE_USER if k in declared else SOURCE_LEARNED) for k in days}
+    return days, sources
 
 
 def get_supplier(tenant_id: str, supplier_id: str) -> Optional[dict]:

@@ -1236,6 +1236,9 @@ export interface InventoryCalcExplanation {
   safety_stock_method?: 'normal' | 'lead_time_sums' | 'residual_bank' | 'statistical_backtest' | string
   current_stock?:      number
   antes_moq?:         number
+  case_pack?:         number | null
+  // Set when the buyer's own minimum stock, not the model, set the cushion.
+  min_stock_floor?:   number | null
   // Units already on their way (sent POs + transfers in transit), subtracted
   // before `antes_moq`.
   incoming?:          number

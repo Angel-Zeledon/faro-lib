@@ -30,6 +30,10 @@ from backend.inventory import supplier_service as sup_svc
 from backend.inventory.service import _Q90_Z, _z_for
 from backend.sessions.service import create_session
 
+# Hand-worked numbers over the lead time alone: see conftest.no_review_period.
+pytestmark = pytest.mark.usefixtures("no_review_period")
+
+
 DAILY = 2.0
 LEAD_TIME = 15
 OFFSET_95 = 37.5          # published: quantile of 15-day demand = 30 + 37.5 = 67.5

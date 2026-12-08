@@ -64,6 +64,28 @@ def _line_warehouse(item: dict, po: dict) -> str:
     return item.get("warehouse") or po.get("destination_warehouse") or DEFAULT_WAREHOUSE
 
 
+def order_clock(po: dict) -> Optional[datetime]:
+    """When the supplier's clock started on an order: the day it was SENT to
+    them, or the day it was written when it was never marked sent.
+
+    Lead time used to be measured from `generated_at` — the moment the buyer
+    saved the draft. A buyer who writes Monday and sends after the owner
+    approves on Thursday taught StockAI that the supplier takes three days
+    longer than it does, and the overdue screen called the order late three
+    days early (business audit 2026-12-07: approval by the owner is the norm
+    in the target customer). A `sent_at` earlier than `generated_at` cannot
+    be real and is ignored. Always UTC-aware."""
+    def _aware(v):
+        if not isinstance(v, datetime):
+            return None
+        return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    generated = _aware(po.get("generated_at"))
+    sent = _aware(po.get("sent_at"))
+    if sent is not None and (generated is None or sent >= generated):
+        return sent
+    return generated
+
+
 def get_po(tenant_id: str, po_log_id: str) -> Optional[dict]:
     return query_one(
         "SELECT * FROM inventory_po_log WHERE id = %s AND tenant_id = %s",
@@ -447,7 +469,8 @@ def receive_po(
         # partial order is not an order the buyer can sell from, and per-supplier
         # completion would reintroduce the same ambiguity for any supplier whose
         # own lines are still open.
-        lead_days = max(0.0, (received_at - generated_at).total_seconds() / 86400.0)
+        # Counted from the day the supplier got the order (see `order_clock`).
+        lead_days = max(0.0, (received_at - (order_clock(po) or generated_at)).total_seconds() / 86400.0)
         observed_suppliers: list[str] = []
         if status == "received":
             # Suppliers are matched case-insensitively, the way every reader of
@@ -777,17 +800,17 @@ def _still_in_transit(row: dict, lead_time_days: float, now: datetime) -> bool:
     the page.
 
     An order that is fully received is judged immediately; it has nothing left
-    to arrive. Everything else waits for `generated_at + lead time + grace`,
+    to arrive. Everything else waits for `order_clock + lead time + grace`,
     where the lead time is `_effective_lead_time` — the same learned-then-
     declared-then-default rule the overdue screen and the semáforo already use,
     so the two screens cannot disagree about whether a supplier is late.
     """
     if row.get("reception_status") == "received":
         return False
-    generated_at = row.get("generated_at")
-    if not isinstance(generated_at, datetime):
+    started = order_clock(row)
+    if started is None:
         return False
-    due = generated_at + timedelta(days=float(lead_time_days) + FILL_RATE_GRACE_DAYS)
+    due = started + timedelta(days=float(lead_time_days) + FILL_RATE_GRACE_DAYS)
     return now < due
 
 
@@ -942,6 +965,7 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
                   MIN(poi.supplier)                  AS supplier,
                   poi.po_log_id                      AS po_log_id,
                   pol.generated_at                   AS generated_at,
+                  pol.sent_at                        AS sent_at,
                   pol.reception_status               AS reception_status,
                   COALESCE(SUM(poi.received_qty), 0) AS total_received,
                   COALESCE(SUM(poi.final_qty), 0)    AS order_total,
@@ -958,7 +982,7 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
              AND poi.supplier IS NOT NULL AND poi.supplier <> ''
              AND pol.reception_status <> 'pending'
            GROUP BY LOWER(poi.supplier), poi.po_log_id, pol.generated_at,
-                    pol.reception_status""",
+                    pol.sent_at, pol.reception_status""",
         (tenant_id,),
     )
     fill_by_supplier = _fill_counts_for(tenant_id, fill_rows)
@@ -1155,7 +1179,7 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
     times and only some of them may actually be late.
     """
     pos = query(
-        """SELECT id, generated_at FROM inventory_po_log
+        """SELECT id, generated_at, sent_at FROM inventory_po_log
            WHERE tenant_id = %s AND reception_status IN %s
              AND cancelled_at IS NULL
            ORDER BY generated_at""",
@@ -1182,6 +1206,8 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
         # the company's zone. The day is always taken in UTC, as a naive value
         # above already was.
         generated_at = generated_at.astimezone(timezone.utc)
+        # The supplier's clock starts when they got the order (`order_clock`).
+        started = order_clock(po) or generated_at
 
         items = get_po_items(tenant_id, po_log_id)
         ordered = [i for i in items if i["status"] in _ORDERED]
@@ -1195,7 +1221,7 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
 
         for prov in suppliers:
             lead_time, source = _effective_lead_time(tenant_id, prov)
-            expected_arrival = generated_at + timedelta(days=lead_time)
+            expected_arrival = started + timedelta(days=lead_time)
             arrival_source = confirm_core.SOURCE_MODEL
             promises = accepted.get((po_log_id, prov))
             if promises:

@@ -294,7 +294,7 @@ def resolve_planning_inputs(
         primary_suppliers = {}
     rule_index = sd_svc.build_rule_index(tenant_id)
     try:
-        review_period_map = sup_svc.get_review_period_map(tenant_id)
+        review_period_map, _ = sup_svc.get_effective_review_periods(tenant_id)
     except Exception as e:
         log.debug("review period map lookup failed tenant=%s: %s", tenant_id, e)
         review_period_map = {}

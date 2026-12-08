@@ -19,6 +19,10 @@ from backend.inventory import committed_demand_service as svc
 from backend.inventory import service as inv_svc
 from backend.sessions.service import create_session
 
+# Hand-worked numbers over the lead time alone: see conftest.no_review_period.
+pytestmark = pytest.mark.usefixtures("no_review_period")
+
+
 TODAY = date(2026, 10, 5)
 
 

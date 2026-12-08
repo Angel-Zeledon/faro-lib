@@ -582,8 +582,12 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
    ? Math.round(exp.protection_interval_days - exp.lead_time_days) : 0
  const before = exp.antes_moq ?? 0
  const finalQty = exp.final_qty ?? 0
- const moqBinds = moq > 1 && finalQty > Math.ceil(before - 1e-6)
- const wholeUnitsOnly = !moqBinds && Math.round(finalQty) !== Math.round(before)
+ // Rounded up to the supplier's whole boxes (`case_pack`) after the minimum:
+ // name the box, or a 37 → 48 jump reads as a mistake.
+ const pack = exp.case_pack ?? 0
+ const boxBinds = pack > 1 && finalQty > Math.max(Math.ceil(before - 1e-6), moq)
+ const moqBinds = !boxBinds && moq > 1 && finalQty > Math.ceil(before - 1e-6)
+ const wholeUnitsOnly = !boxBinds && !moqBinds && Math.round(finalQty) !== Math.round(before)
  const steps = [
  { label: t('inventory.calc_step_avg_daily_sales'), value: `${exp.daily_demand!.toFixed(1)} ${t('inventory.calc_unit_per_day')}`, op: null },
  // The days the demand is multiplied by: the lead time, plus the supplier's
@@ -604,7 +608,9 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
  { label: `= ${t('inventory.calc_step_before_rounding')}`, value: `${wholeUnitsOnly ? exp.antes_moq!.toFixed(1) : exp.antes_moq!.toFixed(0)} ${unitWord}`, op: '=' },
  // Name the rounding that actually happened: "rounded to the supplier's
  // minimum (50)" sat over 2557 → 2558, a ceiling the minimum never touched.
- ...(moqBinds
+ ...(boxBinds
+ ? [{ label: `↑ ${t('inventory.calc_step_rounded_case', { pack })}`, value: `→ ${exp.final_qty!.toFixed(0)} ${unitWord}`, op: '↑' }]
+ : moqBinds
  ? [{ label: `↑ ${t('inventory.calc_step_rounded_moq')} (${moq})`, value: `→ ${exp.final_qty!.toFixed(0)} ${unitWord}`, op: '↑' }]
  : wholeUnitsOnly
  ? [{ label: `↑ ${t('inventory.calc_step_rounded_whole')}`, value: `→ ${exp.final_qty!.toFixed(0)} ${unitWord}`, op: '↑' }]
@@ -631,7 +637,9 @@ function CalcExplainer({ exp, moq }: { exp: InventoryCalcExplanation; moq: numbe
  ))}
  </div>
  <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid color-mix(in srgb, var(--accent) 15%, transparent)`, fontSize: 11, color: C.dim }}>
- {exp.safety_stock_method === 'lead_time_sums'
+ {exp.min_stock_floor
+   ? t('inventory.calc_footer_safety_stock_min', { min: Math.round(exp.min_stock_floor) })
+   : exp.safety_stock_method === 'lead_time_sums'
    ? t('inventory.calc_footer_safety_stock_empirical')
    : t('inventory.calc_footer_safety_stock')}
  </div>

@@ -16,6 +16,7 @@ from backend.formatting import money, format_days as _format_days, format_covera
 from backend.inventory.defaults import (
     DEFAULT_LEAD_TIME_DAYS,
     DEFAULT_MOQ,
+    DEFAULT_REVIEW_PERIOD_DAYS,
     SOURCE_DEFAULT,
     SOURCE_FILE,
     SOURCE_LEARNED,
@@ -1521,6 +1522,8 @@ def _calc_recommended(
     incoming: float = 0.0,
     lead_time_std: float = 0.0,
     review_period: float = 0.0,
+    case_pack: Optional[float] = None,
+    min_stock: float = 0.0,
 ) -> float:
     """How much to order, against the INVENTORY POSITION rather than the shelf.
 
@@ -1553,10 +1556,13 @@ def _calc_recommended(
     last through is therefore `lead_time + review_period`, not `lead_time`
     alone — it replaces `lead_time` in BOTH the demand term below and the
     safety-stock term `_safety_stock` computes, so the cushion also covers the
-    longer wait, not only the bigger mean. Defaults to 0.0, under which
-    `protection_interval == lead_time` and this reproduces exactly today's
-    number — see `_resolve_review_period_days` for why 0.0 is what "no
-    supplier" and "no declared cadence" both resolve to.
+    longer wait, not only the bigger mean. The argument defaults to 0.0 for
+    callers outside the semáforo; the semáforo always passes the resolved
+    cadence (`_resolve_review_period_days`: declared, learned, else weekly).
+
+    `case_pack` rounds the order up to the supplier's whole boxes and
+    `min_stock` floors the cushion at the buyer's own minimum (see
+    `_min_stock_floor`).
     """
     protection_interval = lead_time + max(0.0, review_period)
     lead_time_demand = avg_daily * protection_interval
@@ -1564,6 +1570,9 @@ def _calc_recommended(
         avg_std, protection_interval, service_level, risk, risk_scale,
         avg_daily=avg_daily, lead_time_std=lead_time_std,
     )
+    # The buyer's own minimum (`min_stock`) is a floor under the cushion — see
+    # `_min_stock_floor`.
+    safety_stock = max(safety_stock, max(0.0, float(min_stock or 0.0)))
     raw = max(0.0, lead_time_demand + safety_stock - current_stock - max(0.0, incoming))
     if moq and moq > 0 and raw > 0:
         # MOQ is a MINIMUM ORDER QUANTITY — a floor under the order — not a pack
@@ -1586,6 +1595,15 @@ def _calc_recommended(
         # old expression rounded there as a side effect of the MOQ arithmetic.
         # Dropping it here would have started emitting fractional order lines.
         raw = max(float(math.ceil(raw)), float(moq))
+    if case_pack and case_pack > 0 and raw > 0:
+        # Distributors buy in the supplier's boxes and sell in units (business
+        # audit 2026-12-07). The box size has been a product field
+        # (`case_pack`) for a while, but only the optional constrained plan
+        # read it: the main recommendation said "37" for a product that comes
+        # 24 to a box, and every line had to be fixed by hand before it could
+        # be sent. Round UP to whole boxes, after the MOQ floor — the order
+        # still has to cover the need. The 1e-9 keeps 48.0000001 at 2 boxes.
+        raw = math.ceil(raw / float(case_pack) - 1e-9) * float(case_pack)
     return float(round(raw, 2))
 
 
@@ -1646,6 +1664,26 @@ def _safety_stock_method(risk: Optional[dict], lead_time: float, service_level: 
     if _measured_safety_stock(risk, lead_time, service_level) is None:
         return "normal"
     return str((risk or {}).get("method") or "measured")
+
+
+def _min_stock_floor(stock: Optional[dict]) -> float:
+    """The minimum the buyer keeps on the shelf (`min_stock`, units), as a
+    floor under the safety stock.
+
+    Every LatAm ERP has a "stock mínimo" field and buyers set it on purpose:
+    the display minimum a shop front needs, a contract with a key customer,
+    a product they will not be seen without (business audit 2026-12-07). It
+    came in on every stock import and sync, was shown on the product card —
+    and no calculation read it, so a SKU sitting below its own minimum could
+    read OK. As a floor under the cushion it moves the reorder point, the
+    signal and the quantity together: the order is sized so that the stock
+    is not planned to drop below the minimum before the next one lands."""
+    if not stock:
+        return 0.0
+    try:
+        return max(0.0, float(stock.get("min_stock") or 0.0))
+    except (TypeError, ValueError):
+        return 0.0
 
 
 # Signals for which recommending an order is meaningful. On any other signal
@@ -1763,21 +1801,33 @@ def _resolve_review_period_days(
     supplier: Optional[str],
     review_period_map: dict[str, float],
 ) -> float:
-    """The order cadence (DAYS) this buyer actually uses with a SKU's
-    supplier — how long the order placed today has to last past the lead
-    time, because the next chance to react is not until the next review.
+    """The order cadence (DAYS) this buyer uses with a SKU's supplier — how
+    long the order placed today has to last past the lead time, because the
+    next chance to react is not until the next order.
 
-    Unlike the lead time there is nothing to learn here: a reception tells you
-    how long a shipment took, never how often you chose to ask for one. So
-    there is exactly one source, `suppliers.review_period_days`
-    (`supplier_service.get_review_period_map`), and no supplier or an unset
-    value (the column's own DEFAULT 0) both mean "no declared cadence" —
-    which is what makes the protection interval collapse back to the lead
-    time alone, reproducing today's numbers exactly.
+    `review_period_map` holds the declared cadence, or the one learned from
+    the buyer's own purchase orders (`supplier_service.
+    get_effective_review_periods`). Anything else — no supplier, a supplier
+    with neither — is planned on `DEFAULT_REVIEW_PERIOD_DAYS` and labelled an
+    assumption by `_resolve_review_period_source`. It used to fall to 0
+    ("no cadence"), which planned every SKU as if bought every day; see the
+    constant's note.
     """
     if not supplier:
-        return 0.0
-    return max(0.0, review_period_map.get(supplier.strip().lower(), 0.0))
+        return float(DEFAULT_REVIEW_PERIOD_DAYS)
+    value = review_period_map.get(supplier.strip().lower())
+    return float(value) if value and value > 0 else float(DEFAULT_REVIEW_PERIOD_DAYS)
+
+
+def _resolve_review_period_source(
+    supplier: Optional[str],
+    review_period_sources: dict[str, str],
+) -> str:
+    """Where `_resolve_review_period_days` got its number: `user` (declared on
+    the supplier card), `learned` (the order book) or `default`."""
+    if not supplier:
+        return SOURCE_DEFAULT
+    return review_period_sources.get(supplier.strip().lower(), SOURCE_DEFAULT)
 
 
 def get_supplier_observation_counts(tenant_id: str) -> dict[str, int]:
@@ -1884,6 +1934,7 @@ def build_explanation(
     lead_time_rule_scope: Optional[str] = None,
     review_period_days: float = 0.0,
     period: str = "daily",
+    review_period_source: str = SOURCE_USER,
 ) -> dict:
     """
     The reasoning behind a recommendation, as a STRUCTURED value:
@@ -1988,6 +2039,7 @@ def build_explanation(
 
     protection_interval = lead_time + review_period_days
     params["review_period_days"] = round(review_period_days, 2)
+    params["review_period_source"] = review_period_source
     params["protection_interval_days"] = round(protection_interval, 2)
     text += (
         f" That quantity is sized to last until your NEXT order, not just until this "
@@ -1997,6 +2049,11 @@ def build_explanation(
         f"({_english_days(lead_time)} for this shipment to arrive, plus "
         f"{_english_days(review_period_days)} before you place the next one)."
     )
+    if review_period_source == SOURCE_DEFAULT:
+        text += (" You have not told us how often you order from this supplier and "
+                 "your orders do not show it yet, so we assume once a week.")
+    elif review_period_source == SOURCE_LEARNED:
+        text += " That cadence is what your own purchase orders to this supplier show."
     return {"code": "inventory_explain_reorder_review", "params": params, "text": text}
 
 
@@ -2048,6 +2105,8 @@ def _aggregate_stock_rows_by_sku(
         rows_sorted = sorted(rows, key=_key)
         representative = dict(rows_sorted[0])
         representative["current_stock"] = sum(float(r["current_stock"] or 0) for r in rows)
+        # Each warehouse's minimum is its own shelf: the company's is their sum.
+        representative["min_stock"] = sum(float(r.get("min_stock") or 0) for r in rows)
         # Shelf life is typed on whichever row the buyer edited: when the
         # representative has none, the first row that does speaks for the SKU.
         if representative.get("shelf_life_days") is None:
@@ -2279,14 +2338,14 @@ def _compute_inventory_status(
 
     # Order cadence per supplier (stability.md 17/19.3): how often this buyer
     # actually places an order with this supplier, which the protection
-    # interval needs alongside the lead time (see `_calc_recommended`). One
-    # more tenant-wide query, never per SKU; absent/failed means every SKU
-    # resolves review_period=0, i.e. today's arithmetic.
+    # interval needs alongside the lead time (see `_calc_recommended`):
+    # declared, else learned from the order book, else the assumed weekly
+    # cycle. Tenant-wide queries, never per SKU.
     try:
-        review_period_map = _sup_svc.get_review_period_map(tenant_id)
+        review_period_map, review_period_sources = _sup_svc.get_effective_review_periods(tenant_id)
     except Exception as e:
         log.debug("review period map lookup failed tenant=%s: %s", tenant_id, e)
-        review_period_map = {}
+        review_period_map, review_period_sources = {}, {}
 
     # Supplier/category/global planning rules, one query for the whole tenant.
     # A distributor configures 12 suppliers, not 2.000 SKUs — this is where that
@@ -2484,20 +2543,19 @@ def _compute_inventory_status(
             review_period_days = _resolve_review_period_days(supplier, review_period_map)
             review_periods = _lead_time_in_periods(review_period_days, period)
             # The PROTECTION INTERVAL an order has to last through: the lead
-            # time plus the review period. `review_periods` is 0.0 for any
-            # supplier with no declared cadence, so this equals `lt_periods`
-            # for every tenant who has not set one — see `_calc_recommended`.
+            # time plus the review period (declared, learned from the order
+            # book, or the assumed weekly cycle) — see `_calc_recommended`.
             protection_interval = lt_periods + review_periods
             # Reorder point ahead of the signal (stability.md 17c): the signal's
             # ordering boundary IS the reorder point, so it must exist before
             # `_calc_signal` is called, not after.
             _demand_lt  = round(avg_daily_eff * protection_interval, 2)
-            _safety      = round(
-                _safety_stock(
-                    avg_std, protection_interval, sku_service_level, sku_risk,
-                    avg_daily=avg_daily_eff, lead_time_std=lt_std_periods,
-                ), 2
+            _safety_model = _safety_stock(
+                avg_std, protection_interval, sku_service_level, sku_risk,
+                avg_daily=avg_daily_eff, lead_time_std=lt_std_periods,
             )
+            _min_floor = _min_stock_floor(stock)
+            _safety      = round(max(_safety_model, _min_floor), 2)
             reorder_point = round(_demand_lt + _safety, 2)
             reorder_point_days = reorder_point / avg_daily_eff if avg_daily_eff > 0 else 9999.0
             # `_calc_signal`'s own `lead_time` argument stays the PLAIN lead
@@ -2518,6 +2576,8 @@ def _compute_inventory_status(
                 current_stock, avg_daily_eff, avg_std, lt_periods, moq,
                 sku_service_level, risk=sku_risk, incoming=sku_incoming,
                 lead_time_std=lt_std_periods, review_period=review_periods,
+                case_pack=(stock.get("case_pack") if stock else None),
+                min_stock=_min_floor,
             )
             recommended = _gate_recommended_by_signal(signal, recommended)
             # Shelf life: never recommend more than can sell before it expires,
@@ -2528,7 +2588,8 @@ def _compute_inventory_status(
                     shelf_days, lots_by_sku.get(sku, []), current_stock,
                     avg_daily_eff / _days_per_period(period), sku_incoming,
                     float(stock["unit_cost"]) if stock and stock.get("unit_cost") is not None else None,
-                    recommended, moq, today)
+                    recommended, moq, today,
+                    case_pack=(stock.get("case_pack") if stock else None))
             inventory_value = (
                 round(current_stock * float(stock["unit_cost"]), 2)
                 if stock.get("unit_cost") is not None else None
@@ -2559,9 +2620,13 @@ def _compute_inventory_status(
                 # Which method set it (see `_safety_stock_method`).
                 "safety_stock_method": _safety_stock_method(
                     sku_risk, protection_interval, sku_service_level),
+                # Set when the buyer's own minimum, not the model, set the cushion.
+                "min_stock_floor": (_min_floor if _min_floor > _safety_model else None),
                 "current_stock":      current_stock,
                 "antes_moq":         _antes_moq,
                 "moq":               moq,
+                # The supplier's box: `final_qty` is rounded up to whole boxes.
+                "case_pack":         (float(stock["case_pack"]) if stock and stock.get("case_pack") else None),
                 "final_qty":    recommended,
                 # Order cadence (stability.md 17/19.3), in DAYS (not periods —
                 # this is what a date is built from). 0 = no declared cadence;
@@ -2570,6 +2635,7 @@ def _compute_inventory_status(
                 # what "Ver por qué" has to name or the number just grows with
                 # nothing explaining why.
                 "review_period_days":      round(review_period_days, 2),
+                "review_period_source":    _resolve_review_period_source(supplier, review_period_sources),
                 "protection_interval_days": round(lead_time + review_period_days, 2),
                 # Which declared event(s) moved this number and by how much —
                 # empty when none apply. A number that silently changed is
@@ -2615,6 +2681,7 @@ def _compute_inventory_status(
                 signal=signal,
                 lead_time_rule_scope=lead_time_rule_scope,
                 review_period_days=review_period_days,
+                review_period_source=_resolve_review_period_source(supplier, review_period_sources),
                 period=period,
             )
         else:
@@ -2918,10 +2985,10 @@ def get_inventory_status_by_warehouse(
     # Order cadence per supplier (stability.md 17/19.3), same map the
     # aggregated view loads — see `_compute_inventory_status`.
     try:
-        review_period_map = _sup_svc.get_review_period_map(tenant_id)
+        review_period_map, review_period_sources = _sup_svc.get_effective_review_periods(tenant_id)
     except Exception as e:
         log.debug("review period map lookup failed tenant=%s: %s", tenant_id, e)
-        review_period_map = {}
+        review_period_map, review_period_sources = {}, {}
 
     # Same best-model-per-SKU selection as the aggregated view. These rows must
     # not disagree with it: a warehouse row and the tenant total for the same
@@ -3162,9 +3229,10 @@ def get_inventory_status_by_warehouse(
                 # signal's ordering boundary IS the reorder point.
                 reorder_point = round(
                     avg_daily_eff * protection_interval
-                    + _safety_stock(avg_std, protection_interval, sku_service_level,
-                                    sku_risk, share,
-                                    avg_daily=avg_daily_eff, lead_time_std=lt_std_periods), 2)
+                    + max(_safety_stock(avg_std, protection_interval, sku_service_level,
+                                        sku_risk, share,
+                                        avg_daily=avg_daily_eff, lead_time_std=lt_std_periods),
+                          _min_stock_floor(stock)), 2)
                 reorder_point_days = reorder_point / avg_daily_eff if avg_daily_eff > 0 else 9999.0
                 # `lt_periods` (plain lead time), not the protection interval —
                 # see the identical comment at the aggregated call site.
@@ -3178,7 +3246,9 @@ def get_inventory_status_by_warehouse(
                     current_stock, avg_daily_eff, avg_std, lt_periods, moq,
                     sku_service_level, risk=sku_risk, risk_scale=share,
                     incoming=wh_incoming, lead_time_std=lt_std_periods,
-                    review_period=review_periods)
+                    review_period=review_periods,
+                    case_pack=(stock.get("case_pack") if stock else None),
+                    min_stock=_min_stock_floor(stock))
                 recommended = _gate_recommended_by_signal(signal, recommended)
             else:
                 avg_daily = avg_std = None
