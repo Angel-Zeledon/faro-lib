@@ -572,12 +572,33 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
  </div>
  ) : null
 
+ // Open orders NOT subtracted as on the way: overdue by more than the
+ // supplier's own lead time again, so the quantity no longer waits for them.
+ // Without this line the number goes back up with nothing explaining why.
+ const excluded = exp.incoming_excluded ?? []
+ const excludedNote = excluded.length > 0 ? (
+ <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid color-mix(in srgb, var(--accent) 15%, transparent)`, display: 'flex', flexDirection: 'column', gap: 4 }}>
+ {excluded.map(x => (
+ <div key={x.reference} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 12, color: C.text, lineHeight: 1.5 }}>
+ <AlertTriangle size={12} color={C.amber} aria-hidden="true" style={{ marginTop: 3, flexShrink: 0 }} />
+ <span>{t('inventory.calc_incoming_excluded', {
+ ref: x.reference,
+ units: Number(x.qty.toFixed(0)).toLocaleString(),
+ days: x.days_late,
+ lead: Math.round(x.lead_time_days),
+ })}</span>
+ </div>
+ ))}
+ </div>
+ ) : null
+
  if (exp.suficiente) {
  // "Stock suficiente" under a red row read as a contradiction when what
  // makes the quantity zero is an order already on its way.
  return (
  <div style={{ fontSize: 11, color: 'var(--dim)', padding: '4px 0' }}>
  {(exp.incoming ?? 0) > 0 ? t('inventory.calc_covered_by_incoming') : t('inventory.calc_enough_stock')}
+ {excludedNote}
  {shelfNote}
  </div>
  )
@@ -659,6 +680,7 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
    ? t('inventory.calc_footer_safety_stock', { level: `${fmtNum(level * 100, { maximumFractionDigits: 1 })}%` })
    : t('inventory.calc_footer_safety_stock_no_level')}
  </div>
+ {excludedNote}
  {shelfNote}
  {/* A declared event (stability.md 19.5) that overlaps this sku's lead-time
      window right now — a standing fact the semáforo already applied, not a

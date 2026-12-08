@@ -337,11 +337,16 @@ class TestInvalidation:
         import re
         from backend.db.migrations import STATUS_INPUT_TABLES
         from backend.inventory import (
-            service, stock_defaults_service, supplier_service, warehouse_service)
+            po_confirmation_service, reception_service, service,
+            stock_defaults_service, supplier_service, warehouse_service)
         from backend.db import session_store
         reads = set()
         for fn in (
-            service.list_stock, service.get_incoming_detail, service.get_learned_lead_times,
+            service.list_stock, service.incoming_split, service.get_learned_lead_times,
+            # incoming_split's overdue rule: the supplier's lead time and the
+            # accepted promised dates.
+            reception_service._effective_lead_time, supplier_service.get_supplier_by_name,
+            po_confirmation_service.accepted_promises,
             service.get_learned_lead_time_stds, service.get_supplier_observation_counts,
             service.get_stock_history_batch, service._active_events_window,
             service.get_event_multipliers, supplier_service.get_primary_suppliers_map,

@@ -1220,6 +1220,10 @@ export interface ExpiryRiskResponse {
 
 export interface InventoryCalcExplanation {
   suficiente?:        boolean
+  /** Open PO lines NOT subtracted as incoming: overdue by more than their
+   *  own lead time, so no longer trusted to arrive (backend
+   *  `service.incoming_split`). Empty when none. */
+  incoming_excluded?: IncomingExcluded[]
   daily_demand?:    number
   lead_time_days?:    number
   // Where the lead time came from: user | file | supplier_rule | learned |
@@ -2230,6 +2234,8 @@ export interface InventoryStatusItem extends InventoryStock {
    *  say "426 on the way (OC-000001, OC-000002)". `reference` is the order
    *  number for a PO and the origin warehouse for a transfer. */
   incoming_sources?:    IncomingSource[]
+  /** Open PO lines left out of `incoming_qty` for being long overdue. */
+  incoming_excluded?:   IncomingExcluded[]
   /** Customer orders placed ahead of time that count for this row. Set even when
    *  the row has no forecast or no stock row. */
   committed_applied?:   CommittedApplied[]
@@ -2681,6 +2687,17 @@ export interface IncomingSource {
   kind:      'po' | 'transfer'
   reference: string
   qty:       number
+}
+
+/** An open PO line overdue by more than its own lead time: still open, no
+ *  longer counted as on the way. `expected_arrival` is an ISO date. */
+export interface IncomingExcluded {
+  reference:        string
+  qty:              number
+  days_late:        number
+  expected_arrival: string
+  lead_time_days:   number
+  supplier:         string
 }
 
 // ── Purchase budgets (a cap on purchasing spend) ─────────────────────────────

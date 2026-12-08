@@ -2229,6 +2229,11 @@ STATUS_INPUT_TABLES = (
     "consensus_versions",
     # A planned promotion lifts demand in its window the way a declared event does.
     "promotions",
+    # A supplier's promised date, once a person accepts it, is the expected
+    # arrival that decides whether a long-overdue PO line still counts as
+    # incoming (service.incoming_split), so a new answer or acceptance must
+    # invalidate the cache.
+    "po_confirmation_requests", "po_line_confirmations", "po_confirmation_acceptances",
 )
 
 

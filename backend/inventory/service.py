@@ -507,19 +507,68 @@ def get_incoming_detail(tenant_id: str) -> list[dict]:
     A CANCELLED PO (`cancelled_at` set, `po_cancel_service`) is not on its way
     and never counts, whatever its reception status says.
 
+    A line LONG overdue stops counting (business audit 2026-12-07): a PO weeks
+    past its expected arrival used to reduce the next order in full forever, so
+    a supplier who will never deliver hid a real need. A line keeps counting
+    while it is late by up to its own lead time again, and drops out after
+    that — see `incoming_split` for the rule and `get_incoming_excluded` for
+    the lines it left out (the status rows name them).
+
     Rows: {sku, warehouse, qty, kind: 'po'|'transfer', reference, source_id}.
     `reference` is the human order number (OC-000123) for a PO and the origin
     warehouse for a transfer.
     """
-    from backend.inventory.reception_service import RECEIVABLE_STATES
+    return incoming_split(tenant_id)[0]
+
+
+def get_incoming_excluded(tenant_id: str) -> list[dict]:
+    """Open PO lines `get_incoming_detail` no longer counts because they are
+    overdue by more than their own lead time. See `incoming_split`."""
+    return incoming_split(tenant_id)[1]
+
+
+def incoming_split(
+    tenant_id: str, now: Optional[datetime] = None,
+) -> tuple[list[dict], list[dict]]:
+    """(counted, excluded): the open sources `get_incoming_detail` counts, and
+    the open PO lines it leaves out for being long overdue.
+
+    The rule, per PO line, with the same clock and lead time the overdue list
+    uses (`reception_service.get_overdue_receptions`):
+
+      expected arrival = the date the supplier promised and a person accepted
+                         (`po_confirmation_service`), when there is one; else
+                         `order_clock(po)` + the supplier's effective lead time
+                         (`reception_service._effective_lead_time`);
+      cut-off          = expected arrival + that same lead time.
+
+    Past the cut-off the line stops counting as incoming. "Late by a few days"
+    is normal and still on its way; late by a whole lead time again means the
+    supplier is not going to deliver on any schedule the plan can trust, and
+    the need it was hiding is real. Receiving or cancelling the PO keeps
+    working exactly as before (it leaves the open set either way).
+
+    A line without a supplier has no lead time of its own and no overdue
+    verdict anywhere (the overdue list skips it too), so it keeps counting.
+    Transfers between the tenant's own warehouses are not touched.
+
+    Excluded rows: {sku, warehouse, qty, kind: 'po', reference, source_id,
+    supplier, expected_arrival (ISO date), days_late, lead_time_days}.
+    """
+    from backend.inventory import po_confirmation_service as confirm_svc
+    from backend.inventory.reception_service import (
+        RECEIVABLE_STATES, _effective_lead_time, order_clock)
     from backend.inventory.roi_service import format_po_number
     from backend.inventory.warehouse_service import DEFAULT_WAREHOUSE
 
+    now = now or datetime.now(timezone.utc)
     out: list[dict] = []
+    excluded: list[dict] = []
 
-    for r in query(
-        """SELECT poi.sku, poi.warehouse, pol.id AS po_log_id, pol.po_number,
-                  SUM(GREATEST(poi.final_qty - COALESCE(poi.received_qty, 0), 0)) AS qty
+    lines = query(
+        """SELECT poi.id AS item_id, poi.sku, poi.warehouse, poi.supplier,
+                  pol.id AS po_log_id, pol.po_number, pol.generated_at, pol.sent_at,
+                  GREATEST(poi.final_qty - COALESCE(poi.received_qty, 0), 0) AS qty
              FROM inventory_po_items poi
              JOIN inventory_po_log pol ON pol.id = poi.po_log_id
             WHERE poi.tenant_id = %s
@@ -527,20 +576,58 @@ def get_incoming_detail(tenant_id: str) -> list[dict]:
               AND pol.reception_status IN %s
               AND pol.cancelled_at IS NULL
               AND poi.status IN ('approved', 'modified')
-            GROUP BY poi.sku, poi.warehouse, pol.id, pol.po_number
-            ORDER BY pol.po_number NULLS LAST, pol.id""",
+            ORDER BY pol.po_number NULLS LAST, pol.id, poi.sku, poi.id""",
         (tenant_id, tenant_id, tuple(RECEIVABLE_STATES)),
-    ):
-        qty = float(r["qty"] or 0)
-        if qty > 0:
-            out.append({
-                "sku": r["sku"],
-                "warehouse": r["warehouse"] or DEFAULT_WAREHOUSE,
-                "qty": qty,
-                "kind": "po",
-                "reference": format_po_number(r["po_number"], str(r["po_log_id"])),
-                "source_id": str(r["po_log_id"]),
-            })
+    )
+    lines = [r for r in lines if float(r["qty"] or 0) > 0]
+    accepted = (confirm_svc.accepted_promises(
+        tenant_id, sorted({r["po_log_id"] for r in lines})) if lines else {})
+    lead_by_supplier: dict[str, float] = {}
+
+    # One row per (PO, sku, warehouse), as before; insertion order keeps the
+    # PO-number order of the query.
+    counted_rows: dict[tuple, dict] = {}
+    excluded_rows: dict[tuple, dict] = {}
+    for r in lines:
+        qty = float(r["qty"])
+        po_log_id = str(r["po_log_id"])
+        warehouse = r["warehouse"] or DEFAULT_WAREHOUSE
+        key = (po_log_id, r["sku"], warehouse)
+        base = {
+            "sku": r["sku"],
+            "warehouse": warehouse,
+            "kind": "po",
+            "reference": format_po_number(r["po_number"], po_log_id),
+            "source_id": po_log_id,
+        }
+        supplier = (r.get("supplier") or "").strip()
+        started = order_clock(r)
+        stale = None
+        if supplier and started is not None:
+            lk = supplier.lower()
+            if lk not in lead_by_supplier:
+                lead_by_supplier[lk] = float(_effective_lead_time(tenant_id, supplier)[0])
+            lead_time = lead_by_supplier[lk]
+            expected = started + timedelta(days=lead_time)
+            promised = (accepted.get((r["po_log_id"], supplier)) or {}).get(r["item_id"])
+            if promised is not None:
+                expected = datetime.combine(promised, datetime.min.time(), tzinfo=timezone.utc)
+            if now > expected + timedelta(days=lead_time):
+                stale = {
+                    "supplier": supplier,
+                    "expected_arrival": expected.date().isoformat(),
+                    "days_late": (now - expected).days,
+                    "lead_time_days": round(lead_time, 1),
+                }
+        if stale is None:
+            row = counted_rows.setdefault(key, {**base, "qty": 0.0})
+            row["qty"] += qty
+        else:
+            row = excluded_rows.setdefault(key, {**base, "qty": 0.0, **stale})
+            row["qty"] += qty
+            row["days_late"] = max(row["days_late"], stale["days_late"])
+    out.extend(counted_rows.values())
+    excluded.extend(excluded_rows.values())
 
     for r in query(
         """SELECT tri.sku, trl.to_warehouse AS warehouse, trl.id AS transfer_id,
@@ -565,6 +652,22 @@ def get_incoming_detail(tenant_id: str) -> list[dict]:
                 "source_id": str(r["transfer_id"]),
             })
 
+    return out, excluded
+
+
+def excluded_by_key(excluded: list[dict]) -> dict[tuple[str, str], list[dict]]:
+    """{(sku, warehouse): [{reference, qty, days_late, expected_arrival,
+    supplier}, ...]} — the long-overdue lines the status row names."""
+    out: dict[tuple[str, str], list[dict]] = {}
+    for d in excluded:
+        out.setdefault((d["sku"], d["warehouse"]), []).append({
+            "reference": d["reference"],
+            "qty": round(float(d["qty"]), 2),
+            "days_late": int(d["days_late"]),
+            "expected_arrival": d["expected_arrival"],
+            "lead_time_days": d["lead_time_days"],
+            "supplier": d["supplier"],
+        })
     return out
 
 
@@ -2251,11 +2354,15 @@ def _compute_inventory_status(
     # the whole tenant, never inside the SKU loop. The per-order breakdown is
     # only known when we load it here; a caller that preloaded the totals (the
     # alert loop) prints no references and loses nothing it would show.
+    # Long-overdue PO lines are left out of the count (incoming_split) and
+    # named on the row instead, so "Ver por qué" says why they stopped counting.
     incoming_sources: dict = {}
+    incoming_excluded: dict = {}
     if incoming_qty is None:
-        _incoming_detail = get_incoming_detail(tenant_id)
+        _incoming_detail, _incoming_stale = incoming_split(tenant_id)
         incoming_qty = sum_incoming(_incoming_detail)
         incoming_sources = incoming_sources_by_key(_incoming_detail)
+        incoming_excluded = excluded_by_key(_incoming_stale)
 
     # Scope strictly to the SKUs forecast in THIS session. inventory_stock is a
     # tenant-wide table (no session_id column) that accumulates rows from every
@@ -2388,6 +2495,9 @@ def _compute_inventory_status(
     incoming_sources_by_sku: dict[str, list] = {}
     for (i_sku, _w), srcs in incoming_sources.items():
         incoming_sources_by_sku.setdefault(i_sku, []).extend(srcs)
+    incoming_excluded_by_sku: dict[str, list] = {}
+    for (i_sku, _w), srcs in incoming_excluded.items():
+        incoming_excluded_by_sku.setdefault(i_sku, []).extend(srcs)
 
     # Sparkline history for every SKU that has stock: three queries for the
     # whole catalogue, not three per row.
@@ -2611,6 +2721,10 @@ def _compute_inventory_status(
             calc_explanation = {
                 "daily_demand":    round(avg_daily_eff / _days_per_period(period), 2),
                 "incoming":        round(max(0.0, float(sku_incoming)), 2),
+                # Open PO lines NOT subtracted above: overdue by more than their
+                # own lead time, so no longer trusted to arrive (incoming_split).
+                # Empty when none.
+                "incoming_excluded": list(incoming_excluded_by_sku.get(sku, [])),
                 "lead_time_days":    lead_time,
                 # Where the lead time came from, so the breakdown labels it the
                 # same way /hoy does — now across all five real sources, not the
@@ -2850,6 +2964,8 @@ def _compute_inventory_status(
             # the buyer to wonder why the quantity dropped.
             "incoming_qty": round(float(sku_incoming), 2),
             "incoming_sources": list(incoming_sources_by_sku.get(sku, [])),
+            # Open PO lines left out of `incoming_qty` for being long overdue.
+            "incoming_excluded": list(incoming_excluded_by_sku.get(sku, [])),
             "inventory_value":   inventory_value,
             "n_models":           len(model_forecasts),
             "xyz":               _classify_xyz(cv_by_sku.get(sku)),
@@ -3021,10 +3137,12 @@ def get_inventory_status_by_warehouse(
         log.debug("best_model lookup failed for session=%s: %s", session_id, e)
 
     incoming_sources: dict = {}
+    incoming_excluded: dict = {}
     if incoming_qty is None:
-        _incoming_detail = get_incoming_detail(tenant_id)
+        _incoming_detail, _incoming_stale = incoming_split(tenant_id)
         incoming_qty = sum_incoming(_incoming_detail)
         incoming_sources = incoming_sources_by_key(_incoming_detail)
+        incoming_excluded = excluded_by_key(_incoming_stale)
 
     _wh_rows = wh_svc.list_warehouses(tenant_id)
     warehouses = [w["name"] for w in _wh_rows] or [wh_svc.DEFAULT_WAREHOUSE]
@@ -3325,6 +3443,10 @@ def get_inventory_status_by_warehouse(
                 # leaving the buyer to wonder why the quantity dropped.
                 "incoming_qty": round(float(wh_incoming), 2),
                 "incoming_sources": incoming_sources.get((sku, wh), []),
+                # Open PO lines left out of `incoming_qty` for being long
+                # overdue (incoming_split); the aggregated view names them in
+                # calc_explanation.incoming_excluded.
+                "incoming_excluded": incoming_excluded.get((sku, wh), []),
                 "recommended_action": None,
                 "transfer_suggestion": None,
                 # Why a possible transfer LOST against buying (structured

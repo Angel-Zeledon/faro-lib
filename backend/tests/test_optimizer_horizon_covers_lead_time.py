@@ -113,9 +113,9 @@ class TestEqualsThePanel:
         _forecast(tid, sid, [sku])
         monkeypatch.setattr(inv_svc, "get_incoming_qty",
                             lambda _tid: {(sku, "principal"): 40.0})
-        monkeypatch.setattr(inv_svc, "get_incoming_detail", lambda _tid: [
+        monkeypatch.setattr(inv_svc, "incoming_split", lambda _tid: ([
             {"sku": sku, "warehouse": "principal", "qty": 40.0, "kind": "po",
-             "reference": "OC-TEST", "source_id": "x"}])
+             "reference": "OC-TEST", "source_id": "x"}], []))
 
         _inp, _r, out = _plan(tid, sid, 14)
         panel = _panel_qty(tid, sid, sku)
@@ -127,7 +127,7 @@ class TestEqualsThePanel:
         # The on-order units are netted on both sides: without them both grow
         # by exactly the same 40.
         monkeypatch.setattr(inv_svc, "get_incoming_qty", lambda _tid: {})
-        monkeypatch.setattr(inv_svc, "get_incoming_detail", lambda _tid: [])
+        monkeypatch.setattr(inv_svc, "incoming_split", lambda _tid: ([], []))
         _inp, _r, out2 = _plan(tid, sid, 14)
         assert _qty(out2, sku) == _panel_qty(tid, sid, sku) == panel + 40
 
