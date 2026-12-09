@@ -1715,25 +1715,20 @@ MIN_LEAD_TIME_OBSERVATIONS = 3
 
 def get_learned_lead_times(tenant_id: str) -> dict[str, float]:
     """
-    Average REAL lead time per supplier, learned from recorded PO receptions
-    (`supplier_lead_time_obs`, written by reception_service.receive_po).
+    REAL lead time per supplier, learned from recorded PO receptions
+    (`supplier_lead_time_obs`, written by reception_service.receive_po),
+    weighted toward the recent ones (`lead_time_stats` — a plain all-time
+    average kept planning a supplier that slowed down at its old speed).
     Keys are lower-cased supplier names so callers can match case-insensitively.
     Suppliers with fewer than MIN_LEAD_TIME_OBSERVATIONS receptions are absent
     from the map — the caller then falls back to the lead time configured on the
     SKU, which is the honest answer while the evidence is still thin.
     """
-    rows = query(
-        """SELECT LOWER(supplier) AS supplier, AVG(lead_time_days) AS avg_days
-           FROM supplier_lead_time_obs
-           WHERE tenant_id = %s
-           GROUP BY LOWER(supplier)
-           HAVING COUNT(*) >= %s""",
-        (tenant_id, MIN_LEAD_TIME_OBSERVATIONS),
-    )
+    from backend.inventory.lead_time_stats import supplier_lead_time_stats
     return {
-        r["supplier"]: float(r["avg_days"])
-        for r in rows
-        if r.get("supplier") and r.get("avg_days") is not None
+        name: float(mean)
+        for name, (mean, _std, n) in supplier_lead_time_stats(tenant_id).items()
+        if n >= MIN_LEAD_TIME_OBSERVATIONS
     }
 
 
@@ -1752,19 +1747,11 @@ def get_learned_lead_time_stds(tenant_id: str) -> dict[str, float]:
     here means "not enough evidence yet" — the caller falls back to the
     supplier's configured `lead_time_std`.
     """
-    rows = query(
-        """SELECT LOWER(supplier) AS supplier,
-                  STDDEV_SAMP(lead_time_days) AS std_days
-           FROM supplier_lead_time_obs
-           WHERE tenant_id = %s
-           GROUP BY LOWER(supplier)
-           HAVING COUNT(*) >= %s""",
-        (tenant_id, MIN_LEAD_TIME_OBSERVATIONS),
-    )
+    from backend.inventory.lead_time_stats import supplier_lead_time_stats
     return {
-        r["supplier"]: float(r["std_days"])
-        for r in rows
-        if r.get("supplier") and r.get("std_days") is not None
+        name: float(std)
+        for name, (_mean, std, n) in supplier_lead_time_stats(tenant_id).items()
+        if n >= MIN_LEAD_TIME_OBSERVATIONS and std is not None
     }
 
 
