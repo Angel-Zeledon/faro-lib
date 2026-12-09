@@ -43,6 +43,73 @@ log = logging.getLogger(__name__)
 _DEFAULT_UNIT_COST = 1.0
 
 
+# What a lost sale costs on top of the margin itself: the customer who found
+# the shelf empty may not come back, may buy the rest of the basket elsewhere,
+# and the next order from them is smaller. 1.5x the margin is the default
+# premium; it only applies when nobody configured a multiplier (see
+# `_stockout_cost`).
+_STOCKOUT_GOODWILL_FACTOR = 1.5
+# The schema default of `business_cfg.stockout_cost_multiplier`. Every session
+# STORES it — the quickstart defaults write it and the config save back-fills
+# schema defaults (api/v1/configuration.py `_merge_config`) — so "the key is
+# present" cannot tell a person's choice from the default. A stored value equal
+# to it is read as "not configured"; any other value is the person's own.
+_DEFAULT_STOCKOUT_COST_MULTIPLIER = 3.0
+
+# Which number the stockout penalty of a SKU rests on, reported per order line.
+STOCKOUT_BASIS_MARGIN = "margin"
+STOCKOUT_BASIS_COST_MULTIPLIER = "cost_multiplier"
+STOCKOUT_BASIS_CONFIGURED = "configured_multiplier"
+
+
+def _stockout_cost(
+    unit_cost: Optional[float], sale_price: Optional[float],
+    configured_multiplier: Optional[float],
+) -> tuple[float, str]:
+    """Per-unit penalty for demand left unmet, and the basis it was built on.
+
+    What a stockout really costs a distributor is the margin on the units it
+    did not sell, plus the goodwill lost with the customer. The MILP has no
+    revenue term: it already charges `order_cost` (the purchase price) for
+    every unit bought. So the penalty that makes "buy and sell" and "do not
+    buy" compare honestly is the purchase cost PLUS the lost margin with its
+    goodwill premium:
+
+        stockout = unit_cost + (sale_price - unit_cost) * goodwill
+
+    With goodwill = 1 that is exactly the sale price — the revenue walked out
+    of the door. A penalty of the bare margin would sit BELOW the purchase cost
+    for any SKU marked up less than 1/goodwill, and the solver would then find
+    it cheaper to leave every unit unsold than to buy one: the silent all-zero
+    plan `schemas/configuration.py` warns about for multipliers under 1.
+
+    Falls back to `unit_cost * multiplier` (the historical rule) when the
+    margin is unknown — no sale price, no real cost on file, or a price at or
+    under cost. A multiplier somebody configured (any stored value other than
+    the schema default) is honored as they meant it, `unit_cost * multiplier`,
+    whatever the margin: they told us what a stockout costs them.
+    """
+    cost = unit_cost if unit_cost is not None else _DEFAULT_UNIT_COST
+    if configured_multiplier is not None:
+        return cost * configured_multiplier, STOCKOUT_BASIS_CONFIGURED
+    if unit_cost is not None and sale_price is not None and sale_price > unit_cost:
+        return (unit_cost + (sale_price - unit_cost) * _STOCKOUT_GOODWILL_FACTOR,
+                STOCKOUT_BASIS_MARGIN)
+    return cost * _DEFAULT_STOCKOUT_COST_MULTIPLIER, STOCKOUT_BASIS_COST_MULTIPLIER
+
+
+def _configured_stockout_multiplier(business_cfg: dict) -> Optional[float]:
+    """The person's own multiplier, or None when the session carries only the
+    default (absent, null or equal to the schema default)."""
+    raw = business_cfg.get("stockout_cost_multiplier")
+    if raw is None:
+        return None
+    value = float(raw)
+    if abs(value - _DEFAULT_STOCKOUT_COST_MULTIPLIER) < 1e-9:
+        return None
+    return value
+
+
 def _usable_unit_cost(value) -> Optional[float]:
     """The unit cost the optimizer can actually reason with, or None.
 
@@ -454,7 +521,7 @@ def build_optimization_input(
 
     business_cfg: dict = session_store.get_field(tenant_id, session_id, "business_cfg") or {}
     holding_cost_pct = float(business_cfg.get("holding_cost_pct", 0.20))
-    stockout_cost_multiplier = float(business_cfg.get("stockout_cost_multiplier", 3.0))
+    configured_stockout_multiplier = _configured_stockout_multiplier(business_cfg)
 
     # ONE unit for the whole model: buckets of the active period. See the
     # docstring — the forecast curve and the lead-time conversion both speak it
@@ -493,6 +560,7 @@ def build_optimization_input(
     lead_time_buckets: dict[str, int] = {}
     holding_cost: dict[str, float] = {}
     stockout_cost: dict[str, float] = {}
+    stockout_cost_basis: dict[str, str] = {}
     order_cost: dict[str, float] = {}
 
     # The lead time this SKU is planned on, resolved ONCE for the whole
@@ -595,6 +663,8 @@ def build_optimization_input(
         costs = [c for c in (_usable_unit_cost(row.get("unit_cost"))
                              for row in sku_rows.values()) if c is not None]
         unit_cost = max(costs) if costs else _DEFAULT_UNIT_COST
+        prices = [p for p in (_usable_unit_cost(row.get("sale_price"))
+                              for row in sku_rows.values()) if p is not None]
 
         order_cost[sku] = unit_cost
         # Carrying cost per unit per BUCKET, not per day: the objective charges
@@ -622,7 +692,16 @@ def build_optimization_input(
         # order. Sanity-checked against a well-stocked SKU (correctly orders
         # nothing) and a transfer-preferred scenario (still prefers the
         # cheaper transfer over a new order) before locking this in.
-        stockout_cost[sku] = order_cost[sku] * stockout_cost_multiplier
+        #
+        # What that penalty IS used to be `order_cost * 3` for every SKU: a
+        # product sold at 300% markup and one sold at 5% were equally painful to
+        # run out of. It is now the lost margin when the SKU has a sale price
+        # (see `_stockout_cost`), and the line says which basis it rests on.
+        stockout_cost[sku], stockout_cost_basis[sku] = _stockout_cost(
+            max(costs) if costs else None,
+            max(prices) if prices else None,
+            configured_stockout_multiplier,
+        )
 
     # Per-lane money and time. The old model priced EVERY move at a single
     # hardcoded 0.5/unit and let it teleport within the bucket; now each
@@ -667,6 +746,7 @@ def build_optimization_input(
     # Not engine input: the engine never sees these SKUs.
     inp.panel_lines = panel_lines
     inp.days_per_period = days_per_period
+    inp.stockout_cost_basis = stockout_cost_basis
     return inp
 
 
@@ -792,6 +872,7 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             biggest = sorted(lines, key=lambda line: (-qty_by_line[line], line[1]))[0]
             qty_by_line[biggest] += moq - planned
 
+    stockout_basis: dict[str, str] = getattr(inp, "stockout_cost_basis", None) or {}
     orders = []
     for (sku, w) in sorted(order_totals):
         row = row_by_sku_warehouse.get((sku, w), {})
@@ -825,6 +906,10 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             # here reported those lines as priced on a real cost — the screen
             # printed a total and no warning, over a plan built on 1.0.
             "assumed_unit_cost": _usable_unit_cost(row.get("unit_cost")) is None,
+            # What the solve charged for leaving this SKU's demand unmet:
+            # margin | cost_multiplier | configured_multiplier (see
+            # `_stockout_cost`). None when the input did not record it.
+            "stockout_cost_basis": stockout_basis.get(sku),
             "sized_like_panel": False,
             "horizon_extended": False,
         })
@@ -840,6 +925,8 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             "unit_cost": line.get("unit_cost"),
             "supplier": line.get("supplier"),
             "assumed_unit_cost": _usable_unit_cost(line.get("unit_cost")) is None,
+            # Sized like the Panel, never solved: no stockout penalty applied.
+            "stockout_cost_basis": None,
             "sized_like_panel": True,
             "horizon_extended": True,
             "effective_horizon_days": line["protection_days"],

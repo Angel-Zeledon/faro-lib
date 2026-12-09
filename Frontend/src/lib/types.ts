@@ -1246,6 +1246,8 @@ export interface InventoryCalcExplanation {
   final_qty?:    number
   // Days the order has to cover: lead time + the supplier's review period.
   protection_interval_days?: number
+  // The service level (0-1) the safety stock was sized for: this SKU's own.
+  service_level?:     number
   // A declared event (stability.md 19.5) that overlaps THIS sku's lead-time
   // window and moved the recommendation — never a simulation, a standing
   // fact the semáforo already applied. Empty when no event touches the
@@ -2253,7 +2255,11 @@ export interface InventoryStatusItem extends InventoryStock {
   abc:                  string
   xyz:                  string
   abc_xyz:              string
-  stock_history:        { stock: number; date: string }[]
+  // Anything but 'value' means the class is an estimate (see AbcBasis).
+  // Optional: a snapshot written before this existed has neither field.
+  abc_basis?:           AbcBasis | null
+  abc_estimated?:       boolean
+  stock_history:       { stock: number; date: string }[]
   calc_explanation:     InventoryCalcExplanation | null
   // The "why" behind the recommendation — all computed in the backend
   lead_time_source?:      ValueSource
@@ -2383,6 +2389,11 @@ export interface OptimizationOrder {
   // `total_cost` means nothing. Optional: a response from before this existed
   // has no flag. See backend/inventory/optimizer_service.py.
   assumed_unit_cost?:  boolean
+  // What the solve charged for this SKU's unmet demand: the lost margin
+  // ('margin'), unit cost x the default multiplier when there is no sale price
+  // ('cost_multiplier'), or the multiplier the session configured
+  // ('configured_multiplier'). null for a line sized like the Panel.
+  stockout_cost_basis?: 'margin' | 'cost_multiplier' | 'configured_multiplier' | null
   // Math audit O1, owner's decision "igual que el Panel": a SKU whose next
   // order lands past the horizon is not solved by the MILP; it carries the
   // Panel's own quantity, and `effective_horizon_days` is the lead time +
@@ -2460,6 +2471,10 @@ export interface InventoryStatusPageParams {
 }
 
 export type AbcClass = 'A' | 'B' | 'C'
+/** What an ABC class rests on (backend `abc_xyz.demand_values`): the SKU's own
+ *  value, an estimate at the catalogue's median cost (no cost on file), or a
+ *  units ranking (no SKU in the catalogue has a cost). */
+export type AbcBasis = 'value' | 'estimated_cost' | 'units'
 
 /** One ABC class in the "service level by class" suggestion. */
 export interface ServiceLevelClassRow {

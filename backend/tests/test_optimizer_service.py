@@ -316,6 +316,116 @@ class TestBuildOptimizationInput:
         assert inp.holding_cost[sku] == 1.0 * 0.20 / 365
 
 
+class TestStockoutCostRestsOnTheMargin:
+    """Business-logic audit 2026-12-07: a stockout used to cost 3x the unit cost
+    for every SKU, so a product sold at 300% markup and one sold at 5% were
+    equally painful to run out of. The penalty is now the purchase cost plus
+    the lost margin with a goodwill premium (the MILP already charges the
+    purchase), the old rule only when the margin is unknown, and a multiplier
+    the person configured is honored as they meant it."""
+
+    def _input_for(self, test_tenant, test_session, stock: dict, business_cfg=None):
+        from backend.inventory import service as inv_svc
+        from backend.db import session_store
+        from backend.inventory.optimizer_service import build_optimization_input
+
+        tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
+        inv_svc.upsert_stock(tid, sku, {"current_stock": 10, "warehouse": "principal", **stock})
+        session_store.set_forecasts(tid, sid, {
+            sku: {"lightgbm": {"forecast": [{"date": "2026-01-01", "value": 5.0}] * 7}},
+        })
+        if business_cfg is not None:
+            stored = session_store.set_field(tid, sid, "business_cfg", business_cfg)
+            assert stored == business_cfg
+        inp = build_optimization_input(tid, sid, horizon_days=30)
+        assert inp is not None and sku in inp.skus
+        return inp, sku
+
+    def test_with_a_sale_price_the_penalty_is_cost_plus_the_lost_margin(
+        self, test_tenant, test_session,
+    ):
+        inp, sku = self._input_for(test_tenant, test_session,
+                                   {"unit_cost": 10.0, "sale_price": 14.0})
+        # 10 + (14 - 10) * 1.5: the margin walked out plus the goodwill premium.
+        assert inp.stockout_cost[sku] == pytest.approx(16.0)
+        assert inp.stockout_cost_basis[sku] == "margin"
+        assert inp.order_cost[sku] == 10.0
+
+    def test_the_stored_default_multiplier_is_not_a_configured_one(
+        self, test_tenant, test_session,
+    ):
+        """Every session stores 3.0 (quickstart defaults, schema back-fill), so
+        a stored 3.0 cannot mean "the person chose 3" — it is the default."""
+        inp, sku = self._input_for(
+            test_tenant, test_session, {"unit_cost": 10.0, "sale_price": 14.0},
+            business_cfg={"holding_cost_pct": 0.20, "stockout_cost_multiplier": 3.0})
+        assert inp.stockout_cost_basis[sku] == "margin"
+        assert inp.stockout_cost[sku] == pytest.approx(16.0)
+
+    def test_a_thin_margin_still_makes_buying_cheaper_than_running_out(
+        self, test_tenant, test_session,
+    ):
+        """A bare-margin penalty (5 * 1.5 = 7.5) would sit under the purchase
+        cost of 100, and the solver would leave every unit unsold. Cost plus
+        margin keeps the penalty above what buying costs whenever there is a
+        margin at all."""
+        inp, sku = self._input_for(test_tenant, test_session,
+                                   {"unit_cost": 100.0, "sale_price": 105.0})
+        assert inp.stockout_cost[sku] == pytest.approx(107.5)
+        assert inp.stockout_cost[sku] > inp.order_cost[sku]
+
+    def test_without_a_sale_price_it_falls_back_to_cost_times_three(
+        self, test_tenant, test_session,
+    ):
+        inp, sku = self._input_for(test_tenant, test_session, {"unit_cost": 10.0})
+        assert inp.stockout_cost[sku] == pytest.approx(30.0)
+        assert inp.stockout_cost_basis[sku] == "cost_multiplier"
+
+    def test_a_price_at_or_under_cost_is_no_margin_to_reason_with(
+        self, test_tenant, test_session,
+    ):
+        inp, sku = self._input_for(test_tenant, test_session,
+                                   {"unit_cost": 10.0, "sale_price": 9.0})
+        assert inp.stockout_cost[sku] == pytest.approx(30.0)
+        assert inp.stockout_cost_basis[sku] == "cost_multiplier"
+
+    def test_a_price_with_no_cost_on_file_is_no_margin_either(
+        self, test_tenant, test_session,
+    ):
+        """The margin against the placeholder cost of 1 would be invented."""
+        inp, sku = self._input_for(test_tenant, test_session, {"sale_price": 50.0})
+        assert inp.order_cost[sku] == 1.0
+        assert inp.stockout_cost[sku] == pytest.approx(3.0)
+        assert inp.stockout_cost_basis[sku] == "cost_multiplier"
+
+    def test_a_configured_multiplier_is_honored_even_with_a_margin(
+        self, test_tenant, test_session,
+    ):
+        inp, sku = self._input_for(
+            test_tenant, test_session, {"unit_cost": 10.0, "sale_price": 14.0},
+            business_cfg={"holding_cost_pct": 0.20, "stockout_cost_multiplier": 5.0})
+        assert inp.stockout_cost[sku] == pytest.approx(50.0)
+        assert inp.stockout_cost_basis[sku] == "configured_multiplier"
+
+    def test_each_order_line_says_which_basis_its_penalty_rests_on(
+        self, test_tenant, test_session,
+    ):
+        from forecasting_core.business.optimizer import OptimizationResult
+        from backend.inventory.optimizer_service import serialize_optimization_result
+
+        inp, sku = self._input_for(test_tenant, test_session,
+                                   {"unit_cost": 10.0, "sale_price": 14.0})
+        result = OptimizationResult(
+            status="optimal", total_cost=1.0,
+            orders={(sku, "principal", 0): 4.0}, transfers={},
+            inventory={}, shortages={},
+        )
+        out = serialize_optimization_result(
+            inp, result,
+            [{"sku": sku, "warehouse": "principal", "unit_cost": 10.0, "supplier": None}])
+        assert out["orders"][0]["stockout_cost_basis"] == "margin"
+
+
 class TestSerializeOptimizationResult:
     def test_collapses_orders_and_transfers_across_horizon_and_drops_zeros(self):
         from forecasting_core.business.optimizer import OptimizationInput, OptimizationResult
@@ -353,6 +463,8 @@ class TestSerializeOptimizationResult:
         assert out["orders"] == [
             {"sku": "SKU1", "warehouse": "Norte", "qty": 3.0, "unit_cost": 2.0,
              "supplier": "ACME", "assumed_unit_cost": False,
+             # Built by hand, not by build_optimization_input: no basis recorded.
+             "stockout_cost_basis": None,
              # Solved by the MILP, not sized like the Panel (math audit O1).
              "sized_like_panel": False, "horizon_extended": False},
         ]

@@ -1626,7 +1626,7 @@ class TestPureCalculationEdgeCases:
         assert _classify_abc([
             {"sku": "A", "daily_demand": 0.0, "unit_cost": 100.0},
             {"sku": "B", "daily_demand": 0.0, "unit_cost": 200.0},
-        ]) == {"A": "C", "B": "C"}
+        ])[0] == {"A": "C", "B": "C"}
 
     # stability.md 17c: the PEDIR_PRONTO/OK boundary is now the SKU's own
     # reorder point (`reorder_point_days`), not a flat `1.2 * lead_time` — a

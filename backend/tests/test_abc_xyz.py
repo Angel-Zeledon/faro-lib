@@ -117,6 +117,9 @@ class TestAbcBoundaries:
 class TestMatchesTheShippedClassification:
     @pytest.mark.parametrize("seed", range(8))
     def test_same_letters_as_the_implementation_it_replaced(self, seed):
+        """On a catalogue where every SKU has a cost the letters are unchanged.
+        Where some do not, the shipped `cost or 1.0` is exactly the defect the
+        2026-12-07 audit removed — see test_abc_without_cost.py."""
         from backend.inventory import service as svc
 
         rng = random.Random(seed)
@@ -125,9 +128,11 @@ class TestMatchesTheShippedClassification:
             items.append({
                 "sku": f"s{i}",
                 "daily_demand": rng.choice([None, 0.0, rng.random() * 50]),
-                "unit_cost": rng.choice([None, 0.0, rng.random() * 20]),
+                "unit_cost": 0.01 + rng.random() * 20,
             })
-        assert svc._classify_abc(items) == _shipped_classify_abc(items)
+        classes, basis = svc._classify_abc(items)
+        assert classes == _shipped_classify_abc(items)
+        assert set(basis.values()) == {"value"}
 
     def test_service_xyz_is_the_pure_one(self):
         from backend.inventory import service as svc
