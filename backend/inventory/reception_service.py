@@ -1125,12 +1125,11 @@ def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
     deliveries) and 'declared' is 'supplier_rule' (a value carried by the
     supplier's card, not by the SKU).
     """
-    obs = query_one(
-        """SELECT AVG(lead_time_days) AS avg_days, COUNT(*)::int AS n
-           FROM supplier_lead_time_obs
-           WHERE tenant_id = %s AND LOWER(supplier) = LOWER(%s)""",
-        (tenant_id, supplier),
-    )
+    # Weighted toward recent receptions, like every planning read
+    # (`lead_time_stats`).
+    from backend.inventory.lead_time_stats import supplier_lead_time_stats
+    _stats = supplier_lead_time_stats(tenant_id, supplier).get(supplier.strip().lower())
+    obs = {"avg_days": _stats[0], "n": _stats[2]} if _stats else None
     # Require enough receptions before trusting the observed average: a single
     # freak delivery must not rewrite the supplier's lead time and move the
     # "overdue" verdict because of an accident. Same threshold the semaphore

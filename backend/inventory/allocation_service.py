@@ -102,11 +102,10 @@ def load_supply(tenant_id: str, skus: list[str], today: date) -> dict[str, SkuSu
             out[r["sku"]].stock_micro = int(min(round_half_away(max(s, 0.0) * 1e6), 9.0e15))
 
     learned_by: dict[str, tuple[float, int]] = {}
-    for r in query("SELECT LOWER(supplier) AS supplier, AVG(lead_time_days)::float8 AS avg_days, "
-                   "COUNT(*)::int8 AS n FROM supplier_lead_time_obs WHERE tenant_id = %s "
-                   "GROUP BY LOWER(supplier)", (tenant_id,)):
-        if r["supplier"] is not None and r["avg_days"] is not None:
-            learned_by[r["supplier"]] = (r["avg_days"], r["n"])
+    # Weighted toward recent receptions, like every planning read.
+    from backend.inventory.lead_time_stats import supplier_lead_time_stats
+    for name, (mean, _std, n) in supplier_lead_time_stats(tenant_id).items():
+        learned_by[name] = (mean, n)
     card_by: dict[str, int] = {}
     for r in query("""SELECT name, lead_time_days FROM suppliers
                        WHERE tenant_id = %s AND active = TRUE AND lead_time_days IS NOT NULL

@@ -295,11 +295,10 @@ def contract_line_price(lines: Any, sku: str) -> tuple:
 def _learned_lead_times(tenant_id: str) -> dict[str, tuple[float, int]]:
     """`{lower(supplier): (average days, receptions)}`."""
     out: dict[str, tuple[float, int]] = {}
-    for r in query("SELECT LOWER(supplier) AS supplier, AVG(lead_time_days)::float8 AS avg_days, "
-                   "COUNT(*)::int8 AS n FROM supplier_lead_time_obs WHERE tenant_id = %s "
-                   "GROUP BY LOWER(supplier)", (tenant_id,)):
-        if r["supplier"] is not None and r["avg_days"] is not None:
-            out[r["supplier"]] = (r["avg_days"], r["n"])
+    # Weighted toward recent receptions, like every planning read.
+    from backend.inventory.lead_time_stats import supplier_lead_time_stats
+    for name, (mean, _std, n) in supplier_lead_time_stats(tenant_id).items():
+        out[name] = (mean, n)
     return out
 
 
