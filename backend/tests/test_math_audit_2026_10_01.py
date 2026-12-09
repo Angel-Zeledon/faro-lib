@@ -394,6 +394,7 @@ class TestBreakdownAddsUp:
     the units already on their way, so "before rounding 150" was followed by
     an order of 50."""
 
+    @pytest.mark.usefixtures("no_review_period")  # hand-worked over the lead time alone
     def test_incoming_is_a_step_of_the_sum(self, client, auth_headers, test_tenant, monkeypatch):
         from backend.db import session_store
         from backend.sessions.service import create_session

@@ -22,6 +22,10 @@ from backend.inventory import forecast_adjustment_service as adj_svc
 from backend.inventory import service as inv_svc
 from backend.sessions.service import create_session
 
+# Hand-worked numbers over the lead time alone: see conftest.no_review_period.
+pytestmark = pytest.mark.usefixtures("no_review_period")
+
+
 
 # ── Application to the recommendation (hand-computed numbers) ────────────────
 

@@ -758,6 +758,7 @@ class TestInventoryStatus:
         for key in ("total_skus", "order_now", "order_soon", "ok", "overstock", "sin_datos"):
             assert key in data["summary"], f"Missing summary key: {key}"
 
+    @pytest.mark.usefixtures("no_review_period")  # hand-worked over the lead time alone
     def test_status_gates_recommended_qty_by_signal(self, client, auth_headers, test_tenant):
         """
         Integration-level proof that the _gate_recommended_by_signal helper is

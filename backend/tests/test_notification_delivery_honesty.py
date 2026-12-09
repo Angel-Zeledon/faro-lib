@@ -424,7 +424,10 @@ class TestAlertDeliveryFailuresAreObservable:
         rows = _activity(tid, uid, "inventory_alert_email")
         assert len(rows) == 1, "a digest that crashed left no trace for the user"
         assert rows[0]["status"] == "failed"
-        assert "forecasts blob unreadable" in rows[0]["context"]["reason"]
+        # A stable code, never the exception text: internal error messages do
+        # not belong in a user-visible activity row (security sweep 713f9cca).
+        assert rows[0]["context"]["reason"] == "digest_failed"
+        assert "forecasts blob unreadable" not in str(rows[0]["context"])
 
     def test_failed_whatsapp_alert_is_recorded(
         self, monkeypatch, registered_user, test_tenant,

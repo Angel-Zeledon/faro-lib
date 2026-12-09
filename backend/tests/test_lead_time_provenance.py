@@ -369,6 +369,7 @@ class TestTheExplanationStopsLying:
         assert exp["code"] == "inventory_explain_no_demand"
         assert exp["params"] == {"current_stock": 20.0}
 
+    @pytest.mark.usefixtures("no_review_period")  # hand-worked over the lead time alone
     def test_the_api_ships_code_params_and_an_english_fallback(
         self, client, auth_headers, test_tenant,
     ):
