@@ -3198,11 +3198,22 @@ def get_inventory_status_by_warehouse(
     committed_by_sku = _cd_svc.active_by_sku(tenant_id)
     # A SKU with a commitment is listed even with no forecast of its own.
     all_skus = sorted(set(all_skus) | set(committed_by_sku))
+    # Shelf life, per warehouse (business audit 2026-12-07): the aggregated
+    # view capped the order at what sells before it expires, this view did
+    # not, so a warehouse could be told to buy stock it would throw away.
+    # Each warehouse is judged with ITS OWN lots and its own demand share.
+    from backend.inventory import lot_service as _lots
+    from backend.inventory import shelf_life_math as _shelf
+    lots_by_pair: dict[tuple[str, str], list[dict]] = {}
+    for _sku, _sku_lots in _lots.status_lots(tenant_id).items():
+        for _lot in _sku_lots:
+            lots_by_pair.setdefault((_sku, _lot.get("warehouse") or ""), []).append(_lot)
 
     items: list[dict] = []
     for sku in all_skus:
         for wh in warehouses:
             stock = stock_by_pair.get((sku, wh))
+            shelf_note = expiry_info = None
             if demand_mode == "store":
                 model_forecasts = per_wh_forecasts.get(wh, {}).get(sku, {})
                 share = 1.0
@@ -3368,6 +3379,15 @@ def get_inventory_status_by_warehouse(
                     case_pack=(stock.get("case_pack") if stock else None),
                     min_stock=_min_stock_floor(stock))
                 recommended = _gate_recommended_by_signal(signal, recommended)
+                wh_shelf_days = stock.get("shelf_life_days") if stock else None
+                if wh_shelf_days or lots_by_pair.get((sku, wh)):
+                    recommended, shelf_note, expiry_info = _shelf.assess(
+                        wh_shelf_days, lots_by_pair.get((sku, wh), []), current_stock,
+                        avg_daily_eff / _days_per_period(period), wh_incoming,
+                        (float(stock["unit_cost"])
+                         if stock and stock.get("unit_cost") is not None else None),
+                        recommended, moq, today,
+                        case_pack=(stock.get("case_pack") if stock else None))
             else:
                 avg_daily = avg_std = None
                 coverage_days = None
@@ -3452,6 +3472,15 @@ def get_inventory_status_by_warehouse(
                 items[-1]["committed_only"] = True
                 items[-1]["committed_shortfall"] = committed_only["shortfall"]
                 items[-1]["committed_stock_unknown"] = committed_only["stock_unknown"]
+            # Same keys the aggregated row carries for shelf life (its cap
+            # note lives in calc_explanation.shelf_life; this row has no
+            # calc_explanation, so the note sits at the top level).
+            if stock and stock.get("shelf_life_days"):
+                items[-1]["shelf_life_days"] = int(stock["shelf_life_days"])
+            if shelf_note is not None:
+                items[-1]["shelf_life"] = shelf_note
+            if expiry_info is not None:
+                items[-1]["expiry"] = expiry_info
 
     if lanes is None:
         from backend.inventory import transfer_lane_service as lane_svc

@@ -22,6 +22,9 @@ from backend.inventory import shelf_life_math as m
 from backend.sessions.service import create_session
 from tests.fixtures.planning_sessions import mark_completed, tenant_of
 
+# Hand-worked numbers assume no order cadence (review period 0).
+pytestmark = pytest.mark.usefixtures("no_review_period")
+
 TODAY = date(2026, 11, 30)
 
 
@@ -498,3 +501,42 @@ class TestConstrainedPlanRespectsTheCap:
         shelf = {"cap": 0, "capped_qty": 0.0, "uncapped_qty": 500.0}
         lines, shown = build_lines([self._row(shelf)], {}, {}, {}, 0.2, None)
         assert lines == [] and shown == {}
+
+
+class TestPerWarehouseCap:
+    """Business audit 2026-12-07: the per-warehouse view must cap the order at
+    what sells before it expires, exactly like the company-wide row."""
+
+    def _wh_row(self, tid, sid, sku):
+        rows = [r for r in inv_svc.get_inventory_status_by_warehouse(tid, sid) if r["sku"] == sku]
+        assert len(rows) == 1
+        return rows[0]
+
+    def test_the_warehouse_row_is_capped_like_the_aggregate(self, test_tenant):
+        tid, sku = test_tenant["id"], _sku()
+        sid = _flat_session(tid, sku, shelf_life=30)          # wants 500, cap 30 x 10 - 100
+        stored = query_one("SELECT shelf_life_days FROM inventory_stock WHERE tenant_id = %s AND sku = %s",
+                           (tid, sku))
+        assert stored["shelf_life_days"] == 30
+        row = self._wh_row(tid, sid, sku)
+        assert row["recommended_qty"] == 200.0
+        assert row["recommended_qty"] == _row(tid, sid, sku)["recommended_qty"]
+        assert (row["shelf_life"]["uncapped_qty"], row["shelf_life"]["capped_qty"]) == (500.0, 200.0)
+        assert row["shelf_life_days"] == 30
+
+    def test_the_warehouse_reads_its_own_lots(self, test_tenant):
+        tid, sku = test_tenant["id"], _sku()
+        sid = _flat_session(tid, sku, shelf_life=30)
+        wh = self._wh_row(tid, sid, sku)["warehouse"]
+        lots.create_lot(tid, sku, wh, "L1", date.today() + timedelta(days=5), 100, "u1")
+        row = self._wh_row(tid, sid, sku)
+        # 100 units, 10/day, 5 days left: 50 sell, 50 lost -> usable 50 -> cap 250
+        assert row["expiry"]["at_risk_units"] == 50.0
+        assert row["recommended_qty"] == 250.0
+
+    def test_a_product_without_shelf_life_gains_no_key(self, test_tenant):
+        tid, sku = test_tenant["id"], _sku()
+        sid = _flat_session(tid, sku)
+        row = self._wh_row(tid, sid, sku)
+        assert row["recommended_qty"] == 500.0
+        assert "shelf_life" not in row and "expiry" not in row and "shelf_life_days" not in row

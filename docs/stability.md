@@ -5164,7 +5164,8 @@ owner to choose.
   no nightly job; mechanic and discount depth are recorded but not modelled;
   cannibalisation between products is not modelled; learning reads only the
   planning session's file, and a warehouse promotion learns from company-wide history.
-- **Shelf life:** the purchase cap is not applied in the per-warehouse view; the
+- **Shelf life:** ~~the purchase cap is not applied in the per-warehouse view~~
+  (done 2026-12-09: each warehouse is capped with its own lots); the
   30/7/0-day alert thresholds are constants; the phone product editor has no
   shelf-life box; the physical count does not read lots; a stock sync cannot
   carry lots (use `/inventory/lots/bulk`).
