@@ -352,10 +352,10 @@ def attach_dataset(tenant_id: str, session_id: str, dataset_id: str) -> dict:
     return get_session(tenant_id, session_id)
 
 
-def set_last_job(tenant_id: str, session_id: str, job_id: str) -> None:
+def set_last_job(tenant_id: str, session_id: str, job_id: str, conn=None) -> None:
     execute(
         "UPDATE sessions SET last_job_id = %s, updated_at = NOW() WHERE id = %s AND tenant_id = %s",
-        (job_id, session_id, tenant_id),
+        (job_id, session_id, tenant_id), conn=conn,
     )
 
 

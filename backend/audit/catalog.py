@@ -44,6 +44,7 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
     ("POST", "/sessions"):                          _r("session.created", "session"),
     ("PATCH", "/sessions/{session_id}"):            _r("session.updated", "session", "session_id"),
     ("POST", "/sessions/{session_id}/train"):       _r("session.training_started", "session", "session_id"),
+    ("POST", "/sessions/{session_id}/retry"):       _r("session.training_retried", "session", "session_id"),
     ("GET", "/sessions/{session_id}/export-config"): _r("export.session_config", "session", "session_id"),
     ("GET", "/sessions/{session_id}/artifacts/download/{artifact_path:path}"):
         _r("export.artifact", "session", "session_id"),
