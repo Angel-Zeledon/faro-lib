@@ -81,6 +81,7 @@ INTERNAL_TAGS: dict[str, str] = {
     "sandbox": "a sandbox is minted by an administrator on the screen and hands out a key; a key must never create tenants or credentials",
     "inventory-signal-thresholds": "the traffic-light cut-offs move every recommendation the tenant sees; a person changes them on the rules panel, with its preview",
     "inventory-service-level-classes": "applying a suggested service level rewrites planning values on many SKUs at once; a person reads the suggestion and accepts it class by class",
+    "inventory-service-target": "what the service level means (per cycle or fill rate) resizes every safety stock the company plans on; a person chooses it on the inventory settings screen",
     "auth": "login, signup and session tokens: a machine holds a key, it never logs in",
     "mfa": "sign-in security: a key must never read or manage a person's second factor",
     "ip-allowlist": "who may reach the account is an administrator's decision on the screen; a key must never edit it",

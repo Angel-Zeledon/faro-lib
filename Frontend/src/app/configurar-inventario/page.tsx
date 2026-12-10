@@ -17,6 +17,7 @@ import { useCallback, useState } from 'react'
 import SetupGapsPanel from '@/components/inventory/SetupGapsPanel'
 import SignalThresholdsPanel from '@/components/inventory/SignalThresholdsPanel'
 import ServiceLevelClassesPanel from '@/components/inventory/ServiceLevelClassesPanel'
+import ServiceTargetPanel from '@/components/inventory/ServiceTargetPanel'
 import StockImportWizard from '@/components/inventory/StockImportWizard'
 import { useSetupCopy } from '@/i18n/useSetupCopy'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
@@ -71,6 +72,9 @@ export default function InventorySetupPage() {
         {/* The semáforo's own rules: when it says "order now" and when it
             says "you have too much", as multiples of the supplier's time. */}
         <SignalThresholdsPanel />
+        {/* What the service level means for the company: per order cycle
+            (default) or fill rate. Resizes every safety stock. */}
+        <ServiceTargetPanel />
         {/* Suggested service level per ABC class: read here, applied only
             by the person, class by class. */}
         <ServiceLevelClassesPanel />

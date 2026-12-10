@@ -2150,6 +2150,14 @@ export const getServiceLevelClasses = (opts?: RequestOpts) =>
 export const applyServiceLevelClass = (abc: import('./types').AbcClass) =>
   request<import('./types').ServiceLevelClassApplied>('POST', '/inventory/service-level-classes/apply', { abc })
 
+// What the company's service level means: per order cycle (default) or fill
+// rate. Reading is open to every role; saving needs analyst or admin.
+export const getServiceTarget = (opts?: RequestOpts) =>
+  request<import('./types').ServiceTargetState>('GET', '/inventory/service-target', undefined, opts)
+
+export const saveServiceTarget = (serviceTarget: import('./types').ServiceTarget) =>
+  request<import('./types').ServiceTargetState>('PUT', '/inventory/service-target', { service_target: serviceTarget })
+
 export const getInventoryStatus =(sessionId: string, serviceLevel = 0.95, opts?: RequestOpts) =>
   request<InventoryStatusResponse>(
     'GET',

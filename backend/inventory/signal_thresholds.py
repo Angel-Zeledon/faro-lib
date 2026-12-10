@@ -332,7 +332,8 @@ def clear_signal_thresholds(tenant_id: str, scope_type: str,
            WHERE id = %s AND tenant_id = %s
              AND lead_time_days IS NULL AND service_level IS NULL
              AND moq IS NULL AND holding_cost_pct IS NULL
-             AND order_now_factor IS NULL AND overstock_factor IS NULL""",
+             AND order_now_factor IS NULL AND overstock_factor IS NULL
+             AND service_target IS NULL""",
         (existing["id"], tenant_id),
     )
     return True

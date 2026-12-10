@@ -677,8 +677,22 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
    : exp.safety_stock_method === 'lead_time_sums'
    ? t('inventory.calc_footer_safety_stock_empirical')
    : level != null
-   ? t('inventory.calc_footer_safety_stock', { level: `${fmtNum(level * 100, { maximumFractionDigits: 1 })}%` })
+   // Which definition sized the cushion (company setting, per cycle or fill
+   // rate). A breakdown cached before `service_target` existed keeps the
+   // plain sentence rather than guessing.
+   ? t(exp.service_target === 'fill_rate'
+       ? 'inventory.calc_footer_safety_stock_fill_rate'
+       : exp.service_target === 'cycle'
+       ? 'inventory.calc_footer_safety_stock_cycle'
+       : 'inventory.calc_footer_safety_stock',
+     { level: `${fmtNum(level * 100, { maximumFractionDigits: 1 })}%` })
    : t('inventory.calc_footer_safety_stock_no_level')}
+ {/* The company chose fill rate, but this SKU's cushion came from its
+     measured demand, which only reads per cycle: say why the two differ. */}
+ {!exp.min_stock_floor && exp.service_target_configured === 'fill_rate' && exp.service_target === 'cycle'
+   && exp.safety_stock_method != null && exp.safety_stock_method !== 'normal' && (
+   <> {t('inventory.calc_footer_fill_rate_not_applied')}</>
+ )}
  </div>
  {excludedNote}
  {shelfNote}
