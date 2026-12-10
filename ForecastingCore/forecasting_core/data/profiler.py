@@ -277,6 +277,7 @@ class DataProfiler:
         stats: Optional[dict] = None,
         canonical_mapping: Optional[dict] = None,
         group_cols: Optional[List[str]] = None,
+        stock_history: bool = False,
     ) -> dict:
         """The pre-training gate, run against ONE explicit column mapping.
 
@@ -324,6 +325,9 @@ class DataProfiler:
             data_quality=data_quality,
             canonical_mapping=canonical_mapping,
             series_col=series_col,
+            # Whether the run will read stock from recorded snapshots — only
+            # the backend can know (see gate.detect_censored_demand).
+            stock_history=stock_history,
         )
 
     def _check_trainability(

@@ -185,6 +185,9 @@ export interface RunCorrection {
   action:      string
   description: string
   n_skus:      number
+  // Censored-demand recovery only: where the stock that judged a stockout came
+  // from — the user's mapped column ('file') or recorded snapshots ('snapshots').
+  inventory_source?: 'file' | 'snapshots'
 }
 
 export interface RunWarnings {

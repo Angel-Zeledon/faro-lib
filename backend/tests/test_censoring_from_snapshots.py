@@ -155,6 +155,85 @@ class TestCompanyWideStock:
         assert company_stock_by_day(tid, ["A"], START, START + timedelta(days=29)) == {}
 
 
+class TestDayBoundary:
+    """A count at 9 pm in Costa Rica is 03:00 UTC the next day."""
+
+    def _late_evening_count(self, tid):
+        # 2026-03-02 03:00 UTC == 2026-03-01 21:00 in America/Costa_Rica (UTC-6).
+        execute(
+            "INSERT INTO inventory_snapshots (tenant_id, sku, current_stock, warehouse, recorded_at) "
+            "VALUES (%s, 'A', 0, 'principal', %s)",
+            (tid, datetime(2026, 3, 2, 3, tzinfo=timezone.utc)),
+        )
+
+    def test_a_stored_timezone_buckets_in_the_tenants_own_day(self, tid):
+        from backend.tenants.service import update_settings
+        update_settings(tid, {"timezone": "America/Costa_Rica"})
+        self._late_evening_count(tid)
+
+        levels = company_stock_by_day(tid, ["A"], date(2026, 3, 1), date(2026, 3, 2))
+
+        assert levels == {"A": {date(2026, 3, 1): 0.0}}
+
+    def test_no_stored_timezone_buckets_in_utc(self, tid):
+        from backend.tenants.service import get_settings
+        assert "timezone" not in get_settings(tid), "fixture assumption"
+        self._late_evening_count(tid)
+
+        levels = company_stock_by_day(tid, ["A"], date(2026, 3, 1), date(2026, 3, 2))
+
+        assert levels == {"A": {date(2026, 3, 2): 0.0}}
+
+
+class TestTheGateSaysWhatTheRunWillDo:
+    """The wizard must not warn "no stock column, the forecast will run
+    conservative" about a run that is about to correct it from snapshots."""
+
+    def _session(self, client, headers, csv_bytes):
+        r = client.post("/api/v1/datasets",
+                        files={"file": ("ventas.csv", csv_bytes, "text/csv")},
+                        headers=headers)
+        assert r.status_code == 201, r.text
+        sid = client.post("/api/v1/sessions", json={"name": "gate"},
+                          headers=headers).json()["data"]["id"]
+        client.post(f"/api/v1/sessions/{sid}/dataset",
+                    json={"dataset_id": r.json()["data"]["id"]}, headers=headers)
+        client.get(f"/api/v1/sessions/{sid}/inspect", headers=headers)
+        r = client.post(f"/api/v1/sessions/{sid}/configure/columns",
+                        json={"canonical_mapping": {"sku": "producto", "date": "fecha",
+                                                    "demand": "ventas"}},
+                        headers=headers)
+        assert r.status_code == 200, r.text
+        return sid
+
+    def _types(self, client, headers, sid):
+        r = client.get(f"/api/v1/sessions/{sid}/data-gate", headers=headers)
+        assert r.status_code == 200, r.text
+        return {i["type"]: i for i in r.json()["data"]["issues"]}
+
+    def test_with_snapshots_in_the_window_it_announces_them(
+        self, client, auth_headers, registered_user,
+    ):
+        tenant_id = registered_user["tenant"]["id"]
+        try:
+            for i in (3, 4, 5):
+                _snap(tenant_id, "A", START + timedelta(days=i), 20.0)
+            sid = self._session(client, auth_headers, _csv())
+            issues = self._types(client, auth_headers, sid)
+            assert "censored_demand_no_inventory" not in issues
+            assert issues["censored_demand_from_snapshots"]["params"]["stock_source"] == "snapshots"
+        finally:
+            execute("DELETE FROM inventory_snapshots WHERE tenant_id = %s", (tenant_id,))
+
+    def test_without_snapshots_it_keeps_the_warning(
+        self, client, auth_headers, registered_user,
+    ):
+        sid = self._session(client, auth_headers, _csv())
+        issues = self._types(client, auth_headers, sid)
+        assert "censored_demand_no_inventory" in issues
+        assert "censored_demand_from_snapshots" not in issues
+
+
 class TestNothingChangesWithoutEvidence:
     def test_a_tenant_with_no_snapshots_trains_on_the_file_as_it_is(self, tid):
         assert query("SELECT 1 FROM inventory_snapshots WHERE tenant_id = %s", (tid,)) == []
@@ -267,11 +346,10 @@ class TestTrainingJob:
             c = corrections[0]
             assert c["inventory_source"] == "snapshots"
             assert c["n_recovered"] == 10
-            # Not the full 100: the pipeline's outlier clip runs BEFORE the
-            # censoring pass and already raises a run of zeros part of the way
-            # (to ~4.5 here), so recovery adds the rest. The exact lift is
-            # pinned by the frame-level tests above.
-            assert c["units_recovered"] > 0
+            # The full gap: 10 days back to ~10/day. Before recovery ran ahead
+            # of the outlier clip, the clip lifted these zeros to ~4.5 first
+            # and this read +54.5.
+            assert c["units_recovered"] == pytest.approx(100.0, abs=3.0)
             # The run's stored config still says the file had no stock column.
             result = session_store.get_training_result(tenant_id, sid)
             assert result["config"]["columns"]["inventory"] == ""

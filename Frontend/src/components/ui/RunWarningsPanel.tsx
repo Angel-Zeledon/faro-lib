@@ -259,7 +259,11 @@ export default function RunWarningsPanel(
               const key = `runcorr.${c.action}`
               const text = t(key, c as unknown as Record<string, unknown>)
               const usable = text !== key && !/\{[a-z_]+\}/i.test(text)
-              const line = usable ? text : c.description
+              // The stock evidence was not in the user's file: say where it came
+              // from, or the "compare against your file" sentence cannot add up.
+              const source = usable && c.inventory_source === 'snapshots'
+                ? ` ${t('runcorr.source_snapshots')}` : ''
+              const line = usable ? text + source : c.description
               // Both unusable means we have nothing to say about a change we
               // made to the user's data. An empty bullet is the worst of the
               // three options: it claims something happened and then refuses to

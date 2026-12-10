@@ -1252,6 +1252,9 @@ def _attach_snapshot_stock(tenant_id: str, df, col_cfg: dict, engine_columns) ->
         the label day's snapshot as the whole bucket's stock would lift a week
         because one morning was empty.
 
+    The decision itself is `inventory.snapshot_stock.stock_from_snapshots`,
+    shared with the pre-training gate so the wizard announces what the run does.
+
     Called AFTER the stores are summed: the level is already company-wide, and
     summing it across store rows would multiply it. Returns the frame (the same
     object when nothing was attached). Never fails a run: the recovery is a
@@ -1266,40 +1269,18 @@ def _attach_snapshot_stock(tenant_id: str, df, col_cfg: dict, engine_columns) ->
     if not group_col or group_col not in df.columns or date_col not in df.columns:
         return df
     try:
-        import pandas as pd
         from forecasting_core.data.censoring import SNAPSHOT_STOCK_COLUMN
-        from backend.inventory.service import company_stock_by_day
+        # The same decision the pre-training gate announces to the user.
+        from backend.inventory.snapshot_stock import stock_from_snapshots
 
-        days = pd.to_datetime(df[date_col], errors="coerce").dt.normalize()
-        distinct = pd.Series(days.dropna().unique()).sort_values()
-        if distinct.empty:
+        out = stock_from_snapshots(tenant_id, df, group_col, date_col)
+        if out is None:
             return df
-        gaps = distinct.diff().dropna()
-        if not gaps.empty and gaps.median() > pd.Timedelta(days=1):
-            return df
-
-        skus = df[group_col].astype(str).str.strip()
-        levels = company_stock_by_day(
-            tenant_id, sorted(skus.dropna().unique().tolist()),
-            distinct.iloc[0].date(), distinct.iloc[-1].date(),
-        )
-        if not levels:
-            return df
-        lookup = pd.Series({
-            (sku, pd.Timestamp(day)): level
-            for sku, by_day in levels.items() for day, level in by_day.items()
-        }, dtype=float)
-        keys = pd.MultiIndex.from_arrays([skus, days])
-        stock = lookup.reindex(keys).to_numpy()
-        if not pd.notna(stock).any():
-            return df   # snapshots exist, none on a day this file covers
-        out = df.copy()
-        out[SNAPSHOT_STOCK_COLUMN] = stock
         engine_columns.inventory = SNAPSHOT_STOCK_COLUMN
         log.info(
             "Censored-demand recovery reads stock from %d inventory snapshot "
-            "day(s) across %d SKU(s) (no stock column mapped)",
-            int(pd.notna(stock).sum()), len(levels),
+            "row(s) (no stock column mapped)",
+            int(out[SNAPSHOT_STOCK_COLUMN].notna().sum()),
         )
         return out
     except Exception as e:  # noqa: BLE001 - a correction, never a failed run

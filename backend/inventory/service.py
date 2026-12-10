@@ -1205,6 +1205,25 @@ def tenant_wide_history(
     return points
 
 
+def _stored_tenant_zone(tenant_id: str):
+    """The timezone the tenant STORED, as a tzinfo; UTC when it stored none.
+
+    Not `api.v1.timezone.timezone_of`, which answers the app's display default
+    (Costa Rica) for a tenant that never chose — right for labelling a clock
+    hour, wrong for deciding which calendar day a stock count belongs to.
+    """
+    from backend.api.v1.timezone import SUPPORTED, to_zoneinfo
+    from backend.tenants.service import get_settings
+    try:
+        name = (get_settings(tenant_id) or {}).get("timezone")
+    except Exception as e:  # noqa: BLE001 - a day boundary, never a failed read
+        log.warning("tenant timezone read failed for %s: %s", tenant_id, e)
+        name = None
+    if not name or name not in SUPPORTED:
+        return timezone.utc
+    return to_zoneinfo(name, tenant_id)
+
+
 def tenant_wide_daily_levels(
     rows: list[dict], opening: Optional[dict] = None,
 ) -> list[tuple[datetime, float]]:
@@ -1256,13 +1275,20 @@ def company_stock_by_day(
     not recounted" as a company-wide stockout. Rows with no warehouse (written
     before 2026-09-16) are already company-wide totals and join as they are;
     when one day has both kinds, the day's latest reading wins.
+
+    Days are the tenant's own calendar days when it STORED a timezone
+    (`settings.timezone`, set on the timezone screen): a count taken at 8 pm in
+    Costa Rica is that day's closing stock, not the next UTC day's. A tenant
+    that never stored one is bucketed in UTC — deliberately not the app's
+    display default (Costa Rica), because guessing a zone the tenant never
+    chose would shift every late reading by a day with nothing to show for it.
     """
     if not skus or start > end:
         return {}
+    tz = _stored_tenant_zone(tenant_id)
     wanted = list(dict.fromkeys(str(s) for s in skus))
-    since = datetime.combine(start, datetime.min.time(), tzinfo=timezone.utc)
-    until = datetime.combine(end + timedelta(days=1), datetime.min.time(),
-                             tzinfo=timezone.utc)
+    since = datetime.combine(start, datetime.min.time(), tzinfo=tz)
+    until = datetime.combine(end + timedelta(days=1), datetime.min.time(), tzinfo=tz)
 
     rows_by_sku: dict[str, list[dict]] = {}
     for r in query(
@@ -1274,7 +1300,10 @@ def company_stock_by_day(
            ORDER BY sku, recorded_at ASC""",
         (tenant_id, wanted, since, until),
     ):
-        rows_by_sku.setdefault(r["sku"], []).append(r)
+        # In the tenant's zone BEFORE grouping: `tenant_wide_daily_levels`
+        # closes a day on `recorded_at.date()`.
+        rows_by_sku.setdefault(r["sku"], []).append(
+            {**r, "recorded_at": r["recorded_at"].astimezone(tz)})
 
     legacy_by_sku: dict[str, list[dict]] = {}
     for r in query(
@@ -1310,7 +1339,7 @@ def company_stock_by_day(
         points.sort(key=lambda p: p[0])
         by_day: dict[date, float] = {}
         for at, level in points:
-            by_day[at.astimezone(timezone.utc).date()] = level   # latest wins
+            by_day[at.astimezone(tz).date()] = level   # latest wins
         out[sku] = by_day
     return out
 

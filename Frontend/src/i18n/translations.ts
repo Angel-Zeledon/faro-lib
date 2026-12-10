@@ -1532,6 +1532,10 @@ export const translations = {
     'gate.issue.insufficient_columns':      'Faltan columnas: un historial necesita cuándo, qué producto y cuántos',
     'gate.issue.identifier_not_product':    'La columna de producto parece un número de factura: un valor distinto por fila',
     'gate.issue.censored_demand_no_inventory': 'Sin columna de inventario, un día sin ventas no se distingue de un día sin producto',
+    'gate.issue.censored_demand_from_snapshots': 'Sin columna de inventario: los quiebres se leen del historial de inventario diario que ya tienes registrado',
+    'dqissue.censored_demand_no_inventory': 'No asignaste una columna de inventario, así que un día sin ventas no se distingue de un día sin producto. Donde el producto estuvo agotado la demanda se mide baja y el pronóstico sale conservador.',
+    'dqissue.censored_demand_from_snapshots': 'No asignaste una columna de inventario, pero tienes el inventario registrado día a día. Un día en que ese registro marca cero se toma como agotado y estimamos lo que se habría vendido; un día sin registro se queda como dice el archivo.',
+    'runcorr.source_snapshots': 'El inventario de esos días no venía en tu archivo: lo tomamos del historial de inventario diario que tienes registrado.',
     'gate.issue.outliers':                  'Hay ventas muy fuera de lo normal',
 
     // Y las salidas, cada una con su consecuencia.
@@ -13018,6 +13022,10 @@ export const translations = {
     'gate.issue.insufficient_columns':      'Columns missing: a history needs when, which product and how many',
     'gate.issue.identifier_not_product':    'The product column looks like an invoice number — one distinct value per row',
     'gate.issue.censored_demand_no_inventory': 'With no stock column, a day with no sales looks like a day with no product',
+    'gate.issue.censored_demand_from_snapshots': 'No stock column: stockouts are read from the daily stock history you already have on record',
+    'dqissue.censored_demand_no_inventory': 'You did not map a stock column, so a day with no sales cannot be told apart from a day with no product. Wherever the product was out of stock, demand is measured low and the forecast runs conservative.',
+    'dqissue.censored_demand_from_snapshots': 'You did not map a stock column, but your stock is on record day by day. A day where that record shows zero is treated as out of stock and we estimate what would have sold; a day with no record stays as the file says.',
+    'runcorr.source_snapshots': 'The stock for those days was not in your file: we took it from the daily stock history you have on record.',
     'gate.issue.outliers':                  'There are sales far outside the normal range',
 
     'gateopt.date_format_day_first.action':        'Read the first number as the day (dd/mm/yyyy) — the Latin American convention.',
@@ -24336,6 +24344,10 @@ export const translations = {
     "gate.issue.insufficient_columns": "Faltam colunas: um histórico precisa de quando, qual produto e quantos",
     "gate.issue.identifier_not_product": "A coluna de produto parece um número de nota fiscal: um valor diferente por linha",
     "gate.issue.censored_demand_no_inventory": "Sem coluna de estoque, um dia sem vendas não se distingue de um dia sem produto",
+    "gate.issue.censored_demand_from_snapshots": "Sem coluna de estoque: as rupturas são lidas do histórico diário de estoque que você já tem registrado",
+    "dqissue.censored_demand_no_inventory": "Você não mapeou uma coluna de estoque, então um dia sem vendas não se distingue de um dia sem produto. Onde o produto esteve esgotado, a demanda é medida baixa e a previsão fica conservadora.",
+    "dqissue.censored_demand_from_snapshots": "Você não mapeou uma coluna de estoque, mas seu estoque está registrado dia a dia. Um dia em que esse registro mostra zero é tratado como esgotado e estimamos o que teria sido vendido; um dia sem registro fica como o arquivo diz.",
+    "runcorr.source_snapshots": "O estoque desses dias não estava no seu arquivo: nós o tiramos do histórico diário de estoque que você tem registrado.",
     "gate.issue.outliers": "Há vendas muito fora do normal",
     "gateopt.date_format_day_first.action": "Ler o primeiro número como o dia (dd/mm/aaaa), como se escreve na América Latina.",
     "gateopt.date_format_day_first.consequence": "Se o arquivo veio no formato dos EUA, {n_rows} linhas vão para outro mês e o padrão semanal em que os modelos se baseiam é destruído. Depois disso, nada parecerá quebrado.",

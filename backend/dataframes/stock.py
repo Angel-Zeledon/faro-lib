@@ -86,3 +86,51 @@ def stock_summed_over_stores(df, group_col: Optional[str], store_col: Optional[s
         "missing_pairs": len(missing),
         "n_skus_with_missing": len({s for s, _ in missing}),
     }
+
+
+def daily_series_window(df, group_col: Optional[str], date_col: Optional[str]):
+    """`(skus, first_day, last_day)` of a DAILY sales frame, or None.
+
+    None when the frame is empty, lacks the columns, or is not daily: a weekly
+    or monthly row's date is a bucket label whose span the file does not state,
+    so a day-level stock reading cannot be matched to it honestly. SKUs come
+    back as stripped strings, the form `inventory_snapshots.sku` holds.
+    """
+    if (df is None or len(df) == 0 or not group_col or not date_col
+            or group_col not in df.columns or date_col not in df.columns):
+        return None
+    days = pd.to_datetime(df[date_col], errors="coerce").dt.normalize()
+    distinct = pd.Series(days.dropna().unique()).sort_values()
+    if distinct.empty:
+        return None
+    gaps = distinct.diff().dropna()
+    if not gaps.empty and gaps.median() > pd.Timedelta(days=1):
+        return None
+    skus = sorted(df[group_col].dropna().astype(str).str.strip().unique().tolist())
+    return skus, distinct.iloc[0].date(), distinct.iloc[-1].date()
+
+
+def attach_stock_levels(df, group_col: str, date_col: str,
+                        levels: dict, column: str):
+    """Copy of `df` with `column` = the level of each row's (SKU, day) from
+    `levels` ({sku: {date: level}}), NaN where `levels` has none.
+
+    Returns `(frame, n_rows_with_a_level)`. Nothing is filled or carried
+    between days: a row with no reading stays NaN, because "not looked at" is
+    not "empty".
+    """
+    lookup = pd.Series({
+        (sku, pd.Timestamp(day)): float(level)
+        for sku, by_day in levels.items() for day, level in by_day.items()
+    }, dtype=float)
+    out = df.copy()
+    if lookup.empty:
+        out[column] = float("nan")
+        return out, 0
+    keys = pd.MultiIndex.from_arrays([
+        df[group_col].astype(str).str.strip(),
+        pd.to_datetime(df[date_col], errors="coerce").dt.normalize(),
+    ])
+    stock = lookup.reindex(keys).to_numpy()
+    out[column] = stock
+    return out, int(pd.notna(stock).sum())

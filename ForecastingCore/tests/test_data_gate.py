@@ -370,6 +370,33 @@ class TestSaidButNotGated:
         dq = _gate(healthy())
         assert "censored_demand_no_inventory" not in {i["type"] for i in dq["issues"]}
 
+    def test_with_snapshot_stock_it_says_the_history_will_be_used_instead(self):
+        """"The forecast will run conservative" is false when the run is about
+        to judge stockouts from the tenant's recorded daily stock."""
+        dq = DataProfiler().evaluate_gate(
+            healthy(), "fecha", "cantidad", "sku",
+            canonical_mapping={"sku": "sku", "date": "fecha", "demand": "cantidad"},
+            stock_history=True,
+        )
+        types = {i["type"] for i in dq["issues"]}
+        assert "censored_demand_no_inventory" not in types
+        issue = next(i for i in dq["issues"] if i["type"] == "censored_demand_from_snapshots")
+        assert issue["classification"] == gate.ADVISORY
+        assert issue["severity"] == "info"
+        assert issue["params"] == {"missing_field": "inventory", "stock_source": "snapshots"}
+        assert issue["remediations"] == []
+        assert dq["outcome"] == "clear"
+
+    def test_a_mapped_column_still_silences_both(self):
+        dq = DataProfiler().evaluate_gate(
+            healthy(), "fecha", "cantidad", "sku",
+            canonical_mapping={"sku": "sku", "date": "fecha", "demand": "cantidad",
+                               "inventory": "stock"},
+            stock_history=True,
+        )
+        types = {i["type"] for i in dq["issues"]}
+        assert not types & {"censored_demand_no_inventory", "censored_demand_from_snapshots"}
+
 
 # ── Resolution bookkeeping ─────────────────────────────────────────────────
 
