@@ -1,8 +1,8 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Archive, ArchiveRestore, Check, ChevronLeft, ChevronRight, History, Pencil, Search, Target, X } from 'lucide-react'
-import { archiveSession, getSessionLibrary, patchSession, restoreSession } from '@/lib/api'
+import { Archive, ArchiveRestore, Check, ChevronLeft, ChevronRight, History, Pencil, RotateCcw, Search, Target, X } from 'lucide-react'
+import { archiveSession, getSessionLibrary, patchSession, restoreSession, retryTraining } from '@/lib/api'
 import type { SessionLibraryQuery } from '@/lib/api'
 import type { SessionStatus, SessionSummary } from '@/lib/types'
 import { EmptyState, ErrorState, LoadingState, SkeletonTable } from '@/components/ui/States'
@@ -126,6 +126,8 @@ export default function SessionsHistoryPage() {
   // shows up in the open sheet without re-opening it.
   const narrow = useIsNarrow()
   const [detailId,  setDetailId]  = useState<string | null>(null)
+  // The failed run being re-queued, so its button cannot be pressed twice.
+  const [retryingId, setRetryingId] = useState<string | null>(null)
 
   // Typing waits a beat before it hits the server, and goes back to page one.
   useEffect(() => {
@@ -203,6 +205,32 @@ export default function SessionsHistoryPage() {
       await restoreSession(s.session_id)
     } catch { return }   // e.g. at the plan's ceiling: the message says so
     setDetailId(null)
+    load()
+  }
+
+  // A failed run goes back in the queue as it was: same settings, same file.
+  // It counts as one of the day's trainings, hence the confirmation. A refusal
+  // (the day's trainings spent, the data gate, no longer FAILED) is toasted by
+  // the API interceptor from the backend's error code.
+  const retry = async (s: SessionSummary) => {
+    if (retryingId) return
+    const okToRetry = await confirm({
+      title: t('sessions.retry_title'),
+      message: t('sessions.retry_msg', { name: s.name }),
+      confirmLabel: t('sessions.retry_action'),
+    })
+    if (!okToRetry) return
+    setRetryingId(s.session_id)
+    try {
+      await retryTraining(s.session_id)
+    } catch {
+      return   // the interceptor already told the user why
+    } finally {
+      setRetryingId(null)
+    }
+    // The row shows its new state at once; the reload then brings the server's.
+    setItems(prev => prev.map(i => (i.session_id === s.session_id
+      ? { ...i, status: 'QUEUED' as SessionStatus, failure_reason: null } : i)))
     load()
   }
 
@@ -359,6 +387,8 @@ export default function SessionsHistoryPage() {
             onCancelRename={cancelRename}
             onArchive={archive}
             onRestore={restore}
+            onRetry={retry}
+            retryingId={retryingId}
           />
           {pager}
         </>
@@ -477,6 +507,20 @@ export default function SessionsHistoryPage() {
                             <Target size={14} />
                           </button>
                         )}
+                        {canEdit && !isEditing && s.status === 'FAILED' && !archived && (
+                          <button onClick={() => retry(s)}
+                                  disabled={retryingId === s.session_id}
+                                  title={t('sessions.retry_action')}
+                                  aria-label={t('sessions.retry_action')}
+                                  aria-busy={retryingId === s.session_id}
+                                  style={{
+                                    ...iconBtnStyle,
+                                    opacity: retryingId === s.session_id ? 0.4 : 1,
+                                    cursor: retryingId === s.session_id ? 'progress' : 'pointer',
+                                  }}>
+                            <RotateCcw size={14} />
+                          </button>
+                        )}
                         {canEdit && !isEditing && (
                           <>
                             <button data-voice-opens onClick={() => startRename(s)}
@@ -535,7 +579,7 @@ function HistoryCards({
   items, detailId, onOpen, onClose, canEdit, fmtDate, granularityLabel, accuracyLabel, modelsLabel,
   onOpenResults, onOpenAccuracy,
   editingId, editName, saving, onStartRename, onEditName, onSaveRename, onCancelRename,
-  onArchive, onRestore,
+  onArchive, onRestore, onRetry, retryingId,
 }: {
   items: SessionSummary[]
   detailId: string | null
@@ -557,6 +601,8 @@ function HistoryCards({
   onCancelRename: () => void
   onArchive: (s: SessionSummary) => void
   onRestore: (s: SessionSummary) => void
+  onRetry: (s: SessionSummary) => void
+  retryingId: string | null
 }) {
   const { t } = useLanguage()
   const canCompareReality = has(useTenantFacts().completedSessions, 2)
@@ -606,6 +652,14 @@ function HistoryCards({
               <button className="mobile-btn mobile-btn-secondary" style={{ flex: 'none', width: '100%' }}
                       onClick={() => onOpenAccuracy(detail)}>
                 <Target size={16} aria-hidden="true" /> {t('sessions.compare_reality')}
+              </button>
+            )}
+            {canEdit && detail.status === 'FAILED' && !detail.archived_at && (
+              <button className="mobile-btn mobile-btn-primary" style={{ flex: 'none', width: '100%' }}
+                      disabled={retryingId === detail.session_id}
+                      aria-busy={retryingId === detail.session_id}
+                      onClick={() => onRetry(detail)}>
+                <RotateCcw size={16} aria-hidden="true" /> {t('sessions.retry_action')}
               </button>
             )}
             {canEdit && (

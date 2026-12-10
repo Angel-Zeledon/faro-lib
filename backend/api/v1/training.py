@@ -38,6 +38,21 @@ class TrainRequest(BaseModel):
         return {k: x for k, x in cleaned.items() if x} or None
 
 
+def _ensure_job_slot(tenant_id: str) -> None:
+    """Rate limit shared by every manual launch (train and retry): max 3
+    queued/running jobs per tenant (bypassed in testing mode)."""
+    if not settings.testing_mode:
+        active = job_service.count_active_jobs_for_tenant(tenant_id)
+        if active >= 3:
+            raise AppError(
+                "too_many_active_jobs",
+                f"Too many active training jobs ({active}). "
+                "Wait for a job to finish before queuing another.",
+                status_code=429,
+                params={"active": active, "max": 3},
+            )
+
+
 @router.post("/sessions/{session_id}/train", status_code=202)
 def start_training(
     session_id: str,
@@ -73,17 +88,7 @@ def start_training(
             params={"missing": ", ".join(missing)},
         )
 
-    # Rate limit: max 3 concurrent jobs per tenant (bypassed in testing mode)
-    if not settings.testing_mode:
-        active = job_service.count_active_jobs_for_tenant(user.tenant_id)
-        if active >= 3:
-            raise AppError(
-                "too_many_active_jobs",
-                f"Too many active training jobs ({active}). "
-                "Wait for a job to finish before queuing another.",
-                status_code=429,
-                params={"active": active, "max": 3},
-            )
+    _ensure_job_slot(user.tenant_id)
 
     from backend.sessions import family_service as fam
     family = fam.launch_training_family(
@@ -93,6 +98,28 @@ def start_training(
         granularity_labels=body.granularity_labels if body else None,
     )
     return ok({"job_id": family["base_job_id"], "status": "QUEUED", "family": family})
+
+
+@router.post("/sessions/{session_id}/retry", status_code=202)
+def retry_training(
+    session_id: str,
+    user: CurrentUser = Depends(require_analyst_or_above),
+):
+    """Re-queue a FAILED training run as it was: the same session, with its own
+    stored configuration and dataset. Unlike `/train` it does not re-plan the
+    granularity family, so retrying one failed member re-runs only that member.
+
+    Same guards as a launch: the queued-job slots, the data gate and the daily
+    training ceiling. 409 `session_not_retryable` from any status other than
+    FAILED, and for an archived session."""
+    s = session_svc.get_session(user.tenant_id, session_id)
+    if not s:
+        raise AppError("session_not_found", "Session not found", status_code=404)
+    from backend.sessions import family_service as fam
+    fam.ensure_retryable(s)
+    _ensure_job_slot(user.tenant_id)
+    job_id = fam.retry_failed_session(user.tenant_id, session_id, user.user_id)
+    return ok({"job_id": job_id, "session_id": session_id, "status": "QUEUED"})
 
 
 @router.get("/sessions/{session_id}/jobs")

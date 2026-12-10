@@ -755,6 +755,10 @@ export interface TrainLaunchOptions {
 
 export const startTraining = (id: string, opts?: TrainLaunchOptions) =>
   request<{ job_id: string; status: string; family?: TrainingFamily }>('POST', `/sessions/${id}/train`, opts)
+// Re-queues a FAILED session as it was (same configuration and dataset); it
+// does not re-plan the granularity family the way /train does.
+export const retryTraining = (id: string) =>
+  request<{ job_id: string; session_id: string; status: string }>('POST', `/sessions/${id}/retry`)
 
 // One-click demo: seeds dataset + configs + stock and queues training
 export const startDemoQuickstart = (opts?: TrainLaunchOptions & { name?: string }) =>

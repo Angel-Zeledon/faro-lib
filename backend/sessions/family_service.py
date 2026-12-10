@@ -151,31 +151,156 @@ def _read_dataset_dates(tenant_id: str, session_id: str) -> list[str]:
         return []
 
 
+def _not_retryable(status: str | None):
+    from backend.errors import AppError
+    return AppError(
+        "session_not_retryable",
+        f"Only a failed, active training can be retried. Current status: {status}",
+        status_code=409,
+        params={"status": status},
+    )
+
+
+def ensure_retryable(session: dict) -> None:
+    """409 `session_not_retryable` unless the session is FAILED and not archived
+    (an archived run never drives planning; it is restored first)."""
+    if session.get("status") != "FAILED" or session.get("archived_at"):
+        raise _not_retryable(session.get("status"))
+
+
+def _claim_failed(tenant_id: str, session_id: str, conn) -> None:
+    """Move a FAILED, active session to QUEUED on `conn`, or raise 409.
+
+    A conditional UPDATE rather than read-then-transition: two simultaneous
+    retries of one run must not both queue a job, and a session archived (or
+    queued by somebody else) since the caller read it must not move."""
+    from backend.db.connection import query_one
+    from backend.sessions.state_machine import assert_transition
+
+    assert_transition("FAILED", "QUEUED")
+    claimed = query_one(
+        """UPDATE sessions SET status = 'QUEUED', pipeline_step = 'training',
+                  updated_at = NOW(), version = version + 1
+            WHERE id = %s AND tenant_id = %s
+              AND status = 'FAILED' AND archived_at IS NULL
+        RETURNING id""",
+        (session_id, tenant_id), conn=conn,
+    )
+    if not claimed:
+        current = (query_one(
+            "SELECT status FROM sessions WHERE id = %s AND tenant_id = %s",
+            (session_id, tenant_id), conn=conn) or {}).get("status")
+        raise _not_retryable(current)
+
+
 def _enqueue(tenant_id: str, session_id: str, user_id: str,
-             count_as_training: bool = False) -> str:
+             count_as_training: bool = False, retry_failed: bool = False) -> str:
     """create_job + set_last_job + transition to QUEUED; returns job_id.
 
     `count_as_training=True` is the head of a launch (the base session of a
     family): the daily training ceiling is checked and the job inserted under
     the tenant's advisory lock, so two simultaneous launches cannot both pass
-    a ceiling of one. Raises 403 PLAN_LIMIT_REACHED, creating nothing."""
+    a ceiling of one. Raises 403 PLAN_LIMIT_REACHED, creating nothing.
+
+    `retry_failed=True` is a retry of a FAILED run: the FAILED -> QUEUED move
+    is claimed in the same transaction as the job insert (`_claim_failed`), so
+    a refusal — the ceiling, or the session no longer FAILED — leaves the
+    session as it was and no job row behind."""
     from backend.training import job_service
     from backend.sessions import service as session_svc
 
-    if count_as_training:
+    if count_as_training or retry_failed:
         from backend.entitlements.service import limit_guard
         from backend.training import daily_cap
         with limit_guard(tenant_id) as conn:
-            daily_cap.ensure_can_train(tenant_id, conn=conn)
+            if count_as_training:
+                daily_cap.ensure_can_train(tenant_id, conn=conn)
+            if retry_failed:
+                _claim_failed(tenant_id, session_id, conn)
             job = job_service.create_job(tenant_id, session_id, user_id, conn=conn)
+            session_svc.set_last_job(tenant_id, session_id, job["id"], conn=conn)
     else:
         job = job_service.create_job(tenant_id, session_id, user_id)
-    session_svc.set_last_job(tenant_id, session_id, job["id"])
-    try:
-        session_svc.transition(tenant_id, session_id, "QUEUED", "training")
-    except ValueError:
-        pass
+        session_svc.set_last_job(tenant_id, session_id, job["id"])
+    if not retry_failed:
+        try:
+            session_svc.transition(tenant_id, session_id, "QUEUED", "training")
+        except ValueError:
+            pass
     return job["id"]
+
+
+def retry_failed_session(tenant_id: str, session_id: str, user_id: str) -> str:
+    """Re-queue ONE failed session exactly as it is; returns the new job id.
+
+    Not `launch_training_family`: that one re-plans the family from the data —
+    on a weekly sibling it would retrain it as the daily base and mint new
+    siblings, and on a base it would fan out a second set of siblings next to
+    the first. A retry re-runs the same session with its own session_configs
+    and dataset, and touches neither.
+
+    The same guards as a launch: the data gate, and the daily training ceiling
+    when the session is a run that `daily_cap` counts (the head of a family,
+    not a back-test or a re-forecast — a sibling's job is never counted, so it
+    is not refused by a ceiling it does not consume).
+
+    Raises 404 `session_not_found`, 409 `session_not_retryable` when the session
+    is not FAILED (or is archived), 422 from the data gate, 403
+    PLAN_LIMIT_REACHED at the ceiling. Every refusal leaves the session FAILED
+    and creates no job."""
+    from backend.errors import AppError
+    from backend.sessions import service as session_svc
+
+    s = session_svc.get_session(tenant_id, session_id)
+    if not s:
+        raise AppError("session_not_found", "Session not found", status_code=404)
+    ensure_retryable(s)
+    _enforce_data_gate(tenant_id, session_id, user_id)
+
+    is_head = s.get("family_id") in (None, session_id)
+    counts_as_training = is_head and not (s.get("is_backtest") or s.get("is_reforecast"))
+    job_id = _enqueue(tenant_id, session_id, user_id,
+                      count_as_training=counts_as_training, retry_failed=True)
+    log.info("[retry] tenant=%s session=%s job=%s", tenant_id, session_id, job_id)
+    return job_id
+
+
+def _enforce_data_gate(tenant_id: str, session_id: str, user_id: str) -> None:
+    """Run the pre-training data gate on a session, recording a refusal.
+
+    Raises the gate's AppError (422) unchanged; nothing is created before it."""
+    from backend.activity.events import record_event
+    from backend.errors import AppError
+    from backend.sessions import data_gate
+    from backend.sessions import service as session_svc
+
+    # THE gate, and it lives here on purpose. Every launch path goes through
+    # it — POST /sessions/{id}/train, POST /demo/quickstart, the scheduled
+    # retrain and the seed script via `launch_training_family`, and POST
+    # /sessions/{id}/retry via `retry_failed_session` — so a caller cannot start
+    # a run on data the gate rejected by talking to a different endpoint.
+    # Enforcing it in the REST handler alone is what made it a suggestion.
+    #
+    # Refusing is recorded for the same reason it is enforced here: a person at
+    # the wizard reads the 422 and knows, but the launches nobody is watching
+    # (a scheduled run) refused into silence, and the tenant's only symptom was
+    # numbers that stopped moving.
+    try:
+        data_gate.enforce(tenant_id, session_id)
+    except AppError as exc:
+        record_event(
+            tenant_id, user_id, "training.blocked",
+            resource=session_id, reason="data_gate_blocked",
+            reason_params={"detail": (exc.params or {}).get("issues", "")},
+            details={
+                "session_id": session_id,
+                "session_name": (session_svc.get_session(tenant_id, session_id)
+                                  or {}).get("name"),
+                "issues": (exc.params or {}).get("issues"),
+            },
+            status="error",
+        )
+        raise
 
 
 def launch_training_family(
@@ -203,11 +328,9 @@ def launch_training_family(
     whose horizon is a measurement, not a purchase window (back-tests: the
     horizon IS the held-out span).
     """
-    from backend.activity.events import record_event
     from backend.db.connection import execute
     from backend.db import session_store
     from backend.errors import AppError
-    from backend.sessions import data_gate
     from backend.sessions import service as session_svc
 
     # An archived session is out of the working list and off the plan ceiling.
@@ -219,32 +342,8 @@ def launch_training_family(
             "This session is archived. Restore it before training it.",
             status_code=409)
 
-    # THE gate, and it lives here on purpose. Every launch path goes through
-    # this function — POST /sessions/{id}/train, POST /demo/quickstart, the
-    # scheduled retrain and the seed script — so a caller cannot start a run on
-    # data the gate rejected by talking to a different endpoint. Enforcing it in
-    # the REST handler alone is what made it a suggestion.
-    #
-    # Refusing is recorded for the same reason it is enforced here: a person at
-    # the wizard reads the 422 and knows, but the launches nobody is watching
-    # (a scheduled run) refused into silence, and the tenant's only symptom was
-    # numbers that stopped moving.
-    try:
-        data_gate.enforce(tenant_id, base_session_id)
-    except AppError as exc:
-        record_event(
-            tenant_id, user_id, "training.blocked",
-            resource=base_session_id, reason="data_gate_blocked",
-            reason_params={"detail": (exc.params or {}).get("issues", "")},
-            details={
-                "session_id": base_session_id,
-                "session_name": (session_svc.get_session(tenant_id, base_session_id)
-                                  or {}).get("name"),
-                "issues": (exc.params or {}).get("issues"),
-            },
-            status="error",
-        )
-        raise
+    # The data gate (see `_enforce_data_gate`): nothing is created before it.
+    _enforce_data_gate(tenant_id, base_session_id, user_id)
 
     # The daily training ceiling, as a PRE-check: refusing here creates nothing
     # (no sibling sessions, no rewritten config). The check that actually holds

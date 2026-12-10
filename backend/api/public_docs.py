@@ -397,6 +397,11 @@ DOCS: dict[tuple[str, str], tuple[str, str]] = {
     ("POST", "/sessions/{session_id}/train"): (
         "Start training",
         "Queues a training run for a configured session. Poll /sessions/{session_id}/train/status."),
+    ("POST", "/sessions/{session_id}/retry"): (
+        "Retry a failed training",
+        "Re-queues a FAILED session with its stored configuration and dataset; it does not "
+        "re-plan the granularity family. Counts against the same ceilings as a start. "
+        "409 session_not_retryable for any other status or an archived session."),
 
     # ── webhooks ────────────────────────────────────────────────────────────
     ("GET", "/webhooks"): (

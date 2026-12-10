@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 369,
+  "total": 370,
   "read": 208,
-  "write": 161
+  "write": 162
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -22426,6 +22426,49 @@
      ],
      "request_body": null,
      "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-sessions-session_id-retry",
+     "method": "POST",
+     "path": "/sessions/{session_id}/retry",
+     "tag": "training",
+     "scope": "write",
+     "summary": "Retry a failed training",
+     "description": "Re-queues a FAILED session with its stored configuration and dataset; it does not re-plan the granularity family. Counts against the same ceilings as a start. 409 session_not_retryable for any other status or an archived session.",
+     "parameters": [
+      {
+       "name": "session_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<session_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 202,
      "response_content_types": [
       "application/json"
      ],
