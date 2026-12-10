@@ -2602,10 +2602,14 @@ def _compute_inventory_status(
             # this product has no basis for; the lead-time-variance term
             # still grows with it because that term is already `z * avg_daily
             # * lead_time_std`, proportional to demand by construction.
+            # The multiplier applied is what this SKU's own forecast does not
+            # already carry for those dates (see `_event_demand_multiplier`).
             event_mult, events_applied = _event_demand_multiplier(
                 {"sku": sku, "family": stock.get("family") if stock else None,
                  "category": category},
                 today, lead_time, active_events, overrides_by_event,
+                model_forecasts=model_forecasts, preferred_model=best_model.get(sku),
+                period=period,
             ) if active_events else (1.0, [])
             # A person's adjustment of this product's forecast (who/why on the
             # row): same blending over the lead-time window as an event.
@@ -3308,6 +3312,8 @@ def get_inventory_status_by_warehouse(
                     {"sku": sku, "family": stock.get("family") if stock else None,
                      "category": category, "warehouse": wh},
                     today, lead_time, active_events, overrides_by_event,
+                    model_forecasts=model_forecasts, preferred_model=best_model.get(sku),
+                    period=period,
                 ) if active_events else (1.0, [])
                 adj_mult, adjustments_applied = _fa_svc.demand_multiplier(
                     adjustments_by_sku.get(sku), today, lead_time)
@@ -3900,9 +3906,81 @@ def _event_window_overlap_days(today: date, lead_time_days: float, event: dict) 
     return max(0, (overlap_end - overlap_start).days)
 
 
+# The forecast's own lift on event days is measured against "ordinary" days:
+# the four weeks before the decision window when the stored forecast reaches
+# back that far, otherwise the forecast's own horizon. Fewer ordinary days
+# than this and nothing is measured (lift 1, the declared multiplier in full).
+_EVENT_LIFT_REFERENCE_DAYS = 28
+_EVENT_LIFT_MIN_ORDINARY_DAYS = 7
+
+
+class _ForecastDays:
+    """One SKU's planning forecast spread over calendar days, built once per
+    SKU and only when a declared event touches its window.
+
+    A coarse bucket gives each of its days the bucket's value (a ratio of
+    per-period values is the same ratio), and a bucket that contains ANY
+    event day is never "ordinary": a week holding three days of Navidad
+    carries Navidad's lift on all seven of its days.
+    """
+
+    def __init__(self, curve: list[dict], period: str, events: list[dict]):
+        from backend.inventory.what_if_service import bucket_span
+        grain = period if period in ("weekly", "monthly") else "daily"
+        self.value: dict[date, float] = {}
+        self.bucket: dict[date, date] = {}
+        for p in curve:
+            if p.get("value") is None or not p.get("date"):
+                continue
+            try:
+                label = date.fromisoformat(str(p["date"])[:10])
+            except ValueError:
+                continue
+            first, last = bucket_span(label, grain)
+            d = first
+            while d <= last:
+                self.value[d] = float(p["value"])
+                self.bucket[d] = label
+                d += timedelta(days=1)
+        self.tainted: set[date] = set()
+        if self.value:
+            lo, hi = min(self.value), max(self.value)
+            for ev in events:
+                d, end = max(ev["start_date"], lo), min(ev["end_date"], hi)
+                while d <= end:
+                    if d in self.bucket:
+                        self.tainted.add(self.bucket[d])
+                    d += timedelta(days=1)
+
+    def _ordinary(self, days) -> list[float]:
+        return [self.value[d] for d in days
+                if d in self.value and self.bucket[d] not in self.tainted]
+
+    def lift(self, event_days: list[date], today: date) -> float:
+        """Mean forecast on `event_days` over the mean forecast on ordinary
+        days: how much of the event the model already predicts. Never below
+        1 (a model that does not lift the date leaves the declared multiplier
+        whole, exactly as before), and 1 when it cannot be measured."""
+        on_event = [self.value[d] for d in event_days if d in self.value]
+        if not on_event:
+            return 1.0
+        ref = self._ordinary(today - timedelta(days=k)
+                             for k in range(1, _EVENT_LIFT_REFERENCE_DAYS + 1))
+        if len(ref) < _EVENT_LIFT_MIN_ORDINARY_DAYS:
+            ref = self._ordinary(sorted(self.value))
+        if len(ref) < _EVENT_LIFT_MIN_ORDINARY_DAYS:
+            return 1.0
+        ref_mean = sum(ref) / len(ref)
+        if ref_mean <= 0:
+            return 1.0
+        return max(1.0, (sum(on_event) / len(on_event)) / ref_mean)
+
+
 def _event_demand_multiplier(
     item: dict, today: date, lead_time_days: float, events: list[dict],
-    overrides_by_event: dict[str, dict],
+    overrides_by_event: dict[str, dict], *,
+    model_forecasts: Optional[dict] = None, preferred_model: Optional[str] = None,
+    period: str = "daily",
 ) -> tuple[float, list[dict]]:
     """
     Combined demand multiplier for THIS sku's lead-time window, blended by
@@ -3911,8 +3989,8 @@ def _event_demand_multiplier(
     Partial overlap: a 15-day lead time that covers 4 event days and 11
     ordinary ones must NOT be scaled by the full multiplier for all 15 — that
     overstates the order by treating 11 ordinary days as if they were also
-    Semana Santa. `fraction = overlap_days / lead_time_days` is a plain ratio
-    of calendar days on both sides, so it is correct at ANY planning grain
+    Semana Santa. `fraction = days / lead_time_days` is a plain ratio of
+    calendar days on both sides, so it is correct at ANY planning grain
     without a second conversion: `lead_time_days` here is the same DAYS
     figure `_lead_time_in_periods` converts for the rest of the pipeline, not
     periods, and a fraction of days stays the same fraction regardless of
@@ -3923,10 +4001,27 @@ def _event_demand_multiplier(
     rest at the baseline rate — e.g. x1.8 over 4 of 15 days blends to
     ~1.213, not 1.8.
 
-    Multiple overlapping events compound multiplicatively (each is an
-    independent fact about the calendar); in the normal case a tenant
-    declares one event over any given date range, so this is a correctness
-    net for an edge case, not the expected path.
+    Declared calendar events are not counted twice (stability.md, "Event
+    multipliers vs learned seasonality"):
+
+    * Overlapping events do not multiply each other. Aguinaldo x1.9 and
+      Navidad x2.2 both describe the same December against ordinary days;
+      on a day both cover, the day's factor is the larger one (x2.2), not
+      x4.18. Each event's `blended_multiplier` is its share of the window's
+      extra demand, and the calendar factor is 1 + the sum of those shares.
+    * The forecast `avg_daily` comes from already predicts the event when the
+      model learned it (calendar features, Prophet holidays). The declared
+      multiplier is a figure against ordinary days, so only the part the
+      forecast does not already carry is applied:
+      `applied = max(1, declared / model_lift)`, `model_lift` measured on
+      this SKU's own planning forecast (`_ForecastDays.lift`). A model that
+      does not see the date measures ~1 and gets the full multiplier, as
+      before. A declared dip (multiplier below 1) is applied as declared.
+
+    Planned promotions are a separate channel, unchanged: the model never
+    sees promotion columns and their uplift is already measured against
+    ordinary days around them, so their blended multiplier multiplies the
+    calendar factor.
 
     Returns (multiplier, applied) where `applied` lists one entry per event
     that actually touched this window — enough for the "Ver por qué" panel to
@@ -3934,13 +4029,21 @@ def _event_demand_multiplier(
     """
     if lead_time_days <= 0:
         return 1.0, []
-    combined = 1.0
+    window = [today + timedelta(days=i) for i in range(int(math.floor(lead_time_days)))]
+    combined_promo = 1.0
+    calendar: list[dict] = []       # declared events touching the window
     applied: list[dict] = []
     for ev in events:
         overlap_days = _event_window_overlap_days(today, lead_time_days, ev)
         if overlap_days <= 0:
             continue
-        promo_extra: dict = {}
+        entry = {
+            "event_id":           ev["id"],
+            "event_name":         ev["name"],
+            "multiplier_source":  None,
+            "overlap_days":       overlap_days,
+            "window_days":        int(math.ceil(lead_time_days)),
+        }
         if ev.get("_promotion"):
             # A planned promotion: its multiplier is the uplift learned for this
             # SKU (or the one typed), and only SKUs in its scope are touched.
@@ -3949,28 +4052,77 @@ def _event_demand_multiplier(
             if resolved is None:
                 continue
             sku_mult, mult_source, promo_extra = resolved
-        else:
-            idx = overrides_by_event.get(ev["id"]) or {s: {} for s in _MULTIPLIER_SCOPES}
-            sku_mult, mult_source = _resolve_multiplier(item, float(ev["multiplier"]), idx)
-        fraction = min(1.0, overlap_days / float(lead_time_days))
-        blended = 1.0 + fraction * (sku_mult - 1.0)
-        combined *= blended
-        applied.append({
-            "event_id":           ev["id"],
-            "event_name":         ev["name"],
+            fraction = min(1.0, overlap_days / float(lead_time_days))
+            blended = 1.0 + fraction * (sku_mult - 1.0)
+            combined_promo *= blended
+            entry.update({
+                "multiplier": sku_mult, "multiplier_source": mult_source,
+                "declared_multiplier": sku_mult, "model_lift": None,
+                "applied_multiplier": sku_mult,
+                "blended_multiplier": round(blended, 4), **promo_extra,
+            })
+            applied.append(entry)
+            continue
+        idx = overrides_by_event.get(ev["id"]) or {s: {} for s in _MULTIPLIER_SCOPES}
+        sku_mult, mult_source = _resolve_multiplier(item, float(ev["multiplier"]), idx)
+        entry.update({
             # The multiplier actually resolved for THIS sku (event-wide, or
             # its sku/family/category override) and where it came from.
-            "multiplier":         sku_mult,
-            "multiplier_source":  mult_source,
-            "overlap_days":       overlap_days,
-            "window_days":        int(math.ceil(lead_time_days)),
+            "multiplier": sku_mult, "multiplier_source": mult_source,
+            "declared_multiplier": sku_mult,
+        })
+        days = [d for d in window if ev["start_date"] <= d <= ev["end_date"]]
+        calendar.append({"entry": entry, "mult": sku_mult, "days": days, "won": 0})
+        applied.append(entry)
+
+    # Day by day, the largest declared multiplier covering the day governs it.
+    # A neutral x1.0 entry (the catalog ships several) says nothing about the
+    # day, so it never takes a day from a declared dip.
+    winner_by_day: dict[date, dict] = {}
+    for d in window:
+        best = None
+        for c in calendar:
+            if c["mult"] != 1.0 and c["days"] and c["days"][0] <= d <= c["days"][-1] and (
+                    best is None or c["mult"] > best["mult"]):
+                best = c
+        if best is not None:
+            winner_by_day[d] = best
+            best["won"] += 1
+
+    forecast_days: Optional[_ForecastDays] = None
+    calendar_factor = 1.0
+    for c in calendar:
+        entry, declared = c["entry"], c["mult"]
+        lift = None
+        if declared > 1.0:
+            if forecast_days is None:
+                curve = (_avg_forecast_curve(model_forecasts, max_steps=10_000,
+                                             preferred_model=preferred_model)
+                         if model_forecasts else [])
+                forecast_days = _ForecastDays(curve, period, events)
+            lift = forecast_days.lift(c["days"], today)
+            applied_mult = max(1.0, declared / lift)
+        else:
+            applied_mult = declared
+        blended = 1.0 + min(1.0, c["won"] / float(lead_time_days)) * (applied_mult - 1.0)
+        calendar_factor += blended - 1.0
+        superseded_by = None
+        if c["won"] == 0 and c["days"] and c["days"][0] in winner_by_day:
+            superseded_by = winner_by_day[c["days"][0]]["entry"]["event_name"]
+        entry.update({
+            "model_lift": round(lift, 4) if lift is not None else None,
+            "applied_multiplier": round(applied_mult, 4),
+            # Days of the window this event governs (the others went to a
+            # larger overlapping event, named in `superseded_by` when it lost
+            # every day).
+            "days_applied": c["won"],
+            "superseded_by": superseded_by,
             # What was actually applied to the window's demand, after
             # blending for partial overlap — the number that explains why the
             # recommendation moved by less than the raw multiplier suggests.
             "blended_multiplier": round(blended, 4),
-            **promo_extra,
         })
-    return combined, applied
+    return calendar_factor * combined_promo, applied
 
 
 def build_multiplier_explanation(event: Optional[dict], base: float,

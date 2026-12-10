@@ -3578,6 +3578,8 @@ export const translations = {
     'inventory.calc_enough_stock': 'Stock suficiente — no se recomienda pedir.',
     'inventory.calc_events_intro': '{n} eventos activos afectan este cálculo:',
     'inventory.why_event': '{event}: x{multiplier} sobre {overlap} de los {window} días',
+    'inventory.why_event_residual': '{event}: x{declared} declarado; el pronóstico ya esperaba x{lift} → se aplica x{applied} sobre {overlap} de los {window} días',
+    'inventory.why_event_superseded': '{event}: x{multiplier} queda cubierto por {winner} en esos días (no se suma)',
     // "Why is today's number different" (stability.md 19.7) — the buyer's real
     // question is "fue mi negocio o tu opinión", answered in one sentence
     // before any field-level detail.
@@ -14985,6 +14987,8 @@ export const translations = {
     'inventory.calc_enough_stock': 'Enough stock — ordering is not recommended.',
     'inventory.calc_events_intro': '{n} active events affect this calculation:',
     'inventory.why_event': '{event}: x{multiplier} over {overlap} of the {window} days',
+    'inventory.why_event_residual': '{event}: x{declared} declared; the forecast already expected x{lift} → x{applied} applied over {overlap} of the {window} days',
+    'inventory.why_event_superseded': '{event}: x{multiplier} is covered by {winner} on those days (not added on top)',
     // "Why is today's number different" (stability.md 19.7) — the buyer's real
     // question is "was it my business or your opinion", answered in one
     // sentence before any field-level detail.
@@ -26158,6 +26162,8 @@ export const translations = {
     "inventory.calc_enough_stock": "Estoque suficiente — não é recomendado pedir.",
     "inventory.calc_events_intro": "{n} eventos ativos afetam este cálculo:",
     "inventory.why_event": "{event}: x{multiplier} sobre {overlap} dos {window} dias",
+    "inventory.why_event_residual": "{event}: x{declared} declarado; a previsão já esperava x{lift} → aplica-se x{applied} sobre {overlap} dos {window} dias",
+    "inventory.why_event_superseded": "{event}: x{multiplier} fica coberto por {winner} nesses dias (não se soma)",
     "inventory.why_changed_title": "Por que este número mudou?",
     "inventory.why_changed_no_history": "O registro deste produto acabou de começar a ser preenchido — ainda não há um dia anterior para comparar.",
     "inventory.why_changed_one_day": "Só há um dia registrado para este produto por enquanto. Volte amanhã para ver o que mudou.",
