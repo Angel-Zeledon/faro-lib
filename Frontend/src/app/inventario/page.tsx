@@ -742,11 +742,26 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
  <div key={ev.event_id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.text }}>
  <Calendar size={12} color={C.indigo} aria-hidden="true" />
  <span>
- {t(ev.kind === 'promotion_dip' ? 'promotions.why_dip'
+ {!ev.kind && ev.superseded_by
+ ? t('inventory.why_event_superseded', {
+ event: ev.event_name,
+ multiplier: ev.multiplier.toFixed(1),
+ winner: ev.superseded_by,
+ })
+ : !ev.kind && ev.model_lift != null && ev.model_lift > 1.005 && ev.applied_multiplier != null
+ ? t('inventory.why_event_residual', {
+ event: ev.event_name,
+ declared: (ev.declared_multiplier ?? ev.multiplier).toFixed(1),
+ lift: ev.model_lift.toFixed(2),
+ applied: ev.applied_multiplier.toFixed(2),
+ overlap: ev.days_applied ?? ev.overlap_days,
+ window: ev.window_days,
+ })
+ : t(ev.kind === 'promotion_dip' ? 'promotions.why_dip'
  : ev.kind === 'promotion' ? 'promotions.why_promotion' : 'inventory.why_event', {
  event: ev.event_name,
  multiplier: ev.kind === 'promotion_dip' ? ev.multiplier.toFixed(2) : ev.multiplier.toFixed(1),
- overlap: ev.overlap_days,
+ overlap: ev.kind ? ev.overlap_days : (ev.days_applied ?? ev.overlap_days),
  window: ev.window_days,
  })}
  </span>

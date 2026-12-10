@@ -5281,7 +5281,8 @@ Left for the owner (report only):
 
 - **Event multipliers vs learned seasonality.** A declared holiday multiplies a
   forecast whose model may already have learned that holiday from history —
-  double counting is possible for recurring events.
+  double counting is possible for recurring events. (Confirmed and fixed
+  2026-12-09; see below.)
 - **Overdue orders count as incoming forever.** A PO weeks past its expected
   arrival still reduces the next order in full; a supplier that will never
   deliver hides a real need.
@@ -5292,3 +5293,100 @@ Left for the owner (report only):
   sale price is loaded.
 - **Footer says "(95%)"** under the safety stock whatever the service level is.
 - **Failed trainings in Historial** say "try again" with no retry button.
+
+### Event multipliers vs learned seasonality — traced and FIXED (2026-12-09)
+
+**Verdict: PARTIAL. Recurring calendar events were counted twice. Planned
+promotions are not.** Fixed the same day on the coordinator's decision; see
+"What was done" at the end of this entry. The trace below describes the code
+before the fix.
+
+What the model sees. `calendar_frame` (`ForecastingCore/forecasting_core/features/calendar.py:179-227`)
+emits `month`, `day`, `week`, `christmas_season` (Nov–Dec), `is_christmas`,
+`days_to_xmas`, `is_easter`, `days_to_easter`, `is_holiday`, `days_to_holiday`
+and `holiday_intensity` (`CALENDAR_COLUMNS`, :63-69). The columns are on by
+default (`config.py:91`, `runner.py:161`), use the tenant's country
+(`runner.py:168` → `engineer.py:37`), and are rebuilt for future dates by
+the same function (`inference/predictor.py:65-84,151-160`). Prophet adds
+country holidays and yearly seasonality (`models/prophet.py:28-37`).
+A 2025-12-10 training row and a 2026-12-10 forecast row get the same
+`month=12, christmas_season=1, days_to_xmas=15`. Measured: LightGBM fitted on
+these columns alone (synthetic CR series: 10/day, 20/day on 1–24 Dec, Jan 2024 – Nov
+2026) forecasts **20.15/day** for 1–15 Dec 2026. The model has already learned
+December.
+
+How a declared event reaches planning. `_active_events_window`
+(`backend/inventory/service.py:3848`) → `_event_demand_multiplier` (:3903) →
+`avg_daily_eff = avg_daily * event_mult * adj_mult` (:2614 company row, :3314
+warehouse row). `avg_daily` is the model's own forecast for the lead-time
+window (`_avg_daily_forecast`, :1320). The multiplier is the full typed or
+catalog value, read as "vs ordinary days" (catalog notes, `calendar_catalog.py:249-323`).
+No check compares it with what the model already predicts for those dates.
+Nothing checks whether the session's history covers a previous occurrence,
+which kind of model won, or whether `calendar` was on.
+
+Numbers, real code: a CR tenant loads the calendar (`seed_calendar_events`
+seeds every occurrence `active=TRUE`, :4280). An order placed on 1 Dec 2026
+has a 15-day lead time. `_event_demand_multiplier` returns **x4.63**: Aguinaldo x1.9 and
+Navidad x2.2 over all 15 days, the 30-Nov payday x1.08 blended, the 15-Dec
+payday x1.03 blended. Planned demand is 20.15 × 4.63 ≈ **93/day against a
+real ~20/day**. With only Navidad declared it is 20.15 × 2.2 ≈ 44/day,
+still 2.2 times the real demand. The x4.63 has two causes. Aguinaldo and Navidad describe
+the same December peak, and they compound with each other even before the
+model's own learning.
+
+Not a double count:
+- **Planned promotions** (`_promotion`, `promotion_service.resolve_for_item`).
+  The promo columns never reach the model: `_drop_unservable_features`
+  (`pipelines/pipeline.py:1020`) drops them because they cannot be served for a
+  future date. The learned uplift is promo units / local non-promoted baseline
+  around the same dates (`evaluation/promotion_uplift.py:111-156`), so it
+  is already a residual over the season. The one exception is a promotion on the same
+  dates every year, which the calendar columns can partly learn. That is minor.
+- **One-off events** (a launch, a strike) with no earlier occurrence in the
+  history. Also the champion's case when it cannot represent the date: Croston, ETS/ARIMA
+  with `seasonal_period=7` on a daily series, a session trained with
+  `calendar` off, or history shorter than a year. There the forecast is the
+  ordinary level and the full multiplier is right.
+- Manual forecast adjustments: an explicit human override, by design.
+
+What was done (`_event_demand_multiplier` and `_ForecastDays`, `backend/inventory/service.py`;
+both the company row and the warehouse row call this one helper):
+1. **Overlapping declared events no longer multiply.** On each day of the
+   decision window, the largest declared multiplier covering that day governs it.
+   A neutral x1.0 entry never takes a day. Each event's `blended_multiplier` is
+   its share of the window's extra demand, and the calendar factor is 1 plus the sum of those shares.
+   Aguinaldo x1.9 + Navidad x2.2 on a flat forecast is now x2.2, not x4.18.
+   The losing event is named: `days_applied: 0`, `superseded_by: "Navidad"`.
+   Promotions are a separate channel, unchanged: their blend multiplies the
+   calendar factor.
+2. **Only the part the forecast does not already carry is applied.**
+   `model_lift` = mean of the SKU's own planning forecast (the winning model,
+   the same `_avg_forecast_curve` selection as `avg_daily`) on the event's days in
+   the window ÷ mean on ordinary days. Ordinary days are the 28 days before the window
+   if the stored forecast reaches back, else the forecast horizon. A bucket
+   holding any event day is never ordinary. With fewer than 7 ordinary days,
+   `model_lift` = 1. `applied = max(1, declared / model_lift)`. A
+   flat or calendar-blind forecast gives a lift of 1 and the full multiplier, as before.
+   Two deliberate guards: `model_lift` is floored at 1, so a forecast that
+   dips on the date never inflates the declared figure. A declared dip
+   (multiplier below 1) is applied as declared.
+3. "Ver por qué": `events_applied` entries add `declared_multiplier`,
+   `model_lift`, `applied_multiplier`, `days_applied` and `superseded_by`.
+   `/inventario` renders `inventory.why_event_residual` ("Navidad: x2.2
+   declarado; el pronóstico ya esperaba x2.00 → se aplica x1.10 …") and
+   `inventory.why_event_superseded` (es/en/pt).
+4. Tests: `backend/tests/test_event_double_count.py` (7, real status
+   computation). Forecast already 2x and x2.2 declared → x1.1 applied,
+   recommended 390 (was 830). Flat → x2.2 unchanged. Aguinaldo + Navidad → 390,
+   not 786. The warehouse row equals the aggregate. No existing hand-worked
+   expectation encoded the double count; none were changed.
+   The CR December example above, rerun with the loaded catalog: x4.63 →
+   **x1.10** when the forecast already carries December at 2x, and x2.2 when the
+   forecast is flat.
+
+Known limits: a 14-day horizon that lies entirely inside the event has
+no ordinary days, so it gets the full multiplier, the same as before the fix.
+Event days before today are not in the active-event list, so the "28 days
+before" band cannot exclude a past event inside it. At a monthly grain, paydays
+mark every month as an event month, so the lift there is usually 1.

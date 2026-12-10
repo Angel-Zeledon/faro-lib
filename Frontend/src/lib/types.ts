@@ -1887,6 +1887,18 @@ export interface InventoryCalcEventApplied {
   uplift_high?:       number | null
   overlap_days:        number
   window_days:         number
+  /** The multiplier as declared (equal to `multiplier`). */
+  declared_multiplier?: number
+  /** How much of the event this SKU's forecast already predicts (>= 1);
+   *  null on promotions and declared dips, which are not compared. */
+  model_lift?:          number | null
+  /** declared / model_lift, never below 1: the part not already forecast. */
+  applied_multiplier?:  number
+  /** Window days this calendar event governs; overlapping events do not
+   *  multiply each other, the larger one takes the day. */
+  days_applied?:        number
+  /** The larger event that took every one of this event's days. */
+  superseded_by?:       string | null
   /** What was actually applied to the window's demand after blending for
    *  partial overlap — smaller than `multiplier` whenever the event covers
    *  only part of the lead-time window. */
