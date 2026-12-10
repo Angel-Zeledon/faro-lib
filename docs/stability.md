@@ -5291,3 +5291,74 @@ Left for the owner (report only):
   sale price is loaded.
 - **Footer says "(95%)"** under the safety stock whatever the service level is.
 - **Failed trainings in Historial** say "try again" with no retry button.
+
+### Event multipliers vs learned seasonality — traced (2026-12-09)
+
+**Verdict: PARTIAL. Recurring calendar events are counted twice. Planned
+promotions are not.** Not fixed: any correct fix changes what a declared
+multiplier means, so it is a decision for the owner. Proposal below.
+
+What the model sees. `calendar_frame` (`ForecastingCore/forecasting_core/features/calendar.py:179-227`)
+emits `month`, `day`, `week`, `christmas_season` (Nov–Dec), `is_christmas`,
+`days_to_xmas`, `is_easter`, `days_to_easter`, `is_holiday`, `days_to_holiday`
+and `holiday_intensity` (`CALENDAR_COLUMNS`, :63-69). The columns are on by
+default (`config.py:91`, `runner.py:161`), use the tenant's country
+(`runner.py:168` → `engineer.py:37`), and are rebuilt for future dates by
+the same function (`inference/predictor.py:65-84,151-160`). Prophet adds
+country holidays and yearly seasonality (`models/prophet.py:28-37`).
+A 2025-12-10 training row and a 2026-12-10 forecast row get the same
+`month=12, christmas_season=1, days_to_xmas=15`. Measured: LightGBM fitted on
+these columns alone (synthetic CR series: 10/day, 20/day on 1–24 Dec, Jan 2024 – Nov
+2026) forecasts **20.15/day** for 1–15 Dec 2026. The model has already learned
+December.
+
+How a declared event reaches planning. `_active_events_window`
+(`backend/inventory/service.py:3848`) → `_event_demand_multiplier` (:3903) →
+`avg_daily_eff = avg_daily * event_mult * adj_mult` (:2614 company row, :3314
+warehouse row). `avg_daily` is the model's own forecast for the lead-time
+window (`_avg_daily_forecast`, :1320). The multiplier is the full typed or
+catalog value, read as "vs ordinary days" (catalog notes, `calendar_catalog.py:249-323`).
+No check compares it with what the model already predicts for those dates.
+Nothing checks whether the session's history covers a previous occurrence,
+which kind of model won, or whether `calendar` was on.
+
+Numbers, real code: a CR tenant loads the calendar (`seed_calendar_events`
+seeds every occurrence `active=TRUE`, :4280). An order placed on 1 Dec 2026
+has a 15-day lead time. `_event_demand_multiplier` returns **x4.63**: Aguinaldo x1.9 and
+Navidad x2.2 over all 15 days, the 30-Nov payday x1.08 blended, the 15-Dec
+payday x1.03 blended. Planned demand is 20.15 × 4.63 ≈ **93/day against a
+real ~20/day**. With only Navidad declared it is 20.15 × 2.2 ≈ 44/day,
+still 2.2 times the real demand. The x4.63 has two causes. Aguinaldo and Navidad describe
+the same December peak, and they compound with each other even before the
+model's own learning.
+
+Not a double count:
+- **Planned promotions** (`_promotion`, `promotion_service.resolve_for_item`).
+  The promo columns never reach the model: `_drop_unservable_features`
+  (`pipelines/pipeline.py:1020`) drops them because they cannot be served for a
+  future date. The learned uplift is promo units / local non-promoted baseline
+  around the same dates (`evaluation/promotion_uplift.py:111-156`), so it
+  is already a residual over the season. The one exception is a promotion on the same
+  dates every year, which the calendar columns can partly learn. That is minor.
+- **One-off events** (a launch, a strike) with no earlier occurrence in the
+  history. Also the champion's case when it cannot represent the date: Croston, ETS/ARIMA
+  with `seasonal_period=7` on a daily series, a session trained with
+  `calendar` off, or history shorter than a year. There the forecast is the
+  ordinary level and the full multiplier is right.
+- Manual forecast adjustments: an explicit human override, by design.
+
+Proposal (owner decides; not built):
+1. **Residual multiplier.** This applies to a non-promotion event when the champion is
+   calendar-aware (ML with `calendar` on, or Prophet) and the training
+   history contains an earlier occurrence of the same `catalog_key` prefix
+   or date window. Measure that occurrence's realised uplift per SKU with the
+   promotion learner (`learn_promotion_uplift`, flags = the past window), then apply
+   `max(1, declared / realised)`. Name it on "Ver por qué" next to the existing
+   `blended_multiplier` ("the forecast already expects xU").
+2. **Overlapping catalog events** for the same season (Aguinaldo + Navidad,
+   Prima + Navidad) should not compound. Either take the largest, or the catalog marks
+   them as one season.
+3. A cheaper interim, also a product decision: change the copy so the
+   multiplier means "on top of what the forecast already expects". This
+   invalidates every catalog default (x2.2 Navidad is a vs-ordinary
+   figure).
