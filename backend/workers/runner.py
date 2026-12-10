@@ -1230,6 +1230,64 @@ def _generate_forecast_series(engine, config: dict) -> dict:
 STOCK_SUMMED_CODE = "PREP_STOCK_SUMMED_ACROSS_STORES"
 
 
+def _attach_snapshot_stock(tenant_id: str, df, col_cfg: dict, engine_columns) -> "object":
+    """Give censored-demand recovery the tenant's recorded stock when the file
+    has none.
+
+    The censoring pass (`forecasting_core/data/censoring.py`) can only tell "sold
+    nothing" from "had nothing to sell" with a stock series, and it used to run
+    only when the user MAPPED a stock column. Most sales files have none, yet
+    the tenant often holds the history anyway in `inventory_snapshots`. Here
+    that history becomes one company-wide level per (SKU, day) in the column
+    `SNAPSHOT_STOCK_COLUMN`, and the engine is pointed at it.
+
+    Rules, each one a refusal to invent evidence:
+      * a mapped stock column always wins — this never runs over the file's own;
+      * only a day WITH a snapshot carries a level; every other day is NaN, and
+        the censoring pass never judges a NaN day a stockout;
+      * a SKU is out of stock only when the company-wide sum is <= 0 (see
+        `inventory.service.company_stock_by_day`);
+      * daily files only. A weekly or monthly row's date is a bucket label, and
+        which days it spans is a convention the file does not state; reading
+        the label day's snapshot as the whole bucket's stock would lift a week
+        because one morning was empty.
+
+    The decision itself is `inventory.snapshot_stock.stock_from_snapshots`,
+    shared with the pre-training gate so the wizard announces what the run does.
+
+    Called AFTER the stores are summed: the level is already company-wide, and
+    summing it across store rows would multiply it. Returns the frame (the same
+    object when nothing was attached). Never fails a run: the recovery is a
+    correction, and without it the run trains exactly as it did before.
+    """
+    if df is None or len(df) == 0:
+        return df
+    if (col_cfg.get("inventory") or "").strip():
+        return df
+    group_col = _primary_group_col(col_cfg)
+    date_col = col_cfg.get("date")
+    if not group_col or group_col not in df.columns or date_col not in df.columns:
+        return df
+    try:
+        from forecasting_core.data.censoring import SNAPSHOT_STOCK_COLUMN
+        # The same decision the pre-training gate announces to the user.
+        from backend.inventory.snapshot_stock import stock_from_snapshots
+
+        out = stock_from_snapshots(tenant_id, df, group_col, date_col)
+        if out is None:
+            return df
+        engine_columns.inventory = SNAPSHOT_STOCK_COLUMN
+        log.info(
+            "Censored-demand recovery reads stock from %d inventory snapshot "
+            "row(s) (no stock column mapped)",
+            int(out[SNAPSHOT_STOCK_COLUMN].notna().sum()),
+        )
+        return out
+    except Exception as e:  # noqa: BLE001 - a correction, never a failed run
+        log.warning(f"Reading stock snapshots for censoring failed (non-fatal): {e}")
+        return df
+
+
 def _store_col(col_cfg: dict):
     """The mapped store column (the second series key), or None."""
     keys = _group_cols(col_cfg)
@@ -1463,6 +1521,12 @@ def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
                 else len(c.get("skus_affected") or [])
             ),
             **{k: c[k] for k in _COUNT_KEYS if c.get(k) is not None},
+            # Where the stock that judged a stockout came from: the user's own
+            # mapped column ("file") or the recorded snapshots ("snapshots").
+            # A buyer reconciling against the file needs to know the evidence
+            # was not in it.
+            **({"inventory_source": c["inventory_source"]}
+               if c.get("inventory_source") else {}),
         }
         for c in (raw.get("corrections") or [])
     ]
@@ -2000,6 +2064,13 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
 
         prog.begin("routing", "Computing model routing...")
         routing = engine.get_routing_plan()
+
+        # No stock column in the file: the tenant's recorded stock snapshots
+        # stand in for it, so stockout days stop reading as demand collapses.
+        # After the store rollup (the level is company-wide) and after the
+        # quality check and routing (they judge the file, not this helper).
+        engine._df = _attach_snapshot_stock(
+            tenant_id, engine._df, col_cfg, engine._config.columns)
 
         # The engine reports its own stages and per-SKU units; they fold into
         # this job's plan, so the bar moves with real work done.

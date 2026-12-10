@@ -877,7 +877,8 @@ def detect_non_numeric_target(df: pd.DataFrame, target_col: Optional[str]) -> li
     )]
 
 
-def detect_censored_demand(canonical_mapping: Optional[dict]) -> list:
+def detect_censored_demand(canonical_mapping: Optional[dict],
+                           stock_history: bool = False) -> list:
     """Detectable, unfixable, and it must still be said.
 
     Without stock history there is no way to tell "sold none" from "had none to
@@ -886,6 +887,11 @@ def detect_censored_demand(canonical_mapping: Optional[dict]) -> list:
     the last. There is no remediation — only a column the user does not have —
     so this is a statement, not a gate. Saying nothing would leave the bias in
     place AND unmentioned, which is how it survived this long.
+
+    `stock_history`: the caller found the tenant's own daily stock snapshots
+    covering this file, and the run will judge stockouts from them (see
+    data/censoring.py). Then the warning above would be false, so the statement
+    becomes the one that is true: which days can be corrected, and from what.
     """
     if canonical_mapping is None:
         # No mapping decided yet (the profile runs before the mapping screen).
@@ -894,6 +900,17 @@ def detect_censored_demand(canonical_mapping: Optional[dict]) -> list:
         return []
     if canonical_mapping.get("inventory"):
         return []
+    if stock_history:
+        return [_issue(
+            "censored_demand_from_snapshots", "info",
+            "No stock column is mapped, so stockouts are judged from the stock "
+            "history recorded in daily snapshots: a day whose recorded stock was "
+            "zero is treated as a stockout and its demand is estimated; a day "
+            "with no snapshot is left as the file says.",
+            ADVISORY,
+            params={"missing_field": "inventory", "stock_source": "snapshots"},
+            remediable=False,
+        )]
     return [_issue(
         "censored_demand_no_inventory", "info",
         "No stock column is mapped, so a day with no sales cannot be told apart from a day "
@@ -980,7 +997,8 @@ def detect_structural_faults(df: pd.DataFrame, date_col: Optional[str],
 def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str],
              group_col: Optional[str], data_quality: Optional[dict] = None,
              canonical_mapping: Optional[dict] = None,
-             series_col: Optional[str] = None) -> dict:
+             series_col: Optional[str] = None,
+             stock_history: bool = False) -> dict:
     """Run the whole gate over one file and return the enriched data_quality dict.
 
     `data_quality` carries whatever DataProfiler's own checks already found; the
@@ -1018,7 +1036,7 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
     found += detect_target_looks_like_money(df, target_col)
     found += detect_cumulative_demand(df, date_col, target_col, series_col)
     found += detect_dataset_wide_gap(df, date_col, series_col)
-    found += detect_censored_demand(canonical_mapping)
+    found += detect_censored_demand(canonical_mapping, stock_history=stock_history)
 
     existing_types = {i.get("type") for i in data_quality["issues"]}
     data_quality["issues"].extend(i for i in found if i["type"] not in existing_types)

@@ -25,9 +25,7 @@ def _primary_group(c) -> Optional[str]:
 
 def prepare_history(config, df: pd.DataFrame) -> pd.DataFrame:
     """`Pipeline.run` steps 1, 1b, 2b and 2c on ``df``; no quality filtering."""
-    from forecasting_core.data.censoring import recover_censored_demand
-    from forecasting_core.pipelines.pipeline import Pipeline, _config_as_validation_dict
-    from forecasting_core.validation.auto_correct import auto_correct_data
+    from forecasting_core.pipelines.pipeline import Pipeline, clean_history
 
     c = config.columns
     out = df.copy()
@@ -36,12 +34,7 @@ def prepare_history(config, df: pd.DataFrame) -> pd.DataFrame:
         [_primary_group(c), c.date] if _primary_group(c) else [c.date]
     ).reset_index(drop=True)
     out = Pipeline(config)._maybe_resample(out)
-    out, _ = auto_correct_data(out, _config_as_validation_dict(config), clip_outliers=True)
-    out, _ = recover_censored_demand(
-        out, date_col=c.date, target_col=c.target,
-        group_col=_primary_group(c),
-        inventory_col=getattr(c, "inventory", "") or "",
-    )
+    out, _, _ = clean_history(out, config)
     return out
 
 

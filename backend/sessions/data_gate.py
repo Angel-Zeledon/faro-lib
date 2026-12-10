@@ -125,11 +125,32 @@ def evaluate(tenant_id: str, session_id: str) -> Optional[dict]:
         # right answer, on every single sync.
         group_cols=cols["group_keys"],
         canonical_mapping=cols["canonical_mapping"],
+        stock_history=_will_read_snapshot_stock(tenant_id, df, cols),
     )
     data_quality["evaluated_columns"] = {
         "date": cols["date"], "target": cols["target"], "group": cols["group"],
     }
     return data_quality
+
+
+def _will_read_snapshot_stock(tenant_id: str, df, cols: dict) -> bool:
+    """Whether the run will judge stockouts from the tenant's stock snapshots.
+
+    The same decision the runner makes (`inventory.snapshot_stock`), asked of
+    the file as uploaded. Only meaningful with no mapped stock column; the gate
+    says nothing about stock in the other cases anyway. A failure here answers
+    False — the gate then shows the warning it always showed, which is the
+    conservative statement, never a promise the run may not keep.
+    """
+    cmap = cols.get("canonical_mapping")
+    if cmap is None or cmap.get("inventory"):
+        return False
+    try:
+        from backend.inventory.snapshot_stock import stock_from_snapshots
+        return stock_from_snapshots(tenant_id, df, cols.get("group"), cols.get("date")) is not None
+    except Exception as e:  # noqa: BLE001 - an informational line, never a blocked gate
+        log.warning("snapshot stock check failed for the gate (non-fatal): %s", e)
+        return False
 
 
 def chosen_remediations(tenant_id: str, session_id: str) -> dict:

@@ -105,6 +105,41 @@ def _config_as_validation_dict(cfg) -> dict:
     }
 
 
+def clean_history(df: pd.DataFrame, cfg):
+    """Fill NaN demand, recover stockout-censored demand, THEN clip outliers.
+
+    Returns ``(frame, correction_log, censoring_report)``. Shared by
+    ``Pipeline.run`` and ``reforecast.prepare_history`` so the two can never
+    prepare the history in different orders.
+
+    The order is the point. Clipping used to run first, and on a series selling
+    ~10/day a run of stockout zeros sits below ``q1 - 3*IQR``: the clip lifted
+    each zero to ~4.5 as an "outlier", and recovery — which never lowers and
+    only adds the gap to its estimate — then restored only the remaining ~5.5
+    per day. Ten stockout days came back as +55 units instead of +100, and the
+    forecast kept half the bias the recovery exists to remove. Recovered first,
+    a stockout day is no longer an outlier, and the clip judges what is left on
+    the series as it really was. NaN demand is filled before recovery so the
+    estimate reads the same numbers the clip would have.
+    """
+    from forecasting_core.data.censoring import recover_censored_demand
+    from forecasting_core.validation.auto_correct import auto_correct_data
+
+    c = cfg.columns
+    val_cfg = _config_as_validation_dict(cfg)
+    df, fill_log = auto_correct_data(df, val_cfg, clip_outliers=False)
+    df, censoring_report = recover_censored_demand(
+        df, date_col=c.date, target_col=c.target,
+        group_col=_primary_group(c),
+        inventory_col=getattr(c, "inventory", "") or "",
+    )
+    # No NaN is left, so this pass only clips; its log holds the clip alone.
+    df, clip_log = auto_correct_data(df, val_cfg, clip_outliers=True)
+    for correction in clip_log.corrections:
+        fill_log.add(correction)
+    return df, fill_log, censoring_report
+
+
 class Pipeline:
     """
     Full forecasting pipeline driven by a SessionConfig.
@@ -223,7 +258,6 @@ class Pipeline:
         from forecasting_core.models.lstm import run_lstm_core
         from forecasting_core.ensemble.ensemble import WeightedEnsemble
         from forecasting_core.registry.registry import ModelRegistry
-        from forecasting_core.validation.auto_correct import auto_correct_data
         from forecasting_core.validation.pipeline_resilience import PartialResultCollector
 
         cfg = self.config
@@ -262,27 +296,16 @@ class Pipeline:
         log.info("Pipeline: running validation layers...")
         validation_findings = self._run_validation(df, val_cfg)
 
-        # 2b. Auto-correct: fill NaN gaps, clip outliers per SKU.
-        # The demand as OBSERVED is kept aside (same index — auto-correct and
-        # censoring rewrite values, never rows): clipping is a choice about
-        # what the models learn from, but the lead-time cushion has to cover
-        # the demand that actually arrives, spikes included. See
-        # `_intermittent_demand_risk`.
+        # 2b/2c. Auto-correct and censored-demand recovery, in the one order
+        # that is coherent — see `clean_history`. The demand as OBSERVED is kept
+        # aside first (same index — both steps rewrite values, never rows):
+        # clipping is a choice about what the models learn from, but the
+        # lead-time cushion has to cover the demand that actually arrives,
+        # spikes included. See `_intermittent_demand_risk`.
         self._observed_target = df[c.target].astype(float).copy()
-        df, correction_log = auto_correct_data(df, val_cfg, clip_outliers=True)
+        df, correction_log, censoring_report = clean_history(df, cfg)
         for entry in correction_log.to_list():
             log.info(f"[auto_correct] {entry['action']}: {entry['description']}")
-
-        # 2c. Censored demand: a stockout day records what could be sold, not
-        # what was wanted. Runs BEFORE quality checks and feature engineering so
-        # every later step sees demand, not availability. No-op unless the user
-        # mapped an inventory column (see data/censoring.py).
-        from forecasting_core.data.censoring import recover_censored_demand
-        df, censoring_report = recover_censored_demand(
-            df, date_col=c.date, target_col=c.target,
-            group_col=_primary_group(c),
-            inventory_col=getattr(c, "inventory", "") or "",
-        )
         if censoring_report.changed_anything:
             log.info(
                 f"[censoring] recovered {censoring_report.n_recovered} stockout "
