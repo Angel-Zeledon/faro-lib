@@ -78,7 +78,9 @@ class ColumnsConfig:
     # MUST stay empty unless the user actually mapped an inventory column: the
     # canonical schema broadcasts inventory=0 into unmapped sessions, and
     # reading that as a permanent stockout would flag every row as censored.
-    # See data/censoring.py.
+    # The one other legal value is censoring.SNAPSHOT_STOCK_COLUMN, a column
+    # the backend fills from the tenant's recorded stock snapshots (NaN on days
+    # with none). See data/censoring.py.
     inventory: str = ""
 
 

@@ -1237,6 +1237,84 @@ def tenant_wide_daily_levels(
     return out
 
 
+def company_stock_by_day(
+    tenant_id: str, skus: list[str], start: date, end: date,
+) -> dict[str, dict[date, float]]:
+    """{sku: {day: company-wide stock at the end of that day}} for `start..end`
+    (inclusive), read from `inventory_snapshots`.
+
+    The stock evidence censored-demand recovery uses when the sales file has no
+    stock column of its own (`backend/workers/runner.py`). A day appears ONLY
+    if at least one snapshot of that SKU was written on it — a day with no
+    snapshot is absent, never filled, because "we did not look" is not "the
+    shelf was empty".
+
+    The level of a day is `tenant_wide_daily_levels`' reading: the sum of every
+    warehouse's latest known level at the end of that day, each warehouse's
+    level before `start` included as its opening. Summing only the warehouses
+    written that day would read "Norte counted 0 today, principal (500 units)
+    not recounted" as a company-wide stockout. Rows with no warehouse (written
+    before 2026-09-16) are already company-wide totals and join as they are;
+    when one day has both kinds, the day's latest reading wins.
+    """
+    if not skus or start > end:
+        return {}
+    wanted = list(dict.fromkeys(str(s) for s in skus))
+    since = datetime.combine(start, datetime.min.time(), tzinfo=timezone.utc)
+    until = datetime.combine(end + timedelta(days=1), datetime.min.time(),
+                             tzinfo=timezone.utc)
+
+    rows_by_sku: dict[str, list[dict]] = {}
+    for r in query(
+        """SELECT sku, warehouse, current_stock, recorded_at
+           FROM inventory_snapshots
+           WHERE tenant_id = %s AND sku = ANY(%s)
+             AND recorded_at >= %s AND recorded_at < %s
+             AND warehouse IS NOT NULL
+           ORDER BY sku, recorded_at ASC""",
+        (tenant_id, wanted, since, until),
+    ):
+        rows_by_sku.setdefault(r["sku"], []).append(r)
+
+    legacy_by_sku: dict[str, list[dict]] = {}
+    for r in query(
+        """SELECT sku, current_stock, recorded_at
+           FROM inventory_snapshots
+           WHERE tenant_id = %s AND sku = ANY(%s)
+             AND recorded_at >= %s AND recorded_at < %s
+             AND warehouse IS NULL""",
+        (tenant_id, wanted, since, until),
+    ):
+        legacy_by_sku.setdefault(r["sku"], []).append(r)
+
+    if not rows_by_sku and not legacy_by_sku:
+        return {}
+
+    opening_by_sku: dict[str, dict[str, float]] = {}
+    for r in query(
+        """SELECT DISTINCT ON (sku, warehouse) sku, warehouse, current_stock
+           FROM inventory_snapshots
+           WHERE tenant_id = %s AND sku = ANY(%s) AND recorded_at < %s
+             AND warehouse IS NOT NULL
+           ORDER BY sku, warehouse, recorded_at DESC""",
+        (tenant_id, list(rows_by_sku), since),
+    ):
+        opening_by_sku.setdefault(r["sku"], {})[r["warehouse"]] = float(r["current_stock"])
+
+    out: dict[str, dict[date, float]] = {}
+    for sku in set(rows_by_sku) | set(legacy_by_sku):
+        points = tenant_wide_daily_levels(
+            rows_by_sku.get(sku, []), opening_by_sku.get(sku, {}),
+        ) + [(r["recorded_at"], float(r["current_stock"]))
+             for r in legacy_by_sku.get(sku, [])]
+        points.sort(key=lambda p: p[0])
+        by_day: dict[date, float] = {}
+        for at, level in points:
+            by_day[at.astimezone(timezone.utc).date()] = level   # latest wins
+        out[sku] = by_day
+    return out
+
+
 # ── ABC-XYZ classification ────────────────────────────────────────────────────
 
 def _classify_xyz(cv: Optional[float]) -> str:

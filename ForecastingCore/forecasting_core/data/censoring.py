@@ -64,11 +64,23 @@ MAX_LIFT_FACTOR = 3.0
 
 CENSORED_FLAG = "demand_censored"
 
+# The column the backend fills from `inventory_snapshots` when the session mapped
+# no stock column of its own. Passing it as `inventory_col` marks the source as
+# "snapshots" and makes the pass drop the column afterwards.
+SNAPSHOT_STOCK_COLUMN = "__stock_from_snapshots"
+
+# Where the stock that judged each bucket came from.
+SOURCE_FILE = "file"
+SOURCE_SNAPSHOTS = "snapshots"
+
 
 @dataclass
 class CensoringReport:
     """What was found and what was changed — never just logged."""
     inventory_column: Optional[str] = None
+    # SOURCE_FILE (a column the user mapped), SOURCE_SNAPSHOTS (the tenant's
+    # recorded stock history) or None (no stock evidence at all).
+    inventory_source: Optional[str] = None
     n_rows: int = 0
     n_flagged: int = 0
     n_recovered: int = 0
@@ -92,8 +104,12 @@ class CensoringReport:
                 if self.n_recovered else
                 f"Flagged {self.n_flagged} stockout observation(s); none were "
                 f"altered."
+            ) + (
+                " Stock levels were read from the recorded inventory snapshots."
+                if self.inventory_source == SOURCE_SNAPSHOTS else ""
             ),
             "inventory_column": self.inventory_column,
+            "inventory_source": self.inventory_source,
             "n_rows": self.n_rows,
             "n_flagged": self.n_flagged,
             "n_recovered": self.n_recovered,
@@ -144,14 +160,42 @@ def recover_censored_demand(
 
     Args:
         inventory_col: Column holding end-of-bucket stock. MUST be a column the
-                       user actually mapped — see the module docstring for why
-                       passing the canonical default is a bug, not a shortcut.
+                       user actually mapped, or `SNAPSHOT_STOCK_COLUMN` filled
+                       from the recorded snapshots (NaN where none exists) —
+                       see the module docstring for why passing the canonical
+                       default is a bug, not a shortcut.
 
     Returns:
         (frame, report). The frame gains a `demand_censored` flag column so the
         rest of the pipeline (and the UI) can see which observations are
-        estimates rather than measurements.
+        estimates rather than measurements. `SNAPSHOT_STOCK_COLUMN` never
+        survives the call, whatever the outcome.
     """
+    from_snapshots = inventory_col == SNAPSHOT_STOCK_COLUMN
+    out, report = _recover(
+        df, date_col, target_col, group_col, inventory_col,
+        level_window=level_window, min_uncensored=min_uncensored,
+    )
+    if inventory_col:
+        report.inventory_source = SOURCE_SNAPSHOTS if from_snapshots else SOURCE_FILE
+    if from_snapshots:
+        # The column name is internal; the report names the source instead.
+        report.inventory_column = None
+        if SNAPSHOT_STOCK_COLUMN in out.columns:
+            out = out.drop(columns=[SNAPSHOT_STOCK_COLUMN])
+    return out, report
+
+
+def _recover(
+    df: pd.DataFrame,
+    date_col: str,
+    target_col: str,
+    group_col: Optional[str],
+    inventory_col: Optional[str],
+    *,
+    level_window: int,
+    min_uncensored: int,
+) -> tuple[pd.DataFrame, CensoringReport]:
     report = CensoringReport(inventory_column=inventory_col, n_rows=len(df))
 
     if not inventory_col:

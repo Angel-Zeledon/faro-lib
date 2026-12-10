@@ -276,7 +276,8 @@ class Pipeline:
         # 2c. Censored demand: a stockout day records what could be sold, not
         # what was wanted. Runs BEFORE quality checks and feature engineering so
         # every later step sees demand, not availability. No-op unless the user
-        # mapped an inventory column (see data/censoring.py).
+        # mapped an inventory column or the backend supplied the tenant's
+        # recorded stock snapshots in its place (see data/censoring.py).
         from forecasting_core.data.censoring import recover_censored_demand
         df, censoring_report = recover_censored_demand(
             df, date_col=c.date, target_col=c.target,
