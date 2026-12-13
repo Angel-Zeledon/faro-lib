@@ -335,8 +335,8 @@
             <table>
               <thead><tr><th>Estado</th><th>Qué significa</th><th>Qué hacer</th></tr></thead>
               <tbody>
-                <tr><td><span class="signal s-now">PEDIR_YA</span></td><td>El inventario no alcanza para cubrir el tiempo que tarda en llegar un pedido nuevo.</td><td>Ordena hoy. Si esperas, te quedas sin producto.</td></tr>
-                <tr><td><span class="signal s-soon">PEDIR_PRONTO</span></td><td>Todavía tienes, pero el margen se está acabando.</td><td>Ponlo en la próxima orden.</td></tr>
+                <tr><td><span class="signal s-now">PEDIR_YA</span></td><td>La cobertura es menos de la mitad del tiempo de entrega: aunque pidas hoy, probablemente te quedes sin producto antes de que llegue.</td><td>Ordena hoy. Si esperas, te quedas sin producto.</td></tr>
+                <tr><td><span class="signal s-soon">PEDIR_PRONTO</span></td><td>Todavía tienes, pero la cobertura ya no supera tu punto de reorden: lo que vendes mientras llega el pedido, más el colchón.</td><td>Ponlo en la próxima orden.</td></tr>
                 <tr><td><span class="signal s-ok">OK</span></td><td>La cobertura es sana para el horizonte que estás planificando.</td><td>Nada. No lo mires.</td></tr>
                 <tr><td><span class="signal s-over">SOBRESTOCK</span></td><td>Tienes mucho más de lo que vas a vender en ese periodo.</td><td>No compres más. Considera moverlo o promocionarlo.</td></tr>
               </tbody>
@@ -364,8 +364,8 @@
             <table>
               <thead><tr><th>State</th><th>What it means</th><th>What to do</th></tr></thead>
               <tbody>
-                <tr><td><span class="signal s-now">PEDIR_YA</span></td><td>Stock will not cover the time a new order takes to arrive.</td><td>Order today. Waiting means running out.</td></tr>
-                <tr><td><span class="signal s-soon">PEDIR_PRONTO</span></td><td>You still have stock, but the cushion is thinning.</td><td>Put it on the next order.</td></tr>
+                <tr><td><span class="signal s-now">PEDIR_YA</span></td><td>Cover is under half the lead time: even ordering today, you will probably run out before it arrives.</td><td>Order today. Waiting means running out.</td></tr>
+                <tr><td><span class="signal s-soon">PEDIR_PRONTO</span></td><td>You still have stock, but cover no longer exceeds your reorder point: what you sell while the order arrives, plus the cushion.</td><td>Put it on the next order.</td></tr>
                 <tr><td><span class="signal s-ok">OK</span></td><td>Coverage is healthy for the horizon you are planning.</td><td>Nothing. Don't spend attention here.</td></tr>
                 <tr><td><span class="signal s-over">SOBRESTOCK</span></td><td>You hold far more than you will sell in the period.</td><td>Don't buy more. Consider moving or promoting it.</td></tr>
               </tbody>
@@ -394,7 +394,7 @@
           </ol>
           <div class="note">
             <span class="note-label">Consejo</span>
-            <p>Cuanto más historial subas, mejor. Con menos de seis meses de datos, StockAI marca esos productos como de alta incertidumbre y sugiere márgenes de seguridad mayores en vez de fingir precisión.</p>
+            <p>Cuanto más historial subas, mejor. Con poco historial, StockAI lo dice en vez de fingir precisión: un producto necesita al menos 20 períodos para entrar al pronóstico, y los que no llegan quedan fuera, marcados como SIN_DATOS, sin sugerencia de compra.</p>
           </div>
         </div>
 
@@ -410,7 +410,7 @@
           </ol>
           <div class="note">
             <span class="note-label">Tip</span>
-            <p>The more history you upload, the better. With less than six months of data, StockAI flags those products as high-uncertainty and suggests wider safety margins instead of faking precision.</p>
+            <p>The more history you upload, the better. With little history, StockAI says so instead of faking precision: a product needs at least 20 periods to enter the forecast, and those that fall short are left out, marked NO DATA (SIN_DATOS), with no purchase suggestion.</p>
           </div>
         </div>
       </section>
@@ -588,10 +588,10 @@
         <h2 lang="es">Impacto</h2>
         <h2 lang="en">Impact</h2>
         <div lang="es">
-          <p>Qué te ha dado StockAI en dinero: quiebres evitados, capital que dejaste de inmovilizar, órdenes generadas y recibidas. Es la pantalla para justificar la herramienta ante quien firma el cheque, y para ver si tus decisiones de compra están mejorando mes a mes.</p>
+          <p>Qué ha pasado con tu inventario en dinero: riesgos atendidos (las líneas «Pedir ya» que ordenaste: acciones registradas, no quiebres evitados, porque nadie puede saber qué habría pasado sin la orden), capital inmovilizado, órdenes generadas y recibidas. Es la pantalla para justificar la herramienta ante quien firma el cheque, y para ver si tus decisiones de compra están mejorando mes a mes.</p>
         </div>
         <div lang="en">
-          <p>What StockAI has returned in money: stockouts avoided, capital you stopped tying up, orders generated and received. This is the screen for justifying the tool to whoever signs the cheque, and for seeing whether your buying decisions are improving month over month.</p>
+          <p>What has happened to your inventory in money: risks handled (the "Order now" lines you ordered: recorded actions, not stockouts avoided, because nobody can know what would have happened without the order), capital tied up, orders generated and received. This is the screen for justifying the tool to whoever signs the cheque, and for seeing whether your buying decisions are improving month over month.</p>
         </div>
       </section>
 
