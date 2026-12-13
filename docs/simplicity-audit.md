@@ -400,6 +400,10 @@ proyecto: "testear es usar la app").
 6. **Un "perfil de negocio" elegido al registrarse** (tienda / distribuidor /
    multi-sucursal) que preconfigure qué se muestra. Es un campo y una pantalla
    nuevos; las reglas por conteo lo vuelven innecesario, así que se desaconseja.
+   **Revertido 2026-12-13 por decisión del dueño:** los perfiles de negocio
+   (planta / retailer / distribuidor, combinables) se construyen como presets de
+   política de stock, nunca como compuertas. Ver CLAUDE.md, "Owner decision
+   2026-12-13", y `docs/plans/2026-12-13-supply-chain-roadmap.md`.
 7. **Ocultar entradas del menú por rol más fino** (p. ej. "comprador" vs
    "analista"): requiere un rol nuevo en el backend.
 

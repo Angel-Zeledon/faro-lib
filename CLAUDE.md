@@ -52,6 +52,38 @@ Concretely:
   `trial-reaper` worker loop erases it, unless it filed an upgrade request
   still `new` (a lead is never lost to a cron job).
 
+## Owner decision 2026-12-13: the supply-chain program (overrides the rules above where they conflict)
+
+The owner set a new goal: **StockAI must be the #1 supply-chain planning product in its market**, with
+optional capabilities for **production plants, retailers and distributors**, each company configuring its
+stock policy "según su negocio". Owner's words: "si a todo el plan, debemos incluir todo eso" and "haz los
+cambios que tenga que hacer para que podamos por todo, si hay una decisión pasada que deba cambiar, cámbiala".
+
+What this changes:
+
+- **Scope.** The work listed in `docs/plans/2026-12-13-supply-chain-roadmap.md` is explicitly requested by the
+  owner. It is not "widening by accident": build it without asking again item by item. "Stability over scope"
+  still governs everything *outside* that roadmap, and every item in it must ship with tests and without
+  regressing what exists (golden tests on the semáforo numbers before any refactor).
+- **Business profiles are allowed** (reverses `docs/simplicity-audit.md` §5 item 6). A company declares one or
+  more profiles — `distribute`, `retail`, `manufacture`, combinable — in `tenants.settings.business_profile`.
+  A profile is a **preset of defaults** (provenance `preset`, always overridable), vocabulary and suggested KPIs.
+  It never hides a feature and is never a gate: the "no feature gates" rule above stands unchanged.
+- **Core may grow the planning model** where every profile needs it: location role and parent location,
+  supply type per SKU×location (`buy` / `make` / `transfer`), time-phased inventory position, dependent
+  (BOM) demand inside the semáforo, a `PRODUCIR` action next to the purchase signals, customer dimension in
+  demand. New core columns/tables for these are approved.
+- **Modules may contribute to planning** through Protocols defined in core (demand sources, supply sources,
+  quantity rules) registered by a module manifest at startup. Core still never imports a module, and a module
+  still writes only its own tables. The deep, segment-specific parts live in modules that stay OFF until the
+  company's admin switches them on: `plant` (MRP, capacity), `retail` (ranging, shelf, store schedules),
+  `distributor` (imports, landed cost, customer service levels).
+- **The planning maths moves to `ForecastingCore/forecasting_core/policy/`** (safety stock, reorder point,
+  order quantity, lot sizing), with the backend resolving parameters and orchestrating. This applies the
+  existing "ML/maths only in ForecastingCore" rule to inventory policy, which had drifted into
+  `backend/inventory/service.py`.
+- Usage-tier ceilings (`backend/entitlements/plans.py`) are commercial and **not** changed by this program.
+
 ## Project Overview
 
 **StockAI** — inventory purchasing decisions platform for LatAm SMB distributors.
