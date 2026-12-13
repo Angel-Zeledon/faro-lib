@@ -55,7 +55,7 @@ Concretely:
 ## Project Overview
 
 **StockAI** — inventory purchasing decisions platform for LatAm SMB distributors.
-Pipeline: sales history (CSV/Excel) → per-SKU forecasting (LightGBM, XGBoost, Prophet, ARIMA, ETS, Croston, LSTM) → stock semáforo (PEDIR_YA / PEDIR_PRONTO / OK / SOBRESTOCK) → purchase-order generation, reception tracking and supplier lead-time learning.
+Pipeline: sales history (CSV/Excel) → per-SKU forecasting (the app trains LightGBM global and per product, XGBoost, Prophet, Croston, plus ETS in the "More accurate" speed; ARIMA, SARIMAX, LSTM and TSB are available through the API only) → stock semáforo (PEDIR_YA / PEDIR_PRONTO / OK / SOBRESTOCK) → purchase-order generation, reception tracking and supplier lead-time learning.
 
 ## Repository Structure
 

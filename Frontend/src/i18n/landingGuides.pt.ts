@@ -334,7 +334,7 @@ export const pt: GuidesCopy = {
       faqTitle: 'Perguntas frequentes sobre a previsão de demanda',
       faq: [
         { q: 'Que histórico preciso para prever?', a: 'Pelo menos 20 períodos por produto, em um arquivo CSV ou Excel com data, produto e quantidade vendida.' },
-        { q: 'Quais modelos o StockAI usa?', a: 'Até nove: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, uma rede LSTM e um modelo global. Eles competem por produto e vence o que menos custa errar.' },
+        { q: 'Quais modelos o StockAI usa?', a: 'De fábrica o aplicativo treina cinco: LightGBM por produto, XGBoost, Prophet, Croston e um modelo global (o ETS entra no modo «Mais preciso»). ARIMA, SARIMAX, uma rede LSTM e o TSB estão disponíveis só pela API. Eles competem por produto e vence o que menos custa errar.' },
         { q: 'E uma promoção nova?', a: 'O modelo não pode conhecer o que nunca aconteceu. Ela é testada no simulador de cenários, que mostra o que muda na compra.' },
         { q: 'Com que frequência a previsão é atualizada?', a: 'Sempre que você carrega vendas novas, ou com um recálculo programado: semanal, diário, só dias úteis, a cada hora ou mensal.' },
       ],

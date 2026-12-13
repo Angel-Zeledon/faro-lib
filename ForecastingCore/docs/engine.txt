@@ -114,7 +114,9 @@ STEP 3 — CONFIGURE
                               holding_cost_pct, stockout_cost_multiplier) -> ForecastEngine
         Set business rules for inventory recommendations.
         Args:
-            service_level            (float) — 0.95 = 95% fill rate
+            service_level            (float) — 0.95 = no stock-out in 95% of order cycles
+                                       (cycle service level; the backend can read it as a
+                                       fill rate instead, see inventory/service_target.py)
             lead_time_days           (int)   — supplier lead time
             holding_cost_pct         (float) — inventory holding cost fraction
             stockout_cost_multiplier (float) — stockout penalty multiplier

@@ -177,7 +177,7 @@ export const pt: LandingCopy = {
       { pattern: 'Volátil', when: 'Grandes altos e baixos de um período para o outro', models: 'LightGBM, XGBoost, Prophet, ARIMA, ETS, SARIMAX' },
       { pattern: 'Histórico curto', when: 'Menos de 20 períodos', models: 'Todos os que você tiver ativos, sem filtrar' },
     ],
-    routingNote: 'Um produto pode ter dois padrões ao mesmo tempo, sazonal e volátil por exemplo, e então competem os modelos de ambos. A classificação só limita os modelos que você tem ativos: nunca treina um que você não escolheu.',
+    routingNote: 'Um produto pode ter dois padrões ao mesmo tempo, sazonal e volátil por exemplo, e então competem os modelos de ambos. A classificação só limita os modelos que você tem ativos: nunca treina um que você não escolheu. O aplicativo treina de fábrica LightGBM, XGBoost, Prophet, Croston e o modelo global (e ETS no modo «Mais preciso»); ARIMA, SARIMAX, LSTM e TSB estão disponíveis só pela API.',
     alwaysTitle: 'Em todas as competições',
     always: [
       { title: 'Um modelo global, treinado com todo o seu catálogo', desc: 'Compete em todos os produtos. Onde mais ajuda é nos de pouco histórico ou venda intermitente: ele aprende com o comportamento do resto do seu catálogo, algo que nenhum modelo de um único produto consegue fazer.' },

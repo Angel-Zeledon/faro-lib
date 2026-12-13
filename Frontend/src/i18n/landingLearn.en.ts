@@ -238,7 +238,7 @@ export const en: LearnCopy = {
         'The global model learns from your whole catalog and helps products with little history.',
         'The label of each product decides which models compete, among the ones you turned on.',
       ],
-      inApp: 'When you set up a training run, you choose which models to turn on. In the results, each product shows which one won and its error, and you can see the comparison among those that competed.',
+      inApp: 'When you set up a training run, you choose which models to turn on. In the results, each product shows which one won and its error, and you can see the comparison among those that competed. By default the app trains LightGBM, XGBoost, Prophet, Croston and the global model (and ETS in the "More accurate" mode); ARIMA, SARIMAX, LSTM and TSB are available through the API only.',
     },
 
     // ── 4. Intermittent demand ─────────────────────────────────────────────

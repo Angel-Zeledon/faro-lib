@@ -406,7 +406,7 @@ const es: GuidesCopy = {
       faqTitle: 'Preguntas frecuentes sobre el pronóstico de demanda',
       faq: [
         { q: '¿Qué historial necesito para pronosticar?', a: 'Al menos 20 periodos por producto, en un archivo CSV o Excel con fecha, producto y cantidad vendida.' },
-        { q: '¿Qué modelos usa StockAI?', a: 'Hasta nueve: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, una red LSTM y un modelo global. Compiten por producto y gana el que menos cuesta equivocarse.' },
+        { q: '¿Qué modelos usa StockAI?', a: 'De fábrica la aplicación entrena cinco: LightGBM por producto, XGBoost, Prophet, Croston y un modelo global (ETS se suma en el modo «Más preciso»). ARIMA, SARIMAX, una red LSTM y TSB están disponibles solo por la API. Compiten por producto y gana el que menos cuesta equivocarse.' },
         { q: '¿Qué pasa con una promoción nueva?', a: 'El modelo no puede conocer lo que nunca ocurrió. Se prueba en el simulador de escenarios, que muestra qué cambia en la compra.' },
         { q: '¿Cada cuánto se actualiza el pronóstico?', a: 'Cada vez que cargas ventas nuevas, o con un recálculo programado: semanal, diario, solo días hábiles, cada hora o mensual.' },
       ],
@@ -744,7 +744,7 @@ const en: GuidesCopy = {
       faqTitle: 'Frequently asked questions about demand forecasting',
       faq: [
         { q: 'What history do I need to forecast?', a: 'At least 20 periods per product, in a CSV or Excel file with date, product and quantity sold.' },
-        { q: 'Which models does StockAI use?', a: 'Up to nine: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, an LSTM network and a global model. They compete per product and the one whose mistakes cost least wins.' },
+        { q: 'Which models does StockAI use?', a: 'By default the app trains five: per-product LightGBM, XGBoost, Prophet, Croston and a global model (ETS is added in the "More accurate" mode). ARIMA, SARIMAX, an LSTM network and TSB are available through the API only. They compete per product and the one whose mistakes cost least wins.' },
         { q: 'What about a new promotion?', a: 'The model cannot know what never happened. It is tried in the scenario simulator, which shows what changes in the purchase.' },
         { q: 'How often is the forecast updated?', a: 'Whenever you upload new sales, or on a scheduled recalculation: weekly, daily, business days only, hourly or monthly.' },
       ],

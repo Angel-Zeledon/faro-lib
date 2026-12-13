@@ -440,7 +440,7 @@ const es: LandingCopy = {
       { pattern: 'Volátil', when: 'Altibajos grandes de un periodo al otro', models: 'LightGBM, XGBoost, Prophet, ARIMA, ETS, SARIMAX' },
       { pattern: 'Historial corto', when: 'Menos de 20 periodos', models: 'Todos los que tengas activos, sin filtrar' },
     ],
-    routingNote: 'Un producto puede tener dos patrones a la vez, estacional y volátil por ejemplo, y entonces compiten los de ambos. La clasificación solo acota los modelos que tienes activos: nunca entrena uno que no elegiste.',
+    routingNote: 'Un producto puede tener dos patrones a la vez, estacional y volátil por ejemplo, y entonces compiten los de ambos. La clasificación solo acota los modelos que tienes activos: nunca entrena uno que no elegiste. La aplicación entrena de fábrica LightGBM, XGBoost, Prophet, Croston y el modelo global (y ETS en el modo «Más preciso»); ARIMA, SARIMAX, LSTM y TSB están disponibles solo por la API.',
     alwaysTitle: 'En todas las competencias',
     always: [
       // UNIVERSAL_MODELS = {"global_lgbm"} in training/router.py; training/global_trainer.py
@@ -1026,7 +1026,7 @@ const en: LandingCopy = {
       { pattern: 'Volatile', when: 'Large swings from one period to the next', models: 'LightGBM, XGBoost, Prophet, ARIMA, ETS, SARIMAX' },
       { pattern: 'Short history', when: 'Fewer than 20 periods', models: 'Every model you have active, unfiltered' },
     ],
-    routingNote: 'A product can carry two patterns at once, seasonal and volatile for instance, and then the models for both compete. The classification only narrows the models you have active: it never trains one you did not choose.',
+    routingNote: 'A product can carry two patterns at once, seasonal and volatile for instance, and then the models for both compete. The classification only narrows the models you have active: it never trains one you did not choose. The app trains LightGBM, XGBoost, Prophet, Croston and the global model by default (and ETS in the "More accurate" mode); ARIMA, SARIMAX, LSTM and TSB are available through the API only.',
     alwaysTitle: 'In every competition',
     always: [
       { title: 'A global model, trained on your whole catalogue', desc: 'It competes on every product. It helps most on those with little history or intermittent sales: it learns from how the rest of your catalogue behaves, which no single-product model can do.' },

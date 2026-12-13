@@ -1,5 +1,12 @@
 # Rewriting the HTTP API in Rust: the strangler-fig plan
 
+> **RETIRED on 2026-12-02.** The Rust API (`backend-rs/`, the `api-rs` container and its
+> gateway) is no longer deployed or served: Python answers every route. The 18 route groups
+> that existed only in Rust were ported to Python with their tests and compared in
+> production before the switch. See [`informe-2026-12-02.md`](informe-2026-12-02.md),
+> section 4. Everything below is kept as history of how the migration was planned and what
+> was built; read its "deployed" statements as true of 2026-10-11, not today.
+
 Owner request, 2026-10-05: rewrite the API (everything that is not the
 forecasting engine) in Rust, gradually. **The engine (`ForecastingCore`) and
 the training worker stay in Python.** The Python FastAPI app keeps serving

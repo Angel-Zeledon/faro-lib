@@ -8,7 +8,9 @@ The pipeline, end to end:
 
 ```
 sales history (CSV/Excel/SQL)
-  → per-SKU forecasting (LightGBM, XGBoost, Prophet, ARIMA, ETS, Croston, LSTM)
+  → per-SKU forecasting (the app trains LightGBM global and per product, XGBoost, Prophet and
+    Croston, plus ETS in the "More accurate" mode; ARIMA, SARIMAX, LSTM and TSB exist in the
+    engine and are available through the API only)
   → coverage in days against current stock and the supplier's lead time
   → stock signal: PEDIR_YA · PEDIR_PRONTO · OK · SOBRESTOCK
   → purchase order, sent to the supplier, received back, lead time learned
