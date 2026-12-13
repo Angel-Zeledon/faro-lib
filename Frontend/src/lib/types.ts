@@ -1255,6 +1255,12 @@ export interface InventoryCalcExplanation {
   protection_interval_days?: number
   // The service level (0-1) the safety stock was sized for: this SKU's own.
   service_level?:     number
+  // What that percentage meant for THIS cushion: 'cycle' (no stock-out per
+  // order cycle) or 'fill_rate' (share of units served). A SKU whose cushion
+  // came from the measured band says 'cycle' even when the company chose
+  // fill rate; `service_target_configured` is the company's choice.
+  service_target?:     ServiceTarget
+  service_target_configured?: ServiceTarget
   // A declared event (stability.md 19.5) that overlaps THIS sku's lead-time
   // window and moved the recommendation — never a simulation, a standing
   // fact the semáforo already applied. Empty when no event touches the
@@ -4892,4 +4898,14 @@ export interface AutopilotRun {
   summary: AutopilotRunSummary | null
   started_at: string
   finished_at: string | null
+}
+
+// ── What the company's service level means (GET/PUT /inventory/service-target)
+export type ServiceTarget = 'cycle' | 'fill_rate'
+export interface ServiceTargetState {
+  service_target: ServiceTarget
+  // 'global' = the company chose it; 'default' = nobody did (cycle applies).
+  source: 'global' | 'default'
+  default: ServiceTarget
+  options: ServiceTarget[]
 }

@@ -56,6 +56,7 @@ _CODE_FILES = (
     "inventory/signal_thresholds.py", "inventory/defaults.py",
     "inventory/supplier_service.py", "inventory/series.py",
     "inventory/warehouse_service.py", "inventory/status_snapshot.py",
+    "inventory/service_target.py",
 )
 _code_hash_cache: Optional[str] = None
 

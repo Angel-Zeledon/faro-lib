@@ -24,6 +24,8 @@ from backend.inventory.defaults import (
 )
 from backend.inventory import abc_xyz as _abc_xyz
 from backend.inventory import signal_thresholds as _sig_th
+from backend.inventory import service_target as _svc_target
+from backend.inventory.service_target import SERVICE_TARGET_CYCLE, SERVICE_TARGET_FILL_RATE
 
 log = logging.getLogger(__name__)
 
@@ -98,6 +100,59 @@ def _inverse_normal_cdf(p: float) -> float:
     q = math.sqrt(-2 * math.log(1 - p))
     return -(((((_C[0] * q + _C[1]) * q + _C[2]) * q + _C[3]) * q + _C[4]) * q + _C[5]) / \
              ((((_D[0] * q + _D[1]) * q + _D[2]) * q + _D[3]) * q + 1)
+
+
+# ── Fill rate (P2) — see backend/inventory/service_target.py ─────────────────
+# The bisection bracket for z. G(-4) ~ 4.0 and G(5) ~ 5e-8: a target outside
+# that range is answered with the bound rather than an exception (this runs in
+# the 08:00 alert loop, same reasoning as `_z_for`'s clamp).
+_FILL_RATE_Z_LOW = -4.0
+_FILL_RATE_Z_HIGH = 5.0
+_FILL_RATE_BISECTION_STEPS = 80
+
+
+def _normal_loss(z: float) -> float:
+    """Standard normal loss function G(z) = phi(z) - z * (1 - Phi(z)): the
+    expected units short per unit of sigma when the cushion is z sigmas.
+    Pure Python (`math.erfc`) for the same layering reason as `_z_for`."""
+    pdf = math.exp(-0.5 * z * z) / math.sqrt(2.0 * math.pi)
+    tail = 0.5 * math.erfc(z / math.sqrt(2.0))
+    return pdf - z * tail
+
+
+def _z_for_fill_rate(fill_rate: float, sigma_p: float, cycle_demand: float) -> Optional[float]:
+    """The z whose expected shortage per cycle, sigma_p * G(z), equals
+    (1 - fill_rate) * cycle_demand — i.e. the cushion that serves `fill_rate`
+    of the units demanded in one order cycle.
+
+    None when the question has no answer: no variability (sigma_p <= 0, there
+    is nothing to cushion) or no demand in the cycle (a share of zero units is
+    undefined). The caller then keeps the cycle formula.
+
+    z may come out NEGATIVE — a fill rate that a cycle's own stock already
+    serves on average. It is returned as solved; the safety stock built from
+    it is floored at 0 by the caller, exactly as the cushion always was."""
+    if sigma_p <= 0 or cycle_demand <= 0:
+        return None
+    # Same domain clamp as `_z_for`: below 50% is not a target, it is a typo.
+    fr = min(max(float(fill_rate), 0.5), 0.999999)
+    target = (1.0 - fr) * float(cycle_demand) / float(sigma_p)
+    lo, hi = _FILL_RATE_Z_LOW, _FILL_RATE_Z_HIGH
+    if target >= _normal_loss(lo):
+        return lo
+    if target <= _normal_loss(hi):
+        return hi
+    # G is strictly decreasing, so plain bisection converges; 80 halvings of
+    # a width-9 bracket is far below any unit that matters.
+    for _ in range(_FILL_RATE_BISECTION_STEPS):
+        mid = 0.5 * (lo + hi)
+        if _normal_loss(mid) > target:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 _SIGNAL_PRIORITY = {"PEDIR_YA": 0, "PEDIR_PRONTO": 1, "OK": 2, "SOBRESTOCK": 3, "SIN_DATOS": 4}
 
 
@@ -1735,6 +1790,7 @@ def _calc_recommended(
     review_period: float = 0.0,
     case_pack: Optional[float] = None,
     min_stock: float = 0.0,
+    service_target: str = SERVICE_TARGET_CYCLE,
 ) -> float:
     """How much to order, against the INVENTORY POSITION rather than the shelf.
 
@@ -1774,12 +1830,17 @@ def _calc_recommended(
     `case_pack` rounds the order up to the supplier's whole boxes and
     `min_stock` floors the cushion at the buyer's own minimum (see
     `_min_stock_floor`).
+
+    `service_target` is what `service_level` means for this company
+    (`service_target.py`): the default `cycle` is today's number exactly;
+    `fill_rate` sizes the cushion on units served — see `_safety_stock`.
     """
     protection_interval = lead_time + max(0.0, review_period)
     lead_time_demand = avg_daily * protection_interval
     safety_stock = _safety_stock(
         avg_std, protection_interval, service_level, risk, risk_scale,
         avg_daily=avg_daily, lead_time_std=lead_time_std,
+        review_period=review_period, service_target=service_target,
     )
     # The buyer's own minimum (`min_stock`) is a floor under the cushion — see
     # `_min_stock_floor`.
@@ -1818,10 +1879,66 @@ def _calc_recommended(
     return float(round(raw, 2))
 
 
+def _fill_rate_z(
+    avg_std: float, lead_time: float, service_level: float,
+    risk: Optional[dict], avg_daily: float, lead_time_std: float,
+    review_period: float, service_target: str,
+) -> Optional[tuple[float, float]]:
+    """(z, sigma_P) when the cushion is sized as a FILL RATE, else None.
+
+    THE single decision of whether the fill-rate formula applies, read by both
+    `_safety_stock` (the number) and `_service_target_used` (the label on "Ver
+    por qué"), so the label can never name a definition the number did not use.
+
+    Applies only when ALL of these hold — otherwise the cycle formula stands:
+
+    * the company chose `fill_rate`;
+    * the demand term is the CLASSICAL one. The measured path
+      (`_measured_safety_stock`) reads a quantile offset off the engine's
+      backtest at a few levels (0.5/0.9/0.95), not a sigma. Expected units
+      short need the whole tail of that distribution, which three points do
+      not give without assuming its shape — precisely what the measured path
+      exists not to assume. So a SKU with a measured band keeps its cycle
+      cushion even under `fill_rate`, and its breakdown says `cycle`;
+    * the cycle has variability (sigma_P > 0) and demand (Q > 0) — see
+      `_z_for_fill_rate`.
+
+    sigma_P is the protection-interval spread `_safety_stock` already uses
+    (demand over L+R plus the lead-time term, in quadrature). Q, the demand
+    of one order cycle, is `avg_daily * review_period`; with no review period
+    the order cycle is the lead time (`lead_time` here is then L alone).
+    """
+    if service_target != SERVICE_TARGET_FILL_RATE:
+        return None
+    if _measured_safety_stock(risk, lead_time, service_level) is not None:
+        return None
+    sigma_p = math.sqrt(
+        (avg_std * math.sqrt(max(0.0, lead_time))) ** 2
+        + (avg_daily * max(0.0, lead_time_std)) ** 2
+    )
+    cycle_len = review_period if review_period and review_period > 0 else lead_time
+    z = _z_for_fill_rate(service_level, sigma_p, avg_daily * cycle_len)
+    if z is None:
+        return None
+    return z, sigma_p
+
+
+def _service_target_used(
+    avg_std: float, lead_time: float, service_level: float,
+    risk: Optional[dict], avg_daily: float, lead_time_std: float,
+    review_period: float, service_target: str,
+) -> str:
+    """Which definition actually sized this cushion, for the breakdown."""
+    applied = _fill_rate_z(avg_std, lead_time, service_level, risk, avg_daily,
+                           lead_time_std, review_period, service_target)
+    return SERVICE_TARGET_FILL_RATE if applied is not None else SERVICE_TARGET_CYCLE
+
+
 def _safety_stock(
     avg_std: float, lead_time: float, service_level: float,
     risk: Optional[dict] = None, risk_scale: float = 1.0,
     avg_daily: float = 0.0, lead_time_std: float = 0.0,
+    review_period: float = 0.0, service_target: str = SERVICE_TARGET_CYCLE,
 ) -> float:
     """The cushion above lead-time demand: measured when we have it, modelled
     when we do not. One function so the recommendation, the reorder point and
@@ -1852,7 +1969,20 @@ def _safety_stock(
     term) by that warehouse's share. The lead-time term is built from
     already-scaled inputs at the per-warehouse call site, so it needs no
     separate scaling of its own — only the measured (whole-SKU) band does.
+
+    `service_target='fill_rate'` (the company's choice, `service_target.py`)
+    reads `service_level` as the share of demanded UNITS served instead of
+    the probability of no stock-out per cycle: z is solved from the normal
+    loss function so that sigma_P * G(z) = (1 - fill_rate) * Q (see
+    `_fill_rate_z` for when it applies and what Q is), and the cushion is
+    z * sigma_P, floored at 0. `review_period` only matters there — it is
+    already inside `lead_time` (the protection interval) for the cycle path.
     """
+    fill_rate = _fill_rate_z(avg_std, lead_time, service_level, risk, avg_daily,
+                             lead_time_std, review_period, service_target)
+    if fill_rate is not None:
+        z_fr, sigma_p = fill_rate
+        return max(0.0, z_fr * sigma_p)
     z = _z_for(service_level)
     lead_time_term = z * avg_daily * max(0.0, lead_time_std)
     measured = _measured_safety_stock(risk, lead_time, service_level)
@@ -2557,6 +2687,9 @@ def _compute_inventory_status(
     rule_index = _sd_svc.build_rule_index(tenant_id)
     if signal_threshold_patch is not None:
         rule_index = _sig_th.patch_rule_index(rule_index, *signal_threshold_patch)
+    # What the service level means for this company (cycle | fill_rate) —
+    # company-wide, read off the rule index already in hand (no query).
+    service_target = _svc_target.resolve_service_target(rule_index)
 
     # Declared events (stability.md 19.5): a saved "Semana Santa, x1.8,
     # 24th-31st" must reach the decision itself, not just the what-if
@@ -2764,6 +2897,7 @@ def _compute_inventory_status(
             _safety_model = _safety_stock(
                 avg_std, protection_interval, sku_service_level, sku_risk,
                 avg_daily=avg_daily_eff, lead_time_std=lt_std_periods,
+                review_period=review_periods, service_target=service_target,
             )
             _min_floor = _min_stock_floor(stock)
             _safety      = round(max(_safety_model, _min_floor), 2)
@@ -2788,7 +2922,7 @@ def _compute_inventory_status(
                 sku_service_level, risk=sku_risk, incoming=sku_incoming,
                 lead_time_std=lt_std_periods, review_period=review_periods,
                 case_pack=(stock.get("case_pack") if stock else None),
-                min_stock=_min_floor,
+                min_stock=_min_floor, service_target=service_target,
             )
             recommended = _gate_recommended_by_signal(signal, recommended)
             # Shelf life: never recommend more than can sell before it expires,
@@ -2856,6 +2990,17 @@ def _compute_inventory_status(
                 # SKU's own (SKU > rule > tenant preference), so the breakdown
                 # names the real target instead of a fixed 95%.
                 "service_level":   sku_service_level,
+                # What that percentage MEANT for this cushion: `cycle` (no
+                # stock-out per order cycle) or `fill_rate` (share of units
+                # served). It is the definition actually USED — a SKU whose
+                # cushion came from the measured band says `cycle` even when
+                # the company chose fill rate (see `_fill_rate_z`), and
+                # `service_target_configured` carries the company's choice so
+                # the footer can say why the two differ.
+                "service_target": _service_target_used(
+                    avg_std, protection_interval, sku_service_level, sku_risk,
+                    avg_daily_eff, lt_std_periods, review_periods, service_target),
+                "service_target_configured": service_target,
                 # Which declared event(s) moved this number and by how much —
                 # empty when none apply. A number that silently changed is
                 # worse than one that did not change at all (CLAUDE.md /
@@ -3180,6 +3325,8 @@ def get_inventory_status_by_warehouse(
     if learned_lead_times is None:
         learned_lead_times = get_learned_lead_times(tenant_id)
     rule_index = _sd_svc.build_rule_index(tenant_id)
+    # Same company-wide definition of the service level as the aggregated view.
+    service_target = _svc_target.resolve_service_target(rule_index)
 
     # The primary-supplier map, for the same reason the aggregated view loads
     # it: a SKU with a blank `supplier` on its stock row still has a supplier
@@ -3473,7 +3620,9 @@ def get_inventory_status_by_warehouse(
                     avg_daily_eff * protection_interval
                     + max(_safety_stock(avg_std, protection_interval, sku_service_level,
                                         sku_risk, share,
-                                        avg_daily=avg_daily_eff, lead_time_std=lt_std_periods),
+                                        avg_daily=avg_daily_eff, lead_time_std=lt_std_periods,
+                                        review_period=review_periods,
+                                        service_target=service_target),
                           _min_stock_floor(stock)), 2)
                 reorder_point_days = reorder_point / avg_daily_eff if avg_daily_eff > 0 else 9999.0
                 # `lt_periods` (plain lead time), not the protection interval —
@@ -3490,7 +3639,7 @@ def get_inventory_status_by_warehouse(
                     incoming=wh_incoming, lead_time_std=lt_std_periods,
                     review_period=review_periods,
                     case_pack=(stock.get("case_pack") if stock else None),
-                    min_stock=_min_stock_floor(stock))
+                    min_stock=_min_stock_floor(stock), service_target=service_target)
                 recommended = _gate_recommended_by_signal(signal, recommended)
                 wh_shelf_days = stock.get("shelf_life_days") if stock else None
                 if wh_shelf_days or lots_by_pair.get((sku, wh)):

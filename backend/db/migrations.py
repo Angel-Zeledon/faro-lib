@@ -1752,6 +1752,18 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
      "ALTER TABLE stock_defaults ADD CONSTRAINT stock_defaults_signal_factors_check "
      "CHECK (order_now_factor IS NULL OR overstock_factor IS NULL OR "
      "(order_now_factor > 0 AND order_now_factor < overstock_factor))"),
+    # ── What the service level means (backend/inventory/service_target.py) ───
+    # 'cycle' (probability of no stock-out per replenishment cycle — what the
+    # product has always computed) or 'fill_rate' (share of demanded units
+    # served from stock). Only the 'global' row carries it. NULL = nobody
+    # chose, which resolves to 'cycle': every existing tenant keeps its numbers.
+    # On stock_defaults on purpose — its status triggers invalidate the cached
+    # status the moment the choice changes.
+    ("add_stock_defaults_service_target",
+     "ALTER TABLE stock_defaults ADD COLUMN IF NOT EXISTS service_target TEXT"),
+    ("add_stock_defaults_service_target_check",
+     "ALTER TABLE stock_defaults ADD CONSTRAINT stock_defaults_service_target_check "
+     "CHECK (service_target IS NULL OR service_target IN ('cycle', 'fill_rate'))"),
     # ── Acceptance of the Terms and the Privacy Policy (2026-10-02) ──────────
     # When the person accepted, and which version (backend/users/terms.py).
     # Set at signup and on trial accounts. NULL on every user that predates the
