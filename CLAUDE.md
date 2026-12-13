@@ -82,6 +82,14 @@ What this changes:
   order quantity, lot sizing), with the backend resolving parameters and orchestrating. This applies the
   existing "ML/maths only in ForecastingCore" rule to inventory policy, which had drifted into
   `backend/inventory/service.py`.
+- **Full implementation over minimal friction (owner, 2026-12-13):** "si alguien quiere esta app debe sacar el
+  tiempo completo para configurar todo bien y subir los datos necesarios". The upload file structure may change.
+  A real company goes through an implementation: a versioned data contract per business profile (master data,
+  locations, suppliers, history, open orders, BOM…), strict validation that says exactly what is missing or
+  wrong, and a readiness checklist that shows which numbers are still running on assumptions. Defaults remain
+  only as visible, labelled assumptions — never as a silent substitute for data the company has. Old files keep
+  being accepted (mapped onto the new contract, with what they lack listed), and the 24 h trial keeps its quick
+  path; the full implementation is the path for real accounts.
 - Usage-tier ceilings (`backend/entitlements/plans.py`) are commercial and **not** changed by this program.
 
 ## Project Overview

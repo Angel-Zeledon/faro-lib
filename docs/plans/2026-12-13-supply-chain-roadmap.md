@@ -38,6 +38,27 @@ caps ±50 %, walk-forward includes the latest data, no event×adjustment double 
 group key (`ForecastingCore/forecasting_core/data/profiler.py:792-815`, verified with real files); the column
 becomes an attribute and the user is told.
 
+## Wave B0 — Data contract and implementation (designed first; built alongside B)
+
+Owner: "si incluso la estructura de los archivos a subir… si alguien quiere esta app debe sacar el tiempo completo
+para configurar todo bien y subir los datos necesarios".
+
+- **Versioned data contract** (`contract v2`) per profile: one file (or ERP table) per entity — items (UoM,
+  conversions, case/pallet, product type, shelf life, ABC overrides), locations (role, parent, calendar), suppliers
+  (currency, incoterm, lead time and its variability, order days, min order value, capacity, landed-cost profile),
+  item×supplier (cost, MOQ, case, lead time, primary/alternate), item×location policy overrides, sales/consumption
+  history (date, item, location, customer, quantity, flow type, price, promo, document type for returns), inventory
+  history snapshots, open POs with expected arrival, receptions history, open customer orders, transfers, BOM,
+  production lines/capacity, planned promotions. Each column: required / recommended / optional per profile, type,
+  accepted LatAm formats, and which calculation it feeds.
+- **Templates and examples** per profile (Excel with instructions + CSV), with the same names in the UI, docs,
+  API and ERP sync presets. Old files are mapped onto v2 and the gaps are listed.
+- **Strict validation with exact messages:** row/column, what is wrong, how to fix it; nothing dropped silently
+  (rows excluded are counted and downloadable).
+- **Implementation checklist and readiness score:** per profile, which data is present, which numbers still use
+  assumptions (and how much each assumption moves the result), and the next best thing to load. Real accounts are
+  guided through it; the planning screens show "running on assumptions" where it applies.
+
 ## Wave B — Foundation (sequential; each step lands before the next)
 
 - **B1 Policy engine.** `PlanningParams` + `ParamResolver` with scopes SKU×location > SKU > supplier×location >
