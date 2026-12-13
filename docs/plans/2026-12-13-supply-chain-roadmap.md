@@ -80,6 +80,15 @@ para configurar todo bien y subir los datos necesarios".
   target, delivery-day review period; plant = production lead time, batch as MOQ, dependent demand for raw
   materials), preview of affected SKUs before applying, vocabulary and KPI sets per profile.
 
+- **B5 Scale for large accounts.** Forecasts stored per series in a table (winning model + needed quantiles, no
+  duplicated history) instead of one zlib JSON blob decoded on every calculation (2,000 series = 317 MB / 17.5 s today;
+  20k series ≈ 25 GB RAM per call); incremental status snapshot per SKU×location that also serves location-scoped users;
+  training budget by ABC/XYZ (local models for A/X, global model for the long tail, fewer folds and refits for C:
+  −70…90 % CPU); sales stored in a partitioned table appended incrementally (no full CSV rewrite per sync); vectorised
+  history building (no `iterrows`); per-tenant compute fairness in the job queue.
+- **B6 ERP round trip.** Receptions and PO status from the ERP; POs auto-closed when stock comes from the ERP (today a
+  received PO is counted twice); unit cost learned from invoices, with currency; OTIF per PO vs promised date.
+
 ## Wave C — Core planning (parallel after B, disjoint files)
 
 - **C1 Time-phased position.** Expected arrival on PO lines (import + UI + ERP sync), position by date, committed

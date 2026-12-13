@@ -252,3 +252,37 @@ an attribute (not dropped), and the gate tells the user (i18n). Runs after Task 
 **Tests:** every finding above becomes a test with the auditor's synthetic case (scripts in the session scratchpad `audit/c-data/`
 `t1_formats.py`…`t9_guided_zeros_chain.py`).
 Runs after Tasks 1, 3 and 4 merge (shared files: gate.py, loader paths, service.py store mapping).
+
+## Task 8: Purchase-order lifecycle and expiring stock tell the truth
+
+**Findings (executed / read):**
+- Stock that expires before it can be sold counts as available: `service.py:2920-2937` recommends from `current_stock` and only
+  caps afterwards (`shelf_life_math.py:85-107`). Stock 300 with 250 expiring in 5 days, d=10, L=7, R=7 ⇒ today OK and 0 units;
+  with usable stock (100) ⇒ PEDIR_PRONTO and 59.
+- POs whose approval was **rejected** still count as incoming (`service.py:623-634` has no `approval_status` filter;
+  `po_approval_service.py:579-601` rejecting does not cancel).
+- A supplier confirmation with a lower quantity or a declined line does not reduce the pending quantity
+  (`po_confirmation_service.py:564-587` uses only `promised_date`; `confirmed_qty` never touches `final_qty`).
+- A partially received PO cannot close its balance (`po_cancel_service.py:71-78`); the balance stays incoming until expected
+  arrival + L (`service.py:666-668`), and lead time is only learned from complete POs (`reception_service.py:459-475`).
+- Over-delivery is rejected without tolerance (`reception_service.py:265-272`).
+- `max_skus` counts SKU×warehouse rows (`service.py:429` `COUNT(*) FROM inventory_stock`; `reception_service.py:348-349`):
+  5,000 SKUs × 40 stores = 200,000 "SKUs". The ceiling is meant in SKUs.
+- Missing indexes: open PO lines (full history scanned by `incoming_split`), `activity_logs(tenant_id, action, resource)`,
+  `LOWER(supplier)`/`LOWER(name)` lookups; per-supplier N+1 in `service.py:664` and `reception_service.py:859`.
+
+**Required behaviour:**
+1. Usable stock = on hand − units at risk of expiring before sale (existing FEFO maths) drives coverage, signal and quantity when
+   lots exist; the expiring units are shown as such ("vence antes de venderse"). The maths lives in `ForecastingCore` per CLAUDE.md
+   (move or wrap `shelf_life_math` usage accordingly).
+2. `incoming_split` (and Task 1's eligible incoming) excludes rejected approvals and cancelled/declined lines; an accepted lower
+   confirmation reduces the pending quantity.
+3. "Cerrar saldo" on a partially received PO: the remainder leaves incoming, the line is marked short-closed, and lead time is learned
+   from the receptions at close (endpoint + /compras action, i18n, audited).
+4. Over-delivery tolerance % per supplier (default 0 = today's behaviour, provenance shown); within tolerance the reception is accepted.
+5. `max_skus` counts distinct SKUs (not SKU×location rows) everywhere it is enforced.
+6. Add the indexes above (idempotent migration) and batch the per-supplier lookups into one query each.
+**Tests:** the expiry scenario above (OK/0 → PEDIR_PRONTO/59); rejected PO not incoming; lower confirmation lowers incoming; close
+balance removes remainder and records a lead-time observation; over-delivery 105/100 with 10 % tolerance accepted, with 0 % rejected;
+5 SKUs × 3 warehouses count as 5.
+Runs after Task 1 merges (same `incoming_split`/signal code).
