@@ -4,7 +4,10 @@
 //                                         _safety_stock, resolve_lead_time,
 //                                         get_incoming_detail
 //   backend/inventory/signal_thresholds.py defaults 0.5 / 3.0, bounds, 2x RP
-//   backend/inventory/defaults.py         15 days, 95 %, MOQ 1
+//   backend/inventory/defaults.py         15 days, 95 %, MOQ 1, review period 7 days
+//   backend/inventory/lead_time_stats.py  weighted learned lead time
+//   backend/inventory/service_target.py   what the service level means
+//   The numeric examples are pinned by backend/tests/fixtures/learning_examples.json
 //   backend/sessions/planning_service.py  grain choice
 //   ForecastingCore/.../evaluation/metrics.py, training/router.py
 // Screen labels quoted from Frontend/src/i18n/translations.ts.
@@ -21,7 +24,7 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
       blocks: [
         { t: 'p', text: 'El semáforo responde una sola pregunta por producto: **¿llega el próximo pedido antes de que te quedes sin stock?** Para eso compara dos números:' },
         { t: 'ul', items: [
-          '**Cobertura**: para cuánto tiempo de venta te alcanza el stock que tienes hoy, al ritmo que pronostica StockAI (incluido el efecto de cualquier evento o temporada que hayas registrado).',
+          '**Cobertura**: para cuánto tiempo de venta te alcanza tu posición, que es el stock que tienes hoy más lo que viene en camino y se espera dentro de lo que tardas en pedir y recibir (tiempo de entrega + frecuencia de pedido), al ritmo que pronostica StockAI (incluido el efecto de cualquier evento o temporada que hayas registrado).',
           '**Tiempo de entrega**: cuánto tarda tu proveedor desde que le pides hasta que la mercadería está en tu bodega. Ver [Tiempo de entrega aprendido](/docs/conceptos/tiempo-de-entrega-aprendido).',
         ] },
         { t: 'h2', id: 'signals', text: 'Las cinco señales' },
@@ -69,17 +72,18 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         { t: 'dl', items: [
           ['Demanda por período', 'Lo que el pronóstico espera que vendas por día, semana o mes, según la [granularidad](/docs/conceptos/granularidad) de tu cuenta.'],
           ['Tiempo de entrega', 'Lo que tarda el proveedor en entregar. Ver [Tiempo de entrega aprendido](/docs/conceptos/tiempo-de-entrega-aprendido).'],
-          ['Frecuencia de pedido', 'El campo «Frecuencia de pedido (días)» de la ficha del proveedor: cada cuánto le haces pedidos. Si pides cada semana, pon 7. Vacío cuenta como cero.'],
+          ['Frecuencia de pedido', 'El campo «Frecuencia de pedido (días)» de la ficha del proveedor: cada cuánto le haces pedidos. Si pides cada semana, pon 7. Si lo dejas vacío, StockAI usa la frecuencia que aprendió de tus órdenes con ese proveedor y, si no hay, supone 7 días.'],
           ['Stock de seguridad', 'El colchón contra la variación de la demanda y del tiempo de entrega. Ver [Stock de seguridad](/docs/conceptos/stock-de-seguridad).'],
         ] },
         { t: 'h2', id: 'review-period', text: 'Por qué entra la frecuencia de pedido' },
-        { t: 'p', text: 'Si le pides a un proveedor solo una vez por semana, el pedido de hoy tiene que alcanzarte no solo hasta que llegue, sino hasta que llegue **el siguiente**. Sin ese tramo, la cantidad quedaría corta exactamente una semana de venta. Si dejas la frecuencia vacía, StockAI asume que pides sin una frecuencia fija y el cálculo usa solo el tiempo de entrega.' },
+        { t: 'p', text: 'Si le pides a un proveedor solo una vez por semana, el pedido de hoy tiene que alcanzarte no solo hasta que llegue, sino hasta que llegue **el siguiente**. Sin ese tramo, la cantidad quedaría corta exactamente una semana de venta. Si dejas la frecuencia vacía, StockAI no la deja en cero: usa la que aprendió de tus órdenes con ese proveedor (3 o más días de pedido en los últimos 180 días) y, si todavía no hay, supone **7 días**, el ciclo semanal, que es el más corto y por eso el que menos pide de más. En «Ver por qué» se marca como supuesto hasta que tú lo escribas o StockAI lo aprenda.' },
         { t: 'h2', id: 'quantity', text: 'De punto de reorden a cantidad a pedir' },
         { t: 'code', text: 'cantidad = punto de reorden − stock actual − lo que ya viene en camino\n(nunca menos de 0; si hay que pedir, nunca menos que la compra mínima)' },
         { t: 'ul', items: [
           'Se resta lo que ya está [en camino](/docs/conceptos/en-camino), para no pedir dos veces lo mismo.',
           'La compra mínima (MOQ) es un piso, no un múltiplo: si necesitas 520 y el mínimo es 500, se sugieren 520, no 1.000. De fábrica es 1.',
-          'La cantidad se redondea hacia arriba a unidades enteras.',
+          'La cantidad se redondea hacia arriba a unidades enteras y, si el producto tiene **unidades por caja**, a cajas completas (después del mínimo): si necesitas 37 y la caja trae 24, se sugieren 48.',
+          'Tu **stock mínimo** es un piso para el colchón de seguridad: si el colchón calculado es menor, se usa el mínimo, y el punto de reorden, la señal y la cantidad suben con él.',
         ] },
         { t: 'h2', id: 'example', text: 'Un ejemplo con números redondos' },
         { t: 'note', tone: 'info', title: 'Ejemplo ilustrativo', text: 'Los números son inventados para que la cuenta se lea fácil; no salen de ningún cliente.' },
@@ -109,7 +113,7 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         { t: 'p', text: 'Los dos se combinan como se combinan dos variaciones independientes: no se suman directamente, se suman sus cuadrados.' },
         { t: 'code', text: 'stock de seguridad = z × √( T × σd²  +  d² × σT² )\n\nz   factor del nivel de servicio\nT   tiempo de entrega + frecuencia de pedido, en períodos\nσd  variación de la demanda por período\nd   demanda promedio por período\nσT  variación del tiempo de entrega' },
         { t: 'h2', id: 'service-level', text: 'El nivel de servicio' },
-        { t: 'p', text: 'Es la probabilidad con la que quieres cubrir la demanda mientras esperas el pedido. Más nivel de servicio, más colchón, y el aumento no es lineal:' },
+        { t: 'p', text: 'De fábrica es la probabilidad de no quedarte sin producto mientras esperas el pedido (por ciclo de pedido): 95 % es quedarte sin stock en 1 ciclo de cada 20. Más nivel de servicio, más colchón, y el aumento no es lineal:' },
         { t: 'table', head: ['Nivel de servicio', 'Factor z'], rows: [
           ['90 %', '1,282'],
           ['95 % (de fábrica)', '1,645'],
@@ -117,6 +121,10 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
           ['99 %', '2,326'],
         ] },
         { t: 'p', text: 'Si no lo configuraste, StockAI usa 95 % y en «Ver por qué» lo marca como estimado. Lo cambias en el editor del producto en [Inventario](app:/inventario), campo «Nivel de servicio». Para ver el efecto antes de tocar nada, usa una regla de «Inventario de seguridad» en el [simulador de escenarios](/docs/tutorial-datos-y-analisis/escenarios).' },
+        { t: 'h2', id: 'service-target', text: 'Qué mide tu nivel de servicio' },
+        { t: 'p', text: 'El mismo porcentaje se puede leer de dos formas. **Por ciclo de pedido** (lo de siempre): 95 % es que en 19 de cada 20 ciclos no te quedas sin stock antes de que llegue el siguiente pedido. **Unidades servidas (fill rate)**: 95 % es despachar desde tu stock 95 de cada 100 unidades que te piden; para el mismo porcentaje suele pedir un colchón más chico. La empresa elige una de las dos en [Inventario](app:/inventario), en «Qué significa tu nivel de servicio». Si nadie lo eligió, se usa por ciclo. Un producto cuyo colchón sale de errores reales medidos se calcula siempre por ciclo, y su desglose lo dice.' },
+        { t: 'h2', id: 'min-stock', text: 'Tu stock mínimo es un piso' },
+        { t: 'p', text: 'Si un producto tiene **stock mínimo**, el colchón nunca baja de ese número: si la fórmula da 23,15 unidades y tu mínimo es 40, el colchón es 40. Es la forma de decirle a StockAI «no quiero planear por debajo de esto».' },
         { t: 'h2', id: 'lead-time-variability', text: 'De dónde sale la variación del tiempo de entrega' },
         { t: 'steps', items: [
           'De las recepciones reales de ese proveedor, cuando ya hay al menos 3 registradas.',
@@ -146,7 +154,8 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         { t: 'h2', id: 'how-it-learns', text: 'Cómo aprende' },
         { t: 'ul', items: [
           'Cada orden de compra que llega **completa** (estado «Recibida») deja una observación: los días entre la orden y la llegada de las últimas unidades. Una orden que nunca se completa no enseña nada.',
-          'Con **3 observaciones** de un proveedor, el promedio redondeado a días enteros reemplaza al tiempo configurado en todos sus productos. Con menos, una sola entrega rara (un feriado, un camión varado) reescribiría todo.',
+          'Con **3 observaciones** de un proveedor, su promedio, redondeado a días enteros, reemplaza al tiempo configurado en todos sus productos. Con menos, una sola entrega rara (un feriado, un camión varado) reescribiría todo.',
+          'Es un promedio **ponderado hacia lo reciente**: cada tres recepciones hacia atrás, el peso se reduce a la mitad. Un proveedor que pasó de 20 a 35 días se planifica cerca de 29 tras cuatro entregas lentas, no en 22 como con un promedio simple, y una entrega aislada mueve el resultado solo una fracción de su desvío. La variabilidad se pondera igual. El scorecard del proveedor sí guarda el promedio simple de todo el historial: es un registro de lo que pasó, no un plan.',
           'Si todas las entregas registradas llegaron el mismo día que se pidieron, el promedio es cero y no dice nada: StockAI lo declara inutilizable y sigue con el tiempo configurado.',
           'Si deshaces una recepción, también se borran las observaciones que esa recepción creó.',
         ] },
@@ -165,7 +174,8 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         { t: 'h2', id: 'candidates', text: 'Los candidatos' },
         { t: 'ul', items: [
           'StockAI tiene **nueve** modelos disponibles, entre estadísticos, de aprendizaje automático y uno global que aprende de todo tu catálogo a la vez.',
-          'En una actualización normal desde Mis ventas compiten **cinco** de ellos, incluido el global, que es el que le da un pronóstico usable a un producto nuevo o con poca historia.',
+          'En una actualización normal desde Mis ventas compiten **cinco** de ellos, incluido el global, que es el que le da un pronóstico usable a un producto nuevo o con poca historia: LightGBM global, LightGBM por producto, Prophet, Croston y XGBoost. La velocidad «Rápido» entrena tres y «Más preciso» suma ETS.',
+          '**ARIMA, SARIMAX, LSTM y TSB** existen en el motor y se pueden usar por la [API](/docs/api-paso-a-paso/pronosticos-y-sesiones), pero la aplicación no los entrena.',
           'Cada producto recibe solo los modelos que le convienen según su tipo de serie (estable, de temporada, intermitente, volátil o corta). Ese reparto solo puede achicar la lista, nunca agregar un modelo que no se eligió.',
         ] },
         { t: 'p', text: 'En pantalla los modelos se llaman «Modelo 1», «Modelo 2»…: el nombre del algoritmo no cambia ninguna decisión de compra.' },
@@ -212,6 +222,7 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         'Lo que ya pediste y todavía no llega se descuenta de la cantidad sugerida, para que StockAI no te pida dos veces lo mismo. Aquí está qué entra en esa cuenta y qué no.',
       blocks: [
         { t: 'p', text: 'La cantidad a pedir se calcula contra tu **posición de inventario**, no solo contra el estante: lo que tienes más lo que ya viene. Sin eso, StockAI te pediría las mismas unidades cada día hasta que llegaran físicamente.' },
+        { t: 'p', text: 'El semáforo mira la misma posición: tu stock más lo que viene en camino y se espera dentro del tiempo de entrega más la frecuencia de pedido. Lo que se espera después de ese plazo no cambia la señal de hoy.' },
         { t: 'h2', id: 'what-counts', text: 'Qué cuenta' },
         { t: 'ul', items: [
           'Cada línea pedida de una orden de compra que está **En camino**, **Parcial** o **No llegó**, siempre que la orden no esté cancelada.',
@@ -240,7 +251,7 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
       blocks: [
         { t: 'p', text: 'The stock signal answers one question per product: **will the next order arrive before you run out?** It compares two numbers:' },
         { t: 'ul', items: [
-          '**Cover**: how much selling time the stock you hold today lasts, at the rate StockAI forecasts (including the effect of any event or season you recorded).',
+          '**Cover**: how much selling time your position lasts — the stock you hold today plus what is on its way and expected within the time you take to order and receive (lead time + order frequency) — at the rate StockAI forecasts (including the effect of any event or season you recorded).',
           '**Lead time**: how long your supplier takes from your order to the goods being in your warehouse. See [Learned lead time](/docs/conceptos/tiempo-de-entrega-aprendido).',
         ] },
         { t: 'h2', id: 'signals', text: 'The five signals' },
@@ -288,17 +299,18 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         { t: 'dl', items: [
           ['Demand per period', 'What the forecast expects you to sell per day, week or month, depending on your account\'s [granularity](/docs/conceptos/granularidad).'],
           ['Lead time', 'How long the supplier takes to deliver. See [Learned lead time](/docs/conceptos/tiempo-de-entrega-aprendido).'],
-          ['Order frequency', 'The "Order frequency (days)" field on the supplier card: how often you order from them. If you order weekly, put 7. Empty counts as zero.'],
+          ['Order frequency', 'The "Order frequency (days)" field on the supplier card: how often you order from them. If you order weekly, put 7. If you leave it empty, StockAI uses the frequency it learned from your orders with that supplier and, if there is none, assumes 7 days.'],
           ['Safety stock', 'The buffer against variation in demand and in lead time. See [Safety stock](/docs/conceptos/stock-de-seguridad).'],
         ] },
         { t: 'h2', id: 'review-period', text: 'Why order frequency is in there' },
-        { t: 'p', text: 'If you order from a supplier only once a week, today\'s order must last not just until it arrives but until **the next one** arrives. Without that stretch the quantity would fall short by exactly one week of sales. Leave the frequency empty and StockAI assumes you order with no fixed cadence, so the calculation uses the lead time alone.' },
+        { t: 'p', text: 'If you order from a supplier only once a week, today\'s order must last not just until it arrives but until **the next one** arrives. Without that stretch the quantity would fall short by exactly one week of sales. Leave the frequency empty and StockAI does not treat it as zero: it uses the one it learned from your orders with that supplier (3 or more order days in the last 180 days) and, if there is none yet, assumes **7 days**, the weekly cycle, which is the shortest and so the one that orders least extra. "Why?" labels it as an assumption until you type it or StockAI learns it.' },
         { t: 'h2', id: 'quantity', text: 'From reorder point to order quantity' },
         { t: 'code', text: 'quantity = reorder point − current stock − what is already on its way\n(never below 0; when there is something to order, never below the minimum order)' },
         { t: 'ul', items: [
           'What is already [on its way](/docs/conceptos/en-camino) is subtracted, so you never order the same units twice.',
           'The minimum order quantity (MOQ) is a floor, not a multiple: if you need 520 and the minimum is 500, 520 is suggested, not 1,000. The factory value is 1.',
-          'The quantity is rounded up to whole units.',
+          'The quantity is rounded up to whole units and, if the product has **units per case**, to whole cases (after the minimum): if you need 37 and a case holds 24, 48 is suggested.',
+          'Your **minimum stock** is a floor under the safety stock: if the calculated buffer is smaller, the minimum is used, and the reorder point, the signal and the quantity rise with it.',
         ] },
         { t: 'h2', id: 'example', text: 'An example with round numbers' },
         { t: 'note', tone: 'info', title: 'Illustrative example', text: 'The numbers are made up so the arithmetic reads easily; they come from no customer.' },
@@ -328,7 +340,7 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         { t: 'p', text: 'They combine the way two independent variations do: their squares add, not the values themselves.' },
         { t: 'code', text: 'safety stock = z × √( T × σd²  +  d² × σT² )\n\nz   service-level factor\nT   lead time + order frequency, in periods\nσd  variation of demand per period\nd   average demand per period\nσT  variation of the lead time' },
         { t: 'h2', id: 'service-level', text: 'The service level' },
-        { t: 'p', text: 'It is the probability with which you want to cover demand while you wait for the order. More service level means more buffer, and the increase is not linear:' },
+        { t: 'p', text: 'By default it is the probability of not running out while you wait for the order (per order cycle): 95% means running out in 1 cycle out of 20. More service level means more buffer, and the increase is not linear:' },
         { t: 'table', head: ['Service level', 'z factor'], rows: [
           ['90%', '1.282'],
           ['95% (factory)', '1.645'],
@@ -336,6 +348,10 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
           ['99%', '2.326'],
         ] },
         { t: 'p', text: 'If you did not set one, StockAI uses 95% and marks it as estimated in "Why?". You change it in the product editor in [Inventory](app:/inventario), "Service level" field. To see the effect before touching anything, use a "Safety stock" rule in the [scenario simulator](/docs/tutorial-datos-y-analisis/escenarios).' },
+        { t: 'h2', id: 'service-target', text: 'What your service level measures' },
+        { t: 'p', text: 'The same percentage can be read two ways. **Per order cycle** (the long-standing one): 95% means that in 19 of every 20 cycles you do not run out before the next order arrives. **Units served (fill rate)**: 95% means shipping 95 of every 100 units customers ask for from your stock; for the same percentage it usually needs a smaller buffer. The company picks one in [Inventory](app:/inventario), under "What your service level means". If nobody picked, per cycle is used. A product whose buffer comes from measured real errors is always calculated per cycle, and its breakdown says so.' },
+        { t: 'h2', id: 'min-stock', text: 'Your minimum stock is a floor' },
+        { t: 'p', text: 'If a product has a **minimum stock**, the buffer never goes below that number: if the formula gives 23.15 units and your minimum is 40, the buffer is 40. It is the way to tell StockAI "I do not want to plan below this".' },
         { t: 'h2', id: 'lead-time-variability', text: 'Where the lead-time variation comes from' },
         { t: 'steps', items: [
           'From that supplier\'s real receptions, once at least 3 are recorded.',
@@ -365,7 +381,8 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         { t: 'h2', id: 'how-it-learns', text: 'How it learns' },
         { t: 'ul', items: [
           'Every purchase order that arrives **complete** ("Received" status) leaves one observation: the days between the order and the arrival of its last units. An order that never completes teaches nothing.',
-          'With **3 observations** from a supplier, their average rounded to whole days replaces the configured time on all their products. With fewer, one odd delivery (a holiday, a stranded truck) would rewrite everything.',
+          'With **3 observations** from a supplier, their average, rounded to whole days, replaces the configured time on all their products. With fewer, one odd delivery (a holiday, a stranded truck) would rewrite everything.',
+          'It is an average **weighted toward the recent ones**: every three receptions back, the weight is halved. A supplier that went from 20 to 35 days is planned at about 29 after four slow deliveries, not at 22 as a plain average would, and a single stray delivery moves the result by only a fraction of its deviation. The variability is weighted the same way. The supplier scorecard does keep the plain average of the whole history: it is a record of what happened, not a plan.',
           'If every recorded delivery arrived the same day it was ordered, the average is zero and says nothing: StockAI declares it unusable and keeps the configured time.',
           'If you undo a reception, the observations that reception created are deleted too.',
         ] },
@@ -384,7 +401,8 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         { t: 'h2', id: 'candidates', text: 'The candidates' },
         { t: 'ul', items: [
           'StockAI has **nine** models available: statistical ones, machine-learning ones and a global one that learns from your whole catalogue at once.',
-          'In a normal update from My sales, **five** of them compete, including the global one — the one that gives a new or short-history product a usable forecast.',
+          'In a normal update from My sales, **five** of them compete, including the global one — the one that gives a new or short-history product a usable forecast: global LightGBM, per-product LightGBM, Prophet, Croston and XGBoost. The "Fast" speed trains three and "More accurate" adds ETS.',
+          '**ARIMA, SARIMAX, LSTM and TSB** exist in the engine and can be used through the [API](/docs/api-paso-a-paso/pronosticos-y-sesiones), but the app does not train them.',
           'Each product only gets the models that suit its series type (stable, seasonal, intermittent, volatile or short). That routing can only shrink the list, never add a model that was not selected.',
         ] },
         { t: 'p', text: 'On screen the models are called "Model 1", "Model 2"…: the algorithm\'s name changes no purchasing decision.' },
@@ -431,6 +449,7 @@ export const CONCEPTS: DocSectionContent<DocPageIdOf<'conceptos'>> = {
         'What you already ordered and has not arrived is subtracted from the suggested quantity, so StockAI never asks you to order the same units twice. Here is what goes into that count and what does not.',
       blocks: [
         { t: 'p', text: 'The order quantity is computed against your **inventory position**, not just the shelf: what you hold plus what is coming. Without it, StockAI would ask for the same units every day until they physically arrived.' },
+        { t: 'p', text: 'The stock signal looks at the same position: your stock plus what is on its way and expected within the lead time plus the order frequency. What is expected after that window does not change today\'s signal.' },
         { t: 'h2', id: 'what-counts', text: 'What counts' },
         { t: 'ul', items: [
           'Every ordered line of a purchase order that is **On the way**, **Partial** or **Did not arrive**, as long as the order is not cancelled.',

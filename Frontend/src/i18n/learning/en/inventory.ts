@@ -113,44 +113,46 @@ export const depth: LessonDepth = {
     {
       title: "One extra zero changes the decision",
       situation:
-        "Ground coffee: 12 sold per day, the supplier takes 10 days and the safety buffer is 30. There are 40 on the way and the minimum order is 48. There are 50 in the warehouse, but somebody typed 500.",
+        "Ground coffee: 12 sold per day, the supplier takes 10 days and you order from it every 7. Your minimum stock is 30 and sales barely vary, so the safety buffer is that minimum. There are 40 on the way and the minimum order is 48. There are 50 in the warehouse, but somebody typed 500.",
       table: {
         head: ["", "With 50 (real)", "With 500 (mistyped)"],
         rows: [
-          ["Reorder point (12 × 10 + 30)", "150", "150"],
-          ["Coverage (stock ÷ 12)", "4.2 days", "41.7 days"],
-          ["Signal", "Order NOW (under 5 days)", "Overstock (30 days or more)"],
-          ["Suggested quantity", "60", "0"],
+          ["Reorder point (12 × 17 + 30)", "234", "234"],
+          ["Coverage ((stock + on the way) ÷ 12)", "7.5 days", "45 days"],
+          ["Signal", "Order soon (under 19.5 days)", "Overstock (39 days or more)"],
+          ["Suggested quantity", "144", "0"],
         ],
       },
       steps: [
-        "Order NOW lights up below half the lead time: 10 × 0.5 = 5 days. With 50 units there are 4.2.",
-        "The quantity is 150 − 50 − 40 = 60. Since 60 is above the minimum of 48, it stays at 60.",
-        "Overstock starts at the larger of 3 times the lead time (30 days) and twice the reorder point (2 × 150 ÷ 12 = 25 days): 30 days. With 500 there are 41.7.",
+        "The reorder point covers the delivery and the next order: 12 × (10 + 7) = 204 units, plus the buffer of 30, makes 234, or 19.5 days of sales.",
+        "Coverage counts what is on hand and what is on the way: (50 + 40) ÷ 12 = 7.5 days. Order NOW lights up below half the lead time (10 × 0.5 = 5 days): not the case. It is below 19.5: Order soon.",
+        "The quantity is 234 − 50 − 40 = 144. Since 144 is above the minimum of 48, it stays at 144.",
+        "Overstock starts at the larger of 3 times the lead time (30 days) and twice the reorder point (2 × 19.5 = 39 days): 39 days. With 500 there are (500 + 40) ÷ 12 = 45.",
       ],
-      result: "One extra digit turned an urgent order of 60 units into \"order nothing\". Correcting that cell in **Update stock** brings back the right signal.",
+      result: "One extra digit turned an order of 144 units into \"order nothing\". Correcting that cell in **Update stock** brings back the right signal.",
     },
     {
       title: "An assumed 15 days against a real 45",
       situation:
-        "An importer sells 8 per day of a spare part and holds 200. Sales vary by 3 units per day and the service level is 95% (factor 1.645). The supplier takes 45 days, but nobody loaded it. The supplier has no variability and no order cadence set.",
+        "An importer sells 8 per day of a spare part and holds 200. Sales vary by 3 units per day and the service level is 95% (factor 1.645). The supplier takes 45 days, but nobody loaded it. The supplier has no variability and no order cadence set, so StockAI assumes you order from it every 7 days.",
       table: {
         head: ["", "With 15 days (estimated)", "With 45 days (real)"],
         rows: [
-          ["Sales while it arrives", "8 × 15 = 120", "8 × 45 = 360"],
-          ["Buffer (1.645 × 3 × √days)", "19.11", "33.10"],
-          ["Reorder point", "139.11", "393.10"],
+          ["Days to cover (lead time + 7)", "15 + 7 = 22", "45 + 7 = 52"],
+          ["Sales in those days", "8 × 22 = 176", "8 × 52 = 416"],
+          ["Buffer (1.645 × 3 × √days)", "23.15", "35.59"],
+          ["Reorder point", "199.15", "451.59"],
           ["Coverage", "25 days", "25 days"],
           ["Signal", "OK", "Order soon"],
-          ["Suggested quantity", "0", "194"],
+          ["Suggested quantity", "0", "252"],
         ],
       },
       steps: [
-        "With 15 days: 139.11 ÷ 8 = 17.4 days. The coverage of 25 is above it, and overstock only starts at 45. The signal is OK.",
-        "With 45 days: Order NOW would be under 22.5 days. There are 25, so no. But the reorder point equals 393.10 ÷ 8 = 49.1 days, and 25 is below it: Order soon.",
-        "Quantity: 393.10 − 200 = 193.10. It is rounded up to 194 units.",
+        "With 15 days: 199.15 ÷ 8 = 24.9 days. The coverage of 25 is just above it, and overstock only starts at 49.8 (twice the reorder point, which is more than the 45 of three lead times). The signal is OK.",
+        "With 45 days: Order NOW would be under 22.5 days. There are 25, so no. But the reorder point equals 451.59 ÷ 8 = 56.4 days, and 25 is below it: Order soon.",
+        "Quantity: 451.59 − 200 = 251.59. It is rounded up to 252 units.",
       ],
-      result: "With the assumed figure, the screen said there was nothing to order. With the real figure 194 units are missing.",
+      result: "With the assumed figure, the screen said there was nothing to order. With the real figure 252 units are missing.",
     },
     {
       title: "A count with a reception in the middle",
@@ -299,7 +301,7 @@ export const depth: LessonDepth = {
   faq: [
     {
       q: "Does StockAI handle lots and expiry dates?",
-      a: "No. It keeps one quantity per product and warehouse. Expired goods are taken out with **Log stock-out**, reason **Expiry**. If your database has several rows per lot, the sync can add them up.",
+      a: "Yes, and it is optional. Enter the product's **shelf life** and, when you receive, the **lot** with its expiry date. StockAI warns you about what is about to expire and trims the purchase to what can sell before it does. If you do not use it, it keeps one quantity per product and warehouse, and expired goods are taken out with **Log stock-out**, reason **Expiry**.",
     },
     {
       q: "Does importing a file delete the products that are not in it?",
@@ -307,7 +309,7 @@ export const depth: LessonDepth = {
     },
     {
       q: "What is the minimum stock for?",
-      a: "It is stored, but the traffic light does not use it. The signal comes from the reorder point, which is calculated with your sales, the lead time and the safety buffer.",
+      a: "It is a floor under the safety buffer. If the buffer StockAI calculates is 23.15 and your minimum is 40, 40 is used and the reorder point goes up: 8 × 22 + 40 = 216, instead of 199.15. The signal and the quantity move with it. If the calculated buffer is already above your minimum, the minimum changes nothing.",
     },
     {
       q: "I corrected a quantity and an hour later the old one came back. Why?",

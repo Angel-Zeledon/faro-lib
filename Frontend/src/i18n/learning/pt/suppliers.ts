@@ -41,16 +41,16 @@ export const depth: LessonDepth = {
       body: [
         'A **Variabilidade (dias)** diz quanto a entrega pode se mover. Se costuma chegar em 15 mas às vezes em 18, ponha 3. Um cadastro novo vem com 3. Enquanto não houver 3 entregas completas usa-se a que você escreveu; depois, o StockAI usa a variação real das entregas registradas.',
         'Com mais variabilidade, mais estoque de segurança, que é a margem de unidades para vendas altas ou fornecedores atrasados. A margem junta duas dúvidas: quanto você vai vender e quanto vai demorar. Com um fornecedor irregular, a segunda costuma pesar mais que a primeira.',
-        'A **Frequência de pedido (dias)** é de quanto em quanto tempo você compra dele. Se pede uma vez por semana, ponha 7. Então a quantidade sugerida dá para os dias de entrega mais esses 7, porque até a próxima semana você não vai pedir de novo. Vazia quer dizer que você pede quando faz falta. Esse número não se aprende: só você o sabe.',
+        'A **Frequência de pedido (dias)** é de quanto em quanto tempo você compra dele. Se pede uma vez por semana, ponha 7. Então a quantidade sugerida dá para os dias de entrega mais esses 7, porque até a próxima semana você não vai pedir de novo. Se você a deixar vazia, o StockAI usa a frequência que aprendeu dos seus pedidos a esse fornecedor (com 3 ou mais dias de pedido) e, se ainda não houver, supõe 7 dias e a marca como suposta. O que você digita vale mais que o aprendido.',
       ],
       warn: 'Uma variabilidade de 0 diz ao StockAI que esse fornecedor nunca se atrasa. Se não é verdade, a margem fica curta justo no dia em que ele se atrasa.',
     },
     {
       title: 'Mínimos: por produto e por fornecedor',
       body: [
-        'São duas regras diferentes. O mínimo por produto, ou MOQ (quantidade mínima de pedido), está na ficha do produto como **Mínimo por pedido**. É um piso: se faz falta comprar 60 e o mínimo é 100, sugerem-se 100; se fazem falta 130, sugerem-se 130. Não é um múltiplo. Para pedir caixas fechadas existe **Unidades por caixa**.',
+        'São duas regras diferentes. O mínimo por produto, ou MOQ (quantidade mínima de pedido), está na ficha do produto como **Mínimo por pedido**. É um piso: se faz falta comprar 60 e o mínimo é 100, sugerem-se 100; se fazem falta 130, sugerem-se 130. Não é um múltiplo. Para pedir caixas fechadas existe **Unidades por caixa**: a quantidade sugerida sobe para caixas inteiras, depois de aplicado o mínimo.',
         'O mínimo do fornecedor é sobre o pedido inteiro, e está no cadastro dele, em **Pedido mínimo e envio**: **Pedido mínimo (valor)** e **Pedido mínimo (unidades)**. Ali também vão **Capacidade por envio (m³)**, **Capacidade por envio (kg)** e **Custo por envio**, para quem enche caminhões ou contêineres.',
-        'O Painel de compras calcula produto por produto e só conhece o MOQ. Os dados do fornecedor são usados pelo **Plano com restrições**, no mesmo Painel: ele ajusta todas as quantidades juntas ao orçamento, às caixas, às faixas de preço e aos mínimos, e diz por que cada uma mudou. É uma proposta: não cria pedidos.',
+        'O Painel de compras calcula produto por produto e conhece o MOQ e as caixas do produto. Os dados do fornecedor são usados pelo **Plano com restrições**, no mesmo Painel: ele ajusta todas as quantidades juntas ao orçamento, às caixas, às faixas de preço e aos mínimos, e diz por que cada uma mudou. É uma proposta: não cria pedidos.',
       ],
       steps: [
         'No cadastro do fornecedor preencha **Pedido mínimo e envio**.',

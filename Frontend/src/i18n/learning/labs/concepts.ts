@@ -576,9 +576,9 @@ export const labs: RawLabs = {
             'É o campo com o número 7, no alto, cuja etiqueta diz Frequência de pedido (dias).',
           ],
           done: [
-            'La frecuencia entra en el punto de reorden: el pedido de hoy tiene que durar hasta que llegue el siguiente. Vacía cuenta como cero.',
-            'The frequency goes into the reorder point: today\'s order has to last until the next one arrives. Empty counts as zero.',
-            'A frequência entra no ponto de reposição: o pedido de hoje precisa durar até chegar o próximo. Vazia conta como zero.',
+            'La frecuencia entra en el punto de reorden: el pedido de hoy tiene que durar hasta que llegue el siguiente. Si la dejas vacía, StockAI usa la que aprendió de tus órdenes o supone 7 días.',
+            'The frequency goes into the reorder point: today\'s order has to last until the next one arrives. If you leave it empty, StockAI uses the one it learned from your orders or assumes 7 days.',
+            'A frequência entra no ponto de reposição: o pedido de hoje precisa durar até chegar o próximo. Se ficar vazia, o StockAI usa a que aprendeu dos seus pedidos ou supõe 7 dias.',
           ],
         },
         {
@@ -600,9 +600,9 @@ export const labs: RawLabs = {
             'Está sob Pedido mínimo e envio, na coluna da direita, ao lado do valor.',
           ],
           done: [
-            'El plan con restricciones del Panel de compras ajusta el pedido a estos datos. Si el proveedor solo vende cajas cerradas, se anota Unidades por caja en el producto.',
-            'The constrained plan in the Purchasing panel fits the order to these figures. If the supplier only sells closed boxes, Units per box goes on the product.',
-            'O plano com restrições do Painel de compras ajusta o pedido a esses dados. Se o fornecedor só vende caixas fechadas, anota-se Unidades por caixa no produto.',
+            'El plan con restricciones del Panel de compras ajusta el pedido a estos datos. Si el proveedor solo vende cajas cerradas, se anota Unidades por caja en el producto y la cantidad sugerida ya sube a cajas completas.',
+            'The constrained plan in the Purchasing panel fits the order to these figures. If the supplier only sells closed boxes, Units per box goes on the product and the suggested quantity is already rounded up to whole boxes.',
+            'O plano com restrições do Painel de compras ajusta o pedido a esses dados. Se o fornecedor só vende caixas fechadas, anota-se Unidades por caixa no produto e a quantidade sugerida já sobe para caixas inteiras.',
           ],
         },
         {

@@ -14,25 +14,25 @@ export const depth: LessonDepth = {
       title: "Lead time and its variability",
       body: [
         "The **lead time** is the days between placing the order and the goods being in your warehouse. StockAI uses the first one it finds in this list: the one learned from that supplier's receptions; the one you typed on the product; the **Lead time (days)** on the supplier's record; and if there is none, 15 days, marked as an assumption.",
-        "It is learned from 3 complete receptions or more. The days between the order and the arrival of the last units are averaged and rounded to whole days. Evidence outranks what was declared: if the supplier promises 7 and arrives in 12, planning uses 12.",
-        "The **variability** is how much that time changes from one delivery to the next. It comes from the same receptions. With fewer than 3, **Variability (days)** on the supplier's record is used. If there is none, it counts as zero and the cushion only covers changes in sales.",
+        "It is learned from 3 complete receptions or more. The days between the order and the arrival of the last units are averaged, giving more weight to recent deliveries: every three receptions back, the weight is halved. That way a supplier that has started taking longer shows up soon, and a single odd delivery does not rewrite everything. The result is rounded to whole days. Evidence outranks what was declared: if the supplier promises 7 and arrives in 12, planning uses 12.",
+        "The **variability** is how much that time changes from one delivery to the next. It comes from the same receptions. With fewer than 3, **Variability (days)** on the supplier's record is used. If there is none, no variability is assumed and the cushion only covers changes in sales.",
       ],
       tip: "In **Suppliers**, the learning column says where each one stands: how many deliveries are recorded and how many are missing for the lead time to adjust on its own.",
     },
     {
       title: "Coverage and reorder point",
       body: [
-        "**Coverage** is the current stock divided by the expected sales per period. The expected sales are the average of the forecast during the lead time, with the events and adjustments that fall there.",
-        "The **reorder point** is the level at which it is time to order: sales per day × (lead time + order frequency) + safety stock. The **order frequency** is how often you order from that supplier, and it is typed on its record, in **Order frequency (days)**. It is part of the sum because today's order has to last until the next one arrives. Empty counts as zero.",
+        "**Coverage** is calculated on your position, which is the current stock plus what is on the way and arrives within the lead time and the order frequency, divided by the expected sales per period. The expected sales are the average of the forecast during the lead time, with the events and adjustments that fall there.",
+        "The **reorder point** is the level at which it is time to order: sales per day × (lead time + order frequency) + safety stock. The **order frequency** is how often you order from that supplier, and it is typed on its record, in **Order frequency (days)**. It is part of the sum because today's order has to last until the next one arrives. If you leave it empty, StockAI uses the one it learned from your orders with that supplier (with 3 or more) and, if there is none, assumes 7 days, the weekly cycle, and labels it as an assumption.",
         "If your account calculates by week or by month, StockAI converts the days to that unit before multiplying: 14 days are 2 weeks. So when you do the sum by hand, use the same unit throughout.",
       ],
-      warn: "If you always order from a supplier on Mondays and the frequency is empty, the suggested quantity falls one week of sales short.",
+      warn: "If you order from a supplier every 15 days and do not type the frequency, StockAI assumes 7 and the suggested quantity falls 8 days of sales short.",
     },
     {
       title: "Safety stock and service level",
       body: [
         "The **safety stock** (or cushion) is what you hold extra for two surprises: selling more than expected and the supplier being late. The formula is z × √(T × σd² + d² × σT²). T is lead time plus order frequency, σd (sigma) is how much sales vary per day, d is sales per day, σT is the variability of the lead time and z is a number that depends on the service level.",
-        "The **service level** is the safety of not running out while you wait for the order. The factory value is 95%. z is 1.282 for 90%, 1.645 for 95%, 1.881 for 97% and 2.326 for 99%. Each extra point costs more than the one before.",
+        "The **service level** is the safety of not running out while you wait for the order. The factory value is 95%. z is 1.282 for 90%, 1.645 for 95%, 1.881 for 97% and 2.326 for 99%. Each extra point costs more than the one before. By default the percentage is per order cycle: 95% means running out in 1 cycle out of 20. The company can measure it as **units served (fill rate)** instead, that is, shipping 95 of every 100 units asked for, and then a smaller cushion is usually enough; it is chosen in **Inventory**, under \"What your service level means\".",
         "When the engine could measure the forecast's real errors over the lead time, that measured cushion replaces the sales part of the formula. The supplier part is still added. The screen makes it clear: the cushion comes from the real errors and not from the standard formula.",
       ],
       tip: "The two parts are combined with squares, not added. So if one is much larger, the other barely weighs: reducing the supplier's variability can lower the cushion more than fine-tuning the forecast.",
@@ -44,13 +44,13 @@ export const depth: LessonDepth = {
         "The numbers 0.5 and 3 are changed in **Set up inventory**, in **Stock signal rules**, for the whole company or for one supplier. The first accepts 0.1 to 0.95 and the second 1.5 to 12. Before saving you see how many products would change signal. **Order soon** is not configurable: to be warned earlier, you raise the service level.",
         "Two special cases: a product with stock and no forecast sales is **Overstock**, and one with no stock and no sales is **OK**, because there is nothing to order and nothing sitting still.",
       ],
-      warn: "The signal looks at the stock you have, not at what is on the way. A product can stay in **Order NOW** with a quantity of zero because what is coming already covers the need. Do not order it again: record the arrival when it happens.",
+      warn: "The signal looks at your position: what you have plus what is on the way and arrives within the lead time and the order frequency. An order that arrives later does not count yet, and one that is already coming in time stops you from ordering the same thing twice. Record the arrival when it happens.",
     },
     {
       title: "How much to order: minimum, cases and what is on the way",
       body: [
         "Quantity = reorder point - current stock - on the way, never below zero, rounded up to whole units. **On the way** is what was ordered on open orders minus what was already received, plus transfers between warehouses heading there. Only **Order NOW** and **Order soon** carry a quantity.",
-        "The **minimum order** (MOQ) is a floor. If 520 are needed and the minimum is 500, 520 are suggested, not 1,000. If 13 are needed and the minimum is 60, 60 are suggested. A supplier that only sells closed cases is something else: it is noted in **Units per case** on the product and respected by the **Constrained plan** in the **Purchasing Panel**.",
+        "The **minimum order** (MOQ) is a floor. If 520 are needed and the minimum is 500, 520 are suggested, not 1,000. If 13 are needed and the minimum is 60, 60 are suggested. A supplier that only sells closed cases is something else: it is noted in **Units per case** on the product and the quantity is rounded up to whole cases, after the minimum is applied. If you need 37 and a box holds 24, 48 is suggested: two cases. The **Constrained plan** in the **Purchasing Panel** respects them too when it adjusts everything together.",
         "StockAI does not calculate the economic order quantity (EOQ), a textbook formula that looks for the quantity balancing the cost of placing orders with the cost of holding them. It orders what it takes to get back to the reorder point and, if there are quantity discounts, it evaluates separately whether to go up.",
       ],
       tip: "To redo the sum, open the product's row in **Inventory** and read **How this recommendation was calculated**: the steps are in the same order as this lesson.",
@@ -86,7 +86,7 @@ export const depth: LessonDepth = {
   examples: [
     {
       title: "Reorder point and quantity, step by step",
-      situation: "A product sells 20 per day and those sales vary by 6 per day. The supplier takes 12 days, with a variability of 2. You order every 7 days. Service level 95%. There are 250 in stock and 60 on the way. The minimum order is 1.",
+      situation: "A product sells 20 per day and those sales vary by 6 per day. The supplier takes 12 days, with a variability of 2. You order every 7 days. Service level 95%. There are 250 in stock and 60 on the way, arriving within that window. The minimum order is 1.",
       table: {
         head: ["Piece", "Sum", "Result"],
         rows: [
@@ -102,8 +102,8 @@ export const depth: LessonDepth = {
         "Square root of 2,284: 47.79. Times 1.645: 78.62.",
         "Quantity: 458.62 - 250 - 60 = 148.62.",
         "It is rounded up: 149.",
-        "Coverage: 250 ÷ 20 = 12.5 days. The reorder point in days is 458.62 ÷ 20 = 22.9 and half the lead time is 6.",
-        "12.5 is not less than 6 and it is less than 22.9.",
+        "Position: 250 + 60 = 310 units. Coverage: 310 ÷ 20 = 15.5 days. The reorder point in days is 458.62 ÷ 20 = 22.9 and half the lead time is 6.",
+        "15.5 is not less than 6 and it is less than 22.9.",
       ],
       result: "Signal **Order soon**, quantity 149. The supplier drives the cushion: its part (1,600) weighs more than twice the sales part (684).",
     },
@@ -185,14 +185,14 @@ export const depth: LessonDepth = {
     {
       title: "The supplier that says seven and takes twelve",
       business: "Beverage distributor",
-      situation: "A soft drink sells 40 per day and those sales vary by 10. The supplier's record says 7 days, with no variability. They record three complete arrivals: 9, 14 and 13 days. There are 500 in stock.",
+      situation: "A soft drink sells 40 per day and those sales vary by 10. The supplier's record says 7 days, with no variability. They record three complete arrivals, in this order: 9, 14 and 13 days. There are 500 in stock and nobody typed an order frequency, so StockAI assumes 7 days.",
       steps: [
         "Every time goods arrive, in **Orders** they use **Record arrival** with the complete order.",
         "In **Suppliers** they see the learning reached three deliveries.",
         "In **Inventory** they open the soft drink: the lead time says it was learned.",
         "They talk to the supplier with the three figures in front of them.",
       ],
-      outcome: "Average: (9 + 14 + 13) ÷ 3 = 12 days, variability 2.65. The reorder point goes from 40 × 7 + 1.645 × 10 × √7 = 323.52 to 480 + 183.18 = 663.18. With 500 in stock, the signal goes from **OK** to **Order soon**, with 164 units. Before, the order would have gone out late.",
+      outcome: "Average weighted toward the recent ones (13, 14 and 9, newest first): 12.3 days, rounded to 12; variability 2.46. The reorder point goes from 40 × 14 + 61.55 = 621.55 to 40 × 19 + 177.33 = 937.33. With 500 in stock, the signal stays at **Order soon**, but the quantity goes from 122 to 438 units. Before, the order would have gone out short.",
     },
     {
       title: "The season that did not sell",
@@ -207,16 +207,16 @@ export const depth: LessonDepth = {
       outcome: "There are 400 × 12 = 4,800 tied up. At the 20% per year StockAI uses as the cost of holding, that is 960 per year or 80 per month while they do not sell. With that number they decide how big a discount is worth giving.",
     },
     {
-      title: "Thirteen needed and a minimum of sixty",
+      title: "Forty-one needed and a minimum of sixty",
       business: "Veterinary clinic that sells food",
-      situation: "A food sells 4 per day, the supplier takes 15 days, the cushion is 15 and there are 62 bags. The supplier's minimum is 60.",
+      situation: "A food sells 4 per day, the supplier takes 15 days, you order every 7, the cushion is 15 and there are 62 bags. The supplier's minimum is 60.",
       steps: [
-        "In **Inventory** they open the row: reorder point 4 × 15 + 15 = 75.",
-        "They read 'Before rounding': 75 - 62 = 13, and below it the rounding to the supplier minimum: 60.",
+        "In **Inventory** they open the row: reorder point 4 × (15 + 7) + 15 = 103.",
+        "They read 'Before rounding': 103 - 62 = 41, and below it the rounding to the supplier minimum: 60.",
         "They work out what happens next: (62 + 60) ÷ 4 = 30.5 days.",
         "They note to ask the supplier for a smaller minimum or a price break.",
       ],
-      outcome: "The overstock limit is the greater of 3 × 15 = 45 days and 2 × 18.75 = 37.5 days, that is 45. With 30.5 days, the product stays in **OK**: accepting the minimum is reasonable. The purchase is 60 because the minimum is a floor.",
+      outcome: "The overstock limit is the greater of 3 × 15 = 45 days and 2 × 25.75 = 51.5 days, that is 51.5. With 30.5 days, the product stays in **OK**: accepting the minimum is reasonable. The purchase is 60 because the minimum is a floor.",
     },
     {
       title: "Four days without rice",
@@ -242,7 +242,7 @@ export const depth: LessonDepth = {
     },
     {
       wrong: "Leaving the order frequency empty when you buy every two weeks.",
-      instead: "Type it on the supplier's record. Without it, the quantity lasts until the order arrives, but not until the next one does.",
+      instead: "Type it on the supplier's record. Without it, StockAI assumes 7 days and the quantity lasts one week after the delivery, not until the next order.",
     },
     {
       wrong: "Treating the supplier's minimum as a multiple and ordering 1,000 when 520 were needed.",

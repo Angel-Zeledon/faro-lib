@@ -113,44 +113,46 @@ export const depth: LessonDepth = {
     {
       title: 'Un cero de más cambia la decisión',
       situation:
-        'Café molido: se venden 12 por día, el proveedor tarda 10 días y el colchón de seguridad es 30. Vienen 40 en camino y la compra mínima es 48. En bodega hay 50, pero alguien escribió 500.',
+        'Café molido: se venden 12 por día, el proveedor tarda 10 días y le pides cada 7. Tu stock mínimo es 30 y la venta casi no varía, así que el colchón de seguridad es ese mínimo. Vienen 40 en camino y la compra mínima es 48. En bodega hay 50, pero alguien escribió 500.',
       table: {
         head: ['', 'Con 50 (real)', 'Con 500 (mal escrito)'],
         rows: [
-          ['Punto de pedido (12 × 10 + 30)', '150', '150'],
-          ['Cobertura (stock ÷ 12)', '4,2 días', '41,7 días'],
-          ['Señal', 'Pedir YA (menos de 5 días)', 'Sobra mercadería (30 días o más)'],
-          ['Cantidad sugerida', '60', '0'],
+          ['Punto de pedido (12 × 17 + 30)', '234', '234'],
+          ['Cobertura ((stock + en camino) ÷ 12)', '7,5 días', '45 días'],
+          ['Señal', 'Pedir pronto (menos de 19,5 días)', 'Sobra mercadería (39 días o más)'],
+          ['Cantidad sugerida', '144', '0'],
         ],
       },
       steps: [
-        'Pedir YA se enciende con menos de la mitad del tiempo de entrega: 10 × 0,5 = 5 días. Con 50 unidades hay 4,2.',
-        'La cantidad es 150 − 50 − 40 = 60. Como 60 es mayor que la compra mínima de 48, queda en 60.',
-        'Sobra mercadería empieza en lo mayor entre 3 veces la entrega (30 días) y el doble del punto de pedido (2 × 150 ÷ 12 = 25 días): 30 días. Con 500 hay 41,7.',
+        'El punto de pedido cubre la entrega y el pedido siguiente: 12 × (10 + 7) = 204 unidades, más el colchón de 30, son 234, o 19,5 días de venta.',
+        'La cobertura cuenta lo que hay y lo que viene en camino: (50 + 40) ÷ 12 = 7,5 días. Pedir YA se enciende con menos de la mitad del tiempo de entrega (10 × 0,5 = 5 días): no. Está por debajo de 19,5: Pedir pronto.',
+        'La cantidad es 234 − 50 − 40 = 144. Como 144 es mayor que la compra mínima de 48, queda en 144.',
+        'Sobra mercadería empieza en lo mayor entre 3 veces la entrega (30 días) y el doble del punto de pedido (2 × 19,5 = 39 días): 39 días. Con 500 hay (500 + 40) ÷ 12 = 45.',
       ],
-      result: 'Un dígito de más convirtió un pedido urgente de 60 unidades en "no pidas nada". Corregir esa celda en **Actualizar stock** devuelve la señal correcta.',
+      result: 'Un dígito de más convirtió un pedido de 144 unidades en "no pidas nada". Corregir esa celda en **Actualizar stock** devuelve la señal correcta.',
     },
     {
       title: '15 días supuestos contra 45 reales',
       situation:
-        'Un importador vende 8 por día de un repuesto y tiene 200. La venta varía 3 unidades por día y el nivel de servicio es 95 % (factor 1,645). El proveedor tarda 45 días, pero nadie lo cargó. El proveedor no tiene variabilidad ni frecuencia de pedido configuradas.',
+        'Un importador vende 8 por día de un repuesto y tiene 200. La venta varía 3 unidades por día y el nivel de servicio es 95 % (factor 1,645). El proveedor tarda 45 días, pero nadie lo cargó. El proveedor no tiene variabilidad ni frecuencia de pedido configuradas, así que StockAI supone que le pides cada 7 días.',
       table: {
         head: ['', 'Con 15 días (estimado)', 'Con 45 días (real)'],
         rows: [
-          ['Venta mientras llega', '8 × 15 = 120', '8 × 45 = 360'],
-          ['Colchón (1,645 × 3 × √días)', '19,11', '33,10'],
-          ['Punto de pedido', '139,11', '393,10'],
+          ['Días a cubrir (entrega + 7)', '15 + 7 = 22', '45 + 7 = 52'],
+          ['Venta en esos días', '8 × 22 = 176', '8 × 52 = 416'],
+          ['Colchón (1,645 × 3 × √días)', '23,15', '35,59'],
+          ['Punto de pedido', '199,15', '451,59'],
           ['Cobertura', '25 días', '25 días'],
           ['Señal', 'OK', 'Pedir pronto'],
-          ['Cantidad sugerida', '0', '194'],
+          ['Cantidad sugerida', '0', '252'],
         ],
       },
       steps: [
-        'Con 15 días: 139,11 ÷ 8 = 17,4 días. La cobertura de 25 está por encima, y sobra recién desde 45. La señal es OK.',
-        'Con 45 días: Pedir YA sería con menos de 22,5 días. Hay 25, así que no. Pero el punto de pedido equivale a 393,10 ÷ 8 = 49,1 días, y 25 está por debajo: Pedir pronto.',
-        'Cantidad: 393,10 − 200 = 193,10. Se redondea hacia arriba a 194 unidades.',
+        'Con 15 días: 199,15 ÷ 8 = 24,9 días. La cobertura de 25 queda apenas por encima, y sobra recién desde 49,8 (el doble del punto de pedido, que pasa los 45 de tres entregas). La señal es OK.',
+        'Con 45 días: Pedir YA sería con menos de 22,5 días. Hay 25, así que no. Pero el punto de pedido equivale a 451,59 ÷ 8 = 56,4 días, y 25 está por debajo: Pedir pronto.',
+        'Cantidad: 451,59 − 200 = 251,59. Se redondea hacia arriba a 252 unidades.',
       ],
-      result: 'Con el dato supuesto, la pantalla decía que no hacía falta pedir. Con el dato real faltan 194 unidades.',
+      result: 'Con el dato supuesto, la pantalla decía que no hacía falta pedir. Con el dato real faltan 252 unidades.',
     },
     {
       title: 'Un conteo con una recepción en medio',
@@ -299,7 +301,7 @@ export const depth: LessonDepth = {
   faq: [
     {
       q: '¿StockAI maneja lotes y fechas de vencimiento?',
-      a: 'No. Guarda una cantidad por producto y bodega. Lo vencido se descuenta con **Registrar salida**, motivo **Vencimiento**. Si tu base de datos tiene varias filas por lote, la sincronización las puede sumar.',
+      a: 'Sí, y es opcional. Anota la **vida útil** del producto y, al recibir, el **lote** con su fecha de vencimiento. StockAI avisa lo que está por vencer y recorta la compra a lo que alcanza a venderse antes de que venza. Si no lo usas, guarda una cantidad por producto y bodega, y lo vencido se descuenta con **Registrar salida**, motivo **Vencimiento**.',
     },
     {
       q: '¿Importar un archivo borra los productos que no vienen en él?',
@@ -307,7 +309,7 @@ export const depth: LessonDepth = {
     },
     {
       q: '¿Para qué sirve el stock mínimo?',
-      a: 'Se guarda, pero el semáforo no lo usa. La señal sale del punto de pedido, que se calcula con tu venta, los días de entrega y el colchón de seguridad.',
+      a: 'Es un piso para el colchón de seguridad. Si el colchón que calcula StockAI es 23,15 y tu mínimo es 40, se usa 40 y el punto de pedido sube: 8 × 22 + 40 = 216, en lugar de 199,15. La señal y la cantidad se mueven con él. Si el colchón calculado ya es mayor que tu mínimo, el mínimo no cambia nada.',
     },
     {
       q: 'Corregí una cantidad y una hora después volvió la anterior. ¿Por qué?',

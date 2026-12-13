@@ -113,44 +113,46 @@ export const depth: LessonDepth = {
     {
       title: 'Um zero a mais muda a decisão',
       situation:
-        'Café moído: vendem-se 12 por dia, o fornecedor demora 10 dias e a margem de segurança é 30. Há 40 a caminho e a compra mínima é 48. No depósito há 50, mas alguém digitou 500.',
+        'Café moído: vendem-se 12 por dia, o fornecedor demora 10 dias e você pede a ele a cada 7. Seu estoque mínimo é 30 e a venda quase não varia, então a margem de segurança é esse mínimo. Há 40 a caminho e a compra mínima é 48. No depósito há 50, mas alguém digitou 500.',
       table: {
         head: ['', 'Com 50 (real)', 'Com 500 (digitado errado)'],
         rows: [
-          ['Ponto de pedido (12 × 10 + 30)', '150', '150'],
-          ['Cobertura (estoque ÷ 12)', '4,2 dias', '41,7 dias'],
-          ['Sinal', 'Pedir JÁ (menos de 5 dias)', 'Excesso de estoque (30 dias ou mais)'],
-          ['Quantidade sugerida', '60', '0'],
+          ['Ponto de pedido (12 × 17 + 30)', '234', '234'],
+          ['Cobertura ((estoque + a caminho) ÷ 12)', '7,5 dias', '45 dias'],
+          ['Sinal', 'Pedir em breve (menos de 19,5 dias)', 'Excesso de estoque (39 dias ou mais)'],
+          ['Quantidade sugerida', '144', '0'],
         ],
       },
       steps: [
-        'Pedir JÁ acende com menos da metade do prazo de entrega: 10 × 0,5 = 5 dias. Com 50 unidades há 4,2.',
-        'A quantidade é 150 − 50 − 40 = 60. Como 60 é maior que a compra mínima de 48, fica em 60.',
-        'Excesso de estoque começa no maior entre 3 vezes a entrega (30 dias) e o dobro do ponto de pedido (2 × 150 ÷ 12 = 25 dias): 30 dias. Com 500 há 41,7.',
+        'O ponto de pedido cobre a entrega e o pedido seguinte: 12 × (10 + 7) = 204 unidades, mais a margem de 30, dá 234, ou 19,5 dias de venda.',
+        'A cobertura conta o que há e o que vem a caminho: (50 + 40) ÷ 12 = 7,5 dias. Pedir JÁ acende com menos da metade do prazo de entrega (10 × 0,5 = 5 dias): não é o caso. Está abaixo de 19,5: Pedir em breve.',
+        'A quantidade é 234 − 50 − 40 = 144. Como 144 é maior que a compra mínima de 48, fica em 144.',
+        'Excesso de estoque começa no maior entre 3 vezes a entrega (30 dias) e o dobro do ponto de pedido (2 × 19,5 = 39 dias): 39 dias. Com 500 há (500 + 40) ÷ 12 = 45.',
       ],
-      result: 'Um dígito a mais transformou um pedido urgente de 60 unidades em "não peça nada". Corrigir essa célula em **Atualizar estoque** devolve o sinal certo.',
+      result: 'Um dígito a mais transformou um pedido de 144 unidades em "não peça nada". Corrigir essa célula em **Atualizar estoque** devolve o sinal certo.',
     },
     {
       title: '15 dias supostos contra 45 reais',
       situation:
-        'Um importador vende 8 por dia de uma peça e tem 200. A venda varia 3 unidades por dia e o nível de serviço é 95% (fator 1,645). O fornecedor demora 45 dias, mas ninguém cadastrou. O fornecedor não tem variabilidade nem frequência de pedido configuradas.',
+        'Um importador vende 8 por dia de uma peça e tem 200. A venda varia 3 unidades por dia e o nível de serviço é 95% (fator 1,645). O fornecedor demora 45 dias, mas ninguém cadastrou. O fornecedor não tem variabilidade nem frequência de pedido configuradas, então o StockAI supõe que você pede a ele a cada 7 dias.',
       table: {
         head: ['', 'Com 15 dias (estimado)', 'Com 45 dias (real)'],
         rows: [
-          ['Venda enquanto chega', '8 × 15 = 120', '8 × 45 = 360'],
-          ['Margem (1,645 × 3 × √dias)', '19,11', '33,10'],
-          ['Ponto de pedido', '139,11', '393,10'],
+          ['Dias a cobrir (entrega + 7)', '15 + 7 = 22', '45 + 7 = 52'],
+          ['Venda nesses dias', '8 × 22 = 176', '8 × 52 = 416'],
+          ['Margem (1,645 × 3 × √dias)', '23,15', '35,59'],
+          ['Ponto de pedido', '199,15', '451,59'],
           ['Cobertura', '25 dias', '25 dias'],
           ['Sinal', 'OK', 'Pedir em breve'],
-          ['Quantidade sugerida', '0', '194'],
+          ['Quantidade sugerida', '0', '252'],
         ],
       },
       steps: [
-        'Com 15 dias: 139,11 ÷ 8 = 17,4 dias. A cobertura de 25 está acima, e o excesso só começa em 45. O sinal é OK.',
-        'Com 45 dias: Pedir JÁ seria com menos de 22,5 dias. Há 25, então não. Mas o ponto de pedido equivale a 393,10 ÷ 8 = 49,1 dias, e 25 está abaixo: Pedir em breve.',
-        'Quantidade: 393,10 − 200 = 193,10. Arredonda-se para cima: 194 unidades.',
+        'Com 15 dias: 199,15 ÷ 8 = 24,9 dias. A cobertura de 25 fica logo acima, e o excesso só começa em 49,8 (o dobro do ponto de pedido, que passa dos 45 de três entregas). O sinal é OK.',
+        'Com 45 dias: Pedir JÁ seria com menos de 22,5 dias. Há 25, então não. Mas o ponto de pedido equivale a 451,59 ÷ 8 = 56,4 dias, e 25 está abaixo: Pedir em breve.',
+        'Quantidade: 451,59 − 200 = 251,59. Arredonda-se para cima: 252 unidades.',
       ],
-      result: 'Com o dado suposto, a tela dizia que não era preciso pedir. Com o dado real faltam 194 unidades.',
+      result: 'Com o dado suposto, a tela dizia que não era preciso pedir. Com o dado real faltam 252 unidades.',
     },
     {
       title: 'Uma contagem com um recebimento no meio',
@@ -299,7 +301,7 @@ export const depth: LessonDepth = {
   faq: [
     {
       q: 'O StockAI controla lotes e datas de vencimento?',
-      a: 'Não. Guarda uma quantidade por produto e depósito. O vencido é descontado com **Registrar saída**, motivo **Vencimento**. Se o seu banco de dados tem várias linhas por lote, a sincronização pode somá-las.',
+      a: 'Sim, e é opcional. Anote a **vida útil** do produto e, ao receber, o **lote** com a data de vencimento. O StockAI avisa o que está para vencer e reduz a compra ao que dá para vender antes de vencer. Se você não usa, ele guarda uma quantidade por produto e depósito, e o vencido é descontado com **Registrar saída**, motivo **Vencimento**.',
     },
     {
       q: 'Importar um arquivo apaga os produtos que não vêm nele?',
@@ -307,7 +309,7 @@ export const depth: LessonDepth = {
     },
     {
       q: 'Para que serve o estoque mínimo?',
-      a: 'Ele é guardado, mas o semáforo não o usa. O sinal sai do ponto de pedido, que é calculado com a sua venda, os dias de entrega e a margem de segurança.',
+      a: 'É um piso para a margem de segurança. Se a margem que o StockAI calcula é 23,15 e o seu mínimo é 40, usa-se 40 e o ponto de pedido sobe: 8 × 22 + 40 = 216, em vez de 199,15. O sinal e a quantidade se movem com ele. Se a margem calculada já é maior que o seu mínimo, o mínimo não muda nada.',
     },
     {
       q: 'Corrigi uma quantidade e uma hora depois voltou a anterior. Por quê?',

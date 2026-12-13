@@ -53,7 +53,7 @@ export const glossary: { term: string; def: string }[] = [
   { term: "SKU", def: "Código que identifica um produto. Suas vendas, seu estoque e seus pedidos se ligam por ele, por isso precisa estar escrito igual em todos os arquivos." },
   { term: "Teste histórico", def: "Previsão que oculta os últimos períodos e é comparada com o que já aconteceu, para medir sem esperar. O StockAI nunca a usa para planejar compras." },
   { term: "Transferência", def: "Mover estoque de um depósito para outro em vez de comprar. Enquanto viaja, conta como a caminho para o depósito que a recebe." },
-  { term: "Unidades por caixa", def: "Quantas unidades vêm em uma caixa fechada do fornecedor. O Plano com restrições do Painel de compras a usa para pedir caixas completas." },
+  { term: "Unidades por caixa", def: "Quantas unidades vêm em uma caixa fechada do fornecedor. A quantidade sugerida e o Plano com restrições do Painel de compras a usam para pedir caixas completas." },
   { term: "Valor do estoque", def: "Estoque vezes custo unitário, somado. Só entram os produtos com custo registrado; sem nenhum custo, a tela mostra um traço e não um zero." },
   { term: "Variabilidade", def: "O quanto algo muda de uma vez para outra: a venda de um dia para outro ou o tempo que um fornecedor leva. Mais variabilidade pede mais estoque de segurança." },
   { term: "Vendas perdidas", def: "O que teria sido vendido e não foi por falta de produto. Não fica registro delas; o StockAI as estima só quando há provas de que o estoque estava em zero." },

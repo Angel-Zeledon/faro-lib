@@ -54,7 +54,7 @@ export const glossary: { term: string; def: string }[] = [
   { term: "Tiempo de entrega", def: "Días entre hacer el pedido y tener la mercadería. Si nadie lo cargó y no hay datos, StockAI supone 15 días y lo marca como estimado." },
   { term: "Tiempo de entrega aprendido", def: "Promedio de los días que de verdad tarda un proveedor, sacado de las recepciones completas. Desde la tercera reemplaza al que escribiste." },
   { term: "Transferencia", def: "Mover stock de una bodega a otra en lugar de comprar. Mientras viaja cuenta como en camino para la bodega que la recibe." },
-  { term: "Unidades por caja", def: "Cuántas unidades trae una caja cerrada del proveedor. La usa el Plan con restricciones del Panel de compras para pedir cajas completas." },
+  { term: "Unidades por caja", def: "Cuántas unidades trae una caja cerrada del proveedor. La usan la cantidad sugerida y el Plan con restricciones del Panel de compras para pedir cajas completas." },
   { term: "Valor del inventario", def: "Stock por costo unitario, sumado. Solo entran los productos con costo registrado; sin ningún costo, la pantalla no muestra un cero sino un guion." },
   { term: "Variabilidad", def: "Cuánto cambia algo de una vez a otra: la venta de un día a otro o el tiempo que tarda un proveedor. Más variabilidad pide más stock de seguridad." },
   { term: "Ventas perdidas", def: "Lo que se habría vendido y no se vendió por falta de producto. No queda registro de ellas; StockAI las estima solo cuando hay pruebas de que el stock estaba en cero." },

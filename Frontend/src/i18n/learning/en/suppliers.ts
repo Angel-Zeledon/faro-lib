@@ -41,16 +41,16 @@ export const depth: LessonDepth = {
       body: [
         '**Variability (days)** says how much the delivery can move. If it usually arrives in 15 but sometimes in 18, put 3. A new card comes with 3. Until there are 3 complete deliveries, the one you typed is used; after that, StockAI uses the real variation of the recorded deliveries.',
         'More variability means more safety stock, which is the cushion of units for high sales or late suppliers. The cushion joins two doubts: how much you will sell and how long it will take. With an irregular supplier, the second usually weighs more than the first.',
-        '**Order frequency (days)** is how often you buy from them. If you order once a week, put 7. Then the suggested quantity lasts for the delivery days plus those 7, because you will not order again until next week. Empty means you order when needed. This figure is not learned: only you know it.',
+        '**Order frequency (days)** is how often you buy from them. If you order once a week, put 7. Then the suggested quantity lasts for the delivery days plus those 7, because you will not order again until next week. If you leave it empty, StockAI uses the frequency it learned from your orders with that supplier (with 3 or more order days) and, if there is none yet, assumes 7 days and labels it as an assumption. What you type outranks what it learned.',
       ],
       warn: 'A variability of 0 tells StockAI that this supplier is never late. If that is not true, your cushion falls short exactly on the day they are late.',
     },
     {
       title: 'Minimums: per product and per supplier',
       body: [
-        'They are two different rules. The minimum per product, or MOQ (minimum order quantity), is on the product card as **Minimum per order**. It is a floor: if you need to buy 60 and the minimum is 100, 100 are suggested; if you need 130, 130 are suggested. It is not a multiple. For closed cases there is **Units per case**.',
+        'They are two different rules. The minimum per product, or MOQ (minimum order quantity), is on the product card as **Minimum per order**. It is a floor: if you need to buy 60 and the minimum is 100, 100 are suggested; if you need 130, 130 are suggested. It is not a multiple. For closed cases there is **Units per case**: the suggested quantity is rounded up to whole cases, after the minimum is applied.',
         'The supplier’s minimum is about the whole order, and it is on their card, under **Minimum order and shipping**: **Minimum order (amount)** and **Minimum order (units)**. **Capacity per shipment (m³)**, **Capacity per shipment (kg)** and **Cost per shipment** go there too, for those who fill trucks or containers.',
-        'The Purchasing Panel calculates product by product and only knows the MOQ. The supplier data is used by the **Constrained plan**, on the same Panel: it fits all the quantities together to the budget, the cases, the price breaks and the minimums, and says why each one changed. It is a proposal: it creates no orders.',
+        'The Purchasing Panel calculates product by product and knows the MOQ and the product's cases. The supplier data is used by the **Constrained plan**, on the same Panel: it fits all the quantities together to the budget, the cases, the price breaks and the minimums, and says why each one changed. It is a proposal: it creates no orders.',
       ],
       steps: [
         'On the supplier card fill in **Minimum order and shipping**.',
