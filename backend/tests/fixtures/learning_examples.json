@@ -1,0 +1,644 @@
+{
+  "_doc": [
+    "Every numeric purchasing example the product teaches, with the inputs it starts from and the numbers it prints.",
+    "backend/tests/test_learning_examples.py runs the REAL functions of backend/inventory/service.py on `inputs` and",
+    "asserts they reproduce `published` and every scenario within `tolerance`; it also asserts that each file in",
+    "`texts` still contains the strings in `needles`, so the content and this fixture cannot drift apart silently.",
+    "A text edit that changes a number must change this file in the same commit (and the other way round).",
+    "",
+    "inputs: d = units per day, sd = daily demand std, L = lead time (days), R = review period (days; 7 when the",
+    "supplier has no cadence of its own), lead_time_std (days), service_level, min_stock (floor under the safety",
+    "stock, units), moq, case_pack.",
+    "scenarios: the signal and the quantity are read against the inventory POSITION, stock + incoming due inside",
+    "L+R (the semaforo rule since the supply-chain quick wins; every incoming figure below arrives inside that window).",
+    "published.order_now_below_days / overstock_at_days are the coverage boundaries of the signal, in days."
+  ],
+  "tolerance_default": 0.06,
+  "examples": [
+    {
+      "id": "docs-reorder-point-round-numbers",
+      "backs": [
+        "Frontend/src/i18n/docs/concepts.ts: 'conceptos/punto-de-reorden' example, ES and EN"
+      ],
+      "inputs": {
+        "d": 10,
+        "sd": 0,
+        "L": 15,
+        "R": 7,
+        "min_stock": 40
+      },
+      "published": {
+        "safety_stock": 40,
+        "reorder_point": 260,
+        "reorder_point_days": 26,
+        "order_now_below_days": 7.5,
+        "overstock_at_days": 52
+      },
+      "scenarios": [
+        {
+          "stock": 300,
+          "signal": "OK",
+          "quantity": 0
+        },
+        {
+          "stock": 200,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 60
+        },
+        {
+          "stock": 70,
+          "signal": "PEDIR_YA"
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/docs/concepts.ts": [
+          "**260 unidades**",
+          "**260 units**",
+          "desde 520 unidades",
+          "from 520 units"
+        ]
+      }
+    },
+    {
+      "id": "learning-concepts-worked-example",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/concepts.ts: examples[0] 'Punto de reorden y cantidad, paso a paso'"
+      ],
+      "inputs": {
+        "d": 20,
+        "sd": 6,
+        "L": 12,
+        "R": 7,
+        "lead_time_std": 2,
+        "service_level": 0.95
+      },
+      "published": {
+        "safety_stock": 78.62,
+        "reorder_point": 458.62,
+        "reorder_point_days": 22.9
+      },
+      "scenarios": [
+        {
+          "stock": 250,
+          "incoming": 60,
+          "coverage_days": 15.5,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 149
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/concepts.ts": [
+          "458,62",
+          "310 ÷ 20 = 15,5 días"
+        ],
+        "Frontend/src/i18n/learning/en/concepts.ts": [
+          "458.62",
+          "310 ÷ 20 = 15.5 days"
+        ],
+        "Frontend/src/i18n/learning/pt/concepts.ts": [
+          "458,62",
+          "310 ÷ 20 = 15,5 dias"
+        ]
+      }
+    },
+    {
+      "id": "learning-concepts-service-level-cost",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/concepts.ts: examples[1] 'Cuánto cuesta subir el nivel de servicio' (z printed rounded to 3 decimals, hence the wider tolerance)"
+      ],
+      "inputs": {
+        "d": 20,
+        "sd": 6,
+        "L": 12,
+        "R": 7,
+        "lead_time_std": 2
+      },
+      "unit_cost": 5,
+      "service_levels": [
+        {
+          "service_level": 0.9,
+          "safety_stock": 61.27,
+          "money": 306.35
+        },
+        {
+          "service_level": 0.95,
+          "safety_stock": 78.62,
+          "money": 393.1
+        },
+        {
+          "service_level": 0.97,
+          "safety_stock": 89.9,
+          "money": 449.5
+        },
+        {
+          "service_level": 0.99,
+          "safety_stock": 111.16,
+          "money": 555.8
+        }
+      ],
+      "tolerance": 0.05,
+      "texts": {
+        "Frontend/src/i18n/learning/es/concepts.ts": [
+          "61,27",
+          "89,90",
+          "111,16"
+        ],
+        "Frontend/src/i18n/learning/en/concepts.ts": [
+          "61.27",
+          "89.90",
+          "111.16"
+        ]
+      }
+    },
+    {
+      "id": "learning-inventory-15-days-assumed",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/inventory.ts: examples[1] '15 días supuestos contra 45 reales', column 15 days"
+      ],
+      "inputs": {
+        "d": 8,
+        "sd": 3,
+        "L": 15,
+        "R": 7,
+        "service_level": 0.95
+      },
+      "published": {
+        "safety_stock": 23.15,
+        "reorder_point": 199.15,
+        "reorder_point_days": 24.9,
+        "order_now_below_days": 7.5,
+        "overstock_at_days": 49.8
+      },
+      "scenarios": [
+        {
+          "stock": 200,
+          "coverage_days": 25,
+          "signal": "OK",
+          "quantity": 0
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/inventory.ts": [
+          "199,15",
+          "23,15"
+        ],
+        "Frontend/src/i18n/learning/en/inventory.ts": [
+          "199.15",
+          "23.15"
+        ],
+        "Frontend/src/i18n/learning/pt/inventory.ts": [
+          "199,15",
+          "23,15"
+        ]
+      }
+    },
+    {
+      "id": "learning-inventory-45-days-real",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/inventory.ts: examples[1] '15 días supuestos contra 45 reales', column 45 days"
+      ],
+      "inputs": {
+        "d": 8,
+        "sd": 3,
+        "L": 45,
+        "R": 7,
+        "service_level": 0.95
+      },
+      "published": {
+        "safety_stock": 35.59,
+        "reorder_point": 451.59,
+        "reorder_point_days": 56.4,
+        "order_now_below_days": 22.5,
+        "overstock_at_days": 135
+      },
+      "scenarios": [
+        {
+          "stock": 200,
+          "coverage_days": 25,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 252
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/inventory.ts": [
+          "451,59",
+          "35,59",
+          "251,59"
+        ],
+        "Frontend/src/i18n/learning/en/inventory.ts": [
+          "451.59",
+          "35.59",
+          "251.59"
+        ],
+        "Frontend/src/i18n/learning/pt/inventory.ts": [
+          "451,59",
+          "35,59",
+          "251,59"
+        ]
+      }
+    },
+    {
+      "id": "learning-inventory-minimum-stock-floor",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/inventory.ts: faq '¿Para qué sirve el stock mínimo?'"
+      ],
+      "inputs": {
+        "d": 8,
+        "sd": 3,
+        "L": 15,
+        "R": 7,
+        "service_level": 0.95,
+        "min_stock": 40
+      },
+      "published": {
+        "safety_stock": 40,
+        "reorder_point": 216,
+        "reorder_point_days": 27
+      },
+      "scenarios": [
+        {
+          "stock": 200,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 16
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/inventory.ts": [
+          "8 × 22 + 40 = 216"
+        ],
+        "Frontend/src/i18n/learning/en/inventory.ts": [
+          "8 × 22 + 40 = 216"
+        ],
+        "Frontend/src/i18n/learning/pt/inventory.ts": [
+          "8 × 22 + 40 = 216"
+        ]
+      }
+    },
+    {
+      "id": "learning-inventory-coffee-typo",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/inventory.ts: examples[0] 'Un cero de más cambia la decisión'"
+      ],
+      "inputs": {
+        "d": 12,
+        "sd": 0,
+        "L": 10,
+        "R": 7,
+        "min_stock": 30,
+        "moq": 48
+      },
+      "published": {
+        "safety_stock": 30,
+        "reorder_point": 234,
+        "reorder_point_days": 19.5,
+        "order_now_below_days": 5,
+        "overstock_at_days": 39
+      },
+      "scenarios": [
+        {
+          "stock": 50,
+          "incoming": 40,
+          "coverage_days": 7.5,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 144
+        },
+        {
+          "stock": 500,
+          "incoming": 40,
+          "coverage_days": 45,
+          "signal": "SOBRESTOCK",
+          "quantity": 0
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/inventory.ts": [
+          "12 × 17 + 30",
+          "234"
+        ],
+        "Frontend/src/i18n/learning/en/inventory.ts": [
+          "12 × 17 + 30",
+          "234"
+        ],
+        "Frontend/src/i18n/learning/pt/inventory.ts": [
+          "12 × 17 + 30",
+          "234"
+        ]
+      }
+    },
+    {
+      "id": "learning-concepts-case-pack",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/concepts.ts: lesson 'Cuánto pedir: mínimo, cajas y lo que viene en camino'"
+      ],
+      "inputs": {
+        "d": 1,
+        "sd": 0,
+        "L": 30,
+        "R": 7,
+        "case_pack": 24
+      },
+      "published": {
+        "reorder_point": 37
+      },
+      "scenarios": [
+        {
+          "stock": 0,
+          "signal": "PEDIR_YA",
+          "quantity": 48
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/concepts.ts": [
+          "37 y la caja trae 24"
+        ],
+        "Frontend/src/i18n/learning/en/concepts.ts": [
+          "37 and a box holds 24"
+        ],
+        "Frontend/src/i18n/learning/pt/concepts.ts": [
+          "37 e a caixa traz 24"
+        ]
+      }
+    },
+    {
+      "id": "landing-learn-reorder-point",
+      "backs": [
+        "Frontend/src/i18n/landingLearn{,.en,.pt}.ts: callouts 'Ejemplo (números inventados)'"
+      ],
+      "inputs": {
+        "d": 10,
+        "sd": 0,
+        "L": 12,
+        "R": 7,
+        "min_stock": 25
+      },
+      "published": {
+        "safety_stock": 25,
+        "reorder_point": 215,
+        "reorder_point_days": 21.5
+      },
+      "scenarios": [
+        {
+          "stock": 250,
+          "signal": "OK",
+          "quantity": 0
+        },
+        {
+          "stock": 200,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 15
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/landingLearn.ts": [
+          "10 × (12 + 7) + 25 = 215"
+        ],
+        "Frontend/src/i18n/landingLearn.en.ts": [
+          "10 × (12 + 7) + 25 = 215"
+        ],
+        "Frontend/src/i18n/landingLearn.pt.ts": [
+          "10 × (12 + 7) + 25 = 215"
+        ]
+      }
+    },
+    {
+      "id": "landing-signal-thresholds",
+      "backs": [
+        "Frontend/src/i18n/landing.ts and landing.pt.ts: signals[].example (20/day, 15-day lead time, 5-day safety stock = 100 units)"
+      ],
+      "inputs": {
+        "d": 20,
+        "sd": 0,
+        "L": 15,
+        "R": 7,
+        "min_stock": 100
+      },
+      "published": {
+        "safety_stock": 100,
+        "reorder_point": 540,
+        "reorder_point_days": 27,
+        "order_now_below_days": 7.5,
+        "overstock_at_days": 54
+      },
+      "scenarios": [
+        {
+          "stock": 140,
+          "signal": "PEDIR_YA"
+        },
+        {
+          "stock": 400,
+          "signal": "PEDIR_PRONTO"
+        },
+        {
+          "stock": 700,
+          "signal": "OK"
+        },
+        {
+          "stock": 1080,
+          "signal": "SOBRESTOCK"
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/landing.ts": [
+          "150 a 540 unidades",
+          "540 a 1.080 unidades",
+          "150 to 540 units",
+          "540 to 1,080 units"
+        ],
+        "Frontend/src/i18n/landing.pt.ts": [
+          "150 a 540 unidades",
+          "540 a 1.080 unidades"
+        ]
+      }
+    },
+    {
+      "id": "learning-concepts-lead-time-declared",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/concepts.ts: examples 'El proveedor que dice siete y tarda doce', before the learning (7 days declared)"
+      ],
+      "inputs": {
+        "d": 40,
+        "sd": 10,
+        "L": 7,
+        "R": 7,
+        "service_level": 0.95
+      },
+      "published": {
+        "safety_stock": 61.55,
+        "reorder_point": 621.55
+      },
+      "scenarios": [
+        {
+          "stock": 500,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 122
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/concepts.ts": [
+          "621,55"
+        ],
+        "Frontend/src/i18n/learning/en/concepts.ts": [
+          "621.55"
+        ],
+        "Frontend/src/i18n/learning/pt/concepts.ts": [
+          "621,55"
+        ]
+      }
+    },
+    {
+      "id": "learning-concepts-lead-time-learned",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/concepts.ts: examples 'El proveedor que dice siete y tarda doce', after three receptions (9, then 14, then 13 days; weighted by lead_time_stats)"
+      ],
+      "lead_time_observations_newest_first": [
+        13,
+        14,
+        9
+      ],
+      "inputs": {
+        "d": 40,
+        "sd": 10,
+        "L": 12,
+        "lead_time_std": 2.4648,
+        "R": 7,
+        "service_level": 0.95
+      },
+      "published": {
+        "safety_stock": 177.33,
+        "reorder_point": 937.33
+      },
+      "scenarios": [
+        {
+          "stock": 500,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 438
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/concepts.ts": [
+          "937,33",
+          "12,3 días"
+        ],
+        "Frontend/src/i18n/learning/en/concepts.ts": [
+          "937.33",
+          "12.3 days"
+        ],
+        "Frontend/src/i18n/learning/pt/concepts.ts": [
+          "937,33",
+          "12,3 dias"
+        ]
+      }
+    },
+    {
+      "id": "learning-concepts-forty-one-needed-sixty-minimum",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/concepts.ts: examples 'Cuarenta y una necesarias y sesenta de mínimo'"
+      ],
+      "inputs": {
+        "d": 4,
+        "sd": 0,
+        "L": 15,
+        "R": 7,
+        "min_stock": 15,
+        "moq": 60
+      },
+      "published": {
+        "safety_stock": 15,
+        "reorder_point": 103,
+        "reorder_point_days": 25.75,
+        "overstock_at_days": 51.5
+      },
+      "scenarios": [
+        {
+          "stock": 62,
+          "coverage_days": 15.5,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 60
+        },
+        {
+          "stock": 122,
+          "coverage_days": 30.5,
+          "signal": "OK",
+          "quantity": 0
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/concepts.ts": [
+          "4 × (15 + 7) + 15 = 103",
+          "103 - 62 = 41"
+        ],
+        "Frontend/src/i18n/learning/en/concepts.ts": [
+          "4 × (15 + 7) + 15 = 103",
+          "103 - 62 = 41"
+        ],
+        "Frontend/src/i18n/learning/pt/concepts.ts": [
+          "4 × (15 + 7) + 15 = 103",
+          "103 - 62 = 41"
+        ]
+      }
+    },
+    {
+      "id": "learning-today-six-stock-levels",
+      "backs": [
+        "Frontend/src/i18n/learning/{es,en,pt}/today.ts: examples 'El mismo producto con seis niveles de stock'"
+      ],
+      "inputs": {
+        "d": 10,
+        "sd": 0,
+        "L": 10,
+        "R": 7,
+        "min_stock": 40
+      },
+      "published": {
+        "safety_stock": 40,
+        "reorder_point": 210,
+        "reorder_point_days": 21,
+        "order_now_below_days": 5,
+        "overstock_at_days": 42
+      },
+      "scenarios": [
+        {
+          "stock": 49,
+          "signal": "PEDIR_YA",
+          "quantity": 161
+        },
+        {
+          "stock": 50,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 160
+        },
+        {
+          "stock": 209,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 1
+        },
+        {
+          "stock": 211,
+          "signal": "OK",
+          "quantity": 0
+        },
+        {
+          "stock": 419,
+          "signal": "OK",
+          "quantity": 0
+        },
+        {
+          "stock": 420,
+          "signal": "SOBRESTOCK",
+          "quantity": 0
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/today.ts": [
+          "son 210 unidades"
+        ],
+        "Frontend/src/i18n/learning/en/today.ts": [
+          "is 210 units"
+        ],
+        "Frontend/src/i18n/learning/pt/today.ts": [
+          "são 210 unidades"
+        ]
+      }
+    }
+  ]
+}
