@@ -206,3 +206,49 @@ Discrepancies (doc → code), all verified by executing `backend/inventory/servi
 6. **Coordination ruling:** Task 1 makes the purchase signal use inventory position (physical + incoming due within L+R). Write the
    content for that NEW behaviour: "Aprende" `landingLearn.ts:489` ("existencias más lo que viene en camino") becomes correct — keep it and
    make the academy say the same. Do not document Task 2–4 changes beyond what is listed here; a follow-up will.
+
+## Task 6: The profiler never takes a customer column as the series key
+
+**Finding (executed with the real `DataProfiler`):** with columns `fecha, cliente, codigo_producto, cantidad` the proposed
+group key is `cliente`; with `codigo_producto` first it is the SKU (`ForecastingCore/forecasting_core/data/profiler.py:792-815`:
+"cliente"/"customer" are in the name-hint list and the first match wins). The proposal reaches the upload screen
+(`backend/api/v1/configuration.py:216`, `backend/sessions/data_gate.py:109-115`).
+
+**Required behaviour:** columns named like cliente/customer/client/razón social/RUC/NIT/RFC are never proposed as the group
+key; when both a customer-like and a product-like column exist, the product column is the key, the customer column is kept as
+an attribute (not dropped), and the gate tells the user (i18n). Runs after Task 4 merges (same files).
+**Tests:** both column orders ⇒ SKU key; customer column preserved; notice emitted.
+
+## Task 7: Data ingestion stops losing or distorting rows
+
+**Findings (executed):**
+- Guided read truncates at `MAX_ROWS = 400_000` silently (`ForecastingCore/forecasting_core/data/guidance_io.py:20,89,118`,
+  `backend/dataframes/guided.py:42-54`; auto-applied `Frontend/src/app/ventas/page.tsx:1088`; `rows_in` recorded after
+  truncation `backend/guided/service.py:176-177`): 1.34 M rows → 937,624 lost, verdict "ready".
+- Append (UI, inbound email, file drop) keeps the last row per (date, sku[, store]) (`backend/dataframes/sales_merge.py:98-110`):
+  invoice lines 5, 2, −1 ⇒ −1; re-sending one day of 3 rows shrinks a 10-row history to 3; `added` can be negative.
+- Leading zeros lost in training when the SKU header is not matched by `_CODE_COLUMN` (`data/loader.py:227-229,296-298`):
+  "Clave"/"Modelo"/"No. Parte" ⇒ "00123" → 123 ⇒ inventory SIN_DATOS.
+- Sales "1.250" read as 1.25 with no question (gate only asks about decimal comma, `data/gate.py:341-363`); stock import already
+  has `dot_is_ambiguous` (`backend/utils/stock_import.py:286`).
+- Store → warehouse match by `lower().strip()` without accents (`backend/inventory/service.py:3397-3404,3653-3656`);
+  warehouses by exact LOWER text (`warehouse_service.py:69-74`).
+- Stock import is upsert-only (absent SKUs keep old stock) and duplicate lot rows keep the last (`backend/api/v1/inventory.py:840-845`).
+
+**Required behaviour:**
+1. Guided read: if the file exceeds `MAX_ROWS`, block with finding `file_too_long_for_guide` (i18n, says the row count and that the
+   file will be processed without the guided preview or must be split) — never apply on a truncated grid; `rows_in` counts the real rows.
+2. `merge_sales`: within one incoming file rows with the same key are SUMMED (credit notes included as negatives); an incoming
+   date range replaces the stored rows of those keys for that range as a block; stats report rows received, aggregated, replaced,
+   added (never negative).
+3. The column mapped to SKU (and store/location) is always read as text in every loader path (guided xlsx, CSV, Excel), whatever its header.
+4. Gate detector `ambiguous_dot_thousands` for the quantity column mirroring `dot_is_ambiguous`; asks the user; the answer is stored with
+   the dataset so recurring loads reuse it.
+5. One normalisation helper for names used as join keys (trim, collapse spaces, casefold, strip accents and trailing punctuation like
+   "S.A."/"SA") — reuse Task 1's helper if it fits, else extend it — applied to store→warehouse, warehouse lookup and canonical names.
+   Unmatched stores in sales produce a visible warning listing them.
+6. Stock import options (default shown in the preview, chosen per load): "SKUs ausentes = 0" vs "sin cambio", and "sumar filas
+   duplicadas (lotes)" vs "última fila"; the preview says how many rows each option affects.
+**Tests:** every finding above becomes a test with the auditor's synthetic case (scripts in the session scratchpad `audit/c-data/`
+`t1_formats.py`…`t9_guided_zeros_chain.py`).
+Runs after Tasks 1, 3 and 4 merge (shared files: gate.py, loader paths, service.py store mapping).
