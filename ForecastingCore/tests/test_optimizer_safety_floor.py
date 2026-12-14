@@ -124,3 +124,32 @@ def test_the_fallback_also_orders_up_to_the_floor():
     assert result.status == "fallback"
     assert _ordered(result) == pytest.approx(59.0)
     assert max(result.floor_shortfalls.values()) == pytest.approx(0.0)
+
+
+def test_a_stockout_penalty_under_the_purchase_price_does_not_ration_the_floor():
+    # Stockout multiplier 0.5: penalty 1 against a unit price of 2. No demand,
+    # nothing on hand, the floor (19 whole units) binds at bucket 8 only (lead
+    # 7, horizon 8). Charged at the stockout penalty alone, leaving the
+    # cushion unbuilt costs 19 x 1 = 19, against 19 x 2 = 38 to buy it, so
+    # the floor would never be met. Charged at max(penalty, price x 1.01) =
+    # 2.02, leaving it costs 19 x 2.02 = 38.38 > 38 + holding (19 x 0.0011),
+    # so the plan buys the 19.
+    inp = _inp(stock=0.0, horizon=8, stockout=1.0)
+    inp.demand[("A", "W1")] = [0.0] * 8
+    result = optimize(inp)
+    assert result.status == "optimal"
+    assert _ordered(result) == pytest.approx(19.0)
+    assert result.floor_shortfalls[("A", "W1", 8)] == pytest.approx(0.0)
+
+
+def test_whole_unit_floor_can_buy_one_more_than_the_panel_when_demand_is_fractional():
+    # Documented difference (see the module docstring). Demand 13 x 10 + 10.5
+    # = 140.5 over the horizon, 100 on hand: D - pos = 40.5. Panel:
+    # ceil(40.5 + 18.1) = 59. Plan: orders are whole units and the floor is
+    # ceil(18.1) = 19, so it must end at >= 19: 100 + q - 140.5 >= 19 ->
+    # q >= 59.5 -> 60.
+    inp = _inp()
+    inp.demand[("A", "W1")] = [10.0] * 13 + [10.5]
+    result = optimize(inp)
+    assert result.status == "optimal"
+    assert _ordered(result) == pytest.approx(60.0)

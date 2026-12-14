@@ -30,10 +30,11 @@ Unmet demand is bounded by demand: short[i,w,t] <= demand[i,w,t]. A larger
 
 Safety-stock floor (per i,w with SS[i,w] > 0, for t > lead_time_buckets[i]):
   inv[i,w,t] + below[i,w,t] >= ceil(SS[i,w])
-  SOFT: `below` is charged the SKU's stockout penalty per unit and bucket, so
-  the model is never infeasible and leaving the cushion unbuilt costs what a
-  stockout costs. It binds only from the first bucket an order can land in:
-  before that nothing bought can help, and a floor there would only make the
+  SOFT: `below` is charged max(stockout penalty, unit cost x (1 + 1e-2)) per
+  unit and bucket, so the model is never infeasible and leaving the cushion
+  unbuilt costs what a stockout costs — and never less than buying the unit,
+  or the plan would ration stock it holds. It binds only from the first
+  bucket an order can land in: before that nothing bought can help, and a floor there would only make the
   plan hold units back from customers to keep the cushion. The floor is held
   in WHOLE units, ceil(SS), because orders are whole units: against 18.1 the
   plan would otherwise buy 58 and leave 0.1 of a customer's demand unmet
@@ -41,6 +42,12 @@ Safety-stock floor (per i,w with SS[i,w] > 0, for t > lead_time_buckets[i]):
   ceil(demand x P + SS - position) = 59. SS itself is the Panel's own figure,
   resolved by the caller (the engine stays DB-free); shortfalls are reported
   against it, not against the rounded floor.
+  Known difference from the Panel: orders are whole units and the floor is
+  ceil(SS), while the Panel rounds the whole quantity once, ceil(D - pos + SS).
+  When D - pos is fractional the plan can buy ONE unit more than the Panel
+  (D - pos = 40.5, SS = 18.1: the Panel orders ceil(58.6) = 59; the plan
+  needs 40.5 + 19 = 59.5 -> 60). Not changed on purpose: with whole units
+  bought, a fractional floor is met only by rounding the stock up.
 
 Shipment linking (per fixed-cost lane a->b, bucket t and SKU i):
   transfer[i,a,b,t] - M[i] * ship[a,b,t] <= 0
@@ -255,9 +262,25 @@ def _lanes_with_fixed_cost(inp: OptimizationInput) -> List[Tuple[str, str]]:
     )
 
 
+# How far above the purchase price the safety-stock penalty sits at least.
+_BELOW_PENALTY_EPS = 1e-2
+
+
 def _has_floor(inp: OptimizationInput) -> bool:
     """Whether any (sku, warehouse) carries a positive safety stock."""
     return any(float(v or 0.0) > 0 for v in (inp.safety_stock or {}).values())
+
+
+def _below_penalty(inp: OptimizationInput, sku: str) -> float:
+    """Per-unit, per-bucket charge for ending under the safety stock.
+
+    At least the SKU's stockout penalty, and never under what a unit costs to
+    buy (plus a sliver): with a penalty below the purchase price (a stockout
+    multiplier under 1) leaving the cushion unbuilt would be the cheaper way to
+    "meet" it, and the plan would hold back stock it already has.
+    """
+    return max(float(inp.stockout_cost[sku]),
+               float(inp.order_cost.get(sku, 0.0)) * (1.0 + _BELOW_PENALTY_EPS))
 
 
 def _floor_shortfalls(inp: OptimizationInput, inventory) -> Dict[Tuple[str, str, int], float]:
@@ -335,7 +358,7 @@ def build_problem(inp: OptimizationInput) -> MilpProblem:
                     k = idx.below_idx(i, w, t)
                     if (float(inp.safety_stock.get((i, w), 0.0) or 0.0) > 0
                             and t > inp.lead_time_buckets.get(i, 0)):
-                        c[k] = inp.stockout_cost[i]
+                        c[k] = _below_penalty(inp, i)
                     else:
                         ub[k] = 0  # no floor here: the variable is inert
                 # Lead time: orders can't arrive before lead_time_buckets[i]
