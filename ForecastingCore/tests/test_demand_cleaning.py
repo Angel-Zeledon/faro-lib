@@ -560,6 +560,18 @@ class TestSuspectedStockouts:
         _, r4 = recover_suspected_stockouts(weekly(range(30, 34)), "date", "qty", "sku", "")
         assert r4.n_recovered == 4
 
+    @pytest.mark.parametrize("freq,caps", [
+        ("D", (28, 14)),
+        # 14 // 7 = 2 is under the 3-bucket minimum run: the floor sets it.
+        ("W-MON", (4, 3)),
+        # 28 // 30 = 14 // 30 = 0: both caps are the floor, 3 months.
+        ("MS", (3, 3)),
+    ])
+    def test_run_caps_per_cadence_are_the_documented_ones(self, freq, caps):
+        """Wave A polish: the per-cadence table in `_run_caps`' docstring."""
+        from forecasting_core.data.censoring import _run_caps
+        assert _run_caps(pd.Series(pd.date_range("2024-01-01", periods=24, freq=freq))) == caps
+
     def test_a_sku_with_usable_stock_is_judged_by_its_stock_only(self):
         df = _steady(zeros=range(40, 46))
         df["stock"] = 100.0

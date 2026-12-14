@@ -123,7 +123,8 @@ class TestEtsDampedTrend:
         state = res["state"]
         assert state["damped"] is True
         phi = state["params"]["damping_trend"]
-        assert phi is not None and 0.0 < float(phi) <= 1.0
+        # Strictly below 1: phi = 1 is an undamped trend wearing the flag.
+        assert phi is not None and 0.0 < float(phi) < 1.0
 
     def test_test_window_forecast_is_damped_too(self, monkeypatch):
         """The scored fit, not only the served one, is built with damped_trend."""

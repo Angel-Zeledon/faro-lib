@@ -358,7 +358,8 @@ def _recover(
 # inventing weeks of sales for a dead product is worse than leaving it: such
 # runs are REPORTED, never lifted. The caps are in DAYS and converted to each
 # series' own buckets (a weekly series: 4 weeks, and 3 when trailing — never
-# below SUSPECTED_MIN_RUN, or no run could be lifted at all).
+# below SUSPECTED_MIN_RUN, or no run could be lifted at all; per-cadence table
+# in `_run_caps`).
 #
 # What it deliberately does not touch:
 # * a SKU with usable stock data — the stock is the evidence there;
@@ -435,7 +436,23 @@ class SuspectedStockoutReport:
 
 
 def _run_caps(dates: pd.Series) -> tuple[int, int]:
-    """(interior cap, trailing cap) in this series' buckets, from the day caps."""
+    """(interior cap, trailing cap) in this series' buckets, from the day caps.
+
+    Floor division by the median step, never below SUSPECTED_MIN_RUN (a cap
+    under the minimum run would make every run unliftable). Per cadence:
+
+        cadence   step   interior            trailing
+        daily      1     28 days             14 days
+        weekly     7     4 weeks (28 days)   3 weeks (21 days; 14 // 7 = 2,
+                                             raised to the floor)
+        monthly   30     3 months (~90 days) 3 months (~90 days; both 0,
+                                             raised to the floor)
+
+    So the floor, not the day caps, decides the weekly trailing cap and both
+    monthly caps: a coarse series can have a lifted run longer in days than a
+    daily one. That is the price of being able to lift anything at that grain:
+    a run of 3 buckets is the shortest one the chance test judges.
+    """
     steps = dates.diff().dropna().dt.days
     step = max(1, int(round(float(steps.median())))) if len(steps) else 1
     return (max(SUSPECTED_MIN_RUN, SUSPECTED_MAX_RUN_DAYS // step),

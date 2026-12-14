@@ -598,3 +598,32 @@ class TestGateRound1:
             assert gate.detect_forward_buy_bursts(
                 _frame(_forward_buy(7, tail=20)), "date", "demand", "sku") == []
         assert any("burst" in r.message.lower() for r in caplog.records)
+
+
+class TestALiftedValleyIsNotUndone:
+    """Wave A polish: bursts are applied in order, and a later burst whose run
+    overlaps an earlier burst's valley used to cap the ORIGINAL values of its
+    run, writing the un-lifted valley back over the lift. Two bursts are forced
+    here (the detector rarely produces the overlap on its own) so the order
+    of the writes is what is tested."""
+
+    def test_a_later_overlapping_burst_keeps_the_earlier_lift(self, monkeypatch):
+        from forecasting_core.data import bursts as b
+        y = np.full(40, 10.0)
+        y[10:14] = 20.0          # peak A: 4 x 10 over the baseline -> 40 removed
+        y[14:20] = 2.0           # its valley: room 6 x 8 = 48 -> lifted by 40/48 each
+        first = b.Burst(start=10, end=13, kind=b.KIND_PEAK_VALLEY, state=STATE_CONFIRMED,
+                        baseline=10.0, original_units=80.0, excess_units=40.0,
+                        capped_units=40.0, valley_start=14, valley_end=19)
+        # A second run inside that valley (baseline 5): capping its ORIGINAL
+        # values, min(2, 5) = 2, would put the valley back where it was.
+        second = b.Burst(start=16, end=18, kind=b.KIND_PRICE_DROP, state=STATE_CONFIRMED,
+                         baseline=5.0, original_units=6.0, excess_units=0.0,
+                         capped_units=6.0)
+        monkeypatch.setattr(b, "find_series_bursts", lambda *a, **k: [first, second])
+        out, report = winsorise_bursts(_frame(y), "date", "demand", "sku")
+        lifted = 2.0 + 8.0 * 40.0 / 48.0
+        assert out["demand"].iloc[14:20].tolist() == pytest.approx([lifted] * 6)
+        assert out["demand"].iloc[10:14].tolist() == [10.0] * 4
+        # Mass: 40 removed from the peak, 40 put back into the valley.
+        assert out["demand"].sum() == pytest.approx(y.sum())
