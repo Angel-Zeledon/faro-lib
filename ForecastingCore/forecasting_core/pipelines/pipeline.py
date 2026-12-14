@@ -202,6 +202,17 @@ class Pipeline:
         )
 
     def run(self, on_progress: Optional[Callable[[dict], None]] = None) -> PipelineResults:
+        """Execute the full pipeline end-to-end — see `_run`.
+
+        Every score in the run is computed with the tenant's own stockout
+        multiplier: the scope is opened here, around everything, so no runner
+        has to be handed it (see evaluation/metrics.py).
+        """
+        from forecasting_core.evaluation.metrics import stockout_multiplier_scope
+        with stockout_multiplier_scope(self.config.business.stockout_cost_multiplier):
+            return self._run(on_progress)
+
+    def _run(self, on_progress: Optional[Callable[[dict], None]] = None) -> PipelineResults:
         """
         Execute the full pipeline end-to-end.
 
@@ -953,11 +964,13 @@ class Pipeline:
           column) for the ML/global rows, in each statistical runner's own
           `horizon_steps` for the rest — not hidden, but two SKUs' figures can
           still cover different numbers of steps.
-        * `cost` uses the product's standard 3:1 shortfall-to-surplus ratio for
-          every tenant, not the tenant's configured stockout multiplier. The
-          configured value drives the actual order quantity; here it would only
-          have to be threaded through six model runners to change a ranking it
-          rarely reorders.
+        * `cost` and `cost_horizon` are scored with the tenant's configured
+          stockout multiplier: `run` opens `stockout_multiplier_scope` for the
+          whole run and every runner's `evaluate_all` reads it. The one place
+          it does not reach on its own is work a runner fans out to a thread
+          pool (the per-SKU Trainer with more than one worker), which scores
+          with the product default unless it submits through
+          `contextvars.copy_context().run`.
         """
         champions: Dict[str, str] = {}
         self._outperformed_by_baseline = []
