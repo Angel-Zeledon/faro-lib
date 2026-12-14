@@ -456,13 +456,14 @@ def collapse_duplicates(rows: list[dict], mode: str = DUPLICATES_LAST) -> tuple[
     repeated = 0
     for r in rows:
         key = (r["sku"], r.get("warehouse"))
-        if key not in out:
+        kept = out.get(key)
+        if kept is None:
             out[key] = dict(r)
             continue
         repeated += 1
-        kept = out[key]
         total = None
-        if mode == DUPLICATES_SUM and kept.get("current_stock") is not None                 and r.get("current_stock") is not None:
+        if (mode == DUPLICATES_SUM and kept.get("current_stock") is not None
+                and r.get("current_stock") is not None):
             total = kept["current_stock"] + r["current_stock"]
         kept.update(r)
         if total is not None:
@@ -471,13 +472,17 @@ def collapse_duplicates(rows: list[dict], mode: str = DUPLICATES_LAST) -> tuple[
 
 
 def absent_pairs(existing: set, file_rows: list[dict], default_warehouse: str,
-                 in_scope=None) -> list[tuple]:
+                 in_scope=None, named_skus=()) -> list[tuple]:
     """(sku, warehouse) pairs on file that the file does not list, restricted to
     the warehouses the file covers (a sheet for "Norte" never touches "Sur").
+
+    `named_skus` are SKUs the file names but whose row could not be used (bad
+    number, missing stock): they are NOT absent, whatever warehouse they are in.
     `in_scope(warehouse) -> bool` narrows it for a warehouse-scoped caller."""
+    named = set(named_skus)
     listed = {(r["sku"], r.get("warehouse") or default_warehouse) for r in file_rows}
     covered = {wh for _sku, wh in listed}
     return sorted(
         (sku, wh) for sku, wh in existing
-        if wh in covered and (sku, wh) not in listed and (in_scope is None or in_scope(wh)))
-
+        if wh in covered and (sku, wh) not in listed and sku not in named
+        and (in_scope is None or in_scope(wh)))

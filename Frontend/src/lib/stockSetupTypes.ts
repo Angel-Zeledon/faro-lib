@@ -89,7 +89,7 @@ export interface StockImportPreview {
   fields:            string[]
   /** The two per-load choices, each with its default and how many rows it touches. */
   import_options?: {
-    absent_skus:    { default: 'keep' | 'zero'; choices: string[]; affected_rows: number }
+    absent_skus:    { default: 'keep' | 'zero'; choices: string[]; affected_rows: number; skipped_synced?: number }
     duplicate_rows: { default: 'last' | 'sum'; choices: string[]; affected_rows: number }
   }
   /** The one thing a file cannot answer about itself: whether the dot in
@@ -125,4 +125,7 @@ export interface StockImportResult {
   only_fill_missing?: boolean
   /** Products on file the file did not list that were set to 0 (when asked). */
   absent_zeroed?: number
+  /** Absent products left alone: a live sync owns their stock / "do not overwrite" was on. */
+  absent_skipped_synced?: number
+  absent_skipped_only_fill?: number
 }

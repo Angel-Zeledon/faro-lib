@@ -513,3 +513,47 @@ def test_preview_shows_defaults_and_how_many_rows_each_choice_touches(client, au
 def test_unknown_option_is_refused(client, auth_headers):
     r = _post_opts(client, auth_headers, b"sku,current_stock\nX1,1\n", absent_skus="delete")
     assert r.status_code == 422 and r.json()["error_code"] == "inventory_import_option_invalid"
+
+
+# ── Fix round 1: what "absent = 0" must never touch ──────────────────────────
+
+def test_absent_zero_never_zeroes_a_sku_whose_row_failed_to_parse(client, auth_headers):
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    # b is NAMED by the file but its quantity is garbage: it is rejected, not absent.
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},11\n{b},N/D\n".encode(), absent_skus="zero"))
+    assert _stock_of(b) == 20.0
+    assert data["error_count"] >= 1
+
+
+def test_absent_zero_is_skipped_when_only_fill_missing_is_on(client, auth_headers):
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},11\n".encode(),
+                          absent_skus="zero", only_fill_missing="true"))
+    assert _stock_of(b) == 20.0
+    assert data["absent_zeroed"] == 0 and data["absent_skipped_only_fill"] >= 1
+
+
+def test_absent_zero_skips_stock_owned_by_a_live_sync(client, auth_headers, monkeypatch):
+    from backend.inventory_sync import ownership
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    monkeypatch.setattr(ownership, "owned_keys", lambda tenant_id, skus=None, warehouse_visible=None: {
+        "items": [{"sku": b, "warehouse": "principal", "profile_id": "p", "fields": ["current_stock"]}],
+        "profiles": [], "truncated": False})
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},11\n".encode(), absent_skus="zero"))
+    assert _stock_of(b) == 20.0 and data["absent_skipped_synced"] >= 1
+
+
+def test_preview_counts_absent_rows_in_the_chosen_warehouse(client, auth_headers):
+    a, b, c = _sku(), _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,warehouse,current_stock\n{b},Norte,1\n{c},Sur,1\n".encode()))
+    files = {"file": ("s.csv", f"sku,current_stock\n{a},3\n".encode(), "text/csv")}
+    prev = _ok(client.post("/api/v1/inventory/bulk/preview", headers=auth_headers, files=files, data={"warehouse": "Norte"}))
+    # only products of Norte can be absent; Sur's c is out of the file's scope
+    assert prev["import_options"]["absent_skus"]["affected_rows"] >= 1
+    prev2 = _ok(client.post("/api/v1/inventory/bulk/preview", headers=auth_headers,
+                            files={"file": ("s.csv", f"sku,current_stock\n{a},3\n".encode(), "text/csv")},
+                            data={"warehouse": "Bodega Inexistente"}))
+    assert prev2["import_options"]["absent_skus"]["affected_rows"] == 0

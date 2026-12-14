@@ -80,7 +80,7 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
         // file leaves the machine, which is the whole value of doing it here.
         setLocal(validateStockCsv(await f.text()))
       }
-      const pv = await previewStockImport(f, undefined, { silent: true })
+      const pv = await previewStockImport(f, undefined, { silent: true }, defaultWarehouse)
       setPreview(pv)
       setMapping(pv.mapping)
     } catch (e) {
@@ -96,7 +96,7 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
     setMapping(next)
     setBusy(true)
     try {
-      const pv = await previewStockImport(file, next, { silent: true })
+      const pv = await previewStockImport(file, next, { silent: true }, defaultWarehouse)
       setPreview(pv)
     } catch (e) {
       setErrorKey(isApiError(e) && e.code ? `errors.${e.code}` : 'errors.inventory_import_bad_mapping')
@@ -440,8 +440,18 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
                       <span>{c(`setupStock.import.${label}`)}</span>
                     </label>
                   ))}
+                  {g.key === 'absent' && absentSkus === 'zero' && (preview.import_options?.absent_skus.skipped_synced ?? 0) > 0 && (
+                    <span style={{ display: 'block', color: AMBER, fontSize: 11.5 }}>
+                      {c('setupStock.import.absent_synced', { count: preview.import_options?.absent_skus.skipped_synced ?? 0 })}
+                    </span>
+                  )}
+                  {g.key === 'absent' && absentSkus === 'zero' && onlyFillMissing && (
+                    <span style={{ display: 'block', color: AMBER, fontSize: 11.5 }}>
+                      {c('setupStock.import.absent_only_fill')}
+                    </span>
+                  )}
                   <span style={{ display: 'block', color: 'var(--dim)', fontSize: 11.5 }}>
-                    {c(`setupStock.import.${g.rows}`, { count: g.affected })}
+                    {c(`setupStock.import.${g.rows}_${g.affected === 1 ? 'one' : 'many'}`, { count: g.affected })}
                   </span>
                 </fieldset>
               ))}
@@ -476,6 +486,17 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
               : result.only_fill_missing && result.imported === 0
                 ? c('setupStock.import.done_nothing_to_fill')
                 : c('setupStock.import.done', { count: result.imported })}
+            {(result.absent_zeroed ?? 0) > 0 && (
+              <span style={{ display: 'block', marginTop: 4 }}>
+                {c('setupStock.import.absent_zeroed_done', { count: result.absent_zeroed ?? 0 })}
+              </span>
+            )}
+            {((result.absent_skipped_synced ?? 0) + (result.absent_skipped_only_fill ?? 0)) > 0 && (
+              <span style={{ display: 'block', color: AMBER, marginTop: 4 }}>
+                {c('setupStock.import.absent_skipped_done',
+                   { count: (result.absent_skipped_synced ?? 0) + (result.absent_skipped_only_fill ?? 0) })}
+              </span>
+            )}
             {/* Rows that parsed cleanly and still did not reach the database.
                 `imported` did shrink, so the number was never a lie — but "83
                 products imported" after a clean 120-row preview was the only
