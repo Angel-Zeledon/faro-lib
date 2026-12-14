@@ -7,7 +7,7 @@ import type { SessionLibraryQuery } from '@/lib/api'
 import type { SessionStatus, SessionSummary } from '@/lib/types'
 import { EmptyState, ErrorState, LoadingState, SkeletonTable } from '@/components/ui/States'
 import Card from '@/components/ui/Card'
-import ResponsiveTable, { type Column } from '@/components/ui/ResponsiveTable'
+import ResponsiveTable, { type Column, type RowActionsContext } from '@/components/ui/ResponsiveTable'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
@@ -122,6 +122,7 @@ export default function SessionsHistoryPage() {
   // Inline rename state — one row at a time.
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName,  setEditName]  = useState('')
+  const [editInSheet, setEditInSheet] = useState(false)
   const [saving,    setSaving]    = useState(false)
   const phone = useBreakpoint() === 'phone'
   // The failed run being re-queued, so its button cannot be pressed twice.
@@ -157,12 +158,16 @@ export default function SessionsHistoryPage() {
 
   useEffect(() => { load(true) }, [load])
 
-  const startRename = (s: SessionSummary) => {
+  // `inSheet`: the rename input lives in the detail sheet (always on a phone,
+  // and when started from the sheet on a tablet), so the name cell must not
+  // mount a second one behind it.
+  const startRename = (s: SessionSummary, inSheet = false) => {
     setEditingId(s.session_id)
     setEditName(s.name)
+    setEditInSheet(inSheet)
   }
 
-  const cancelRename = () => { setEditingId(null); setEditName('') }
+  const cancelRename = () => { setEditingId(null); setEditName(''); setEditInSheet(false) }
 
   const saveRename = async () => {
     if (!editingId || saving) return
@@ -337,7 +342,7 @@ export default function SessionsHistoryPage() {
       style: { fontWeight: 600, minWidth: 180 },
       cellProps: (_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.name' : undefined }),
       cardCell: s => s.name,
-      cell: s => editingId === s.session_id ? (
+      cell: s => editingId === s.session_id && !editInSheet ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               onClick={e => e.stopPropagation()}>
           <input
@@ -443,11 +448,11 @@ export default function SessionsHistoryPage() {
 
   // The row's buttons: the pinned last cell on a tablet or desktop, under the
   // card on a phone (components/ui/ResponsiveTable `rowActions`).
-  const rowActions = (s: SessionSummary, idx: number) => {
+  const rowActions = (s: SessionSummary, idx: number, { tier, openDetail }: RowActionsContext) => {
     const isEditing = editingId === s.session_id
     const archived = !!s.archived_at
     return (
-      <span data-tour={idx === 0 ? 'ses.actions' : undefined} style={{ display: 'inline-flex', alignItems: 'center' }}>
+      <>
           {s.status === 'COMPLETED' && canCompareReality && (
             <button className="tap" onClick={() => openAccuracy(s)} title={t('sessions.compare_reality')}
                     aria-label={t('sessions.compare_reality')} style={iconBtnStyle}>
@@ -470,7 +475,10 @@ export default function SessionsHistoryPage() {
           )}
           {canEdit && !isEditing && (
             <>
-              <button className="tap" data-voice-opens onClick={() => startRename(s)}
+              <button className="tap" data-voice-opens onClick={() => {
+                        // A phone card has no room for an inline input: rename in the sheet.
+                        if (tier === 'phone') { startRename(s, true); openDetail() } else startRename(s)
+                      }}
                       data-tour={idx === 0 ? 'ses.rename' : undefined}
                       title={t('sessions.rename_action')}
                       aria-label={t('sessions.rename_action')} style={iconBtnStyle}>
@@ -503,7 +511,7 @@ export default function SessionsHistoryPage() {
               )}
             </>
           )}
-      </span>
+      </>
     )
   }
 
@@ -545,7 +553,7 @@ export default function SessionsHistoryPage() {
         )}
         {canEdit && (
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="mobile-btn mobile-btn-secondary" data-voice-opens onClick={() => startRename(d)}>
+            <button className="mobile-btn mobile-btn-secondary" data-voice-opens onClick={() => startRename(d, true)}>
               <Pencil size={16} aria-hidden="true" /> {t('sessions.rename_action')}
             </button>
             {d.archived_at ? (
@@ -667,6 +675,7 @@ export default function SessionsHistoryPage() {
                 statusTone={s => STATUS_TONE[s.status] ?? 'neutral'}
                 onRowOpen={s => { if (editingId !== s.session_id) openResults(s) }}
                 rowActions={rowActions}
+                actionsCellProps={(_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.actions' : undefined })}
                 renderDetail={renderDetail}
                 onDetailClose={cancelRename}
                 rowProps={(s, idx) => ({

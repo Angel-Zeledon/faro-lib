@@ -1,11 +1,12 @@
 'use client'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import Table, { Th, Td, Tr, type TableSize } from '@/components/ui/Table'
 import ScrollX from '@/components/ui/ScrollX'
 import BottomSheet from '@/components/mobile/BottomSheet'
 import { MobileList, MobileCard, type StatusTone } from '@/components/mobile/MobileList'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import type { Tier } from '@/lib/breakpoints'
 import { useLanguage } from '@/contexts/LanguageContext'
 import {
   cardFromColumns, detailColumns, hiddenColumns, visibleColumns,
@@ -46,6 +47,13 @@ export type { Column, CardRole, AttrMap } from '@/components/ui/responsiveTableM
  * never a column. Wrap it in a `Card` yourself on
  * tablet and desktop; the phone list draws its own border.
  */
+/** What a row's buttons may need to know: the layout, and a way to open the detail sheet. */
+export interface RowActionsContext {
+  tier: Tier
+  /** Open this row's detail sheet (phone and tablet). */
+  openDetail: () => void
+}
+
 export interface ResponsiveTableProps<T> {
   rows: T[]
   getKey: (row: T) => string
@@ -57,7 +65,9 @@ export interface ResponsiveTableProps<T> {
    * tablet and desktop, under the card on phone, the footer of the default
    * detail sheet. Give icon buttons the `tap` class so they are 44 px below 1280.
    */
-  rowActions?: (row: T, index: number) => React.ReactNode
+  rowActions?: (row: T, index: number, ctx: RowActionsContext) => React.ReactNode
+  /** `data-*` / `aria-*` for the pinned actions `<td>` (e.g. a tour anchor). */
+  actionsCellProps?: (row: T, index: number) => AttrMap
   /**
    * Custom content for the detail sheet, which this component owns on phone
    * and tablet (screens do not branch on tier). Omit it and the sheet lists the
@@ -80,7 +90,7 @@ export interface ResponsiveTableProps<T> {
     onToggle: (key: string) => void
     /** Header checkbox. Omit for no select-all. */
     onToggleAll?: () => void
-    /** Accessible name of a row's checkbox (default: the row's title text). */
+    /** Accessible name of a row's checkbox (default: the row's title text). On phone each card gets a 44 px toggle. */
     rowLabel?: (row: T) => string
   }
   /** `data-*`, `aria-*`, `title` and `style` for each `<tr>`. */
@@ -108,7 +118,7 @@ function fromInnerControl(e: React.SyntheticEvent): boolean {
 }
 
 export default function ResponsiveTable<T>({
-  rows, getKey, columns, onRowOpen, rowActions, renderDetail, onDetailClose, empty, size = 'md',
+  rows, getKey, columns, onRowOpen, rowActions, actionsCellProps, renderDetail, onDetailClose, empty, size = 'md',
   caption, selection, rowProps, rowHover, statusTone, hintKey, minWidth,
 }: ResponsiveTableProps<T>) {
   const { t } = useLanguage()
@@ -116,6 +126,12 @@ export default function ResponsiveTable<T>({
   const [width, setWidth] = useState(0)
   const [detailKey, setDetailKey] = useState<string | null>(null)
   const onWidth = useCallback((w: number) => setWidth(w), [])
+
+  // A sheet left open while the window grows to desktop would float over a
+  // table that has no way to show it.
+  useEffect(() => {
+    if (tier === 'desktop' && detailKey !== null) { setDetailKey(null); onDetailClose?.() }
+  }, [tier, detailKey, onDetailClose])
 
   if (rows.length === 0 && empty !== undefined) return <>{empty}</>
 
@@ -151,7 +167,9 @@ export default function ResponsiveTable<T>({
       </dl>
     )
     const footer = custom?.footer ?? (rowActions
-      ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{rowActions(detailRow, detailIndex)}</div>
+      ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {rowActions(detailRow, detailIndex, { tier, openDetail: () => setDetailKey(getKey(detailRow)) })}
+        </div>
       : undefined)
     return (
       <BottomSheet open onClose={() => { closeDetail(); onDetailClose?.() }} title={title} footer={footer}>
@@ -179,7 +197,12 @@ export default function ResponsiveTable<T>({
                 status={c.status === undefined || c.status === null ? undefined
                   : { label: c.status, tone: statusTone?.(row) ?? 'neutral' }}
                 selected={selection?.selected.has(key)}
-                actions={rowActions?.(row, index)}
+                actions={rowActions?.(row, index, { tier, openDetail: () => setDetailKey(key) })}
+                select={selection ? {
+                  checked: selection.selected.has(key),
+                  onChange: () => selection.onToggle(key),
+                  label: selection.rowLabel?.(row) ?? nameOf(row, index),
+                } : undefined}
                 onClick={() => {
                   if (renderDetail || !onRowOpen) setDetailKey(key)
                   else onRowOpen(row)
@@ -209,6 +232,16 @@ export default function ResponsiveTable<T>({
   const stickyLeft: React.CSSProperties = { left: checkW }
   const pinEnd = tablet ? 'rt-sticky rt-sticky-end' : undefined
 
+  // "Ver detalle": its own column when there are no row actions, otherwise it
+  // shares the pinned actions cell (one cell of padding less in a tight table).
+  const detailButton = (key: string, rowName: string | undefined) => (
+    <button type="button" className="tap-feedback rt-detail-btn"
+            onClick={() => setDetailKey(key)}
+            aria-label={rowName ? t('responsive.row_detail_for', { name: rowName }) : t('responsive.row_detail')}>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button>
+  )
+
   const table = (
     <Table size={size} minWidth={tablet ? undefined : minWidth} scroll={!tablet}>
       {caption && <caption style={{
@@ -234,7 +267,7 @@ export default function ResponsiveTable<T>({
               {c.header}
             </Th>
           ))}
-          {dropped.length > 0 && <Th size={size} aria-label={t('responsive.row_detail')} style={{ width: 56 }} />}
+          {dropped.length > 0 && !rowActions && <Th size={size} aria-label={t('responsive.row_detail')} style={{ width: 56 }} />}
           {rowActions && <Th size={size} className={pinEnd} style={tablet ? { right: 0 } : undefined} />}
         </tr>
       </thead>
@@ -275,20 +308,18 @@ export default function ResponsiveTable<T>({
                   {c.cell(row, index)}
                 </Td>
               ))}
-              {dropped.length > 0 && (
+              {dropped.length > 0 && !rowActions && (
                 <Td size={size} align="right" onClick={e => e.stopPropagation()}>
-                  <button type="button" className="tap-feedback rt-detail-btn"
-                          onClick={() => setDetailKey(key)}
-                          aria-label={rowName ? t('responsive.row_detail_for', { name: rowName }) : t('responsive.row_detail')}>
-                    <ChevronRight size={18} aria-hidden="true" />
-                  </button>
+                  {detailButton(key, rowName)}
                 </Td>
               )}
               {rowActions && (
                 <Td size={size} align="right" className={pinEnd}
+                    {...(actionsCellProps?.(row, index) ?? {})}
                     style={{ whiteSpace: 'nowrap', ...(tablet ? { right: 0 } : {}) }}
                     onClick={e => e.stopPropagation()}>
-                  {rowActions(row, index)}
+                  {dropped.length > 0 && detailButton(key, rowName)}
+                  {rowActions(row, index, { tier, openDetail: () => setDetailKey(key) })}
                 </Td>
               )}
             </Tr>

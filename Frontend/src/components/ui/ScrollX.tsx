@@ -90,16 +90,36 @@ export default function ScrollX({ children, hintKey, className, style, label, on
     return () => { ro.disconnect(); mo?.disconnect() }
   }, [measure])
 
-  // Offer the hint once per session, the first time there is something to reveal.
+  // Offer the hint once per session, the first time there is something to
+  // reveal. Layout settles over a few frames (fonts, a column dropping at
+  // 900 px), so the first "overflowing" measurement is not trusted: decide two
+  // frames later, on a fresh reading, and only then mark it seen.
+  const movedRef = useRef(false)
   useEffect(() => {
-    if (hintKey && canRight && !hint && !hintSeen(hintKey)) {
-      markHintSeen(hintKey)
-      setHint(true)
-    }
+    if (!hintKey || !canRight || hint || hintSeen(hintKey)) return
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const el = scrollerRef.current
+        if (!el || el.scrollWidth <= el.clientWidth + 1) return   // it settled: nothing to reveal
+        markHintSeen(hintKey)
+        setHint(true)
+      })
+    })
+    return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2) }
   }, [hintKey, canRight, hint])
+
+  // The overflow went away while the hint was up (a resize): take it back, and
+  // forget it was shown, since nobody had a chance to act on it.
+  useEffect(() => {
+    if (!hint || canRight || movedRef.current) return
+    setHint(false)
+    if (hintKey) try { sessionStorage.removeItem(HINT_PREFIX + hintKey) } catch { /* ignore */ }
+  }, [hint, canRight, hintKey])
 
   const onScroll = () => {
     measure()
+    movedRef.current = true
     if (hint) setHint(false)
   }
 
