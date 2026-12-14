@@ -156,3 +156,26 @@ def test_the_response_shape_is_unchanged():
     assert set(a) == {"sku", "display_name", "supplier", "baseline_diaria", "peak_value",
                       "uplift_pct", "peak_date", "days_until_peak", "lead_time_days",
                       "order_by_date", "already_late", "signal"}
+
+
+# -- A curve too short for the weekly-cycle test (Wave A polish, Task 4 minor) --
+# Rule (c) needs two full weeks of day-to-day changes (15 points). A 14-day
+# horizon has 14: the cycle cannot be measured, and a lead time shorter than a
+# week could compare a batch week against batch-free days. On such a curve the
+# baseline spans at least one full week, so a weekly pattern is averaged on
+# both sides of the comparison.
+
+@pytest.mark.parametrize("offset", range(7))
+@pytest.mark.parametrize("lead", [1, 3, 5])
+def test_a_14_day_curve_of_weekly_batches_is_not_a_spike(offset, lead):
+    # 5 a day of steady sales plus a batch of 70 one day a week.
+    values = [5.0 + (70.0 if (i + offset) % 7 == 0 else 0.0) for i in range(14)]
+    assert _spikes(values, lead) == [], f"offset={offset} lead={lead}"
+
+
+def test_a_real_step_on_a_14_day_curve_is_still_a_spike():
+    values = [10.0] * 7 + [30.0] * 7
+    (a,) = _spikes(values, 3)
+    # Baseline over the first full week (10), the higher week (30): +200 %.
+    assert a["baseline_diaria"] == 10.0 and a["peak_value"] == 30.0
+    assert a["uplift_pct"] == 200

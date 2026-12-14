@@ -2534,9 +2534,14 @@ export default function HoyPage() {
                 {formatCoverage(item.coverage_days)} {coverageUnitLabel(briefing?.coverage_unit, roundCoverage(item.coverage_days), t)} {t('hoy.reason_coverage_suffix')}
                </span>
               )}
-              {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null && (
+              {/* A projected excess with no unit cost is still listed (the PO
+                  can still be reduced); its value is unknown, not zero. */}
+              {((item.excess_from_incoming ? item.position_value : item.inventory_value) != null
+                || item.excess_from_incoming) && (
                <span style={{ fontSize: 13, fontWeight: 600, color: C.text, fontVariantNumeric: 'tabular-nums' }}>
-                {fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)}
+                {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null
+                  ? fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)
+                  : '—'}
                </span>
               )}
              </div>
@@ -2798,8 +2803,13 @@ function HoyMobileExtras({ briefing, optimization, optimizationLoading, canEdit,
          )}
          <ExcessFromIncomingNote show={item.excess_from_incoming} size={12} />
         </span>
-        {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null && (
-         <strong style={{ fontSize: 14, fontWeight: 600, color: C.text, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)}</strong>
+        {((item.excess_from_incoming ? item.position_value : item.inventory_value) != null
+          || item.excess_from_incoming) && (
+         <strong style={{ fontSize: 14, fontWeight: 600, color: C.text, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+          {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null
+            ? fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)
+            : '—'}
+         </strong>
         )}
        </li>
       ))}

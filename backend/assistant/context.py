@@ -367,9 +367,13 @@ def _demand(data: AccountData) -> Section | None:
                      f"vs forecast over the last 14 days")
     for s in (b.get("demand_spikes") or [])[:3]:
         name = s.get("display_name") or s.get("sku")
+        # `peak_value` is the mean of the highest 7-day window, not the value
+        # of the peak day (`get_demand_spikes`, rule (a)); `peak_date` is the
+        # highest day inside that week.
         lines.append(
-            f"- Upcoming demand peak for {name}: {_num(s.get('peak_value'))} per period on "
-            f"{s.get('peak_date')} (+{_num(s.get('uplift_pct'))}% over normal); order by "
+            f"- Upcoming demand peak for {name}: averaging {_num(s.get('peak_value'))} per "
+            f"period over the week around {s.get('peak_date')} (+{_num(s.get('uplift_pct'))}% "
+            f"over the lead-time average); order by "
             f"{s.get('order_by_date')}" + (" — ALREADY LATE" if s.get("already_late") else ""))
     if not lines:
         return None

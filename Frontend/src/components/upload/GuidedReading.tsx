@@ -40,6 +40,9 @@ const APPLIED_CODES = new Set([
   'date_text_months', 'date_two_digit_year', 'date_timezone', 'date_order_inferred',
   'columns_swapped', 'demand_currency', 'demand_negatives', 'conflicting_duplicates',
   'demand_text_values', 'dates_in_future',
+  // The person said the demand column is dispatches/orders and chose to plan
+  // on it anyway: a provenance worth repeating, never a silent choice.
+  'demand_sell_in_confirmed',
 ])
 
 type Translate = (k: string, p?: Params) => string

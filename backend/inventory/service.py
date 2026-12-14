@@ -28,6 +28,7 @@ from backend.inventory.supplier_key import by_supplier_key, name_key, supplier_k
 from backend.inventory import abc_xyz as _abc_xyz
 from backend.inventory import signal_thresholds as _sig_th
 from backend.inventory import service_target as _svc_target
+from backend.inventory import forecast_adjustment_service as _fa_svc
 from backend.inventory.service_target import SERVICE_TARGET_CYCLE, SERVICE_TARGET_FILL_RATE
 
 log = logging.getLogger(__name__)
@@ -548,6 +549,26 @@ def delete_stock(tenant_id: str, sku: str) -> None:
     )
 
 
+def _tenant_zone(tenant_id: str):
+    """The tenant's tzinfo (never raises — falls back to the default zone).
+    Imported lazily: the reader lives in the API layer."""
+    from backend.api.v1.timezone import zoneinfo_of
+    return zoneinfo_of(tenant_id)
+
+
+def tenant_today(tenant_id: str, now: Optional[datetime] = None) -> date:
+    """The tenant's calendar day — the one clock the semáforo reads.
+
+    `today` used to be the SERVER's local date while an order's `ordered_at`
+    was its UTC date: on a UTC server a Costa Rican order placed at 9 pm was
+    dated tomorrow, and from 6 pm on `today` had already rolled over, so an
+    arrival could be judged a day off (Wave A polish, Task 1 minor). Both are
+    the tenant's calendar date now (`api/v1/timezone.py`, default Costa Rica).
+    """
+    now = now or datetime.now(timezone.utc)
+    return now.astimezone(_tenant_zone(tenant_id)).date()
+
+
 def get_incoming_detail(tenant_id: str) -> list[dict]:
     """THE definition of "stock already on its way" — one row per open source.
 
@@ -642,6 +663,9 @@ def incoming_split(
     from backend.inventory.warehouse_service import DEFAULT_WAREHOUSE
 
     now = now or datetime.now(timezone.utc)
+    # Calendar dates below are the TENANT's (see `tenant_today`), the same
+    # clock the semáforo compares them with.
+    tz = _tenant_zone(tenant_id)
     out: list[dict] = []
     excluded: list[dict] = []
 
@@ -723,7 +747,8 @@ def incoming_split(
         if stale is None:
             row = counted_rows.setdefault(key, {
                 **base, "qty": 0.0,
-                "ordered_at": started.date().isoformat() if started is not None else None,
+                "ordered_at": (started.astimezone(tz).date().isoformat()
+                               if started is not None else None),
                 "promised_arrival": promised.isoformat() if promised is not None else None,
             })
             row["qty"] += qty
@@ -756,11 +781,19 @@ def incoming_split(
                 "kind": "transfer",
                 "reference": r["from_warehouse"],
                 "source_id": str(r["transfer_id"]),
-                "expected_arrival": (r["expected_arrival"].date().isoformat()
+                "expected_arrival": (_tenant_date(r["expected_arrival"], tz)
                                      if r.get("expected_arrival") else None),
             })
 
     return out, excluded
+
+
+def _tenant_date(value, tz) -> str:
+    """ISO calendar date of a stored instant in the tenant's zone; a naive
+    value (a DATE column, or a timestamp without zone) is taken as is."""
+    if isinstance(value, datetime) and value.tzinfo is not None:
+        return value.astimezone(tz).date().isoformat()
+    return (value.date() if isinstance(value, datetime) else value).isoformat()
 
 
 def incoming_due_within(
@@ -831,13 +864,24 @@ def incoming_sources_by_key(
     detail: list[dict],
 ) -> dict[tuple[str, str], list[dict]]:
     """{(sku, warehouse): [{kind, reference, qty}, ...]} — what the screen
-    prints next to the quantity ("426 en camino: OC-000001, OC-000002")."""
+    prints next to the quantity ("426 en camino: OC-000001, OC-000002").
+
+    One entry per order: `incoming_split` keeps the lines of one PO with
+    different accepted promises as separate rows (they land on different
+    days, which the position needs), and the list used to name that PO once
+    per promise. Their quantities are summed here, in first-seen order."""
     out: dict[tuple[str, str], list[dict]] = {}
+    seen: dict[tuple, dict] = {}
     for d in detail:
-        out.setdefault((d["sku"], d["warehouse"]), []).append({
-            "kind": d["kind"], "reference": d["reference"],
-            "qty": round(float(d["qty"]), 2),
-        })
+        key = (d["sku"], d["warehouse"])
+        order = (key, d["kind"], d.get("source_id") or d["reference"])
+        if order in seen:
+            seen[order]["qty"] = round(seen[order]["qty"] + float(d["qty"]), 2)
+            continue
+        entry = {"kind": d["kind"], "reference": d["reference"],
+                 "qty": round(float(d["qty"]), 2)}
+        seen[order] = entry
+        out.setdefault(key, []).append(entry)
     return out
 
 
@@ -2405,6 +2449,8 @@ def build_explanation(
     period: str = "daily",
     review_period_source: str = SOURCE_USER,
     expiring_before_sale: float = 0.0,
+    incoming_due: float = 0.0,
+    covered_by_incoming: bool = False,
 ) -> dict:
     """
     The reasoning behind a recommendation, as a STRUCTURED value:
@@ -2488,6 +2534,14 @@ def build_explanation(
     if expiring > 0:
         params["expiring_before_sale"] = expiring
         params["usable_stock"] = round(float(current_stock) - expiring, 2)
+    # The shelf alone would order, the units due within the protection
+    # interval bring the position to OK (`covered_by_incoming`): without this
+    # clause the sentence read "it lasts you 2 days, reorder at 300" next to a
+    # quiet signal (Wave A polish, Task 1 minor).
+    covered = bool(covered_by_incoming) and float(incoming_due or 0.0) > 0
+    if covered:
+        params["covered_by_incoming"] = True
+        params["incoming_due"] = round(float(incoming_due), 2)
 
     coverage_en = (
         f"it lasts you {_english_days(coverage_days)}"
@@ -2507,6 +2561,9 @@ def build_explanation(
         text = base + " — you are already below that point, which is why it shows as urgent."
     elif signal == "PEDIR_PRONTO":
         text = base + " — you are getting close to that point, so it is worth ordering this week."
+    elif covered:
+        text = base + (f" — but {float(incoming_due):,.0f} units already on their way land "
+                       f"before you need them, so there is nothing to order now.")
     else:
         text = base + "."
 
@@ -2854,7 +2911,7 @@ def _compute_inventory_status(
     # simulator. One tenant-wide query for the events plus one per active
     # event for its overrides — never per SKU, same discipline as every
     # other tenant-wide map above.
-    today = date.today()
+    today = tenant_today(tenant_id)
     active_events = _active_events_window(tenant_id, today)
     overrides_by_event: dict[str, dict] = {
         ev["id"]: _index_overrides(get_event_multipliers(tenant_id, ev["id"]))
@@ -2862,7 +2919,6 @@ def _compute_inventory_status(
     }
     # Manual forecast adjustments ("+15%, promotion", by who): one query for the
     # whole tenant, applied beside the events below and always named on the row.
-    from backend.inventory import forecast_adjustment_service as _fa_svc
     adjustments_by_sku = {} if stock_only else _fa_svc.active_by_sku(tenant_id, session_id, today)
     # Orders customers placed ahead of time: units inside the protection interval
     # are added on top of the forecast and named on the row. Empty for a tenant
@@ -2982,6 +3038,10 @@ def _compute_inventory_status(
         sku_incoming = incoming_by_sku.get(sku, 0)
         shelf_days = stock.get("shelf_life_days") if stock else None
         shelf_note = expiry_info = None
+        # Order cadence (stability.md 17/19.3), in DAYS, resolved ONCE for the
+        # row: the event window, the committed orders, the cushion, the
+        # explanation and the no-forecast cover all read this one value.
+        review_period_days = _resolve_review_period_days(supplier, review_period_map)
 
         if has_forecast and has_stock:
             # Per-period demand: average over as many forecast buckets as the
@@ -3013,7 +3073,7 @@ def _compute_inventory_status(
             # has to cover, not the lead time alone: an event or an adjustment
             # counts on the days it covers inside P, once, so the demand over P
             # is the sum of the daily adjusted forecast (Task 9).
-            window_days = lead_time + _resolve_review_period_days(supplier, review_period_map)
+            window_days = lead_time + review_period_days
             event_mult, events_applied, event_daily = _event_demand_multiplier_daily(
                 {"sku": sku, "family": stock.get("family") if stock else None,
                  "category": category},
@@ -3034,12 +3094,11 @@ def _compute_inventory_status(
             # committed_demand_service). Only evaluated when the SKU has any.
             _committed_units = 0.0
             if committed_by_sku.get(sku):
-                _rp_days = _resolve_review_period_days(supplier, review_period_map)
                 _committed_units, committed_applied = _cd_svc.committed_units(
-                    committed_by_sku[sku], today, lead_time + _rp_days)
+                    committed_by_sku[sku], today, window_days)
                 avg_daily_eff += _cd_svc.extra_rate(
                     _committed_units,
-                    lt_periods + _lead_time_in_periods(_rp_days, period))
+                    lt_periods + _lead_time_in_periods(review_period_days, period))
             # USABLE stock (supply-chain program, task 8): on hand minus the
             # units FEFO says expire before they can be sold. It, not the
             # shelf, drives coverage, the position, the signal and the
@@ -3064,10 +3123,8 @@ def _compute_inventory_status(
                 supplier, learned_lead_time_stds, configured_lead_time_stds, lead_time,
             )
             lt_std_periods = _lead_time_in_periods(lt_std_days, period)
-            # Order cadence (stability.md 17/19.3): DAYS, resolved per
-            # supplier, then into this period's units — the same conversion
-            # the lead time itself and its std already went through.
-            review_period_days = _resolve_review_period_days(supplier, review_period_map)
+            # Order cadence (resolved above), into this period's units — the
+            # same conversion the lead time itself and its std went through.
             review_periods = _lead_time_in_periods(review_period_days, period)
             # The PROTECTION INTERVAL an order has to last through: the lead
             # time plus the review period (declared, learned from the order
@@ -3140,7 +3197,11 @@ def _compute_inventory_status(
             if shelf_days:
                 recommended, shelf_note = _shelf.cap_to_shelf_life(
                     shelf_days, avg_daily_eff / _days_per_period(period),
-                    _shelf.usable_stock(current_stock, at_risk_units, sku_incoming),
+                    # The incoming the POSITION counts (due within the
+                    # protection interval, R-2), not every open order: one
+                    # landing after the interval cannot protect it, so it must
+                    # not shrink what may be bought for it (Wave A polish).
+                    _shelf.usable_stock(current_stock, at_risk_units, incoming_due),
                     recommended, moq,
                     case_pack=(stock.get("case_pack") if stock else None))
             inventory_value = (
@@ -3283,6 +3344,8 @@ def _compute_inventory_status(
                 review_period_days=review_period_days,
                 review_period_source=_resolve_review_period_source(supplier, review_period_sources),
                 period=period,
+                incoming_due=incoming_due,
+                covered_by_incoming=covered_by_incoming,
             )
         else:
             avg_daily = avg_std = None
@@ -3318,7 +3381,7 @@ def _compute_inventory_status(
             if committed_by_sku.get(sku):
                 _cover = _cd_svc.cover_without_forecast(
                     committed_by_sku[sku], today, lead_time,
-                    _resolve_review_period_days(supplier, review_period_map),
+                    review_period_days,
                     current_stock if has_stock else None, sku_incoming, moq)
                 committed_applied = _cover["applied"]
                 committed_only = _cover
@@ -3733,7 +3796,7 @@ def get_inventory_status_by_warehouse(
     # window" — see the module comments above _active_events_window for why
     # that duplication is exactly how the two views drifted apart before.
     # Tenant-wide, fetched ONCE here — never per (sku, warehouse) row.
-    today = date.today()
+    today = tenant_today(tenant_id)
     active_events = _active_events_window(tenant_id, today)
     overrides_by_event: dict[str, dict] = {
         ev["id"]: _index_overrides(get_event_multipliers(tenant_id, ev["id"]))
@@ -3741,7 +3804,6 @@ def get_inventory_status_by_warehouse(
     }
     # Manual forecast adjustments ("+15%, promotion", by who): one query for the
     # whole tenant, applied beside the events below and always named on the row.
-    from backend.inventory import forecast_adjustment_service as _fa_svc
     adjustments_by_sku = _fa_svc.active_by_sku(tenant_id, session_id, today)
     # Customer orders placed ahead of time, same ledger and rules as the
     # aggregated view. (This function used the names below without ever defining
@@ -3812,6 +3874,8 @@ def get_inventory_status_by_warehouse(
             # order more into a warehouse that already has a truck coming.
             wh_incoming = incoming_qty.get((sku, wh), 0.0)
             committed_only = None
+            # Order cadence, resolved ONCE for the row (as in the aggregated view).
+            review_period_days = _resolve_review_period_days(supplier, review_period_map)
 
             if model_forecasts and share > 0.0 and not stock_unknown_here:
                 _sl_val, sl_source, _ = _sd_svc.resolve_field(
@@ -3867,7 +3931,7 @@ def get_inventory_status_by_warehouse(
                 # for — while the lead-time-variance term below still grows
                 # with the event because it is already `z * avg_daily *
                 # lead_time_std`, proportional to demand by construction.
-                window_days = lead_time + _resolve_review_period_days(supplier, review_period_map)
+                window_days = lead_time + review_period_days
                 event_mult, events_applied, event_daily = _event_demand_multiplier_daily(
                     {"sku": sku, "family": stock.get("family") if stock else None,
                      "category": category, "warehouse": wh},
@@ -3887,14 +3951,13 @@ def get_inventory_status_by_warehouse(
                 # where a warehouse is named, and in the company-wide view.
                 committed_applied = []
                 if committed_by_sku.get(sku):
-                    _rp_days = _resolve_review_period_days(supplier, review_period_map)
                     _committed_units, committed_applied = _cd_svc.committed_units(
-                        committed_by_sku[sku], today, lead_time + _rp_days,
+                        committed_by_sku[sku], today, window_days,
                         warehouse_id=wh_id_by_name.get(wh, wh),
                         share=0.0 if demand_mode == "store" else share)
                     avg_daily_eff += _cd_svc.extra_rate(
                         _committed_units,
-                        lt_periods + _lead_time_in_periods(_rp_days, period))
+                        lt_periods + _lead_time_in_periods(review_period_days, period))
                 sku_risk = demand_risk.get(sku)
                 if sku_risk and sku_risk.get("model") != best_model.get(sku):
                     sku_risk = None
@@ -3904,9 +3967,8 @@ def get_inventory_status_by_warehouse(
                     supplier, learned_lead_time_stds, configured_lead_time_stds, lead_time,
                 )
                 lt_std_periods = _lead_time_in_periods(lt_std_days, period)
-                # Order cadence (stability.md 17/19.3): same resolution and
-                # same period conversion as the aggregated view.
-                review_period_days = _resolve_review_period_days(supplier, review_period_map)
+                # Order cadence (resolved above): same period conversion as
+                # the aggregated view.
                 review_periods = _lead_time_in_periods(review_period_days, period)
                 protection_interval = lt_periods + review_periods
                 # Usable stock (task 8), with THIS warehouse's own lots: the
@@ -3964,7 +4026,8 @@ def get_inventory_status_by_warehouse(
                 if wh_shelf_days:
                     recommended, shelf_note = _shelf.cap_to_shelf_life(
                         wh_shelf_days, avg_daily_eff / _days_per_period(period),
-                        _shelf.usable_stock(current_stock, at_risk_units, wh_incoming),
+                        # Due within the interval, as at the aggregated row.
+                        _shelf.usable_stock(current_stock, at_risk_units, incoming_due),
                         recommended, moq,
                         case_pack=(stock.get("case_pack") if stock else None))
             else:
@@ -3986,7 +4049,7 @@ def get_inventory_status_by_warehouse(
                 if committed_by_sku.get(sku):
                     committed_only = _cd_svc.cover_without_forecast(
                         committed_by_sku[sku], today, lead_time,
-                        _resolve_review_period_days(supplier, review_period_map),
+                        review_period_days,
                         (current_stock if stock is not None and not stock_unknown_here
                          else None),
                         wh_incoming, moq, warehouse_id=wh_id_by_name.get(wh, wh),
@@ -4672,7 +4735,6 @@ def _event_demand_multiplier_daily(
     that actually touched this window — enough for the "Ver por qué" panel to
     name it, never a silent change to the number.
     """
-    from backend.inventory import forecast_adjustment_service as _fa_svc
     if lead_time_days <= 0:
         return 1.0, [], {}
     weights = _fa_svc.window_weights(today, lead_time_days)
@@ -5491,6 +5553,12 @@ def _lag_autocorrelation(values: list[float], lag: int) -> float:
     return sum(dev[i] * dev[i + lag] for i in range(n - lag)) / den
 
 
+def _weekly_cycle_measurable(n_points: int) -> bool:
+    """Whether a curve of `n_points` has the two full weeks of day-to-day
+    changes `_is_weekly_cycle` reads (15 points)."""
+    return n_points - 1 >= 2 * _SPIKE_CYCLE_LAG
+
+
 def _is_weekly_cycle(values: list[float]) -> bool:
     """True when the curve repeats every 7 days (weekly batches, weekday
     pattern). Measured on the day-to-day CHANGES, not the levels: a real
@@ -5499,7 +5567,7 @@ def _is_weekly_cycle(values: list[float]) -> bool:
     mistaken for a cycle; its changes are one jump and correlate with nothing.
     A batch every Monday repeats in its changes too (~0.9)."""
     changes = [b - a for a, b in zip(values, values[1:])]
-    if len(changes) < 2 * _SPIKE_CYCLE_LAG:
+    if not _weekly_cycle_measurable(len(values)):
         return False
     return _lag_autocorrelation(changes, _SPIKE_CYCLE_LAG) >= _SPIKE_CYCLE_ACF
 
@@ -5548,6 +5616,13 @@ def get_demand_spikes(
     The alert reports what was judged: `peak_value` is that 7-day mean,
     `baseline_diaria` the lead-time mean, and `peak_date` the highest day of
     the week in question.
+
+    (c) needs two full weeks of day-to-day changes, i.e. a daily curve of at
+    least 15 points; a 14-day horizon has 14. On such a curve the cycle cannot
+    be measured, so the baseline spans at least one full week instead of the
+    lead time alone (`_SPIKE_WINDOW_DAYS` points): a weekly pattern is then
+    averaged on both sides of (a), and a lead time shorter than a week can no
+    longer compare a batch week against batch-free days (Wave A polish).
     """
     from datetime import date as _date
 
@@ -5587,9 +5662,15 @@ def get_demand_spikes(
         lead = int(item.get("lead_time_days") or DEFAULT_LEAD_TIME_DAYS)
         days_per_step = _days_per_period(period)
         lt_steps = _steps_for_lead_time(lead, period)
+        # (c) can only run on a daily curve long enough to measure a weekly
+        # cycle; without it the baseline covers at least one full week (see
+        # the docstring).
+        cycle_measurable = days_per_step == 1 and _weekly_cycle_measurable(len(curve))
+        base_steps = (lt_steps if days_per_step != 1 or cycle_measurable
+                      else max(lt_steps, _SPIKE_WINDOW_DAYS))
         # The lead-time mean of the SAME curve the window is read from, so both
         # sides of the comparison are one model in one unit.
-        lt_points = curve[:lt_steps]
+        lt_points = curve[:base_steps]
         baseline = sum(c["value"] for c in lt_points) / len(lt_points)
         if not baseline or baseline <= 0:
             continue
@@ -5608,7 +5689,7 @@ def get_demand_spikes(
         if sigma > 0 and excess <= _SPIKE_SIGMA_MULTIPLE * sigma:
             continue
         # (c) a weekly cycle (sell-in batches, weekday pattern) is not a spike.
-        if days_per_step == 1 and _is_weekly_cycle([c["value"] for c in curve]):
+        if cycle_measurable and _is_weekly_cycle([c["value"] for c in curve]):
             continue
 
         peak_date: Optional[object] = None
@@ -6020,11 +6101,14 @@ def get_morning_briefing(tenant_id: str, session_id: str, service_level: float =
             return float(i.get('position_value') or 0)
         return float(i.get('inventory_value') or 0)
 
-    overstocked = sorted(
-        [i for i in items if i['signal'] == 'SOBRESTOCK' and _overstock_value(i)],
-        key=_overstock_value,
-        reverse=True,
-    )
+    # A projected excess with no unit cost has no value to rank by, but the
+    # order on its way is still the excess and can still be reduced or
+    # cancelled: it is listed after the valued rows, with no value (Wave A
+    # polish, Task 1 minor). Shelf overstock without a cost stays out, as before.
+    valued_over = [i for i in items if i['signal'] == 'SOBRESTOCK' and _overstock_value(i)]
+    unpriced_excess = [i for i in items if i['signal'] == 'SOBRESTOCK'
+                       and i.get('excess_from_incoming') and not _overstock_value(i)]
+    overstocked = sorted(valued_over, key=_overstock_value, reverse=True) + unpriced_excess
     demand_changes = [i for i in items if i.get('demand_trend_pct') is not None]
 
     # The forecasts blob (can be MBs) is fetched ONCE here and shared by the

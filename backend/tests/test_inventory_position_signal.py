@@ -128,6 +128,77 @@ def _run_alert_loop(s, monkeypatch):
     return emailed, webhook_keys
 
 
+# ── One PO, one mention (Wave A polish, Task 1 minor) ──────────────────────
+
+class TestIncomingSourcesNameEachOrderOnce:
+    """`incoming_split` keeps lines of one PO with different accepted promises
+    as separate rows (they land on different days); the list the screen
+    prints next to the quantity named that PO twice."""
+
+    def test_two_promises_on_one_po_are_one_source(self):
+        from backend.inventory.service import incoming_sources_by_key
+        detail = [
+            {"sku": "A", "warehouse": "principal", "kind": "po", "reference": "OC-000007",
+             "source_id": "po-7", "qty": 100.0, "promised_arrival": "2026-03-01"},
+            {"sku": "A", "warehouse": "principal", "kind": "po", "reference": "OC-000007",
+             "source_id": "po-7", "qty": 50.0, "promised_arrival": "2026-03-20"},
+            {"sku": "A", "warehouse": "principal", "kind": "po", "reference": "OC-000008",
+             "source_id": "po-8", "qty": 20.0},
+            {"sku": "A", "warehouse": "principal", "kind": "transfer", "reference": "Norte",
+             "source_id": "tr-1", "qty": 5.0},
+        ]
+        assert incoming_sources_by_key(detail) == {("A", "principal"): [
+            {"kind": "po", "reference": "OC-000007", "qty": 150.0},
+            {"kind": "po", "reference": "OC-000008", "qty": 20.0},
+            {"kind": "transfer", "reference": "Norte", "qty": 5.0},
+        ]}
+
+
+# ── One clock: the tenant's calendar day (Wave A polish, Task 1 minor) ──────
+
+class TestTenantClock:
+    """`ordered_at` was the UTC date of the order and `today` the server's
+    local date: on a UTC server a Costa Rican order placed at 9 pm was dated
+    tomorrow, one day late against a `today` that had already rolled over. Both
+    are now the tenant's calendar date."""
+
+    def test_tenant_today_is_the_date_in_the_tenants_zone(self, test_tenant):
+        from backend.inventory import service as inv_svc
+        # 03:00 UTC on 10 March is 21:00 on 9 March in Costa Rica (UTC-6),
+        # the zone of a tenant that never chose one.
+        now = datetime(2026, 3, 10, 3, 0, tzinfo=timezone.utc)
+        assert inv_svc.tenant_today(test_tenant["id"], now=now) == date(2026, 3, 9)
+
+    def test_ordered_at_is_the_tenants_calendar_date(self, s3):
+        from backend.inventory import service as inv_svc
+        po = query_one(
+            """INSERT INTO inventory_po_log (tenant_id, reception_status, generated_at)
+               VALUES (%s, 'pending', %s) RETURNING id""",
+            (s3["tid"], datetime(2026, 3, 10, 3, 0, tzinfo=timezone.utc)))
+        execute(
+            """INSERT INTO inventory_po_items
+                   (po_log_id, tenant_id, sku, supplier, final_qty, unit_cost, status, warehouse)
+               VALUES (%s, %s, %s, NULL, 10, 5.0, 'approved', 'principal')""",
+            (po["id"], s3["tid"], s3["sku"]))
+        counted, _ = inv_svc.incoming_split(s3["tid"])
+        row = next(r for r in counted if r["source_id"] == str(po["id"]))
+        assert row["ordered_at"] == "2026-03-09"
+
+    def test_the_status_judges_arrivals_against_the_tenants_today(self, s3, monkeypatch):
+        """A transfer landing 15 days from the server's date is past the
+        12-day interval; on a tenant clock 5 days later it is due."""
+        from backend.inventory import service as inv_svc
+        arrival = (date.today() + timedelta(days=PROTECTION + 3)).isoformat()
+        monkeypatch.setattr(inv_svc, "incoming_split", lambda _tid: ([
+            {"sku": s3["sku"], "warehouse": "principal", "qty": 300.0, "kind": "transfer",
+             "reference": "principal", "source_id": "t", "expected_arrival": arrival}], []))
+        assert _row(s3)["position_qty"] == pytest.approx(50.0)
+        monkeypatch.setattr(inv_svc, "tenant_today",
+                            lambda _tid, now=None: date.today() + timedelta(days=5))
+        assert _row(s3)["position_qty"] == pytest.approx(350.0)
+        assert _wh_row(s3)["position_qty"] == pytest.approx(350.0)
+
+
 # ── S3: an order arriving inside the protection interval covers the SKU ──────
 
 class TestS3IncomingWithinTheProtectionIntervalCovers:
@@ -152,6 +223,12 @@ class TestS3IncomingWithinTheProtectionIntervalCovers:
         assert row["coverage_days"] == pytest.approx(50.0 / DEMAND, abs=0.05)
         assert row["recommended_qty"] == 0
         assert 274 <= row["reorder_point"] <= 344
+
+    def test_the_sentence_names_the_order_that_covers_it(self, s3):
+        _po(s3, 300, generated_days_ago=LEAD - 1)
+        row = _row(s3)
+        assert row["explanation_params"]["covered_by_incoming"] is True
+        assert row["explanation_params"]["incoming_due"] == pytest.approx(300.0)
 
     def test_per_warehouse_row_judges_the_same_position(self, s3):
         _po(s3, 300, generated_days_ago=LEAD - 1)
@@ -282,6 +359,32 @@ class TestExcessFromIncoming:
         # excess the position value (it used to sort by the 250 on the shelf).
         assert listed == [(excess, True), (shelf, False)]
         # The capital figure is money on the shelf, not an order still on a truck.
+        assert b["kpis"]["capital_in_overstock"] == pytest.approx(2800.0)
+
+    def test_projected_excess_without_a_unit_cost_is_still_listed(self, test_tenant):
+        """No unit cost means no value to rank by, not "nothing to say": the
+        order on its way is still the excess and the buyer can still reduce or
+        cancel it (Wave A polish, Task 1 minor). Listed after the valued rows,
+        with no value."""
+        from backend.db import session_store
+        from backend.inventory import service as inv_svc
+        from backend.sessions.service import create_session
+
+        tid = test_tenant["id"]
+        sid = create_session(tid, "usr_test", "excess-no-cost")["id"]
+        unpriced, shelf = f"EXN_{uuid4().hex[:6]}", f"SHELF_{uuid4().hex[:6]}"
+        inv_svc.upsert_stock(tid, unpriced, {"current_stock": 50, "lead_time_days": LEAD,
+                                             "moq": 1, "warehouse": "principal"})
+        inv_svc.upsert_stock(tid, shelf, {"current_stock": 700, "lead_time_days": LEAD,
+                                          "moq": 1, "unit_cost": 4.0, "warehouse": "principal"})
+        session_store.set_forecasts(tid, sid, {unpriced: _forecast(), shelf: _forecast()})
+        _po({"tid": tid, "sku": unpriced}, 600, generated_days_ago=LEAD - 1)
+
+        b = inv_svc.get_morning_briefing(tid, sid)
+        listed = [i for i in b["overstocked"] if i["sku"] in (unpriced, shelf)]
+        assert [(i["sku"], i["excess_from_incoming"]) for i in listed] == [
+            (shelf, False), (unpriced, True)]
+        assert listed[1]["position_value"] is None
         assert b["kpis"]["capital_in_overstock"] == pytest.approx(2800.0)
 
 

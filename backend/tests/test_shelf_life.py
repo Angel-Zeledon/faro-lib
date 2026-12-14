@@ -196,6 +196,48 @@ class TestRecommendationCap:
         assert stored["shelf_life_days"] is None
 
 
+class TestCapReadsTheSameIncomingAsThePosition:
+    """The cap subtracts the incoming the inventory position counts (due within
+    the protection interval, R-2 of 2026-12-13), not every open order: an
+    order landing after the interval cannot protect it, so it must not shrink
+    what may be bought for it either (Wave A polish)."""
+
+    def _incoming(self, monkeypatch, sku, qty, arrives_in_days):
+        arrival = (date.today() + timedelta(days=arrives_in_days)).isoformat()
+        rows = [{"sku": sku, "warehouse": "principal", "qty": float(qty), "kind": "transfer",
+                 "reference": "TR-TEST", "source_id": "x", "expected_arrival": arrival}]
+        monkeypatch.setattr(inv_svc, "incoming_split", lambda _tid: (rows, []))
+
+    def test_an_order_landing_after_the_interval_does_not_shrink_the_cap(
+            self, test_tenant, monkeypatch):
+        tid, sku = test_tenant["id"], _sku()
+        sid = _flat_session(tid, sku, shelf_life=30)      # 10/day, lead 60, 100 on hand
+        self._incoming(monkeypatch, sku, 150, arrives_in_days=90)
+        row = _row(tid, sid, sku)
+        # Not due within the 60-day interval: the position is the shelf (100),
+        # uncapped 10 x 60 - 100 = 500, cap 30 x 10 - 100 = 200.
+        assert row["recommended_qty"] == 200.0
+        assert row["calc_explanation"]["shelf_life"]["usable_stock"] == 100.0
+
+    def test_an_order_due_within_the_interval_still_counts(self, test_tenant, monkeypatch):
+        tid, sku = test_tenant["id"], _sku()
+        sid = _flat_session(tid, sku, shelf_life=30)
+        self._incoming(monkeypatch, sku, 150, arrives_in_days=10)
+        row = _row(tid, sid, sku)
+        # Due within 60 days: position 250, uncapped 600 - 250 = 350,
+        # cap 300 - 250 = 50.
+        assert row["recommended_qty"] == 50.0
+        assert row["calc_explanation"]["shelf_life"]["usable_stock"] == 250.0
+
+    def test_the_per_warehouse_row_caps_the_same_way(self, test_tenant, monkeypatch):
+        tid, sku = test_tenant["id"], _sku()
+        sid = _flat_session(tid, sku, shelf_life=30)
+        self._incoming(monkeypatch, sku, 150, arrives_in_days=90)
+        row = next(i for i in inv_svc.get_inventory_status_by_warehouse(tid, sid)
+                   if i["sku"] == sku)
+        assert row["recommended_qty"] == 200.0
+
+
 class TestNothingChangesWithoutTheData:
     """The contract: a product that does not use shelf life or lots is untouched."""
 

@@ -373,7 +373,13 @@ def stack_with_events(adjustments: Optional[list[dict]], today: date, window_day
     if not applied:
         return event_mult, applied
     by_id = {ev.get("id"): ev for ev in (events or [])}
-    touched = [by_id[e["event_id"]] for e in events_applied if e.get("event_id") in by_id]
+    # Only events that governed at least one day: a declared event that lost
+    # every day to a larger overlapping one (`days_applied` 0, `superseded_by`
+    # set) or a neutral x1.0 entry applied nowhere and must not be named as
+    # the event an adjustment overlaps. Planned promotions carry no
+    # `days_applied` (they compound on their own days) and always count.
+    touched = [by_id[e["event_id"]] for e in events_applied
+               if e.get("event_id") in by_id and e.get("days_applied", 1) > 0]
     overlap_days: dict = {}
     counted_days: dict = {}
     overlap_events: dict = {}

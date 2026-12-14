@@ -174,3 +174,16 @@ def test_the_summarys_accuracy_says_it_was_measured_at_training():
                            briefing={"kpis": {"avg_accuracy": 0.9496}})
     text = " ".join(_freshness(data).lines)
     assert "Forecast accuracy measured at training: 95% (not a comparison with real sales" in text
+
+
+def test_a_demand_peak_is_described_as_the_weeks_average():
+    # `peak_value` is the mean of the highest 7-day window (get_demand_spikes,
+    # rule (a)), not the peak day's value: the context used to say "32 per
+    # period on <date>", which the model then repeated as a one-day figure.
+    from backend.assistant.context import _demand
+    data = SimpleNamespace(briefing={"demand_spikes": [{
+        "sku": "A", "display_name": "Agua", "peak_value": 32.0, "peak_date": "2026-03-10",
+        "uplift_pct": 60, "order_by_date": "2026-03-01", "already_late": False}]})
+    (line,) = _demand(data).lines
+    assert "averaging 32 per period over the week around 2026-03-10" in line
+    assert "per period on 2026-03-10" not in line

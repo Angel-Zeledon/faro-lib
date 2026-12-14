@@ -39,6 +39,11 @@ export interface ExplanationParams {
    *  sell", and `coverage_days` is what the rest (`usable_stock`) lasts. */
   expiring_before_sale?: number
   usable_stock?: number
+  /** The shelf alone would order, but `incoming_due` units land within the
+   *  protection interval and bring the position to OK: the sentence ends by
+   *  naming them instead of a bare full stop. */
+  covered_by_incoming?: boolean
+  incoming_due?: number
   signal?: string
 }
 
@@ -130,5 +135,10 @@ export function renderExplanation(
 
   if (params.signal === 'PEDIR_YA') return base + cadence + t('explain.suffix_order_now')
   if (params.signal === 'PEDIR_PRONTO') return base + cadence + t('explain.suffix_order_soon')
+  if (params.covered_by_incoming && (params.incoming_due ?? 0) > 0) {
+    return base + t('explain.suffix_covered_by_incoming', {
+      incoming: (params.incoming_due as number).toLocaleString(undefined, { maximumFractionDigits: 0 }),
+    })
+  }
   return base + t('explain.suffix_end')
 }
