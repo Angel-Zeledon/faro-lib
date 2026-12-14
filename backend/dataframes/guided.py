@@ -39,7 +39,12 @@ def write_cleaned(src_path: str, fixes: list[dict], dst_path: str) -> dict:
     an Excel text cell stays text. Returns row/column counts.
     """
     from forecasting_core.data.guidance import materialize
-    df, stats = materialize(_book(src_path), fixes)
+    book = _book(src_path)
+    if book.too_long:
+        # The grid holds only the first rows of such a sheet; never write a
+        # "cleaned" copy that silently lacks the rest (`file_too_long_for_guide`).
+        raise GuidedReadError("The file is too long for the guided reading; it was not rewritten.")
+    df, stats = materialize(book, fixes)
     tmp = dst_path[:-5] + ".partial.xlsx" if dst_path.endswith(".xlsx") else dst_path + ".partial.xlsx"
     try:
         df.to_excel(tmp, index=False, engine="openpyxl")

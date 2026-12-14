@@ -30,6 +30,12 @@ class Workbook:
     """Sheets of raw cells. A CSV is a workbook with one sheet named ``""``."""
     sheets: dict[str, Grid] = field(default_factory=dict)
     kind: str = "csv"
+    # Rows the file REALLY has per sheet (header and blank rows included), when
+    # that is more than `MAX_ROWS`. The grids hold only the first MAX_ROWS rows
+    # (memory), so a sheet listed here is a truncated view: the guide refuses to
+    # judge or rewrite it (`file_too_long_for_guide`) instead of silently
+    # dropping the rest.
+    too_long: dict[str, int] = field(default_factory=dict)
 
     @property
     def sheet_names(self) -> list[str]:
@@ -79,16 +85,27 @@ def sniff_delimiter(text: str) -> str:
 
 
 def read_csv_grid(raw: bytes) -> Grid:
+    return read_csv_grid_counted(raw)[0]
+
+
+def read_csv_grid_counted(raw: bytes) -> tuple[Grid, int]:
+    """(grid of the first MAX_ROWS rows, the real number of rows in the file)."""
     text = decode_text(raw)
     if "\x00" in text:
         raise GuidanceReadError("The file contains NUL bytes and cannot be read as text.")
     delim = sniff_delimiter(text)
     rows = []
+    total = 0
     for row in csv.reader(io.StringIO(text), delimiter=delim):
-        rows.append(row)
-        if len(rows) >= MAX_ROWS:
-            break
-    return _rectangular(rows)
+        total += 1
+        if len(rows) < MAX_ROWS:
+            rows.append(row)
+    return _rectangular(rows), total
+
+
+def _too_long(sheets: dict[str, Grid]) -> dict[str, int]:
+    """Sheets read whole (pandas) that still exceed the cap the guide judges."""
+    return {n: len(g) for n, g in sheets.items() if len(g) > MAX_ROWS}
 
 
 def _frame_to_grid(df) -> Grid:
@@ -106,22 +123,27 @@ def read_workbook(path: str) -> Workbook:
     try:
         if ext in (".csv", ".txt", ".tsv"):
             with open(path, "rb") as fh:
-                return Workbook({"": read_csv_grid(fh.read())}, "csv")
+                grid, total = read_csv_grid_counted(fh.read())
+            return Workbook({"": grid}, "csv", {"": total} if total > MAX_ROWS else {})
         if ext == ".xlsx":
             import openpyxl
             wb = openpyxl.load_workbook(path, data_only=True, read_only=False)
             sheets: dict[str, Grid] = {}
+            too_long: dict[str, int] = {}
             for ws in wb.worksheets:
                 rows = []
+                total = 0
                 for row in ws.iter_rows(values_only=True):
-                    rows.append(list(row))
-                    if len(rows) >= MAX_ROWS:
-                        break
+                    total += 1
+                    if len(rows) < MAX_ROWS:
+                        rows.append(list(row))
                 grid = _rectangular(rows)
                 if grid:
                     sheets[ws.title] = grid
+                    if total > MAX_ROWS:
+                        too_long[ws.title] = total
             wb.close()
-            return Workbook(sheets, "excel")
+            return Workbook(sheets, "excel", too_long)
         if ext == ".xls":
             import pandas as pd
             frames = pd.read_excel(path, sheet_name=None, header=None, dtype=object)
@@ -131,11 +153,12 @@ def read_workbook(path: str) -> Workbook:
                                      for r in df.itertuples(index=False, name=None)])
                 if grid:
                     sheets[str(name)] = grid
-            return Workbook(sheets, "excel")
+            return Workbook(sheets, "excel", _too_long(sheets))
         if ext in (".json", ".parquet"):
             import pandas as pd
             df = pd.read_json(path) if ext == ".json" else pd.read_parquet(path)
-            return Workbook({"": _frame_to_grid(df)}, ext.lstrip("."))
+            sheets = {"": _frame_to_grid(df)}
+            return Workbook(sheets, ext.lstrip("."), _too_long(sheets))
     except GuidanceReadError:
         raise
     except Exception as exc:  # noqa: BLE001 - every reader failure means "unreadable"
