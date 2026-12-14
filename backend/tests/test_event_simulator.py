@@ -143,3 +143,16 @@ class TestSimulateEndpoint:
         assert data["summary"]["skus_simulados"] == 0
 
         client.delete(f"/api/v1/inventory/events/{event_id}", headers=analyst_headers)
+
+
+@pytest.mark.offline
+def test_the_simulation_counts_days_from_the_tenants_today(monkeypatch):
+    """Fix round 1: the days until the event are counted from the tenant's
+    calendar day (`tenant_today`), not the server's."""
+    start = date.today() + timedelta(days=20)
+    monkeypatch.setattr(inv_svc, "tenant_today", lambda _tid, now=None: date.today() + timedelta(days=5))
+    with mock.patch.object(inv_svc, "get_inventory_status",
+                           return_value=[_item("A", 10, 250, lead_time=7, moq=40)]):
+        res = inv_svc.simulate_event_impact("t", "s", start, start + timedelta(days=9), 2.0)
+    # 15 days to the event from the tenant's today: 250 - 10 x 15 = 100.
+    assert res["items"][0]["stock_al_inicio"] == 100.0

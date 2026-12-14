@@ -201,3 +201,12 @@ def test_a_tripling_from_day_3_on_a_14_day_curve_is_a_spike(lead):
     values = [10.0] * 3 + [30.0] * 11
     (a,) = _spikes(values, lead)
     assert a["baseline_diaria"] == 10.0 and a["peak_value"] == 30.0
+
+
+def test_days_until_the_peak_count_from_the_tenants_today(monkeypatch):
+    """Fix round 1: the spike alert counts from the tenant's calendar day."""
+    from backend.inventory import service
+    monkeypatch.setattr(service, "tenant_today",
+                        lambda _tid, now=None: date.today() + timedelta(days=3))
+    (a,) = _spikes([20.0] * 20 + [32.0] * 70, 10)
+    assert a["days_until_peak"] == 18          # day 21 of the curve, 3 days on

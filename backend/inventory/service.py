@@ -4925,7 +4925,8 @@ def simulate_event_impact(
             params={"multiplier": multiplier},
         )
 
-    today = _date.today()
+    # The tenant's calendar day, the semáforo's clock (`tenant_today`).
+    today = tenant_today(tenant_id)
     event_days = (end_date - start_date).days + 1
     days_until_start = max(0, (start_date - today).days)
 
@@ -5677,7 +5678,8 @@ def get_demand_spikes(
         log.debug("best_model lookup failed for session=%s: %s", session_id, e)
 
     items_by_sku = {i["sku"]: i for i in items}
-    today = _date.today()
+    # The tenant's calendar day, the semáforo's clock (`tenant_today`).
+    today = tenant_today(tenant_id)
     alerts: list[dict] = []
 
     for sku, model_forecasts in forecasts.items():

@@ -590,3 +590,21 @@ def no_lead_time_spread(monkeypatch):
     `pytestmark = pytest.mark.usefixtures("no_lead_time_spread")`."""
     from backend.inventory import service as inv_svc
     monkeypatch.setattr(inv_svc, "DEFAULT_LEAD_TIME_CV", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def tenant_zone_is_the_machines(request, monkeypatch):
+    """Every test's tenant lives in the machine's own time zone.
+
+    The semáforo's "today" is the TENANT's calendar day (`service.tenant_today`,
+    default zone America/Costa_Rica), while tests build their dates with
+    `date.today()`, the machine's. Between midnight in one zone and midnight in
+    the other the two disagree by a day, and a date-built expectation flakes.
+    Pinning the zone to the machine's makes them one clock (and keeps offline
+    tests off the database the zone is read from). A test about the zone itself
+    opts out with `@pytest.mark.real_tenant_zone`."""
+    if request.node.get_closest_marker("real_tenant_zone"):
+        return
+    from backend.inventory import service as inv_svc
+    local_zone = datetime.now().astimezone().tzinfo
+    monkeypatch.setattr(inv_svc, "_tenant_zone", lambda _tenant_id: local_zone)

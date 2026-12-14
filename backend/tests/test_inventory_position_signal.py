@@ -162,6 +162,7 @@ class TestTenantClock:
     tomorrow, one day late against a `today` that had already rolled over. Both
     are now the tenant's calendar date."""
 
+    @pytest.mark.real_tenant_zone
     def test_tenant_today_is_the_date_in_the_tenants_zone(self, test_tenant):
         from backend.inventory import service as inv_svc
         # 03:00 UTC on 10 March is 21:00 on 9 March in Costa Rica (UTC-6),
@@ -169,6 +170,7 @@ class TestTenantClock:
         now = datetime(2026, 3, 10, 3, 0, tzinfo=timezone.utc)
         assert inv_svc.tenant_today(test_tenant["id"], now=now) == date(2026, 3, 9)
 
+    @pytest.mark.real_tenant_zone
     def test_ordered_at_is_the_tenants_calendar_date(self, s3):
         from backend.inventory import service as inv_svc
         po = query_one(
