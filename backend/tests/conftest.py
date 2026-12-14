@@ -577,3 +577,16 @@ def no_review_period(monkeypatch):
     `pytestmark = pytest.mark.usefixtures("no_review_period")`."""
     from backend.inventory import service as inv_svc
     monkeypatch.setattr(inv_svc, "DEFAULT_REVIEW_PERIOD_DAYS", 0)
+
+
+@pytest.fixture
+def no_lead_time_spread(monkeypatch):
+    """Plan with no ASSUMED lead-time spread (the pre-2026-12-13 arithmetic,
+    where a supplier with no declared or learned spread got sigma_L = 0) for
+    tests whose subject is something else and whose expected cushion is worked
+    by hand without it. A declared or learned spread still applies. The
+    assumption itself (DEFAULT_LEAD_TIME_CV x L, provenance `default`) is
+    pinned in test_inventory_position_signal.py. Opt in per file with
+    `pytestmark = pytest.mark.usefixtures("no_lead_time_spread")`."""
+    from backend.inventory import service as inv_svc
+    monkeypatch.setattr(inv_svc, "DEFAULT_LEAD_TIME_CV", 0.0)

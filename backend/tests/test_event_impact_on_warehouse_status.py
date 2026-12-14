@@ -17,7 +17,8 @@ which already have pure-Python coverage of their own (test_event_multipliers.py)
 
 Every forecast point below carries no `upper`/`q90` key, so `avg_std` (and the
 classical safety-stock term) is exactly 0, and no supplier is set on either
-warehouse's stock row, so the lead-time-variance term is 0 too — the same
+warehouse's stock row and the assumed spread is switched off
+(`no_lead_time_spread`), so the lead-time-variance term is 0 too — the same
 isolation test_event_impact_on_status.py uses, so the expected numbers can be
 hand-computed exactly:
 
@@ -35,8 +36,9 @@ from backend.inventory import service as inv_svc
 from backend.inventory import warehouse_service as wh_svc
 from backend.sessions.service import create_session
 
-# Hand-worked numbers over the lead time alone: see conftest.no_review_period.
-pytestmark = pytest.mark.usefixtures("no_review_period")
+# Hand-worked numbers over the lead time alone, with no assumed lead-time
+# spread: see conftest.no_review_period and conftest.no_lead_time_spread.
+pytestmark = pytest.mark.usefixtures("no_review_period", "no_lead_time_spread")
 
 
 

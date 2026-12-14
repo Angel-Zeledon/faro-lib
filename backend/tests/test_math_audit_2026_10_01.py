@@ -395,6 +395,8 @@ class TestBreakdownAddsUp:
     an order of 50."""
 
     @pytest.mark.usefixtures("no_review_period")  # hand-worked over the lead time alone
+    # Hand-worked cushion: no assumed lead-time spread (conftest).
+    @pytest.mark.usefixtures("no_lead_time_spread")
     def test_incoming_is_a_step_of_the_sum(self, client, auth_headers, test_tenant, monkeypatch):
         from backend.db import session_store
         from backend.sessions.service import create_session

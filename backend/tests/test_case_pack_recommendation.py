@@ -45,6 +45,8 @@ class TestCalcRecommendedCasePack:
         assert qty == 0.0 and note["below_moq"]
 
 
+# Hand-worked cushion: no assumed lead-time spread (conftest).
+@pytest.mark.usefixtures("no_lead_time_spread")
 def test_status_row_orders_whole_boxes_and_names_the_box(test_tenant):
     tid = test_tenant["id"]
     sku = f"SKU-{uuid4().hex[:8].upper()}"

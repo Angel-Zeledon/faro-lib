@@ -27,7 +27,8 @@ from backend.db import session_store
 from backend.inventory import service as inv_svc
 from backend.sessions.service import create_session
 
-pytestmark = pytest.mark.usefixtures("no_review_period")
+# Hand-worked numbers: no order cadence and no assumed lead-time spread.
+pytestmark = pytest.mark.usefixtures("no_review_period", "no_lead_time_spread")
 
 LEAD_TIME = 20
 STOCK = 50.0

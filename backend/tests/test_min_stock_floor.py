@@ -37,6 +37,8 @@ def _status(tid, session_id, sku):
     return next(i for i in inv_svc.get_inventory_status(tid, session_id) if i["sku"] == sku)
 
 
+# Hand-worked cushion: no assumed lead-time spread (conftest).
+@pytest.mark.usefixtures("no_lead_time_spread")
 def test_a_sku_below_its_minimum_is_flagged_and_ordered_back_above_it(test_tenant):
     """10/day, 15-day lead, assumed weekly cadence: the model reorders at
     220. With 240 on hand the SKU reads OK — until the buyer's minimum of

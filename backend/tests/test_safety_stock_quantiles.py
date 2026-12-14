@@ -436,9 +436,13 @@ def _make_po(client, auth_headers, *, sku: str, supplier: str, qty: float = 1.0)
 
 class TestLeadTimeStdEndToEnd:
 
-    def test_sku_with_no_supplier_is_unchanged(self, client, auth_headers, test_tenant):
-        """No supplier at all -> sigma_L = 0 -> byte-for-byte the old formula,
-        end to end through get_inventory_status."""
+    @pytest.mark.usefixtures("no_review_period")
+    def test_sku_with_no_supplier_gets_the_assumed_spread(self, client, auth_headers, test_tenant):
+        """No supplier at all -> sigma_L = DEFAULT_LEAD_TIME_CV x L, labelled
+        `default` (supply-chain audit 2026-12-13; it used to be 0, a cushion
+        sized as if every delivery landed on the exact day), end to end
+        through get_inventory_status. Over the lead time alone, so the demand
+        term is hand-checkable."""
         from backend.inventory import service as inv_svc
         from backend.db import session_store
         from backend.sessions.service import create_session
@@ -460,8 +464,11 @@ class TestLeadTimeStdEndToEnd:
             if i["sku"] == sku
         )
         assert item["supplier"] is None
-        expected = 1.645 * avg_std * math.sqrt(10)
+        demand_term = 1.645 * avg_std * math.sqrt(10)
+        lead_time_term = 1.645 * avg_daily * (0.2 * 10)
+        expected = math.sqrt(demand_term ** 2 + lead_time_term ** 2)
         assert item["calc_explanation"]["safety_stock"] == pytest.approx(expected, abs=0.1)
+        assert item["lead_time_std_source"] == "default"
 
     def test_weekly_period_converts_lead_time_std_not_just_lead_time(
         self, client, auth_headers, test_tenant,
