@@ -3983,17 +3983,21 @@ def get_inventory_status_by_warehouse(
                 # Reorder point ahead of the signal (stability.md 17c): the
                 # signal's ordering boundary IS the reorder point.
                 # The cushion inside it (model safety stock, or the buyer's own
-                # minimum when that is larger), carried on the row: the
-                # optimizer holds this warehouse's projected stock at or above
-                # it (`optimizer_service.build_optimization_input`).
-                wh_safety = round(max(
+                # minimum when that is larger), UNROUNDED: the reorder point is
+                # rounded once, exactly as before the cushion was carried on
+                # the row. The row's `safety_stock` is that cushion rounded for
+                # display, and is what the optimizer holds this warehouse's
+                # projected stock at or above
+                # (`optimizer_service.build_optimization_input`).
+                wh_safety_raw = max(
                     _safety_stock(avg_std, protection_interval, sku_service_level,
                                   sku_risk, share,
                                   avg_daily=avg_daily_eff, lead_time_std=lt_std_periods,
                                   review_period=review_periods,
                                   service_target=service_target),
-                    _min_stock_floor(stock)), 2)
-                reorder_point = round(avg_daily_eff * protection_interval + wh_safety, 2)
+                    _min_stock_floor(stock))
+                wh_safety = round(wh_safety_raw, 2)
+                reorder_point = round(avg_daily_eff * protection_interval + wh_safety_raw, 2)
                 reorder_point_days = reorder_point / avg_daily_eff if avg_daily_eff > 0 else 9999.0
                 # `lt_periods` (plain lead time), not the protection interval —
                 # see the identical comment at the aggregated call site. The
