@@ -2012,9 +2012,10 @@ def _safety_stock(
     which is algebraically `sqrt((z*avg_std*sqrt(L))^2 + (z*avg_daily*lead_time_std)^2)`
     — the classical term this function has always returned, plus a second
     term for a supplier who does not always take exactly `lead_time`.
-    `lead_time_std=0.0` (no supplier, or one with neither a learned nor a
-    configured spread — see `_resolve_lead_time_std`) zeroes that second term
-    and reproduces the old number exactly.
+    `lead_time_std=0.0` zeroes that second term and reproduces the old number
+    exactly; since 2026-12-13 it only happens when a spread of 0 is declared
+    or learned — otherwise `_resolve_lead_time_std` assumes
+    DEFAULT_LEAD_TIME_CV x L, labelled `default`.
 
     `_measured_safety_stock` replaces the DEMAND term only (it already covers
     demand uncertainty over the lead time, measured rather than assumed) —
@@ -3003,8 +3004,11 @@ def _compute_inventory_status(
                 signal = "OK"
             # The shelf alone would have called for an order; what is on its
             # way is what covers it. /compras says so instead of listing it.
+            # Only asked when something is due: with nothing on its way the
+            # position IS the shelf (one `_calc_signal` call per row, as before).
             covered_by_incoming = (
-                signal not in _ORDERING_SIGNALS
+                position_qty > current_stock
+                and signal not in _ORDERING_SIGNALS
                 and _calc_signal(coverage_days, lt_periods, reorder_point_days,
                                  sku_thresholds) in _ORDERING_SIGNALS)
             recommended = _calc_recommended(
@@ -3755,7 +3759,8 @@ def get_inventory_status_by_warehouse(
                 if avg_daily_eff <= 0 and current_stock <= 0:
                     signal = "OK"
                 covered_by_incoming = (
-                    signal not in _ORDERING_SIGNALS
+                    position_qty > current_stock
+                    and signal not in _ORDERING_SIGNALS
                     and _calc_signal(coverage_days, lt_periods, reorder_point_days,
                                      sku_thresholds) in _ORDERING_SIGNALS)
                 recommended = _calc_recommended(
