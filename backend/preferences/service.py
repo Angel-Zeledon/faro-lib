@@ -1,6 +1,17 @@
 from backend.db.connection import query_one, execute
 
-_DEFAULTS = {"language": "es", "theme": "dark", "dm_sms_enabled": False}
+# Brand sounds ("Sonidos de la app", Mi cuenta): on by default at the lowest
+# volume, motif A. The frontend owns what they sound like; this only stores the
+# choice so it follows the person to another device.
+SOUND_VARIANTS = ("A", "B", "C")
+SOUND_VOLUMES = ("low", "medium")
+
+_DEFAULTS = {
+    "language": "es", "theme": "dark", "dm_sms_enabled": False,
+    "sound_enabled": True, "sound_variant": "A", "sound_volume": "low",
+}
+
+_COLUMNS = "language, theme, dm_sms_enabled, sound_enabled, sound_variant, sound_volume"
 
 
 def ensure_table() -> None:
@@ -11,6 +22,9 @@ def ensure_table() -> None:
             language       TEXT NOT NULL DEFAULT 'es',
             theme          TEXT NOT NULL DEFAULT 'dark',
             dm_sms_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+            sound_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
+            sound_variant  TEXT NOT NULL DEFAULT 'A',
+            sound_volume   TEXT NOT NULL DEFAULT 'low',
             updated_at     TIMESTAMPTZ DEFAULT NOW()
         )
     """)
@@ -18,7 +32,7 @@ def ensure_table() -> None:
 
 def get_preferences(tenant_id: str, user_id: str) -> dict:
     row = query_one(
-        "SELECT language, theme, dm_sms_enabled FROM user_preferences "
+        f"SELECT {_COLUMNS} FROM user_preferences "
         "WHERE user_id = %s AND tenant_id = %s",
         (user_id, tenant_id),
     )
@@ -31,17 +45,28 @@ def update_preferences(
     language: str | None = None,
     theme: str | None = None,
     dm_sms_enabled: bool | None = None,
+    sound_enabled: bool | None = None,
+    sound_variant: str | None = None,
+    sound_volume: str | None = None,
 ) -> dict:
     current = get_preferences(tenant_id, user_id)
-    new_lang = language if language is not None else current["language"]
-    new_theme = theme if theme is not None else current["theme"]
-    new_dm_sms = dm_sms_enabled if dm_sms_enabled is not None else current["dm_sms_enabled"]
+    patch = {
+        "language": language, "theme": theme, "dm_sms_enabled": dm_sms_enabled,
+        "sound_enabled": sound_enabled, "sound_variant": sound_variant,
+        "sound_volume": sound_volume,
+    }
+    new = {k: (v if v is not None else current[k]) for k, v in patch.items()}
     execute(
-        """INSERT INTO user_preferences (user_id, tenant_id, language, theme, dm_sms_enabled, updated_at)
-           VALUES (%s, %s, %s, %s, %s, NOW())
+        f"""INSERT INTO user_preferences (user_id, tenant_id, {_COLUMNS}, updated_at)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
            ON CONFLICT (user_id) DO UPDATE
            SET language = EXCLUDED.language, theme = EXCLUDED.theme,
-               dm_sms_enabled = EXCLUDED.dm_sms_enabled, updated_at = NOW()""",
-        (user_id, tenant_id, new_lang, new_theme, new_dm_sms),
+               dm_sms_enabled = EXCLUDED.dm_sms_enabled,
+               sound_enabled = EXCLUDED.sound_enabled,
+               sound_variant = EXCLUDED.sound_variant,
+               sound_volume = EXCLUDED.sound_volume,
+               updated_at = NOW()""",
+        (user_id, tenant_id, new["language"], new["theme"], new["dm_sms_enabled"],
+         new["sound_enabled"], new["sound_variant"], new["sound_volume"]),
     )
-    return {"language": new_lang, "theme": new_theme, "dm_sms_enabled": new_dm_sms}
+    return new

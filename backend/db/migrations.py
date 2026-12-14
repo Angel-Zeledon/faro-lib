@@ -1255,6 +1255,17 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
     ("add_user_preferences_dm_sms_enabled",
      "ALTER TABLE user_preferences "
      "ADD COLUMN IF NOT EXISTS dm_sms_enabled BOOLEAN NOT NULL DEFAULT FALSE"),
+    # Brand sounds ("Sonidos de la app", Mi cuenta), per user: on by default
+    # at the lowest volume, motif A. Stored so the choice follows the person.
+    ("add_user_preferences_sound_enabled",
+     "ALTER TABLE user_preferences "
+     "ADD COLUMN IF NOT EXISTS sound_enabled BOOLEAN NOT NULL DEFAULT TRUE"),
+    ("add_user_preferences_sound_variant",
+     "ALTER TABLE user_preferences "
+     "ADD COLUMN IF NOT EXISTS sound_variant TEXT NOT NULL DEFAULT 'A'"),
+    ("add_user_preferences_sound_volume",
+     "ALTER TABLE user_preferences "
+     "ADD COLUMN IF NOT EXISTS sound_volume TEXT NOT NULL DEFAULT 'low'"),
 
     # A SQL data source has no uploaded file, so original_filename cannot be
     # NOT NULL — the constraint made create_sql_source fail on a fresh schema.

@@ -836,6 +836,11 @@ export interface UserPreferences {
   theme:            'dark' | 'light'
   /** Forward new direct messages as an SMS to the user's linked number. */
   dm_sms_enabled:   boolean
+  /** Brand sounds ("Sonidos de la app"); see lib/sound. Optional: an older
+   *  backend does not send them, and the browser's copy then stands. */
+  sound_enabled?:   boolean
+  sound_variant?:   'A' | 'B' | 'C'
+  sound_volume?:    'low' | 'medium'
 }
 
 // ── Team messaging (GET/POST /messages/*) ─────────────────────────────────────
