@@ -212,10 +212,14 @@ def _engine_cleaning(columns_cfg: dict) -> dict:
 
     `complete_calendar` (default on): every series gets a demand-0 row for each
     trading day of the file it has no row for — a sparse ERP export otherwise
-    reads a slow mover as one that never sells zero. Off only when the session
-    explicitly stores `gap_fill: "leave"`. The gate's `gaps_leave` answer does
-    NOT turn it off: it answers the dataset-wide gap, a stretch where no
-    product has a row, and completion never fills a date no product has.
+    reads a slow mover as one that never sells zero. The gate asks about it
+    (`sparse_calendar`): `calendar_leave` turns it off, `calendar_complete`
+    keeps it on, and that answer wins over the session's own setting, as the
+    gate's answers do for the dataset-wide gap. Unanswered, it is off only when
+    the session explicitly stores `gap_fill: "leave"`. The gate's `gaps_leave`
+    answer does NOT turn it off: it answers the dataset-wide gap, a stretch
+    where no product has a row, and completion never fills a date no product
+    has.
 
     `clip_outliers` (default on): the engine's IQR x3 safety clip. It is the
     default treatment, so it steps aside once the user has chosen one — at the
@@ -230,8 +234,15 @@ def _engine_cleaning(columns_cfg: dict) -> dict:
         or (outlier_cfg.get("strategy") or "leave") != "leave"
         or bool(outlier_cfg.get("per_sku_overrides"))
     )
+    calendar_choice = remediations.get("sparse_calendar")
+    if calendar_choice == "calendar_leave":
+        complete = False
+    elif calendar_choice == "calendar_complete":
+        complete = True
+    else:
+        complete = columns_cfg.get("gap_fill") != "leave"
     return {
-        "complete_calendar": columns_cfg.get("gap_fill") != "leave",
+        "complete_calendar": complete,
         "clip_outliers": not chose_outliers,
     }
 
@@ -911,11 +922,14 @@ def _drop_out_of_range_dates(df: "pd.DataFrame", date_col: str,
 
 
 def _apply_non_numeric_policy(df: "pd.DataFrame", target_col: str, mode: str,
-                              notes: "list | None" = None) -> "pd.DataFrame":
+                              notes: "list | None" = None,
+                              unknown: "list | None" = None) -> "pd.DataFrame":
     """`$10`, `10 kg`, `N/D`, `-` in the quantity column.
 
     Coerced to NaN and dropped further downstream without a word — the user's
     file said something and the product silently decided it said nothing.
+
+    `unknown`: dropped rows are appended to it — see `_apply_null_target_policy`.
     """
     import pandas as pd
 
@@ -949,6 +963,8 @@ def _apply_non_numeric_policy(df: "pd.DataFrame", target_col: str, mode: str,
         out[target_col] = direct.where(~bad, 0.0)
         _note(notes, "PREP_NON_NUMERIC_AS_ZERO", n_rows=n, column=target_col)
     else:  # drop
+        if unknown is not None:
+            unknown.append(df.loc[bad].copy())
         out = df.loc[~bad].copy()
         out[target_col] = pd.to_numeric(
             out[target_col].astype(str).str.strip().str.replace(",", ".", regex=False),
@@ -959,8 +975,15 @@ def _apply_non_numeric_policy(df: "pd.DataFrame", target_col: str, mode: str,
 
 
 def _apply_null_target_policy(df: "pd.DataFrame", target_col: str, mode: str,
-                              notes: "list | None" = None) -> "pd.DataFrame":
-    """Empty quantity cells — a different question from unreadable text."""
+                              notes: "list | None" = None,
+                              unknown: "list | None" = None) -> "pd.DataFrame":
+    """Empty quantity cells — a different question from unreadable text.
+
+    `unknown`: the rows dropped here are appended to it. The engine completes
+    each product's calendar with demand 0 on the days it has no row; a day the
+    user dropped for an empty quantity must reach it as UNKNOWN, or completion
+    writes back the very 0 the user declined (see `_unknown_demand_frame`).
+    """
     import pandas as pd
 
     if not target_col or target_col not in df.columns or mode not in ("zero", "drop"):
@@ -975,9 +998,52 @@ def _apply_null_target_policy(df: "pd.DataFrame", target_col: str, mode: str,
         out[target_col] = values.fillna(0.0)
         _note(notes, "PREP_NULL_TARGET_AS_ZERO", n_rows=n, column=target_col)
         return out
+    if unknown is not None:
+        unknown.append(df.loc[missing].copy())
     out = df.loc[~missing].copy()
     _note(notes, "PREP_NULL_TARGET_ROWS_DROPPED", n_rows=n, column=target_col)
     return out
+
+
+def _identity_norm(values: "pd.Series") -> "pd.Series":
+    """The spelling-insensitive form `_unify_group_values` groups codes by."""
+    return values.astype(str).str.strip().str.casefold().str.replace(r"\s+", " ", regex=True)
+
+
+def _follow_unified_keys(unknown: "pd.DataFrame", before: "pd.DataFrame",
+                         after: "pd.DataFrame", group_cols: "list | str | None"
+                         ) -> "pd.DataFrame":
+    """Re-key rows set aside before `_unify_group_values` ran the way it re-keyed
+    the frame: `sku-1` dropped earlier must still name the product `SKU-1`."""
+    if isinstance(group_cols, str):
+        group_cols = [group_cols]
+    out = unknown.copy()
+    for col in (group_cols or []):
+        if col not in out.columns or col not in before.columns or col not in after.columns:
+            continue
+        lookup = dict(zip(_identity_norm(before[col]), after[col].loc[before.index]))
+        out[col] = _identity_norm(out[col]).map(lookup).fillna(out[col])
+    return out
+
+
+def _unknown_demand_frame(parts: list, date_col: str,
+                          group_cols: "list | str | None") -> "pd.DataFrame | None":
+    """(series keys, date) of the rows dropped for an empty or unreadable
+    quantity, in the shape the engine's calendar completion reads."""
+    import pandas as pd
+
+    if not parts:
+        return None
+    if isinstance(group_cols, str):
+        group_cols = [group_cols]
+    rows = pd.concat(parts, ignore_index=True)
+    cols = [c for c in (group_cols or []) if c in rows.columns]
+    if date_col not in rows.columns:
+        return None
+    out = rows[cols + [date_col]].copy()
+    out[date_col] = pd.to_datetime(out[date_col], errors="coerce")
+    out = out.dropna(subset=[date_col])
+    return out if len(out) else None
 
 
 def _unify_group_values(df: "pd.DataFrame", group_cols: "list | str | None",
@@ -998,7 +1064,7 @@ def _unify_group_values(df: "pd.DataFrame", group_cols: "list | str | None",
     total_merged = 0
     for col in group_cols:
         raw = out[col].astype(str)
-        norm = raw.str.strip().str.casefold().str.replace(r"\s+", " ", regex=True)
+        norm = _identity_norm(raw)
         # Keep a human-readable label: the most frequent raw spelling wins, so
         # the SKU shown on the semáforo is one the user recognises.
         canonical = (
@@ -1878,6 +1944,9 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
         # reports the count; the pipeline runs in WARNING mode and only logs,
         # so the data has to be made safe here.
         prep_notes: list = []
+        # Rows dropped for an empty or unreadable quantity, handed to the
+        # engine as unknown days (see _apply_null_target_policy).
+        unknown_parts: list = []
         # Checked here, not in family_service: the fan-out decides the grain
         # before any job exists, and this is the first point that both owns a
         # findings channel and knows what this session actually trained at.
@@ -1939,7 +2008,7 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
                     "non_numeric_as_zero": "zero",
                     "non_numeric_drop_rows": "drop",
                 }.get(remediations.get("non_numeric_target"), ""),
-                notes=prep_notes,
+                notes=prep_notes, unknown=unknown_parts,
             )
             engine._df = _neutralize_infinities(
                 engine._df, target_col=target_col, notes=prep_notes,
@@ -1951,11 +2020,18 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
                     "null_target_as_zero": "zero",
                     "null_target_drop_rows": "drop",
                 }.get(remediations.get("null_target"), ""),
-                notes=prep_notes,
+                notes=prep_notes, unknown=unknown_parts,
             )
             # 7 — `SKU-1` vs `sku-1 `
             if remediations.get("inconsistent_sku_identity") == "sku_identity_unify":
+                before_unify = engine._df
                 engine._df = _unify_group_values(engine._df, group_cols, prep_notes)
+                unknown_parts = [
+                    _follow_unified_keys(part, before_unify, engine._df, group_cols)
+                    for part in unknown_parts
+                ]
+            engine.unknown_demand = _unknown_demand_frame(
+                unknown_parts, date_col, group_cols)
             # 8 — returns booked as negative sales
             engine._df = _apply_negative_policy(
                 engine._df, date_col, target_col, group_cols,

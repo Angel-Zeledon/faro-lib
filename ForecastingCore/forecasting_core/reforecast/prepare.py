@@ -26,17 +26,20 @@ def _primary_group(c) -> Optional[str]:
 def prepare_history(config, df: pd.DataFrame) -> pd.DataFrame:
     """`Pipeline.run` steps 1, 1b, 1c, 2b and 2c on ``df``; no quality filtering."""
     from forecasting_core.pipelines.pipeline import (
-        Pipeline, clean_history, complete_history_calendar,
+        Pipeline, clean_history, complete_history_calendar, unknown_demand_rows,
     )
 
     c = config.columns
     out = df.copy()
     out[c.date] = pd.to_datetime(out[c.date])
+    unknown = unknown_demand_rows(out, config)
     out = out.dropna(subset=[c.target]).sort_values(
         [_primary_group(c), c.date] if _primary_group(c) else [c.date]
     ).reset_index(drop=True)
-    out = Pipeline(config)._maybe_resample(out)
-    out, _ = complete_history_calendar(out, config)
+    pipe = Pipeline(config)
+    out = pipe._maybe_resample(out)
+    out, _ = complete_history_calendar(
+        out, config, unknown=pipe._unknown_after_resample(unknown))
     out, _, _ = clean_history(out, config)
     return out
 

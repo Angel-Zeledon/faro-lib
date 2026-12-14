@@ -105,13 +105,33 @@ def _config_as_validation_dict(cfg) -> dict:
     }
 
 
-def complete_history_calendar(df: pd.DataFrame, cfg):
+def unknown_demand_rows(df: pd.DataFrame, cfg) -> Optional[pd.DataFrame]:
+    """(series keys, date) of the rows whose quantity is empty or unreadable.
+
+    Taken BEFORE those rows are dropped, so calendar completion can tell "the
+    file has this day, with no usable quantity" (unknown — never filled) from
+    "the file has no row for this day" (a zero). None when there are none.
+    """
+    c = cfg.columns
+    if df is None or c.target not in df.columns or c.date not in df.columns:
+        return None
+    missing = pd.to_numeric(df[c.target], errors="coerce").isna()
+    if not missing.any():
+        return None
+    cols = [k for k in (c.group_keys or []) if k in df.columns] + [c.date]
+    out = df.loc[missing, cols].copy()
+    out[c.date] = pd.to_datetime(out[c.date], errors="coerce")
+    return out.dropna(subset=[c.date])
+
+
+def complete_history_calendar(df: pd.DataFrame, cfg,
+                              unknown: Optional[pd.DataFrame] = None):
     """Give every series a demand-0 row for each trading day it is missing.
 
     Returns ``(frame, report)``; a no-op report when the session turned it off.
     Shared by ``Pipeline.run``, ``reforecast.prepare_history`` and the engine's
     routing preview, so the series the user is shown routed is the series that
-    trains. See data/calendar_fill.py.
+    trains. See data/calendar_fill.py. `unknown`: see `unknown_demand_rows`.
     """
     from forecasting_core.data.calendar_fill import CalendarFillReport, complete_calendar
 
@@ -131,7 +151,7 @@ def complete_history_calendar(df: pd.DataFrame, cfg):
     # carried onto the added rows.
     carry = inventory_col if inventory_col != SNAPSHOT_STOCK_COLUMN else ""
     group_cols = [k for k in (c.group_keys or []) if k in df.columns]
-    return complete_calendar(df, c.date, c.target, group_cols, carry)
+    return complete_calendar(df, c.date, c.target, group_cols, carry, unknown=unknown)
 
 
 def clean_history(df: pd.DataFrame, cfg):
@@ -205,10 +225,14 @@ class Pipeline:
         results = pipeline.run()
     """
 
-    def __init__(self, config, df: Optional[pd.DataFrame] = None):
+    def __init__(self, config, df: Optional[pd.DataFrame] = None,
+                 unknown_demand: Optional[pd.DataFrame] = None):
         from forecasting_core.config.config import SessionConfig
         self.config = config if isinstance(config, object) else SessionConfig.from_dict(config)
         self._df = df  # Optional pre-loaded DataFrame; if None, loads from cfg.data.path
+        # Rows the caller already dropped for an empty quantity (see
+        # unknown_demand_rows): calendar completion must not refill them.
+        self._unknown_demand = unknown_demand
         # SKUs where a naive baseline scored better than every real model. Set
         # by _select_champions; carried out in the run metadata rather than left
         # in a log line nobody reads.
@@ -253,6 +277,26 @@ class Pipeline:
             df, c.date, group_col, c.target, g.target_freq,
             extra_cols={inventory_col: "min"} if inventory_col else None,
         )
+
+    def _unknown_after_resample(self, unknown: Optional[pd.DataFrame]) -> Optional[pd.DataFrame]:
+        """`unknown` dates mapped onto the buckets `_maybe_resample` produces.
+
+        A bucket counts as unknown when at least one of its days was; buckets
+        that also hold a known day exist anyway, so this only ever stops a
+        bucket made of nothing but empty quantities from being written as 0.
+        """
+        g = self.config.granularity
+        if unknown is None or unknown.empty or g.strategy != "aggregate" or not g.target_freq:
+            return unknown
+        c = self.config.columns
+        marked = unknown.copy()
+        marked[c.target] = 1.0
+        inventory_col = getattr(c, "inventory", "") or ""
+        if inventory_col:
+            marked[inventory_col] = np.nan
+        bucketed = self._maybe_resample(marked)
+        keep = [col for col in unknown.columns if col in bucketed.columns]
+        return bucketed.loc[bucketed[c.target] > 0, keep]
 
     def run(self, on_progress: Optional[Callable[[dict], None]] = None) -> PipelineResults:
         """Execute the full pipeline end-to-end — see `_run`.
@@ -342,6 +386,9 @@ class Pipeline:
             df = DataLoader().load(cfg.data.path, cfg.data.sql_engine)
 
         df[c.date] = pd.to_datetime(df[c.date])
+        unknown = [u for u in (self._unknown_demand, unknown_demand_rows(df, cfg))
+                   if u is not None and len(u)]
+        unknown = pd.concat(unknown, ignore_index=True) if unknown else None
         df = df.dropna(subset=[c.target]).sort_values(
             [_primary_group(c), c.date] if _primary_group(c) else [c.date]
         ).reset_index(drop=True)
@@ -350,8 +397,10 @@ class Pipeline:
 
         # 1c. Trading days a series has no row for are days it sold nothing.
         # After the resample, so an aggregated session completes the calendar
-        # it actually trains on.
-        df, calendar_report = complete_history_calendar(df, cfg)
+        # it actually trains on. Days whose quantity was empty are unknown and
+        # stay out, whatever dropped them.
+        df, calendar_report = complete_history_calendar(
+            df, cfg, unknown=self._unknown_after_resample(unknown))
 
         # Resolve group_cols: use configured group_keys filtered to columns
         # actually present in the DataFrame so that multi-key configs (e.g.
@@ -764,6 +813,11 @@ class Pipeline:
                     [censoring_report.suspected.to_dict()]
                     if censoring_report.suspected is not None
                     and censoring_report.suspected.changed_anything else []
+                ) + (
+                    # Zero runs too long to lift: said, never altered.
+                    [censoring_report.suspected.long_runs_dict()]
+                    if censoring_report.suspected is not None
+                    and censoring_report.suspected.long_run_days else []
                 ),
                 "censoring": censoring_report.to_dict(),
                 # SKUs no trained model could beat a naive forecast on. Worth
@@ -1031,11 +1085,9 @@ class Pipeline:
           still cover different numbers of steps.
         * `cost` and `cost_horizon` are scored with the tenant's configured
           stockout multiplier: `run` opens `stockout_multiplier_scope` for the
-          whole run and every runner's `evaluate_all` reads it. The one place
-          it does not reach on its own is work a runner fans out to a thread
-          pool (the per-SKU Trainer with more than one worker), which scores
-          with the product default unless it submits through
-          `contextvars.copy_context().run`.
+          whole run and every runner's `evaluate_all` reads it — including
+          the per-SKU Trainer's worker threads, which run in a copy of the
+          caller's context, and the hyperparameter tuner.
         """
         champions: Dict[str, str] = {}
         self._outperformed_by_baseline = []

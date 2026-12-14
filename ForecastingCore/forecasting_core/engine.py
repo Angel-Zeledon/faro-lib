@@ -84,6 +84,10 @@ class ForecastEngine:
 
     def __init__(self):
         self._df:       Optional[pd.DataFrame] = None
+        # (series keys, date) rows the caller removed from `_df` for an empty
+        # or unreadable quantity. Unknown days: calendar completion never
+        # writes them as zero sales. See `_unknown_demand`.
+        self.unknown_demand: Optional[pd.DataFrame] = None
         self._df_ml:    Optional[pd.DataFrame] = None
         self._config    = None
         self._results:  Dict[str, Any] = {}
@@ -740,7 +744,9 @@ class ForecastEngine:
         self._require_configured()
         df_train = self._df_for_training()
         from forecasting_core.pipelines.pipeline import Pipeline
-        results = Pipeline(self._config, df=df_train).run(on_progress=on_progress)
+        results = Pipeline(
+            self._config, df=df_train, unknown_demand=self._unknown_demand(),
+        ).run(on_progress=on_progress)
         self._metrics_df     = results.metrics_df
         self._forecast_df    = results.forecast_df
         self._inventory_df   = results.inventory_df
@@ -1411,8 +1417,18 @@ class ForecastEngine:
         and then routed to Croston, or the other way round.
         """
         from forecasting_core.pipelines.pipeline import complete_history_calendar
-        df, _ = complete_history_calendar(self._df_prepared(), self._config)
+        df, _ = complete_history_calendar(
+            self._df_prepared(), self._config, unknown=self._unknown_demand())
         return df
+
+    def _unknown_demand(self) -> Optional[pd.DataFrame]:
+        """Days whose quantity is unknown: the rows of `_df` with none (dropped
+        by `_df_prepared`) plus the rows the caller already removed."""
+        from forecasting_core.pipelines.pipeline import unknown_demand_rows
+        parts = [p for p in (self.unknown_demand,
+                             unknown_demand_rows(self._df, self._config))
+                 if p is not None and len(p)]
+        return pd.concat(parts, ignore_index=True) if parts else None
 
     def _df_for_training(self) -> pd.DataFrame:
         """Return the DataFrame to pass to Pipeline.run().

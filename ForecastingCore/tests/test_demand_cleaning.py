@@ -26,12 +26,16 @@ import pytest
 
 from forecasting_core.config.config import SessionConfig
 from forecasting_core.data.calendar_fill import complete_calendar
+from forecasting_core.data import gate
 from forecasting_core.data.canonical import apply_canonical_defaults
-from forecasting_core.data.censoring import recover_suspected_stockouts
+from forecasting_core.data.censoring import (
+    SUSPECTED_MAX_RUN, SUSPECTED_MAX_TRAILING_RUN, recover_suspected_stockouts,
+)
 from forecasting_core.engine import ForecastEngine
 from forecasting_core.evaluation.champion import select_champions
 from forecasting_core.evaluation.metrics import CHAMPION_METRIC_ORDER
 from forecasting_core.pipelines.pipeline import clean_history
+from forecasting_core.reforecast.prepare import prepare_history
 
 
 # ---------------------------------------------------------------------------
@@ -203,6 +207,71 @@ def test_a_sparse_export_with_calendar_completion_off_is_left_as_it_was():
     assert eng.get_data_quality_report()["SLOW"]["series_type"] != "intermittent"
 
 
+def test_the_gate_offers_to_leave_a_sparse_calendar_alone():
+    """Completion is the default, and the user can still say no: the gate
+    names how many zero rows it would add and offers to leave the file as is."""
+    raw, n_sale_days = _sparse_catalogue()
+    dq = gate.evaluate(raw, "fecha", "ventas", "producto",
+                       canonical_mapping={"sku": "producto", "date": "fecha",
+                                          "demand": "ventas"})
+    issue = next(i for i in dq["issues"] if i["type"] == "sparse_calendar")
+    assert issue["classification"] == gate.ADVISORY and not issue["blocking"]
+    codes = [o["code"] for o in issue["remediations"]]
+    assert codes == ["calendar_complete", "calendar_leave"]
+    assert [o["code"] for o in issue["remediations"] if o["recommended"]] == ["calendar_complete"]
+    first_sale = raw.loc[raw["producto"] == "SLOW", "fecha"].min()
+    expected = len(pd.date_range(first_sale, raw["fecha"].max())) - n_sale_days
+    assert issue["params"]["n_rows"] == expected
+    assert issue["params"]["n_skus"] == 1
+
+
+def test_a_dense_file_raises_no_calendar_issue():
+    dq = gate.evaluate(_s1(1), "fecha", "ventas", "producto",
+                       canonical_mapping={"sku": "producto", "date": "fecha",
+                                          "demand": "ventas"})
+    assert "sparse_calendar" not in {i["type"] for i in dq["issues"]}
+
+
+# ---------------------------------------------------------------------------
+# An empty quantity is unknown, not a zero — completion must not put back the
+# rows the gate (or the engine's own NaN drop) removed.
+# ---------------------------------------------------------------------------
+
+EMPTY_DAYS = DATES[[20, 21, 50]]
+
+
+def _with_empty_quantities():
+    raw = _s1(1)
+    mask = (raw["producto"] == "F1") & raw["fecha"].isin(EMPTY_DAYS)
+    raw.loc[mask, "ventas"] = np.nan
+    return raw
+
+
+def _f1_days(df):
+    return df.loc[df["producto"].astype(str) == "F1", "fecha"]
+
+
+def test_empty_quantities_stay_out_of_the_routing_preview():
+    cmap, cfg = _engine_config(["croston"])
+    eng = ForecastEngine.from_dict(cfg)
+    eng._df = apply_canonical_defaults(_with_empty_quantities(), cmap)
+    assert not _f1_days(eng._df_for_routing()).isin(EMPTY_DAYS).any()
+
+
+def test_empty_quantities_stay_out_of_a_reforecast_history():
+    cmap, cfg = _engine_config(["croston"])
+    out = prepare_history(SessionConfig.from_dict(cfg),
+                          apply_canonical_defaults(_with_empty_quantities(), cmap))
+    assert not _f1_days(out).isin(EMPTY_DAYS).any()
+
+
+def test_empty_quantities_are_not_trained_as_zeros():
+    cmap, cfg = _engine_config(["croston"])
+    eng = _train(_with_empty_quantities(), cmap, cfg)
+    actions = [c["action"] for c in eng.get_run_warnings()["corrections"]]
+    assert "calendar_completed" not in actions
+
+
 class TestCompleteCalendar:
     def _frame(self):
         d = pd.to_datetime
@@ -283,6 +352,38 @@ class TestCompleteCalendar:
         assert report.n_rows_added == 0
         assert len(out) == len(df)
 
+    def test_a_date_whose_demand_is_unknown_is_not_completed(self):
+        """An empty quantity the user chose to drop is unknown, not a zero:
+        completion must not put back as 0 the row the gate just removed."""
+        unknown = pd.DataFrame({"sku": ["B"], "date": [pd.Timestamp("2026-01-03")]})
+        out, report = complete_calendar(self._frame(), "date", "qty", ["sku"], "stock",
+                                        unknown=unknown)
+        assert not ((out["sku"] == "B") & (out["date"] == pd.Timestamp("2026-01-03"))).any()
+        assert report.n_rows_added == 0
+
+    def test_a_date_only_a_sliver_of_series_have_is_not_a_trading_day(self):
+        """40 products, one stray row on a closed Sunday: 1 of 40 active
+        series (2.5 %) is not a trading day. Three of 40 (7.5 %) is."""
+        days = pd.date_range("2026-02-02", periods=10, freq="D")
+        stray, real = days[4], days[6]
+        rows = []
+        for i in range(40):
+            for d in days:
+                if d == stray and i != 0:
+                    continue
+                if d == real and i >= 3:
+                    continue
+                rows.append({"date": d, "sku": f"S{i}", "qty": 5.0})
+        out, report = complete_calendar(pd.DataFrame(rows), "date", "qty", ["sku"], "")
+        assert (out["date"] == stray).sum() == 1
+        assert (out["date"] == real).sum() == 40
+        assert report.n_rows_added == 37
+
+    def test_the_report_carries_the_growth_factor(self):
+        df = self._frame()
+        out, report = complete_calendar(df, "date", "qty", ["sku"], "stock")
+        assert report.to_dict()["growth_factor"] == pytest.approx(len(out) / len(df), abs=1e-3)
+
     def test_the_report_names_the_count(self):
         _, report = complete_calendar(self._frame(), "date", "qty", ["sku"], "stock")
         payload = report.to_dict()
@@ -338,16 +439,72 @@ class TestSuspectedStockouts:
         assert report.n_recovered == 0
         pd.testing.assert_frame_equal(out, df)
 
-    def test_the_threshold_is_p0_to_the_k_below_one_percent(self):
-        """Six zeros outside the run in 60 days: p0 = 0.1. A run of 2 is
-        p0^2 = 0.01 (not below), a run of 3 is 0.001 (below)."""
+    def test_the_threshold_is_a_family_wise_bound_on_chance_runs(self):
+        """Six zeros outside the run in 66 days: p0 ~ 0.1. A run of k zeros is
+        suspected only when the number of such runs expected by chance over
+        the whole history, (n-k+1)(1-p0)p0^k, is below 1 %. k=3 expects ~0.05
+        chance runs (not suspected); k=4 expects ~0.005 (suspected)."""
         base = list(range(5, 60, 10))[:6]          # six isolated zeros
-        two = _steady(n=66, zeros=base + [62, 63])
         three = _steady(n=66, zeros=base + [61, 62, 63])
-        _, r2 = recover_suspected_stockouts(two, "date", "qty", "sku", "")
+        four = _steady(n=66, zeros=base + [60, 61, 62, 63])
         _, r3 = recover_suspected_stockouts(three, "date", "qty", "sku", "")
-        assert r2.n_flagged == 0
-        assert r3.n_flagged == 3
+        _, r4 = recover_suspected_stockouts(four, "date", "qty", "sku", "")
+        assert r3.n_flagged == 0
+        assert r4.n_flagged == 4
+
+    @pytest.mark.parametrize("lam", [0.7, 1.0, 1.5, 2.0])
+    def test_stockout_free_slow_movers_are_left_alone(self, lam):
+        """The reviewer's simulation: a year of Poisson demand with no stockout
+        at all. A per-run 1 % test lifted 54-80 % of these SKUs; a bound on
+        the chance runs of the whole history must leave (almost) all alone."""
+        rng = np.random.default_rng(int(lam * 100))
+        n_skus, n_days = 150, 365
+        dates = pd.date_range("2025-01-01", periods=n_days, freq="D")
+        df = pd.DataFrame({
+            "date": np.tile(dates, n_skus),
+            "sku": np.repeat([f"P{i}" for i in range(n_skus)], n_days),
+            "qty": rng.poisson(lam, n_skus * n_days).astype(float),
+        })
+        _, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        assert len(report.skus_affected) <= 0.02 * n_skus, (
+            lam, len(report.skus_affected))
+
+    def test_a_trailing_absence_is_reported_not_lifted(self):
+        """~20 a day for 60 days, then 40 days of nothing: discontinued, or out
+        of stock for longer than any recovery can vouch for. Said, not
+        invented: the reviewer saw +725 units appear on a dead product."""
+        df = _steady(n=100, zeros=range(60, 100))
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        pd.testing.assert_frame_equal(out, df)
+        assert report.n_recovered == 0
+        assert report.long_run_days == 40
+        assert report.long_run_skus == ["A"]
+        payload = report.long_runs_dict()
+        assert payload["action"] == "suspected_discontinued"
+        assert payload["n_flagged"] == 40
+        assert payload["n_skus_affected"] == 1
+        assert payload["description"].strip()
+
+    def test_an_interior_run_longer_than_the_cap_is_reported_not_lifted(self):
+        df = _steady(n=120, zeros=range(40, 40 + SUSPECTED_MAX_RUN + 1))
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        pd.testing.assert_frame_equal(out, df)
+        assert report.long_run_days == SUSPECTED_MAX_RUN + 1
+
+    def test_a_short_trailing_run_is_still_lifted(self):
+        """Out of stock right now — the stockout that matters most for the
+        next order — is short, and still read as one."""
+        df = _steady(n=60, zeros=range(55, 60))
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        assert report.n_recovered == 5
+        assert report.long_run_days == 0
+        assert (out.loc[55:59, "qty"] > 0).all()
+
+    def test_a_trailing_run_past_its_own_cap_is_not_lifted(self):
+        df = _steady(n=80, zeros=range(80 - SUSPECTED_MAX_TRAILING_RUN - 1, 80))
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        pd.testing.assert_frame_equal(out, df)
+        assert report.long_run_days == SUSPECTED_MAX_TRAILING_RUN + 1
 
     def test_a_sku_with_usable_stock_is_judged_by_its_stock_only(self):
         df = _steady(zeros=range(40, 46))

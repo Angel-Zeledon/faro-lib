@@ -395,6 +395,28 @@ class TestTheOptionsChangeTheDataAsClaimed:
             == [5.0, 0.0, 7.0]
         assert len(runner._apply_null_target_policy(df, "cantidad", "drop")) == 2
 
+    def test_dropped_rows_are_recorded_as_unknown_not_forgotten(self):
+        """The engine completes each product's calendar with zeros. A row the
+        user chose to drop for an empty or unreadable quantity must reach it
+        as UNKNOWN, or completion writes back the 0 the user declined."""
+        df = pd.DataFrame({"sku": ["A", "A", "A", "B"],
+                           "fecha": ["2025-01-01", "2025-01-02", "2025-01-03", "2025-01-01"],
+                           "cantidad": ["5", None, "N/D", "4"]})
+        unknown: list = []
+        out = runner._apply_non_numeric_policy(df, "cantidad", "drop", unknown=unknown)
+        out = runner._apply_null_target_policy(out, "cantidad", "drop", unknown=unknown)
+        assert len(out) == 2
+        recorded = pd.concat(unknown)
+        assert sorted(recorded["fecha"]) == ["2025-01-02", "2025-01-03"]
+        assert set(recorded["sku"]) == {"A"}
+
+    def test_unknown_rows_follow_the_unified_product_codes(self):
+        before = pd.DataFrame({"sku": ["SKU-1", "SKU-1", " sku-1 "], "cantidad": [1, 2, 3]})
+        after = runner._unify_group_values(before, ["sku"])
+        unknown = pd.DataFrame({"sku": ["sku-1"], "fecha": ["2025-01-05"]})
+        mapped = runner._follow_unified_keys(unknown, before, after, ["sku"])
+        assert mapped["sku"].tolist() == ["SKU-1"]
+
     def test_gap_strategies_assert_different_things_about_the_hole(self):
         """Jan 4 and 5 are missing. Each strategy claims something different
         about what happened on those two days — that claim is the choice."""

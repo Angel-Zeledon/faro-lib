@@ -332,10 +332,25 @@ def _recover(
 #
 # One pattern is evidence on its own: a run of consecutive zeros in a series
 # that almost never sells zero. If a SKU sells nothing on a fraction p0 of its
-# days, k zeros in a row happen by chance with probability about p0^k. When
-# that is below 1 %, "the shelf was empty" is a far better explanation than
+# days, a given day starts a run of k zeros with probability about
+# (1 - p0) p0^k, so a history of n days holds about
+#
+#     (n - k + 1) (1 - p0) p0^k
+#
+# such runs by chance alone. Only when that EXPECTED NUMBER over the whole
+# history is below 1 % is "the shelf was empty" a far better explanation than
 # "nobody wanted it", and the run is treated as a stockout: lifted with the
 # same level x weekday estimate and the same cap the stock-based recovery uses.
+# Testing each run on its own (p0^k < 1 %) is not the same question: a year of
+# a slow mover holds hundreds of chances for a short run, and that per-run test
+# lifted most stockout-free Poisson SKUs selling 0.7-2 a day.
+#
+# A run is lifted only while it is short enough to still be a stockout the
+# recovery can vouch for. Past SUSPECTED_MAX_RUN days (SUSPECTED_MAX_TRAILING_RUN
+# for a run that reaches the end of the history, where no later sale shows the
+# product came back) it is as likely a discontinued product or a supply
+# failure as a shelf briefly empty, and inventing weeks of sales for a dead
+# product is worse than leaving it: such runs are REPORTED, never lifted.
 #
 # What it deliberately does not touch:
 # * a SKU with usable stock data — the stock is the evidence there;
@@ -345,9 +360,15 @@ def _recover(
 
 # Shortest run of zeros that can be a suspected stockout.
 SUSPECTED_MIN_RUN = 3
-# A run is suspected when p0^k, its chance under the SKU's own zero rate, is
-# below this.
-SUSPECTED_RUN_PROBABILITY = 0.01
+# A run is suspected when the number of runs that long expected by chance over
+# the SKU's whole history is below this.
+SUSPECTED_CHANCE_RUNS = 0.01
+# Longest run that is lifted: the trailing level window the estimate reads. A
+# longer stockout would be estimated from a level the run itself has emptied.
+SUSPECTED_MAX_RUN = LEVEL_WINDOW
+# Longest run reaching the end of the history that is lifted — about one
+# replenishment cycle. Nothing after it shows the product is still sold.
+SUSPECTED_MAX_TRAILING_RUN = 14
 
 
 @dataclass
@@ -359,6 +380,26 @@ class SuspectedStockoutReport:
     units_recovered: float = 0.0
     skus_affected: List[str] = field(default_factory=list)
     skipped_reason: Optional[str] = None
+    # Suspected runs too long to lift: possibly discontinued, or a stockout
+    # longer than the estimate can vouch for. Reported, never altered.
+    n_long_runs: int = 0
+    long_run_days: int = 0
+    long_run_skus: List[str] = field(default_factory=list)
+
+    def long_runs_dict(self) -> dict:
+        """The notice for the runs left alone because they were too long."""
+        return {
+            "action": "suspected_discontinued",
+            "description": (
+                f"{self.long_run_days} day(s) in {self.n_long_runs} run(s) of "
+                f"consecutive zero sales across {len(self.long_run_skus)} SKU(s) "
+                f"are too long to read as an ordinary stockout: possibly "
+                f"discontinued, or out of stock for a long time. Left as zero."
+            ),
+            "n_flagged": self.long_run_days,
+            "skus_affected": self.long_run_skus[:20],
+            "n_skus_affected": len(self.long_run_skus),
+        }
 
     def to_dict(self) -> dict:
         return {
@@ -385,22 +426,24 @@ class SuspectedStockoutReport:
         return self.n_recovered > 0
 
 
-def _suspected_runs(values: np.ndarray) -> np.ndarray:
-    """Boolean mask of the zero runs in one series that are suspected stockouts.
+def _suspected_runs(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The zero runs in one series that are suspected stockouts.
 
-    O(n): one pass to find the runs, constant work per run.
+    Returns (liftable, too_long): boolean masks over `values`. O(n): one pass
+    to find the runs, constant work per run.
     """
-    flags = np.zeros(len(values), dtype=bool)
+    liftable = np.zeros(len(values), dtype=bool)
+    too_long = np.zeros(len(values), dtype=bool)
     sold = np.flatnonzero(values > 0)
     if sold.size == 0:
-        return flags
+        return liftable, too_long
     first = int(sold[0])
     history = values[first:]
     zero = history <= 0              # NaN compares False: not a zero
     n = int(history.size)
     n_zero = int(zero.sum())
     if n_zero < SUSPECTED_MIN_RUN:
-        return flags
+        return liftable, too_long
 
     # Run boundaries from the edges of the zero mask.
     edges = np.diff(np.r_[0, zero.astype(np.int8), 0])
@@ -415,10 +458,15 @@ def _suspected_runs(values: np.ndarray) -> np.ndarray:
             continue
         # The SKU's own zero rate outside this run, floored at 1/n so a series
         # that never sold zero is not treated as certain to never do so.
-        p0 = max((n_zero - k) / n_out, 1.0 / n_out)
-        if p0 ** k < SUSPECTED_RUN_PROBABILITY:
-            flags[first + start:first + end] = True
-    return flags
+        p0 = max((n_zero - k) / n_out, 1.0 / n)
+        chance_runs = (n - k + 1) * (1.0 - p0) * p0 ** k
+        if chance_runs >= SUSPECTED_CHANCE_RUNS:
+            continue
+        trailing = end == n
+        cap = SUSPECTED_MAX_TRAILING_RUN if trailing else SUSPECTED_MAX_RUN
+        target = too_long if k > cap else liftable
+        target[first + start:first + end] = True
+    return liftable, too_long
 
 
 def recover_suspected_stockouts(
@@ -461,12 +509,17 @@ def recover_suspected_stockouts(
 
     recovered = demand.astype(float)
     affected: List[str] = []
+    long_skus: List[str] = []
     for key, idx in groups.groupby(groups).groups.items():
         if key in with_stock:
             continue
         order = dates.loc[pd.Index(idx)].sort_values(kind="mergesort").index
         series_demand = demand.loc[order]
-        flags = _suspected_runs(series_demand.to_numpy(float))
+        flags, too_long = _suspected_runs(series_demand.to_numpy(float))
+        if too_long.any():
+            long_skus.append(str(key))
+            report.long_run_days += int(too_long.sum())
+            report.n_long_runs += int(np.sum(np.diff(np.r_[0, too_long.astype(np.int8)]) == 1))
         if not flags.any():
             continue
         report.n_flagged += int(flags.sum())
@@ -482,6 +535,13 @@ def recover_suspected_stockouts(
             report.units_recovered += units
 
     report.skus_affected = affected
+    report.long_run_skus = long_skus
+    if long_skus:
+        log.info(
+            "Suspected stockouts (no stock data): %d run(s), %d day(s) across %d "
+            "SKU(s) too long to lift — left as zero and reported",
+            report.n_long_runs, report.long_run_days, len(long_skus),
+        )
     if not report.n_recovered:
         return df, report
     out = df.copy()

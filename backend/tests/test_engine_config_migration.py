@@ -270,6 +270,21 @@ class TestDemandCleaning:
         cfg = build_engine_config(tenant_id, sid)
         assert cfg["cleaning"]["complete_calendar"] is True
 
+    def test_the_gate_can_turn_calendar_completion_off(self, make_session):
+        tenant_id, sid = make_session("cal-gate-off", columns_cfg={
+            **CANONICAL, "remediations": {"sparse_calendar": "calendar_leave"}})
+        cfg = build_engine_config(tenant_id, sid)
+        assert cfg["cleaning"]["complete_calendar"] is False
+
+    def test_the_gate_answer_wins_over_a_stored_leave(self, make_session):
+        """Sessions saved with the old `gap_fill: "leave"` default are asked at
+        the gate; what the user answers there is what runs."""
+        tenant_id, sid = make_session("cal-gate-on", columns_cfg={
+            **CANONICAL, "gap_fill": "leave",
+            "remediations": {"sparse_calendar": "calendar_complete"}})
+        cfg = build_engine_config(tenant_id, sid)
+        assert cfg["cleaning"]["complete_calendar"] is True
+
     def test_the_engine_clip_is_the_default_treatment(self, make_session):
         tenant_id, sid = make_session("clip-default", columns_cfg=dict(CANONICAL))
         cfg = build_engine_config(tenant_id, sid)
