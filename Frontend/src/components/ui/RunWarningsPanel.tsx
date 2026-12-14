@@ -14,6 +14,7 @@ import { getRunWarnings } from '@/lib/api'
 import type { RunWarnings, RunWarningGroup, RunWarningSample } from '@/lib/types'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { modelLabel } from '@/lib/modelLabel'
+import { burstLine } from '@/lib/burstAdjustment'
 
 // Codes with no dedicated copy fall back to the engine's English message
 // rather than rendering a raw i18n key.
@@ -156,7 +157,7 @@ function Group({ group }: { group: RunWarningGroup }) {
 export default function RunWarningsPanel(
   { sessionId, collapsible = false }: { sessionId: string | null; collapsible?: boolean },
 ) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const [data, setData] = useState<RunWarnings | null>(null)
   // Collapsed by default where the page's job is to show something else.
   // On /pronosticos this panel had grown to ~600px of prose above the fold, so
@@ -274,6 +275,17 @@ export default function RunWarningsPanel(
               return (
                 <li key={i} style={{ fontSize: 12.5, color: 'var(--dim)', lineHeight: 1.55 }}>
                   {line}
+                  {/* Forward-buy bursts rewrite the user's own figures: name
+                      which product and days, so they can check the file. */}
+                  {c.adjustments && c.adjustments.length > 0 && (
+                    <ul style={{ margin: '3px 0 0', paddingLeft: 16, listStyle: 'disc' }}>
+                      {c.adjustments.slice(0, 5).map((a, j) => (
+                        <li key={j}>
+                          {burstLine(t, lang, a)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               )
             })}

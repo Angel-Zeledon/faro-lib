@@ -87,6 +87,9 @@ class ColumnsConfig:
     # (False) into unmapped sessions. A flagged row is a sale the business
     # caused on purpose, so the outlier clip never flattens it.
     promo: str = ""
+    # The price column, only when the user mapped one (same rule as `promo`).
+    # A burst that coincides with a price drop is read as a forward buy.
+    price: str = ""
 
 
 @dataclass
@@ -100,9 +103,18 @@ class CleaningConfig:
         a series with no zeros at all.
     clip_outliers: the engine's own IQR x3 safety clip. Off when the user made
         their own outlier choice at the gate — their choice is the treatment.
+    winsorise_bursts: lower forward-buy / order-batching bursts (a peak that a
+        valley or a price drop confirms) to the baseline for training; the
+        user's "keep the original values" answer turns it off (see
+        data/bursts.py). Flagged promotion days are never touched.
+    winsorise_trailing_bursts: also lower the peaks that reach the end of the
+        history and have no valley yet. Off unless the user confirmed them: a
+        new level looks the same until the valley shows.
     """
     complete_calendar: bool = True
     clip_outliers: bool = True
+    winsorise_bursts: bool = True
+    winsorise_trailing_bursts: bool = False
 
 
 @dataclass

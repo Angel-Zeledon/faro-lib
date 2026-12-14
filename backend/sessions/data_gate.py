@@ -126,11 +126,19 @@ def evaluate(tenant_id: str, session_id: str) -> Optional[dict]:
         group_cols=cols["group_keys"],
         canonical_mapping=cols["canonical_mapping"],
         stock_history=_will_read_snapshot_stock(tenant_id, df, cols),
+        # The series the run trains on: a session that aggregates is judged
+        # at the aggregated cadence.
+        target_freq=_aggregation_freq(tenant_id, session_id),
     )
     data_quality["evaluated_columns"] = {
         "date": cols["date"], "target": cols["target"], "group": cols["group"],
     }
     return data_quality
+
+
+def _aggregation_freq(tenant_id: str, session_id: str) -> Optional[str]:
+    g = session_store.get_field(tenant_id, session_id, "granularity_cfg") or {}
+    return g.get("target_freq") if g.get("strategy") == "aggregate" else None
 
 
 def _will_read_snapshot_stock(tenant_id: str, df, cols: dict) -> bool:

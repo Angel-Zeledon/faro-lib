@@ -127,6 +127,8 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             # Same rule for the promotion flag: only a column the user mapped.
             # The engine's outlier clip never flattens a row it flags.
             "promo":      cmap.get("promo") or "",
+            # And the price: a burst on a price drop is read as a forward buy.
+            "price":      cmap.get("price") or "",
         }
     else:
         # Legacy path: columns_cfg has flat sku_column / date_column / target_column
@@ -141,6 +143,7 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             # inventory column to point at; censoring stays off for them.
             "inventory":  columns_cfg.get("inventory_column", "") or "",
             "promo":      "",
+            "price":      "",
         }
 
     return {
@@ -221,6 +224,14 @@ def _engine_cleaning(columns_cfg: dict) -> dict:
     where no product has a row, and completion never fills a date no product
     has.
 
+    `winsorise_bursts` (default on) / `winsorise_trailing_bursts` (default off):
+    forward-buy and order-batching bursts lowered to their baseline for
+    training (data/bursts.py). The gate lists them (`forward_buy_bursts`) and
+    the answer is stored with the session: `bursts_keep` keeps the original
+    values, `bursts_winsorise` is the default (confirmed bursts only), and
+    `bursts_winsorise_pending` also lowers the peaks that reach the end of the
+    history and have no valley yet. Flagged promotion days are never touched.
+
     `clip_outliers` (default on): the engine's IQR x3 safety clip. It is the
     default treatment, so it steps aside once the user has chosen one — at the
     gate (`outliers_leave` included: "leave them in" means leave them in) or as
@@ -241,9 +252,12 @@ def _engine_cleaning(columns_cfg: dict) -> dict:
         complete = True
     else:
         complete = columns_cfg.get("gap_fill") != "leave"
+    burst_choice = remediations.get("forward_buy_bursts")
     return {
         "complete_calendar": complete,
         "clip_outliers": not chose_outliers,
+        "winsorise_bursts": burst_choice != "bursts_keep",
+        "winsorise_trailing_bursts": burst_choice == "bursts_winsorise_pending",
     }
 
 
@@ -1549,6 +1563,8 @@ def _compute_excluded_skus(df, group_col, forecasts: dict, min_history: int) -> 
 # payload. They are grouped by code, so the cap is on distinct codes.
 MAX_WARNING_CODES = 20
 MAX_WARNING_SAMPLES = 5
+# Adjustments a burst notice carries (one line each on screen).
+MAX_NOTICE_ADJUSTMENTS = 20
 
 
 def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
@@ -1613,7 +1629,12 @@ def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
     # can only say "we adjusted some numbers" — and for a correction that
     # REWRITES the user's own sales figures, the difference is whether they can
     # reconcile our output against their file at all.
-    _COUNT_KEYS = ("n_recovered", "n_flagged", "units_recovered", "n_rows", "n_periods")
+    _COUNT_KEYS = ("n_recovered", "n_flagged", "units_recovered", "n_rows", "n_periods",
+                   "n_runs", "units_removed")
+    # Numbers a notice names that are NOT a sign it rewrote anything (a flagged
+    # forward-buy peak that was left alone, units put back into a valley): they
+    # travel, but do not rank the notice with the corrections that changed values.
+    _INFO_KEYS = ("n_pending_days", "n_pending_runs", "excess_units", "units_restored")
     mapped = [
         {
             "action": c.get("action") or "",
@@ -1624,12 +1645,17 @@ def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
                 else len(c.get("skus_affected") or [])
             ),
             **{k: c[k] for k in _COUNT_KEYS if c.get(k) is not None},
+            **{k: c[k] for k in _INFO_KEYS if c.get(k) is not None},
             # Where the stock that judged a stockout came from: the user's own
             # mapped column ("file") or the recorded snapshots ("snapshots").
             # A buyer reconciling against the file needs to know the evidence
             # was not in it.
             **({"inventory_source": c["inventory_source"]}
                if c.get("inventory_source") else {}),
+            # Forward-buy bursts: which product and days were lowered (or only
+            # flagged), the first few, so the user can check them in the file.
+            **({"adjustments": list(c["adjustments"])[:MAX_NOTICE_ADJUSTMENTS]}
+               if c.get("adjustments") else {}),
         }
         for c in (raw.get("corrections") or [])
     ]

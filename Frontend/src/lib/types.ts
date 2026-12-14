@@ -188,6 +188,26 @@ export interface RunCorrection {
   // Censored-demand recovery only: where the stock that judged a stockout came
   // from — the user's mapped column ('file') or recorded snapshots ('snapshots').
   inventory_source?: 'file' | 'snapshots'
+  // Forward-buy bursts only: the first few adjustments, one per burst, so the
+  // user can see which product and days were lowered (or only flagged).
+  adjustments?: BurstAdjustment[]
+}
+
+/** One forward-buy / order-batching burst: where it is and what it holds
+ *  before and after being lowered to the product's normal level. */
+export interface BurstAdjustment {
+  sku:            string
+  start:          string
+  end:            string
+  original_units: number
+  // Absent on a gate line, which only previews: see `would_be_units`.
+  applied_units?: number
+  // What the burst holds once lowered to the normal level.
+  would_be_units?: number
+  // 'confirmed' bursts are lowered by default; 'pending' ones only when the user
+  // confirms them. `applied` says whether this run / this default lowers it.
+  state?:         'confirmed' | 'pending'
+  applied?:       boolean
 }
 
 export interface RunWarnings {

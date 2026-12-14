@@ -311,6 +311,35 @@ class TestDemandCleaning:
         cfg = build_engine_config(tenant_id, sid)
         assert cfg["columns"]["promo"] == ""
 
+    def test_forward_buy_bursts_are_lowered_by_default_but_never_a_trailing_peak(self, make_session):
+        tenant_id, sid = make_session("burst-default", columns_cfg=dict(CANONICAL))
+        cleaning = build_engine_config(tenant_id, sid)["cleaning"]
+        assert cleaning["winsorise_bursts"] is True
+        assert cleaning["winsorise_trailing_bursts"] is False
+
+    def test_keeping_the_original_values_is_stored_and_reaches_the_engine(self, make_session):
+        tenant_id, sid = make_session("burst-keep", columns_cfg={
+            **CANONICAL, "remediations": {"forward_buy_bursts": "bursts_keep"}})
+        cleaning = build_engine_config(tenant_id, sid)["cleaning"]
+        assert cleaning["winsorise_bursts"] is False
+        assert cleaning["winsorise_trailing_bursts"] is False
+
+    def test_confirming_the_trailing_peaks_reaches_the_engine(self, make_session):
+        tenant_id, sid = make_session("burst-pending", columns_cfg={
+            **CANONICAL, "remediations": {"forward_buy_bursts": "bursts_winsorise_pending"}})
+        cleaning = build_engine_config(tenant_id, sid)["cleaning"]
+        assert cleaning["winsorise_bursts"] is True
+        assert cleaning["winsorise_trailing_bursts"] is True
+
+    def test_a_mapped_price_column_reaches_the_engine(self, make_session):
+        tenant_id, sid = make_session("price", columns_cfg={
+            "schema_version": "canonical_v1",
+            "canonical_mapping": {"sku": "producto", "date": "fecha",
+                                  "demand": "ventas", "price": "precio"}})
+        assert build_engine_config(tenant_id, sid)["columns"]["price"] == "precio"
+        tenant_id, sid = make_session("no-price", columns_cfg=dict(CANONICAL))
+        assert build_engine_config(tenant_id, sid)["columns"]["price"] == ""
+
     def test_the_tenant_multiplier_reaches_the_engine(self, make_session):
         """The engine scores every model with it (metrics.stockout_multiplier_scope)."""
         from forecasting_core.config.config import SessionConfig

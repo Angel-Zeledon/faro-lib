@@ -306,6 +306,7 @@ class DataProfiler:
         canonical_mapping: Optional[dict] = None,
         group_cols: Optional[List[str]] = None,
         stock_history: bool = False,
+        target_freq: Optional[str] = None,
     ) -> dict:
         """The pre-training gate, run against ONE explicit column mapping.
 
@@ -357,6 +358,7 @@ class DataProfiler:
             # the backend can know (see gate.detect_censored_demand).
             stock_history=stock_history,
             series_keys=keys or ([group_col] if group_col else []),
+            target_freq=target_freq,
         )
 
     def _check_trainability(
