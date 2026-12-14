@@ -1650,3 +1650,40 @@ input[type="password"]::-ms-clear { display: none; }
   gap: var(--gap, var(--sp-3));
 }
 .h-viewport { height: 100vh; height: 100dvh; }
+
+/* ── Responsive: table ──
+   Table headers, the sticky first column of ResponsiveTable, and the ScrollX
+   affordance (fades + hint). Owned by Task 5. */
+@media (width < 1280px) {
+  /* Inline styles on <th> set uppercase 10-11px; the tablet/phone rule wins. */
+  .tbl-th {
+    font-size: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+}
+
+.scroll-x { position: relative; }
+.scroll-x-scroller { -webkit-overflow-scrolling: touch; }
+.scroll-x-fade {
+  position: absolute; top: 0; bottom: 0; width: 28px; z-index: 3;
+  pointer-events: none; opacity: 0; transition: opacity 0.15s ease;
+}
+.scroll-x-fade-left  { left: 0;  background: linear-gradient(to right, var(--surface), transparent); }
+.scroll-x-fade-right { right: 0; background: linear-gradient(to left,  var(--surface), transparent); }
+.scroll-x[data-can-left="true"]  > .scroll-x-fade-left  { opacity: 1; }
+.scroll-x[data-can-right="true"] > .scroll-x-fade-right { opacity: 1; }
+.scroll-x-hint {
+  /* In flow under the scroller: an overlay would cover the last row's buttons. */
+  display: block; width: fit-content; margin: 6px 8px 6px auto; pointer-events: none;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  color: var(--text); background: var(--surface-2); border: 1px solid var(--border);
+}
+/* Pinned first column: a shadow edge once the table has scrolled sideways. */
+.scroll-x[data-scrolled="true"] .rt-sticky:not(th):not(.rt-no-shadow),
+.scroll-x[data-scrolled="true"] th.rt-sticky {
+  box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.25);
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-x-fade { transition: none; }
+}
