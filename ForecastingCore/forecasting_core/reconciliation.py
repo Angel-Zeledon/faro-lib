@@ -28,8 +28,10 @@ def build_summing_matrix(parent_of: Mapping[str, str | None]) -> SumMatrix:
     for node, parent in parent_of.items():
         if parent is None:
             roots.append(node)
+        elif parent not in parent_of:
+            raise ValueError(f"parent {parent!r} of {node!r} is not a node")
         else:
-            children.setdefault(parent, []).append(node)
+            children[parent].append(node)
     for kids in children.values():
         kids.sort()
     roots.sort()
@@ -42,6 +44,8 @@ def build_summing_matrix(parent_of: Mapping[str, str | None]) -> SumMatrix:
             aggregates.append(node)
             queue.extend(children[node])
     nodes = aggregates + leaves
+    if len(nodes) != len(parent_of):
+        raise ValueError("parent_of contains a cycle")
     leaf_pos = {leaf: i for i, leaf in enumerate(leaves)}
 
     def under(node: str) -> list[str]:
@@ -61,6 +65,8 @@ def _standardise(residuals: np.ndarray):
     e = np.asarray(residuals, dtype=float)
     if e.ndim != 2:
         raise ValueError("residuals must have shape (T, n)")
+    if not np.isfinite(e).all():
+        raise ValueError("residuals contain non-finite values")
     T, n = e.shape
     if T < 2:
         s = np.zeros(n)
@@ -137,9 +143,13 @@ def mint_reconcile(base: np.ndarray, S: np.ndarray, W: np.ndarray | None = None)
     W^-1 is replaced by pinv(W) and the inner inverse by pinv.
     """
     y = np.asarray(base, dtype=float)
-    if np.isnan(y).any():
-        raise ValueError("base forecasts contain NaN")
+    if not np.isfinite(y).all():
+        raise ValueError("base forecasts contain non-finite values")
     S = np.asarray(S, dtype=float)
+    if not np.isfinite(S).all():
+        raise ValueError("S contains non-finite values")
+    if W is not None and not np.isfinite(np.asarray(W, dtype=float)).all():
+        raise ValueError("W contains non-finite values")
     if S.shape[1] == 1:
         return y.copy()
     n = S.shape[0]

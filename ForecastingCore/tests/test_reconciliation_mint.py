@@ -150,3 +150,49 @@ def test_proportional_split():
     assert proportional_split(100.0, {"S1": 0.6, "S2": 0.4}) == pytest.approx({"S1": 60.0, "S2": 40.0})
     # unnormalised shares 3:1 -> 75/25
     assert proportional_split(100.0, {"a": 3, "b": 1}) == pytest.approx({"a": 75.0, "b": 25.0})
+
+
+def test_fractional_lambda_pins_variance_scaling():
+    # T = 4, a = [-1,-1,1,1], b = [-1,0,0,1] (both mean 0)
+    # s_a^2 = 4/3, s_b^2 = 2/3 ; sum(a*b) = 2 -> cov = 2/3, r = (2/3)/sqrt(8/9) = 1/sqrt(2), r^2 = 1/2
+    # w_t = z_a z_b = (a_t b_t)/sqrt(8/9) = [1.0607, 0, 0, 1.0607] -> mean 0.5303, deviations +-0.5303
+    # sum dev^2 = 4 * 9/32 = 9/8 ; Var(r) = T/(T-1)^3 * 9/8 = 4/27 * 9/8 = 1/6
+    # lambda = (2 * 1/6) / (2 * 1/2) = 1/3 ; W offdiag = (1 - 1/3) * cov = 4/9
+    res = np.column_stack([[-1.0, -1.0, 1.0, 1.0], [-1.0, 0.0, 0.0, 1.0]])
+    assert shrinkage_intensity(res) == pytest.approx(1 / 3)
+    W, lam = shrunk_covariance(res)
+    assert lam == pytest.approx(1 / 3)
+    assert W == pytest.approx(np.array([[4 / 3, 4 / 9], [4 / 9, 2 / 3]]))
+
+
+def test_non_finite_residuals_raise():
+    for bad in (np.nan, np.inf):
+        res = np.array([[1.0, 2.0], [2.0, bad], [3.0, 1.0], [4.0, 0.0]])
+        with pytest.raises(ValueError):
+            shrunk_covariance(res)
+        with pytest.raises(ValueError):
+            shrinkage_intensity(res)
+
+
+def test_non_finite_inputs_to_mint_raise():
+    S = _S()
+    y = np.array([100.0, 40.0, 50.0])
+    with pytest.raises(ValueError):
+        mint_reconcile(np.array([np.inf, 40.0, 50.0]), S)
+    W = np.eye(3)
+    W[1, 1] = np.nan
+    with pytest.raises(ValueError):
+        mint_reconcile(y, S, W)
+    S_bad = S.copy()
+    S_bad[0, 0] = np.nan
+    with pytest.raises(ValueError):
+        mint_reconcile(y, S_bad)
+
+
+def test_summing_matrix_rejects_cycles_and_unknown_parents():
+    with pytest.raises(ValueError):
+        build_summing_matrix({"R": None, "A": "GHOST"})
+    with pytest.raises(ValueError):
+        build_summing_matrix({"R": None, "A": "B", "B": "A"})
+    with pytest.raises(ValueError):
+        build_summing_matrix({"R": None, "A": "A"})
