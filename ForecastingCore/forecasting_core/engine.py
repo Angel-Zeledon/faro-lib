@@ -213,7 +213,10 @@ class ForecastEngine:
         else:
             self._ensure_config()
             sql_engine = self._config.data.sql_engine
-            self._df = loader.load(str(source), sql_engine)
+            # The mapped product / store columns are read as text whatever
+            # their header: "00123" must not become 123.
+            self._df = loader.load(str(source), sql_engine,
+                                   text_columns=list(self._config.columns.group_keys or []))
             self._config.data.path = str(source)
         log.info(f"Loaded {len(self._df):,} rows × {len(self._df.columns)} cols")
         return self

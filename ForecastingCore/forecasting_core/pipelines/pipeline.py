@@ -393,7 +393,8 @@ class Pipeline:
             df = self._df.copy()
         else:
             log.info("Pipeline: loading data from disk...")
-            df = DataLoader().load(cfg.data.path, cfg.data.sql_engine)
+            df = DataLoader().load(cfg.data.path, cfg.data.sql_engine,
+                                   text_columns=list(c.group_keys or []))
 
         df[c.date] = pd.to_datetime(df[c.date])
         unknown = [u for u in (self._unknown_demand, unknown_demand_rows(df, cfg))

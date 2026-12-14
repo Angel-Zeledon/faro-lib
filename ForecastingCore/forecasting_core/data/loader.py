@@ -12,6 +12,8 @@ Example:
 
 import os
 import re
+from typing import Iterable, Optional
+
 import pandas as pd
 
 
@@ -100,11 +102,12 @@ def _fix_day_first_dates(df: pd.DataFrame) -> pd.DataFrame:
 
 _CODE_COLUMN = re.compile(
     r"(?i)sku|codigo|c[oó]digo|code|(?:^|_)cod(?:_|$)|referencia|(?:^|_)ref(?:_|$)|item|articulo|"
-    r"art[ií]culo|producto|product|ean|upc|barcode|material|(?:^|_)id(?:_|$)")
+    r"art[ií]culo|producto|product|ean|upc|barcode|material|(?:^|_)id(?:_|$)|"
+    r"clave|modelo|model|parte|part|(?:^|_)no(?:_|$)|(?:^|_)num(?:ero)?(?:_|$)|nro|serie|style|estilo")
 _LEADING_ZERO = re.compile(r"^\s*0\d+\s*$")
 
 
-def _keep_leading_zeros(df: pd.DataFrame, reread) -> pd.DataFrame:
+def _keep_leading_zeros(df: pd.DataFrame, reread, text_columns=()) -> pd.DataFrame:
     """Give product codes back the zeros the number parser took away.
 
     ``00123`` read as a number is ``123``: a different product code, with no
@@ -112,9 +115,15 @@ def _keep_leading_zeros(df: pd.DataFrame, reread) -> pd.DataFrame:
     numeric are re-read as text, and only those that really hold a value with a
     leading zero are replaced, so an ordinary integer column is never turned
     into text. ``reread(columns)`` returns those columns as strings.
+
+    ``text_columns`` are the columns the caller KNOWS identify the series (the
+    mapped product / store columns): whatever their header says ("Clave",
+    "Modelo", "No. Parte"), they are always taken as text, zeros or not.
     """
+    forced = {str(c) for c in (text_columns or ())}
     cols = [c for c in df.columns
-            if pd.api.types.is_numeric_dtype(df[c]) and _CODE_COLUMN.search(str(c))]
+            if pd.api.types.is_numeric_dtype(df[c])
+            and (str(c) in forced or _CODE_COLUMN.search(str(c)))]
     if not cols:
         return df
     try:
@@ -122,7 +131,9 @@ def _keep_leading_zeros(df: pd.DataFrame, reread) -> pd.DataFrame:
     except Exception:
         return df          # the plain reading stands; never fail a load over this
     for c in cols:
-        if c in raw.columns and raw[c].dropna().astype(str).str.match(_LEADING_ZERO).any():
+        if c not in raw.columns:
+            continue
+        if str(c) in forced or raw[c].dropna().astype(str).str.match(_LEADING_ZERO).any():
             df[c] = raw[c].astype(object).where(raw[c].notna(), None)
     return df
 
@@ -136,13 +147,17 @@ class DataLoader:
 
     SUPPORTED = {".csv", ".xlsx", ".xls", ".parquet", ".json", ".sql"}
 
-    def load(self, path: str, sql_engine: str = "") -> pd.DataFrame:
+    def load(self, path: str, sql_engine: str = "",
+             text_columns: Optional[Iterable[str]] = None) -> pd.DataFrame:
         """
         Load dataset from file.
 
         Args:
             path:       Absolute or relative path to the data file.
             sql_engine: SQLAlchemy connection string (required for .sql files).
+            text_columns: columns to read as text whatever their header (the
+                          mapped product / store columns), so a code such as
+                          ``00123`` is never turned into the number 123.
 
         Returns:
             pd.DataFrame with the loaded data.
@@ -164,12 +179,12 @@ class DataLoader:
             sep = _sniff_separator(path)
             df = _read_csv(path, sep)
             df = _keep_leading_zeros(
-                df, lambda cols: _read_csv(path, sep, usecols=cols, dtype=str))
+                df, lambda cols: _read_csv(path, sep, usecols=cols, dtype=str), text_columns)
             return _fix_day_first_dates(df)
         if ext in (".xlsx", ".xls"):
             df = pd.read_excel(path)
             df = _keep_leading_zeros(
-                df, lambda cols: pd.read_excel(path, usecols=cols, dtype=str))
+                df, lambda cols: pd.read_excel(path, usecols=cols, dtype=str), text_columns)
             return _fix_day_first_dates(df)
         if ext == ".parquet":
             return _fix_day_first_dates(pd.read_parquet(path))
