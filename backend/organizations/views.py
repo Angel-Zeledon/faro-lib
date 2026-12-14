@@ -26,6 +26,7 @@ from datetime import timezone
 from typing import Any
 
 from backend.db.connection import query
+from backend.inventory.status_snapshot import is_fresh
 from backend.organizations.scope import Member, OrgScope
 
 MAX_WINDOW_DAYS = 730
@@ -157,15 +158,16 @@ WITH chosen AS (
   SELECT DISTINCT ON (m.tenant_id)
          m.tenant_id, m.session_id, m.period, m.service_level, m.generation,
          m.n_rows, m.computed_at,
-         (m.inputs_version = COALESCE((SELECT MAX(b.id) FROM status_input_bumps b
-                                        WHERE b.tenant_id = m.tenant_id), 0)
-          AND m.computed_on = CURRENT_DATE
-          AND NOW() - m.computed_at < INTERVAL '1 hour') AS fresh
+         -- what `status_snapshot.is_fresh` needs; the rule itself lives there (Python)
+         m.inputs_version, m.code_hash, m.computed_on, m.as_of,
+         COALESCE((SELECT MAX(b.id) FROM status_input_bumps b
+                    WHERE b.tenant_id = m.tenant_id), 0) AS current_version
     FROM inventory_status_snapshot_meta m
    WHERE m.tenant_id = ANY(%s)
    ORDER BY m.tenant_id, m.computed_at DESC
 )
-SELECT c.tenant_id, c.session_id, c.period, c.service_level, c.n_rows, c.computed_at, c.fresh,
+SELECT c.tenant_id, c.session_id, c.period, c.service_level, c.n_rows, c.computed_at,
+       c.inputs_version, c.code_hash, c.computed_on, c.as_of, c.current_version,
        s.signal,
        COUNT(s.sku)::bigint AS n,
        COALESCE(SUM(s.inventory_value), 0)::float8 AS value,
@@ -178,7 +180,8 @@ SELECT c.tenant_id, c.session_id, c.period, c.service_level, c.n_rows, c.compute
         AND s.period = c.period
         AND s.service_level = c.service_level
         AND s.generation = c.generation
- GROUP BY c.tenant_id, c.session_id, c.period, c.service_level, c.n_rows, c.computed_at, c.fresh, s.signal
+ GROUP BY c.tenant_id, c.session_id, c.period, c.service_level, c.n_rows, c.computed_at,
+          c.inputs_version, c.code_hash, c.computed_on, c.as_of, c.current_version, s.signal
  ORDER BY c.tenant_id, s.signal"""
 
 # The persisted signal values (Spanish on purpose, see CLAUDE.md); any other
@@ -208,7 +211,13 @@ def stock_signals(scope: OrgScope) -> dict:
         if a is None:
             a = acc[r["tenant_id"]] = {
                 "session_id": r["session_id"], "period": r["period"], "service_level": r["service_level"],
-                "n_rows": r["n_rows"], "computed_at": r["computed_at"], "fresh": r["fresh"],
+                "n_rows": r["n_rows"], "computed_at": r["computed_at"],
+                # ONE freshness rule, shared with the status screens: the tenant's day, the
+                # planning clock's `as_of`, 0 <= age < MAX_AGE, this code, no input change.
+                "fresh": is_fresh({"tenant_id": r["tenant_id"], "inputs_version": r["inputs_version"],
+                                   "code_hash": r["code_hash"], "computed_on": r["computed_on"],
+                                   "computed_at": r["computed_at"], "as_of": r["as_of"]},
+                                  r["current_version"]),
                 "signals": {s: 0 for s in SIGNALS}, "value": 0.0, "without_value": 0,
             }
         if r["signal"] is not None:

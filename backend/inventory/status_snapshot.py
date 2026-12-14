@@ -138,7 +138,7 @@ def is_fresh(meta: Optional[dict], version: int, *, now: Optional[datetime] = No
         int(meta["inputs_version"]) == int(version)
         and meta["code_hash"] == code_hash()
         # The tenant's calendar day (what the semaforo reads), under the planning clock.
-        and meta["computed_on"] == tenant_today(meta["tenant_id"])
+        and meta["computed_on"] == tenant_today(meta["tenant_id"], now=now)
         # Computed under the same clock: a frozen snapshot is never served live, nor the reverse.
         and meta.get("as_of") == clock.frozen_as_of()
         # Not from the future either (a clock that moved back, a frozen run's leftovers).
