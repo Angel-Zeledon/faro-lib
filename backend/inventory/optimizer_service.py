@@ -21,6 +21,7 @@ import math as _math
 from datetime import date
 
 from backend.db import session_store
+from backend.planning import clock
 from backend.inventory import stock_defaults_service as sd_svc
 from backend.inventory import supplier_service as sup_svc
 from backend.inventory import transfer_lane_service as lane_svc
@@ -774,7 +775,7 @@ def build_optimization_input(
             if _default_wh not in warehouses:
                 _default_wh = sorted(warehouses, key=wh_svc.name_precedence_key)[0]
             extra = _cd_svc.demand_buckets_by_warehouse(
-                committed_by_sku[sku], date.today(), horizon_buckets * days_per_period,
+                committed_by_sku[sku], clock.today(), horizon_buckets * days_per_period,
                 days_per_period,
                 horizon_buckets, warehouses, None if per_wh_forecasts else shares,
                 _default_wh,
@@ -794,7 +795,7 @@ def build_optimization_input(
             stock0[(sku, w)] = usable_on_hand_for(
                 lots_by_pair.get((sku, w)), on_hand, daily,
                 _usable_unit_cost(sku_rows[w].get("unit_cost")) if w in sku_rows else None,
-                date.today())[0]
+                clock.today())[0]
             # The INVENTORY POSITION, not the shelf: what is already on its way
             # (sent POs, transfers in transit) — the same netting `/hoy`
             # applies in `service._calc_recommended`. Without it the plan

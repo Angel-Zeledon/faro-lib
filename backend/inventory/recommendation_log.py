@@ -26,6 +26,7 @@ from datetime import date, datetime, timezone
 from typing import Optional
 
 from backend.db.connection import execute, query, query_one
+from backend.planning import clock
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ def _as_of(as_of: Optional[date]) -> date:
     """The day to file today's rows under, UTC — matches the convention
     already used for other daily inventory bookkeeping
     (`inventory.cash_service.today`)."""
-    return as_of or datetime.now(timezone.utc).date()
+    return as_of or clock.now().date()
 
 
 def record_recommendations(

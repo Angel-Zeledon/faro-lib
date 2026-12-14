@@ -25,6 +25,7 @@ from backend.inventory.defaults import (
     SOURCE_USER,
 )
 from backend.inventory.supplier_key import by_supplier_key, name_key, supplier_key
+from backend.planning import clock
 from backend.inventory import abc_xyz as _abc_xyz
 from backend.inventory import signal_thresholds as _sig_th
 from backend.inventory import service_target as _svc_target
@@ -565,7 +566,7 @@ def tenant_today(tenant_id: str, now: Optional[datetime] = None) -> date:
     arrival could be judged a day off (Wave A polish, Task 1 minor). Both are
     the tenant's calendar date now (`api/v1/timezone.py`, default Costa Rica).
     """
-    now = now or datetime.now(timezone.utc)
+    now = now or clock.now()
     return now.astimezone(_tenant_zone(tenant_id)).date()
 
 
@@ -662,7 +663,7 @@ def incoming_split(
     from backend.inventory.roi_service import format_po_number
     from backend.inventory.warehouse_service import DEFAULT_WAREHOUSE
 
-    now = now or datetime.now(timezone.utc)
+    now = now or clock.now()
     # Calendar dates below are the TENANT's (see `tenant_today`), the same
     # clock the semáforo compares them with.
     tz = _tenant_zone(tenant_id)
@@ -1278,8 +1279,7 @@ def get_stock_history(
       `500, 20, 500, 20` and `_calc_demand_trend` read the difference as real
       consumption.
     """
-    from datetime import timezone
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = clock.now() - timedelta(days=days)
 
     if warehouse:
         rows = query(
@@ -1309,10 +1309,9 @@ def get_stock_history_batch(
     grouped rows, so each SKU's series is identical to the one-at-a-time answer
     (the equality is asserted in test_status_snapshot.py).
     """
-    from datetime import timezone
     if not skus:
         return {}
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = clock.now() - timedelta(days=days)
     wanted = list(dict.fromkeys(skus))
 
     rows_by_sku: dict[str, list[dict]] = {}
@@ -3523,7 +3522,7 @@ def _compute_inventory_status(
             "analogy_applied": analogy_applied,
             "analogy_retired": ({"analogy_id": analogy_retired[sku]["id"],
                                  "retired_at": (analogy_retired[sku].get("superseded_at")
-                                               or date.today().isoformat())}
+                                               or clock.today().isoformat())}
                                 if sku in analogy_retired else None),
             "analogy_unavailable": analogy_note,
             # Already on its way: open POs + transfers in transit. Exposed so
@@ -5072,13 +5071,14 @@ def get_upcoming_events(tenant_id: str, days_ahead: int = 60) -> list[dict]:
     Events starting within the next N days (for dashboard banner).
     Only *active* events — a switched-off calendar event must not raise alerts.
     """
+    today = clock.today()
     return query(
         """SELECT * FROM inventory_events
-           WHERE tenant_id = %s AND start_date <= CURRENT_DATE + %s
-             AND end_date >= CURRENT_DATE
+           WHERE tenant_id = %s AND start_date <= %s::date + %s
+             AND end_date >= %s::date
              AND active IS TRUE
            ORDER BY start_date""",
-        (tenant_id, days_ahead),
+        (tenant_id, today, days_ahead, today),
     )
 
 
@@ -5183,13 +5183,13 @@ def get_catalog_state(tenant_id: str, country: str = "CR") -> dict[str, dict]:
         """SELECT split_part(catalog_key, ':', 1) AS entry_key,
                   COUNT(*)                                         AS total,
                   COUNT(*) FILTER (WHERE active IS TRUE)           AS active,
-                  MIN(start_date) FILTER (WHERE end_date >= CURRENT_DATE
+                  MIN(start_date) FILTER (WHERE end_date >= %s::date
                                             AND active IS TRUE)    AS next_start
              FROM inventory_events
             WHERE tenant_id = %s AND catalog_key IS NOT NULL
               AND (country = %s OR country IS NULL)
             GROUP BY 1""",
-        (tenant_id, (country or "CR").upper()),
+        (clock.today(), tenant_id, (country or "CR").upper()),
     )
     return {
         r["entry_key"]: {

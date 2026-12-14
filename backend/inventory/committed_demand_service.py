@@ -37,6 +37,7 @@ from typing import Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.planning import clock
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ def _as_date(value, field: str) -> date:
 def _clean(*, sku, delivery_date, quantity, customer, probability, warehouse_id,
            on_top_of_base, note, today: Optional[date] = None) -> dict:
     """Validate one commitment's fields and return them normalised."""
-    today = today or date.today()
+    today = today or clock.today()
     sku = (sku or "").strip()
     if not sku:
         raise AppError("committed_demand_sku_required", "Choose a product")
@@ -121,7 +122,7 @@ CONTRACT_LOCKED_FIELDS = ("sku", "warehouse_id", "customer", "probability", "on_
 def _fmt(row: dict, today: Optional[date] = None) -> dict:
     d = dict(row)
     delivery = d.get("delivery_date")
-    today = today or date.today()
+    today = today or clock.today()
     d["overdue"] = bool(d.get("status") == "open" and delivery is not None and delivery < today)
     for k in ("delivery_date", "created_at", "updated_at", "status_changed_at",
               "contract_release_date", "contract_withdrawn_at"):
@@ -230,7 +231,7 @@ def list_for_tenant(tenant_id: str, *, sku: Optional[str] = None,
              WHERE {' AND '.join(clauses)}
              ORDER BY c.delivery_date, c.created_at LIMIT %s""",
         tuple(params + [max(1, min(int(limit), 2000))]))
-    today = date.today()
+    today = clock.today()
     return [_fmt(r, today) for r in rows]
 
 
@@ -590,7 +591,7 @@ def annotate_risk(tenant_id: str, items: list[dict],
     from backend.inventory.optimizer_service import resolve_planning_inputs
     from backend.inventory.service import get_incoming_detail, list_stock
 
-    today = date.today()
+    today = clock.today()
     stock_rows = list_stock(tenant_id)
     allowed = None if warehouse_names is None else {_fold(n) for n in warehouse_names}
     if allowed is not None:

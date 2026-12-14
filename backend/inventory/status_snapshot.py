@@ -43,6 +43,7 @@ from typing import Any, Optional
 import psycopg2.extras
 
 from backend.db.connection import _sanitize, get_conn, query, query_one
+from backend.planning import clock
 
 log = logging.getLogger(__name__)
 
@@ -127,11 +128,11 @@ def _meta(tenant_id: str, session_id: str, period: str, service_level: float,
 def is_fresh(meta: Optional[dict], version: int, *, now: Optional[datetime] = None) -> bool:
     if not meta:
         return False
-    now = now or datetime.now(timezone.utc)
+    now = now or clock.now()
     return (
         int(meta["inputs_version"]) == int(version)
         and meta["code_hash"] == code_hash()
-        and meta["computed_on"] == date.today()
+        and meta["computed_on"] == clock.today()
         and now - meta["computed_at"] < MAX_AGE
     )
 
@@ -158,6 +159,18 @@ def _search_text(item: dict) -> str:
     return " ".join(
         str(item.get(k) or "") for k in ("sku", "display_name", "category", "supplier")
     ).lower()
+
+
+def _trim_bump_ledger(cur: Any, tenant_id: str) -> None:
+    """The ledger only ever needs its newest row per tenant. Housekeeping on
+    rows stamped by the real clock (`at DEFAULT NOW()`), so it keeps the real
+    clock, not the planning one."""
+    cur.execute(
+        """DELETE FROM status_input_bumps
+            WHERE tenant_id = %s AND at < NOW() - INTERVAL '1 day'
+              AND id < (SELECT MAX(id) FROM status_input_bumps WHERE tenant_id = %s)""",
+        (tenant_id, tenant_id),
+    )
 
 
 def refresh(tenant_id: str, session_id: str, service_level: float, period: str) -> dict:
@@ -190,7 +203,7 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
         # the generation, so serving a request never decodes the forecasts.
         unmatched = svc.stores_without_warehouse(tenant_id, session_id)
         generation = (int(meta["generation"]) + 1) if meta else 1
-        computed_at = datetime.now(timezone.utc)
+        computed_at = clock.now()
         rows = [
             (
                 tenant_id, session_id, period, sl, generation, it["sku"], pos,
@@ -228,7 +241,7 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
                                  n_rows = EXCLUDED.n_rows,
                                  stores_unmatched = EXCLUDED.stores_unmatched""",
                 (tenant_id, session_id, period, sl, generation, version, code_hash(),
-                 date.today(), computed_at, len(rows), psycopg2.extras.Json(unmatched)),
+                 clock.today(), computed_at, len(rows), psycopg2.extras.Json(unmatched)),
             )
             # Keep the previous generation for readers that picked it a moment
             # ago; drop everything older.
@@ -254,13 +267,7 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
                          AND m.period = s.period AND m.service_level = s.service_level)""",
                 (tenant_id,),
             )
-            # The ledger only ever needs its newest row per tenant.
-            cur.execute(
-                """DELETE FROM status_input_bumps
-                    WHERE tenant_id = %s AND at < NOW() - INTERVAL '1 day'
-                      AND id < (SELECT MAX(id) FROM status_input_bumps WHERE tenant_id = %s)""",
-                (tenant_id, tenant_id),
-            )
+            _trim_bump_ledger(cur, tenant_id)
         return _meta(tenant_id, session_id, period, sl, conn=conn) or {}
 
 

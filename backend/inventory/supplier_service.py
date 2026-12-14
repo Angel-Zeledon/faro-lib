@@ -9,6 +9,7 @@ from typing import Optional
 
 from backend.db.connection import query, query_one, execute, transaction
 from backend.errors import AppError
+from backend.planning import clock
 from backend.inventory.supplier_key import by_supplier_key, supplier_key
 from backend.inventory.defaults import (
     DEFAULT_LEAD_TIME_DAYS, LEARNED_REVIEW_LOOKBACK_DAYS, LEARNED_REVIEW_MAX_DAYS,
@@ -292,10 +293,10 @@ def get_learned_review_period_map(tenant_id: str) -> dict[str, float]:
              AND COALESCE(i.status, 'approved') <> 'rejected'
              AND COALESCE(i.final_qty, 0) > 0
              AND TRIM(COALESCE(i.supplier, '')) <> ''
-             AND COALESCE(l.sent_at, l.generated_at) >= NOW() - (%s || ' days')::interval
+             AND COALESCE(l.sent_at, l.generated_at) >= %s - (%s || ' days')::interval
            GROUP BY 1, 2
            ORDER BY 1, 2""",
-        (tenant_id, str(LEARNED_REVIEW_LOOKBACK_DAYS)),
+        (tenant_id, clock.now(), str(LEARNED_REVIEW_LOOKBACK_DAYS)),
     )
     days_by_supplier: dict[str, list] = {}
     for r in rows:
