@@ -8,7 +8,10 @@ from dataclasses import dataclass
 def learn_return_rate(
     shipped: Sequence[float], returned: Sequence[float], *, lag_periods: int = 1
 ) -> float:
-    """Share of shipped returnable units that come back: ``sum(returned[t]) / sum(shipped[t - lag])`` for ``t >= lag``."""
+    """Share of shipped returnable units that come back: ``sum(returned[t]) / sum(shipped[t - lag])`` for ``t >= lag``.
+
+    The raw ratio is returned (it can exceed 1 with timing noise); the wiring task clamps it to [0, 1].
+    """
     if len(shipped) != len(returned):
         raise ValueError("series_length_mismatch")
     if lag_periods < 0:
@@ -44,6 +47,8 @@ def artwork_runout(
     *, on_hand: float, open_po_qty: float, daily_usage: float, days_to_change: float, unit_cost: float
 ) -> RunOut:
     """What of the stock plus open POs can be used before a packaging artwork change; the rest turns obsolete."""
+    if min(on_hand, open_po_qty, daily_usage, days_to_change, unit_cost) < 0:
+        raise ValueError("negative_input")
     usage_until = daily_usage * days_to_change
     stock = on_hand + open_po_qty
     usable = min(stock, usage_until)

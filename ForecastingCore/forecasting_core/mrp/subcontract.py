@@ -14,21 +14,24 @@ class SubcontractDates:
 def subcontract_dates(
     *, send_date: date, subcontract_lead_days: int, transit_to_days: int = 0
 ) -> SubcontractDates:
-    """``receipt_due = send + lead`` (spec PLT-16); components reach the subcontractor ``transit_to_days`` after sending."""
+    """``receipt_due = send + lead`` (spec PLT-16).
+
+    The subcontract lead is door-to-door: it already includes transit to and from the subcontractor.
+    ``transit_to_days`` only sets when the components arrive there (``send + transit_to_days``).
+    """
+    if subcontract_lead_days < 0 or transit_to_days < 0:
+        raise ValueError("negative_days")
     return SubcontractDates(
         components_arrive=send_date + timedelta(days=transit_to_days),
         receipt_due=send_date + timedelta(days=subcontract_lead_days),
     )
 
 
-def components_ship_by(
-    *, fg_need_date: date, subcontract_lead_days: int, transit_to_days: int = 0
-) -> date:
+def components_ship_by(*, fg_need_date: date, subcontract_lead_days: int) -> date:
     """Latest date the components must leave so the finished goods are back by ``fg_need_date``.
 
-    Round-trips with ``subcontract_dates``: ``receipt_due`` is measured from the send (departure) date, so the
-    lead already contains the transit to the subcontractor and ``transit_to_days`` does not move the date.
-    It is accepted only for call-site symmetry with ``subcontract_dates`` (where it sets ``components_arrive``).
+    Door-to-door lead (see ``subcontract_dates``), so ``need - lead``; round-trips with ``subcontract_dates``.
     """
-    del transit_to_days  # intentionally unused, see docstring
+    if subcontract_lead_days < 0:
+        raise ValueError("negative_days")
     return fg_need_date - timedelta(days=subcontract_lead_days)

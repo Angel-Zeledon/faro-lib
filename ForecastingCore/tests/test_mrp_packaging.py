@@ -58,9 +58,8 @@ def test_subcontract_dates():
     assert d.receipt_due == date(2027, 3, 11)
     # need 03-20, LT 10 -> components leave 03-10
     assert components_ship_by(fg_need_date=date(2027, 3, 20), subcontract_lead_days=10) == date(2027, 3, 10)
-    # lead is measured from departure, so transit does not move the date; round trip with subcontract_dates
-    ship = components_ship_by(fg_need_date=date(2027, 3, 20), subcontract_lead_days=10, transit_to_days=2)
-    assert ship == date(2027, 3, 10)
+    # lead is door-to-door (includes transit): round trip with subcontract_dates
+    ship = components_ship_by(fg_need_date=date(2027, 3, 20), subcontract_lead_days=10)
     assert subcontract_dates(send_date=ship, subcontract_lead_days=10, transit_to_days=2).receipt_due == date(2027, 3, 20)
 
 
@@ -71,3 +70,24 @@ def test_empty_series_raises_value_error():
         learn_return_rate([100], [50], lag_periods=1)  # nothing at t >= lag with a shipped[t-lag]
     with pytest.raises(ValueError):
         learn_return_rate([100, 100], [50])  # length mismatch
+
+
+def test_artwork_runout_rejects_negative_inputs():
+    base = dict(on_hand=1, open_po_qty=1, daily_usage=1, days_to_change=1, unit_cost=1)
+    for k in base:
+        with pytest.raises(ValueError):
+            artwork_runout(**{**base, k: -1})
+
+
+def test_subcontract_rejects_negative_lead_or_transit():
+    with pytest.raises(ValueError):
+        subcontract_dates(send_date=date(2027, 3, 1), subcontract_lead_days=-1)
+    with pytest.raises(ValueError):
+        subcontract_dates(send_date=date(2027, 3, 1), subcontract_lead_days=1, transit_to_days=-1)
+    with pytest.raises(ValueError):
+        components_ship_by(fg_need_date=date(2027, 3, 20), subcontract_lead_days=-1)
+
+
+def test_components_ship_by_has_no_transit_parameter():
+    with pytest.raises(TypeError):
+        components_ship_by(fg_need_date=date(2027, 3, 20), subcontract_lead_days=10, transit_to_days=2)
