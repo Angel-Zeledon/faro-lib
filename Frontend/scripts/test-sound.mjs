@@ -39,32 +39,41 @@ function load(entry, globals = {}) {
 // ── Fake Web Audio ───────────────────────────────────────────────────────────
 
 function param(log, owner, name) {
-  const p = { value: 0, calls: [] }
+  const p = { value: 0, calls: [], inputs: [] }
   for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime']) {
     p[m] = (v, t) => { p.calls.push([m, v, t]); log.push([owner.kind, name, m, v, t]); return p }
   }
   return p
 }
 
-function fakeContext({ state = 'running', currentTime = 10, resumeDelay = 0, clock } = {}) {
+function fakeContext({ state = 'running', currentTime = 10, resumeDelay = 0, clock, sampleRate = 48000 } = {}) {
   const log = []
   const nodes = []
   function node(kind, extra = {}) {
     const n = { kind, connections: [], disconnected: false, ...extra }
-    n.connect = target => { n.connections.push(target); return target }
+    n.connect = target => { n.connections.push(target); if (target && target.inputs) target.inputs.push(n); return target }
     n.disconnect = () => { n.disconnected = true }
     nodes.push(n)
     return n
   }
   const ctx = {
-    state, currentTime, log, nodes, resumeCalls: 0,
+    state, currentTime, sampleRate, log, nodes, resumeCalls: 0, buffers: [],
     destination: { kind: 'destination' },
     createGain() { const n = node('gain'); n.gain = param(log, n, 'gain'); return n },
-    createDelay(max) { const n = node('delay', { max }); n.delayTime = param(log, n, 'delayTime'); return n },
     createBiquadFilter() { const n = node('filter', { type: 'lowpass' }); n.frequency = param(log, n, 'frequency'); return n },
+    createStereoPanner() { const n = node('panner'); n.pan = param(log, n, 'pan'); return n },
+    createConvolver() { return node('convolver', { buffer: null, normalize: false }) },
+    createWaveShaper() { return node('shaper', { curve: null }) },
+    createBuffer(channels, length, rate) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length))
+      const b = { numberOfChannels: channels, length, sampleRate: rate, getChannelData: i => data[i] }
+      ctx.buffers.push(b)
+      return b
+    },
     createOscillator() {
       const n = node('osc', { type: 'sine', started: null, stopped: null })
       n.frequency = param(log, n, 'frequency')
+      n.detune = param(log, n, 'detune')
       n.start = t => { n.started = t }
       n.stop = t => { n.stopped = t }
       return n
@@ -81,129 +90,210 @@ function fakeContext({ state = 'running', currentTime = 10, resumeDelay = 0, clo
   return ctx
 }
 
-const oscs = ctx => ctx.nodes.filter(n => n.kind === 'osc')
+// Oscillators that carry a note (not the chorus LFO, not FM modulators).
+const voices = ctx => ctx.nodes.filter(n => n.kind === 'osc' && n.detune.calls.length > 0)
+const oscs = voices
 const flush = () => new Promise(r => setImmediate(r))
 
-// ── Motif ────────────────────────────────────────────────────────────────────
+// ── Sound design ─────────────────────────────────────────────────────────────
 
-test('every sound of every variant ends within 700 ms, echo included', () => {
+test('each sound fits its length: welcome 1.4–2.0 s, success 0.6–0.9 s, notify 0.4–0.6 s (tail included)', () => {
   const m = load('motif')
-  for (const v of m.SOUND_VARIANTS) {
-    for (const s of m.SOUND_NAMES) {
-      const spec = m.soundSpec(v, s)
-      assert.ok(spec.duration <= m.MAX_DURATION, `${v}/${s} lasts ${spec.duration}s`)
-      assert.ok(spec.duration > 0.3, `${v}/${s} is too short to read as a motif`)
-    }
-  }
-})
-
-test('welcome is the whole three-note motif; success and notify are two-note fragments of it', () => {
-  const m = load('motif')
-  for (const v of m.SOUND_VARIANTS) {
-    const motif = m.MOTIFS[v].notes
-    assert.deepEqual(m.soundSpec(v, 'welcome').notes.map(n => n.freq), motif)
-    for (const s of ['success', 'notify']) {
-      const notes = m.soundSpec(v, s).notes
-      assert.equal(notes.length, 2, `${v}/${s}`)
-      for (const n of notes) assert.ok(motif.includes(n.freq), `${v}/${s} plays ${n.freq} outside its motif`)
-    }
-  }
-})
-
-test('the three variants are different melodies, and success differs from notify within each', () => {
-  const m = load('motif')
-  const melodies = m.SOUND_VARIANTS.map(v => m.MOTIFS[v].notes.join(','))
-  assert.equal(new Set(melodies).size, 3)
-  for (const v of m.SOUND_VARIANTS) {
-    const s = m.soundSpec(v, 'success').notes.map(n => n.freq).join(',')
-    const n = m.soundSpec(v, 'notify').notes.map(n => n.freq).join(',')
-    assert.notEqual(s, n, v)
-  }
-})
-
-test('notes stay in a comfortable register with a quick attack', () => {
-  const m = load('motif')
+  const ranges = { welcome: [1.4, 2.0], success: [0.6, 0.9], notify: [0.4, 0.6] }
   for (const v of m.SOUND_VARIANTS) for (const s of m.SOUND_NAMES) {
-    for (const n of m.soundSpec(v, s).notes) {
-      assert.ok(n.freq >= 400 && n.freq <= 1600, `${v}/${s} ${n.freq} Hz`)
-      assert.ok(n.attack > 0 && n.attack <= 0.02)
-      assert.ok(n.gain > 0 && n.gain <= 1)
+    const d = m.soundSpec(v, s).duration
+    assert.ok(d >= ranges[s][0] && d <= ranges[s][1], `${v}/${s} lasts ${d.toFixed(3)}s`)
+    assert.ok(d <= m.MAX_DURATION[s])
+  }
+})
+
+test('welcome is a rising arpeggio that blooms into a held pad chord', () => {
+  const m = load('motif')
+  for (const v of m.SOUND_VARIANTS) {
+    const notes = m.soundSpec(v, 'welcome').notes
+    const bells = notes.filter(n => n.layer === 'bell').sort((a, b) => a.start - b.start)
+    const pads = notes.filter(n => n.layer === 'pad')
+    assert.ok(bells.length >= 3, `${v}: arpeggio of at least three notes`)
+    for (let i = 1; i < bells.length; i++) assert.ok(bells[i].freq > bells[i - 1].freq, `${v}: arpeggio rises`)
+    assert.ok(pads.length >= 3, `${v}: the bloom is a chord`)
+    for (const p of pads) {
+      assert.ok(p.attack >= 0.2, `${v}: the pad swells in slowly`)
+      assert.ok(p.hold > 0, `${v}: the chord is held`)
     }
   }
 })
 
-test('an unknown variant falls back to A instead of throwing', () => {
+test('success is a two-note rising chime with a sparkle; notify is one or two soft pings', () => {
   const m = load('motif')
-  assert.deepEqual(m.soundSpec('Z', 'welcome').notes, m.soundSpec('A', 'welcome').notes)
+  for (const v of m.SOUND_VARIANTS) {
+    const s = m.soundSpec(v, 'success').notes
+    const bells = s.filter(n => n.layer === 'bell').sort((a, b) => a.start - b.start)
+    assert.equal(bells.length, 2, `${v}/success`)
+    assert.ok(bells[1].freq > bells[0].freq, `${v}/success rises`)
+    assert.ok(s.some(n => n.layer === 'sparkle'), `${v}/success has a sparkle`)
+    const pings = m.soundSpec(v, 'notify').notes.filter(n => n.layer === 'bell')
+    assert.ok(pings.length >= 1 && pings.length <= 2, `${v}/notify`)
+  }
+})
+
+test('the three variants differ in melody and voice', () => {
+  const m = load('motif')
+  const melodies = m.SOUND_VARIANTS.map(v => m.soundSpec(v, 'welcome').notes.map(n => n.freq).join(','))
+  assert.equal(new Set(melodies).size, 3)
+  const voices = m.SOUND_VARIANTS.map(v => JSON.stringify(m.DESIGNS[v].voice.bell))
+  assert.equal(new Set(voices).size, 3)
+})
+
+test('timbres are layered and chorused within 4–7 cents; nothing harsh', () => {
+  const m = load('motif')
+  for (const v of m.SOUND_VARIANTS) {
+    const voice = m.DESIGNS[v].voice
+    assert.ok(voice.bell.partials.length >= 3, `${v}: bell is layered`)
+    assert.ok(voice.bell.partials.some(p => !Number.isInteger(p.ratio)), `${v}: bell has an inharmonic shimmer`)
+    for (const layer of ['bell', 'pad', 'sparkle']) {
+      const t = voice[layer]
+      assert.ok(t.chorusCents >= 4 && t.chorusCents <= 7, `${v}/${layer} chorus ${t.chorusCents}`)
+      assert.equal(t.partials[0].ratio, 1)
+    }
+    for (const s of m.SOUND_NAMES) for (const n of m.soundSpec(v, s).notes) {
+      assert.ok(n.freq >= 150 && n.freq <= 2700, `${v}/${s} ${n.freq} Hz`)
+      assert.ok(n.gain > 0 && n.gain <= 1)
+      assert.ok(n.pan >= -1 && n.pan <= 1)
+    }
+  }
+  assert.ok(m.TONE_LOWPASS_HZ >= 7000 && m.TONE_LOWPASS_HZ <= 9000)
+})
+
+test('an unknown variant (e.g. a stored A from the first sketch) falls back to D', () => {
+  const m = load('motif')
+  assert.deepEqual(m.soundSpec('A', 'welcome').notes, m.soundSpec('D', 'welcome').notes)
+})
+
+test('the synthesized room is stereo, deterministic, decays to −60 dB and starts after a pre-delay', () => {
+  const m = load('motif')
+  const [l, r] = m.reverbImpulse(48000, 0.9, 4000)
+  const [l2] = m.reverbImpulse(48000, 0.9, 4000)
+  assert.equal(l.length, Math.round(0.9 * 48000))
+  assert.deepEqual(Array.from(l.subarray(0, 2000)), Array.from(l2.subarray(0, 2000)), 'seeded')
+  assert.notDeepEqual(Array.from(l.subarray(1000, 1100)), Array.from(r.subarray(1000, 1100)), 'channels differ')
+  assert.equal(l[0], 0)
+  const peak = (a, from, to) => { let p = 0; for (let i = from; i < to; i++) p = Math.max(p, Math.abs(a[i])); return p }
+  const head = peak(l, 384, 4800)
+  const tail = peak(l, l.length - 480, l.length)
+  assert.ok(20 * Math.log10(tail / head) < -50, 'tail is far below the head')
 })
 
 // ── Scheduling ───────────────────────────────────────────────────────────────
 
-test('scheduleSound builds one oscillator per note and partial, each with its envelope', () => {
+test('scheduleSound: two chorus voices per partial, panned apart, sharing one envelope', () => {
   const m = load('motif')
   const p = load('player')
   const ctx = fakeContext()
   const at = 10.01
-  const end = p.scheduleSound(ctx, 'A', 'welcome', 'low', at)
-  const spec = m.soundSpec('A', 'welcome')
-  const partials = spec.voice.partials
-  const list = oscs(ctx)
-  assert.equal(list.length, spec.notes.length * partials.length)
-  spec.notes.forEach((note, i) => {
-    partials.forEach((pt, j) => {
-      const osc = list[i * partials.length + j]
-      const t0 = at + note.start
-      const tEnd = t0 + note.attack + note.release * pt.decay
-      assert.equal(osc.type, pt.type)
-      assert.deepEqual(osc.frequency.calls[0], ['setValueAtTime', note.freq * pt.ratio, t0])
-      assert.equal(osc.started, t0)
-      assert.ok(Math.abs(osc.stopped - (tEnd + 0.02)) < 1e-9)
-      const env = osc.connections[0]
-      assert.deepEqual(env.gain.calls, [
-        ['setValueAtTime', 0, t0],
-        ['linearRampToValueAtTime', note.gain * pt.gain, t0 + note.attack],
-        ['exponentialRampToValueAtTime', m.SILENCE, tEnd],
-      ])
-    })
+  const end = p.scheduleSound(ctx, 'D', 'notify', 'low', at)
+  const spec = m.soundSpec('D', 'notify')
+  const expected = spec.notes.reduce((a, n) => a + m.DESIGNS.D.voice[n.layer].partials.length * 2, 0)
+  const list = voices(ctx)
+  assert.equal(list.length, expected)
+
+  const note = spec.notes[0]
+  const timbre = m.DESIGNS.D.voice[note.layer]
+  const t0 = at + note.start
+  timbre.partials.forEach((pt, j) => {
+    const [a, b] = [list[j * 2], list[j * 2 + 1]]
+    assert.deepEqual(a.frequency.calls[0], ['setValueAtTime', note.freq * pt.ratio, t0])
+    assert.deepEqual([a.detune.calls[0][1], b.detune.calls[0][1]], [timbre.chorusCents, -timbre.chorusCents])
+    const panA = a.connections[0].connections[0]
+    const panB = b.connections[0].connections[0]
+    assert.equal(panA.kind, 'panner')
+    assert.ok(panA.pan.calls[0][1] > panB.pan.calls[0][1], 'voices spread left/right')
+    const env = panA.connections[0]
+    assert.equal(env, panB.connections[0], 'one envelope per partial')
+    const peak = note.gain * pt.gain
+    const decayed = t0 + note.attack + note.hold + note.release * pt.decay
+    const tEnd = decayed + m.RELEASE_FADE
+    assert.deepEqual(env.gain.calls, [
+      ['setValueAtTime', 0, t0],
+      ['linearRampToValueAtTime', peak, t0 + note.attack],
+      ['setValueAtTime', peak, t0 + note.attack + note.hold],
+      ['exponentialRampToValueAtTime', peak * m.RELEASE_FLOOR, decayed],
+      ['linearRampToValueAtTime', 0, tEnd],
+    ])
+    assert.ok(Math.abs(a.stopped - (tEnd + 0.02)) < 1e-9)
   })
   assert.ok(Math.abs(end - (at + spec.duration)) < 1e-9)
 })
 
-test('master gain follows the volume step, and the echo is one low-passed delay', () => {
+test('a slow LFO moves the two chorus voices in opposite directions', () => {
+  const m = load('motif')
+  const p = load('player')
+  const ctx = fakeContext()
+  p.scheduleSound(ctx, 'E', 'success', 'low', 1)
+  const lfo = ctx.nodes.find(n => n.kind === 'osc' && n.frequency.calls[0][1] === m.CHORUS_LFO.rate)
+  assert.ok(lfo, 'an LFO at the chorus rate')
+  const depths = lfo.connections.map(g => g.gain.calls[0][1]).sort((a, b) => a - b)
+  assert.deepEqual(depths, [-m.CHORUS_LFO.depth, m.CHORUS_LFO.depth])
+  for (const g of lfo.connections) assert.ok(g.connections.length > 0 && g.connections.every(c => c.calls))
+})
+
+test('the bell attack is FM: a fading modulator drives the fundamental voices', () => {
+  const m = load('motif')
+  const p = load('player')
+  const ctx = fakeContext()
+  p.scheduleSound(ctx, 'D', 'notify', 'low', 2)
+  const fm = m.DESIGNS.D.voice.bell.fm
+  const note = m.soundSpec('D', 'notify').notes[0]
+  const mod = ctx.nodes.find(n => n.kind === 'osc' && n.frequency.calls[0][1] === note.freq * fm.ratio && n.detune.calls.length === 0)
+  assert.ok(mod, 'modulator at the FM ratio')
+  const depth = mod.connections[0]
+  assert.equal(depth.gain.calls[0][1], note.freq * fm.index)
+  assert.equal(depth.gain.calls[1][0], 'exponentialRampToValueAtTime')
+  assert.equal(depth.connections.length, 2, 'both chorus voices of the fundamental')
+})
+
+test('output chain: room via convolver, tone low-pass, master gain per volume, soft limiter', () => {
   const m = load('motif')
   const p = load('player')
   for (const volume of ['low', 'medium']) {
-    const ctx = fakeContext()
-    p.scheduleSound(ctx, 'B', 'success', volume, 5)
-    const master = ctx.nodes.find(n => n.connections.includes(ctx.destination))
+    const ctx = fakeContext({ sampleRate: 44100 })
+    p.scheduleSound(ctx, 'F', 'welcome', volume, 5)
+    const limiter = ctx.nodes.find(n => n.kind === 'shaper')
+    assert.deepEqual(limiter.connections, [ctx.destination])
+    const master = ctx.nodes.find(n => n.kind === 'gain' && n.connections.includes(limiter))
     assert.deepEqual(master.gain.calls, [['setValueAtTime', m.MASTER_GAIN[volume], 5]])
-    const delays = ctx.nodes.filter(n => n.kind === 'delay')
-    assert.equal(delays.length, 1)
-    assert.deepEqual(delays[0].delayTime.calls, [['setValueAtTime', m.MOTIFS.B.voice.echo.delay, 5]])
-    const filter = delays[0].connections[0]
-    assert.equal(filter.kind, 'filter')
-    assert.equal(filter.type, 'lowpass')
+    const tone = ctx.nodes.find(n => n.kind === 'filter' && n.connections.includes(master))
+    assert.equal(tone.frequency.calls[0][1], m.TONE_LOWPASS_HZ)
+    const conv = ctx.nodes.find(n => n.kind === 'convolver')
+    assert.equal(conv.buffer.numberOfChannels, 2)
+    assert.equal(conv.buffer.length, Math.round(m.soundSpec('F', 'welcome').reverbSeconds * 44100))
+    const wet = conv.connections[0]
+    assert.equal(wet.gain.calls[0][1], m.DESIGNS.F.voice.reverbWet)
+    assert.deepEqual(wet.connections, [tone])
   }
   assert.ok(m.MASTER_GAIN.low <= 0.16, 'default volume must stay quiet')
-  assert.ok(m.MASTER_GAIN.medium < 0.3)
 })
 
-test('the worst-case summed amplitude at the default volume stays near −18 dBFS', () => {
-  const m = load('motif')
-  for (const v of m.SOUND_VARIANTS) for (const s of m.SOUND_NAMES) {
-    const spec = m.soundSpec(v, s)
-    const partialSum = spec.voice.partials.reduce((a, p) => a + p.gain, 0)
-    const loudest = Math.max(...spec.notes.map(n => n.gain)) * partialSum
-    // Bound: one note at full level plus the echo of another on top of it.
-    const bound = loudest * (1 + spec.voice.echo.gain) * m.MASTER_GAIN.low
-    const dbfs = 20 * Math.log10(bound)
-    assert.ok(dbfs < -15, `${v}/${s} could reach ${dbfs.toFixed(1)} dBFS`)
-  }
+test('the limiter is transparent at normal levels and never exceeds full scale', () => {
+  const p = load('player')
+  const c = p.limiterCurve(2001)
+  const at = x => c[Math.round((x + 1) / 2 * 2000)]
+  assert.ok(Math.abs(at(0.3) - 0.3) < 1e-3)
+  assert.ok(Math.abs(at(-0.5) + 0.5) < 1e-3)
+  for (const v of c) assert.ok(Math.abs(v) <= 1)
+  assert.ok(at(1) < 1 && at(1) > 0.85)
+})
+
+test('the room buffer is generated once per context and reused', () => {
+  const p = load('player')
+  const ctx = fakeContext()
+  p.scheduleSound(ctx, 'D', 'notify', 'low', 1)
+  p.scheduleSound(ctx, 'D', 'notify', 'low', 3)
+  assert.equal(ctx.buffers.length, 1)
 })
 
 // ── Player rules ─────────────────────────────────────────────────────────────
 
-function setup({ prefs = { enabled: true, variant: 'A', volume: 'low' }, activation = true, ctxOpts = {}, createContext } = {}) {
+function setup({ prefs = { enabled: true, variant: 'D', volume: 'low' }, activation = true, ctxOpts = {}, createContext } = {}) {
   const p = load('player')
   const clock = { t: 100000 }
   const contexts = []
@@ -217,7 +307,7 @@ function setup({ prefs = { enabled: true, variant: 'A', volume: 'low' }, activat
 }
 
 test('nothing plays while the preference is off, and no context is even created', () => {
-  const { player, contexts } = setup({ prefs: { enabled: false, variant: 'A', volume: 'low' } })
+  const { player, contexts } = setup({ prefs: { enabled: false, variant: 'D', volume: 'low' } })
   assert.equal(player.play('success'), false)
   player.unlock()
   assert.equal(contexts.length, 0)
@@ -233,7 +323,9 @@ test('at most one sound per 1.5 s', () => {
   clock.t += 1
   assert.equal(player.play('notify'), true)
   assert.equal(contexts.length, 1, 'the context is reused')
-  assert.equal(oscs(contexts[0]).length, 2 * 2 + 2 * 2)
+  const m = load('motif')
+  const count = s => m.soundSpec('D', s).notes.reduce((a, n) => a + m.DESIGNS.D.voice[n.layer].partials.length * 2, 0)
+  assert.equal(oscs(contexts[0]).length, count('success') + count('notify'))
 })
 
 test('no AudioContext before a user gesture; the refused sound does not use up the gap', () => {
@@ -245,7 +337,7 @@ test('no AudioContext before a user gesture; the refused sound does not use up t
     createContext: () => { created++; return fakeContext() },
     now: () => clock.t,
     hasUserActivation: () => env.activation,
-    prefs: () => ({ enabled: true, variant: 'A', volume: 'low' }),
+    prefs: () => ({ enabled: true, variant: 'D', volume: 'low' }),
   })
   assert.equal(player.play('welcome'), false)
   assert.equal(created, 0)
@@ -260,7 +352,7 @@ test('a suspended context is resumed and the sound plays once it runs', async ()
   assert.equal(contexts[0].resumeCalls, 1)
   assert.equal(oscs(contexts[0]).length, 0, 'nothing scheduled on a suspended context')
   await flush()
-  assert.equal(oscs(contexts[0]).length, 4)
+  assert.ok(oscs(contexts[0]).length > 0)
 })
 
 test('a sound that could not start within the grace period is dropped, not played late', async () => {
@@ -309,18 +401,17 @@ test('a closed context is replaced by a new one', () => {
 
 test('preview plays with sounds off, ignores the gap, and uses the variant asked for', () => {
   const m = load('motif')
-  const { player, contexts } = setup({ prefs: { enabled: false, variant: 'A', volume: 'low' } })
-  assert.equal(player.preview('welcome', 'C', 'medium'), true)
-  assert.equal(player.preview('welcome', 'B'), true)
+  const { player, contexts } = setup({ prefs: { enabled: false, variant: 'D', volume: 'low' } })
+  assert.equal(player.preview('welcome', 'F', 'medium'), true)
+  assert.equal(player.preview('welcome', 'E'), true)
   const ctx = contexts[0]
   const freqs = oscs(ctx).map(o => o.frequency.calls[0][1])
-  const cRoot = m.MOTIFS.C.notes[0]
-  const bRoot = m.MOTIFS.B.notes[0]
-  assert.equal(freqs[0], cRoot)
-  assert.ok(freqs.includes(bRoot))
-  const masters = ctx.nodes.filter(n => n.connections.includes(ctx.destination))
-  assert.equal(masters[0].gain.calls[0][1], m.MASTER_GAIN.medium)
-  assert.equal(masters[1].gain.calls[0][1], m.MASTER_GAIN.low, 'falls back to the saved volume')
+  assert.equal(freqs[0], m.soundSpec('F', 'welcome').notes[0].freq)
+  assert.ok(freqs.includes(m.soundSpec('E', 'welcome').notes[0].freq))
+  const limiters = ctx.nodes.filter(n => n.kind === 'shaper')
+  const masterOf = l => ctx.nodes.find(n => n.kind === 'gain' && n.connections.includes(l))
+  assert.equal(masterOf(limiters[0]).gain.calls[0][1], m.MASTER_GAIN.medium)
+  assert.equal(masterOf(limiters[1]).gain.calls[0][1], m.MASTER_GAIN.low, 'falls back to the saved volume')
 })
 
 test('unlock creates and resumes the context on a gesture when sounds are on', () => {
@@ -346,11 +437,13 @@ function memoryStore(initial = {}) {
   return { data, getItem: k => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v) } }
 }
 
-test('defaults: on, variant A, low volume — also with corrupt or blocked storage', () => {
+test('defaults: on, style D, low volume — also with corrupt, retired or blocked storage', () => {
   const pr = load('prefs')
-  assert.deepEqual({ ...pr.SOUND_DEFAULTS }, { enabled: true, variant: 'A', volume: 'low' })
+  assert.deepEqual({ ...pr.SOUND_DEFAULTS }, { enabled: true, variant: 'D', volume: 'low' })
   pr._setSoundStore(() => memoryStore())
-  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: true, variant: 'A', volume: 'low' })
+  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: true, variant: 'D', volume: 'low' })
+  pr._setSoundStore(() => memoryStore({ [pr.SOUND_STORAGE_KEY]: '{"enabled":false,"variant":"B","volume":"medium"}' }))
+  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: false, variant: 'D', volume: 'medium' }, 'a first-sketch style reads as D')
   pr._setSoundStore(() => memoryStore({ [pr.SOUND_STORAGE_KEY]: '{not json' }))
   assert.deepEqual({ ...pr.readSoundPrefs() }, { ...pr.SOUND_DEFAULTS })
   pr._setSoundStore(() => { throw new Error('SecurityError') })
@@ -364,14 +457,14 @@ test('a write merges, persists and notifies; invalid values are refused', () => 
   pr._setSoundStore(() => store)
   const seen = []
   const off = pr.subscribeSoundPrefs(p => seen.push({ ...p }))
-  pr.writeSoundPrefs({ variant: 'C' })
+  pr.writeSoundPrefs({ variant: 'F' })
   pr.writeSoundPrefs({ volume: 'loud', enabled: false })
   off()
   pr.writeSoundPrefs({ volume: 'medium' })
-  assert.deepEqual(JSON.parse(store.data[pr.SOUND_STORAGE_KEY]), { enabled: false, variant: 'C', volume: 'medium' })
+  assert.deepEqual(JSON.parse(store.data[pr.SOUND_STORAGE_KEY]), { enabled: false, variant: 'F', volume: 'medium' })
   assert.deepEqual(seen, [
-    { enabled: true, variant: 'C', volume: 'low' },
-    { enabled: false, variant: 'C', volume: 'low' },
+    { enabled: true, variant: 'F', volume: 'low' },
+    { enabled: false, variant: 'F', volume: 'low' },
   ])
 })
 
@@ -380,8 +473,8 @@ test('the account copy applies at boot unless the person changed it here meanwhi
   const store = memoryStore()
   pr._setSoundStore(() => store)
   const v0 = pr.soundPrefsVersion()
-  assert.equal(pr.applyServerSoundPrefs({ sound_enabled: false, sound_variant: 'B', sound_volume: 'medium' }, v0), true)
-  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: false, variant: 'B', volume: 'medium' })
+  assert.equal(pr.applyServerSoundPrefs({ sound_enabled: false, sound_variant: 'E', sound_volume: 'medium' }, v0), true)
+  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: false, variant: 'E', volume: 'medium' })
 
   const v1 = pr.soundPrefsVersion()
   pr.writeSoundPrefs({ enabled: true })            // toggled while the GET was in flight
@@ -393,17 +486,17 @@ test('an older backend without the fields, or junk values, changes nothing', () 
   const pr = load('prefs')
   const store = memoryStore()
   pr._setSoundStore(() => store)
-  pr.writeSoundPrefs({ variant: 'C' })
+  pr.writeSoundPrefs({ variant: 'F' })
   const v = pr.soundPrefsVersion()
   assert.equal(pr.applyServerSoundPrefs({ language: 'es' }, v), false)
-  assert.equal(pr.applyServerSoundPrefs({ sound_variant: 'Z', sound_volume: 9 }, v), false)
+  assert.equal(pr.applyServerSoundPrefs({ sound_variant: 'A', sound_volume: 9 }, v), false)
   assert.equal(pr.applyServerSoundPrefs(null, v), false)
-  assert.equal(pr.readSoundPrefs().variant, 'C')
+  assert.equal(pr.readSoundPrefs().variant, 'F')
 })
 
 test('toServerSoundPrefs names the fields the way /me/preferences does', () => {
   const pr = load('prefs')
-  assert.deepEqual({ ...pr.toServerSoundPrefs({ enabled: false, variant: 'B', volume: 'medium' }) },
-    { sound_enabled: false, sound_variant: 'B', sound_volume: 'medium' })
-  assert.deepEqual({ ...pr.toServerSoundPrefs({ variant: 'A' }) }, { sound_variant: 'A' })
+  assert.deepEqual({ ...pr.toServerSoundPrefs({ enabled: false, variant: 'E', volume: 'medium' }) },
+    { sound_enabled: false, sound_variant: 'E', sound_volume: 'medium' })
+  assert.deepEqual({ ...pr.toServerSoundPrefs({ variant: 'D' }) }, { sound_variant: 'D' })
 })

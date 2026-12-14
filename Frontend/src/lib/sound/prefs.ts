@@ -15,8 +15,9 @@ import {
  * toggle the person just made. Unlike the theme there is no signed-out screen
  * where this can be changed, so the account copy is always the newer one.
  *
- * On by default, at the lowest volume. Turning it off is one switch in
- * Mi cuenta → Configuración de App.
+ * On by default, style D, at the lowest volume. A stored value from the
+ * first sketch (styles A/B/C) is no longer valid and falls back to D.
+ * Turning sounds off is one switch in Mi cuenta → Configuración de App.
  */
 export interface SoundPrefs {
   enabled: boolean
@@ -34,7 +35,7 @@ export interface ServerSoundPrefs {
 /** What a server answer may carry — untrusted until parsed. */
 type ServerSoundInput = { sound_enabled?: unknown; sound_variant?: unknown; sound_volume?: unknown }
 
-export const SOUND_DEFAULTS: SoundPrefs = { enabled: true, variant: 'A', volume: 'low' }
+export const SOUND_DEFAULTS: SoundPrefs = { enabled: true, variant: 'D', volume: 'low' }
 export const SOUND_STORAGE_KEY = 'stockai_sound'
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>

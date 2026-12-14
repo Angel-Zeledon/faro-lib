@@ -839,7 +839,7 @@ export interface UserPreferences {
   /** Brand sounds ("Sonidos de la app"); see lib/sound. Optional: an older
    *  backend does not send them, and the browser's copy then stands. */
   sound_enabled?:   boolean
-  sound_variant?:   'A' | 'B' | 'C'
+  sound_variant?:   'D' | 'E' | 'F'
   sound_volume?:    'low' | 'medium'
 }
 

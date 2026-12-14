@@ -11,7 +11,7 @@ import {
 
 /**
  * "Sonidos de la app" — the rows under language and theme in Mi cuenta ›
- * Configuración de App: the on/off switch, the motif (A/B/C, so the owner can
+ * Configuración de App: the on/off switch, the style (D/E/F, so the owner can
  * choose by ear), the volume (low/medium) and a "Probar" button per sound.
  *
  * The change takes effect at once in this browser and is saved to the account

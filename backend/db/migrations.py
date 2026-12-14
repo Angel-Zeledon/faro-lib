@@ -1262,10 +1262,18 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
      "ADD COLUMN IF NOT EXISTS sound_enabled BOOLEAN NOT NULL DEFAULT TRUE"),
     ("add_user_preferences_sound_variant",
      "ALTER TABLE user_preferences "
-     "ADD COLUMN IF NOT EXISTS sound_variant TEXT NOT NULL DEFAULT 'A'"),
+     "ADD COLUMN IF NOT EXISTS sound_variant TEXT NOT NULL DEFAULT 'D'"),
     ("add_user_preferences_sound_volume",
      "ALTER TABLE user_preferences "
      "ADD COLUMN IF NOT EXISTS sound_volume TEXT NOT NULL DEFAULT 'low'"),
+    # The first sketch of the sounds used styles A/B/C; the owner chose a new
+    # family (D/E/F). A database that ran the sketch keeps 'A' as the column
+    # default and in rows: move both to D.
+    ("user_preferences_sound_variant_default_d",
+     "ALTER TABLE user_preferences ALTER COLUMN sound_variant SET DEFAULT 'D'"),
+    ("user_preferences_sound_variant_retire_abc",
+     "UPDATE user_preferences SET sound_variant = 'D' "
+     "WHERE sound_variant NOT IN ('D', 'E', 'F')"),
 
     # A SQL data source has no uploaded file, so original_filename cannot be
     # NOT NULL — the constraint made create_sql_source fail on a fresh schema.

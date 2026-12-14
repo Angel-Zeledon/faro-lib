@@ -1,14 +1,15 @@
 from backend.db.connection import query_one, execute
 
 # Brand sounds ("Sonidos de la app", Mi cuenta): on by default at the lowest
-# volume, motif A. The frontend owns what they sound like; this only stores the
+# volume, style D. The frontend owns what they sound like; this only stores the
 # choice so it follows the person to another device.
-SOUND_VARIANTS = ("A", "B", "C")
+SOUND_VARIANTS = ("D", "E", "F")
+SOUND_DEFAULT_VARIANT = "D"
 SOUND_VOLUMES = ("low", "medium")
 
 _DEFAULTS = {
     "language": "es", "theme": "dark", "dm_sms_enabled": False,
-    "sound_enabled": True, "sound_variant": "A", "sound_volume": "low",
+    "sound_enabled": True, "sound_variant": SOUND_DEFAULT_VARIANT, "sound_volume": "low",
 }
 
 _COLUMNS = "language, theme, dm_sms_enabled, sound_enabled, sound_variant, sound_volume"
@@ -23,7 +24,7 @@ def ensure_table() -> None:
             theme          TEXT NOT NULL DEFAULT 'dark',
             dm_sms_enabled BOOLEAN NOT NULL DEFAULT FALSE,
             sound_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
-            sound_variant  TEXT NOT NULL DEFAULT 'A',
+            sound_variant  TEXT NOT NULL DEFAULT 'D',
             sound_volume   TEXT NOT NULL DEFAULT 'low',
             updated_at     TIMESTAMPTZ DEFAULT NOW()
         )
@@ -36,7 +37,13 @@ def get_preferences(tenant_id: str, user_id: str) -> dict:
         "WHERE user_id = %s AND tenant_id = %s",
         (user_id, tenant_id),
     )
-    return dict(row) if row else {**_DEFAULTS}
+    if not row:
+        return {**_DEFAULTS}
+    prefs = dict(row)
+    # A style from a retired set (the first A/B/C sketch) reads as the default.
+    if prefs.get("sound_variant") not in SOUND_VARIANTS:
+        prefs["sound_variant"] = SOUND_DEFAULT_VARIANT
+    return prefs
 
 
 def update_preferences(
