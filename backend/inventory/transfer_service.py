@@ -301,10 +301,13 @@ def receive_transfer(
         # already stale by the time it is enforced.
         take_tenant_lock(tenant_id, conn)
         existing_keys = inv_svc.list_stock_keys(tenant_id, conn=conn)
+        # Destination rows that do not exist yet: created below through
+        # upsert_stock (the others are adjusted in place).
+        new_pairs = {(sku, dest) for sku in to_receive} - existing_keys
         # Only a SKU stocked nowhere yet adds to `max_skus` (distinct SKUs).
         # A transfer moves a SKU the tenant already has, so this is normally
         # empty; kept for a row deleted since the transfer left.
-        adding = inv_svc.new_skus(existing_keys, {(sku, dest) for sku in to_receive})
+        adding = inv_svc.new_skus(existing_keys, new_pairs)
         if adding:
             enforce_limit(tenant_id, "max_skus",
                           inv_svc.count_stock(tenant_id, conn=conn),
