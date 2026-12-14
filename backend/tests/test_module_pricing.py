@@ -494,7 +494,7 @@ ROOT = "/api/v1"
 
 def _routes():
     """Every route of the pricing router, as (method, path with placeholders filled)."""
-    from backend.api.v1.pricing import router
+    from backend.modules.pricing.api import router
     out = []
     for route in router.routes:
         path = route.path.replace("{sku:path}", "SKU-A").replace("{rec_id}", "x")

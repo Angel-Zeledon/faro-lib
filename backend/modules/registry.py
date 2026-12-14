@@ -1,11 +1,15 @@
-"""The optional modules that exist. A module is added here and nowhere else.
+"""The optional modules that exist, derived from their manifests.
 
-`key` is stable (stored per company); `route` is the screen it opens; the
-title and description are i18n keys the frontend renders (`modules.<key>.*`).
+A module is added by creating `backend/modules/<key>/manifest.py`; nothing here
+or elsewhere in core changes. `key` is stable (stored per company); `route` is
+the screen it opens; the title and description are i18n keys the frontend
+renders (`modules.<key>.*`).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from backend.modules.loader import load_manifests
 
 
 @dataclass(frozen=True)
@@ -14,19 +18,6 @@ class Module:
     route: str
 
 
-MODULES: tuple[Module, ...] = (
-    # Industrial quality and production waste: predict scrap from process
-    # parameters (temperature, line speed, humidity, raw-material lot...) and
-    # flag deviations. backend/modules/quality/.
-    Module("quality", "/calidad-y-merma"),
-    # Procurement intelligence: compare supplier quotes, price gaps between
-    # branches and suppliers, input price forecasts, negotiation briefs.
-    # backend/modules/procurement/.
-    Module("procurement", "/compras-estrategicas"),
-    # Dynamic pricing and margins: price elasticity, competitor prices, price and
-    # promotion recommendations that respect stock and costs.
-    # backend/modules/pricing/.
-    Module("pricing", "/precios-y-margenes"),
-)
+MODULES: tuple[Module, ...] = tuple(Module(m.key, m.route) for m in load_manifests())
 
 KEYS: frozenset[str] = frozenset(m.key for m in MODULES)

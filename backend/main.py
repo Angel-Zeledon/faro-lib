@@ -414,12 +414,11 @@ app.include_router(stock_counts_router.router, prefix=_PREFIX)
 # Optional modules a company switches on for itself (backend/modules/).
 from backend.api.v1 import modules as modules_router  # noqa: E402
 app.include_router(modules_router.router, prefix=_PREFIX)
-from backend.api.v1 import quality as quality_router  # noqa: E402
-app.include_router(quality_router.router, prefix=_PREFIX)
-from backend.api.v1 import procurement as procurement_router  # noqa: E402
-app.include_router(procurement_router.router, prefix=_PREFIX)
-from backend.api.v1 import pricing as pricing_router  # noqa: E402
-app.include_router(pricing_router.router, prefix=_PREFIX)
+# Routers of the optional modules, mounted from their manifests.
+from backend.modules.loader import load_manifests as _load_manifests, resolve as _resolve_ref  # noqa: E402
+for _manifest in _load_manifests():
+    for _ref in _manifest.routers:
+        app.include_router(_resolve_ref(_ref), prefix=_PREFIX)
 # Online-store connections: Shopify, MercadoLibre, Tiendanube (backend/commerce/).
 from backend.api.v1 import commerce as commerce_router  # noqa: E402
 app.include_router(commerce_router.router, prefix=_PREFIX)
