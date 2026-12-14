@@ -99,3 +99,10 @@ def test_new_store():
     assert blended_forecast(60, 80, 0) == pytest.approx(60.0)
     with pytest.raises(ValueError):
         clone_forecast([], scale_factor=1.0)
+
+
+def test_deliveries_agree_with_next_delivery_after_holiday_shift():
+    # Thu 2027-01-07 is a holiday: that delivery moves to Fri 01-08, so a list starting on 01-08 must include it
+    hol = [date(2027, 1, 7)]
+    assert deliveries(date(2027, 1, 8), MON_THU, hol, 2) == [date(2027, 1, 8), date(2027, 1, 11)]
+    assert next_delivery(date(2027, 1, 8), MON_THU, hol) == date(2027, 1, 8)

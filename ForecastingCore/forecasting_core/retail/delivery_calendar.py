@@ -40,7 +40,10 @@ def deliveries(start: date, delivery_weekdays: int | Iterable[int], holidays: Co
     out: list[date] = []
     if n <= 0:
         return out
-    for s in _stream(start, days, holidays):
+    # same look-back as next_delivery: a nominal delivery before ``start`` can be shifted onto/after it
+    for s in _stream(start - timedelta(days=28), days, holidays):
+        if s < start:
+            continue
         out.append(s)
         if len(out) == n:
             return out
