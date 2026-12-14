@@ -4,12 +4,13 @@ Every other way into a dataset replaces the whole file. That made a daily file
 with only yesterday's sales, or the history of one new product, a destructive
 upload: it wiped the history it was meant to extend. This merges instead.
 
-The rule is the one a person would apply by hand: a row is identified by its
-date and its product (and its store when the file has one). A row whose key is
-new is ADDED; a row whose key already exists REPLACES the stored one (a
-corrected figure for a day already loaded). Nothing in the stored history is
-ever removed, so sending the same file twice changes nothing and sending the
-full history again is harmless.
+A row is identified by its date and its product (and its store when the file
+has one). Inside the incoming file, rows with the same key are SUMMED (invoice
+lines, credit notes as negatives). Then, for each product (and store) in the
+incoming file, the range of days it covers replaces what was stored for that
+product in that range, as a block; every other day of the history stays, so
+sending the same file twice changes nothing and sending the full history again
+is harmless.
 
 Dates are compared, not their spelling: "2026-01-31" and "31/01/2026" are the
 same day. The stored rows keep their original cells; only the comparison
@@ -57,11 +58,40 @@ def _key_frame(df: pd.DataFrame, date_col: str, key_cols: list[str]) -> pd.DataF
     return keys
 
 
+def _to_number(text: str) -> float:
+    """A quantity cell as a number: "1,5" and "1.5" are one and a half; "1.250,5"
+    and "1,250.5" are read by whichever separator comes last. A lone "1.250" is
+    read as written (1.25) here: the guided read / the gate already asked the
+    person about it when the file was loaded."""
+    t = str(text).strip().replace(" ", "")
+    if "," in t and "." in t:
+        t = t.replace(".", "").replace(",", ".") if t.rfind(",") > t.rfind(".") else t.replace(",", "")
+    elif "," in t:
+        t = t.replace(",", ".")
+    return float(t)
+
+
+def _number_text(x: float) -> str:
+    if x == int(x):
+        return str(int(x))
+    return f"{x:.10f}".rstrip("0").rstrip(".")
+
+
 def merge_sales(existing_path: str, incoming: bytes, incoming_suffix: str, *,
-                date_col: str, key_cols: list[str]) -> tuple[bytes, dict]:
+                date_col: str, key_cols: list[str],
+                qty_col: Optional[str] = None) -> tuple[bytes, dict]:
     """Return (merged CSV bytes, stats) for `incoming` added onto the file at
     `existing_path`. Raises SalesMergeError when the two files cannot be merged
     without guessing (different columns, a key column missing, nothing readable).
+
+    Rules (data-ingestion audit 2026-12-13):
+    * Inside the incoming file, rows with the same (date, product[, store]) are
+      SUMMED in `qty_col` (invoice lines 5, 2 and -1 are 6 that day, a credit
+      note is a negative line). The other cells of the folded row are those of
+      its first line.
+    * For each product (and store) in the incoming file, its date range
+      [first, last day] REPLACES the stored rows of that product in that range
+      as one block. Days of that product outside the range are untouched.
     """
     # Cell for cell: a merge re-writes the WHOLE history, so reading it with
     # type inference turned the code "00123" into 123 (another product as far
@@ -88,38 +118,73 @@ def merge_sales(existing_path: str, incoming: bytes, incoming_suffix: str, *,
         raise SalesMergeError("sales_append_empty", "The new file has no rows")
 
     new_keys = _key_frame(new, date_col, key_cols)
+    received = int(len(new))
     unreadable = int(new_keys["__date"].isna().sum())
     if unreadable == len(new):
         raise SalesMergeError("sales_append_no_dates",
                               "No date in the new file could be read", column=date_col)
     keep_new = new_keys["__date"].notna()
-    new, new_keys = new[keep_new], new_keys[keep_new]
-    # Within the new file itself the last row of a key wins, like over the old one.
-    dup_inside = new_keys.duplicated(keep="last")
-    new, new_keys = new[~dup_inside], new_keys[~dup_inside]
+    new, new_keys = new[keep_new].copy(), new_keys[keep_new]
+
+    key_names = list(new_keys.columns)
+    series_names = [k for k in key_names if k != "__date"]
+    # Same (date, product[, store]) inside the incoming file: sum, do not pick one.
+    new = new.reset_index(drop=True)
+    new_keys = new_keys.reset_index(drop=True)
+    gid = new_keys.groupby(key_names, sort=False).ngroup()
+    sizes = gid.map(gid.value_counts())
+    folded = int((sizes > 1).sum() - gid[sizes > 1].nunique())
+    if folded:
+        if not qty_col or qty_col not in new.columns:
+            raise SalesMergeError(
+                "sales_append_quantity_unknown",
+                "The new file repeats a date and product, but the quantity column is not known",
+                column=qty_col or "")
+        qty_pos = list(new.columns).index(qty_col)
+        keep_rows = []
+        for _, rows in new.groupby(gid, sort=False):
+            first = rows.index[0]
+            if len(rows) > 1:
+                try:
+                    total = sum(_to_number(v) for v in rows[qty_col])
+                except ValueError:
+                    raise SalesMergeError(
+                        "sales_append_quantity_unreadable",
+                        "A quantity in the new file is not a number", column=qty_col)
+                new.iat[first, qty_pos] = _number_text(total)
+            keep_rows.append(first)
+        new, new_keys = new.loc[keep_rows], new_keys.loc[keep_rows]
 
     old_keys = _key_frame(old, date_col, key_cols)
-    key_names = list(new_keys.columns)
-    old_index = pd.MultiIndex.from_frame(old_keys[key_names].astype(str))
-    new_index = pd.MultiIndex.from_frame(new_keys[key_names].astype(str))
-    replaced_mask = old_index.isin(new_index)
-    # An old row with an unreadable date never matches anything: it stays.
-    replaced_mask &= old_keys["__date"].notna().to_numpy()
+    # Each incoming series replaces what is stored for it between its first and
+    # last incoming day, as a block.
+    ranges = (new_keys.groupby(series_names)["__date"].agg(["min", "max"])
+              .rename(columns={"min": "__from", "max": "__to"}).reset_index())
+    probe = old_keys.reset_index(drop=True).merge(ranges, on=series_names, how="left")
+    replaced_mask = ((probe["__date"] >= probe["__from"])
+                     & (probe["__date"] <= probe["__to"])).to_numpy(dtype=bool)
     replaced = int(replaced_mask.sum())
 
+    old_index = pd.MultiIndex.from_frame(old_keys[key_names].astype(str))
+    new_index = pd.MultiIndex.from_frame(new_keys[key_names].astype(str))
+    already_there = new_index.isin(old_index)
+    added = int((~already_there).sum())
+
+    old = old.reset_index(drop=True)
+    old_keys = old_keys.reset_index(drop=True)
     merged = pd.concat([old[~replaced_mask], new], ignore_index=True)
     merged_keys = pd.concat([old_keys[~replaced_mask], new_keys], ignore_index=True)
     order = merged_keys.sort_values(
-        [k for k in key_names if k != "__date"] + ["__date"], kind="stable",
-        na_position="first").index
+        series_names + ["__date"], kind="stable", na_position="first").index
     merged = merged.loc[order]
 
     buf = _io.StringIO()
     merged.to_csv(buf, index=False)
     stats = {
         "previous_rows": int(len(old)),
-        "incoming_rows": int(len(new) + unreadable + int(dup_inside.sum())),
-        "added": int(len(new) - replaced),
+        "incoming_rows": received,
+        "aggregated": folded,
+        "added": added,
         "replaced": replaced,
         "skipped_unreadable_date": unreadable,
         "total_rows": int(len(merged)),
@@ -127,6 +192,17 @@ def merge_sales(existing_path: str, incoming: bytes, incoming_suffix: str, *,
         if len(key_names) > 1 else 0,
     }
     return buf.getvalue().encode("utf-8"), stats
+
+
+_QTY_NAMES = ("cantidad", "qty", "quantity", "unidades", "units", "demanda", "demand",
+              "ventas", "venta", "sales", "cant")
+
+
+def quantity_column_guess(columns: list[str]) -> Optional[str]:
+    """The quantity column when no confirmed mapping names it: an unmistakable
+    header name, else None."""
+    low = {c.strip().lower(): c for c in columns}
+    return next((low[n] for n in _QTY_NAMES if n in low), None)
 
 
 def sales_key_from_columns(columns: list[str]) -> Optional[tuple[str, list[str]]]:

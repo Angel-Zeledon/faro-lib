@@ -1,0 +1,75 @@
+"""Append keeps every line of a day: repeated keys in the incoming file are summed
+and the incoming date range replaces the stored one as a block (ingestion audit
+2026-12-13, finding t2)."""
+import csv
+import io
+
+import pytest
+
+from backend.dataframes.sales_merge import SalesMergeError, merge_sales
+
+HISTORY = "sku,fecha,cantidad\n" + "".join(f"A1,2026-01-{d:02d},{d}\n" for d in range(1, 11))
+
+
+def _merge(tmp_path, incoming: str, history: str = HISTORY, **kw):
+    p = tmp_path / "h.csv"
+    p.write_text(history, encoding="utf-8")
+    out, stats = merge_sales(str(p), incoming.encode(), ".csv", date_col="fecha",
+                             key_cols=["sku"], qty_col="cantidad", **kw)
+    return list(csv.DictReader(io.StringIO(out.decode()))), stats
+
+
+def test_invoice_lines_of_one_day_are_summed_not_last_wins(tmp_path):
+    rows, stats = _merge(tmp_path, "sku,fecha,cantidad\nA1,2026-01-11,5\nA1,2026-01-11,2\nA1,2026-01-11,-1\n")
+    day = [r for r in rows if r["fecha"] == "2026-01-11"]
+    assert [r["cantidad"] for r in day] == ["6"]
+    assert stats["incoming_rows"] == 3 and stats["aggregated"] == 2
+    assert stats["added"] == 1 and stats["replaced"] == 0 and stats["total_rows"] == 11
+
+
+def test_resending_one_day_does_not_shrink_the_history(tmp_path):
+    rows, stats = _merge(tmp_path, "sku,fecha,cantidad\nA1,2026-01-05,3\nA1,2026-01-05,4\nA1,2026-01-05,1\n")
+    assert len(rows) == 10
+    assert [r["cantidad"] for r in rows if r["fecha"] == "2026-01-05"] == ["8"]
+    assert stats["replaced"] == 1 and stats["added"] == 0 and stats["aggregated"] == 2
+
+
+def test_incoming_range_replaces_the_block_of_that_product_only(tmp_path):
+    history = HISTORY + "".join(f"B1,2026-01-{d:02d},100\n" for d in range(1, 6))
+    # A1 comes for 3rd..5th (4th absent from the file): the block is replaced, the 4th goes away.
+    rows, stats = _merge(tmp_path, "sku,fecha,cantidad\nA1,2026-01-03,30\nA1,2026-01-05,50\n", history)
+    a1 = {r["fecha"]: r["cantidad"] for r in rows if r["sku"] == "A1"}
+    assert a1["2026-01-03"] == "30" and a1["2026-01-05"] == "50" and "2026-01-04" not in a1
+    assert a1["2026-01-02"] == "2" and a1["2026-01-06"] == "6"       # outside the range: kept
+    assert sum(1 for r in rows if r["sku"] == "B1") == 5             # other product untouched
+    assert stats["replaced"] == 3 and stats["added"] == 0
+
+
+def test_stats_never_negative_and_same_file_twice_is_stable(tmp_path):
+    rows, stats = _merge(tmp_path, HISTORY)
+    assert stats["added"] == 0 and stats["replaced"] == 10 and stats["total_rows"] == 10
+    assert all(v >= 0 for v in stats.values() if isinstance(v, int))
+
+
+def test_untouched_quantities_keep_their_spelling(tmp_path):
+    rows, _ = _merge(tmp_path, "sku,fecha,cantidad\nA1,2026-01-12,1.5\n")
+    assert [r["cantidad"] for r in rows if r["fecha"] == "2026-01-12"] == ["1.5"]
+
+
+def test_repeated_keys_without_a_known_quantity_column_are_refused(tmp_path):
+    p = tmp_path / "h.csv"
+    p.write_text(HISTORY, encoding="utf-8")
+    with pytest.raises(SalesMergeError) as e:
+        merge_sales(str(p), b"sku,fecha,cantidad\nA1,2026-01-11,5\nA1,2026-01-11,2\n", ".csv",
+                    date_col="fecha", key_cols=["sku"])
+    assert e.value.code == "sales_append_quantity_unknown"
+
+
+def test_store_is_part_of_the_key(tmp_path):
+    p = tmp_path / "h.csv"
+    p.write_text("sku,tienda,fecha,cantidad\nA1,N,2026-01-01,1\nA1,S,2026-01-01,2\n", encoding="utf-8")
+    out, stats = merge_sales(str(p), b"sku,tienda,fecha,cantidad\nA1,N,2026-01-02,4\nA1,N,2026-01-02,1\n", ".csv",
+                             date_col="fecha", key_cols=["sku", "tienda"], qty_col="cantidad")
+    rows = list(csv.DictReader(io.StringIO(out.decode())))
+    assert sorted((r["tienda"], r["fecha"], r["cantidad"]) for r in rows) == [
+        ("N", "2026-01-01", "1"), ("N", "2026-01-02", "5"), ("S", "2026-01-01", "2")]
