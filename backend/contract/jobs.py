@@ -55,6 +55,7 @@ POLL_SECONDS = 2.0
 BUSY_RETRY_SECONDS = 30            # an apply that found the entity lock taken waits this long to be retried
 CONNECTIONS_PER_RUN = 3
 MAX_LEASES_WITHOUT_PROGRESS = 3
+MAX_WAIT_FOR_LOCK_SECONDS = 3600
 _LEASABLE = ("received", "answered", "staging", "applying", "undoing")
 
 
@@ -90,15 +91,18 @@ def renew_lease(load_id: str, worker_id: str, lease_seconds: int = LEASE_SECONDS
 def _release(load: dict, worker_id: str) -> None:
     """Give the lease up, in one statement. A load still waiting to be applied or undone (the entity
     lock was taken) keeps it for a while, so the same worker does not spin on it ahead of everything
-    else, and the wait does not count as an attempt."""
+    else. The wait does not count as an attempt (it is given back, once per lease) until the load has
+    been waiting for `MAX_WAIT_FOR_LOCK_SECONDS`: after that every lease counts and a load stuck behind
+    a lock that never frees is eventually given up."""
     execute(
         """UPDATE data_loads SET
                lease_until = CASE WHEN status IN ('applying', 'undoing') THEN NOW() + make_interval(secs => %s) END,
                lease_owner = CASE WHEN status IN ('applying', 'undoing') THEN lease_owner END,
-               attempts = CASE WHEN status IN ('applying', 'undoing') THEN GREATEST(COALESCE(attempts, 0) - 1, 0)
-                               ELSE attempts END
+               attempts = CASE WHEN status IN ('applying', 'undoing')
+                                    AND updated_at > NOW() - make_interval(secs => %s)
+                               THEN GREATEST(COALESCE(attempts, 0) - 1, 0) ELSE attempts END
            WHERE id = %s AND lease_owner = %s""",
-        (BUSY_RETRY_SECONDS, load["id"], worker_id))
+        (BUSY_RETRY_SECONDS, MAX_WAIT_FOR_LOCK_SECONDS, load["id"], worker_id))
 
 
 # ── Running one load ─────────────────────────────────────────────────────────
@@ -340,6 +344,20 @@ def _stage(load: dict, owner: Optional[str]) -> dict:
     return _stage_with(load, sniffed, rows_in, owner)
 
 
+def _discard_file(load: dict, owner: Optional[str]) -> bool:
+    """Forget the load's file and delete it, but only while `owner` holds the lease: the row is
+    updated first, compare-and-set, and the file is removed only if that update was ours."""
+    if not load.get("file_path"):
+        return False
+    row = query_one(
+        """UPDATE data_loads SET file_path = NULL WHERE id = %s AND (%s::text IS NULL OR lease_owner = %s)
+           RETURNING id""", (load["id"], owner, owner))
+    if row is None:
+        return False
+    Path(load["file_path"]).unlink(missing_ok=True)
+    return True
+
+
 def _fail_staging(load: dict, code: str, owner: Optional[str]) -> dict:
     return loads.transition(load["tenant_id"], load["id"], "failed", fence=owner, error=code,
                             lease_owner=None, lease_until=None)
@@ -354,9 +372,8 @@ def _stage_load(load: dict, owner: Optional[str] = None) -> dict:
         return _stage(load, owner)
     except _Block as block:
         loads.add_issues(load["id"], [block.issue], owner=owner)
-        if block.issue.code == "contract.file.too_large" and load.get("file_path"):
-            Path(load["file_path"]).unlink(missing_ok=True)       # the oversized copy is not kept
-            execute("UPDATE data_loads SET file_path = NULL WHERE id = %s", (load["id"],))
+        if block.issue.code == "contract.file.too_large":
+            _discard_file(load, owner)                           # the oversized copy is not kept
         return _fail_staging(load, block.issue.code, owner)
     except AppError as exc:
         if exc.code == "contract_lease_lost":
