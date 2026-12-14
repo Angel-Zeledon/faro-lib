@@ -161,7 +161,7 @@ export function SocialButtons({ intent }: { intent: 'login' | 'signup' }) {
           )
         })}
       </div>
-      <p style={{ margin: '10px 0 0', minHeight: 34, fontSize: 11.5, lineHeight: 1.5, color: 'var(--a-dim)', textAlign: 'center' }}>
+      <p style={{ margin: '10px 0 0', minHeight: 34, fontSize: 12, lineHeight: 1.5, color: 'var(--a-dim)', textAlign: 'center' }}>
         <TermsSentence templateKey="auth.social_terms_notice" linkStyle={{ color: 'var(--a-muted)', textDecoration: 'underline', textUnderlineOffset: 2 }} />
       </p>
     </div>
