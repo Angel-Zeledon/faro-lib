@@ -79,7 +79,18 @@ _DATE = {"fecha", "date", "dia", "day", "periodo", "period", "timestamp", "datet
 _UNITS_STRONG = {"cantidad", "qty", "quantity", "unidades", "units", "uds", "und", "demanda",
                  "demand", "vendido", "vendidas", "sold", "volumen", "volume", "pzas", "piezas",
                  "cajas", "unidad"}
-_UNITS_WEAK = {"ventas", "venta", "sales", "pedidos", "despachos", "salidas", "consumo"}
+_UNITS_WEAK = {"ventas", "venta", "sales", "pedidos", "despachos", "salidas", "consumo",
+               "despacho", "salida", "orders", "shipments"}
+# What LEFT a warehouse or was ORDERED from it, not what an end customer bought:
+# a distribution centre's dispatches to its stores arrive in weekly batches and
+# forward-buys, and forecasting them as sales is the bullwhip (supply-chain
+# audit 2026-12-13). A column named so is never taken as demand without asking.
+_SELL_IN = {"despacho", "despachos", "despachado", "despachados", "despachada", "despachadas",
+            "salida", "salidas", "pedido", "pedidos", "order", "orders", "ordered",
+            "shipment", "shipments", "shipped", "dispatch", "dispatches", "dispatched"}
+# ...unless the name also says it is a sale ("ventas despachadas").
+_SALE_WORDS = {"venta", "ventas", "vendido", "vendidos", "vendida", "vendidas", "sale", "sales",
+               "sold"}
 _MONEY = {"total", "totales", "importe", "monto", "valor", "revenue", "ingreso", "ingresos",
           "amount", "subtotal", "facturado", "facturacion", "neto", "bruto", "dinero", "value",
           "dolares", "usd"}
@@ -120,6 +131,8 @@ def classify_name(name: Any) -> set:
         out.add("units_strong")
     if toks & _UNITS_WEAK:
         out.add("units_weak")
+    if toks & _SELL_IN and not toks & _SALE_WORDS:
+        out.add("sell_in")
     if toks & _MONEY and "units_strong" not in out:
         out.add("money")
     if toks & _PRICE:
@@ -467,7 +480,8 @@ def analyze(book: Workbook, decisions: Optional[dict] = None, *,
     Decision keys: ``sheet``, ``declined`` (fix codes to leave undone),
     ``date_order`` {col: day_first|month_first}, ``number_decimal`` {col: ','|'.'},
     ``sku_column`` / ``date_column`` / ``demand_column`` / ``store_column``,
-    ``units_confirmed``, ``leading_zeros`` {col: bool}, ``merge_variants``
+    ``units_confirmed``, ``demand_sell_in`` (the demand column the person
+    confirmed is dispatches/orders), ``leading_zeros`` {col: bool}, ``merge_variants``
     {col: bool}, ``cumulative`` {col: bool}, ``ignore_unreadable`` (bool),
     ``wide_year`` (int).
     """
@@ -745,12 +759,20 @@ def _choose_roles(table: Table, profiles: dict, decisions: dict, findings: list,
     sku_pre = valid("sku_column")
     if valid("demand_column") or valid("units_confirmed"):
         roles["demand"] = valid("demand_column") or valid("units_confirmed")
+        if decisions.get("demand_sell_in") == roles["demand"]:
+            # The person said this column is dispatches/orders and chose to
+            # plan on it anyway: kept on the report, never a silent choice.
+            findings.append(_finding("demand_sell_in_confirmed", SEV_INFO, check="quantity",
+                                     column=roles["demand"],
+                                     params={"column": roles["demand"]}))
     elif decisions.get("demand_column") == "__none__":
         findings.append(_finding("demand_missing_units", SEV_BLOCK, check="quantity"))
     else:
         pool = [n for n in num_ok if n != sku_pre]
         by = defaultdict(list)
-        for n in pool:
+        # Sell-in columns last within their tier: next to a sales column, the
+        # sales column is the one recommended.
+        for n in sorted(pool, key=lambda c: "sell_in" in profiles[c]["hints"]):
             by[klass(n)].append(n)
         money = by["money"]
         for tier, reason_tier in (("units_strong", "tie"), ("units_weak", "tie")):
@@ -803,6 +825,18 @@ def _choose_roles(table: Table, profiles: dict, decisions: dict, findings: list,
                 findings.append(_choice("demand", "units_or_money", [roles["demand"]] + factors,
                                         table, factors[0], "demand_column", "quantity",
                                         extra={"relation": list(relation)}))
+        # A dispatch/order column picked on its own is a question: are these
+        # sales to the end customer, or what was sent to stores/customers?
+        if (roles["demand"] and "sell_in" in profiles[roles["demand"]]["hints"]
+                and not any(f["code"] == "demand_column_choice" for f in findings)):
+            col = roles["demand"]
+            findings.append(_finding(
+                "demand_sell_in", SEV_ASK, check="quantity", column=col, confidence=0.5,
+                params={"column": col},
+                options=[_opt("sales", {"units_confirmed": col}, column=col),
+                         _opt("dispatches", {"units_confirmed": col, "demand_sell_in": col},
+                              column=col)],
+                examples=_samples_of(table, col)))
 
     if swapped and roles["demand"] and "date" in profiles[roles["demand"]]["hints"]:
         findings.append(_finding(

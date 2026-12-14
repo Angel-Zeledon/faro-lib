@@ -6,6 +6,16 @@ from forecasting_core.pipelines.progress import ticking
 
 log = logging.getLogger(__name__)
 
+# An additive trend is ALWAYS damped (supply-chain audit 2026-12-13). Undamped,
+# two weeks of forward-buying at 2-3x at the end of history became a slope the
+# model extended over the whole horizon: the next 28 days came out 85-178%
+# above the real level, and the purchase plan ordered for demand that was
+# already sitting in the customers' pantries. A damped trend still follows a
+# real, sustained change of level; it just stops extrapolating a burst forever.
+# One flag for both fits below — the scored model and the served one must be
+# the same model.
+DAMPED_TREND = True
+
 
 def run_ets_core(df, dt, target, group, train_ratio, min_rows, seasonal_period,
                  horizon: int = 0, on_unit=None):
@@ -23,7 +33,7 @@ def run_ets_core(df, dt, target, group, train_ratio, min_rows, seasonal_period,
         key = str(sku) if sku is not None else "__all__"
         try:
             model = ExponentialSmoothing(
-                train, trend="add",
+                train, trend="add", damped_trend=DAMPED_TREND,
                 seasonal="add" if use_seasonal else None,
                 seasonal_periods=seasonal_period if use_seasonal else None,
                 initialization_method="estimated",
@@ -55,7 +65,7 @@ def run_ets_core(df, dt, target, group, train_ratio, min_rows, seasonal_period,
                 )["cost"]
                 result["horizon_steps"] = h_steps
                 full_model = ExponentialSmoothing(
-                    series, trend="add",
+                    series, trend="add", damped_trend=DAMPED_TREND,
                     seasonal="add" if use_seasonal else None,
                     seasonal_periods=seasonal_period if use_seasonal else None,
                     initialization_method="estimated",
@@ -67,6 +77,7 @@ def run_ets_core(df, dt, target, group, train_ratio, min_rows, seasonal_period,
                 # without re-estimating them.
                 result["state"] = {
                     "kind": "ets", "use_seasonal": bool(use_seasonal),
+                    "damped": DAMPED_TREND,
                     "seasonal_period": int(seasonal_period),
                     "params": dict(full_model.params),
                 }

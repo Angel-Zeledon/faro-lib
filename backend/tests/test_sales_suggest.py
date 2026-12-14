@@ -173,3 +173,46 @@ def test_purchases_and_a_bill_of_materials_are_not_sales():
     tables = {t for p in ss.propose(schema, "postgresql") for t in p["tables"]}
     assert not tables & {"public.bom_items", "public.purchase_orders", "erp.compras"}
     assert "erp.ventas" in tables
+
+
+# ── A distribution centre's kardex: dispatches are not sales (audit 2026-12-13) ──
+
+def test_dispatch_and_issue_movements_are_not_taken_for_sales():
+    p = _by_table(ss.propose(SCHEMA, "postgresql", type_values={
+        "v6.movimientos_inventario": ["ENTRADA", "VENTA", "DESPACHO", "SALIDA", "EGRESO", "ISSUE"]}))[
+        ("v6.movimientos_inventario",)]
+    assert "\"tipo\" IN ('VENTA')" in p["sql"]
+    assert p["needs_confirmation"] is None
+
+
+def test_a_kardex_with_only_dispatches_is_proposed_but_never_silently():
+    """Only "despacho"/"salida": the proposal says these are dispatches and
+    waits for the person to confirm before they are used as demand."""
+    p = _by_table(ss.propose(SCHEMA, "postgresql", type_values={
+        "v6.movimientos_inventario": ["ENTRADA", "DESPACHO", "SALIDA"]}))[("v6.movimientos_inventario",)]
+    assert p["kind"] == "ledger"
+    assert p["needs_confirmation"] == "dispatches_as_demand"
+    assert "\"tipo\" IN ('DESPACHO', 'SALIDA')" in p["sql"]
+    assert "ledger_dispatch:tipo=DESPACHO,SALIDA" in p["reasons"]
+
+
+def test_a_dispatch_only_kardex_ranks_below_a_real_sales_table():
+    props = ss.propose(SCHEMA, "postgresql", type_values={
+        "v6.movimientos_inventario": ["ENTRADA", "DESPACHO"]})
+    order = [tuple(p["tables"]) for p in props]
+    assert order.index(("erp.ventas",)) < order.index(("v6.movimientos_inventario",))
+
+
+def test_a_ledger_named_otherwise_is_still_read_as_a_ledger_from_its_dispatch_types():
+    """Before, a DESPACHO type value made it a ledger via the sale types; it
+    must stay a ledger (summing entries and exits together would be worse)."""
+    schema = [{"schema": "cedis", "name": "operaciones", "columns": [
+        col("fecha", "date"), col("sku"), col("tipo"), col("cantidad", "integer")]}]
+    (p,) = ss.propose(schema, "postgresql", type_values={"cedis.operaciones": ["ENTRADA", "DESPACHO"]})
+    assert p["kind"] == "ledger" and p["needs_confirmation"] == "dispatches_as_demand"
+    assert "\"tipo\" IN ('DESPACHO')" in p["sql"]
+
+
+def test_every_proposal_carries_the_confirmation_field():
+    for p in ss.propose(SCHEMA, "postgresql"):
+        assert "needs_confirmation" in p

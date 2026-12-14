@@ -194,6 +194,16 @@ class DataProfiler:
 
     _REQUIRED_CANONICAL: frozenset = frozenset({"sku", "date", "demand"})
 
+    # Below the wizard's 0.7 pre-selection threshold (Frontend ventas/page.tsx).
+    _SELL_IN_CONFIDENCE = 0.5
+
+    @staticmethod
+    def _is_sell_in(col) -> bool:
+        """Named like dispatches/orders and not like a sale — the guided
+        upload's own vocabulary, so the two steps judge a name the same way."""
+        from forecasting_core.data.guidance import classify_name
+        return "sell_in" in classify_name(col)
+
     def get_canonical_mapping(self, df: pd.DataFrame) -> dict:
         """
         Suggest which source column maps to each of the 14 canonical fields.
@@ -242,6 +252,13 @@ class DataProfiler:
                     elif field_name == "promo":
                         if df[col].dropna().nunique() <= 2:
                             score = min(1.0, score + 0.15)
+
+                # A dispatch/order column ("pedidos", "despachos") stays a
+                # candidate but is never confident enough to be pre-selected:
+                # it is what left a warehouse, not what a customer bought, and
+                # that is the person's call (the guided upload asks).
+                if field_name == "demand" and score > 0 and self._is_sell_in(col):
+                    score = min(score, self._SELL_IN_CONFIDENCE)
 
                 if score > 0:
                     candidates.append((score, col))

@@ -3145,6 +3145,11 @@ export interface AppliedAdjustment {
   overlap_days: number
   window_days: number
   blended_multiplier: number
+  /** A "promotion" adjustment on the dates of a declared promotion/event: the
+   *  event(s) it overlaps, and whether this adjustment's multiplier is the
+   *  larger one that applied (the two are never multiplied together). */
+  overlaps_event?: string
+  counted?: boolean
 }
 export interface ValueAddedGroup {
   n_points: number

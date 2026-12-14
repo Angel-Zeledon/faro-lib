@@ -706,7 +706,10 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
  {exp.adjustments_applied.map(a => (
  <div key={a.adjustment_id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.text }}>
  <SlidersHorizontal size={12} color={C.indigo} aria-hidden="true" />
- <span>{adjustmentLine(t, a)}</span>
+ <span>
+ {adjustmentLine(t, a)}
+ {a.overlaps_event && <> · {t(a.counted ? 'forecast_adj.applied_overlap_counted' : 'forecast_adj.applied_overlap_not_counted', { event: a.overlaps_event })}</>}
+ </span>
  </div>
  ))}
  </div>
