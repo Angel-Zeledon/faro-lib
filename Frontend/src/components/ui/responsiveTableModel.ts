@@ -7,6 +7,14 @@ import type { ReactNode } from 'react'
 import type { Tier } from '@/lib/breakpoints'
 
 export type CardRole = 'title' | 'subtitle' | 'value' | 'valueCaption' | 'status' | 'meta' | 'hidden'
+/** Plain attributes a screen may add to a `<tr>` / `<td>`: data, aria, title and style. No handlers. */
+export type AttrMap = {
+  title?: string
+  style?: React.CSSProperties
+  [k: `data-${string}`]: string | undefined
+  [k: `aria-${string}`]: string | undefined
+}
+
 export type ColumnAlign = 'left' | 'right' | 'center'
 
 export interface Column<T> {
@@ -23,28 +31,28 @@ export interface Column<T> {
   card?: CardRole
   /** What the phone card shows instead of `cell` (plain text for a badge label, a merged line…). */
   cardCell?: (row: T, index: number) => ReactNode
-  /** Never hidden, never on the card: a row's buttons. */
-  action?: boolean
-  nowrap?: boolean
+  /** Never hidden at any tier. A `card: 'status'` column is pinned without saying so. */
+  pinned?: boolean
   /** Extra cell style (desktop markup parity with the table it replaces). */
   style?: React.CSSProperties
-  /** Extra attributes for the cell, e.g. `data-tour`. */
-  cellProps?: (row: T, index: number) => Record<string, unknown>
+  /** Extra attributes for the cell: `data-*`, `aria-*`, `title`. No handlers. */
+  cellProps?: (row: T, index: number) => AttrMap
 }
 
 /** Below this container width, priority-2 columns are hidden on tablet too. */
 export const TABLET_P2_MIN_WIDTH = 900
 
-const isPinned = <T,>(c: Column<T>) => !!c.action || c.card === 'status'
+const isPinned = <T,>(c: Column<T>) => !!c.pinned || c.card === 'status'
 
 /**
  * Columns drawn as table cells. Desktop: all. Phone and tablet: priority 1,
- * priority 2 once the container is at least 900 px (a width of 0 means "not
- * measured yet" and counts as wide), and always the status and action columns.
+ * priority 2 once the container is measured and at least 900 px (a width of 0
+ * means "not measured yet" and hides priority 2, so a tablet never paints the
+ * wide layout first), and always the pinned and status columns.
  */
 export function visibleColumns<T>(columns: Column<T>[], tier: Tier, width: number): Column<T>[] {
   if (tier === 'desktop') return columns
-  const maxPriority = width > 0 && width < TABLET_P2_MIN_WIDTH ? 1 : tier === 'phone' ? 1 : 2
+  const maxPriority = tier === 'tablet' && width >= TABLET_P2_MIN_WIDTH ? 2 : 1
   return columns.filter(c => isPinned(c) || c.priority <= maxPriority)
 }
 
@@ -55,13 +63,12 @@ export function hiddenColumns<T>(columns: Column<T>[], tier: Tier, width: number
 
 /**
  * What the row detail lists. Phone: every column (the card only carries a few),
- * tablet: the columns the table dropped, desktop: nothing. Action columns are
- * buttons, not fields, so they are not listed.
+ * tablet: the columns the table dropped, desktop: nothing. Row buttons are not
+ * columns (`rowActions`), so they never appear here.
  */
 export function detailColumns<T>(columns: Column<T>[], tier: Tier, width: number): Column<T>[] {
   if (tier === 'desktop') return []
-  const pool = tier === 'phone' ? columns : hiddenColumns(columns, tier, width)
-  return pool.filter(c => !c.action)
+  return tier === 'phone' ? columns : hiddenColumns(columns, tier, width)
 }
 
 export interface CardModel {
@@ -80,7 +87,7 @@ export interface CardModel {
  * fall to `meta` rather than overwriting it.
  */
 export function cardFromColumns<T>(columns: Column<T>[], row: T, index = 0): CardModel {
-  const usable = columns.filter(c => !c.action)
+  const usable = columns
   const titleCol = usable.find(c => c.card === 'title') ?? usable[0]
   const model: CardModel = { title: titleCol ? (titleCol.cardCell ?? titleCol.cell)(row, index) : null, meta: [] }
   const taken = new Set<string>(titleCol ? ['title'] : [])

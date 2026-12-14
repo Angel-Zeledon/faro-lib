@@ -42,7 +42,7 @@ const COLUMNS = [
   col('signal', { card: 'status', priority: 3 }),
   col('supplier', { card: 'meta', priority: 2 }),
   col('notes', { priority: 3 }),
-  col('menu', { priority: 3, action: true, card: 'hidden' }),
+  col('menu', { priority: 3, pinned: true }),
 ]
 const ids = cs => cs.map(c => c.id).join(',')
 const ROW = { name: 'Widget', sku: 'W-1', stock: 12, unit: 'uds', signal: 'OK', supplier: 'Acme', notes: 'n', menu: 'm' }
@@ -55,9 +55,16 @@ const CASES = [
     () => ids(visibleColumns(COLUMNS, 'tablet', TABLET_P2_MIN_WIDTH - 1)) === 'name,stock,signal,menu'],
   ['tablet at exactly 900 keeps priority 2',
     () => visibleColumns(COLUMNS, 'tablet', 900).some(c => c.id === 'sku')],
-  ['unmeasured container (0) behaves as wide',
-    () => visibleColumns(COLUMNS, 'tablet', 0).some(c => c.id === 'sku')],
-  ['status and action columns are never hidden at any tier/width', () => {
+  ['unmeasured container (0) hides priority 2 until measured',
+    () => ids(visibleColumns(COLUMNS, 'tablet', 0)) === 'name,stock,signal,menu'],
+  ['phone keeps priority 1 plus pinned', () => ids(visibleColumns(COLUMNS, 'phone', 360)) === 'name,stock,signal,menu'],
+  ['a status column with no card role is still never hidden', () => {
+    const cols = [col('a', { card: 'title' }), col('st', { priority: 3, pinned: true })]
+    return ids(visibleColumns(cols, 'tablet', 800)) === 'a,st' && ids(visibleColumns(cols, 'phone', 360)) === 'a,st'
+  }],
+  ['a priority-3 card:status column stays visible on tablet', () =>
+    visibleColumns(COLUMNS, 'tablet', 1000).some(c => c.id === 'signal' && c.priority === 3)],
+  ['status and pinned columns are never hidden at any tier/width', () => {
     for (const tier of ['phone', 'tablet', 'desktop']) for (const w of [0, 320, 699, 899, 900, 1279, 1440]) {
       const vis = ids(visibleColumns(COLUMNS, tier, w))
       if (!vis.includes('signal') || !vis.includes('menu')) return false
@@ -70,10 +77,10 @@ const CASES = [
   }],
   ['every hidden column appears in the tablet detail model', () => {
     const d = ids(detailColumns(COLUMNS, 'tablet', 800))
-    return hiddenColumns(COLUMNS, 'tablet', 800).filter(c => !c.action).every(c => d.includes(c.id))
+    return hiddenColumns(COLUMNS, 'tablet', 800).every(c => d.includes(c.id))
   }],
-  ['phone detail lists every non-action column', () =>
-    ids(detailColumns(COLUMNS, 'phone', 360)) === 'name,sku,stock,unit,signal,supplier,notes'],
+  ['phone detail lists every column', () =>
+    ids(detailColumns(COLUMNS, 'phone', 360)) === ids(COLUMNS)],
   ['desktop has no detail columns', () => detailColumns(COLUMNS, 'desktop', 1440).length === 0],
   ['card has exactly one title', () => {
     const c = cardFromColumns(COLUMNS, ROW)
@@ -95,9 +102,10 @@ const CASES = [
     const c = cardFromColumns(cols, { a: 'A', b: 'B' })
     return c.title === 'card-a' && c.value === 'card-b' && cols[0].cell({ a: 'A' }) === 'A'
   }],
-  ['an action column never lands in the card', () => {
-    const c = cardFromColumns(COLUMNS, ROW)
-    return JSON.stringify(c).indexOf('"m"') === -1
+  ['a pinned column with no role stays off the card but in the phone detail', () => {
+    const cols = [col('a', { card: 'title' }), col('p', { pinned: true })]
+    const c = cardFromColumns(cols, { a: 'A', p: 'P' })
+    return c.meta.length === 0 && ids(detailColumns(cols, 'phone', 360)) === 'a,p'
   }],
 ]
 
