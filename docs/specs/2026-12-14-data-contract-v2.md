@@ -244,13 +244,17 @@ holds demand *events* (`co_quincena_15`), not working calendars. Both stay.
 
 ### E05 `suppliers` (proveedores). Key `supplier_code`
 
-**Migration:** `suppliers.erp_code` becomes the `supplier_code` (backfilled = normalised name). Matching moves from
-`LOWER(name)` to code, then normalised name (closes T-6). New columns: `currency`, `country`, `incoterm`, `order_weekdays`,
+**Migration:** *(amended 2026-12-14, Wave B plan review C4)* `supplier_code` is stored in a new column `suppliers.code`
+with `code_source` (`derived|file|sync|user`); existing suppliers are backfilled with the normalised name as `derived`.
+`suppliers.erp_code` stays the vendor number the ERP uses (PO ERP feed) and is **never** backfilled or derived; a file may set
+it through an optional `erp_code` column. Matching moves from `LOWER(name)` to `code`, then `erp_code`, then normalised name
+(closes T-6). New columns: `currency`, `country`, `incoterm`, `order_weekdays`,
 `lead_time_pinned`, `container_type`, `landed_cost_profile_code`, `over_delivery_tolerance_pct` (T8), `active`.
 
 | column | type | D R M | if absent | validation | feeds | today (02 header → v2) |
 |---|---|---|---|---|---|---|
-| `supplier_code` (codigo_proveedor) | code | K K K | normalised name (`derived`, info "sin código") | — | key | `erp_code` |
+| `supplier_code` (codigo_proveedor) | code | K K K | normalised name (`derived`, info "sin código") | — | key | — (new `code`; amended 2026-12-14) |
+| `erp_code` (codigo_erp) | code | o o o | — (never derived) | — | PO ERP feed | `erp_code` |
 | `supplier_name` (nombre_proveedor) | text | R R R | — | normalised-name collision → ask | display, matching | `nombre`→`name` |
 | `tax_id` (identificacion_fiscal) | text | o o o | — | — | e-invoices | `tax_id` |
 | `email`, `phone`, `whatsapp` | text | r r r | — | email format | PO sending | same |
@@ -633,7 +637,7 @@ Recipes are versioned: editing one creates a revision.
    `202 {load_id}`.
 2. **Sniff** (synchronous, ≤ 2 s): encoding (utf-8-sig/cp1252/latin-1), separator, sheet, header row, and the first 2,000 rows →
    proposed mapping and preview. This is all the API process ever parses.
-3. **Job `contract_load`** on the worker queue (`jobs` table) handles the rest:
+3. **Job `contract_load`** on the worker queue handles the rest *(amended 2026-12-14: leased from `data_loads` by its own worker loop, because `jobs` rows require a forecast session; same fairness rule)*:
    - It parses in **chunks of 200,000 rows**: CSV through a streaming reader, xlsx through openpyxl read-only streaming.
    - Each chunk becomes a typed parquet part in `…/staging/part-NNNN.parquet` with original line numbers.
    - Row validation runs per chunk. Cross-row checks (keys, duplicates, aggregation) run on the staging set grouped by key.
@@ -940,6 +944,9 @@ and examples can't drift from the code. A test regenerates them and diffs.
 - **Bundles:** `stockai_v2_paquete_{distribuidor|retail|planta}.zip`, which holds the profile's templates plus `manifest.json` and
   `LEEME.pdf`. Uploading a filled ZIP creates one *implementation batch*: one load per entity, applied in dependency order,
   with one combined report.
+  *(Amended 2026-12-14, Wave B plan review C6.)* A bundle holds only the entities the tenant can load: core entities, plus the
+  entities of modules that are switched on. Module entities (E18, E19, E22, E23 and the profiles-spec additions) join the bundles
+  when their module ships and is enabled.
 - **Numbering** follows §3: 01_productos, 02_unidades, 03_ubicaciones, 04_calendarios, 05_proveedores,
   06_productos_proveedores, 07_escalas_precio, 08_politicas, 09_clientes, 10_ventas, 11_inventario,
   12_ordenes_abiertas, 13_recepciones, 14_pedidos_clientes, 15_traslados, 16_rutas_y_horarios, 17_lista_materiales,
@@ -1037,10 +1044,11 @@ from a v2 template (hidden `_contract` custom property in the xlsx). Otherwise t
 
 **Data migration (one-off, idempotent):**
 
-- backfill `warehouses.code`, `suppliers.erp_code` and `customers` from existing names
+- backfill `warehouses.code`, `suppliers.code` (`derived`; `erp_code` is never backfilled — amended 2026-12-14) and `customers` from existing names
 - create `items` from `inventory_stock`, reporting conflicts
 - move `inventory_stock.case_pack` → `sku_suppliers.pack_size` where the item has a primary supplier (the column stays readable)
-- materialise existing datasets of the active planning session into the sales ledger with `source_id='legacy'`, so window replace has a base
+- materialise **every** existing dataset into the sales ledger with `source_id='legacy:<dataset_id>'`, so window replace has a base; a dataset materialises only from the sources bound to it (its lineage), so two datasets never sum into each other *(amended 2026-12-14, Wave B plan review C5)*
+- all data backfills run as batched per-tenant worker jobs, never inside the boot-time migration run *(amended 2026-12-14)*
 
 ### 8.2 Trial path
 
