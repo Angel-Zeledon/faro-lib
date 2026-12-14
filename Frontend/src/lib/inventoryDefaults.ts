@@ -43,7 +43,9 @@ export function isAssumed(source: ValueSource | null | undefined): boolean {
   return !source || source === 'default' || source === 'preset'
 }
 
-/** i18n key for a provenance badge: `inventory.source_<source>`. */
+/** i18n key for a provenance badge: `inventory.source_<source>` for the original
+ *  five, `provenance.<source>` for the Wave B sources (sync, derived, preset). */
 export function sourceLabelKey(source: ValueSource | null | undefined): string {
-  return `inventory.source_${source || 'default'}`
+  const s = source || 'default'
+  return s === 'sync' || s === 'derived' || s === 'preset' ? `provenance.${s}` : `inventory.source_${s}`
 }

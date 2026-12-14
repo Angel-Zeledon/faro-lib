@@ -75,6 +75,24 @@ def test_run_all_twice_on_fresh_db():
     from backend.db.migrations import run_all
     run_all()
     run_all()
+    have = {r["tgname"] for r in query("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'status_bump_%%'")}
+    for table in ("transfer_lanes", "bom_items", "tenant_modules"):
+        for op in ("insert", "update", "delete"):
+            assert f"status_bump_{table}_{op}" in have
+
+
+def test_every_value_source_has_a_label_in_all_three_locales():
+    import re
+    from pathlib import Path
+    from backend.inventory.defaults import VALUE_SOURCES
+    root = Path(__file__).resolve().parents[2] / "Frontend" / "src"
+    # Same rule as sourceLabelKey in lib/inventoryDefaults.ts.
+    assert "provenance.${s}" in (root / "lib" / "inventoryDefaults.ts").read_text(encoding="utf-8")
+    src = (root / "i18n" / "translations.ts").read_text(encoding="utf-8")
+    for s in VALUE_SOURCES:
+        key = f"provenance.{s}" if s in ("sync", "derived", "preset") else f"inventory.source_{s}"
+        n = len(re.findall(r"['\"]" + re.escape(key) + r"['\"]\s*:", src))
+        assert n == 3, (key, n)
 
 
 def test_value_sources_prefix_unchanged():
