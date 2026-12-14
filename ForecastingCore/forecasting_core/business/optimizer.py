@@ -15,12 +15,32 @@ Model (buckets t = 1..H, 1-indexed; t=0 is "now", a constant not a variable):
   short[i,w,t]:    float >= 0, unmet demand of SKU i at warehouse w at t.
   ship[a,b,t]:     binary, 1 when ANY unit moves on lane a->b arriving at t.
                    Only created for lanes whose fixed_cost > 0 (see below).
+  below[i,w,t]:    float >= 0, units the bucket ends under the safety stock.
+                   Only created when some SS is positive, and pinned to 0
+                   where no floor applies (see below).
 
 Balance (per i,w,t):
   inv[i,w,t] - inv[i,w,t-1] - order[i,w,t]
     - sum_{a!=w} transfer[i,a,w,t] + sum_{b!=w} transfer[i,w,b,t]
     - short[i,w,t] = -demand[i,w,t]
   (inv[i,w,0] is the constant stock0[i,w], folded into the t=1 row's RHS.)
+
+Unmet demand is bounded by demand: short[i,w,t] <= demand[i,w,t]. A larger
+"shortage" would credit the shelf with units that never existed.
+
+Safety-stock floor (per i,w with SS[i,w] > 0, for t > lead_time_buckets[i]):
+  inv[i,w,t] + below[i,w,t] >= ceil(SS[i,w])
+  SOFT: `below` is charged the SKU's stockout penalty per unit and bucket, so
+  the model is never infeasible and leaving the cushion unbuilt costs what a
+  stockout costs. It binds only from the first bucket an order can land in:
+  before that nothing bought can help, and a floor there would only make the
+  plan hold units back from customers to keep the cushion. The floor is held
+  in WHOLE units, ceil(SS), because orders are whole units: against 18.1 the
+  plan would otherwise buy 58 and leave 0.1 of a customer's demand unmet
+  (0.1 x the penalty is cheaper than a 59th unit), where the Panel buys
+  ceil(demand x P + SS - position) = 59. SS itself is the Panel's own figure,
+  resolved by the caller (the engine stays DB-free); shortfalls are reported
+  against it, not against the rounded floor.
 
 Shipment linking (per fixed-cost lane a->b, bucket t and SKU i):
   transfer[i,a,b,t] - M[i] * ship[a,b,t] <= 0
@@ -29,7 +49,7 @@ Shipment linking (per fixed-cost lane a->b, bucket t and SKU i):
   truck is charged once however many SKUs ride in it).
 
 Objective (minimize):
-  sum holding_cost[i]*inv + stockout_cost[i]*short
+  sum holding_cost[i]*inv + stockout_cost[i]*short + stockout_cost[i]*below
     + order_cost[i]*order + transfer_cost[a,b]*transfer
     + transfer_fixed_cost[a,b]*ship
   (transfer_cost[a,b] is the lane's cost per unit, falling back to the global
@@ -73,6 +93,10 @@ class OptimizationInput:
     # A pair absent here (or set to 0) costs nothing to dispatch, which is the
     # pre-feature behavior; see _lanes_with_fixed_cost for why that matters.
     transfer_fixed_cost_by_lane: Dict[Tuple[str, str], float] = field(default_factory=dict)
+    # Safety stock in UNITS per (sku, warehouse): the projected stock is held
+    # at or above it once an order can land (soft; see the module docstring).
+    # Empty (the default) = no floor block at all, the pre-feature model.
+    safety_stock: Dict[Tuple[str, str], float] = field(default_factory=dict)
 
 
 @dataclass
@@ -83,6 +107,11 @@ class OptimizationResult:
     shortages: Dict[Tuple[str, str, int], float]       # (sku, warehouse, t) -> unmet demand
     total_cost: float
     status: str = "optimal"  # "optimal" | "fallback"
+    # (sku, warehouse, t) -> units the bucket ends below the safety stock,
+    # max(0, SS - inventory), for every bucket of every pair with a floor —
+    # including the buckets before an order can land, which the plan cannot
+    # lift. Empty when the input carried no floor.
+    floor_shortfalls: Dict[Tuple[str, str, int], float] = field(default_factory=dict)
 
 
 class VariableIndex:
@@ -90,8 +119,9 @@ class VariableIndex:
     Maps (sku, warehouse[, warehouse], bucket) tuples to flat vector positions
     for the MILP decision vector. Four contiguous blocks, in this order:
     order, transfer, inv, short — plus an OPTIONAL fifth block of shipment
-    binaries, one per (fixed-cost lane, bucket). Nothing outside this class
-    ever hand-derives an offset.
+    binaries, one per (fixed-cost lane, bucket), and an OPTIONAL sixth block,
+    `below`, shaped like order/inv/short, when a safety-stock floor exists.
+    Nothing outside this class ever hand-derives an offset.
 
     `fixed_cost_lanes` is the (already filtered) list of lanes that charge a
     fixed cost per shipment. When it is empty the fifth block has size 0, so
@@ -106,6 +136,7 @@ class VariableIndex:
         warehouses: List[str],
         horizon: int,
         fixed_cost_lanes: List[Tuple[str, str]] | None = None,
+        safety_floor: bool = False,
     ):
         self.skus = list(skus)
         self.warehouses = list(warehouses)
@@ -140,8 +171,11 @@ class VariableIndex:
         self._inv_offset = self._transfer_offset + self._block_size_transfer
         self._short_offset = self._inv_offset + self._block_size_owis
         self._ship_offset = self._short_offset + self._block_size_owis
+        self._below_offset = self._ship_offset + self._block_size_ship
+        self._block_size_below = self._block_size_owis if safety_floor else 0
+        self.safety_floor = bool(safety_floor)
 
-        self.n_vars = self._ship_offset + self._block_size_ship
+        self.n_vars = self._below_offset + self._block_size_below
 
     def _owis_flat(self, i: str, w: str, t: int) -> int:
         """Flat position WITHIN an order/inv/short-shaped block (before adding
@@ -159,6 +193,12 @@ class VariableIndex:
 
     def short_idx(self, i: str, w: str, t: int) -> int:
         return self._short_offset + self._owis_flat(i, w, t)
+
+    def below_idx(self, i: str, w: str, t: int) -> int:
+        """Units under the safety stock; only defined with a floor block."""
+        if not self.safety_floor:
+            raise ValueError("below_idx: this index has no safety-stock block")
+        return self._below_offset + self._owis_flat(i, w, t)
 
     def transfer_idx(self, i: str, a: str, b: str, t: int) -> int:
         if a == b:
@@ -215,6 +255,23 @@ def _lanes_with_fixed_cost(inp: OptimizationInput) -> List[Tuple[str, str]]:
     )
 
 
+def _has_floor(inp: OptimizationInput) -> bool:
+    """Whether any (sku, warehouse) carries a positive safety stock."""
+    return any(float(v or 0.0) > 0 for v in (inp.safety_stock or {}).values())
+
+
+def _floor_shortfalls(inp: OptimizationInput, inventory) -> Dict[Tuple[str, str, int], float]:
+    """max(0, SS - ending inventory) for every bucket of every floored pair."""
+    out: Dict[Tuple[str, str, int], float] = {}
+    for (i, w), floor in (inp.safety_stock or {}).items():
+        floor = float(floor or 0.0)
+        if floor <= 0 or i not in inp.skus or w not in inp.warehouses:
+            continue
+        for t in range(1, inp.horizon + 1):
+            out[(i, w, t)] = round(max(0.0, floor - float(inventory.get((i, w, t), 0.0))), 6)
+    return out
+
+
 def _shipment_big_m(inp: OptimizationInput, sku: str) -> float:
     """
     Upper bound on how many units of ONE SKU a lane can carry in one bucket.
@@ -255,7 +312,9 @@ def _shipment_big_m(inp: OptimizationInput, sku: str) -> float:
 
 def build_problem(inp: OptimizationInput) -> MilpProblem:
     fixed_cost_lanes = _lanes_with_fixed_cost(inp)
-    idx = VariableIndex(inp.skus, inp.warehouses, inp.horizon, fixed_cost_lanes)
+    floored = _has_floor(inp)
+    idx = VariableIndex(inp.skus, inp.warehouses, inp.horizon, fixed_cost_lanes,
+                        safety_floor=floored)
     n = idx.n_vars
 
     c = np.zeros(n)
@@ -269,7 +328,16 @@ def build_problem(inp: OptimizationInput) -> MilpProblem:
                 c[idx.order_idx(i, w, t)] = inp.order_cost[i]
                 c[idx.inv_idx(i, w, t)] = inp.holding_cost[i]
                 c[idx.short_idx(i, w, t)] = inp.stockout_cost[i]
+                # Unmet demand cannot exceed demand (see the module docstring).
+                ub[idx.short_idx(i, w, t)] = max(0.0, float(inp.demand[(i, w)][t - 1]))
                 integrality[idx.order_idx(i, w, t)] = 1
+                if floored:
+                    k = idx.below_idx(i, w, t)
+                    if (float(inp.safety_stock.get((i, w), 0.0) or 0.0) > 0
+                            and t > inp.lead_time_buckets.get(i, 0)):
+                        c[k] = inp.stockout_cost[i]
+                    else:
+                        ub[k] = 0  # no floor here: the variable is inert
                 # Lead time: orders can't arrive before lead_time_buckets[i]
                 # has elapsed from the start of the planning horizon.
                 if t <= inp.lead_time_buckets.get(i, 0):
@@ -340,6 +408,7 @@ def build_problem(inp: OptimizationInput) -> MilpProblem:
     # charges a fixed cost.
     A_ub = None
     b_ub = None
+    ub_blocks: List[Tuple[np.ndarray, np.ndarray]] = []
     if idx.fixed_cost_lanes():
         big_m = {i: _shipment_big_m(inp, i) for i in inp.skus}
         n_ub_rows = len(idx.fixed_cost_lanes()) * inp.horizon * len(inp.skus)
@@ -352,6 +421,28 @@ def build_problem(inp: OptimizationInput) -> MilpProblem:
                     A_ub[ub_row, idx.transfer_idx(i, a, b, t)] = 1.0
                     A_ub[ub_row, idx.ship_idx(a, b, t)] = -big_m[i]
                     ub_row += 1
+        ub_blocks.append((A_ub, b_ub))
+
+    # Safety-stock floor rows, -inv - below <= -SS, one per floored
+    # (sku, warehouse) and bucket an order can land in.
+    if floored:
+        floor_rows = [
+            (i, w, t, float(inp.safety_stock.get((i, w), 0.0) or 0.0))
+            for i in inp.skus for w in inp.warehouses
+            for t in range(inp.lead_time_buckets.get(i, 0) + 1, inp.horizon + 1)
+            if float(inp.safety_stock.get((i, w), 0.0) or 0.0) > 0
+        ]
+        if floor_rows:
+            A_floor = np.zeros((len(floor_rows), n))
+            b_floor = np.zeros(len(floor_rows))
+            for r, (i, w, t, floor) in enumerate(floor_rows):
+                A_floor[r, idx.inv_idx(i, w, t)] = -1.0
+                A_floor[r, idx.below_idx(i, w, t)] = -1.0
+                b_floor[r] = -float(np.ceil(floor - 1e-9))  # whole units
+            ub_blocks.append((A_floor, b_floor))
+    if ub_blocks:
+        A_ub = np.vstack([blk for blk, _ in ub_blocks])
+        b_ub = np.concatenate([rhs for _, rhs in ub_blocks])
 
     bounds = Bounds(lb=lb, ub=ub)
     return MilpProblem(
@@ -438,7 +529,8 @@ def optimize(
     """
     try:
         idx = VariableIndex(
-            inp.skus, inp.warehouses, inp.horizon, _lanes_with_fixed_cost(inp))
+            inp.skus, inp.warehouses, inp.horizon, _lanes_with_fixed_cost(inp),
+            safety_floor=_has_floor(inp))
     except Exception:
         # Even the index can't be built from a sufficiently malformed input
         # (e.g. non-list skus/warehouses) — fall back with an empty index.
@@ -492,6 +584,7 @@ def _decode_solution(inp: OptimizationInput, problem: MilpProblem, x) -> Optimiz
     return OptimizationResult(
         orders=orders, transfers=transfers, inventory=inventory,
         shortages=shortages, total_cost=total_cost, status="optimal",
+        floor_shortfalls=_floor_shortfalls(inp, inventory),
     )
 
 
@@ -512,6 +605,10 @@ def _fallback_recommend(inp: OptimizationInput, idx: VariableIndex) -> Optimizat
     ub=0 bound on order[i,w,t] for t <= lead: an order can't be placed to
     arrive before its lead time elapses, but stock already on hand is not
     discarded while waiting for it.
+
+    It holds the same safety-stock floor as the MILP: once an order can land,
+    each bucket orders up to its demand PLUS the floor, so the fallback does
+    not quietly drop the cushion the solve would have kept.
     """
     orders, transfers, inventory, shortages = {}, {}, {}, {}
     total_cost = 0.0
@@ -523,12 +620,15 @@ def _fallback_recommend(inp: OptimizationInput, idx: VariableIndex) -> Optimizat
         for w in inp.warehouses:
             running = inp.stock0.get((i, w), 0.0)
             demand_list = inp.demand.get((i, w), [])
+            floor = max(0.0, float((inp.safety_stock or {}).get((i, w), 0.0) or 0.0))
+            floor = float(np.ceil(floor - 1e-9))  # whole units, as in the MILP
             for t in range(1, inp.horizon + 1):
                 demand_t = demand_list[t - 1] if t - 1 < len(demand_list) else 0.0
                 if t > lead:
                     # naive: order exactly the shortfall against this bucket's
-                    # demand, net of on-hand stock carried from prior buckets.
-                    order_qty = max(0.0, demand_t - running)
+                    # demand plus the safety stock, net of on-hand stock
+                    # carried from prior buckets.
+                    order_qty = max(0.0, demand_t + floor - running)
                 else:
                     # Lead time not yet elapsed: no new order can arrive this
                     # bucket, but on-hand stock still covers demand.
@@ -549,7 +649,12 @@ def _fallback_recommend(inp: OptimizationInput, idx: VariableIndex) -> Optimizat
             for t in range(1, inp.horizon + 1):
                 transfers[(i, a, b, t)] = 0.0
 
+    try:
+        floor_shortfalls = _floor_shortfalls(inp, inventory)
+    except Exception:
+        floor_shortfalls = {}
     return OptimizationResult(
         orders=orders, transfers=transfers, inventory=inventory,
         shortages=shortages, total_cost=total_cost, status="fallback",
+        floor_shortfalls=floor_shortfalls,
     )
