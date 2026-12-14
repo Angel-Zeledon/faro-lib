@@ -608,14 +608,16 @@ export default function AlertBell({ localNotices, onLocalRead, onClearLocal }: A
               <Link
                 href="/actividad"
                 onClick={() => setOpen(false)}
-                style={{ fontSize: 11, color: 'var(--accent)', textDecoration: 'none' }}
+                className="bell-action"
+                style={{ color: 'var(--accent)', textDecoration: 'none' }}
               >
                 {t('alerts.see_all')}
               </Link>
               {localNotices.length > 0 && (
                 <button
                   onClick={onClearLocal}
-                  style={{ all: 'unset', cursor: 'pointer', fontSize: 11, color: 'var(--dim)' }}
+                  className="bell-action"
+                  style={{ all: 'unset', cursor: 'pointer', color: 'var(--dim)' }}
                 >
                   {t('topbar.clear_all')}
                 </button>

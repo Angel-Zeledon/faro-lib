@@ -61,10 +61,6 @@ export default function MobileTabBar() {
     position: 'relative',
   })
 
-  // What waits on this person on Pedidos: the orders they must approve first
-  // (an approver lands where approvals live), else the late deliveries.
-  const pedidosBadge = attention.approvals > 0 ? attention.approvals : attention.orders
-
   const label = (key: string) => (
     <span style={{ maxWidth: '100%', overflow: 'hidden', overflowWrap: 'anywhere', padding: '0 2px' }}>{t(key)}</span>
   )
@@ -100,9 +96,9 @@ export default function MobileTabBar() {
               <TabIndicator active={active} />
               <Icon size={22} strokeWidth={active ? 2.3 : 1.8} aria-hidden="true" />
               {label(labelKey)}
-              {href === '/pedidos' && pedidosBadge > 0 && (
+              {href === '/pedidos' && attention.pedidos > 0 && (
                 <span style={{ position: 'absolute', top: 4, left: 'calc(50% + 6px)' }}>
-                  <AttentionDot count={pedidosBadge} />
+                  <AttentionDot count={attention.pedidos} />
                 </span>
               )}
             </Link>

@@ -35,7 +35,7 @@ export function appliesAt(id, width) {
   switch (id) {
     case 'tap-primary': case 'tap-min': case 'text': case 'hover-only': return width <= 1024
     case 'input-zoom': return width <= 1024   // 16 px is asserted at phone widths inside; number/inputmode at all <= 1024
-    case 'cls': return width === 390
+    case 'cls': return width === 390 || width === 768
     default: return true
   }
 }

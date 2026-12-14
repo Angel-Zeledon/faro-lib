@@ -64,6 +64,9 @@ function useScrollEdges(deps: unknown[]) {
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(measure)
     ro.observe(el)
+    // The strip's width does not change when a tab is added or its label
+    // changes language: watch the tabs themselves.
+    for (const child of Array.from(el.children)) ro.observe(child)
     return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measure, ...deps])

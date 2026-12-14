@@ -58,12 +58,6 @@ export default function NavRail() {
   // the rail; the drawer must not stay open behind it.
   useEffect(() => () => closeDrawer(), [closeDrawer])
 
-  const itemBox: React.CSSProperties = {
-    all: 'unset', boxSizing: 'border-box', cursor: 'pointer', position: 'relative',
-    width: '100%', height: 56, flexShrink: 0,
-    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
-    textDecoration: 'none', borderRadius: 8,
-  }
   const labelStyle: React.CSSProperties = {
     maxWidth: '100%', padding: '0 2px', boxSizing: 'border-box',
     fontSize: 12, lineHeight: 1.1, letterSpacing: '-0.01em',
@@ -73,19 +67,16 @@ export default function NavRail() {
   const renderItem = (item: Screen) => {
     const { href, labelKey, Icon } = item
     const active = lit === href
-    const waiting = href === '/pedidos' ? attention.orders : href === '/proveedores' ? attention.suppliers : 0
+    const waiting = href === '/pedidos' ? attention.pedidos : href === '/proveedores' ? attention.suppliers : 0
+    const approvalsLabel = href === '/pedidos' && attention.approvals > 0
+      ? `${t(labelKey)} · ${t('shell.approvals_aria', { n: attention.approvals })}` : undefined
     return (
       <Link
         key={href}
         href={href}
         aria-current={active ? 'page' : undefined}
+        aria-label={approvalsLabel}
         className={`rail-item tap-feedback ${active ? 'rail-item-active' : ''}`}
-        style={{
-          ...itemBox,
-          background: active ? 'var(--sidebar-active-bg)' : 'transparent',
-          color: active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
-          fontWeight: active ? 600 : 400,
-        }}
       >
         <Icon size={24} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
         <span style={labelStyle}>{t(SHORT_LABEL[href] ?? labelKey)}</span>
@@ -118,8 +109,7 @@ export default function NavRail() {
           type="button"
           onClick={search.open}
           aria-label={t('shell.search_label')}
-          className="rail-item tap-feedback"
-          style={{ ...itemBox, height: 44, color: 'var(--sidebar-text)', border: '1px solid var(--sidebar-border)', marginBottom: 6 }}
+          className="rail-item rail-item-search tap-feedback"
         >
           <Search size={20} aria-hidden="true" />
         </button>
@@ -135,13 +125,7 @@ export default function NavRail() {
           aria-expanded={drawerOpen}
           aria-label={unread > 0 ? `${t('mobile.tab_more')} · ${t('mobile.unread_count', { n: unread })}` : t('shell.more_aria')}
           aria-current={moreLit ? 'page' : undefined}
-          className={`rail-item tap-feedback ${moreLit ? 'rail-item-active' : ''}`}
-          style={{
-            ...itemBox,
-            background: moreLit || drawerOpen ? 'var(--sidebar-active-bg)' : 'transparent',
-            color: moreLit || drawerOpen ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
-            fontWeight: moreLit ? 600 : 400,
-          }}
+          className={`rail-item tap-feedback ${moreLit || drawerOpen ? 'rail-item-active' : ''}`}
         >
           <span style={{ position: 'relative', display: 'flex' }}>
             <Menu size={24} strokeWidth={moreLit ? 2.2 : 1.8} aria-hidden="true" />

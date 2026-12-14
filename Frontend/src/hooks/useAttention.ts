@@ -84,11 +84,14 @@ export function useAttention(): AttentionState & { reload: () => void } {
 /** Counts for a navigation entry's dot. `orders` is the Orders entry,
  *  `suppliers` the Suppliers one. Contact gaps only count while an open order
  *  could not be sent because of them. */
-export function useAttentionCounts(): { orders: number; approvals: number; suppliers: number; total: number } {
+export function useAttentionCounts(): { orders: number; approvals: number; pedidos: number; suppliers: number; total: number } {
   const { overdue, contactHealth, leadTimeAlerts, approvals } = useAttention()
   // An approval waiting for you is an order waiting on you: same entry.
   const orders = overdue.length + approvals.length
   const suppliers = contactHealth.filter(r => r.has_open_pos).length + leadTimeAlerts.length
   // `approvals` is the part of `orders` that waits on THIS person's decision.
-  return { orders, approvals: approvals.length, suppliers, total: orders + suppliers }
+  // The Pedidos badge on the phone bar and the tablet rail: what this person must
+  // approve first (an approver lands where approvals live), else the late deliveries.
+  const pedidos = approvals.length > 0 ? approvals.length : orders
+  return { orders, approvals: approvals.length, pedidos, suppliers, total: orders + suppliers }
 }

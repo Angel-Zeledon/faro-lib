@@ -247,6 +247,7 @@ export default function TourOverlay() {
           <button
             onClick={stop}
             aria-label={t('tour.close')}
+            className="tour-close"
             style={{ all: 'unset', cursor: 'pointer', color: 'var(--dim)', padding: 2 }}
           >
             <X size={15} aria-hidden="true" />

@@ -1892,7 +1892,6 @@ export const translations = {
     'mobile.unread_count':         '{n} sin leer',
     'mobile.sheet_drag_hint':      'Desliza hacia abajo para cerrar',
     'mobile.opens_desktop_screen': 'Abre una pantalla pensada para computadora.',
-    'sidebar.open_menu':           'Abrir el menú',
 
     // Paginación y accesibilidad de tablas. Con 2.000 SKUs la tabla ponía
     // ~108.000 nodos en el DOM; ahora son 100 filas por página.
@@ -13559,7 +13558,6 @@ export const translations = {
     'mobile.unread_count':         '{n} unread',
     'mobile.sheet_drag_hint':      'Swipe down to close',
     'mobile.opens_desktop_screen': 'Opens a screen designed for a computer.',
-    'sidebar.open_menu':           'Open menu',
 
     // In-app alert history. The backend sends machine values (kind, status,
     // channel, failure_reason); the sentences live here. FAILED sends are shown
@@ -24982,7 +24980,6 @@ export const translations = {
     "mobile.unread_count": "{n} não lidas",
     "mobile.sheet_drag_hint": "Deslize para baixo para fechar",
     "mobile.opens_desktop_screen": "Abre uma tela pensada para computador.",
-    "sidebar.open_menu": "Abrir o menu",
     "table.pagination_label": "Paginação",
     "table.pagination_label_for": "Paginação: {label}",
     "table.pagination_range": "{from}–{to} de {total}",

@@ -6,7 +6,7 @@ import { setActiveCurrency } from '@/lib/currency'
 import Sidebar from './Sidebar'
 import NavRail from './NavRail'
 import TopBar from './TopBar'
-import SectionTabs, { sectionTabsHeight, useSectionTabs } from './SectionTabs'
+import SectionTabs, { useSectionTabs } from './SectionTabs'
 import AuthGuard from './AuthGuard'
 import SkuSearchOverlay from './SkuSearchOverlay'
 import { SidebarProvider } from '@/contexts/SidebarContext'
@@ -100,11 +100,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
  *     area; its "Más" opens the full sidebar as a drawer;
  *   · desktop (1280px and up): the sidebar column, exactly what it always was.
  *
- * `.shell-phone`, `.shell-tablet` and `.shell-desktop` name the tier on the
- * container. The tier comes from JavaScript one paint after mount, so the
- * layout-critical rules (which navigation takes space, the tab bar's padding)
- * are also written as media queries in globals.css ("Responsive: shell") and
- * the first paint is already right.
+ * The tier comes from JavaScript one paint after mount, so everything that
+ * decides layout (which navigation takes space, the phone's page padding, the
+ * section-tab height) is a media query in globals.css ("Responsive: shell")
+ * and the first paint is already right.
  */
 /**
  * Loads the tenant's currency once, for the whole app.
@@ -133,19 +132,21 @@ function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
 
   return (
-    <div className={`app-shell shell-${tier}${narrow ? ' app-shell-mobile' : ''}`}>
+    <div className="app-shell">
       <CurrencyBoot />
       <SoundBoot />
       <AppIntro />
       <PwaRegister />
-      {tier === 'desktop' && <Sidebar />}
-      {tier === 'tablet' && <NavRail />}
+      {/* Both are drawn whenever the tier is not known to be a phone, and
+          media queries decide which one shows (`.only-desktop` on the column,
+          `.nav-rail`), so the server render and the first paint already
+          reserve the right width at every tier. */}
+      {!narrow && <Sidebar />}
+      {!narrow && <NavRail />}
       <div
-        className="main-content"
+        className={hasTabs ? 'main-content has-section-tabs' : 'main-content'}
         style={{
-          ...(tier !== 'desktop' ? { minWidth: 0 } : {}),
-          // A screen sized to the viewport subtracts the analysis tab strip.
-          ['--section-tabs-h' as string]: hasTabs ? `${sectionTabsHeight(tier)}px` : '0px',
+          minWidth: 0,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'stretch', flexShrink: 0, minWidth: 0 }}>
@@ -156,7 +157,6 @@ function Shell({ children }: { children: React.ReactNode }) {
         <SectionTabs />
         <div
           className="page-content"
-          style={narrow ? { overflowX: 'auto', padding: '12px 12px calc(var(--mobile-nav-h, 0px) + 16px)' } : undefined}
         >
           <TrialBanner />
           <ReadOnlyBanner />

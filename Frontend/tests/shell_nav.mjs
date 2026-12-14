@@ -27,7 +27,15 @@ async function open(width, height, touch) {
   const ctx = await browser.newContext({
     viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'es-CR',
   })
-  await ctx.addInitScript(() => { try { sessionStorage.setItem('stockai_intro_seen', '1') } catch { /* storage unavailable */ } })
+  await ctx.addInitScript(() => {
+    try { sessionStorage.setItem('stockai_intro_seen', '1') } catch { /* storage unavailable */ }
+    // Where the content starts the moment the shell first exists, before the
+    // tier hook has had a chance to run: the first paint must already be right.
+    new MutationObserver((_, o) => {
+      const m = document.querySelector('.main-content')
+      if (m) { window.__firstLeft = m.getBoundingClientRect().left; o.disconnect() }
+    }).observe(document, { childList: true, subtree: true })
+  })
   const page = await ctx.newPage()
   await login(page)
   await visit(page, '/compras')
@@ -54,6 +62,8 @@ try {
   {
     group('phone 390')
     const { ctx, page } = await open(390, 844, true)
+    check(await page.evaluate(() => window.__firstLeft) === 0, 'first paint: content starts at the left edge')
+    check(await page.evaluate(() => getComputedStyle(document.querySelector('.page-content')).paddingLeft) === '12px', 'phone page padding comes from CSS')
     check(await box(page, '[data-mobile-tabbar]') !== null, 'bottom tab bar is drawn')
     check(await box(page, '[data-nav-rail]') === null, 'no rail')
     check(await box(page, '.app-shell > aside') === null, 'no sidebar')
@@ -79,6 +89,7 @@ try {
   for (const [w, h] of [[768, 1024], [1024, 768]]) {
     group(`tablet ${w}`)
     const { ctx, page } = await open(w, h, true)
+    check(await page.evaluate(() => window.__firstLeft) === 72, 'first paint: content already starts at 72 px')
     const rail = await box(page, '[data-nav-rail]')
     check(rail && Math.abs(rail.w - 72) <= 1 && rail.x === 0, 'a 72 px rail on the left edge', JSON.stringify(rail))
     check(await box(page, '[data-mobile-tabbar]') === null, 'no bottom tab bar')
@@ -115,6 +126,12 @@ try {
     await page.waitForTimeout(500)
     check(await box(page, 'aside[role="dialog"]') === null, 'Esc closes the drawer')
     check(await page.evaluate(() => document.activeElement?.getAttribute('aria-haspopup') === 'dialog'), 'focus returns to "Más"')
+    // Keyboard focus on a rail item shows a visible ring.
+    await page.locator('[data-nav-rail] a').first().focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    const ring = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return `${s.outlineStyle} ${s.outlineWidth}` })
+    check(ring === 'solid 2px', 'a focused rail item shows a 2 px ring', ring)
     await more.click()
     await page.waitForTimeout(500)
     // The backdrop is the left-over strip to the right of the drawer.
@@ -134,6 +151,7 @@ try {
   {
     group('desktop 1440')
     const { ctx, page } = await open(1440, 900, false)
+    check(await page.evaluate(() => window.__firstLeft) === 220, 'first paint: content already starts at 220 px')
     const side = await box(page, '.app-shell > aside')
     check(side && Math.abs(side.w - 220) <= 1, 'the 220 px sidebar', JSON.stringify(side))
     check(await box(page, '[data-nav-rail]') === null, 'no rail')
