@@ -197,10 +197,16 @@ class TestS3IncomingBeyondTheProtectionIntervalDoesNotSilence:
         assert row["signal"] in ("PEDIR_YA", "PEDIR_PRONTO")
         assert row["covered_by_incoming"] is False
         assert row["position_qty"] == pytest.approx(50.0)
+        # R-2: the quantity subtracts the same eligible incoming the position
+        # counts — none — so the PEDIR_* row asks for a real order.
+        assert row["recommended_qty"] > 0
+        assert row["calc_explanation"]["incoming"] == 0
+        assert row["calc_explanation"]["incoming_beyond_protection"] == pytest.approx(300.0)
 
         wh = _wh_row(s3)
         assert wh["signal"] in ("PEDIR_YA", "PEDIR_PRONTO")
         assert wh["position_qty"] == pytest.approx(50.0)
+        assert wh["recommended_qty"] > 0
 
     def test_a_po_written_today_is_due_within_the_lead_time(self, s3):
         """No promise on the line: expected = order date + the SKU's lead time
@@ -216,6 +222,67 @@ class TestS3IncomingBeyondTheProtectionIntervalDoesNotSilence:
         row = next(i for i in inv_svc.get_stock_only_status(tid) if i["sku"] == sku)
         assert row["covered_by_incoming"] is False
         assert row["position_qty"] is None and row["position_coverage_days"] is None
+
+
+# ── R-1: excess judged on the position is named as coming from the PO ───────
+
+class TestExcessFromIncoming:
+    """SOBRESTOCK stays judged on the position (an order that overshoots is
+    actionable: reduce or cancel it), but a row that is overstocked only
+    because of what is on its way says so, and is not shelf overstock."""
+
+    def test_s3_with_600_arriving_tomorrow_is_projected_excess(self, s3):
+        _po(s3, 600, generated_days_ago=LEAD - 1)
+        row = _row(s3)
+        assert row["signal"] == "SOBRESTOCK"
+        assert row["excess_from_incoming"] is True
+        assert row["covered_by_incoming"] is False
+        assert row["position_qty"] == pytest.approx(650.0)
+        assert row["coverage_days"] == pytest.approx(50.0 / DEMAND, abs=0.05)
+        assert row["position_value"] == pytest.approx(650.0 * 5.0)
+
+        wh = _wh_row(s3)
+        assert wh["signal"] == "SOBRESTOCK"
+        assert wh["excess_from_incoming"] is True
+        assert wh["covered_by_incoming"] is False
+
+    def test_shelf_overstock_is_not_projected_excess(self, s3):
+        from backend.inventory import service as inv_svc
+        inv_svc.upsert_stock(s3["tid"], s3["sku"], {"current_stock": 5000, "warehouse": "principal"})
+        row = _row(s3)
+        assert row["signal"] == "SOBRESTOCK"
+        assert row["excess_from_incoming"] is False
+
+    def test_rows_without_incoming_are_never_flagged(self, s3):
+        row = _row(s3)
+        assert row["excess_from_incoming"] is False
+
+    def test_briefing_ranks_projected_excess_by_position_value_and_keeps_it_out_of_capital(
+            self, test_tenant):
+        from backend.db import session_store
+        from backend.inventory import service as inv_svc
+        from backend.sessions.service import create_session
+
+        tid = test_tenant["id"]
+        sid = create_session(tid, "usr_test", "excess-briefing")["id"]
+        excess, shelf = f"EXC_{uuid4().hex[:6]}", f"SHELF_{uuid4().hex[:6]}"
+        # 50 on hand (250 of value) + 600 tomorrow: 3250 of position value.
+        inv_svc.upsert_stock(tid, excess, {"current_stock": 50, "lead_time_days": LEAD,
+                                           "moq": 1, "unit_cost": 5.0, "warehouse": "principal"})
+        # 700 on the shelf at 4.0: 2800 of real overstock capital.
+        inv_svc.upsert_stock(tid, shelf, {"current_stock": 700, "lead_time_days": LEAD,
+                                          "moq": 1, "unit_cost": 4.0, "warehouse": "principal"})
+        session_store.set_forecasts(tid, sid, {excess: _forecast(), shelf: _forecast()})
+        _po({"tid": tid, "sku": excess}, 600, generated_days_ago=LEAD - 1)
+
+        b = inv_svc.get_morning_briefing(tid, sid)
+        listed = [(i["sku"], i["excess_from_incoming"]) for i in b["overstocked"]
+                  if i["sku"] in (excess, shelf)]
+        # Ranked by what each one ties up: the shelf value, or for projected
+        # excess the position value (it used to sort by the 250 on the shelf).
+        assert listed == [(excess, True), (shelf, False)]
+        # The capital figure is money on the shelf, not an order still on a truck.
+        assert b["kpis"]["capital_in_overstock"] == pytest.approx(2800.0)
 
 
 # ── S2: lead-time uncertainty ────────────────────────────────────────────────
@@ -341,7 +408,58 @@ class TestSupplierNameVariantsMatch:
         from backend.inventory.supplier_key import supplier_key
         assert supplier_key("Distribuidora Pérez ") == supplier_key("distribuidora perez")
         assert supplier_key("  DISTRIBUIDORA \t PÉREZ") == "distribuidora perez"
+        assert supplier_key("Distribuidora Pérez S.A.") == supplier_key("distribuidora perez SA")
+        # Dots and commas go; dashes are part of the name.
+        assert supplier_key("Pérez, Ltda.") == "perez ltda"
+        assert supplier_key("Andina-Norte") == "andina-norte"
         assert supplier_key(None) == "" and supplier_key("   ") == ""
+
+    def test_a_lead_time_rule_reaches_the_variant(self, s2):
+        """A stock_defaults lead-time rule for "Distribuidora Perez" applies to a
+        stock row that says "Distribuidora Pérez", and the preview counts it."""
+        from backend.inventory import stock_defaults_service as sd
+        tag = uuid4().hex[:6]
+        sd.set_stock_default(s2["tid"], "supplier", f"Distribuidora Perez {tag}",
+                             {"lead_time_days": 9, "moq": 6})
+        sku = _sku_with_supplier(s2, f"Distribuidora Pérez {tag}")
+        execute("UPDATE inventory_stock SET lead_time_set_by = NULL, moq_set_by = NULL "
+                "WHERE tenant_id = %s AND sku = %s", (s2["tid"], sku))
+        row = _status_rows(s2["tid"], s2["sid"])[sku]
+        assert row["lead_time_days"] == 9
+        assert row["lead_time_source"] == "supplier_rule"
+        assert row["calc_explanation"]["lead_time_rule_scope"] == "supplier"
+        preview = sd.count_affected_skus(s2["tid"], "supplier", f"distribuidora perez {tag}")
+        assert preview["matched_skus"] == 1
+
+    def test_the_supplier_card_lead_time_reaches_sa_vs_s_a(self, s2):
+        tag = uuid4().hex[:6]
+        execute("INSERT INTO suppliers (tenant_id, name, lead_time_days, lead_time_set_by) "
+                "VALUES (%s, %s, 11, 'user')", (s2["tid"], f"Perez {tag} S.A."))
+        sku = _sku_with_supplier(s2, f"Pérez {tag} SA")
+        execute("UPDATE inventory_stock SET lead_time_set_by = NULL "
+                "WHERE tenant_id = %s AND sku = %s", (s2["tid"], sku))
+        row = _status_rows(s2["tid"], s2["sid"])[sku]
+        assert row["lead_time_days"] == 11
+        assert row["lead_time_source"] == "supplier_rule"
+
+    def test_a_signal_threshold_override_reaches_the_variant(self, s2):
+        from backend.inventory import signal_thresholds as sig
+        tag = uuid4().hex[:6]
+        sig.set_signal_thresholds(s2["tid"], "supplier", f"Distribuidora Perez {tag} S.A.",
+                                  {"order_now_factor": 0.6, "overstock_factor": 4.0})
+        sku = _sku_with_supplier(s2, f"distribuidora pérez {tag} sa")
+        th = _status_rows(s2["tid"], s2["sid"])[sku]["signal_thresholds"]
+        assert th["source"] == "supplier"
+        assert th["overstock_factor"] == pytest.approx(4.0)
+
+    def test_a_scenario_supplier_delay_reaches_the_variant(self):
+        from backend.scenarios.service import _apply_supply_rules
+        rows = [{"sku": "A", "supplier": "Distribuidora Pérez S.A.", "lead_time_days": 10},
+                {"sku": "B", "supplier": "Otro", "lead_time_days": 10}]
+        out, _learned, _sl = _apply_supply_rules(
+            [{"type": "supplier_delay", "supplier": "distribuidora perez sa", "extra_days": 5}],
+            rows, {}, 0.95)
+        assert [r["lead_time_days"] for r in out] == [15, 10]
 
 
 # ── suppliers.lead_time_std: nullable, decimal, no invented 3 ────────────────

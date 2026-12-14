@@ -671,7 +671,7 @@ def incoming_split(
         }
         stale = None
         if supplier and started is not None:
-            lk = supplier.lower()
+            lk = supplier_key(supplier)
             if lk not in lead_by_supplier:
                 lead_by_supplier[lk] = float(_effective_lead_time(tenant_id, supplier)[0])
             lead_time = lead_by_supplier[lk]
@@ -2990,9 +2990,10 @@ def _compute_inventory_status(
             # 2026-12-13, S3): the shelf plus what is due within the protection
             # interval (`incoming_due_within`). `coverage_days` stays the
             # shelf alone, for display.
-            position_qty = current_stock + incoming_due_within(
+            incoming_due = incoming_due_within(
                 incoming_detail_by_sku.get(sku, []), today, lead_time,
                 lead_time + review_period_days)
+            position_qty = current_stock + incoming_due
             position_coverage = position_qty / avg_daily_eff if avg_daily_eff > 0 else 9999.0
             signal = _calc_signal(position_coverage, lt_periods, reorder_point_days,
                                   sku_thresholds)
@@ -3002,18 +3003,26 @@ def _compute_inventory_status(
             # is nothing to order and nothing tied up, so the signal is OK.
             if avg_daily_eff <= 0 and current_stock <= 0:
                 signal = "OK"
-            # The shelf alone would have called for an order; what is on its
-            # way is what covers it. /compras says so instead of listing it.
-            # Only asked when something is due: with nothing on its way the
-            # position IS the shelf (one `_calc_signal` call per row, as before).
-            covered_by_incoming = (
-                position_qty > current_stock
-                and signal not in _ORDERING_SIGNALS
-                and _calc_signal(coverage_days, lt_periods, reorder_point_days,
-                                 sku_thresholds) in _ORDERING_SIGNALS)
+            # What the shelf alone would say, asked only when something is due
+            # (with nothing on its way the position IS the shelf: one
+            # `_calc_signal` call per row, as before).
+            # - covered_by_incoming: the shelf would order, what is on its way
+            #   brings the position to OK. /compras says so instead of listing it.
+            # - excess_from_incoming (R-1, 2026-12-13): the position is
+            #   SOBRESTOCK but the shelf is not. The excess is projected from an
+            #   order still on its way — reduce or cancel it — not stock on
+            #   the shelf, and screens must not call it shelf overstock.
+            shelf_signal = (
+                _calc_signal(coverage_days, lt_periods, reorder_point_days, sku_thresholds)
+                if position_qty > current_stock else signal)
+            covered_by_incoming = signal == "OK" and shelf_signal in _ORDERING_SIGNALS
+            excess_from_incoming = signal == "SOBRESTOCK" and shelf_signal != "SOBRESTOCK"
+            # R-2: the quantity subtracts the SAME incoming the position counts
+            # (due within the protection interval). An order landing after it
+            # cannot protect this interval, so it must not zero the order either.
             recommended = _calc_recommended(
                 current_stock, avg_daily_eff, avg_std, lt_periods, moq,
-                sku_service_level, risk=sku_risk, incoming=sku_incoming,
+                sku_service_level, risk=sku_risk, incoming=incoming_due,
                 lead_time_std=lt_std_periods, review_period=review_periods,
                 case_pack=(stock.get("case_pack") if stock else None),
                 min_stock=_min_floor, service_target=service_target,
@@ -3043,10 +3052,15 @@ def _compute_inventory_status(
             #   but missing from the steps, so "before rounding 150" was
             #   followed by an order of 50.
             _antes_moq   = round(max(0.0, _demand_lt + _safety - current_stock
-                                     - max(0.0, sku_incoming)), 2)
+                                     - max(0.0, incoming_due)), 2)
             calc_explanation = {
                 "daily_demand":    round(avg_daily_eff / _days_per_period(period), 2),
-                "incoming":        round(max(0.0, float(sku_incoming)), 2),
+                # The step of the sum: only what lands within the protection
+                # interval. The rest is still on its way (`incoming_qty` on the
+                # row) but cannot protect this interval, so it is named apart.
+                "incoming":        round(max(0.0, float(incoming_due)), 2),
+                "incoming_beyond_protection": round(
+                    max(0.0, float(sku_incoming) - float(incoming_due)), 2),
                 # Open PO lines NOT subtracted above: overdue by more than their
                 # own lead time, so no longer trusted to arrive (incoming_split).
                 # Empty when none.
@@ -3150,7 +3164,7 @@ def _compute_inventory_status(
             avg_daily = avg_std = None
             coverage_days = None
             position_qty = position_coverage = None
-            covered_by_incoming = False
+            covered_by_incoming = excess_from_incoming = False
             lt_std_days = lt_std_source = None
             signal = "SIN_DATOS"
             recommended = None
@@ -3294,6 +3308,14 @@ def _compute_inventory_status(
             # True when the shelf alone would say PEDIR_* and the position does
             # not: never critical/warning, shown as covered by what is coming.
             "covered_by_incoming": covered_by_incoming,
+            # SOBRESTOCK on the position only: the excess is an order still on
+            # its way (reduce or cancel it), not stock on the shelf.
+            "excess_from_incoming": excess_from_incoming,
+            # What the position is worth at unit cost; None without a cost.
+            # The briefing ranks projected excess by it.
+            "position_value": (round(position_qty * float(stock["unit_cost"]), 2)
+                               if position_qty is not None and stock
+                               and stock.get("unit_cost") is not None else None),
             "signal":             signal,
             # The multipliers this signal was judged by, and which rule they
             # came from (default | global | supplier | category). Shipped with
@@ -3747,9 +3769,10 @@ def get_inventory_status_by_warehouse(
                 # see the identical comment at the aggregated call site. The
                 # signal reads this warehouse's inventory position, exactly as
                 # the aggregated row reads the company's.
-                position_qty = current_stock + incoming_due_within(
+                incoming_due = incoming_due_within(
                     incoming_detail_by_pair.get((sku, wh), []), today, lead_time,
                     lead_time + review_period_days)
+                position_qty = current_stock + incoming_due
                 position_coverage = (position_qty / avg_daily_eff
                                      if avg_daily_eff > 0 else 9999.0)
                 signal = _calc_signal(position_coverage, lt_periods, reorder_point_days,
@@ -3758,15 +3781,17 @@ def get_inventory_status_by_warehouse(
                 # aggregated call site).
                 if avg_daily_eff <= 0 and current_stock <= 0:
                     signal = "OK"
-                covered_by_incoming = (
-                    position_qty > current_stock
-                    and signal not in _ORDERING_SIGNALS
-                    and _calc_signal(coverage_days, lt_periods, reorder_point_days,
-                                     sku_thresholds) in _ORDERING_SIGNALS)
+                # Same three readings as the aggregated row (see there).
+                shelf_signal = (
+                    _calc_signal(coverage_days, lt_periods, reorder_point_days, sku_thresholds)
+                    if position_qty > current_stock else signal)
+                covered_by_incoming = signal == "OK" and shelf_signal in _ORDERING_SIGNALS
+                excess_from_incoming = (signal == "SOBRESTOCK"
+                                        and shelf_signal != "SOBRESTOCK")
                 recommended = _calc_recommended(
                     current_stock, avg_daily_eff, avg_std, lt_periods, moq,
                     sku_service_level, risk=sku_risk, risk_scale=share,
-                    incoming=wh_incoming, lead_time_std=lt_std_periods,
+                    incoming=incoming_due, lead_time_std=lt_std_periods,
                     review_period=review_periods,
                     case_pack=(stock.get("case_pack") if stock else None),
                     min_stock=_min_stock_floor(stock), service_target=service_target)
@@ -3784,7 +3809,7 @@ def get_inventory_status_by_warehouse(
                 avg_daily = avg_std = None
                 coverage_days = None
                 position_qty = position_coverage = None
-                covered_by_incoming = False
+                covered_by_incoming = excess_from_incoming = False
                 lt_std_days = lt_std_source = None
                 signal = "SIN_DATOS"
                 recommended = None
@@ -3829,6 +3854,10 @@ def get_inventory_status_by_warehouse(
                                            if position_coverage is not None
                                            and position_coverage < 9990 else None),
                 "covered_by_incoming": covered_by_incoming,
+                "excess_from_incoming": excess_from_incoming,
+                "position_value": (round(position_qty * float(stock["unit_cost"]), 2)
+                                   if position_qty is not None and stock
+                                   and stock.get("unit_cost") is not None else None),
                 "lead_time_std_days": (round(lt_std_days, 2)
                                        if lt_std_days is not None else None),
                 "lead_time_std_source": lt_std_source,
@@ -5471,7 +5500,10 @@ def generate_recommendations(items: list[dict], period: str = "daily",
                     'signal': signal,
                 })
 
-        if signal == 'SOBRESTOCK' and abc in ('A', 'B') and days is not None and value:
+        # Shelf overstock only: "pausing the next order frees X" is about
+        # stock on the shelf. Projected excess is an order already placed.
+        if (signal == 'SOBRESTOCK' and not item.get('excess_from_incoming')
+                and abc in ('A', 'B') and days is not None and value):
             # `days` is coverage in the active period's unit; the "óptimo" ceiling
             # is the SKU's configured overstock factor (3 by default) times the
             # lead time expressed in that SAME unit, so the excess is a
@@ -5711,9 +5743,18 @@ def get_morning_briefing(tenant_id: str, session_id: str, service_level: float =
     # covers it (supply-chain audit 2026-12-13, S3): not a risk, not a
     # warning, but /compras still shows it so the buyer sees why it is quiet.
     covered = [i for i in items if i.get('covered_by_incoming')]
+    # Overstock ranked by what each row ties up. Shelf overstock: the stock
+    # value. Projected excess (`excess_from_incoming`, R-1): the POSITION
+    # value — the shelf may hold almost nothing while the order on its way is
+    # the excess, and the action is to reduce or cancel that order.
+    def _overstock_value(i: dict) -> float:
+        if i.get('excess_from_incoming'):
+            return float(i.get('position_value') or 0)
+        return float(i.get('inventory_value') or 0)
+
     overstocked = sorted(
-        [i for i in items if i['signal'] == 'SOBRESTOCK' and i.get('inventory_value')],
-        key=lambda x: x.get('inventory_value') or 0,
+        [i for i in items if i['signal'] == 'SOBRESTOCK' and _overstock_value(i)],
+        key=_overstock_value,
         reverse=True,
     )
     demand_changes = [i for i in items if i.get('demand_trend_pct') is not None]
@@ -5766,7 +5807,9 @@ def get_morning_briefing(tenant_id: str, session_id: str, service_level: float =
         log.debug("session accuracy lookup failed session=%s: %s", session_id, e)
 
     total_value    = sum(i['inventory_value'] for i in items if i.get('inventory_value') or 0)
-    overstock_val  = sum(i['inventory_value'] for i in overstocked if i.get('inventory_value') or 0)
+    # Capital on the SHELF: projected excess is an order still on its way.
+    overstock_val  = sum(i['inventory_value'] for i in overstocked
+                         if (i.get('inventory_value') or 0) and not i.get('excess_from_incoming'))
     # How many products the value above could be computed from at all. Without
     # it, a catalogue where nobody recorded a unit cost reports "₡0 en bodega" —
     # which reads as "your stock is worth nothing" when the truth is that we
@@ -6249,7 +6292,8 @@ def _sum_overstock_value(items: list[dict]) -> float:
     return sum(
         (i.get("inventory_value") or 0)
         for i in items
-        if i.get("signal") == "SOBRESTOCK"
+        # Shelf overstock only: projected excess is an order still on its way.
+        if i.get("signal") == "SOBRESTOCK" and not i.get("excess_from_incoming")
     )
 
 

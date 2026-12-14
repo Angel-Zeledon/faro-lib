@@ -279,8 +279,10 @@ class TestMovingYourOwnStockDoesNotCreateDemand:
 class TestWhatTheSignalStillMeans:
     def test_coverage_stays_physical_and_the_signal_reads_the_position(self, scenario):
         """A truck arriving tomorrow does not put units on today's shelf, so
-        coverage does not move. It does protect the lead time, so the signal
-        stops asking to order and the row says why (`covered_by_incoming`)."""
+        coverage does not move. The signal reads the position: 40 on hand plus
+        5000 due is far past the overstock line, so the row is SOBRESTOCK —
+        flagged as excess that comes from the order on its way, which the
+        buyer can still reduce or cancel, not as stock on the shelf."""
         from backend.db.connection import execute, query_one
 
         before = _row(scenario)
@@ -297,6 +299,7 @@ class TestWhatTheSignalStillMeans:
         after = _row(scenario)
         assert before["signal"] in ("PEDIR_YA", "PEDIR_PRONTO")
         assert after["coverage_days"] == before["coverage_days"]
-        assert after["signal"] not in ("PEDIR_YA", "PEDIR_PRONTO")
-        assert after["covered_by_incoming"] is True
+        assert after["signal"] == "SOBRESTOCK"
+        assert after["excess_from_incoming"] is True
+        assert after["covered_by_incoming"] is False
         assert after["recommended_qty"] == 0
