@@ -66,7 +66,7 @@ MIGRATIONS: list[tuple[str, str]] = [
          tenant_id      TEXT NOT NULL,
          item_code      TEXT NOT NULL,
          uom            TEXT NOT NULL,
-         factor         DOUBLE PRECISION,
+         factor         DOUBLE PRECISION NOT NULL CHECK (factor > 0),  -- stock units in 1 uom (caja = 12); key-required
          kind           TEXT,
          uses           TEXT[],
          is_default     BOOLEAN,
@@ -85,8 +85,8 @@ MIGRATIONS: list[tuple[str, str]] = [
          customer_name  TEXT,
          name_key       TEXT,
          segment        TEXT,
-         priority_tier  TEXT,
-         service_level  DOUBLE PRECISION,
+         priority_tier  SMALLINT CHECK (priority_tier BETWEEN 1 AND 9),  -- same scale as allocation_customer_priorities.tier
+         service_level  DOUBLE PRECISION CHECK (service_level > 0 AND service_level < 1),  -- fraction 0-1, like inventory_stock.service_level
          channel        TEXT,
          ship_from_code TEXT,
          tax_id         TEXT,
@@ -95,7 +95,7 @@ MIGRATIONS: list[tuple[str, str]] = [
          mrsl_days      INT,
          mrsl_pct       DOUBLE PRECISION,
          price_list     TEXT,
-         active         BOOLEAN,
+         active         BOOLEAN NOT NULL DEFAULT TRUE,
          load_id        TEXT,
          created_at     TIMESTAMPTZ DEFAULT NOW(),
          updated_at     TIMESTAMPTZ DEFAULT NOW(),
@@ -119,7 +119,7 @@ MIGRATIONS: list[tuple[str, str]] = [
          tenant_id     TEXT NOT NULL,
          calendar_code TEXT NOT NULL,
          day           DATE NOT NULL,
-         day_kind      TEXT,
+         day_kind      TEXT CHECK (day_kind IN ('working', 'holiday', 'closed', 'half_day')),
          note          TEXT,
          load_id       TEXT,
          PRIMARY KEY (tenant_id, calendar_code, day)
@@ -149,6 +149,9 @@ MIGRATIONS.append(
      "CREATE UNIQUE INDEX IF NOT EXISTS warehouses_tenant_code_uniq "
      "ON warehouses (tenant_id, code) WHERE code IS NOT NULL"))
 
+# order_weekdays / delivery_weekdays (here and on transfer_lanes) are a SMALLINT 7-bit set:
+# bit 0 = Monday ... bit 6 = Sunday (ISO weekday - 1), e.g. Monday+Thursday = 0b0001001 = 9.
+# NULL = any day (labelled default).
 MIGRATIONS += _add("suppliers", [
     ("code", "TEXT"), ("code_source", "TEXT"), ("currency", "TEXT"), ("country", "TEXT"),
     ("incoterm", "TEXT"), ("order_weekdays", "SMALLINT"),

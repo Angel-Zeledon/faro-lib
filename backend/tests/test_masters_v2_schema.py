@@ -54,7 +54,7 @@ ADDED_COLUMNS = {
 
 # Columns with a stated meaning that carry a NOT NULL DEFAULT; everything else new is nullable.
 NOT_NULL = {
-    ("items", "active"), ("items", "attr_sources"), ("warehouses", "active"),
+    ("items", "active"), ("items", "attr_sources"), ("customers", "active"), ("item_uoms", "factor"), ("warehouses", "active"),
     ("suppliers", "lead_time_pinned"), ("inventory_stock", "stock_known"),
     ("transfer_lanes", "from_type"), ("transfer_lanes", "active"),
 }
@@ -141,3 +141,32 @@ def test_existing_writers_still_work(test_tenant):
     assert st["stock_known"] is True
     for col in NEW_STOCK:
         assert st[col] is None
+
+
+def test_new_table_checks_and_types():
+    assert _cols("customers")["priority_tier"]["data_type"] == "smallint"
+    assert _cols("inventory_po_items")["line_status"]["data_type"] == "text"
+    assert _cols("customers")["active"]["column_default"].lower() == "true"
+    import psycopg2
+    from backend.db.connection import execute
+    for sql in (
+        "INSERT INTO customers (tenant_id, customer_code, priority_tier) VALUES ('t', 'c', 10)",
+        "INSERT INTO customers (tenant_id, customer_code, service_level) VALUES ('t', 'c', 95)",
+        "INSERT INTO item_uoms (tenant_id, item_code, uom, factor) VALUES ('t', 'i', 'caja', 0)",
+        "INSERT INTO location_calendars (tenant_id, calendar_code, day, day_kind) VALUES ('t', 'c', '2026-01-01', 'bogus')",
+    ):
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            execute(sql)
+
+
+def test_transfer_lane_defaults():
+    cols = _cols("transfer_lanes")
+    assert "location" in cols["from_type"]["column_default"]
+    assert cols["active"]["column_default"].lower() == "true"
+
+
+def test_status_input_tables_have_bump_triggers():
+    for table in ("items", "item_uoms", "location_calendars", "legal_entities"):
+        for op in ("insert", "update", "delete"):
+            row = query_one("SELECT 1 AS x FROM pg_trigger WHERE tgname = %s", (f"status_bump_{table}_{op}",))
+            assert row, f"missing bump trigger {table} {op}"
