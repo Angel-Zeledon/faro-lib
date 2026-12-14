@@ -25,6 +25,11 @@ poorly; Celes (retail, CO), Datup and Teamcore cover slices. That gap is the pro
 4. **Low compute.** Prefer arithmetic over the already-computed state, SQL, and global models over per-series
    training; every item states its compute cost.
 5. **Explainable.** Every number keeps "Ver por qué" provenance, including the new `preset` and `default` sources.
+6. **Complete profiles (owner, 2026-12-13):** "debemos incluir TODO lo que necesiten, si hay algo extra opcional ok, pero si
+   es necesario debemos tenerlo". Each profile ships with everything its companies need to run on StockAI — including
+   what a sub-vertical requires (fresh food, pharma, fashion, hardware/autoparts, food & beverage plants, garments,
+   chemicals). "Later/then" items in Wave D are re-classified by `docs/specs/2026-12-14-business-profiles-capabilities.md`:
+   necessary ⇒ in the module's first release; only genuinely optional extras ship after.
 
 ## Wave A — Quick wins (in progress: `docs/plans/2026-12-13-supply-chain-quick-wins.md`)
 
