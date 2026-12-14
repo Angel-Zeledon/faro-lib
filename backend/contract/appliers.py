@@ -367,7 +367,8 @@ def stored_preview(tenant_id: str, load: dict) -> Optional[dict]:
     data = asdict(diff)
     if data["money_delta"] is not None and not math.isfinite(data["money_delta"]):
         data["money_delta"] = None
-    execute("UPDATE data_loads SET preview = %s WHERE tenant_id = %s AND id = %s",
+    execute("UPDATE data_loads SET preview = %s WHERE tenant_id = %s AND id = %s "
+            "AND status IN ('validated', 'awaiting_answers', 'ready')",
             (_json(data), tenant_id, load["id"]))
     return data
 

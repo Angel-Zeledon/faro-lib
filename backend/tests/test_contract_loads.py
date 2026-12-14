@@ -836,3 +836,21 @@ def test_a_heartbeat_and_issues_do_not_wait_for_the_apply_to_finish(test_tenant)
     row = query_one("SELECT lease_owner FROM data_loads WHERE id = %s", (load["id"],))
     assert row["lease_owner"] == "w"
     assert query_one("SELECT COUNT(*) AS n FROM data_load_issues WHERE load_id = %s", (load["id"],))["n"] == 1
+
+
+def test_a_preview_is_not_stored_on_a_load_that_moved_on(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    stale = loads.get_load(tid, load["id"])
+    real = appliers.preview_load
+
+    def moves_on(tenant_id, row):
+        diff = real(tenant_id, row)
+        loads.transition(tenant_id, row["id"], "applying")       # the apply was requested meanwhile
+        return diff
+
+    monkeypatch.setattr(appliers, "preview_load", moves_on)
+    assert appliers.stored_preview(tid, stale)["new"] == 5      # still answers the caller
+    assert query_one("SELECT preview FROM data_loads WHERE id = %s", (load["id"],))["preview"] is None
