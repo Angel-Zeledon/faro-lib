@@ -246,7 +246,7 @@ export const depth: LessonDepth = {
     },
     {
       wrong: "Tratar o mínimo do fornecedor como se fosse um múltiplo e pedir 1.000 quando faltavam 520.",
-      instead: "O mínimo é um piso. Se o fornecedor vende só caixas fechadas, anote as **Unidades por caixa** e use o Plano com restrições.",
+      instead: "O mínimo é um piso. Se o fornecedor vende só caixas fechadas, anote as **Unidades por caixa** e a quantidade sugerida sobe sozinha para caixas inteiras.",
     },
     {
       wrong: "Comprar mais só porque o preço por unidade cai.",

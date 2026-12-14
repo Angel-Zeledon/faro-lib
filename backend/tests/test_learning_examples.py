@@ -23,6 +23,9 @@ import pytest
 from backend.inventory import lead_time_stats
 from backend.inventory import service as svc
 
+# Pure functions and text files: no database, so never skipped when it is down.
+pytestmark = pytest.mark.offline
+
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "learning_examples.json").read_text(encoding="utf-8"))
 EXAMPLES = FIXTURE["examples"]

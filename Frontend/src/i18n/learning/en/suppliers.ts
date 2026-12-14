@@ -50,7 +50,7 @@ export const depth: LessonDepth = {
       body: [
         'They are two different rules. The minimum per product, or MOQ (minimum order quantity), is on the product card as **Minimum per order**. It is a floor: if you need to buy 60 and the minimum is 100, 100 are suggested; if you need 130, 130 are suggested. It is not a multiple. For closed cases there is **Units per case**: the suggested quantity is rounded up to whole cases, after the minimum is applied.',
         'The supplier’s minimum is about the whole order, and it is on their card, under **Minimum order and shipping**: **Minimum order (amount)** and **Minimum order (units)**. **Capacity per shipment (m³)**, **Capacity per shipment (kg)** and **Cost per shipment** go there too, for those who fill trucks or containers.',
-        'The Purchasing Panel calculates product by product and knows the MOQ and the product's cases. The supplier data is used by the **Constrained plan**, on the same Panel: it fits all the quantities together to the budget, the cases, the price breaks and the minimums, and says why each one changed. It is a proposal: it creates no orders.',
+        'The Purchasing Panel calculates product by product and knows the MOQ and the cases of the product. The supplier data is used by the **Constrained plan**, on the same Panel: it fits all the quantities together to the budget, the cases, the price breaks and the minimums, and says why each one changed. It is a proposal: it creates no orders.',
       ],
       steps: [
         'On the supplier card fill in **Minimum order and shipping**.',

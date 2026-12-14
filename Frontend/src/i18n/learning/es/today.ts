@@ -250,7 +250,7 @@ export const depth: LessonDepth = {
     },
   ],
   mistakes: [
-    { wrong: "Tratar el mínimo de compra como si fuera el tamaño de la caja y subir a mano de 520 a 1.000.", instead: "El mínimo es un piso. Para cajas, registra **Unidades por caja** y usa **Plan con restricciones**." },
+    { wrong: "Tratar el mínimo de compra como si fuera el tamaño de la caja y subir a mano de 520 a 1.000.", instead: "El mínimo es un piso. Para cajas, registra **Unidades por caja**: la tarjeta ya sube a cajas completas." },
     { wrong: "Pedir otra vez una tarjeta urgente con cantidad 0.", instead: "Mira lo que viene en camino: ya está pedido. Si ese pedido no va a llegar, cancélalo o registra lo que llegó." },
     { wrong: "Creer que Valor desconocido significa que no hay dinero en riesgo.", instead: "Carga el precio de venta o el costo. Sin ninguno, la línea queda al final aunque sea la más importante." },
     { wrong: "Cambiar el proveedor en la tarjeta y esperar que cambie la cantidad.", instead: "La tarjeta solo cambia a quién va la línea. El tiempo de entrega se corrige en la ficha del producto o del proveedor." },

@@ -250,7 +250,7 @@ export const depth: LessonDepth = {
     },
   ],
   mistakes: [
-    { wrong: "Treating the minimum order as if it were the case size and raising 520 to 1,000 by hand.", instead: "The minimum is a floor. For cases, record **Units per case** and use **Constrained plan**." },
+    { wrong: "Treating the minimum order as if it were the case size and raising 520 to 1,000 by hand.", instead: "The minimum is a floor. For cases, record **Units per case**: the card already rounds up to whole cases." },
     { wrong: "Ordering again an urgent card with quantity 0.", instead: "Look at what is on the way: it is already ordered. If that order is not going to arrive, cancel it or record what arrived." },
     { wrong: "Believing that Value unknown means there is no money at risk.", instead: "Load the sale price or the cost. With neither, the line goes last even if it is the most important." },
     { wrong: "Changing the supplier on the card and expecting the quantity to change.", instead: "The card only changes who the line goes to. The lead time is fixed in the product's or the supplier's record." },

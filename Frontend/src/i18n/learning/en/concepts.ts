@@ -246,7 +246,7 @@ export const depth: LessonDepth = {
     },
     {
       wrong: "Treating the supplier's minimum as a multiple and ordering 1,000 when 520 were needed.",
-      instead: "The minimum is a floor. If the supplier only sells closed cases, note the **Units per case** and use the Constrained plan.",
+      instead: "The minimum is a floor. If the supplier only sells closed cases, note the **Units per case** and the suggested quantity rises to whole cases on its own.",
     },
     {
       wrong: "Buying more only because the unit price drops.",
