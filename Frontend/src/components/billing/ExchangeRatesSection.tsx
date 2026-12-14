@@ -72,7 +72,7 @@ export default function ExchangeRatesSection() {
         source_note: note.trim() || null,
       })
       setRate(''); setNote('')
-      toast.addToast(t('fx.title'), t('fx.saved'), 'success')
+      toast.addToast(t('fx.title'), t('fx.saved'), 'success', { quiet: true })
       load()
     } catch {
       /* the interceptor surfaced it (errors.fx_*) */
@@ -87,7 +87,7 @@ export default function ExchangeRatesSection() {
     try {
       await updateExchangeRate(r.id, { rate: editRate.trim() })
       setEditing(null)
-      toast.addToast(t('fx.title'), t('fx.saved'), 'success')
+      toast.addToast(t('fx.title'), t('fx.saved'), 'success', { quiet: true })
       load()
     } catch {
       /* surfaced */

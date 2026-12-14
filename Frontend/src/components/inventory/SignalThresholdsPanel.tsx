@@ -186,7 +186,7 @@ export default function SignalThresholdsPanel() {
         target.scope === 'global'
           ? t('inventory.thresholds_saved')
           : t('inventory.thresholds_override_saved', { name: target.name ?? '' }),
-        t('inventory.thresholds_saved_body'), 'success')
+        t('inventory.thresholds_saved_body'), 'success', { quiet: true })
     } catch (e) {
       setSaveError(errorDetail(e))
     } finally {
@@ -227,7 +227,7 @@ export default function SignalThresholdsPanel() {
       addToast(
         scope === 'global' ? t('inventory.thresholds_reset_done')
                            : t('inventory.thresholds_override_removed', { name: name ?? '' }),
-        '', 'success')
+        '', 'success', { quiet: true })
     } catch (e) {
       setSaveError(errorDetail(e))
     }

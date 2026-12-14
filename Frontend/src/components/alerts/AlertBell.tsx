@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 
 import { getAlertHistory, markAlertsRead } from '@/lib/api'
+import { playSound } from '@/lib/sound'
 import { useAttention } from '@/hooks/useAttention'
 import { formatMoney } from '@/lib/currency'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -436,6 +437,9 @@ export default function AlertBell({ localNotices, onLocalRead, onClearLocal }: A
   const [serverUnread, setServerUnread] = useState(0)
   const [failedToLoad, setFailedToLoad] = useState(false)
   const mounted = useRef(true)
+  // Unread count at the previous poll; null until the first one answers, so
+  // what was already waiting when the app opened never chimes.
+  const lastUnread = useRef<number | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -443,6 +447,10 @@ export default function AlertBell({ localNotices, onLocalRead, onClearLocal }: A
       // the backend blinks. The panel says so itself instead.
       const data = await getAlertHistory(HISTORY_LIMIT, { silent: true, background: true })
       if (!mounted.current) return
+      // A new alert arrived while the app is open: the brand's `notify` sound
+      // (lib/sound — off with the person's switch, one per 1.5 s).
+      if (lastUnread.current !== null && data.unread_count > lastUnread.current) playSound('notify')
+      lastUnread.current = data.unread_count
       setAlerts(data.items)
       setServerUnread(data.unread_count)
       setFailedToLoad(false)

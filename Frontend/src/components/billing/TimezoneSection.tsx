@@ -50,7 +50,7 @@ export default function TimezoneSection() {
       // Changing the zone moves when every armed retrain fires, and those next-run
       // times are already rendered on the automation screen. Say so rather than
       // leaving a stale hour on another tab.
-      toast.addToast(t('timezone.section_title'), t('timezone.changed'), 'success')
+      toast.addToast(t('timezone.section_title'), t('timezone.changed'), 'success', { quiet: true })
     } catch {
       /* interceptor surfaced it */
     } finally {

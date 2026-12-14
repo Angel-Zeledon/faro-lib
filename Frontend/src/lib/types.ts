@@ -836,7 +836,21 @@ export interface UserPreferences {
   theme:            'dark' | 'light'
   /** Forward new direct messages as an SMS to the user's linked number. */
   dm_sms_enabled:   boolean
+  /** Brand sounds ("Sonidos de la app"); see lib/sound. Optional: an older
+   *  backend does not send them, and the browser's copy then stands. */
+  sound_enabled?:   boolean
+  /** The style in effect: the brand's (E) unless the person picked one. */
+  sound_variant?:   'D' | 'E' | 'F'
+  /** What the person picked; null = follows the brand sound. PATCH
+   *  `sound_variant: null` (or "brand") goes back to it. */
+  sound_variant_choice?: 'D' | 'E' | 'F' | null
+  sound_volume?:    'low' | 'medium'
 }
+
+/** PATCH /me/preferences: any subset; `sound_variant: null` = back to the brand sound. */
+export type UserPreferencesPatch =
+  Partial<Omit<UserPreferences, 'sound_variant' | 'sound_variant_choice'>> &
+  { sound_variant?: UserPreferences['sound_variant'] | null }
 
 // ── Team messaging (GET/POST /messages/*) ─────────────────────────────────────
 export interface DmContact {

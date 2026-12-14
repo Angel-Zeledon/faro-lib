@@ -54,7 +54,7 @@ export default function CurrencySection() {
       // Every figure already on screen was formatted with the old symbol, and
       // they are spread across screens this component cannot re-render. A reload
       // is the honest way to make the change complete rather than partial.
-      toast.addToast(t('currency.section_title'), t('currency.changed_reloading'), 'success')
+      toast.addToast(t('currency.section_title'), t('currency.changed_reloading'), 'success', { quiet: true })
       window.setTimeout(() => window.location.reload(), 1200)
     } catch {
       /* interceptor surfaced it */

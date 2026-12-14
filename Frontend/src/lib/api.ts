@@ -3001,10 +3001,10 @@ export const resendVerification = (id: string) =>
   request<{ message: string; email: string }>('POST', `/users/${id}/resend-verification`)
 
 // ── User Preferences ──────────────────────────────────────────────────────────
-export const getPreferences = () =>
-  request<import('./types').UserPreferences>('GET', '/me/preferences')
+export const getPreferences = (opts?: RequestOpts) =>
+  request<import('./types').UserPreferences>('GET', '/me/preferences', undefined, opts)
 
-export const updatePreferences = (body: Partial<import('./types').UserPreferences>) =>
+export const updatePreferences = (body: import('./types').UserPreferencesPatch) =>
   request<import('./types').UserPreferences>('PATCH', '/me/preferences', body)
 
 // ── Team messaging (direct messages between users of the tenant) ──────────────

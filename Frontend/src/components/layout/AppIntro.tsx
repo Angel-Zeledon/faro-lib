@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { TIPS, randomTipIndex } from '@/lib/tips'
+import { playWelcome } from '@/lib/sound'
 
 /**
  * A short branded entrance when the app opens: the mark, a bar that fills and
@@ -13,6 +14,12 @@ import { TIPS, randomTipIndex } from '@/lib/tips'
  * Once per browser session — a navigation inside the app never replays it —
  * and again after each sign-in (the login screen clears the flag). Skipped for
  * people who asked their system for reduced motion.
+ *
+ * The same moment plays the brand's `welcome` sound (lib/sound), reduced
+ * motion or not — that preference is about movement, and sounds have their own
+ * switch in Mi cuenta. After a password sign-in the click on "Iniciar sesión"
+ * lets the browser play it; opening the app cold in a new tab (no click yet)
+ * stays silent rather than playing it late on the first click.
  */
 export const INTRO_SEEN_KEY = 'stockai_intro_seen'
 const TOTAL_MS = 1700
@@ -29,6 +36,7 @@ export default function AppIntro() {
     } catch {
       return // storage blocked: skip the flourish rather than replay it on every page
     }
+    playWelcome() // waits for the account's sound preference (SoundBoot)
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     setShow(true)
   }, [])

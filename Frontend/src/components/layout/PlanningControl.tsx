@@ -35,7 +35,7 @@ export default function PlanningControl() {
       // Shared context: persists AND re-resolves the active session, so the
       // inventory/hoy screens re-fetch in the new period without a reload.
       await planningCtx.apply(period, capped)
-      addToast(t('planning.saved'), '', 'success')
+      addToast(t('planning.saved'), '', 'success', { quiet: true })
     } catch (e) {
       addToast(t('planning.save_error'), isApiError(e) ? e.message : '', 'error')
     } finally {

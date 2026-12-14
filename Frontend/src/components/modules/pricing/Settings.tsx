@@ -46,7 +46,7 @@ export default function Settings({ settings, onChanged }: { settings: PricingSet
         write_sale_price: form.write_sale_price,
         ...(band === '' ? { clear_competitor_band: true } : { competitor_band_pct: Number(band) }),
       })
-      addToast(t('pricing.settings_saved'), '', 'success')
+      addToast(t('pricing.settings_saved'), '', 'success', { quiet: true })
       onChanged()
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
