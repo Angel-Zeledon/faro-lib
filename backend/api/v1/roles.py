@@ -5,6 +5,7 @@ is the management surface (ported from the Rust API, which served it until now).
 
 * `GET /roles`, `GET /roles/permissions`, `GET /roles/me`, `GET /roles/{id}`
 * `POST /roles`, `PATCH /roles/{id}`, `DELETE /roles/{id}`
+* `POST /roles/templates/{key}/install` (a profile's ready-made role)
 * `PUT /users/{user_id}/custom-role`
 
 Rules that make editing roles safe:
@@ -41,6 +42,7 @@ from backend.db.connection import query, query_one, transaction, execute
 from backend.entitlements.guards import require_active_analyst
 from backend.entitlements.service import take_tenant_lock
 from backend.errors import AppError
+from backend.profiles import role_templates
 from backend.schemas.common import ok
 
 log = logging.getLogger(__name__)
@@ -281,6 +283,64 @@ def create_role(body: RoleCreate, request: Request, user: CurrentUser = Depends(
     _event(user, "account.custom_role_created", role_id, {"role_name": name})
     audit.note(request, target_id=role_id, label=name, after=_snapshot(row))
     return ok(_role_json(row))
+
+
+class TemplateInstall(BaseModel):
+    warehouse: Optional[str] = Field(None, max_length=200)
+
+
+@router.post("/roles/templates/{key}/install")
+def install_template(key: str, request: Request, body: TemplateInstall = None,
+                     user: CurrentUser = Depends(admin_write)):
+    """Create the custom role of a template; installing it again returns the
+    role that is already there. A location-scoped template needs a warehouse."""
+    tpl = role_templates.ROLE_TEMPLATES.get(key)
+    if tpl is None:
+        raise AppError("role_template_not_found", "Role template not found", status_code=404)
+    warehouse = ((body.warehouse if body else None) or "").strip()
+    name, scope, approval = tpl["name"], None, None
+    if tpl["approval_template"]:
+        approval = dict(role_templates.APPROVAL_TEMPLATES[tpl["approval_template"]])
+    if tpl["requires_warehouse"]:
+        if not warehouse:
+            raise AppError("role_template_requires_warehouse",
+                           "This template is for one location: choose a warehouse",
+                           status_code=422)
+        wh = query_one("SELECT id, name FROM warehouses WHERE tenant_id = %s AND lower(name) = lower(%s)",
+                       (user.tenant_id, warehouse))
+        if wh is None:
+            raise AppError("warehouse_not_found", "Warehouse not found", status_code=404)
+        name = f"{name} - {wh['name']}"[:MAX_NAME]
+        scope = [wh["id"]]
+        if approval is not None:
+            approval["warehouse"] = wh["name"]
+    wanted = _checked_permissions(tpl["permissions"])
+    _require_within(_grantable(_caller_effective(user)), wanted)
+
+    created = False
+    with transaction() as conn:
+        take_tenant_lock(user.tenant_id, conn)
+        row = query_one("SELECT id FROM custom_roles WHERE tenant_id = %s AND lower(name) = lower(%s)",
+                        (user.tenant_id, name), conn=conn)
+        if row is None:
+            count = query_one("SELECT COUNT(*) AS n FROM custom_roles WHERE tenant_id = %s",
+                              (user.tenant_id,), conn=conn)["n"]
+            if count >= MAX_ROLES_PER_TENANT:
+                raise AppError("custom_role_limit",
+                               "This account already has the maximum number of custom roles",
+                               status_code=409, params={"max": MAX_ROLES_PER_TENANT})
+            row = query_one(
+                """INSERT INTO custom_roles (id, tenant_id, name, description, permissions, created_by)
+                   VALUES (gen_random_uuid()::text, %s, %s, %s, %s, %s) RETURNING id""",
+                (user.tenant_id, name, tpl["description"], sorted(wanted), user.user_id), conn=conn)
+            created = True
+        role = _load_role(user.tenant_id, row["id"], conn=conn)
+
+    if created:
+        _event(user, "account.custom_role_created", role["id"], {"role_name": name})
+        audit.note(request, target_id=role["id"], label=name, after=_snapshot(role))
+    return ok({"created": created, "template": key, "role": _role_json(role),
+               "warehouse_scope": scope, "approval_template": approval})
 
 
 @router.patch("/roles/{role_id}")
