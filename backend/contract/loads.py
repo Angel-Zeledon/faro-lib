@@ -211,7 +211,8 @@ def _previous_applied(tenant_id: str, source_id: str, entity: str, sha: str,
            WHERE tenant_id = %s AND source_id = %s AND entity = %s AND file_sha256 = %s
              AND recipe_revision IS NOT DISTINCT FROM %s
              AND status = 'applied' AND no_changes_of IS NULL
-           ORDER BY applied_at DESC NULLS LAST LIMIT 1""",
+           ORDER BY applied_at DESC NULLS LAST LIMIT 1
+           FOR SHARE""",
         (tenant_id, source_id, entity, sha, revision), conn=conn,
     )
 
