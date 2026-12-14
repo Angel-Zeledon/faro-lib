@@ -162,7 +162,8 @@ def get_expiry_risk(tenant_id: str, status_rows: list[dict], today: Optional[dat
     `status_rows` are the Panel's rows (one per product), the same ones every
     other screen reads, so a product's demand here is the demand its
     recommendation uses."""
-    today = today or clock.today()
+    from backend.inventory.service import tenant_today
+    today = today or tenant_today(tenant_id)
     lots = status_lots(tenant_id)
     if not lots:
         return {"items": [], "summary": math_.risk_summary([]), "tracked_skus": 0}

@@ -3522,7 +3522,7 @@ def _compute_inventory_status(
             "analogy_applied": analogy_applied,
             "analogy_retired": ({"analogy_id": analogy_retired[sku]["id"],
                                  "retired_at": (analogy_retired[sku].get("superseded_at")
-                                               or clock.today().isoformat())}
+                                               or today.isoformat())}
                                 if sku in analogy_retired else None),
             "analogy_unavailable": analogy_note,
             # Already on its way: open POs + transfers in transit. Exposed so
@@ -5071,7 +5071,7 @@ def get_upcoming_events(tenant_id: str, days_ahead: int = 60) -> list[dict]:
     Events starting within the next N days (for dashboard banner).
     Only *active* events — a switched-off calendar event must not raise alerts.
     """
-    today = clock.today()
+    today = tenant_today(tenant_id)
     return query(
         """SELECT * FROM inventory_events
            WHERE tenant_id = %s AND start_date <= %s::date + %s
@@ -5189,7 +5189,7 @@ def get_catalog_state(tenant_id: str, country: str = "CR") -> dict[str, dict]:
             WHERE tenant_id = %s AND catalog_key IS NOT NULL
               AND (country = %s OR country IS NULL)
             GROUP BY 1""",
-        (clock.today(), tenant_id, (country or "CR").upper()),
+        (tenant_today(tenant_id), tenant_id, (country or "CR").upper()),
     )
     return {
         r["entry_key"]: {
@@ -6222,7 +6222,8 @@ def get_morning_briefing(tenant_id: str, session_id: str, service_level: float =
         session_name = session_id[:8]
 
     return {
-        'date':         datetime.now(timezone.utc).strftime('%Y-%m-%d'),
+        # The tenant's calendar day, the semaforo's clock (`tenant_today`).
+        'date':         tenant_today(tenant_id).isoformat(),
         'session_id':   session_id,
         'session_name': session_name,
         'has_data':     bool(items),

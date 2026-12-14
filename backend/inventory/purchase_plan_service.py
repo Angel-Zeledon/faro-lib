@@ -45,7 +45,6 @@ from typing import Any, Optional
 
 from backend.db.connection import query
 from backend.errors import AppError
-from backend.planning import clock
 
 DEFAULT_JOINT_WINDOW_DAYS = 14
 DEFAULT_HOLDING_COST_PCT = 0.20
@@ -273,7 +272,7 @@ def plan(user, session_id: Optional[str] = None, window_days: Optional[int] = No
     from backend.sessions import planning_service
 
     tenant_id = user.tenant_id
-    today = today or clock.today()
+    today = today or svc.tenant_today(tenant_id)
     period = planning_service.get_planning(tenant_id).get("period", "daily")
     if not session_id:
         session_id = planning_service.resolve_active_session(tenant_id)
