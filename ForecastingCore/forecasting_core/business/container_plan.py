@@ -62,8 +62,15 @@ class ContainerPlan:
     fill: Fill
 
 
+MAX_ALLOWED_TYPES = 4  # enumeration is (max_each+1)**types; 4 types x 21 = 194k combinations at most
+
+
 def choose_containers(volume_m3, weight_kg, allowed: Sequence[ContainerType], *, max_each: int = 20) -> ContainerPlan | None:
+    if len(allowed) > MAX_ALLOWED_TYPES:
+        raise ValueError(f"at most {MAX_ALLOWED_TYPES} allowed container types are supported, got {len(allowed)}")
     use_cost = bool(allowed) and all(t.unit_cost is not None for t in allowed)
+    # larger types first (by volume) for the final tie-break
+    order = sorted(range(len(allowed)), key=lambda i: -allowed[i].volume_m3)
     best_key = None
     best = None
     for combo in itertools.product(range(max_each + 1), repeat=len(allowed)):
@@ -75,10 +82,8 @@ def choose_containers(volume_m3, weight_kg, allowed: Sequence[ContainerType], *,
         if cap_m3 < volume_m3 or cap_kg < weight_kg:
             continue
         cost = sum(t.unit_cost * n for t, n in zip(allowed, combo)) if use_cost else None
-        # more of the larger type: larger types first by volume
-        order = sorted(range(len(allowed)), key=lambda i: -allowed[i].volume_m3)
-        larger_pref = tuple(-combo[i] for i in order)
-        key = ((cost if use_cost else total), total if use_cost else 0, round(cap_m3, 9), round(cap_kg, 9), larger_pref)
+        primary = cost if use_cost else total
+        key = (primary, round(cap_m3, 9), round(cap_kg, 9), tuple(-combo[i] for i in order))
         if best_key is None or key < best_key:
             best_key = key
             best = (combo, cap_m3, cap_kg, cost)
@@ -99,28 +104,50 @@ class TopUpLine:
     max_extra_units: float
 
 
-def top_up(load_m3, load_kg, plan: ContainerPlan, candidates: Sequence[TopUpLine], *, target=0.90, hard_cap=1.0):
+def _round_up(x: float) -> int:
+    return max(0, math.ceil(round(x, 9)))
+
+
+def top_up(load_m3, load_kg, plan: ContainerPlan, candidates: Sequence[TopUpLine], *, target=0.90, hard_cap=1.0,
+           skipped: list | None = None):
+    """Add whole packs by ascending cover. Lines whose pack is <= 0 or that add neither volume nor weight
+    can never move the fill; they are skipped (their keys are appended to `skipped` when given)."""
     cap_m3, cap_kg = plan.capacity_m3, plan.capacity_kg
     added: dict[str, float] = {}
     vol, kg = load_m3, load_kg
     blocked_capacity = False
     blocked_cover = False
+    usable = 0
     for line in sorted(candidates, key=lambda c: c.days_of_cover):
         pack_v = line.unit_volume_m3 * line.pack
         pack_w = line.unit_weight_kg * line.pack
-        units = 0.0
-        while _make_fill(vol, kg, cap_m3, cap_kg).pct < target:
-            if units + line.pack > line.max_extra_units + 1e-9:
+        if line.pack <= 0 or (pack_v <= 0 and pack_w <= 0):
+            if skipped is not None:
+                skipped.append(line.key)
+            continue
+        usable += 1
+        if _make_fill(vol, kg, cap_m3, cap_kg).pct >= target:
+            continue
+        n_target = None  # packs needed to reach target on the cheapest axis
+        n_cap = None     # packs allowed by the hard cap on both axes
+        for pack_d, cur, cap in ((pack_v, vol, cap_m3), (pack_w, kg, cap_kg)):
+            if pack_d <= 0:
+                continue
+            need = _round_up((target * cap - cur) / pack_d)
+            n_target = need if n_target is None else min(n_target, need)
+            room = max(0, math.floor(round((hard_cap * cap - cur) / pack_d, 9)))
+            n_cap = room if n_cap is None else min(n_cap, room)
+        n_cover = max(0, math.floor(round(line.max_extra_units / line.pack, 9)))
+        n = min(n_target, n_cover, n_cap)
+        if n < n_target:
+            if n_cover <= n_cap:
                 blocked_cover = True
-                break
-            if vol + pack_v > hard_cap * cap_m3 + 1e-9 or kg + pack_w > hard_cap * cap_kg + 1e-9:
+            else:
                 blocked_capacity = True
-                break
-            vol += pack_v
-            kg += pack_w
-            units += line.pack
-        if units:
-            added[line.key] = units
+        if n:
+            vol += n * pack_v
+            kg += n * pack_w
+            added[line.key] = n * line.pack
     f = _make_fill(vol, kg, cap_m3, cap_kg)
     if f.pct >= target:
         why = "target"
@@ -135,10 +162,13 @@ def top_up(load_m3, load_kg, plan: ContainerPlan, candidates: Sequence[TopUpLine
 
 def consolidate(orders: Sequence[Mapping], key: str = "origin") -> dict[str, dict]:
     groups: dict[str, dict] = {}
-    for o in orders:
-        g = groups.setdefault(o[key], {"volume_m3": 0.0, "weight_kg": 0.0, "suppliers": []})
+    for i, o in enumerate(orders):
+        if key not in o or o[key] is None:
+            raise ValueError(f"order {i} has no {key!r}")
+        g = groups.setdefault(o[key], {"volume_m3": 0.0, "weight_kg": 0.0, "suppliers": [], "indexes": []})
         g["volume_m3"] += o["volume_m3"]
         g["weight_kg"] += o["weight_kg"]
+        g["indexes"].append(i)
         s = o.get("supplier")
         if s is not None and s not in g["suppliers"]:
             g["suppliers"].append(s)
@@ -157,6 +187,8 @@ class SpaceWeek:
 
 
 def space_projection(opening_m3, receipts_m3: Sequence[float], outflow_m3: Sequence[float], capacity_m3: float) -> list[SpaceWeek]:
+    if len(receipts_m3) != len(outflow_m3):
+        raise ValueError("receipts_m3 and outflow_m3 must have the same length")
     out = []
     prev = opening_m3
     for i, (r, o) in enumerate(zip(receipts_m3, outflow_m3), start=1):

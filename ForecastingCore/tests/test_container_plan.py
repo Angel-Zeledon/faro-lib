@@ -123,6 +123,7 @@ def test_consolidate_same_origin():
     assert g["Shenzhen"]["volume_m3"] == 55          # 30 + 25
     assert g["Shenzhen"]["weight_kg"] == 15000       # 9000 + 6000
     assert g["Shenzhen"]["suppliers"] == ["S1", "S2"]
+    assert g["Shenzhen"]["indexes"] == [0, 1]
 
 
 def test_space_projection():
@@ -139,3 +140,55 @@ def test_pallets_needed():
     assert pallets_needed(1450, 60) == 25
     # float guard: 120/60 exactly 2
     assert pallets_needed(120.0000001, 60) == 2
+
+
+def test_top_up_zero_dimension_line_is_skipped_not_looped():
+    # Z has zero volume and zero weight: adding packs never changes fill -> skipped (would loop forever).
+    # W has pack 0 -> skipped. X is normal: 40 + 24*0.05*... same as target test (14 packs from 52 m3).
+    z = TopUpLine("Z", 0.0, 0.0, 10, 1, 1e9)
+    w = TopUpLine("W", 0.1, 1, 0, 2, 1e9)
+    x = TopUpLine("X", 0.05, 12, 24, 10, 1e9)
+    skipped = []
+    added, f, why = top_up(52, 18000, _plan(**{"40HC": 1}), [z, w, x], skipped=skipped)
+    assert added == {"X": 336}
+    assert sorted(skipped) == ["W", "Z"]
+    assert why == "target"
+
+
+def test_top_up_weight_only_line_closed_form():
+    # 20GP (33.2 m3, 28,200 kg), load 10 m3 / 20,000 kg. Line: 0 m3, 100 kg per pack of 1.
+    # target 0.90 -> weight 25,380 -> (25,380-20,000)/100 = 53.8 -> 54 packs; volume pct stays 0.30.
+    line = TopUpLine("K", 0.0, 100, 1, 1, 1e9)
+    added, f, why = top_up(10, 20000, _plan(**{"20GP": 1}), [line])
+    assert added == {"K": 54}
+    assert f.weight_pct == pytest.approx(25400 / 28200, abs=1e-6)
+    assert why == "target"
+
+
+def test_space_projection_length_mismatch():
+    with pytest.raises(ValueError):
+        space_projection(0, [1, 2], [1], 10)
+
+
+def test_consolidate_requires_origin():
+    with pytest.raises(ValueError, match="origin"):
+        consolidate([{"supplier": "S1", "volume_m3": 1, "weight_kg": 1}])
+
+
+def test_choose_cost_mode_tie_prefers_smaller_capacity_then_larger_type():
+    # Two types, same unit cost 100: A 10 m3 / 1000 kg, B 20 m3 / 1000 kg. Load 15 m3.
+    # Candidates costing 100: B alone (20 m3). Costing 200: 2A (20 m3, 2000 kg) -> cost 100 wins.
+    from forecasting_core.business.container_plan import ContainerType
+    a = ContainerType("A", 10, 1000, 1, unit_cost=100)
+    b = ContainerType("B", 20, 1000, 1, unit_cost=100)
+    assert choose_containers(15, 500, [a, b]).counts == {"B": 1}
+    # Load 20 m3: B (cost 100, cap 20) vs 2A (cost 200). B.
+    # Equal cost 200, load 25 m3: 2B (40 m3) vs A+B (30 m3) -> smaller capacity A+B.
+    assert choose_containers(25, 500, [a, b]).counts == {"A": 1, "B": 1}
+
+
+def test_choose_rejects_more_than_four_types():
+    from forecasting_core.business.container_plan import ContainerType
+    ts = [ContainerType(str(i), 10, 1000, 1) for i in range(5)]
+    with pytest.raises(ValueError):
+        choose_containers(1, 1, ts)
