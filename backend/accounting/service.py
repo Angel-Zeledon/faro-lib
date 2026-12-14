@@ -332,7 +332,8 @@ def _ceiling(tenant_id: str, adding: int) -> dict:
     no ceiling). The same count and limit `enforce_limit` uses."""
     from backend.config import settings
     from backend.entitlements.service import tenant_limits
-    current = int(query_one("SELECT COUNT(*) AS n FROM inventory_stock WHERE tenant_id = %s", (tenant_id,))["n"])
+    from backend.inventory.service import count_stock
+    current = int(count_stock(tenant_id))
     if settings.testing_mode:
         return {"max": None, "current": current, "adding": adding, "exceeds": False}
     tenant = query_one("SELECT * FROM tenants WHERE id = %s", (tenant_id,)) or {"quota": {}}
@@ -380,7 +381,11 @@ def _plan(tenant_id: str, items: list[dict], vendors_read: list[dict]) -> dict:
                   "stock_changes": len(stock), "stock_sample": stock[:SAMPLE],
                   "cost_changes": len(cost), "cost_sample": cost[:SAMPLE],
                   "unchanged": len(items) - len(new) - len(changed)},
-        "ceiling": _ceiling(tenant_id, len(new)),
+        # `max_skus` counts distinct SKUs: a product already stocked in
+        # another warehouse is a new row here but not a new SKU.
+        "ceiling": _ceiling(tenant_id, len(set(new) - {
+            r["sku"] for r in query("SELECT DISTINCT sku FROM inventory_stock WHERE tenant_id = %s",
+                                    (tenant_id,)) or []})),
         "suppliers": {"read": len(vendors_read), "create": len(create), "create_sample": create[:SAMPLE],
                       "matched": matched, "matched_inactive": inactive},
     }
@@ -437,14 +442,14 @@ def _enforce_ceiling(tenant_id: str, items: list[dict], warehouse: Optional[str]
     ceiling: the same `PLAN_LIMIT_REACHED` a manual create gets, before anything
     is written. Never a silent truncation."""
     from backend.entitlements.service import enforce_limit
-    from backend.inventory_sync.mapper import DEFAULT_WAREHOUSE
-    here = {r["sku"] for r in query("SELECT sku FROM inventory_stock WHERE tenant_id = %s AND warehouse = %s",
-                                    (tenant_id, warehouse or DEFAULT_WAREHOUSE)) or []}
-    adding = sum(1 for i in items if i["sku"] not in here)
+    from backend.inventory.service import count_stock
+    # `max_skus` counts distinct SKUs: one already stocked in ANY warehouse
+    # adds nothing, even when this import lands it in a new one.
+    known = {r["sku"] for r in query("SELECT DISTINCT sku FROM inventory_stock WHERE tenant_id = %s",
+                                     (tenant_id,)) or []}
+    adding = len({i["sku"] for i in items} - known)
     if adding:
-        current = int(query_one("SELECT COUNT(*) AS n FROM inventory_stock WHERE tenant_id = %s",
-                                (tenant_id,))["n"])
-        enforce_limit(tenant_id, "max_skus", current, adding=adding)
+        enforce_limit(tenant_id, "max_skus", int(count_stock(tenant_id)), adding=adding)
 
 
 def _apply_suppliers(tenant_id: str, vendor_rows: list[dict]) -> dict:

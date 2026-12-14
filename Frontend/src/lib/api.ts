@@ -2872,6 +2872,22 @@ export const cancelPO = (poLogId: string, reason?: string) =>
 export const uncancelPO = (poLogId: string) =>
   request<POCancelResult>('POST', `/inventory/po/${poLogId}/uncancel`)
 
+/** "Cerrar saldo": what is still pending on a part-received order stops
+ *  counting as on its way; each line records what was short-closed. */
+export interface POBalanceResult {
+  po_log_id:          string
+  reception_status:   string
+  balance_closed_at:  string | null
+  short_closed_units: number
+  short_closed_lines: { sku: string; short_closed_qty: number }[]
+  changed:            boolean
+}
+export const closePOBalance = (poLogId: string) =>
+  request<POBalanceResult>('POST', `/inventory/po/${poLogId}/close-balance`)
+
+export const reopenPOBalance = (poLogId: string) =>
+  request<POBalanceResult>('POST', `/inventory/po/${poLogId}/reopen-balance`)
+
 export const getSupplierScorecard = () =>
   request<import('./types').SupplierScorecardRow[]>('GET', '/inventory/suppliers/scorecard')
 

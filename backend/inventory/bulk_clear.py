@@ -111,7 +111,8 @@ def restore(tenant_id: str, cleanup_id: str, user_id: str) -> dict:
                 (tenant_id,), conn=conn)}
             incoming = {(r.get("sku"), r.get("warehouse")) for r in (row["payload"] or [])
                         if isinstance(r, dict)}
-            adding = len(incoming - existing)
+            # Distinct SKUs the tenant stocks nowhere yet (`count_stock`).
+            adding = len(inv_svc.new_skus(existing, incoming - existing))
             if adding:
                 enforce_limit(tenant_id, "max_skus",
                               inv_svc.count_stock(tenant_id, conn=conn), adding=adding, conn=conn)

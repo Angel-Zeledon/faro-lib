@@ -716,6 +716,9 @@ class TestAcceptChange:
         supplier = _supplier(tid)
         po_id, lines = _po(tid, supplier, generated_days_ago=60)
         _send(client, auth_headers, po_id, mail)
+        # The supplier's clock starts at the send (`order_clock`): date the send
+        # back to when the order was written, or it is 0 days old, not 60.
+        execute("UPDATE inventory_po_log SET sent_at = generated_at WHERE id = %s", (po_id,))
         order = {"tid": tid, "supplier": supplier, "po_id": po_id, "lines": lines,
                  "token": _token(mail)}
 

@@ -422,6 +422,23 @@ class TestOurSide:
         row = profiles.get(tid, p["id"])
         assert row["health"] == "degraded" and row["health_reason"] == "inventory_sync_sku_ceiling"
 
+    def test_plan_ceiling_counts_skus_so_a_known_sku_fits_a_new_warehouse(
+            self, test_tenant, src_db, src_table, monkeypatch):
+        """`max_skus` is products (task 8): at a ceiling of 3 with A1, B2, C3
+        stocked, A1 landing in Sur is not a fourth SKU; N1 is."""
+        from backend.entitlements import service as ent
+        tid = test_tenant["id"]
+        base = [("A1", "Norte", 1), ("B2", "Norte", 1), ("C3", "Norte", 1)]
+        p = _seed(tid, src_db, src_table, rows=base)
+        monkeypatch.setattr(settings, "testing_mode", False)
+        monkeypatch.setattr(ent, "tenant_limits", lambda t: {"max_skus": 3, "max_locations": 5})
+        _put(src_db, src_table, base + [("A1", "Sur", 7), ("N1", "Norte", 1)])
+        execute("UPDATE inventory_sync_profiles SET brake_max_jump_pct = 100 WHERE id = %s", (p["id"],))
+        run = _run(tid, p["id"])
+        assert run["status"] == "success" and run["created"] == 1 and run["refused_ceiling"] == 1
+        assert float(_stock(tid)[("A1", "Sur")]["current_stock"]) == 7
+        assert ("N1", "Norte") not in _stock(tid)
+
     def test_tenant_erased_mid_run_ends_quietly(self, test_tenant, src_db, src_table, monkeypatch):
         from backend.inventory_sync import strategies
         from backend.tenants.service import create_tenant

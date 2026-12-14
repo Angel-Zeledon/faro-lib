@@ -215,6 +215,8 @@ def receive_po(
 
     from backend.inventory import lot_service as lot_svc
     lot_by_item: dict[str, tuple] = {}
+    # Lines booked above what was pending, within the supplier's tolerance.
+    over_delivery: list[dict] = []
 
     # Resolve received qty per ordered PO LINE (keyed by item id, not sku —
     # a PO can carry the same SKU on separate lines for different warehouses,
@@ -235,6 +237,11 @@ def receive_po(
         sku_to_items: dict[str, list[dict]] = {}
         for i in ordered:
             sku_to_items.setdefault(i["sku"], []).append(i)
+        # Each supplier's over-delivery tolerance, in one query (task 8).
+        from backend.inventory import supplier_service as sup_svc
+        tolerances = sup_svc.over_delivery_tolerances(
+            tenant_id, {i.get("supplier") for i in ordered},
+            {i.get("supplier_id") for i in ordered})
         for ln in lines:
             sku = str(ln.get("sku") or "")
             matches = sku_to_items.get(sku)
@@ -265,15 +272,40 @@ def receive_po(
             # units than were ordered and inflate stock arbitrarily — QA
             # received 5000 against a line of 312. Partial receptions
             # accumulate, so the bound is per remaining, not per final_qty.
+            #
+            # The supplier's over-delivery tolerance (task 8) widens it: with
+            # 10 % agreed, 105 against 100 is a delivery, not a typo, and was
+            # refused outright. The tolerance is a share of the line's ORDERED
+            # quantity; 0 % (nothing declared) is the old rule exactly.
             item = matches[0]
-            outstanding = float(item["final_qty"] or 0) - float(item.get("received_qty") or 0)
-            if qty > outstanding:
+            final_qty = float(item["final_qty"] or 0)
+            outstanding = final_qty - float(item.get("received_qty") or 0)
+            tolerance_pct, tolerance_source = (
+                tolerances.get(str(item.get("supplier_id") or ""))
+                or tolerances.get(supplier_key(item.get("supplier")))
+                or (0.0, SOURCE_DEFAULT))
+            allowed = outstanding + final_qty * tolerance_pct / 100.0
+            if qty > allowed + 1e-9:
+                # The code says where the tolerance came from, so the screen
+                # can say it: nothing declared (StockAI's 0 %, the old rule)
+                # or the percentage on the supplier's card.
+                declared = tolerance_source != SOURCE_DEFAULT
                 raise AppError(
-                    "reception_over_pending",
+                    "reception_over_tolerance" if declared else "reception_over_pending",
                     f"Received quantity of '{sku}' ({qty:g}) exceeds the amount "
-                    f"pending on this order ({outstanding:g})",
-                    params={"sku": sku, "qty": qty, "pending": outstanding},
+                    f"pending on this order ({outstanding:g}) plus the supplier's "
+                    f"over-delivery tolerance ({tolerance_pct:g}%)",
+                    params={"sku": sku, "qty": qty, "pending": outstanding,
+                            "tolerance_pct": tolerance_pct,
+                            "tolerance_source": tolerance_source,
+                            "allowed": round(allowed, 4)},
                 )
+            if qty > outstanding + 1e-9:
+                over_delivery.append({
+                    "sku": sku, "ordered": final_qty, "pending": outstanding,
+                    "received": qty, "over_units": round(qty - outstanding, 4),
+                    "tolerance_pct": tolerance_pct, "tolerance_source": tolerance_source,
+                })
             received_by_item[item["id"]] = qty
             # Optional lot + expiry for what arrived on this line. A lot code
             # with no date is refused: it would be dropped, and a dropped
@@ -341,15 +373,17 @@ def receive_po(
                           adding=len(new_wh_names), conn=conn)
 
         existing_stock_keys = inv_svc.list_stock_keys(tenant_id, conn=conn)
-        new_sku_warehouse_pairs = {
+        # `max_skus` counts distinct SKUs: a known SKU landing in a new
+        # warehouse adds nothing, only a SKU stocked nowhere yet does.
+        new_skus = inv_svc.new_skus(existing_stock_keys, {
             (i["sku"], _line_warehouse(i, po))
             for i in ordered
             if received_by_item[i["id"]] > 0
-        } - existing_stock_keys
-        if new_sku_warehouse_pairs:
+        })
+        if new_skus:
             enforce_limit(
                 tenant_id, "max_skus", inv_svc.count_stock(tenant_id, conn=conn),
-                adding=len(new_sku_warehouse_pairs), conn=conn,
+                adding=len(new_skus), conn=conn,
             )
 
         # 0b. Tenant-wide stock of every SKU this event brings, BEFORE it lands
@@ -475,9 +509,9 @@ def receive_po(
         lead_days = max(0.0, (received_at - (order_clock(po) or generated_at)).total_seconds() / 86400.0)
         observed_suppliers: list[str] = []
         if status == "received":
-            # Suppliers are matched case-insensitively, the way every reader of
-            # this table already groups it (service.get_learned_lead_times and
-            # _effective_lead_time both use LOWER). A PO spelling the same
+            # Suppliers are matched by `supplier_key`, the way every reader of
+            # this table groups it (service.get_learned_lead_times,
+            # lead_time_stats, effective_lead_times). A PO spelling the same
             # supplier "Acme" on one line and "ACME" on another used to write TWO
             # observations for one delivery and double-weight it in the average.
             # The stored spelling is the alphabetically first one seen, purely so
@@ -524,6 +558,9 @@ def receive_po(
         "received_at": received_at.isoformat(),
         "lead_time_days": round(lead_days, 2),
         "suppliers_observed": observed_suppliers,
+        # Lines accepted above what was pending, and the tolerance (with its
+        # provenance: supplier_rule | default) that allowed it. Empty otherwise.
+        "over_delivery": over_delivery,
         "items": get_po_items(tenant_id, po_log_id),
     }
 
@@ -642,15 +679,19 @@ def unreceive_po(tenant_id: str, po_log_id: str, user_id: str) -> dict:
         lot_svc.delete_reception_lots(tenant_id, po_log_id, conn)
 
         for i in ordered:
+            # A closed balance (`po_close_balance_service`) described these
+            # receptions; it goes with them.
             execute(
-                "UPDATE inventory_po_items SET received_qty = 0 WHERE id = %s AND tenant_id = %s",
+                "UPDATE inventory_po_items SET received_qty = 0, short_closed_qty = NULL "
+                "WHERE id = %s AND tenant_id = %s",
                 (i["id"], tenant_id),
                 conn=conn,
             )
 
         execute(
             """UPDATE inventory_po_log
-                  SET reception_status = 'pending', received_at = NULL, received_by = NULL
+                  SET reception_status = 'pending', received_at = NULL, received_by = NULL,
+                      balance_closed_at = NULL, balance_closed_by = NULL
                 WHERE id = %s AND tenant_id = %s""",
             (po_log_id, tenant_id),
             conn=conn,
@@ -774,10 +815,10 @@ def _fill_rate(total_received: float, order_total: float) -> Optional[float]:
     a stock problem, not a fulfilment merit. Printed as "120%" in a column headed
     "% fill rate" it reads as the supplier outperforming, and it breaks the
     column's own promise, since a share of the order cannot exceed the order.
-    Capped rather than reported as a separate over-delivery figure because the
-    reception path already refuses to book more than a line's outstanding
-    quantity: the only way past 100% is data that predates that guard, and a
-    new column for a residue of old rows is not worth the screen space.
+    Capped rather than reported as a separate over-delivery figure: the
+    reception path books more than a line's outstanding quantity only within
+    the supplier's declared over-delivery tolerance (task 8; 0 % unless
+    declared), and that excess is agreed, not merit.
     """
     if order_total <= 0:
         return None
@@ -816,7 +857,7 @@ def _still_in_transit(row: dict, lead_time_days: float, now: datetime) -> bool:
     return now < due
 
 
-def _fill_counts_for(tenant_id: str, rows: list[dict], learned: Optional[dict] = None) -> dict[str, dict]:
+def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
     """Aggregate per-order fill rows into the per-supplier figures the scorecard
     reads, dropping the orders that are still inside their delivery window.
 
@@ -833,7 +874,11 @@ def _fill_counts_for(tenant_id: str, rows: list[dict], learned: Optional[dict] =
     company when the order was placed, whatever is still on the road.
     """
     now = datetime.now(timezone.utc)
-    lead_times: dict[str, float] = {}
+    # Every supplier's lead time in one batch, not one lookup per supplier.
+    # Keyed by `supplier_key`, the key the rows carry (`_merge_spellings_per_order`).
+    _batch = effective_lead_times(tenant_id, {row["supplier"] for row in rows})
+    lead_times: dict[str, float] = {
+        row["supplier_key"]: _batch[row["supplier_key"]][0] for row in rows}
     out: dict[str, dict] = {}
 
     for row in rows:
@@ -857,8 +902,6 @@ def _fill_counts_for(tenant_id: str, rows: list[dict], learned: Optional[dict] =
         acc["n_lines_costed"] += int(row["n_lines_costed"] or 0)
         acc["n_lines_unconverted"] += int(row.get("n_lines_unconverted") or 0)
 
-        if key not in lead_times:
-            lead_times[key] = _effective_lead_time(tenant_id, row["supplier"], learned)[0]
         if _still_in_transit(row, lead_times[key], now):
             acc["orders_in_transit"] += 1
             continue
@@ -1037,9 +1080,9 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
         (tenant_id,),
     )
     fill_rows = _merge_spellings_per_order(fill_rows)
-    # Loaded once: every supplier's planned lead time reads from it.
-    learned = supplier_lead_time_stats(tenant_id)
-    fill_by_supplier = _fill_counts_for(tenant_id, fill_rows, learned)
+    # Every supplier's planned lead time in one batch: one read of the
+    # receptions, one of the supplier cards (`effective_lead_times`).
+    fill_by_supplier = _fill_counts_for(tenant_id, fill_rows)
 
     out = []
     for r in lead_rows:
@@ -1164,10 +1207,21 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     return out
 
 
-def _effective_lead_time(tenant_id: str, supplier: str,
-                         learned: Optional[dict] = None) -> tuple[float, str]:
-    """
-    The "already-learned" lead time for a supplier, preferring real observed
+def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
+    """One supplier's `effective_lead_times` (see there for the rule)."""
+    return effective_lead_times(tenant_id, [supplier])[supplier_key(supplier)]
+
+
+def effective_lead_times(tenant_id: str, suppliers) -> dict[str, tuple[float, str]]:
+    """`{supplier_key(name): (lead_time_days, source)}` for every name in
+    `suppliers`, in ONE read of the receptions and ONE read of the supplier
+    cards however many suppliers there are (supply-chain program, task 8: the
+    status load, the scorecard and the overdue list used to ask once per
+    supplier). Names are matched through the shared normaliser
+    (`supplier_key`, task 7), so "Acme S.A." on a PO line finds the card and
+    the receptions of "ACME SA".
+
+    The rule, per supplier: the "already-learned" lead time, preferring real observed
     receptions over the declared value on the supplier's card, and falling
     back to a sane default when neither exists yet.
 
@@ -1180,13 +1234,36 @@ def _effective_lead_time(tenant_id: str, supplier: str,
     deliveries) and 'declared' is 'supplier_rule' (a value carried by the
     supplier's card, not by the SKU).
     """
+    names = sorted({(name or "").strip() for name in suppliers})
+    keys = sorted({supplier_key(name) for name in names})
+    if not keys:
+        return {}
     # Weighted toward recent receptions, like every planning read
-    # (`lead_time_stats`).
-    # `learned` is the tenant-wide stats a caller that judges many suppliers
-    # loaded once (the scorecard); alone, only this supplier's rows are read.
-    _stats = (learned if learned is not None
-              else supplier_lead_time_stats(tenant_id, supplier)).get(supplier_key(supplier))
-    obs = {"avg_days": _stats[0], "n": _stats[2]} if _stats else None
+    # (`lead_time_stats`), keyed by `supplier_key`. One supplier keeps the
+    # filtered read.
+    stats = supplier_lead_time_stats(tenant_id, names[0] if len(names) == 1 else None)
+    # `lead_time_set_by` must be set: the column is NOT NULL DEFAULT 15, so
+    # "the supplier card says 15" and "nobody filled the supplier card" were the
+    # same row, and this screen reported our assumption as a declared value.
+    # Active cards only, like `supplier_service.get_supplier_by_name`; matched
+    # in Python by `supplier_key` (SQL LOWER() cannot see "S.A." == "SA"). The
+    # oldest card wins when two spellings normalise to one key.
+    cards: dict[str, dict] = {}
+    for r in query(
+        """SELECT name, lead_time_days, lead_time_set_by FROM suppliers
+            WHERE tenant_id = %s AND active = TRUE ORDER BY id""",
+        (tenant_id,),
+    ):
+        key = supplier_key(r["name"])
+        if key in keys:
+            cards.setdefault(key, r)
+    return {key: _lead_time_from(stats.get(key), cards.get(key)) for key in keys}
+
+
+def _lead_time_from(stats: Optional[tuple], card: Optional[dict]) -> tuple[float, str]:
+    """The rule `effective_lead_times` applies to one supplier's receptions
+    (`stats`: weighted mean, std, n) and card."""
+    obs = {"avg_days": stats[0], "n": stats[2]} if stats else None
     # Require enough receptions before trusting the observed average: a single
     # freak delivery must not rewrite the supplier's lead time and move the
     # "overdue" verdict because of an accident. Same threshold the semaphore
@@ -1211,15 +1288,10 @@ def _effective_lead_time(tenant_id: str, supplier: str,
     ):
         return float(obs["avg_days"]), SOURCE_LEARNED
 
-    from backend.inventory import supplier_service as sup_svc
-    supplier = sup_svc.get_supplier_by_name(tenant_id, supplier)
-    # `lead_time_set_by` must be set: the column is NOT NULL DEFAULT 15, so
-    # "the supplier card says 15" and "nobody filled the supplier card" were the
-    # same row, and this screen reported our assumption as a declared value.
-    if (supplier
-            and supplier.get("lead_time_days") is not None
-            and supplier.get("lead_time_set_by")):
-        return float(supplier["lead_time_days"]), SOURCE_SUPPLIER_RULE
+    if (card
+            and card.get("lead_time_days") is not None
+            and card.get("lead_time_set_by")):
+        return float(card["lead_time_days"]), SOURCE_SUPPLIER_RULE
 
     return _DEFAULT_LEAD_TIME_DAYS, SOURCE_DEFAULT
 
@@ -1233,12 +1305,18 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
     _effective_lead_time) — has passed. One row per (po_log_id, supplier)
     pair, since a single PO can span several suppliers with different lead
     times and only some of them may actually be late.
+
+    It follows the same lifecycle as "on its way" (`service.incoming_split`,
+    task 8): an order whose approval was REJECTED is not coming, a line the
+    supplier DECLINED is not coming, and a line whose accepted (lower)
+    quantity has all arrived owes nothing more. Neither is chased as late.
     """
     pos = query(
         """SELECT id, generated_at, sent_at FROM inventory_po_log
            WHERE tenant_id = %s AND reception_status IN %s
              AND cancelled_at IS NULL
-           ORDER BY generated_at""",
+             AND COALESCE(approval_status, '') <> 'rejected'
+           ORDER BY generated_at, id""",
         (tenant_id, RECEIVABLE_STATES),
     )
     if not pos:
@@ -1251,6 +1329,29 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
     from backend.inventory import po_confirmation_core as confirm_core
     from backend.inventory import po_confirmation_service as confirm_svc
     accepted = confirm_svc.accepted_promises(tenant_id, [p["id"] for p in pos])
+    # Every open order's lines in one query, and every supplier's lead time in
+    # one batch (task 8) — this list used to ask once per order and once per
+    # supplier of each order.
+    # Declined lines cap at 0, accepted lower confirmations at what was
+    # accepted (`supplier_line_caps`, the reading incoming uses).
+    caps = confirm_svc.supplier_line_caps(tenant_id, [p["id"] for p in pos])
+    items_by_po: dict[str, list[dict]] = {}
+    for item in query(
+        """SELECT id, po_log_id, supplier, status, final_qty, received_qty FROM inventory_po_items
+            WHERE tenant_id = %s AND po_log_id = ANY(%s) AND status IN %s
+            ORDER BY supplier NULLS LAST, sku, id""",
+        (tenant_id, [p["id"] for p in pos], _ORDERED),
+    ):
+        owed = float(item["final_qty"] or 0)
+        if item["id"] in caps:
+            owed = min(owed, float(caps[item["id"]]))
+        if owed - float(item["received_qty"] or 0) <= 1e-9:
+            continue                      # nothing more is coming on this line
+        items_by_po.setdefault(item["po_log_id"], []).append(item)
+    lead_times = effective_lead_times(tenant_id, {
+        (i.get("supplier") or "").strip()
+        for lines in items_by_po.values() for i in lines
+        if (i.get("supplier") or "").strip()})
     for po in pos:
         po_log_id = po["id"]
         generated_at = po["generated_at"]
@@ -1265,8 +1366,7 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
         # The supplier's clock starts when they got the order (`order_clock`).
         started = order_clock(po) or generated_at
 
-        items = get_po_items(tenant_id, po_log_id)
-        ordered = [i for i in items if i["status"] in _ORDERED]
+        ordered = items_by_po.get(po_log_id, [])
         suppliers = sorted({
             (i.get("supplier") or "").strip()
             for i in ordered
@@ -1276,7 +1376,7 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
             continue
 
         for prov in suppliers:
-            lead_time, source = _effective_lead_time(tenant_id, prov)
+            lead_time, source = lead_times[supplier_key(prov)]
             expected_arrival = started + timedelta(days=lead_time)
             arrival_source = confirm_core.SOURCE_MODEL
             promises = accepted.get((po_log_id, prov))

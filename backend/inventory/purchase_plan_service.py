@@ -131,8 +131,18 @@ def build_lines(rows: list[dict], attrs: dict[str, dict], suppliers: dict[str, d
         calc = r.get("calc_explanation") or {}
         d_day = float(calc.get("daily_demand") or 0.0)
         lead = float(r.get("lead_time_days") or 0.0)
-        current = float(r.get("current_stock") or 0.0)
-        position = current + max(0.0, float(r.get("incoming_qty") or 0.0))
+        # The semáforo's inventory position (task 8): USABLE on hand (the shelf
+        # minus what expires before it sells) plus only what lands within the
+        # protection interval (Task 1). It drives the headroom, the wait before
+        # an extra unit sells and the "order soon" days below; the shelf plus
+        # every unit on order counted stock that will spoil and orders that
+        # arrive too late. A row without a position (no forecast) falls back to
+        # usable + everything on order.
+        usable = r.get("usable_stock")
+        usable = float(usable if usable is not None else (r.get("current_stock") or 0.0))
+        position = r.get("position_qty")
+        position = (float(position) if position is not None
+                    else usable + max(0.0, float(r.get("incoming_qty") or 0.0)))
         p0 = _pos(r.get("unit_cost"))
         moq = float(r.get("moq") or 1.0)
         a = attrs.get(sku, {})
@@ -171,7 +181,7 @@ def build_lines(rows: list[dict], attrs: dict[str, dict], suppliers: dict[str, d
               and r.get("reorder_point") is not None):
             window = float(window_days or sup.get("review_period_days") or DEFAULT_JOINT_WINDOW_DAYS)
             rop = float(r["reorder_point"])
-            days_to_rop = (current - rop) / d_day
+            days_to_rop = (position - rop) / d_day
             if not (0 < days_to_rop <= window):
                 continue
             target = math.ceil(rop + d_day * window - position - 1e-9)

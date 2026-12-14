@@ -301,11 +301,14 @@ def receive_transfer(
         # already stale by the time it is enforced.
         take_tenant_lock(tenant_id, conn)
         existing_keys = inv_svc.list_stock_keys(tenant_id, conn=conn)
-        new_pairs = {(sku, dest) for sku in to_receive} - existing_keys
-        if new_pairs:
+        # Only a SKU stocked nowhere yet adds to `max_skus` (distinct SKUs).
+        # A transfer moves a SKU the tenant already has, so this is normally
+        # empty; kept for a row deleted since the transfer left.
+        adding = inv_svc.new_skus(existing_keys, {(sku, dest) for sku in to_receive})
+        if adding:
             enforce_limit(tenant_id, "max_skus",
                           inv_svc.count_stock(tenant_id, conn=conn),
-                          adding=len(new_pairs), conn=conn)
+                          adding=len(adding), conn=conn)
 
         for sku, qty in sorted(to_receive.items()):
             # Atomic cap: only accept this receipt if it keeps qty_received

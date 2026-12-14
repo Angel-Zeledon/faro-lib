@@ -465,6 +465,7 @@ function OrderDetailSheet({ entry, onClose, canEdit, suppliersWithoutContact, on
         )}
         <CancelPOActions poLogId={e.id} receptionStatus={status}
                          paidAt={e.paid_at} cancelledAt={e.cancelled_at}
+                         balanceClosedAt={e.balance_closed_at}
                          onChanged={onChanged} />
       </div>
 

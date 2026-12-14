@@ -672,6 +672,11 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
   : []),
  { label: `+ ${t('inventory.calc_step_safety_stock')}`, value: `+ ${exp.safety_stock!.toFixed(0)} ${unitWord}`, op: '+' },
  { label: `− ${t('inventory.calc_step_current_stock')}`, value: `− ${exp.current_stock!.toFixed(0)} ${unitWord}`, op: '−' },
+ // Stock that expires before it can sell does not protect anything: added
+ // back so the order covers it, and named so the jump is not a mystery.
+ ...((exp.expiring_before_sale ?? 0) > 0
+  ? [{ label: `+ ${t('inventory.calc_step_expiring_before_sale')}`, value: `+ ${exp.expiring_before_sale!.toFixed(0)} ${unitWord}`, op: '+' }]
+  : []),
  ...((exp.incoming ?? 0) > 0
   ? [{ label: `− ${t('inventory.calc_step_incoming')}`, value: `− ${exp.incoming!.toFixed(0)} ${unitWord}`, op: '−' }]
   : []),

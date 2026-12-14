@@ -1323,6 +1323,9 @@ export interface InventoryCalcExplanation {
   analogy_applied?: AnalogyApplied[]
   // Present only when the shelf life cut the recommended quantity.
   shelf_life?: ShelfLifeCap
+  // Units on the shelf that expire before they sell: added back after
+  // `current_stock` so the steps still add up (present only with lots).
+  expiring_before_sale?: number
 }
 
 /** One entry of `committed_applied` on a recommendation row. */
@@ -2198,6 +2201,11 @@ export interface WarehouseStatusItem {
   moq: number
   daily_demand: number | null
   coverage_days: number | null
+  /** Present only for products with lots: units on the shelf that expire
+   *  before they can sell at this demand (FEFO), and the stock left once they
+   *  are set aside. Coverage, signal and quantity read the usable stock. */
+  usable_stock?:             number | null
+  expiring_before_sale_qty?: number | null
   /** The position the signal was judged on — see InventoryStatusItem. */
   position_qty?: number | null
   position_coverage_days?: number | null
@@ -2302,6 +2310,11 @@ export interface InventoryStatusItem extends InventoryStock {
    *  forecast. */
   position_qty?:           number | null
   position_coverage_days?: number | null
+  /** Present only for products with lots: units on the shelf that expire
+   *  before they can sell at this demand (FEFO), and the stock left once they
+   *  are set aside. Coverage, signal and quantity read the usable stock. */
+  usable_stock?:             number | null
+  expiring_before_sale_qty?: number | null
   /** The shelf alone would say PEDIR_YA / PEDIR_PRONTO, what is on its way
    *  brings the position to OK: never critical or warning, shown as covered. */
   covered_by_incoming?:    boolean
@@ -3028,6 +3041,9 @@ export interface POLogEntry {
    *  is not on its way, not overdue and not owed. */
   cancelled_at?:     string | null
   cancel_reason?:    string | null
+  /** When the buyer closed the balance of a part-received order ("Cerrar
+   *  saldo"); null otherwise. The remainder no longer counts as on its way. */
+  balance_closed_at?: string | null
   /** True when the server answered an `Idempotency-Key` it had already seen:
    *  this is the order the FIRST request created, nothing new was written. */
   replayed?: boolean
@@ -3875,6 +3891,9 @@ export interface Supplier {
    *  declared cadence: the order then only has to cover the lead time,
    *  which is how every tenant behaved before the field existed. */
   review_period_days?: number
+  /** How much more than ordered a reception may book for this supplier, in
+   *  percent. null = not declared: receptions allow 0 % (StockAI's default). */
+  over_delivery_tolerance_pct?: number | null
   payment_terms:  string | null
   /** The vendor number the company's ERP uses (purchase-order files). */
   erp_code?:      string | null

@@ -676,6 +676,14 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
                       }}>
                         {t(badge.labelKey)}
                       </span>
+                      {entry.balance_closed_at && (
+                        <span title={t('po.balance_closed_hint')} style={{
+                          padding: '2px 9px', whiteSpace: 'nowrap', borderRadius: 20, fontSize: 11, fontWeight: 700,
+                          background: 'color-mix(in srgb, var(--dim) 18%, transparent)', color: 'var(--text)',
+                        }}>
+                          {t('po.balance_closed_badge')}
+                        </span>
+                      )}
                       {receivable && overdueById[entry.id] && (
                         <>
                           <AttentionChip>{t('attention.chip_arrival_to_confirm')}</AttentionChip>
@@ -730,6 +738,7 @@ export function POHistoryTable({ entries, onReceive, onUndone, suppliersWithoutC
                           receptionStatus={status}
                           paidAt={entry.paid_at}
                           cancelledAt={entry.cancelled_at}
+                          balanceClosedAt={entry.balance_closed_at}
                           onChanged={onUndone}
                         />
                       </MoreRowActions>

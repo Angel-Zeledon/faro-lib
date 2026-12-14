@@ -298,7 +298,9 @@ def upsert_stock(
     # of them counted before any of them had committed. See
     # entitlements.service.limit_guard.
     with limit_guard(user.tenant_id) as conn:
-        if not svc.get_stock(user.tenant_id, sku, warehouse=warehouse, conn=conn):
+        # A SKU the tenant stocks nowhere yet is what `max_skus` counts
+        # (distinct SKUs); the same SKU in another warehouse adds nothing.
+        if not svc.get_stock(user.tenant_id, sku, conn=conn):
             enforce_limit(user.tenant_id, "max_skus",
                           svc.count_stock(user.tenant_id, conn=conn), conn=conn)
         # A new warehouse name would otherwise be auto-created for free by
@@ -919,9 +921,9 @@ async def bulk_import(
             else:
                 kept.append(r)
         rows[:] = kept
-        new_keys = {(r["sku"], r["warehouse"]) for r in rows} - existing_keys
+        adding = svc.new_skus(existing_keys, {(r["sku"], r["warehouse"]) for r in rows})
         enforce_limit(user.tenant_id, "max_skus", svc.count_stock(user.tenant_id, conn=conn),
-                      adding=len(new_keys), conn=conn)
+                      adding=len(adding), conn=conn)
 
         # Same bypass risk as PUT /stock: a CSV with N distinct new warehouse
         # names would otherwise create all N for free via
@@ -3110,6 +3112,10 @@ class SupplierCreate(BaseModel):
     # has been declared, and the recommendation reproduces today's arithmetic
     # exactly — see `backend/inventory/service.py::_calc_recommended`.
     review_period_days: int = Field(default=0, ge=0, le=365)
+    # How much more than ordered a reception may book for this supplier, in
+    # percent. None = not declared: receptions then allow 0 % (the old rule),
+    # labelled as the default.
+    over_delivery_tolerance_pct: Optional[float] = Field(default=None, ge=0, le=100)
     payment_terms:  Optional[str] = None
     # Structured credit days (feature 3.6). Optional: when omitted it is derived
     # from the free-text `payment_terms`, so existing clients keep working and
@@ -3147,6 +3153,7 @@ class SupplierPatch(BaseModel):
     lead_time_days: Optional[int]   = Field(default=None, ge=1, le=365)
     lead_time_std:  Optional[float] = Field(default=None, ge=0, le=60)
     review_period_days: Optional[int] = Field(default=None, ge=0, le=365)
+    over_delivery_tolerance_pct: Optional[float] = Field(default=None, ge=0, le=100)
     payment_terms:  Optional[str]   = None
     payment_terms_days: Optional[int] = Field(default=None, ge=0, le=365)
     notes:          Optional[str]   = None

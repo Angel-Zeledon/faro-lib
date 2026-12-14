@@ -73,7 +73,9 @@ def _ceilings(tenant_id: str, conn) -> tuple[Optional[int], Optional[int]]:
     max_skus, max_locs = limits.get("max_skus"), limits.get("max_locations")
     sku_left = None
     if max_skus is not None:
-        n = query_one("SELECT COUNT(*) AS n FROM inventory_stock WHERE tenant_id = %s", (tenant_id,), conn=conn)["n"]
+        # Distinct SKUs, not (sku, warehouse) rows (`inventory.service.count_stock`).
+        n = query_one("SELECT COUNT(DISTINCT sku) AS n FROM inventory_stock WHERE tenant_id = %s",
+                      (tenant_id,), conn=conn)["n"]
         sku_left = max(0, int(max_skus) - int(n))
     loc_left = None
     if max_locs is not None:
@@ -162,9 +164,15 @@ def _apply_batch_once(tenant_id: str, profile: dict, run_id: str,
                 counters["refused_ceiling"] += len(gone)
                 counters["warnings_codes"].add("inventory_sync_location_ceiling")
         if sku_left is not None:
+            # Only SKUs the tenant stocks nowhere yet use up the ceiling: a known
+            # SKU in a new warehouse is a new row, not a new SKU. Past the
+            # allowance, every new row of the refused SKUs is dropped.
             gone = query(
-                "DELETE FROM isb WHERE (sku, warehouse) IN (SELECT sku, warehouse FROM isn "
-                "ORDER BY sku, warehouse OFFSET %s) RETURNING sku", (sku_left,), conn=conn)
+                "DELETE FROM isb WHERE (sku, warehouse) IN (SELECT n.sku, n.warehouse FROM isn n "
+                "WHERE n.sku IN (SELECT q.sku FROM (SELECT DISTINCT n2.sku FROM isn n2 "
+                "WHERE NOT EXISTS (SELECT 1 FROM inventory_stock s WHERE s.tenant_id = %s "
+                "AND s.sku = n2.sku)) q ORDER BY q.sku OFFSET %s)) RETURNING sku",
+                (tenant_id, sku_left), conn=conn)
             if gone:
                 execute("DELETE FROM isn WHERE (sku, warehouse) NOT IN (SELECT sku, warehouse FROM isb)",
                         conn=conn)

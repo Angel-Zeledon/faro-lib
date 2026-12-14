@@ -59,9 +59,15 @@ def supplier_lead_time_stats(tenant_id: str, supplier: Optional[str] = None,
     for every supplier with at least one reception (or only `supplier`).
     Callers apply their own minimum-evidence rule to `n`."""
     # Receptions are grouped in Python by `supplier_key`, so "Acme S.A." and
-    # "ACME SA" pool their observations (SQL LOWER() kept them apart).
+    # "ACME SA" pool their observations (SQL LOWER() kept them apart); a
+    # single-supplier read filters the same way below.
+    # Newest first (the weights favour recent receptions). Receptions recorded
+    # in the same instant used to fall back on `id`, a random UUID, so the
+    # weighted mean changed from one read to the next; the tie now breaks on
+    # the order the reception belongs to and then on the value itself (task 8).
     sql = ("SELECT supplier, lead_time_days FROM supplier_lead_time_obs "
-           "WHERE tenant_id = %s ORDER BY observed_at DESC, id DESC")
+           "WHERE tenant_id = %s "
+           "ORDER BY observed_at DESC, po_log_id DESC, lead_time_days, id")
     by_supplier: dict[str, list[float]] = {}
     wanted = supplier_key(supplier) if supplier is not None else None
     for r in query(sql, (tenant_id,)):

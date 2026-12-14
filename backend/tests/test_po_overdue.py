@@ -120,9 +120,15 @@ class TestGetOverdueReceptions:
         seed_po_a = _make_po(client, auth_headers, sku=f"SEED-A-{uuid.uuid4().hex[:6]}", qty=1, supplier=prov)
         seed_po_b = _make_po(client, auth_headers, sku=f"SEED-B-{uuid.uuid4().hex[:6]}", qty=1, supplier=prov)
         seed_po_c = _make_po(client, auth_headers, sku=f"SEED-C-{uuid.uuid4().hex[:6]}", qty=1, supplier=prov)
+        # Three receptions on three different days (oldest first). They used to
+        # share one `observed_at`, and the recency weighting then depended on
+        # the order of random ids.
         execute(
-            """INSERT INTO supplier_lead_time_obs (tenant_id, supplier, po_log_id, lead_time_days)
-               VALUES (%s, %s, %s, %s), (%s, %s, %s, %s), (%s, %s, %s, %s)""",
+            """INSERT INTO supplier_lead_time_obs (tenant_id, supplier, po_log_id, lead_time_days,
+                                                   observed_at)
+               VALUES (%s, %s, %s, %s, NOW() - INTERVAL '3 days'),
+                      (%s, %s, %s, %s, NOW() - INTERVAL '2 days'),
+                      (%s, %s, %s, %s, NOW() - INTERVAL '1 day')""",
             (tid, prov, seed_po_a, 2.0, tid, prov, seed_po_b, 4.0, tid, prov, seed_po_c, 3.0),
         )
 
@@ -135,7 +141,10 @@ class TestGetOverdueReceptions:
 
         # 'learned' is the unified name for "evidence from real deliveries".
         assert row["lead_time_source"] == "learned"
-        assert row["lead_time_used"] == 3.0  # avg(2.0, 4.0)
+        # Weighted toward recent receptions (`lead_time_stats`), newest first:
+        # 3.0, 4.0, 2.0 -> 3.07, shown as 3.1. Still far below the declared 20.
+        from backend.inventory.lead_time_stats import weighted_stats
+        assert row["lead_time_used"] == round(weighted_stats([3.0, 4.0, 2.0])[0], 1) == 3.1
         assert row["days_overdue"] >= 4
 
     def test_ignores_observed_lead_time_below_minimum(self, client, auth_headers, test_tenant):
