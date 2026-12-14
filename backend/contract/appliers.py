@@ -499,8 +499,15 @@ def _fail(tenant_id: str, load_id: str, exc: BaseException, *, from_status: str 
 
 
 def _lock_row(conn, tenant_id: str, load_id: str) -> Optional[dict]:
-    return loads._clean(query_one(
-        "SELECT * FROM data_loads WHERE tenant_id = %s AND id = %s FOR UPDATE", (tenant_id, load_id), conn=conn))
+    """Read the load again and let go of the row at once. The entity's session lock is what keeps
+    two runs apart, so the row lock is only taken to read a settled status (`FOR NO KEY UPDATE` does
+    not block an issue insert's key-share), and it is not held through the run: the worker's lease
+    heartbeat updates this row from another connection while the run is writing."""
+    row = loads._clean(query_one(
+        "SELECT * FROM data_loads WHERE tenant_id = %s AND id = %s FOR NO KEY UPDATE",
+        (tenant_id, load_id), conn=conn))
+    conn.commit()
+    return row
 
 
 def run_apply(tenant_id: str, load_id: str, user_id: Optional[str]) -> dict:

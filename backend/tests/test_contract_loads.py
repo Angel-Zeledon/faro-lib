@@ -803,3 +803,36 @@ def test_a_failure_right_after_taking_the_lock_never_leaks_it(test_tenant, monke
             assert cur.fetchone()[0] is True
     finally:
         other.close()
+
+
+def test_a_heartbeat_and_issues_do_not_wait_for_the_apply_to_finish(test_tenant):
+    """The worker renews its lease (and a stager files issues) from other connections while an apply
+    is writing; neither may queue behind the apply's own row lock."""
+    import threading
+    from forecasting_core.contract.issues import Issue
+    tid = test_tenant["id"]
+    seen = {}
+
+    class Beat(SupplierApplier):
+        def between_chunks(self, ctx):
+            if ctx.chunk != 0:
+                return
+
+            def side():
+                execute("UPDATE data_loads SET lease_owner = 'w', lease_until = NOW() + interval '5 minutes' WHERE id = %s",
+                        (ctx.load["id"],))
+                loads.add_issues(ctx.load["id"], [Issue("contract.test.note", "info")])
+
+            thread = threading.Thread(target=side, daemon=True)
+            thread.start()
+            thread.join(timeout=5)
+            seen["blocked"] = thread.is_alive()
+
+    register_applier(Beat(chunk=2))
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    done = _apply(tid, load["id"])
+    assert done["status"] == "applied" and seen == {"blocked": False}
+    row = query_one("SELECT lease_owner FROM data_loads WHERE id = %s", (load["id"],))
+    assert row["lease_owner"] == "w"
+    assert query_one("SELECT COUNT(*) AS n FROM data_load_issues WHERE load_id = %s", (load["id"],))["n"] == 1
