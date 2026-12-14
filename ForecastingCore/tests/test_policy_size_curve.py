@@ -57,6 +57,21 @@ def test_category_curve_weighted():
     assert category_curve([{"S": .2, "M": .8}, {"S": .4, "M": .6}])["S"] == pytest.approx(0.3)
 
 
+def test_rejects_negative_values():
+    with pytest.raises(ValueError):
+        learn_curve({"S": 1}, PRIOR, k=-1)
+    with pytest.raises(ValueError):
+        split_by_curve(10, {"S": 1.2, "M": -0.2})
+    with pytest.raises(ValueError):
+        category_curve([{"S": 1.2, "M": -0.2}])
+
+
+def test_target_rounds_half_up():
+    # 2.5 -> 3 (not banker's 2), 0.5 -> 1
+    assert sum(split_by_curve(2.5, {"S": 0.5, "M": 0.5}).values()) == 3
+    assert sum(split_by_curve(0.5, {"S": 0.5, "M": 0.5}).values()) == 1
+
+
 def test_split_sums_to_total():
     rng = random.Random(7)
     for _ in range(200):

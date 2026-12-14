@@ -9,6 +9,8 @@ PRIOR_K = 50.0
 
 def learn_curve(units_by_size: Mapping[str, float], prior: Mapping[str, float] | None = None,
                 *, sizes: Sequence[str] | None = None, k: float = PRIOR_K) -> dict[str, float]:
+    if k < 0:
+        raise ValueError("k must be >= 0")
     if any(v < 0 for v in units_by_size.values()):
         raise ValueError("negative unit count")
     keys = sorted(set(units_by_size) | set(prior or {}) | set(sizes or ()))
@@ -29,9 +31,12 @@ def learn_curve(units_by_size: Mapping[str, float], prior: Mapping[str, float] |
 def split_by_curve(total_units: float, curve: Mapping[str, float],
                    *, order: Sequence[str] | None = None) -> dict[str, int]:
     keys = sorted(curve)
+    if any(v < 0 for v in curve.values()):
+        raise ValueError("negative curve value")
     if not keys:
         return {}
-    total = int(round(total_units))
+    # round half up (banker's rounding would turn 2.5 into 2)
+    total = int(math.floor(total_units + 0.5))
     if total_units <= 0 or total <= 0:
         return {s: 0 for s in keys}
     csum = sum(curve.values())
@@ -61,5 +66,7 @@ def category_curve(curves: Iterable[Mapping[str, float]],
     wsum = sum(ws)
     if wsum <= 0:
         ws, wsum = [1.0] * len(cl), float(len(cl))
+    if any(v < 0 for c in cl for v in c.values()):
+        raise ValueError("negative curve value")
     keys = sorted(set().union(*cl))
     return {s: sum(w * c.get(s, 0.0) for w, c in zip(ws, cl)) / wsum for s in keys}
