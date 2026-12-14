@@ -11,8 +11,9 @@ nothing. Both sides of every such lookup go through `supplier_key`.
 """
 from __future__ import annotations
 
-import unicodedata
 from typing import Mapping, Optional, TypeVar
+
+from forecasting_core.contract.formats import normalise_key
 
 V = TypeVar("V")
 
@@ -25,13 +26,9 @@ def supplier_key(name: Optional[str]) -> str:
     and dropped rather than turned into a space, so "S.A." and "SA" agree;
     "S. A." keeps its space and stays "s a". Dashes, brackets and the rest
     stay: "Andina-Norte" is a name, not a typo of "AndinaNorte"."""
-    if not name:
-        return ""
-    decomposed = unicodedata.normalize("NFKD", str(name))
-    bare = "".join(ch for ch in decomposed
-                   if not unicodedata.combining(ch)
-                   and unicodedata.category(ch) != "Po")
-    return " ".join(bare.split()).casefold()
+    # One definition for the whole product lives in ForecastingCore. Suffixes stay in
+    # the key here ("acme sa"): every stored join key was built that way (golden unchanged).
+    return normalise_key(name, "name", strip_legal_suffix=False)
 
 
 # The same normaliser serves every free-text name used as a join key (suppliers,
