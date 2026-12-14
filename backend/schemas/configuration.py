@@ -84,7 +84,10 @@ class ColumnsConfigRequest(BaseModel):
     sku_column: Optional[str] = None
     exogenous: List[str] = []
     transforms: Dict[str, Dict[str, str]] = {}  # {col: {impute, encode, scale}}
-    gap_fill: Optional[str] = "leave"  # zero | mean | forward | interpolate | leave
+    # zero | mean | forward | interpolate | leave. None = not chosen: the
+    # engine completes each series' calendar with zeros (runner._engine_cleaning).
+    # Defaulting to "leave" stored the default as if the user had picked it.
+    gap_fill: Optional[str] = None
     outlier_config: OutlierConfig = OutlierConfig()
 
 

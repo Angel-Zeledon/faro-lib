@@ -1,5 +1,6 @@
 'use client'
 import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react'
+import { playSound } from '@/lib/sound'
 
 export type ToastType = 'success' | 'error' | 'info'
 
@@ -27,6 +28,12 @@ export interface ToastOptions {
    * here, so "the user did not press Deshacer" is what actually commits it.
    */
   onExpire?: () => void
+  /**
+   * A `success` toast plays the brand's success sound (lib/sound) — it marks
+   * an action that completed. Pass `quiet` for a success that is only a
+   * confirmation of a small setting, not an outcome worth a sound.
+   */
+  quiet?: boolean
 }
 
 export interface ToastItem {
@@ -130,6 +137,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     if (options?.onExpire) expiries.current.set(id, options.onExpire)
     setToasts(prev => [...prev.slice(-4), { id, title, message, type, actionLabel: options?.action?.label, actionKind: options?.action?.kind ?? 'undo' }])
     timers.current.set(id, setTimeout(() => dismiss(id), options?.duration ?? 4500))
+    // At most one sound per 1.5 s and only if the person has sounds on — the
+    // player enforces both, so a batch of saves is a single chime.
+    if (type === 'success' && !options?.quiet) playSound('success')
     return id
   }, [dismiss])
 

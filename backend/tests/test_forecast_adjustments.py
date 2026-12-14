@@ -203,11 +203,14 @@ class TestStackingWithDeclaredEvents:
         sku = f"ADJ-{uuid4().hex[:6]}"
         sid = _flat_session(test_tenant, sku)
         today = date.today()
-        # Event on days 0-9 (x2 over 10 of 20 days -> 1.5), promotion on 10-19 (+50% -> 1.25).
+        # Event on days 0-9 (x2: +10 units a day-rate), promotion on 10-19 (+50%:
+        # +5). Day by day they never meet, so they add: 20 days of 10 plus
+        # 10*1 + 10*0.5 = 15 rate-days. (The old window-blend product, 1.5 * 1.25,
+        # also multiplied days only one of them covered.)
         self._event(test_tenant, today, today + timedelta(days=9), 2.0)
         _adjust(test_tenant, sid, sku, today + timedelta(days=10), today + timedelta(days=19), 50)
         row = _row(test_tenant, sid, sku)
-        assert row["recommended_qty"] == pytest.approx(10 * 1.5 * 1.25 * 20 - 50)
+        assert row["recommended_qty"] == pytest.approx(10 * 20 + 10 * (10 * 1.0 + 10 * 0.5) - 50)
         assert "overlaps_event" not in row["adjustments_applied"][0]
 
     def test_the_warehouse_view_stacks_the_same_way(self, test_tenant):

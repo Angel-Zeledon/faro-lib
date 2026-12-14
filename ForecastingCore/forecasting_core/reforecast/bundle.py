@@ -262,7 +262,8 @@ def build_artifact_set(engine) -> ArtifactSet:
     if config is None or (not engine._fitted_models and not engine._stat_forecasts):
         raise ValueError("nothing trained to persist")
 
-    prepared = prepare_history(config, engine._df)
+    prepared = prepare_history(config, engine._df,
+                               unknown=getattr(engine, "unknown_demand", None))
     anchors = series_anchors(config, prepared)
     schema = input_schema(config)
     sch_hash = schema_hash(schema)

@@ -67,7 +67,8 @@ def _count_calls(monkeypatch):
             calls["cards"] += 1
         return real_query(sql, *a, **k)
 
-    monkeypatch.setattr(lead_time_stats, "supplier_lead_time_stats", stats)
+    # reception_service imports it by name (module level), so patch it there.
+    monkeypatch.setattr(rec_svc, "supplier_lead_time_stats", stats)
     monkeypatch.setattr(rec_svc, "query", q)
     return calls
 
@@ -96,3 +97,14 @@ def test_one_supplier_answers_as_before(five_suppliers):
     tid, names = five_suppliers
     assert rec_svc._effective_lead_time(tid, f"  {names[2].upper()} ") == (12.0, "supplier_rule")
     assert rec_svc._effective_lead_time(tid, "nobody") == (15.0, "default")
+
+
+def test_a_card_is_found_through_the_shared_supplier_key(test_tenant):
+    """Merged with task 7: the batched read matches cards by `supplier_key`,
+    so a PO line spelled "Acme S.A." finds the card "ACME SA"."""
+    tid = test_tenant["id"]
+    tag = uuid4().hex[:4].upper()
+    query_one("INSERT INTO suppliers (tenant_id, name, lead_time_days, lead_time_set_by) "
+              "VALUES (%s, %s, 9, 'user') RETURNING id", (tid, f"ACME {tag} SA"))
+    out = rec_svc.effective_lead_times(tid, [f"Acme {tag.lower()} S.A."])
+    assert list(out.values()) == [(9.0, "supplier_rule")]

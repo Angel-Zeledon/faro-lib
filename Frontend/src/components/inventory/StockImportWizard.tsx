@@ -58,11 +58,15 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
   // refused while the file is ambiguous and it stays that way (11.2).
   const [thousandsDot, setThousandsDot] = useState<boolean | undefined>(undefined)
   const [onlyFillMissing, setOnlyFill] = useState(false)
+  // Per-load choices; the preview names each default and the rows it touches.
+  const [absentSkus, setAbsentSkus] = useState<'keep' | 'zero'>('keep')
+  const [duplicateRows, setDuplicateRows] = useState<'last' | 'sum'>('last')
 
   function reset() {
     setLocal(null); setPreview(null); setMapping({}); setResult(null)
     setErrorKey(null); setErrorParams({})
     setThousandsDot(undefined); setOnlyFill(false)
+    setAbsentSkus('keep'); setDuplicateRows('last')
   }
 
   async function pick(f: File | null) {
@@ -76,7 +80,7 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
         // file leaves the machine, which is the whole value of doing it here.
         setLocal(validateStockCsv(await f.text()))
       }
-      const pv = await previewStockImport(f, undefined, { silent: true })
+      const pv = await previewStockImport(f, undefined, { silent: true }, defaultWarehouse)
       setPreview(pv)
       setMapping(pv.mapping)
     } catch (e) {
@@ -92,7 +96,7 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
     setMapping(next)
     setBusy(true)
     try {
-      const pv = await previewStockImport(file, next, { silent: true })
+      const pv = await previewStockImport(file, next, { silent: true }, defaultWarehouse)
       setPreview(pv)
     } catch (e) {
       setErrorKey(isApiError(e) && e.code ? `errors.${e.code}` : 'errors.inventory_import_bad_mapping')
@@ -107,7 +111,7 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
     setBusy(true); setErrorKey(null)
     try {
       const res = await importStockFile(file, mapping, { silent: true },
-                                        { thousandsDot, onlyFillMissing, warehouse: defaultWarehouse })
+                                        { thousandsDot, onlyFillMissing, warehouse: defaultWarehouse, absentSkus, duplicateRows })
       setResult(res)
       onImported?.()
     } catch (e) {
@@ -417,6 +421,43 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
             </span>
           </label>
 
+          {preview.import_options && (
+            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {([
+                { key: 'absent', title: 'absent_title', value: absentSkus, set: (v: string) => setAbsentSkus(v as 'keep' | 'zero'),
+                  opts: [['keep', 'absent_keep'], ['zero', 'absent_zero']], rows: 'absent_rows',
+                  affected: preview.import_options.absent_skus.affected_rows },
+                { key: 'dup', title: 'dup_title', value: duplicateRows, set: (v: string) => setDuplicateRows(v as 'last' | 'sum'),
+                  opts: [['last', 'dup_last'], ['sum', 'dup_sum']], rows: 'dup_rows',
+                  affected: preview.import_options.duplicate_rows.affected_rows },
+              ]).map(g => (
+                <fieldset key={g.key} style={{ border: 'none', padding: 0, margin: 0, fontSize: 12.5, color: 'var(--text)' }}>
+                  <legend style={{ fontWeight: 600, padding: 0, marginBottom: 4 }}>{c(`setupStock.import.${g.title}`)}</legend>
+                  {g.opts.map(([val, label]) => (
+                    <label key={val} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', minHeight: narrow ? 44 : undefined }}>
+                      <input type="radio" name={`stock-import-${g.key}`} checked={g.value === val}
+                             onChange={() => g.set(val)} style={{ marginTop: 2 }} />
+                      <span>{c(`setupStock.import.${label}`)}</span>
+                    </label>
+                  ))}
+                  {g.key === 'absent' && absentSkus === 'zero' && (preview.import_options?.absent_skus.skipped_synced ?? 0) > 0 && (
+                    <span style={{ display: 'block', color: AMBER, fontSize: 11.5 }}>
+                      {c('setupStock.import.absent_synced', { count: preview.import_options?.absent_skus.skipped_synced ?? 0 })}
+                    </span>
+                  )}
+                  {g.key === 'absent' && absentSkus === 'zero' && onlyFillMissing && (
+                    <span style={{ display: 'block', color: AMBER, fontSize: 11.5 }}>
+                      {c('setupStock.import.absent_only_fill')}
+                    </span>
+                  )}
+                  <span style={{ display: 'block', color: 'var(--dim)', fontSize: 11.5 }}>
+                    {c(`setupStock.import.${g.rows}_${g.affected === 1 ? 'one' : 'many'}`, { count: g.affected })}
+                  </span>
+                </fieldset>
+              ))}
+            </div>
+          )}
+
           <Button
             variant="primary" style={{ marginTop: 14, ...(narrow ? { width: '100%' } : {}) }} loading={busy}
             disabled={missingSku || preview.importable_rows === 0
@@ -445,6 +486,17 @@ export default function StockImportWizard({ onImported, defaultWarehouse }: {
               : result.only_fill_missing && result.imported === 0
                 ? c('setupStock.import.done_nothing_to_fill')
                 : c('setupStock.import.done', { count: result.imported })}
+            {(result.absent_zeroed ?? 0) > 0 && (
+              <span style={{ display: 'block', marginTop: 4 }}>
+                {c('setupStock.import.absent_zeroed_done', { count: result.absent_zeroed ?? 0 })}
+              </span>
+            )}
+            {((result.absent_skipped_synced ?? 0) + (result.absent_skipped_only_fill ?? 0)) > 0 && (
+              <span style={{ display: 'block', color: AMBER, marginTop: 4 }}>
+                {c('setupStock.import.absent_skipped_done',
+                   { count: (result.absent_skipped_synced ?? 0) + (result.absent_skipped_only_fill ?? 0) })}
+              </span>
+            )}
             {/* Rows that parsed cleanly and still did not reach the database.
                 `imported` did shrink, so the number was never a lie — but "83
                 products imported" after a clean 120-row preview was the only

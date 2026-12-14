@@ -203,17 +203,24 @@ def over_delivery_tolerances(tenant_id: str, names, ids=()) -> dict[str, tuple[f
     ids = [i for i in ids if i]
     if not names and not ids:
         return {}
+    # Names match through the shared normaliser (`supplier_key`, task 7), in
+    # Python: SQL LOWER() cannot see "Acme S.A." on a line as the card "ACME SA".
+    wanted_ids = {str(i) for i in ids}
+    wanted_keys = {supplier_key(n) for n in names}
     rows = query(
         "SELECT id, name, over_delivery_tolerance_pct FROM suppliers "
         "WHERE tenant_id = %s AND active = TRUE AND over_delivery_tolerance_pct IS NOT NULL "
-        "AND (id::text = ANY(%s) OR LOWER(name) = ANY(%s))",
-        (tenant_id, [str(i) for i in ids], [n.strip().lower() for n in names]),
+        "ORDER BY id",
+        (tenant_id,),
     )
     out: dict[str, tuple[float, str]] = {}
     for r in rows:
+        key = supplier_key(r["name"])
+        if str(r["id"]) not in wanted_ids and key not in wanted_keys:
+            continue
         value = (float(r["over_delivery_tolerance_pct"]), SOURCE_SUPPLIER_RULE)
         out[str(r["id"])] = value
-        out.setdefault(supplier_key(r["name"]), value)
+        out.setdefault(key, value)
     return out
 
 

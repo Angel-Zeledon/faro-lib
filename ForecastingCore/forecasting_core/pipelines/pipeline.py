@@ -105,10 +105,92 @@ def _config_as_validation_dict(cfg) -> dict:
     }
 
 
+def unknown_demand_rows(df: pd.DataFrame, cfg) -> Optional[pd.DataFrame]:
+    """(series keys, date) of the rows whose quantity is empty or unreadable.
+
+    Taken BEFORE those rows are dropped, so calendar completion can tell "the
+    file has this day, with no usable quantity" (unknown — never filled) from
+    "the file has no row for this day" (a zero). None when there are none.
+    """
+    c = cfg.columns
+    if df is None or c.target not in df.columns or c.date not in df.columns:
+        return None
+    missing = pd.to_numeric(df[c.target], errors="coerce").isna()
+    if not missing.any():
+        return None
+    cols = [k for k in (c.group_keys or []) if k in df.columns] + [c.date]
+    out = df.loc[missing, cols].copy()
+    out[c.date] = pd.to_datetime(out[c.date], errors="coerce")
+    return out.dropna(subset=[c.date])
+
+
+def complete_history_calendar(df: pd.DataFrame, cfg,
+                              unknown: Optional[pd.DataFrame] = None):
+    """Give every series a demand-0 row for each trading day it is missing.
+
+    Returns ``(frame, report)``; a no-op report when the session turned it off.
+    Shared by ``Pipeline.run``, ``reforecast.prepare_history`` and the engine's
+    routing preview, so the series the user is shown routed is the series that
+    trains. See data/calendar_fill.py. `unknown`: see `unknown_demand_rows`.
+    """
+    from forecasting_core.data.calendar_fill import CalendarFillReport, complete_calendar
+
+    cleaning = getattr(cfg, "cleaning", None)
+    if cleaning is not None and not cleaning.complete_calendar:
+        return df, CalendarFillReport(skipped_reason="turned_off")
+    c = cfg.columns
+    # A rescaled target (engine API transforms, never set by the backend) has
+    # no "0 units" value to write: 0 after standard scaling is average demand.
+    target_spec = (getattr(getattr(cfg, "transforms", None), "columns", {}) or {}).get(c.target) or {}
+    if (target_spec.get("scale") or "none") != "none":
+        return df, CalendarFillReport(skipped_reason="target_rescaled")
+    inventory_col = getattr(c, "inventory", "") or ""
+    from forecasting_core.data.censoring import SNAPSHOT_STOCK_COLUMN
+    # Snapshot stock is a reading per DAY: a day without one is unknown, not
+    # the previous day's stock, so only a stock column from the file is
+    # carried onto the added rows.
+    carry = inventory_col if inventory_col != SNAPSHOT_STOCK_COLUMN else ""
+    group_cols = [k for k in (c.group_keys or []) if k in df.columns]
+    return complete_calendar(df, c.date, c.target, group_cols, carry, unknown=unknown)
+
+
+def carry_promo_price(df: pd.DataFrame, promo_col: str = "", price_col: str = ""):
+    """(frame, {column: agg}) to pass to `resample_to_frequency` so the promotion
+    flag (any day of the bucket) and the price (mean) survive an aggregation."""
+    from forecasting_core.validation.auto_correct import promotion_mask
+
+    carried = {}
+    if promo_col and promo_col in df.columns:
+        df = df.copy()
+        df[promo_col] = promotion_mask(df[promo_col]).astype(int)
+        carried[promo_col] = "max"
+    if price_col and price_col in df.columns:
+        df = df.copy()
+        df[price_col] = pd.to_numeric(df[price_col], errors="coerce")
+        carried[price_col] = "mean"
+    return df, carried
+
+
+def burst_corrections(censoring_report) -> list:
+    """The run notices for forward-buy bursts: what was lowered, what was only
+    flagged. Empty when the pass found nothing or the user kept the originals."""
+    bursts = getattr(censoring_report, "bursts", None)
+    if bursts is None:
+        return []
+    notes = []
+    if bursts.changed_anything:
+        notes.append(bursts.to_dict())
+    if bursts.n_pending_runs:
+        notes.append(bursts.pending_dict())
+    return notes
+
+
 def clean_history(df: pd.DataFrame, cfg):
     """Fill NaN demand, recover stockout-censored demand, THEN clip outliers.
 
-    Returns ``(frame, correction_log, censoring_report)``. Shared by
+    Returns ``(frame, correction_log, censoring_report)``; the censoring report
+    carries the suspected-stockout pass as ``.suspected`` and the forward-buy
+    burst pass as ``.bursts``. Shared by
     ``Pipeline.run`` and ``reforecast.prepare_history`` so the two can never
     prepare the history in different orders.
 
@@ -121,22 +203,61 @@ def clean_history(df: pd.DataFrame, cfg):
     a stockout day is no longer an outlier, and the clip judges what is left on
     the series as it really was. NaN demand is filled before recovery so the
     estimate reads the same numbers the clip would have.
+
+    SKUs with no stock data at all go through the suspected-stockout pass
+    instead (see censoring.recover_suspected_stockouts), in the same slot and
+    for the same reason: a stockout run lifted after the clip is lifted only
+    from wherever the clip left it.
+
+    The clip itself is the engine's default treatment, not a mandate: it is
+    skipped when the session says the user chose their own (`cleaning.
+    clip_outliers`), and it never touches a row the promotion column flags.
     """
-    from forecasting_core.data.censoring import recover_censored_demand
+    from forecasting_core.data.censoring import (
+        recover_censored_demand, recover_suspected_stockouts,
+    )
     from forecasting_core.validation.auto_correct import auto_correct_data
 
     c = cfg.columns
     val_cfg = _config_as_validation_dict(cfg)
+    inventory_col = getattr(c, "inventory", "") or ""
     df, fill_log = auto_correct_data(df, val_cfg, clip_outliers=False)
     df, censoring_report = recover_censored_demand(
         df, date_col=c.date, target_col=c.target,
         group_col=_primary_group(c),
-        inventory_col=getattr(c, "inventory", "") or "",
+        inventory_col=inventory_col,
     )
-    # No NaN is left, so this pass only clips; its log holds the clip alone.
-    df, clip_log = auto_correct_data(df, val_cfg, clip_outliers=True)
-    for correction in clip_log.corrections:
-        fill_log.add(correction)
+    cleaning = getattr(cfg, "cleaning", None)
+    # Forward buying / order batching: after the stock-confirmed recovery but
+    # BEFORE the suspected-stockout pass. A forward buy's valley can be zeros,
+    # and that pass would lift them as an empty shelf (+130-165 units on the
+    # reviewer's case) and leave the peak unvouched; here the burst pass takes
+    # the valley (it lifts it by what the peak gave, no more). Stock-confirmed
+    # stockout days are already lifted and flagged, and are not touched again.
+    # Before the clip, so the clip judges what is left.
+    if cleaning is None or cleaning.winsorise_bursts:
+        from forecasting_core.data.bursts import winsorise_bursts
+        df, censoring_report.bursts = winsorise_bursts(
+            df, date_col=c.date, target_col=c.target,
+            group_col=_primary_group(c),
+            promo_col=getattr(c, "promo", "") or "",
+            price_col=getattr(c, "price", "") or "",
+            apply_pending=bool(cleaning and cleaning.winsorise_trailing_bursts),
+        )
+    df, suspected_report = recover_suspected_stockouts(
+        df, date_col=c.date, target_col=c.target,
+        group_col=_primary_group(c),
+        inventory_col=inventory_col,
+    )
+    censoring_report.suspected = suspected_report
+    if cleaning is None or cleaning.clip_outliers:
+        # No NaN is left, so this pass only clips; its log holds the clip alone.
+        df, clip_log = auto_correct_data(
+            df, val_cfg, clip_outliers=True,
+            protected_col=getattr(c, "promo", "") or "",
+        )
+        for correction in clip_log.corrections:
+            fill_log.add(correction)
     return df, fill_log, censoring_report
 
 
@@ -152,10 +273,14 @@ class Pipeline:
         results = pipeline.run()
     """
 
-    def __init__(self, config, df: Optional[pd.DataFrame] = None):
+    def __init__(self, config, df: Optional[pd.DataFrame] = None,
+                 unknown_demand: Optional[pd.DataFrame] = None):
         from forecasting_core.config.config import SessionConfig
         self.config = config if isinstance(config, object) else SessionConfig.from_dict(config)
         self._df = df  # Optional pre-loaded DataFrame; if None, loads from cfg.data.path
+        # Rows the caller already dropped for an empty quantity (see
+        # unknown_demand_rows): calendar completion must not refill them.
+        self._unknown_demand = unknown_demand
         # SKUs where a naive baseline scored better than every real model. Set
         # by _select_champions; carried out in the run metadata rather than left
         # in a log line nobody reads.
@@ -196,12 +321,60 @@ class Pipeline:
         # week in which demand was truncated, and `last` would miss it whenever
         # the shelf was restocked before the week closed.
         inventory_col = getattr(c, "inventory", "") or ""
+        extra = {inventory_col: "min"} if inventory_col else {}
+        # The promotion flag and the price have to survive too, or the burst
+        # pass (and the clip) would read a promotion and the dip after it as
+        # an ordinary peak and valley. A bucket is a promotion when any of its
+        # days was; its price is the mean of its days.
+        df, carried = carry_promo_price(df, getattr(c, "promo", ""), getattr(c, "price", ""))
+        extra.update(carried)
         return resample_to_frequency(
             df, c.date, group_col, c.target, g.target_freq,
-            extra_cols={inventory_col: "min"} if inventory_col else None,
+            extra_cols=extra or None,
         )
 
+    def _unknown_after_resample(self, unknown: Optional[pd.DataFrame]) -> Optional[pd.DataFrame]:
+        """`unknown` dates mapped onto the buckets `_maybe_resample` produces.
+
+        A bucket counts as unknown when at least one of its days was; buckets
+        that also hold a known day exist anyway, so this only ever stops a
+        bucket made of nothing but empty quantities from being written as 0.
+        """
+        g = self.config.granularity
+        if unknown is None or unknown.empty or g.strategy != "aggregate" or not g.target_freq:
+            return unknown
+        c = self.config.columns
+        keys = [k for k in [_primary_group(c), c.date] if k]
+        absent = [k for k in keys if k not in unknown.columns]
+        if absent:
+            # Nothing to resample them by — and nothing completion could match
+            # them to either. Skipped, said, never a KeyError mid-training.
+            log.warning(
+                "Unknown-quantity days carry no %s; they cannot be mapped onto "
+                "the resampled buckets and are not excluded from completion.",
+                absent)
+            return None
+        marked = unknown.copy()
+        marked[c.target] = 1.0
+        inventory_col = getattr(c, "inventory", "") or ""
+        if inventory_col:
+            marked[inventory_col] = np.nan
+        bucketed = self._maybe_resample(marked)
+        keep = [col for col in unknown.columns if col in bucketed.columns]
+        return bucketed.loc[bucketed[c.target] > 0, keep]
+
     def run(self, on_progress: Optional[Callable[[dict], None]] = None) -> PipelineResults:
+        """Execute the full pipeline end-to-end — see `_run`.
+
+        Every score in the run is computed with the tenant's own stockout
+        multiplier: the scope is opened here, around everything, so no runner
+        has to be handed it (see evaluation/metrics.py).
+        """
+        from forecasting_core.evaluation.metrics import stockout_multiplier_scope
+        with stockout_multiplier_scope(self.config.business.stockout_cost_multiplier):
+            return self._run(on_progress)
+
+    def _run(self, on_progress: Optional[Callable[[dict], None]] = None) -> PipelineResults:
         """
         Execute the full pipeline end-to-end.
 
@@ -275,14 +448,25 @@ class Pipeline:
             df = self._df.copy()
         else:
             log.info("Pipeline: loading data from disk...")
-            df = DataLoader().load(cfg.data.path, cfg.data.sql_engine)
+            df = DataLoader().load(cfg.data.path, cfg.data.sql_engine,
+                                   text_columns=list(c.group_keys or []))
 
         df[c.date] = pd.to_datetime(df[c.date])
+        unknown = [u for u in (self._unknown_demand, unknown_demand_rows(df, cfg))
+                   if u is not None and len(u)]
+        unknown = pd.concat(unknown, ignore_index=True) if unknown else None
         df = df.dropna(subset=[c.target]).sort_values(
             [_primary_group(c), c.date] if _primary_group(c) else [c.date]
         ).reset_index(drop=True)
 
         df = self._maybe_resample(df)
+
+        # 1c. Trading days a series has no row for are days it sold nothing.
+        # After the resample, so an aggregated session completes the calendar
+        # it actually trains on. Days whose quantity was empty are unknown and
+        # stay out, whatever dropped them.
+        df, calendar_report = complete_history_calendar(
+            df, cfg, unknown=self._unknown_after_resample(unknown))
 
         # Resolve group_cols: use configured group_keys filtered to columns
         # actually present in the DataFrame so that multi-key configs (e.g.
@@ -686,9 +870,21 @@ class Pipeline:
                 # measurements. Silently rewriting someone's sales figures and
                 # only logging it would be the worst version of this feature.
                 "corrections": correction_log.to_list() + (
+                    [calendar_report.to_dict()]
+                    if calendar_report.changed_anything else []
+                ) + (
                     [censoring_report.to_dict()]
                     if censoring_report.changed_anything else []
-                ),
+                ) + (
+                    [censoring_report.suspected.to_dict()]
+                    if censoring_report.suspected is not None
+                    and censoring_report.suspected.changed_anything else []
+                ) + (
+                    # Zero runs too long to lift: said, never altered.
+                    [censoring_report.suspected.long_runs_dict()]
+                    if censoring_report.suspected is not None
+                    and censoring_report.suspected.long_run_days else []
+                ) + burst_corrections(censoring_report),
                 "censoring": censoring_report.to_dict(),
                 # SKUs no trained model could beat a naive forecast on. Worth
                 # telling a distributor about: it is the honest signal that the
@@ -953,11 +1149,11 @@ class Pipeline:
           column) for the ML/global rows, in each statistical runner's own
           `horizon_steps` for the rest — not hidden, but two SKUs' figures can
           still cover different numbers of steps.
-        * `cost` uses the product's standard 3:1 shortfall-to-surplus ratio for
-          every tenant, not the tenant's configured stockout multiplier. The
-          configured value drives the actual order quantity; here it would only
-          have to be threaded through six model runners to change a ranking it
-          rarely reorders.
+        * `cost` and `cost_horizon` are scored with the tenant's configured
+          stockout multiplier: `run` opens `stockout_multiplier_scope` for the
+          whole run and every runner's `evaluate_all` reads it — including
+          the per-SKU Trainer's worker threads, which run in a copy of the
+          caller's context, and the hyperparameter tuner.
         """
         champions: Dict[str, str] = {}
         self._outperformed_by_baseline = []

@@ -610,10 +610,29 @@ def _parse_stock_rows(
     return rows, errors, skipped_no_sku, ambiguous_cells
 
 
+def _absent_plan(user, existing_keys: set, rows: list[dict], default_wh: str, in_scope,
+                 named_skus: set) -> tuple[list[tuple], list[tuple]]:
+    """(pairs "absent = 0" would zero, pairs it leaves alone because a live
+    inventory sync owns their stock). A SKU the file names but whose row was
+    rejected is not absent (`named_skus`)."""
+    from backend.inventory_sync import ownership
+    gone = stock_import.absent_pairs(existing_keys, rows, default_wh, in_scope, named_skus)
+    if not gone:
+        return [], []
+    found = ownership.owned_keys(user.tenant_id, skus=sorted({s for s, _ in gone}))
+    if found.get("truncated"):
+        # The ownership list is incomplete: zeroing could hit a synced row, so
+        # nothing is zeroed and every pair is reported as left alone.
+        return [], list(gone)
+    owned = {(i["sku"], i["warehouse"]) for i in found["items"]}
+    return [g for g in gone if g not in owned], [g for g in gone if g in owned]
+
+
 @router.post("/bulk/preview")
 async def bulk_import_preview(
     file: UploadFile = File(...),
     mapping: Optional[str] = Form(default=None),
+    warehouse: Optional[str] = Form(default=None),
     user: CurrentUser = Depends(require_analyst_or_above),
 ):
     """
@@ -662,7 +681,30 @@ async def bulk_import_preview(
     visible = (lambda w: wscope.in_scope(user, w)) if wscope.is_scoped(user) else None
     synced_overwrites = ownership.overwrites_for(user.tenant_id, rows, warehouse_visible=visible)
 
+    # The two per-load choices, each with its default and the rows it touches.
+    # Counted the way the import will treat them: rows are collapsed on
+    # (product, warehouse) and "absent" only looks inside the warehouses the
+    # file covers (rows naming none go to `warehouse`, else the default one).
+    default_wh = wh_svc.resolve_canonical_name(user.tenant_id, (warehouse or "").strip() or None)
+    canon = {raw: wh_svc.resolve_canonical_name(user.tenant_id, raw or default_wh)
+             for raw in {r.get("warehouse") for r in rows}}
+    keyed = [{**r, "warehouse": canon[r.get("warehouse")]} for r in rows]
+    _, repeated = stock_import.collapse_duplicates(keyed, stock_import.DUPLICATES_LAST)
+    in_scope = (lambda w: wscope.in_scope(user, w)) if wscope.is_scoped(user) else None
+    absent, absent_synced = _absent_plan(
+        user, svc.list_stock_keys(user.tenant_id), keyed, default_wh, in_scope,
+        named_skus={e["sku"] for e in errors if e.get("sku")} | {r["sku"] for r in no_stock})
+    import_options = {
+        "absent_skus": {"default": stock_import.ABSENT_KEEP,
+                        "choices": list(stock_import.ABSENT_MODES), "affected_rows": len(absent),
+                        # Left alone even if "zero" is chosen: stock a live sync owns.
+                        "skipped_synced": len(absent_synced)},
+        "duplicate_rows": {"default": stock_import.DUPLICATES_LAST,
+                           "choices": list(stock_import.DUPLICATE_MODES), "affected_rows": repeated},
+    }
+
     return ok({
+        "import_options": import_options,
         "synced_overwrites": synced_overwrites,
         "format": fmt,
         "separator": sep,
@@ -704,10 +746,19 @@ async def bulk_import(
     warehouse: Optional[str] = Form(default=None),
     thousands_dot: Optional[bool] = Form(default=None),
     only_fill_missing: bool = Form(default=False),
+    absent_skus: str = Form(default=stock_import.ABSENT_KEEP),
+    duplicate_rows: str = Form(default=stock_import.DUPLICATES_LAST),
     user: CurrentUser = Depends(require_analyst_or_above),
 ):
     """
     Import stock from a CSV or Excel file.
+
+    Two choices per load (the preview shows each default and how many rows it
+    touches): `absent_skus` = keep | zero — what happens to a product already on
+    file that this file does not list (zero applies only inside the warehouses
+    the file covers); `duplicate_rows` = last | sum — a (product, warehouse)
+    repeated in the file keeps the later values, or adds up the stock of the
+    repeats (one row per lot).
 
     Columns are matched by alias, accent- and case-blind, so a real ERP export
     ('Código', 'Existencia', 'Costo Unitario', separated by ';') imports with
@@ -725,6 +776,10 @@ async def bulk_import(
     unit_cost, sale_price, moq, supplier, notes.
     """
     from backend.utils.uploads import read_capped
+    if absent_skus not in stock_import.ABSENT_MODES or duplicate_rows not in stock_import.DUPLICATE_MODES:
+        raise AppError("inventory_import_option_invalid",
+                       "Unknown import option.", status_code=422,
+                       params={"absent_skus": absent_skus, "duplicate_rows": duplicate_rows})
     content = await read_capped(file)
 
     # Parsing is CPU-bound over the whole file — a 3k-row sheet is thousands of
@@ -802,6 +857,8 @@ async def bulk_import(
     # count the user is shown has to be taken before that.
     total_read = len(rows)
     stats = {"duplicates": 0}
+    # SKUs the file names, usable or not: a rejected row is not an absent product.
+    named_skus = {r["sku"] for r in rows} | {e["sku"] for e in errors if e.get("sku")}
     # Rows the writer could not persist. Filled inside the worker thread below
     # and merged into the same `errors` channel the parse stage already uses:
     # to the person holding the file, "row 41 never saved" and "row 41 was
@@ -839,15 +896,9 @@ async def bulk_import(
         # count), and dropping the earlier row's fields would lose data the
         # file did contain. Later values still win per field, which is the only
         # defensible reading of "the file says it twice".
-        deduped: dict[tuple, dict] = {}
-        for r in rows:
-            key = (r["sku"], r["warehouse"])
-            if key in deduped:
-                stats["duplicates"] += 1
-                deduped[key].update(r)
-            else:
-                deduped[key] = r
-        rows[:] = list(deduped.values())
+        collapsed, repeated = stock_import.collapse_duplicates(rows, duplicate_rows)
+        stats["duplicates"] += repeated
+        rows[:] = collapsed
 
         # One lock for the whole import. Without it, two CSVs uploaded at the
         # same moment each counted the catalogue before either had written, and
@@ -895,8 +946,27 @@ async def bulk_import(
         # collects the rows that were read from the file and did not reach the
         # database, so the response can name them instead of leaving "83 of 120"
         # as the only signal (stability 11.34).
-        return svc.bulk_upsert(user.tenant_id, rows, failures=write_failures,
-                               only_fill_missing=only_fill_missing)
+        written = svc.bulk_upsert(user.tenant_id, rows, failures=write_failures,
+                                  only_fill_missing=only_fill_missing)
+        if absent_skus == stock_import.ABSENT_ZERO:
+            # Products on file that this file does not list, inside the
+            # warehouses it covers: their stock becomes 0 (the buyer chose
+            # "the file is the whole truth"). Never overwritten-by-hand filter:
+            # that toggle protects values the file DOES carry.
+            in_scope = (lambda w: wscope.in_scope(user, w)) if wscope.is_scoped(user) else None
+            gone, synced = _absent_plan(user, existing_keys, rows, wh_svc.DEFAULT_WAREHOUSE, in_scope, named_skus)
+            stats["absent_skipped_synced"] = len(synced)
+            if only_fill_missing:
+                # "Do not overwrite" wins over "the file is everything": the
+                # quantities stay, and the result says how many were left.
+                stats["absent_skipped_only_fill"] = len(gone)
+                gone = []
+            if gone:
+                stats["absent_zeroed"] = svc.bulk_upsert(
+                    user.tenant_id,
+                    [{"sku": sku, "warehouse": wh, "current_stock": 0} for sku, wh in gone],
+                    failures=write_failures)
+        return written
 
     count = await asyncio.to_thread(_check_and_write)
     result = {
@@ -905,6 +975,11 @@ async def bulk_import(
         # Echoed so the screen can say which reading it used rather than
         # leaving the buyer to infer it from the numbers.
         "only_fill_missing": only_fill_missing,
+        "absent_skus": absent_skus,
+        "duplicate_rows_mode": duplicate_rows,
+        "absent_zeroed": stats.get("absent_zeroed", 0),
+        "absent_skipped_synced": stats.get("absent_skipped_synced", 0),
+        "absent_skipped_only_fill": stats.get("absent_skipped_only_fill", 0),
         "format": fmt,
         # What we read the file as, so the UI can say "we took Existencia as
         # your stock" instead of leaving the user guessing.
@@ -1212,21 +1287,27 @@ def inventory_status(
                     # never narrowed by a filter): see count_stocked_outside.
                     "stocked_outside_forecast": snap["stocked_outside"],
                 },
+                "stores_without_warehouse": snap["stores_unmatched"],
                 "computed_at": snap["computed_at"],
             })
 
     # Both views share the source-then-filter shape; only the response
     # envelope differs.
     scoped = wscope.is_scoped(user)
+    # Decoded once and shared: the status rows and the unmatched-stores list
+    # both need the session's forecasts.
+    from backend.db import session_store
+    live_forecasts = session_store.get_forecasts(user.tenant_id, session_id) or {}
     if by_warehouse or scoped:
         # A scoped caller always gets the per-warehouse computation, restricted
         # to their warehouses: the tenant-wide row blends in stock and demand of
         # warehouses they may not see. `scoped_status_rows` also removes any
         # transfer pointing at a warehouse outside the scope.
         items = wscope.scoped_status_rows(user, svc.get_inventory_status_by_warehouse(
-            user.tenant_id, session_id, service_level, period))
+            user.tenant_id, session_id, service_level, period, forecasts=live_forecasts))
     else:
-        items = svc.get_inventory_status(user.tenant_id, session_id, service_level, period)
+        items = svc.get_inventory_status(user.tenant_id, session_id, service_level, period,
+                                         forecasts=live_forecasts)
     # Counted over the whole list, before any filter narrows it. Not for the
     # per-warehouse views: their rows are (sku, warehouse) pairs over a scope.
     stocked_outside = (None if by_warehouse or scoped else
@@ -1268,6 +1349,7 @@ def inventory_status(
             "coverage_unit": _COVERAGE_UNIT.get(period, "day"),
             "items": shown,
             "page": page,
+            "stores_without_warehouse": svc.stores_without_warehouse(user.tenant_id, session_id, live_forecasts),
             "summary": {
                 "total_rows": len(items),
                 "order_now": sum(1 for i in items if i["signal"] == "PEDIR_YA"),
@@ -1303,6 +1385,9 @@ def inventory_status(
             "total_inventory_value": round(total_value, 2),
             **({"stocked_outside_forecast": stocked_outside} if stocked_outside is not None else {}),
         },
+        # Stores in the sales that match no warehouse, listed so the screen can
+        # say which (the per-warehouse view would show them as places).
+        "stores_without_warehouse": svc.stores_without_warehouse(user.tenant_id, session_id, live_forecasts),
         "computed_at": datetime.now(timezone.utc).isoformat(),
     })
 

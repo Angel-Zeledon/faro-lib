@@ -65,7 +65,7 @@ export const depth: LessonDepth = {
       title: "Adjusting the forecast by hand",
       body: [
         "When you know something the history does not, adjust the product. It is done in **Inventory**, by opening a row (**Show calculation**), under **Forecast adjustments**. You can change a percentage or add units over a period. Analysts and administrators do it, and a reason is required. The change cannot go below -100% or above +1,000%, and one adjustment covers at most 400 days.",
-        "The adjustment reaches the order in proportion to the days it covers inside the lead time. A +30% during 6 of 15 days raises the demand of that window by 12%, not by 30%. The breakdown names who adjusted, how much and why. A new adjustment over the same dates replaces the previous one, and a 0 clears the effect without erasing the record.",
+        "The adjustment reaches the order only on the days it covers, inside the whole period the order has to cover (lead time plus order frequency). A +30% during 6 days adds 30% of what sells in those 6 days, not 30% of the whole period. The breakdown names who adjusted, how much and why. A new adjustment over the same dates replaces the previous one, and a 0 clears the effect without erasing the record.",
         "When the sales arrive, the **Value of your forecast adjustments** card compares the adjusted forecast with the one the model made on its own, on the same sales. An improvement of more than 2% says your adjustments helped; a worsening of more than 2%, that they got in the way. With fewer than 5 points it gives no opinion.",
       ],
       steps: [
@@ -79,7 +79,7 @@ export const depth: LessonDepth = {
     {
       title: "Events, one-off periods, announced orders and new products",
       body: [
-        "An **event** (Easter, Black Friday) raises the demand of every product, or of one category, family or product with **Adjust per product**. It is recorded in **Inventory**, under **Events and seasons**, with a multiplier from ×1.2 to ×3.0. It is also spread over the days it covers inside the lead time. The **LatAm calendar** tab brings known dates by country, and its multipliers are a starting estimate.",
+        "An **event** (Easter, Black Friday) raises the demand of every product, or of one category, family or product with **Adjust per product**. It is recorded in **Inventory**, under **Events and seasons**, with a multiplier from ×1.2 to ×3.0. It also counts only on the days it covers inside the period the order has to cover (lead time plus order frequency), even if they fall after the order arrives. The **LatAm calendar** tab brings known dates by country, and its multipliers are a starting estimate.",
         "A **one-off period** is the opposite: something that happened and will not repeat, such as a single huge order. It is excluded in **Forecasts**, below the chart, and it is replaced by the typical value of its neighbors at the next training. A **commitment** is a future order a customer already announced: in **Analysis**, **Committed demand**, it counts the quantity times its probability if the delivery falls inside what your order has to cover.",
         "A **new** product has no history. With **Forecast by analogy** you say which products it will resemble (up to 5) and with what factor (from 0.1 to 10). Its range is 1.5 times wider than those products' range, and its own model replaces it as soon as there is one. A product with **intermittent** sales (40% or more of the periods at zero) has models made for that case. If the **Purchasing Panel** warns that its cushion cannot guarantee the level you chose, check the quantity before approving.",
       ],
@@ -139,14 +139,14 @@ export const depth: LessonDepth = {
       title: "How much a +30% adjustment for six days moves",
       situation: "A product sells 40 per day according to the forecast. The supplier takes 15 days, no order frequency is declared (the app assumes 7 days, so 22 are covered) and the safety stock is 90. You have 500 and nothing is on the way. You adjust +30% for the next 6 days because of a promotion.",
       steps: [
-        "Share of the window it covers: 6 ÷ 15 = 0.4.",
-        "Window multiplier: 1 + 0.4 × 0.30 = 1.12.",
-        "Demand with the adjustment: 40 × 1.12 = 44.8 per day.",
+        "The 6 promotion days fall inside the 22 the order covers (15 of lead time and 7 of order frequency).",
+        "Extra units on those days: 40 × 0.30 × 6 = 72.",
+        "Demand over the 22 days: 40 × 22 + 72 = 952.",
         "Reorder point before: 40 × 22 + 90 = 970. Suggested order before: 970 - 500 = 470.",
-        "Reorder point with the adjustment: 44.8 × 22 + 90 = 1,075.6. Suggested order with the adjustment: 1,075.6 - 500 = 575.6, rounded up to 576.",
-        "Check: the rate rises 4.8 per day and is projected over the 22 days to cover: 4.8 × 22 = 105.6, and 576 - 470 = 106.",
+        "Reorder point with the adjustment: 952 + 90 = 1,042. Suggested order with the adjustment: 1,042 - 500 = 542.",
+        "Check: 542 - 470 = 72.",
       ],
-      result: "The adjustment adds 106 units to the order. That is less than raising all 22 days by 30% (264), because only 6 of the 15 lead-time days are promotion days, but more than the 72 extra units that would sell in those 6 days: the adjusted rate applies to the whole period to cover.",
+      result: "The adjustment adds 72 units to the order, exactly what sells extra in those 6 days. The adjustment counts only on the days it covers: the other 16 days of the period keep selling 40.",
     },
     {
       title: "A new product by analogy",
@@ -191,7 +191,7 @@ export const depth: LessonDepth = {
         "They press **Simulate** on that event to see which products would not make it and by what date to order.",
         "They open the notebooks row and read that an active event affects the calculation.",
       ],
-      outcome: "The window multiplier is 1 + 8 ÷ 20 × 1.5 = 1.6: daily sales go from 30 to 48. Since the app assumes 7 days of order frequency, 27 days are covered: demand goes from 810 to 1,296. The difference, 486, is 30 × 0.6 × 27. The suggestion goes up by 486 units without touching the saved forecast.",
+      outcome: "The 8 season days fall inside the 27 the order covers (20 of lead time and the 7 days of order frequency the app assumes). On those days 30 × 1.5 = 45 more sell per day: 360 extra units, and demand goes from 810 to 1,170. The suggestion goes up by 360 units without touching the saved forecast.",
     },
     {
       title: "A launch with no history",
@@ -306,9 +306,9 @@ export const depth: LessonDepth = {
   ],
   questions: [
     {
-      q: "Your supplier takes 20 days. You adjust a product's forecast by +20% for only 5 of those days. How much does the demand used to calculate the order go up?",
+      q: "Your supplier takes 13 days and you order every 7, so the order covers 20 days. You adjust a product's forecast by +20% for only 5 of those days. How much does the demand used to calculate the order go up?",
       options: ["5%", "20%", "4%", "25%"],
-      why: "The adjustment is spread over the days it covers inside the lead time: 5 ÷ 20 × 20% = 5%. The other 15 days are ordinary.",
+      why: "The adjustment counts only on the days it covers, inside the 20 the order covers: 5 ÷ 20 × 20% = 5%. The other 15 days are ordinary.",
       more: "/docs/tutorial-inventario/inventario",
     },
     {
@@ -363,7 +363,7 @@ export const depth: LessonDepth = {
         "A one-off period exclusion with the dates of Easter week",
         "A version of the Demand plan approved before the holiday",
       ],
-      why: "The event enters the suggested quantity when it falls inside the lead time. Scenarios only simulates, excluding is for something that already happened and the Demand plan is a record.",
+      why: "The event enters the suggested quantity when it falls inside the period the order covers (lead time plus order frequency). Scenarios only simulates, excluding is for something that already happened and the Demand plan is a record.",
       more: "/docs/tutorial-datos-y-analisis/escenarios",
     },
   ],

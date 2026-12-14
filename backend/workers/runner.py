@@ -124,6 +124,11 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             # passing the canonical default here would flag every row in the
             # dataset as censored and inflate the whole tenant's forecast.
             "inventory":  cmap.get("inventory") or "",
+            # Same rule for the promotion flag: only a column the user mapped.
+            # The engine's outlier clip never flattens a row it flags.
+            "promo":      cmap.get("promo") or "",
+            # And the price: a burst on a price drop is read as a forward buy.
+            "price":      cmap.get("price") or "",
         }
     else:
         # Legacy path: columns_cfg has flat sku_column / date_column / target_column
@@ -137,6 +142,8 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             # Legacy sessions have no canonical mapping and therefore no
             # inventory column to point at; censoring stays off for them.
             "inventory":  columns_cfg.get("inventory_column", "") or "",
+            "promo":      "",
+            "price":      "",
         }
 
     return {
@@ -146,11 +153,15 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             "date_freq": None,
         },
         "columns": cols_dict,
-        "_gap_fill": columns_cfg.get("gap_fill", "leave"),
+        # The runner's own reindex strategies (zero/forward/interpolate),
+        # applied before the engine. Unset means none of them; the engine's
+        # calendar completion below is a separate, default step.
+        "_gap_fill": columns_cfg.get("gap_fill") or "leave",
+        "cleaning": _engine_cleaning(columns_cfg),
         "_outlier_config": columns_cfg.get("outlier_config", {}),
         # The answers the user gave at the pre-training gate,
         # {issue_type: option_code} — see forecasting_core.data.gate.
-        "_remediations": columns_cfg.get("remediations") or {},
+        "_remediations": _effective_remediations(columns_cfg, dataset_id, tenant_id),
         # Stash schema_version + canonical_mapping so run_training_job can apply defaults
         "_schema_version": schema_version,
         "_canonical_mapping": cmap,
@@ -196,6 +207,57 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             "holding_cost_pct": business_cfg.get("holding_cost_pct", 0.20),
             "stockout_cost_multiplier": business_cfg.get("stockout_cost_multiplier", 3.0),
         },
+    }
+
+
+def _engine_cleaning(columns_cfg: dict) -> dict:
+    """What the engine may do to the history before training.
+
+    `complete_calendar` (default on): every series gets a demand-0 row for each
+    trading day of the file it has no row for — a sparse ERP export otherwise
+    reads a slow mover as one that never sells zero. The gate asks about it
+    (`sparse_calendar`): `calendar_leave` turns it off, `calendar_complete`
+    keeps it on, and that answer wins over the session's own setting, as the
+    gate's answers do for the dataset-wide gap. Unanswered, it is off only when
+    the session explicitly stores `gap_fill: "leave"`. The gate's `gaps_leave`
+    answer does NOT turn it off: it answers the dataset-wide gap, a stretch
+    where no product has a row, and completion never fills a date no product
+    has.
+
+    `winsorise_bursts` (default on) / `winsorise_trailing_bursts` (default off):
+    forward-buy and order-batching bursts lowered to their baseline for
+    training (data/bursts.py). The gate lists them (`forward_buy_bursts`) and
+    the answer is stored with the session: `bursts_keep` keeps the original
+    values, `bursts_winsorise` is the default (confirmed bursts only), and
+    `bursts_winsorise_pending` also lowers the peaks that reach the end of the
+    history and have no valley yet. Flagged promotion days are never touched.
+
+    `clip_outliers` (default on): the engine's IQR x3 safety clip. It is the
+    default treatment, so it steps aside once the user has chosen one — at the
+    gate (`outliers_leave` included: "leave them in" means leave them in) or as
+    a configured strategy.
+    """
+    remediations = _remediation_choices(columns_cfg)
+    outlier_cfg = columns_cfg.get("outlier_config")
+    outlier_cfg = outlier_cfg if isinstance(outlier_cfg, dict) else {}
+    chose_outliers = (
+        remediations.get("outliers") in _OUTLIER_STRATEGY_BY_OPTION
+        or (outlier_cfg.get("strategy") or "leave") != "leave"
+        or bool(outlier_cfg.get("per_sku_overrides"))
+    )
+    calendar_choice = remediations.get("sparse_calendar")
+    if calendar_choice == "calendar_leave":
+        complete = False
+    elif calendar_choice == "calendar_complete":
+        complete = True
+    else:
+        complete = columns_cfg.get("gap_fill") != "leave"
+    burst_choice = remediations.get("forward_buy_bursts")
+    return {
+        "complete_calendar": complete,
+        "clip_outliers": not chose_outliers,
+        "winsorise_bursts": burst_choice != "bursts_keep",
+        "winsorise_trailing_bursts": burst_choice == "bursts_winsorise_pending",
     }
 
 
@@ -874,11 +936,14 @@ def _drop_out_of_range_dates(df: "pd.DataFrame", date_col: str,
 
 
 def _apply_non_numeric_policy(df: "pd.DataFrame", target_col: str, mode: str,
-                              notes: "list | None" = None) -> "pd.DataFrame":
+                              notes: "list | None" = None,
+                              unknown: "list | None" = None) -> "pd.DataFrame":
     """`$10`, `10 kg`, `N/D`, `-` in the quantity column.
 
     Coerced to NaN and dropped further downstream without a word — the user's
     file said something and the product silently decided it said nothing.
+
+    `unknown`: dropped rows are appended to it — see `_apply_null_target_policy`.
     """
     import pandas as pd
 
@@ -912,6 +977,8 @@ def _apply_non_numeric_policy(df: "pd.DataFrame", target_col: str, mode: str,
         out[target_col] = direct.where(~bad, 0.0)
         _note(notes, "PREP_NON_NUMERIC_AS_ZERO", n_rows=n, column=target_col)
     else:  # drop
+        if unknown is not None:
+            unknown.append(df.loc[bad].copy())
         out = df.loc[~bad].copy()
         out[target_col] = pd.to_numeric(
             out[target_col].astype(str).str.strip().str.replace(",", ".", regex=False),
@@ -922,8 +989,15 @@ def _apply_non_numeric_policy(df: "pd.DataFrame", target_col: str, mode: str,
 
 
 def _apply_null_target_policy(df: "pd.DataFrame", target_col: str, mode: str,
-                              notes: "list | None" = None) -> "pd.DataFrame":
-    """Empty quantity cells — a different question from unreadable text."""
+                              notes: "list | None" = None,
+                              unknown: "list | None" = None) -> "pd.DataFrame":
+    """Empty quantity cells — a different question from unreadable text.
+
+    `unknown`: the rows dropped here are appended to it. The engine completes
+    each product's calendar with demand 0 on the days it has no row; a day the
+    user dropped for an empty quantity must reach it as UNKNOWN, or completion
+    writes back the very 0 the user declined (see `_unknown_demand_frame`).
+    """
     import pandas as pd
 
     if not target_col or target_col not in df.columns or mode not in ("zero", "drop"):
@@ -938,9 +1012,52 @@ def _apply_null_target_policy(df: "pd.DataFrame", target_col: str, mode: str,
         out[target_col] = values.fillna(0.0)
         _note(notes, "PREP_NULL_TARGET_AS_ZERO", n_rows=n, column=target_col)
         return out
+    if unknown is not None:
+        unknown.append(df.loc[missing].copy())
     out = df.loc[~missing].copy()
     _note(notes, "PREP_NULL_TARGET_ROWS_DROPPED", n_rows=n, column=target_col)
     return out
+
+
+def _identity_norm(values: "pd.Series") -> "pd.Series":
+    """The spelling-insensitive form `_unify_group_values` groups codes by."""
+    return values.astype(str).str.strip().str.casefold().str.replace(r"\s+", " ", regex=True)
+
+
+def _follow_unified_keys(unknown: "pd.DataFrame", before: "pd.DataFrame",
+                         after: "pd.DataFrame", group_cols: "list | str | None"
+                         ) -> "pd.DataFrame":
+    """Re-key rows set aside before `_unify_group_values` ran the way it re-keyed
+    the frame: `sku-1` dropped earlier must still name the product `SKU-1`."""
+    if isinstance(group_cols, str):
+        group_cols = [group_cols]
+    out = unknown.copy()
+    for col in (group_cols or []):
+        if col not in out.columns or col not in before.columns or col not in after.columns:
+            continue
+        lookup = dict(zip(_identity_norm(before[col]), after[col].loc[before.index]))
+        out[col] = _identity_norm(out[col]).map(lookup).fillna(out[col])
+    return out
+
+
+def _unknown_demand_frame(parts: list, date_col: str,
+                          group_cols: "list | str | None") -> "pd.DataFrame | None":
+    """(series keys, date) of the rows dropped for an empty or unreadable
+    quantity, in the shape the engine's calendar completion reads."""
+    import pandas as pd
+
+    if not parts:
+        return None
+    if isinstance(group_cols, str):
+        group_cols = [group_cols]
+    rows = pd.concat(parts, ignore_index=True)
+    cols = [c for c in (group_cols or []) if c in rows.columns]
+    if date_col not in rows.columns:
+        return None
+    out = rows[cols + [date_col]].copy()
+    out[date_col] = pd.to_datetime(out[date_col], errors="coerce")
+    out = out.dropna(subset=[date_col])
+    return out if len(out) else None
 
 
 def _unify_group_values(df: "pd.DataFrame", group_cols: "list | str | None",
@@ -961,7 +1078,7 @@ def _unify_group_values(df: "pd.DataFrame", group_cols: "list | str | None",
     total_merged = 0
     for col in group_cols:
         raw = out[col].astype(str)
-        norm = raw.str.strip().str.casefold().str.replace(r"\s+", " ", regex=True)
+        norm = _identity_norm(raw)
         # Keep a human-readable label: the most frequent raw spelling wins, so
         # the SKU shown on the semáforo is one the user recognises.
         canonical = (
@@ -1123,6 +1240,57 @@ _OUTLIER_STRATEGY_BY_OPTION = {
     "outliers_clip_iqr": "iqr_fence",
     "outliers_winsorize": "winsorize_sigma",
 }
+
+
+def _effective_remediations(columns_cfg: dict, dataset_id: "str | None", tenant_id: str) -> dict:
+    """The gate answers the run obeys: what is remembered on the dataset about
+    how its file is written, then the session's own choices (which win)."""
+    from backend.datasets.service import stored_format_answers
+    own = columns_cfg.get("remediations") or {}
+    ds = get_dataset(tenant_id, dataset_id) if dataset_id else None
+    return {**stored_format_answers(ds), **(own if isinstance(own, dict) else {})}
+
+
+def _apply_dot_thousands(df, target_col: str, path: str, choice: "str | None",
+                         notes: "list | None" = None):
+    """Apply the answer to "is the dot in `1.250` thousands or decimal?".
+
+    A CSV reaches the engine with "1.250" already read as 1.25 (the decimal
+    reading is the loader's), so only "thousands" needs work: the column is read
+    again as written and ONLY the cells shaped like a thousands group
+    (`1.250`, `12.500.000`) lose their dots. The answer is remembered on the
+    dataset and meets every later file, so a column that also holds a cell that
+    can only be a decimal ("3.50", "0.125") is left alone and said so: those
+    cells must not be scaled by an answer given about another file."""
+    if choice == "separator_dot_is_decimal":
+        return df          # the loader's own reading
+    if choice != "separator_dot_is_thousands" or target_col not in df.columns:
+        return df
+    import pandas as pd
+    from backend.dataframes.io import read_column_as_text
+    from forecasting_core.data.gate import _ANY_COMMA_DECIMAL, _DOT_DECIMAL, _DOT_THEN_THREE
+    raw = read_column_as_text(path, target_col)
+    if raw is None or not df.index.isin(raw.index).all():
+        log.warning("dot-thousands answer not applied to %r: the file could not be re-read", target_col)
+        return df
+    text = raw.reindex(df.index).dropna().astype(str).str.strip()
+    if text.str.contains(_DOT_DECIMAL).any() or text.str.contains(_ANY_COMMA_DECIMAL).any():
+        log.warning("dot-thousands answer not applied to %r: the column also holds decimals", target_col)
+        _note(notes, "PREP_NUMBER_FORMAT_DOT_THOUSANDS_REFUSED", "warning", column=target_col)
+        return df
+    hit = text.str.match(_DOT_THEN_THREE)
+    if not hit.any():
+        return df
+    numeric = pd.to_numeric(text[hit].str.replace(".", "", regex=False), errors="coerce")
+    if numeric.isna().any():
+        return df
+    out = df.copy()
+    col = out[target_col].astype(float)
+    col.loc[numeric.index] = numeric
+    out[target_col] = col
+    _note(notes, "PREP_NUMBER_FORMAT_DOT_THOUSANDS", "warning",
+          n_rows=int(hit.sum()), column=target_col)
+    return out
 
 
 def _remediation_choices(columns_cfg: dict) -> dict:
@@ -1446,6 +1614,8 @@ def _compute_excluded_skus(df, group_col, forecasts: dict, min_history: int) -> 
 # payload. They are grouped by code, so the cap is on distinct codes.
 MAX_WARNING_CODES = 20
 MAX_WARNING_SAMPLES = 5
+# Adjustments a burst notice carries (one line each on screen).
+MAX_NOTICE_ADJUSTMENTS = 20
 
 
 def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
@@ -1510,7 +1680,12 @@ def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
     # can only say "we adjusted some numbers" — and for a correction that
     # REWRITES the user's own sales figures, the difference is whether they can
     # reconcile our output against their file at all.
-    _COUNT_KEYS = ("n_recovered", "n_flagged", "units_recovered", "n_rows", "n_periods")
+    _COUNT_KEYS = ("n_recovered", "n_flagged", "units_recovered", "n_rows", "n_periods",
+                   "n_runs", "units_removed")
+    # Numbers a notice names that are NOT a sign it rewrote anything (a flagged
+    # forward-buy peak that was left alone, units put back into a valley): they
+    # travel, but do not rank the notice with the corrections that changed values.
+    _INFO_KEYS = ("n_pending_days", "n_pending_runs", "excess_units", "units_restored")
     mapped = [
         {
             "action": c.get("action") or "",
@@ -1521,12 +1696,17 @@ def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
                 else len(c.get("skus_affected") or [])
             ),
             **{k: c[k] for k in _COUNT_KEYS if c.get(k) is not None},
+            **{k: c[k] for k in _INFO_KEYS if c.get(k) is not None},
             # Where the stock that judged a stockout came from: the user's own
             # mapped column ("file") or the recorded snapshots ("snapshots").
             # A buyer reconciling against the file needs to know the evidence
             # was not in it.
             **({"inventory_source": c["inventory_source"]}
                if c.get("inventory_source") else {}),
+            # Forward-buy bursts: which product and days were lowered (or only
+            # flagged), the first few, so the user can check them in the file.
+            **({"adjustments": list(c["adjustments"])[:MAX_NOTICE_ADJUSTMENTS]}
+               if c.get("adjustments") else {}),
         }
         for c in (raw.get("corrections") or [])
     ]
@@ -1841,6 +2021,9 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
         # reports the count; the pipeline runs in WARNING mode and only logs,
         # so the data has to be made safe here.
         prep_notes: list = []
+        # Rows dropped for an empty or unreadable quantity, handed to the
+        # engine as unknown days (see _apply_null_target_policy).
+        unknown_parts: list = []
         # Checked here, not in family_service: the fan-out decides the grain
         # before any job exists, and this is the first point that both owns a
         # findings channel and knows what this session actually trained at.
@@ -1887,6 +2070,9 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
             # 4 — how to read `1,234`. BEFORE the infinity guard: that one calls
             # pd.to_numeric and would turn every "10,5" into NaN, so the
             # quantities would be silently emptied rather than read.
+            engine._df = _apply_dot_thousands(
+                engine._df, target_col, config["data"]["path"],
+                remediations.get("ambiguous_dot_thousands"), notes=prep_notes)
             engine._df = _coerce_decimal_comma(
                 engine._df, target_col=target_col, notes=prep_notes,
                 convention={
@@ -1902,7 +2088,7 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
                     "non_numeric_as_zero": "zero",
                     "non_numeric_drop_rows": "drop",
                 }.get(remediations.get("non_numeric_target"), ""),
-                notes=prep_notes,
+                notes=prep_notes, unknown=unknown_parts,
             )
             engine._df = _neutralize_infinities(
                 engine._df, target_col=target_col, notes=prep_notes,
@@ -1914,11 +2100,18 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
                     "null_target_as_zero": "zero",
                     "null_target_drop_rows": "drop",
                 }.get(remediations.get("null_target"), ""),
-                notes=prep_notes,
+                notes=prep_notes, unknown=unknown_parts,
             )
             # 7 — `SKU-1` vs `sku-1 `
             if remediations.get("inconsistent_sku_identity") == "sku_identity_unify":
+                before_unify = engine._df
                 engine._df = _unify_group_values(engine._df, group_cols, prep_notes)
+                unknown_parts = [
+                    _follow_unified_keys(part, before_unify, engine._df, group_cols)
+                    for part in unknown_parts
+                ]
+            engine.unknown_demand = _unknown_demand_frame(
+                unknown_parts, date_col, group_cols)
             # 8 — returns booked as negative sales
             engine._df = _apply_negative_policy(
                 engine._df, date_col, target_col, group_cols,

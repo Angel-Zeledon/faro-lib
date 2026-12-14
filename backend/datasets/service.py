@@ -127,6 +127,32 @@ def list_datasets(tenant_id: str, skip: int = 0, limit: int = 50) -> list[dict]:
     return [_fill_missing_counts(r) for r in rows]
 
 
+# Gate answers about how a FILE is written (not about a session's choices):
+# they belong to the dataset and are reused by every later load of it.
+DATASET_SCOPED_ANSWERS = ("ambiguous_dot_thousands",)
+
+
+def stored_format_answers(row: Optional[dict]) -> dict:
+    """{issue_type: option_code} remembered on this dataset row."""
+    answers = (row or {}).get("format_answers")
+    return dict(answers) if isinstance(answers, dict) else {}
+
+
+def remember_format_answers(tenant_id: str, dataset_id: str, chosen: dict) -> dict:
+    """Store the dataset-scoped part of `chosen` on the dataset; returns what is stored."""
+    from backend.db.connection import _json
+    ds = get_dataset(tenant_id, dataset_id)
+    if not ds:
+        return {}
+    answers = stored_format_answers(ds)
+    fresh = {k: v for k, v in (chosen or {}).items() if k in DATASET_SCOPED_ANSWERS and v}
+    if fresh and any(answers.get(k) != v for k, v in fresh.items()):
+        answers.update(fresh)
+        execute("UPDATE datasets SET format_answers = %s WHERE id = %s AND tenant_id = %s",
+                (_json(answers), dataset_id, tenant_id))
+    return answers
+
+
 def update_stats(tenant_id: str, dataset_id: str, row_count: int, column_count: int) -> None:
     execute(
         "UPDATE datasets SET row_count = %s, column_count = %s WHERE id = %s AND tenant_id = %s",

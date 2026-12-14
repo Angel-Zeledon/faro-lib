@@ -218,6 +218,23 @@ def _read_df(source: _Source, fmt: Optional[str], nrows: Optional[int]) -> pd.Da
     return read_csv_as_written(buf, nrows=nrows, sep=_csv_sep(source))
 
 
+def read_column_as_text(path: str, column: str) -> Optional[pd.Series]:
+    """One column of a stored table exactly as written (text), or None when it
+    cannot be read that way. The numeric reading of a CSV turns "1.250" into
+    1.25; the gate and the runner need the written form to ask what it means."""
+    try:
+        fmt = _fmt_from_path(path)
+        if fmt == "csv":
+            df = read_csv_any_encoding(path, usecols=[column], dtype=str, sep=_csv_sep(path))
+        elif fmt == "excel":
+            df = pd.read_excel(path, usecols=[column], dtype=str)
+        else:
+            return None
+        return df[column]
+    except Exception:  # noqa: BLE001 - an optional second look; the numeric reading stands
+        return None
+
+
 def peek_columns(content: bytes, suffix: str) -> list[str]:
     """Column names of an in-memory table file, read from its first rows only.
 

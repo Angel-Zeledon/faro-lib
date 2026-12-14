@@ -35,6 +35,7 @@ from datetime import date
 from statistics import median
 from typing import Any, Optional
 
+from forecasting_core.data import guidance_io
 from forecasting_core.data.guidance_io import Workbook
 from forecasting_core.data.guidance_parse import (
     ORDER_DAY_FIRST, ORDER_MONTH_FIRST, _is_blank, analyze_date_column,
@@ -91,6 +92,12 @@ _SELL_IN = {"despacho", "despachos", "despachado", "despachados", "despachada", 
 # ...unless the name also says it is a sale ("ventas despachadas").
 _SALE_WORDS = {"venta", "ventas", "vendido", "vendidos", "vendida", "vendidas", "sale", "sales",
                "sold"}
+# WHO bought, not WHAT was sold. Such a column is an attribute of a sale and is
+# never the product that identifies a series ("codigo_cliente" contains the
+# word "codigo" but is not a product code). Tax-id names (RUC, NIT, RFC, CUIT,
+# CNPJ) identify a customer too.
+_CUSTOMER = {"cliente", "clientes", "customer", "customers", "client", "clients",
+             "ruc", "nit", "rfc", "cuit", "cnpj"}
 _MONEY = {"total", "totales", "importe", "monto", "valor", "revenue", "ingreso", "ingresos",
           "amount", "subtotal", "facturado", "facturacion", "neto", "bruto", "dinero", "value",
           "dolares", "usd"}
@@ -117,9 +124,11 @@ def classify_name(name: Any) -> set:
     """Roles a column NAME suggests. A hint, never a verdict."""
     n, toks = _norm(name), _tokens(name)
     out: set = set()
-    if n in _SKU_STRONG_FULL or toks & _SKU_STRONG:
+    if toks & _CUSTOMER or {"razon", "social"} <= toks:
+        out.add("customer")
+    elif n in _SKU_STRONG_FULL or toks & _SKU_STRONG:
         out.add("sku_strong")
-    if toks & _SKU_MEDIUM:
+    if "customer" not in out and toks & _SKU_MEDIUM:
         out.add("sku_medium")
     if toks & _NAME:
         out.add("name")
@@ -523,6 +532,13 @@ def analyze(book: Workbook, decisions: Optional[dict] = None, *,
     if chosen != names[0]:
         fixes.append({"code": "use_sheet", "params": {"sheet": chosen}})
     grid = book.sheets[chosen]
+    if chosen in book.too_long:
+        # Never judge or rewrite a truncated grid: the rows past the cap would
+        # vanish from the cleaned copy and the verdict would still say "ready".
+        findings.append(_finding(
+            "file_too_long_for_guide", SEV_BLOCK, check="table",
+            params={"rows": int(book.too_long[chosen]), "max_rows": int(guidance_io.MAX_ROWS)}))
+        return _finish(report)
 
     # 2. Header, totals, notes ────────────────────────────────────────────
     h = detect_header_row(grid)

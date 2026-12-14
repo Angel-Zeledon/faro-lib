@@ -38,7 +38,7 @@ export const CHANGELOG: DocSectionContent<'novedades'> = {
         ] },
         { t: 'release', date: '2026-11-03', title: 'Mis ventas y Fuentes de datos, y la app en portugués', items: [
           '**Mis ventas y Fuentes de datos son dos pantallas**, cada una con su lugar en el menú. Mis ventas pone primero la zona para soltar el archivo, ofrece **velocidad del entrenamiento** (Rápido, Equilibrado, Más preciso) y deja seguir usando la app mientras entrena, con la opción de subir tu inventario en ese rato.',
-          '**Agregar ventas a un archivo** en lugar de reemplazarlo: los días nuevos se suman, un día que ya estaba se actualiza y nada se borra.',
+          '**Agregar ventas a un archivo** en lugar de reemplazarlo: las líneas repetidas de un día y producto se suman y los días que el archivo cubre reemplazan lo guardado de ese producto en ese rango (lo de fuera del rango no se toca).',
           '**Programaciones más libres:** cualquier día y hora, modo rápido para cada día y una rutina que primero actualiza el stock y trae las ventas nuevas. Una carpeta de archivos también puede ser un enlace (Google Drive, OneDrive, Dropbox).',
           '**Vaciar el inventario o desactivar todos los proveedores** después de una carga equivocada, con una sola posibilidad de deshacer.',
           '**La app en portugués (Brasil)**, elegible en Mi cuenta y en el inicio de sesión.',
@@ -134,7 +134,7 @@ export const CHANGELOG: DocSectionContent<'novedades'> = {
         ] },
         { t: 'release', date: '2026-11-03', title: 'My sales and Data sources, and the app in Portuguese', items: [
           '**My sales and Data sources are two screens**, each with its own place in the menu. My sales puts the drop zone first, offers a **training speed** (Fast, Balanced, More accurate) and lets you keep using the app while it trains, with the option to upload your inventory meanwhile.',
-          '**Add sales to a file** instead of replacing it: new days are added, a day already loaded is updated and nothing is deleted.',
+          '**Add sales to a file** instead of replacing it: repeated lines of a day and product are added up and the days the file covers replace what was stored for that product in that range (anything outside the range is untouched).',
           '**Freer schedules:** any day and time, a fast daily mode and a routine that first updates stock and brings in new sales. A file drop can also be a link (Google Drive, OneDrive, Dropbox).',
           '**Clear the stock or deactivate all suppliers** after a wrong upload, with one chance to undo.',
           '**The app in Portuguese (Brazil)**, chosen in My account and on the sign-in page.',

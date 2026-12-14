@@ -44,10 +44,13 @@ Contract notes
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Optional
 
 import pandas as pd
+
+log = logging.getLogger(__name__)
 
 # ── Outcome classes ────────────────────────────────────────────────────────
 
@@ -91,6 +94,9 @@ OPTION_EFFECTS: dict = {
     # 2 — ambiguous thousands separator
     "separator_comma_is_thousands": {"issue_type": "ambiguous_number_format", "prep": "number_format"},
     "separator_comma_is_decimal":   {"issue_type": "ambiguous_number_format", "prep": "number_format"},
+    # 2b — "1.250": a dot that is thousands or decimal
+    "separator_dot_is_thousands":   {"issue_type": "ambiguous_dot_thousands", "prep": "number_format"},
+    "separator_dot_is_decimal":     {"issue_type": "ambiguous_dot_thousands", "prep": "number_format"},
     # 3 — cumulative demand
     "cumulative_to_periodic":       {"issue_type": "cumulative_demand",      "prep": "cumulative"},
     "cumulative_keep":              {"issue_type": "cumulative_demand",      "prep": "no_change"},
@@ -109,6 +115,13 @@ OPTION_EFFECTS: dict = {
     "gaps_forward_fill":            {"issue_type": "dataset_wide_gap",       "prep": "gap_fill"},
     "gaps_interpolate":             {"issue_type": "dataset_wide_gap",       "prep": "gap_fill"},
     "gaps_leave":                   {"issue_type": "dataset_wide_gap",       "prep": "gap_fill"},
+    # 7b — per-product missing days (the engine's calendar completion)
+    "calendar_complete":            {"issue_type": "sparse_calendar",        "prep": "calendar_completion"},
+    "calendar_leave":               {"issue_type": "sparse_calendar",        "prep": "calendar_completion"},
+    # 7c — forward buying / order batching (the engine's burst winsorising)
+    "bursts_winsorise":             {"issue_type": "forward_buy_bursts",     "prep": "burst_winsorising"},
+    "bursts_winsorise_pending":     {"issue_type": "forward_buy_bursts",     "prep": "burst_winsorising"},
+    "bursts_keep":                  {"issue_type": "forward_buy_bursts",     "prep": "burst_winsorising"},
     # 8 — non-numeric values in a minority of rows
     "non_numeric_strip_symbols":    {"issue_type": "non_numeric_target",     "prep": "non_numeric"},
     "non_numeric_as_zero":          {"issue_type": "non_numeric_target",     "prep": "non_numeric"},
@@ -392,6 +405,75 @@ def detect_ambiguous_number_format(df: pd.DataFrame, target_col: Optional[str]) 
                  f"If it was really a thousands separator, every one of those {n} quantities is "
                  f"divided by a thousand and you will under-order by the same factor.",
                  params={"n_rows": n, "example": example, "result": spanish}),
+        ],
+    )]
+
+
+# A cell that is a digit group, a dot and exactly three more digits: "1.250".
+# It is 1250 in a dot-as-thousands file and 1.25 in a dot-as-decimals one.
+# (The same rule as backend/utils/stock_import.py::dot_is_ambiguous, which
+# ForecastingCore cannot import; a leading zero is added here: "0.125" can only
+# be a decimal.)
+_DOT_THEN_THREE = re.compile(r"^-?[1-9]\d{0,2}(?:\.\d{3})+$")
+_DOT_DECIMAL = re.compile(r"\.\d{1,2}$|\.\d{4,}$|^-?0\.\d")
+_ANY_COMMA_DECIMAL = re.compile(r",\d")
+
+
+def detect_ambiguous_dot_thousands(df: pd.DataFrame, target_col: Optional[str],
+                                   raw_target: Optional[pd.Series] = None) -> list:
+    """`1.250` is 1250 where the dot separates thousands and 1.25 where it is a
+    decimal point — a factor of a thousand, and nothing in the cell tells which.
+
+    Mirror of the stock importer's `dot_is_ambiguous`: sales files only asked
+    about a decimal COMMA, so ["1.250", "980", "12.500"] was read as 1.25 / 12.5
+    with no question. The file settles it when it holds a decimal comma ("3,50")
+    or a dot with one, two or four+ decimals ("3.50"); otherwise the user is
+    asked, quoting the file.
+
+    A CSV column of such cells reaches the loader as numbers (pandas reads
+    "1.250" as 1.25), so the caller passes `raw_target`, the column's text as
+    written. Without it only a text column can be judged.
+    """
+    if not target_col or target_col not in df.columns:
+        return []
+    col = raw_target if raw_target is not None else df[target_col]
+    if raw_target is None and pd.api.types.is_numeric_dtype(col):
+        return []
+    text = col.dropna().astype(str).str.strip()
+    text = text[text != ""]
+    if text.empty:
+        return []
+    if text.str.contains(_ANY_COMMA_DECIMAL).any():
+        return []   # a decimal comma declares the convention: the dot is thousands
+    if text.str.contains(_DOT_DECIMAL).any():
+        return []   # "3.50": only a decimal point does that
+    hits = text[text.str.match(_DOT_THEN_THREE)]
+    if hits.empty:
+        return []
+    examples = list(dict.fromkeys(hits.tolist()))[:3]
+    n = int(len(hits))
+    example = examples[0]
+    thousands = example.replace(".", "")
+    decimal = example
+    return [_issue(
+        "ambiguous_dot_thousands", "error",
+        f"{n} quantities in '{target_col}' are written like '{example}', where the dot "
+        f"is either a thousands separator ({thousands}) or a decimal point ({decimal}).",
+        BLOCKING_FIXABLE,
+        params={"column": target_col, "n_rows": n, "examples": examples,
+                "as_thousands": thousands, "as_decimal": decimal},
+        remediations=[
+            _opt("separator_dot_is_thousands",
+                 f"Read the dot as a thousands separator: '{example}' means {thousands}.",
+                 f"If it was really a decimal point, every one of those {n} quantities is "
+                 f"multiplied by a thousand and the purchase orders come out a thousand times "
+                 f"too large.",
+                 params={"n_rows": n, "example": example, "result": thousands}),
+            _opt("separator_dot_is_decimal",
+                 f"Read the dot as a decimal point: '{example}' means {decimal}.",
+                 f"If it was really a thousands separator, every one of those {n} quantities is "
+                 f"divided by a thousand and you will under-order by the same factor.",
+                 params={"n_rows": n, "example": example, "result": decimal}),
         ],
     )]
 
@@ -806,6 +888,175 @@ def detect_dataset_wide_gap(df: pd.DataFrame, date_col: Optional[str],
 _CURRENCY_STRIP = re.compile(r"[^0-9,.\-]")
 
 
+def detect_sparse_calendar(df: pd.DataFrame, date_col: Optional[str],
+                           target_col: Optional[str],
+                           series_col: Optional[str]) -> list:
+    """The file lists a product only on the days it sold.
+
+    Not a fault — it is how most ERPs export — and the engine's answer is a
+    default, not a gate: every series gets a demand-0 row for each trading day
+    it has no row for (data/calendar_fill.py), so a slow mover is read as one.
+    But it writes rows the user never sent, so it is said here with the count,
+    and the user can decline it: a file whose missing days really are unknown
+    (a store that did not report) should not have them read as zero sales.
+    """
+    if not date_col or not target_col or not series_col:
+        return []
+    if any(c not in df.columns for c in (date_col, target_col, series_col)):
+        return []
+    from forecasting_core.data.calendar_fill import preview_calendar_completion
+    try:
+        frame = df[[series_col, date_col, target_col]].copy()
+        # The reading the loader will apply (data/loader.py): a column that can
+        # only be day-first is parsed day-first, or every day past the 12th is
+        # lost and the count describes a different file.
+        dayfirst = detect_determined_date_order(df, date_col) == DATE_ORDER_DAY_FIRST
+        frame[date_col] = pd.to_datetime(frame[date_col], errors="coerce",
+                                         dayfirst=dayfirst)
+        frame = frame.dropna(subset=[date_col])
+        report = preview_calendar_completion(frame, date_col, target_col, [series_col])
+    except Exception:
+        return []
+    n_rows = int(report.n_rows_added)
+    if not n_rows:
+        return []
+    n_skus = len(report.skus_affected)
+    pct = round((report.growth_factor - 1.0) * 100, 1)
+    return [_issue(
+        "sparse_calendar", "info",
+        f"{n_skus} product(s) have no row on {n_rows} trading day(s) on which other "
+        f"products do. By default those days are read as zero sales ({pct}% more rows).",
+        ADVISORY,
+        params={"n_rows": n_rows, "n_skus": n_skus, "pct": pct,
+                "cadence": report.cadence},
+        remediations=[
+            _opt("calendar_complete",
+                 f"Read the {n_rows} missing day(s) as zero sales.",
+                 "Right when the file lists only the days a product sold — what most "
+                 "systems export. A slow mover is then recognised as one. If a product "
+                 "really did sell on those days and the rows were lost, its demand is "
+                 "understated.",
+                 params={"n_rows": n_rows, "n_skus": n_skus}, recommended=True),
+            _opt("calendar_leave",
+                 "Leave the missing days out.",
+                 "Each product trains only on the days it has a row. A product that "
+                 "sells two days a week is read as one that sells every day, so its "
+                 "forecast comes out high and the intermittent-demand models are "
+                 "never tried on it.",
+                 params={"n_rows": n_rows, "n_skus": n_skus}),
+        ],
+    )]
+
+
+# Adjustments the gate question lists (the full list is on the run's notice).
+MAX_GATE_ADJUSTMENTS = 50
+
+
+def detect_forward_buy_bursts(df: pd.DataFrame, date_col: Optional[str],
+                              target_col: Optional[str], series_col: Optional[str],
+                              promo_col: str = "", price_col: str = "",
+                              target_freq: Optional[str] = None) -> list:
+    """Peaks the customers bought ahead, each followed by a valley.
+
+    Not a fault in the file — a pattern in the demand — and the engine's answer
+    is a default, not a gate: a peak confirmed by a compensating valley (or by a
+    price drop) is lowered to its baseline for training, so the forecast is not
+    built on stock the customers already hold (data/bursts.py). It rewrites
+    numbers the user sent, so the adjustments are LISTED here and the user can
+    keep the original values. A peak that reaches the end of the history has no
+    valley yet: it is listed, not lowered, and a third option applies it.
+
+    `target_freq`: the session's aggregation ("W", ...) when it aggregates, so
+    the preview judges the series the run will train on. A monthly series is not
+    judged (the run does not either).
+    """
+    if not date_col or not target_col or not series_col:
+        return []
+    if any(c not in df.columns for c in (date_col, target_col, series_col)):
+        return []
+    from forecasting_core.data.bursts import scan_bursts
+    from forecasting_core.data.calendar_fill import complete_calendar
+    try:
+        extra = [c for c in (promo_col, price_col) if c and c in df.columns]
+        frame = df[[series_col, date_col, target_col, *extra]].copy()
+        dayfirst = detect_determined_date_order(df, date_col) == DATE_ORDER_DAY_FIRST
+        frame[date_col] = pd.to_datetime(frame[date_col], errors="coerce",
+                                         dayfirst=dayfirst)
+        frame[target_col] = pd.to_numeric(frame[target_col], errors="coerce")
+        frame = frame.dropna(subset=[date_col])
+        if target_freq:
+            from forecasting_core.data.resampler import resample_to_frequency
+            from forecasting_core.pipelines.pipeline import carry_promo_price
+            frame = frame.dropna(subset=[target_col])
+            frame, carried = carry_promo_price(frame, promo_col, price_col)
+            frame = resample_to_frequency(frame, date_col, series_col, target_col,
+                                          target_freq, extra_cols=carried or None)
+        # What the run will see: a sparse export is completed before cleaning.
+        unknown = frame.loc[frame[target_col].isna(), [series_col, date_col]]
+        frame, _ = complete_calendar(frame.dropna(subset=[target_col]), date_col,
+                                     target_col, [series_col], unknown=unknown)
+        _, report = scan_bursts(frame, date_col, target_col, series_col,
+                                promo_col=promo_col, price_col=price_col, apply=False)
+    except Exception:
+        # Said nowhere to the user (the gate must not fail on an advisory), but
+        # not silent: a detector that always fails would look like a clean file.
+        log.debug("forward-buy burst preview failed", exc_info=True)
+        return []
+    if not report.found_anything:
+        return []
+    n_runs, n_pending = report.n_runs, report.n_pending_runs
+    n_skus = len(set(report.skus_affected) | set(report.pending_skus))
+    units = round(sum(a["excess_units"] for a in report.adjustments
+                      if a["state"] == "confirmed"), 1)
+    params = {"n_runs": n_runs, "n_pending_runs": n_pending, "n_skus": n_skus,
+              "n_pending_skus": len(report.pending_skus), "n_bursts": n_runs + n_pending}
+    remediations = []
+    if n_runs:
+        remediations.append(_opt(
+            "bursts_winsorise",
+            f"Lower the {n_runs} burst(s) to the normal level for training.",
+            "Right when customers bought ahead — a peak followed by a quiet spell — "
+            "so the forecast is not built on stock they already hold. The original "
+            "values are kept for display. If the peak was real, new demand, the "
+            "forecast comes out low until it shows again.",
+            params=params, recommended=True))
+    if n_pending:
+        remediations.append(_opt(
+            "bursts_winsorise_pending",
+            f"Also lower the {n_pending} recent peak(s) that have no valley after them yet.",
+            "The history ends before the quiet spell that would confirm a forward buy. "
+            "Choose this only if you know those orders were bought ahead: a peak that "
+            "is really a new level would be lowered with them.",
+            params=params))
+    remediations.append(_opt(
+        "bursts_keep",
+        "Keep the original values.",
+        "Nothing is lowered. A forward buy is learned as a rise in demand, and the "
+        "forecast and the purchase plan run high for the weeks that follow it.",
+        params=params))
+    return [_issue(
+        "forward_buy_bursts", "info",
+        f"{n_runs + n_pending} burst(s) of forward buying or order batching in {n_skus} "
+        f"product(s): demand well above its usual level, then a quiet spell that gives "
+        f"it back. By default the confirmed ones are lowered to the normal level for "
+        f"training; the original values are kept.",
+        ADVISORY,
+        params={**params, "units": units},
+        remediations=remediations,
+        # What the user is asked about, one line each: the units the burst
+        # holds today and what it would hold at the normal level, and whether
+        # the default lowers it ("applied") or only flags it. Every product the
+        # pending option would touch is listed, not only the first few.
+        adjustments=[
+            {**{k: a[k] for k in ("sku", "start", "end", "kind", "state",
+                                  "original_units", "would_be_units", "baseline")},
+             "applied": a["state"] == "confirmed"}
+            for a in report.adjustments[:MAX_GATE_ADJUSTMENTS]
+        ],
+        pending_skus=report.pending_skus[:MAX_GATE_ADJUSTMENTS],
+    )]
+
+
 def detect_non_numeric_target(df: pd.DataFrame, target_col: Optional[str]) -> list:
     """`N/D`, `-`, `$10`, `10 kg` — text where a quantity belongs.
 
@@ -879,14 +1130,15 @@ def detect_non_numeric_target(df: pd.DataFrame, target_col: Optional[str]) -> li
 
 def detect_censored_demand(canonical_mapping: Optional[dict],
                            stock_history: bool = False) -> list:
-    """Detectable, unfixable, and it must still be said.
+    """Detectable, only partly fixable, and it must still be said.
 
-    Without stock history there is no way to tell "sold none" from "had none to
-    sell". Every stockout is read as zero demand, the forecast is biased down,
-    the reorder point follows it down, and the next stockout is more likely than
-    the last. There is no remediation — only a column the user does not have —
-    so this is a statement, not a gate. Saying nothing would leave the bias in
-    place AND unmentioned, which is how it survived this long.
+    Without stock history "sold none" and "had none to sell" look the same.
+    The engine estimates the clearest case — a run of zeros a steady seller
+    would almost never produce by chance (data/censoring.py,
+    `recover_suspected_stockouts`) — but a short or ambiguous stockout still
+    reads as zero demand, and only a stock column makes the reading exact.
+    There is no option to offer, only a column the user does not have, so this
+    is a statement, not a gate.
 
     `stock_history`: the caller found the tenant's own daily stock snapshots
     covering this file, and the run will judge stockouts from them (see
@@ -913,12 +1165,41 @@ def detect_censored_demand(canonical_mapping: Optional[dict],
         )]
     return [_issue(
         "censored_demand_no_inventory", "info",
-        "No stock column is mapped, so a day with no sales cannot be told apart from a day "
-        "with nothing on the shelf. Demand is measured low wherever the product was out of "
-        "stock, and the forecast will run conservative.",
+        "No stock column is mapped, so stockouts are estimated: a run of days with no "
+        "sales on a product that almost never stops selling is read as out of stock and "
+        "raised to what it had been selling. Long absences are reported, not raised. A "
+        "stock column makes this exact.",
         ADVISORY,
         params={"missing_field": "inventory"},
         remediable=False,
+    )]
+
+
+def detect_customer_columns_not_key(df: pd.DataFrame,
+                                    series_keys: Optional[list] = None) -> list:
+    """A customer column is kept as an attribute and never identifies a product.
+
+    The profiler never proposes it as the series key, so a distributor who sells
+    the same product to several customers gets ONE series per product, the
+    customers' rows added together. Say so: the person may have expected the
+    forecast per customer, and nothing else on screen mentions the column.
+    Silent when the person put the column in the key themselves.
+    """
+    from forecasting_core.data.guidance import classify_name
+
+    keys = {k for k in (series_keys or []) if k}
+    cols = [str(c) for c in df.columns if c not in keys and "customer" in classify_name(c)]
+    if not cols:
+        return []
+    return [_issue(
+        "customer_column_not_key", "info",
+        f"{', '.join(repr(c) for c in cols)} looks like a customer, not a product. It is kept "
+        f"in the file as an attribute and is not used to identify products: the sales of one "
+        f"product to different customers are added into a single series.",
+        ADVISORY,
+        params={"columns": cols},
+        remediable=False,
+        column_names=", ".join(cols),
     )]
 
 
@@ -998,7 +1279,10 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
              group_col: Optional[str], data_quality: Optional[dict] = None,
              canonical_mapping: Optional[dict] = None,
              series_col: Optional[str] = None,
-             stock_history: bool = False) -> dict:
+             stock_history: bool = False,
+             series_keys: Optional[list] = None,
+             target_freq: Optional[str] = None,
+             raw_target: Optional[pd.Series] = None) -> dict:
     """Run the whole gate over one file and return the enriched data_quality dict.
 
     `data_quality` carries whatever DataProfiler's own checks already found; the
@@ -1031,12 +1315,20 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
                                        exclude={target_col} if target_col else None)
     found += detect_out_of_range_dates(df, date_col)
     found += detect_ambiguous_number_format(df, target_col)
+    found += detect_ambiguous_dot_thousands(df, target_col, raw_target)
     found += detect_non_numeric_target(df, target_col)
     found += detect_inconsistent_sku_identity(df, group_col)
     found += detect_target_looks_like_money(df, target_col)
     found += detect_cumulative_demand(df, date_col, target_col, series_col)
     found += detect_dataset_wide_gap(df, date_col, series_col)
+    found += detect_sparse_calendar(df, date_col, target_col, series_col)
+    cmap = canonical_mapping or {}
+    found += detect_forward_buy_bursts(
+        df, date_col, target_col, series_col,
+        promo_col=cmap.get("promo") or "", price_col=cmap.get("price") or "",
+        target_freq=target_freq)
     found += detect_censored_demand(canonical_mapping, stock_history=stock_history)
+    found += detect_customer_columns_not_key(df, series_keys or [series_col, group_col])
 
     existing_types = {i.get("type") for i in data_quality["issues"]}
     data_quality["issues"].extend(i for i in found if i["type"] not in existing_types)

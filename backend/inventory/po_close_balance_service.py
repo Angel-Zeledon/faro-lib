@@ -32,6 +32,7 @@ from typing import Any, Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory.supplier_key import supplier_key
 
 log = logging.getLogger(__name__)
 
@@ -116,10 +117,10 @@ def close_balance(tenant_id: str, po_log_id: str, user_id: str) -> dict:
             name = (line.get("supplier") or "").strip()
             if not name or float(line["received_qty"] or 0) <= 0:
                 continue
-            key = name.lower()
+            key = supplier_key(name)
             if key not in supplier_by_key or name < supplier_by_key[key]:
                 supplier_by_key[key] = name
-        already = {(r["supplier"] or "").strip().lower() for r in query(
+        already = {supplier_key(r["supplier"]) for r in query(
             "SELECT DISTINCT supplier FROM supplier_lead_time_obs WHERE tenant_id = %s AND po_log_id = %s",
             (tenant_id, po_log_id), conn=conn)}
         for key in sorted(supplier_by_key):

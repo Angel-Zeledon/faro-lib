@@ -25,6 +25,7 @@ Example:
     results = trainer.train(df_ml, models, group_cols=["sku"], target="sales", dt="date")
 """
 
+import contextvars
 import copy
 import logging
 import os
@@ -44,6 +45,20 @@ from forecasting_core.evaluation.metrics import evaluate_all
 from forecasting_core.models.croston import estimate_intermittent_components
 
 log = logging.getLogger(__name__)
+
+
+def _fold_average(folds: List[Dict[str, float]]) -> Dict[str, float]:
+    """Mean of each metric over the folds that define it.
+
+    A fold with no demand has no WAPE/MAPE (NaN, see evaluation.metrics); one
+    such fold must not blank the model's average. NaN only when no fold had one.
+    """
+    out = {}
+    for k in folds[0]:
+        values = np.array([f.get(k, np.nan) for f in folds], dtype=float)
+        finite = values[~np.isnan(values)]
+        out[k] = float(finite.mean()) if finite.size else float("nan")
+    return out
 
 
 # Floor so a near-empty or all-zero window never divides by (near) zero.
@@ -346,8 +361,12 @@ class Trainer:
                 _unit_done(done)
         else:
             with ThreadPoolExecutor(max_workers=n_workers) as executor:
+                # Each task runs in a copy of the caller's context: the run's
+                # stockout multiplier (evaluation.metrics.stockout_multiplier_scope)
+                # is a context variable, and pool threads do not inherit one.
                 future_to_group = {
-                    executor.submit(self._train_one_group, group_val, g, dt, target, exclude, trainable): group_val
+                    executor.submit(contextvars.copy_context().run,
+                                    self._train_one_group, group_val, g, dt, target, exclude, trainable): group_val
                     for group_val, g in group_list
                 }
                 for done, future in enumerate(as_completed(future_to_group), start=1):
@@ -570,7 +589,7 @@ class Trainer:
         for name, folds in fold_metrics.items():
             if not folds:
                 continue
-            avg = {k: float(np.mean([f[k] for f in folds])) for k in folds[0]}
+            avg = _fold_average(folds)
 
             # Optional hyperparameter tuning before final fit
             fixed = overrides.get(name)

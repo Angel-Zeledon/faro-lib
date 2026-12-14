@@ -87,7 +87,7 @@ export default function InboundEmailCard() {
     setBusy('save')
     try {
       apply(await setInboundEmailSenders(senders))
-      addToast(t('inbound.senders_saved'), '', 'success')
+      addToast(t('inbound.senders_saved'), '', 'success', { quiet: true })
     } catch (e) {
       addToast(t('inbound.senders_failed'), errorDetail(e), 'error')
     } finally { setBusy(null) }
@@ -103,7 +103,7 @@ export default function InboundEmailCard() {
     setBusy('regen')
     try {
       apply(await regenerateInboundEmail())
-      addToast(t('inbound.regen_done'), '', 'success')
+      addToast(t('inbound.regen_done'), '', 'success', { quiet: true })
     } catch (e) {
       addToast(t('inbound.regen_failed'), errorDetail(e), 'error')
     } finally { setBusy(null) }

@@ -15,6 +15,12 @@ const LOCK_NAME = 'fp_auth_refresh'
 // giving up (a throttled background tab may answer late).
 const PEER_WAIT_MS  = 4000
 const PEER_GRACE_MS = 600
+// This browser's copy of the signed-in person's "Sonidos de la app"
+// (lib/sound/prefs SOUND_STORAGE_KEY; not imported, so this module stays
+// dependency-free for its vm test). It belongs to that person: removed at
+// logout and when someone else signs in, so the next person is not greeted
+// with — or denied — sounds by the previous one's setting.
+const SOUND_KEY = 'stockai_sound'
 
 export interface AuthUser {
   id:        string
@@ -34,6 +40,10 @@ export function getUser():    AuthUser | null {
 }
 
 export function setAuth(accessToken: string, refreshToken: string, user: AuthUser): void {
+  const previous = getUser()
+  if (!previous || previous.id !== user.id) {
+    try { localStorage.removeItem(SOUND_KEY) } catch { /* storage blocked */ }
+  }
   localStorage.setItem(TOKEN_KEY,  accessToken)
   sessionStorage.setItem(REFRESH_KEY, refreshToken)
   sessionStorage.removeItem(REJECTED_KEY)
@@ -74,6 +84,7 @@ export function clearAuth(): void {
   sessionStorage.removeItem(REFRESH_KEY)
   sessionStorage.removeItem(REJECTED_KEY)
   localStorage.removeItem(USER_KEY)
+  localStorage.removeItem(SOUND_KEY)
 }
 
 // The access token is shared by every tab on this origin; the REFRESH token is

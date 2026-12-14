@@ -188,6 +188,26 @@ export interface RunCorrection {
   // Censored-demand recovery only: where the stock that judged a stockout came
   // from — the user's mapped column ('file') or recorded snapshots ('snapshots').
   inventory_source?: 'file' | 'snapshots'
+  // Forward-buy bursts only: the first few adjustments, one per burst, so the
+  // user can see which product and days were lowered (or only flagged).
+  adjustments?: BurstAdjustment[]
+}
+
+/** One forward-buy / order-batching burst: where it is and what it holds
+ *  before and after being lowered to the product's normal level. */
+export interface BurstAdjustment {
+  sku:            string
+  start:          string
+  end:            string
+  original_units: number
+  // Absent on a gate line, which only previews: see `would_be_units`.
+  applied_units?: number
+  // What the burst holds once lowered to the normal level.
+  would_be_units?: number
+  // 'confirmed' bursts are lowered by default; 'pending' ones only when the user
+  // confirms them. `applied` says whether this run / this default lowers it.
+  state?:         'confirmed' | 'pending'
+  applied?:       boolean
 }
 
 export interface RunWarnings {
@@ -836,7 +856,21 @@ export interface UserPreferences {
   theme:            'dark' | 'light'
   /** Forward new direct messages as an SMS to the user's linked number. */
   dm_sms_enabled:   boolean
+  /** Brand sounds ("Sonidos de la app"); see lib/sound. Optional: an older
+   *  backend does not send them, and the browser's copy then stands. */
+  sound_enabled?:   boolean
+  /** The style in effect: the brand's (E) unless the person picked one. */
+  sound_variant?:   'D' | 'E' | 'F'
+  /** What the person picked; null = follows the brand sound. PATCH
+   *  `sound_variant: null` (or "brand") goes back to it. */
+  sound_variant_choice?: 'D' | 'E' | 'F' | null
+  sound_volume?:    'low' | 'medium'
 }
+
+/** PATCH /me/preferences: any subset; `sound_variant: null` = back to the brand sound. */
+export type UserPreferencesPatch =
+  Partial<Omit<UserPreferences, 'sound_variant' | 'sound_variant_choice'>> &
+  { sound_variant?: UserPreferences['sound_variant'] | null }
 
 // ── Team messaging (GET/POST /messages/*) ─────────────────────────────────────
 export interface DmContact {
@@ -1243,6 +1277,13 @@ export interface InventoryCalcExplanation {
   lead_time_std_days?:   number
   lead_time_std_source?: ValueSource
   lead_time_demand?: number
+  // `lead_time_demand` split in units over the protection interval: the plain
+  // forecast, what declared events add on the days they cover, what manual
+  // adjustments add on theirs, and committed customer orders. They sum to it.
+  base_demand_over_protection?: number
+  event_units?:      number
+  adjustment_units?: number
+  committed_units?:  number
   safety_stock?:      number
   // What set the safety stock: 'normal' (z-score formula) or the engine's
   // measured band — 'lead_time_sums' is the empirical rule for intermittent SKUs.
@@ -2523,6 +2564,8 @@ export interface InventoryStatusResponse {
     without_stock?:          number
     with_forecast?:          number
   }
+  /** Stores named in the sales that match no warehouse (same name rules as the join). */
+  stores_without_warehouse?: string[]
   /** Present only when the request asked for a page. `total` counts the
    *  filtered set. */
   page?: { limit: number; offset: number; total: number; sort: string; order?: string } | null

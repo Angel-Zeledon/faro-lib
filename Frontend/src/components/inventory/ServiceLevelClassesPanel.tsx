@@ -65,7 +65,7 @@ export default function ServiceLevelClassesPanel() {
       addToast(
         t('inventory.slc_applied', { abc: res.abc, n: res.updated, level: pct(res.service_level) }),
         res.kept_own_level > 0 ? t('inventory.slc_applied_kept', { n: res.kept_own_level }) : '',
-        'success')
+        'success', { quiet: true })
       await load()
     } catch (e) {
       setError(errorDetail(e))

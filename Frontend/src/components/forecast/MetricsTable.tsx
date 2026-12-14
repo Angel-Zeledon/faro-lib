@@ -7,7 +7,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { modelLabel } from '@/lib/modelLabel'
 import { Download, TableProperties, Grid3x3 } from 'lucide-react'
-import { type Translate, makeChampionRank, byRank, tOr, pct, fmt, downloadCSV } from './shared'
+import { type Translate, makeChampionRank, byRank, tOr, pct, fmt, downloadCSV, shownWape } from './shared'
 
 // Exports carry the SAME neutral labels the screen shows, not the raw
 // algorithm ids. The tempting alternative — real names in the file, numbers on
@@ -23,7 +23,7 @@ export function exportMetricsCSV(t: Translate, sku: string, rows: MetricRow[]) {
     // cannot explain why the winning row is not the one with the lowest WAPE.
     ['model', 'type', 'cost', 'mae', 'rmse', 'wape', 'bias', 'n_folds'],
     rows.map(r => [modelLabel(t, r.model), r.type, r.cost_horizon ?? r.cost ?? null,
-                   r.mae, r.rmse, r.wape, r.bias, r.n_folds ?? null]),
+                   r.mae, r.rmse, shownWape(r.wape), r.bias, r.n_folds ?? null]),
   )
 }
 
@@ -33,7 +33,7 @@ export function exportMetricsExcel(t: Translate, sku: string, rows: MetricRow[])
     rows: [
       ['model', 'type', 'cost', 'mae', 'rmse', 'wape', 'bias', 'n_folds'],
       ...rows.map(r => [modelLabel(t, r.model), r.type, r.cost_horizon ?? r.cost ?? null,
-                        r.mae, r.rmse, r.wape, r.bias, r.n_folds ?? null]),
+                        r.mae, r.rmse, shownWape(r.wape), r.bias, r.n_folds ?? null]),
     ],
   }])
 }
@@ -78,6 +78,9 @@ export function MetricsTable({ rows, sku }: { rows: MetricRow[]; sku: string }) 
 
   const numVals = (col: keyof MetricRow) =>
     sorted.map(r => r[col]).filter((v): v is number => typeof v === 'number')
+  // A validation window with no demand has no WAPE: "—", and kept out of the
+  // heat scale so one 1e9 does not paint every real figure the same green.
+  const wapeVals = sorted.map(r => shownWape(r.wape)).filter((v): v is number => v !== null)
 
   // A session trained before `cost` existed has the column on no row; showing an
   // all-dashes column there would only be noise.
@@ -87,7 +90,7 @@ export function MetricsTable({ rows, sku }: { rows: MetricRow[]; sku: string }) 
   const stats = {
     mae:  { min: Math.min(...numVals('mae')),  max: Math.max(...numVals('mae'))  },
     rmse: { min: Math.min(...numVals('rmse')), max: Math.max(...numVals('rmse')) },
-    wape: { min: Math.min(...numVals('wape')), max: Math.max(...numVals('wape')) },
+    wape: { min: Math.min(...wapeVals), max: Math.max(...wapeVals) },
     bias: { min: Math.min(...numVals('bias')), max: Math.max(...numVals('bias')) },
     cost: {
       min: Math.min(...sorted.map(costOf).filter((v): v is number => v !== null)),
@@ -137,7 +140,7 @@ export function MetricsTable({ rows, sku }: { rows: MetricRow[]; sku: string }) 
                 {hasCost && tile(t('skus.col_cost'), fmt(costOf(r)), heatCell(costOf(r), stats.cost.min, stats.cost.max))}
                 {tile(t('skus.col_mae'), fmt(r.mae), heatCell(r.mae, stats.mae.min, stats.mae.max))}
                 {tile(t('skus.col_rmse'), fmt(r.rmse), heatCell(r.rmse, stats.rmse.min, stats.rmse.max))}
-                {tile(t('skus.col_wape'), r.wape !== null ? pct(r.wape) : '—', heatCell(r.wape, stats.wape.min, stats.wape.max))}
+                {tile(t('skus.col_wape'), pct(shownWape(r.wape)), heatCell(shownWape(r.wape), stats.wape.min, stats.wape.max))}
                 {tile(t('skus.col_bias'), fmt(r.bias),
                   heatCell(r.bias != null ? Math.abs(r.bias) : null, 0, biasMax),
                   r.bias !== null && r.bias > 0 ? '#B7791F' : '#2E8B62')}
@@ -227,7 +230,7 @@ export function MetricsTable({ rows, sku }: { rows: MetricRow[]; sku: string }) 
                     )}
                     <td style={{ fontFamily: 'monospace', background: heatCell(r.mae,  stats.mae.min,  stats.mae.max),  borderRadius: 4 }}>{fmt(r.mae)}</td>
                     <td style={{ fontFamily: 'monospace', background: heatCell(r.rmse, stats.rmse.min, stats.rmse.max), borderRadius: 4 }}>{fmt(r.rmse)}</td>
-                    <td style={{ fontFamily: 'monospace', background: heatCell(r.wape, stats.wape.min, stats.wape.max), borderRadius: 4 }}>{r.wape !== null ? pct(r.wape) : '—'}</td>
+                    <td style={{ fontFamily: 'monospace', background: heatCell(shownWape(r.wape), stats.wape.min, stats.wape.max), borderRadius: 4 }}>{pct(shownWape(r.wape))}</td>
                     <td style={{ fontFamily: 'monospace', background: heatCell(r.bias != null ? Math.abs(r.bias) : null, 0, Math.max(...numVals('bias').map(Math.abs))), borderRadius: 4, color: r.bias !== null && r.bias > 0 ? '#B7791F' : '#2E8B62' }}>{fmt(r.bias)}</td>
                     <td style={{ color: 'var(--dim)' }}>{r.n_folds ?? '—'}</td>
                   </tr>
@@ -262,7 +265,7 @@ export function MetricsTable({ rows, sku }: { rows: MetricRow[]; sku: string }) 
                   {hasCost && <td style={{ fontFamily: 'monospace' }}>{fmt(costOf(r))}</td>}
                   <td style={{ fontFamily: 'monospace' }}>{fmt(r.mae)}</td>
                   <td style={{ fontFamily: 'monospace' }}>{fmt(r.rmse)}</td>
-                  <td style={{ fontFamily: 'monospace' }}>{r.wape !== null ? pct(r.wape) : '—'}</td>
+                  <td style={{ fontFamily: 'monospace' }}>{pct(shownWape(r.wape))}</td>
                   <td style={{ fontFamily: 'monospace', color: r.bias !== null && r.bias > 0 ? '#B7791F' : '#2E8B62' }}>{fmt(r.bias)}</td>
                   <td style={{ color: 'var(--dim)' }}>{r.n_folds ?? '—'}</td>
                 </tr>

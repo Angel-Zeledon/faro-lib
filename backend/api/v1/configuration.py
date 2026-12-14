@@ -373,6 +373,12 @@ def configure_remediations(
     stored["remediations_configured_at"] = _now()
     stored["remediations_configured_by"] = user.user_id
     session_store.set_field(user.tenant_id, session_id, "columns_cfg", stored)
+    # How the FILE is written (e.g. "1.250") is remembered on the dataset so
+    # the next load of the same source does not ask again.
+    s = _get_session_or_404(user.tenant_id, session_id)
+    if s.get("dataset_id"):
+        from backend.datasets.service import remember_format_answers
+        remember_format_answers(user.tenant_id, s["dataset_id"], body.remediations)
 
     from forecasting_core.data import gate as gate_mod
     return ok({

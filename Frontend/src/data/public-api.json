@@ -7707,6 +7707,18 @@
          "required": false,
          "type": "boolean",
          "default": false
+        },
+        {
+         "name": "absent_skus",
+         "required": false,
+         "type": "string",
+         "default": "keep"
+        },
+        {
+         "name": "duplicate_rows",
+         "required": false,
+         "type": "string",
+         "default": "last"
         }
        ]
       },
@@ -7715,7 +7727,9 @@
        "mapping": "mapping",
        "warehouse": "principal",
        "thousands_dot": false,
-       "only_fill_missing": false
+       "only_fill_missing": false,
+       "absent_skus": "keep",
+       "duplicate_rows": "last"
       }
      },
      "success_status": 200,
@@ -7766,12 +7780,19 @@
          "required": false,
          "type": "string",
          "nullable": true
+        },
+        {
+         "name": "warehouse",
+         "required": false,
+         "type": "string",
+         "nullable": true
         }
        ]
       },
       "example": {
        "file": "@sales.csv",
-       "mapping": "mapping"
+       "mapping": "mapping",
+       "warehouse": "principal"
       }
      },
      "success_status": 200,

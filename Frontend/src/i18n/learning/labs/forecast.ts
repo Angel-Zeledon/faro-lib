@@ -332,9 +332,9 @@ export const labs: RawLabs = {
         t: 'check',
         question: {
           q: [
-            'Tu proveedor tarda 10 días. Ajustas +30 % el pronóstico solo para 3 de esos días. ¿Cuánto sube la demanda del pedido?',
-            'Your supplier takes 10 days. You adjust the forecast +30% for only 3 of those days. How much does the order demand rise?',
-            'Seu fornecedor demora 10 dias. Você ajusta a previsão em +30% para apenas 3 desses dias. Quanto sobe a demanda do pedido?',
+            'Tu proveedor tarda 6 días y pides cada 4, así que el pedido cubre 10 días. Ajustas +30 % el pronóstico solo para 3 de esos días. ¿Cuánto sube la demanda del pedido?',
+            'Your supplier takes 6 days and you order every 4, so the order covers 10 days. You adjust the forecast +30% for only 3 of those days. How much does the order demand rise?',
+            'Seu fornecedor demora 6 dias e você pede a cada 4, então o pedido cobre 10 dias. Você ajusta a previsão em +30% para apenas 3 desses dias. Quanto sobe a demanda do pedido?',
           ],
           options: [
             ['9 %', '9%', '9%'],
@@ -342,9 +342,9 @@ export const labs: RawLabs = {
             ['3 %', '3%', '3%'],
           ],
           why: [
-            'El ajuste se reparte por los días que cubre: 3 ÷ 10 × 30 % = 9 %. Los otros 7 días son normales.',
-            'The adjustment is spread over the days it covers: 3 ÷ 10 × 30% = 9%. The other 7 days are normal.',
-            'O ajuste é distribuído pelos dias que cobre: 3 ÷ 10 × 30% = 9%. Os outros 7 dias são normais.',
+            'El ajuste cuenta solo en los días que cubre, dentro de los 10 que cubre el pedido: 3 ÷ 10 × 30 % = 9 %. Los otros 7 días son normales.',
+            'The adjustment counts only on the days it covers, inside the 10 the order covers: 3 ÷ 10 × 30% = 9%. The other 7 days are normal.',
+            'O ajuste conta só nos dias que cobre, dentro dos 10 que o pedido cobre: 3 ÷ 10 × 30% = 9%. Os outros 7 dias são normais.',
           ],
         },
       },

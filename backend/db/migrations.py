@@ -974,6 +974,12 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
      "NOT NULL DEFAULT 'connected'"),
     ("add_datasets_sql_config",
      "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS sql_config JSONB"),
+    # How the person answered a question about the FILE's own spelling (today:
+    # whether "1.250" is 1,250 or 1.25), {issue_type: option_code}. Kept on the
+    # dataset, not the session, so every later load of the same source (file
+    # drop, e-mail, append) reuses the answer instead of asking again.
+    ("add_datasets_format_answers",
+     "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS format_answers JSONB"),
     ("add_datasets_saved_query",
      "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS saved_query TEXT"),
     ("add_datasets_preview_cache",
@@ -1255,6 +1261,47 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
     ("add_user_preferences_dm_sms_enabled",
      "ALTER TABLE user_preferences "
      "ADD COLUMN IF NOT EXISTS dm_sms_enabled BOOLEAN NOT NULL DEFAULT FALSE"),
+    # Brand sounds ("Sonidos de la app", Mi cuenta), per user: on by default
+    # at the lowest volume. Stored so the choice follows the person.
+    ("add_user_preferences_sound_enabled",
+     "ALTER TABLE user_preferences "
+     "ADD COLUMN IF NOT EXISTS sound_enabled BOOLEAN NOT NULL DEFAULT TRUE"),
+    # sound_variant is NULL until the person picks a style in Mi cuenta: NULL
+    # means "the brand sound", resolved in preferences/service.py (E since the
+    # owner chose it, 2026-12-13). Storing the default would freeze it into
+    # every row and make the next change of brand sound a data migration.
+    ("add_user_preferences_sound_variant",
+     "ALTER TABLE user_preferences "
+     "ADD COLUMN IF NOT EXISTS sound_variant TEXT"),
+    ("add_user_preferences_sound_volume",
+     "ALTER TABLE user_preferences "
+     "ADD COLUMN IF NOT EXISTS sound_volume TEXT NOT NULL DEFAULT 'low'"),
+    # A database that ran the unreleased sketches of this feature has the
+    # column NOT NULL with a stored default ('A', then 'D') in every row, and
+    # nothing records which rows a person chose. While it is still NOT NULL
+    # (so: once), every value other than E/F is taken as the untouched default
+    # and cleared to follow the brand sound. Runs once by construction — the
+    # same block makes the column nullable — since this list re-runs on every
+    # start and must never clear a D somebody picks later.
+    ("user_preferences_sound_variant_follow_brand",
+     """DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+             WHERE table_schema = current_schema()
+               AND table_name = 'user_preferences'
+               AND column_name = 'sound_variant' AND is_nullable = 'NO'
+          ) THEN
+            ALTER TABLE user_preferences ALTER COLUMN sound_variant DROP NOT NULL;
+            ALTER TABLE user_preferences ALTER COLUMN sound_variant DROP DEFAULT;
+            UPDATE user_preferences SET sound_variant = NULL
+             WHERE sound_variant NOT IN ('E', 'F');
+          END IF;
+        END $$"""),
+    # Idempotent, every start: a retired style (A/B/C) follows the brand.
+    ("user_preferences_sound_variant_retire_legacy",
+     "UPDATE user_preferences SET sound_variant = NULL "
+     "WHERE sound_variant IS NOT NULL AND sound_variant NOT IN ('D', 'E', 'F')"),
 
     # A SQL data source has no uploaded file, so original_filename cannot be
     # NOT NULL — the constraint made create_sql_source fail on a fresh schema.
@@ -2307,6 +2354,9 @@ _STATUS_SNAPSHOT = [
          n_rows         INT NOT NULL,
          PRIMARY KEY (tenant_id, session_id, period, service_level)
      )"""),
+    ("add_snapshot_meta_stores_unmatched",
+     "ALTER TABLE inventory_status_snapshot_meta "
+     "ADD COLUMN IF NOT EXISTS stores_unmatched JSONB NOT NULL DEFAULT '[]'::jsonb"),
     ("create_inventory_status_snapshot",
      """CREATE TABLE IF NOT EXISTS inventory_status_snapshot (
          tenant_id       TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,

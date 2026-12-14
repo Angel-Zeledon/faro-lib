@@ -27,6 +27,7 @@ import math
 from typing import Iterable, Optional
 
 from backend.db.connection import query
+from backend.inventory.supplier_key import supplier_key
 
 HALF_LIFE_RECEPTIONS = 3.0
 _DECAY = 0.5 ** (1.0 / HALF_LIFE_RECEPTIONS)
@@ -54,24 +55,27 @@ def weighted_stats(newest_first: Iterable[float]) -> tuple[Optional[float], Opti
 
 def supplier_lead_time_stats(tenant_id: str, supplier: Optional[str] = None,
                              ) -> dict[str, tuple[float, Optional[float], int]]:
-    """`{lower(supplier): (weighted mean days, weighted std days, receptions)}`
+    """`{supplier_key(supplier): (weighted mean days, weighted std days, receptions)}`
     for every supplier with at least one reception (or only `supplier`).
     Callers apply their own minimum-evidence rule to `n`."""
-    sql = ("SELECT LOWER(supplier) AS supplier, lead_time_days FROM supplier_lead_time_obs "
-           "WHERE tenant_id = %s")
-    params: list = [tenant_id]
-    if supplier is not None:
-        sql += " AND LOWER(supplier) = LOWER(%s)"
-        params.append(supplier.strip())
+    # Receptions are grouped in Python by `supplier_key`, so "Acme S.A." and
+    # "ACME SA" pool their observations (SQL LOWER() kept them apart); a
+    # single-supplier read filters the same way below.
     # Newest first (the weights favour recent receptions). Receptions recorded
     # in the same instant used to fall back on `id`, a random UUID, so the
     # weighted mean changed from one read to the next; the tie now breaks on
-    # the order the reception belongs to and then on the value itself.
-    sql += " ORDER BY LOWER(supplier), observed_at DESC, po_log_id DESC, lead_time_days, id"
+    # the order the reception belongs to and then on the value itself (task 8).
+    sql = ("SELECT supplier, lead_time_days FROM supplier_lead_time_obs "
+           "WHERE tenant_id = %s "
+           "ORDER BY observed_at DESC, po_log_id DESC, lead_time_days, id")
     by_supplier: dict[str, list[float]] = {}
-    for r in query(sql, tuple(params)):
-        if r.get("supplier") and r.get("lead_time_days") is not None:
-            by_supplier.setdefault(r["supplier"], []).append(float(r["lead_time_days"]))
+    wanted = supplier_key(supplier) if supplier is not None else None
+    for r in query(sql, (tenant_id,)):
+        key = supplier_key(r.get("supplier"))
+        if not key or (wanted is not None and key != wanted):
+            continue
+        if r.get("lead_time_days") is not None:
+            by_supplier.setdefault(key, []).append(float(r["lead_time_days"]))
     out: dict[str, tuple[float, Optional[float], int]] = {}
     for name, values in by_supplier.items():
         mean, std, n = weighted_stats(values)

@@ -103,6 +103,15 @@ export function championError(rows: MetricRow[]): {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** A WAPE that is a real error rate, or null. Runs trained before the engine
+ *  stopped dividing by an epsilon carry ~1e9 for a validation window with no
+ *  demand; newer runs send null. Both mean "no figure" — the same cut-off the
+ *  backend's session accuracy uses (`backend/sessions/service.py`). */
+export function shownWape(wape: number | null | undefined): number | null {
+  if (wape == null || !Number.isFinite(wape) || wape >= 1e6) return null
+  return wape
+}
+
 // `t` returns the key itself when the catalog has no entry, so a build whose
 // copy has not landed yet would print "skus.metrics_table_caption" at the user.
 export type Translate = TranslateFn

@@ -31,6 +31,7 @@ from typing import Any, Optional
 from backend.config import settings
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory.supplier_key import supplier_key
 from backend.inventory import po_confirmation_core as core
 
 log = logging.getLogger(__name__)
@@ -627,10 +628,10 @@ def supplier_line_caps(tenant_id: str, po_log_ids: list[str]) -> dict[str, float
 
 
 def promise_stats(tenant_id: str) -> dict[str, dict]:
-    """{LOWER(supplier): {n, kept, avg_slip_days}}: accepted promised dates vs
+    """{supplier_key: {n, kept, avg_slip_days}}: accepted promised dates vs
     the day the order was really received (only fully received orders)."""
     rows = query(
-        """SELECT LOWER(r.supplier) AS supplier_key,
+        """SELECT r.supplier AS supplier,
                   COUNT(*)::int AS n,
                   SUM(CASE WHEN (pol.received_at AT TIME ZONE 'UTC')::date <= c.promised_date
                            THEN 1 ELSE 0 END)::int AS kept,
@@ -645,15 +646,23 @@ def promise_stats(tenant_id: str) -> dict[str, dict]:
               AND c.revision = (SELECT MAX(c2.revision) FROM po_line_confirmations c2
                                  WHERE c2.request_id = c.request_id
                                    AND c2.po_item_id = c.po_item_id)
-            GROUP BY LOWER(r.supplier)""",
+            GROUP BY r.supplier""",
         (tenant_id,),
     )
+    # Pooled by the shared normaliser (not SQL LOWER), so the spellings the
+    # scorecard merges into one supplier carry one set of promise figures.
+    pooled: dict[str, dict] = {}
+    for r in rows:
+        p = pooled.setdefault(supplier_key(r["supplier"]), {"n": 0, "kept": 0, "slip": 0.0, "slip_n": 0})
+        p["n"] += int(r["n"])
+        p["kept"] += int(r["kept"] or 0)
+        if r["avg_slip"] is not None:
+            p["slip"] += float(r["avg_slip"]) * int(r["n"])
+            p["slip_n"] += int(r["n"])
     return {
-        r["supplier_key"]: {
-            "n": int(r["n"]), "kept": int(r["kept"] or 0),
-            "avg_slip_days": None if r["avg_slip"] is None else round(float(r["avg_slip"]), 1),
-        }
-        for r in rows
+        k: {"n": p["n"], "kept": p["kept"],
+            "avg_slip_days": round(p["slip"] / p["slip_n"], 1) if p["slip_n"] else None}
+        for k, p in pooled.items()
     }
 
 
@@ -662,7 +671,7 @@ def attach_promise_stats(tenant_id: str, scorecard: list[dict]) -> list[dict]:
     suppliers with no accepted promise carry None, never zero."""
     stats = promise_stats(tenant_id)
     for row in scorecard:
-        s = stats.get((row.get("supplier") or "").lower())
+        s = stats.get(supplier_key(row.get("supplier")))
         row["promises_measured"] = s["n"] if s else 0
         row["promise_kept_rate"] = round(s["kept"] / s["n"], 3) if s and s["n"] else None
         row["promise_avg_slip_days"] = s["avg_slip_days"] if s else None

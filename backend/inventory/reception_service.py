@@ -18,6 +18,8 @@ from typing import Any, Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory.lead_time_stats import supplier_lead_time_stats
+from backend.inventory.supplier_key import display_spelling, supplier_key
 from backend.inventory.value_completeness import is_value_complete, unconverted_line_sql
 from backend.inventory.defaults import (
     DEFAULT_LEAD_TIME_DAYS,
@@ -237,7 +239,6 @@ def receive_po(
             sku_to_items.setdefault(i["sku"], []).append(i)
         # Each supplier's over-delivery tolerance, in one query (task 8).
         from backend.inventory import supplier_service as sup_svc
-        from backend.inventory.supplier_key import supplier_key
         tolerances = sup_svc.over_delivery_tolerances(
             tenant_id, {i.get("supplier") for i in ordered},
             {i.get("supplier_id") for i in ordered})
@@ -508,9 +509,9 @@ def receive_po(
         lead_days = max(0.0, (received_at - (order_clock(po) or generated_at)).total_seconds() / 86400.0)
         observed_suppliers: list[str] = []
         if status == "received":
-            # Suppliers are matched case-insensitively, the way every reader of
-            # this table already groups it (service.get_learned_lead_times and
-            # _effective_lead_time both use LOWER). A PO spelling the same
+            # Suppliers are matched by `supplier_key`, the way every reader of
+            # this table groups it (service.get_learned_lead_times,
+            # lead_time_stats, effective_lead_times). A PO spelling the same
             # supplier "Acme" on one line and "ACME" on another used to write TWO
             # observations for one delivery and double-weight it in the average.
             # The stored spelling is the alphabetically first one seen, purely so
@@ -520,11 +521,11 @@ def receive_po(
                 name = (i.get("supplier") or "").strip()
                 if not name or float(i["received_qty"] or 0) <= 0:
                     continue
-                key = name.lower()
+                key = supplier_key(name)
                 if key not in supplier_by_key or name < supplier_by_key[key]:
                     supplier_by_key[key] = name
             already_observed = {
-                (r["supplier"] or "").strip().lower()
+                supplier_key(r["supplier"])
                 for r in query(
                     """SELECT DISTINCT supplier FROM supplier_lead_time_obs
                        WHERE tenant_id = %s AND po_log_id = %s""",
@@ -874,9 +875,10 @@ def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
     """
     now = datetime.now(timezone.utc)
     # Every supplier's lead time in one batch, not one lookup per supplier.
+    # Keyed by `supplier_key`, the key the rows carry (`_merge_spellings_per_order`).
     _batch = effective_lead_times(tenant_id, {row["supplier"] for row in rows})
     lead_times: dict[str, float] = {
-        row["supplier_key"]: _batch[(row["supplier"] or "").strip().lower()][0] for row in rows}
+        row["supplier_key"]: _batch[row["supplier_key"]][0] for row in rows}
     out: dict[str, dict] = {}
 
     for row in rows:
@@ -924,6 +926,83 @@ def _purchased_value_complete(fill: Optional[dict]) -> bool:
     )
 
 
+def _percentile_cont(sorted_values: list[float], p: float) -> Optional[float]:
+    """Linear-interpolated percentile of an ascending list (PERCENTILE_CONT)."""
+    if not sorted_values:
+        return None
+    rank = p * (len(sorted_values) - 1)
+    lo = int(rank)
+    hi = min(lo + 1, len(sorted_values) - 1)
+    return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (rank - lo)
+
+
+def _scorecard_lead_rows(tenant_id: str) -> list[dict]:
+    """One row per supplier of the lead-time observations, pooled by
+    `supplier_key` in Python so "Acme S.A." and "ACME SA" are one supplier here
+    exactly as they are in the planner (SQL LOWER() kept them apart).
+
+    The declared lead time comes from the supplier cards pooled the same way and
+    gated by `lead_time_set_by`: `suppliers.lead_time_days` is INT NOT NULL
+    DEFAULT 15, so "the card says 15" and "nobody filled the card" are the same
+    row; without the gate a CSV-imported supplier was graded on punctuality
+    against a promise they never made. NULL lets the UI say "no declarado"."""
+    declared: dict[str, int] = {}
+    for c in query("SELECT name, lead_time_days, lead_time_set_by FROM suppliers WHERE tenant_id = %s",
+                   (tenant_id,)):
+        if (c.get("lead_time_set_by") or "") != "" and c.get("lead_time_days") is not None:
+            k = supplier_key(c["name"])
+            declared[k] = min(declared.get(k, c["lead_time_days"]), c["lead_time_days"])
+    groups: dict[str, dict] = {}
+    for o in query("SELECT supplier, lead_time_days, observed_at FROM supplier_lead_time_obs "
+                   "WHERE tenant_id = %s", (tenant_id,)):
+        key = supplier_key(o["supplier"])
+        if not key or o.get("lead_time_days") is None:
+            continue
+        g = groups.setdefault(key, {"name": o["supplier"], "days": [], "last": None})
+        g["name"] = display_spelling(g["name"], o["supplier"])
+        g["days"].append(float(o["lead_time_days"]))
+        if o.get("observed_at") is not None and (g["last"] is None or o["observed_at"] > g["last"]):
+            g["last"] = o["observed_at"]
+    rows = []
+    for key, g in groups.items():
+        days = sorted(g["days"])
+        decl = declared.get(key)
+        rows.append({
+            "supplier_key": key,
+            "supplier": g["name"],
+            "n_receptions": len(days),
+            "lead_time_real_min": days[0],
+            "lead_time_real_max": days[-1],
+            "lead_time_real_avg": sum(days) / len(days),
+            "lead_time_p80_days": _percentile_cont(days, 0.8),
+            "lead_time_p95_days": _percentile_cont(days, 0.95),
+            "last_reception": g["last"],
+            "lead_time_declarado": decl,
+            "on_time_rate": (sum(1.0 for d in days if d <= decl) / len(days)) if decl is not None else None,
+        })
+    rows.sort(key=lambda r: (-r["n_receptions"], r["supplier"]))
+    return rows
+
+
+def _merge_spellings_per_order(rows: list[dict]) -> list[dict]:
+    """Fill rows are per (supplier spelling, order); one order that spells its
+    supplier two ways must count as ONE order of that supplier, so rows with the
+    same (supplier_key, order) are added together. Adds `supplier_key`."""
+    merged: dict[tuple, dict] = {}
+    for r in rows:
+        key = supplier_key(r["supplier"])
+        m = merged.get((key, r["po_log_id"]))
+        if m is None:
+            merged[(key, r["po_log_id"])] = {**r, "supplier_key": key}
+            continue
+        m["supplier"] = display_spelling(m["supplier"], r["supplier"])
+        for f in ("total_received", "order_total", "n_lines", "n_lines_costed", "n_lines_unconverted"):
+            m[f] = (m.get(f) or 0) + (r.get(f) or 0)
+        if r.get("purchased_value") is not None:
+            m["purchased_value"] = (m.get("purchased_value") or 0) + r["purchased_value"]
+    return list(merged.values())
+
+
 def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     """
     Per-supplier performance: real lead time range (min-max observed, not a
@@ -951,34 +1030,7 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     # assumption, scored as if it were theirs. NULL here lets the UI say "no
     # declarado" instead of inventing one, and takes on_time_rate and
     # deviation_days down with it.
-    lead_rows = query(
-        """SELECT LOWER(o.supplier)                 AS supplier_key,
-                  MIN(o.supplier)                   AS supplier,
-                  COUNT(*)::int                     AS n_receptions,
-                  MIN(o.lead_time_days)             AS lead_time_real_min,
-                  MAX(o.lead_time_days)             AS lead_time_real_max,
-                  AVG(o.lead_time_days)             AS lead_time_real_avg,
-                  PERCENTILE_CONT(0.8)  WITHIN GROUP (ORDER BY o.lead_time_days) AS lead_time_p80_days,
-                  PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY o.lead_time_days) AS lead_time_p95_days,
-                  MAX(o.observed_at)                AS last_reception,
-                  s.declared_lead_time              AS lead_time_declarado,
-                  AVG(CASE WHEN o.lead_time_days <= s.declared_lead_time THEN 1.0 ELSE 0.0 END)
-                      FILTER (WHERE s.declared_lead_time IS NOT NULL) AS on_time_rate
-           FROM supplier_lead_time_obs o
-           LEFT JOIN (
-               SELECT tenant_id,
-                      LOWER(name) AS name_key,
-                      MIN(CASE WHEN COALESCE(lead_time_set_by, '') <> ''
-                               THEN lead_time_days END) AS declared_lead_time
-                 FROM suppliers
-                WHERE tenant_id = %s
-                GROUP BY tenant_id, LOWER(name)
-           ) s ON s.tenant_id = o.tenant_id AND s.name_key = LOWER(o.supplier)
-           WHERE o.tenant_id = %s
-           GROUP BY LOWER(o.supplier), s.declared_lead_time
-           ORDER BY n_receptions DESC, supplier""",
-        (tenant_id, tenant_id),
-    )
+    lead_rows = _scorecard_lead_rows(tenant_id)
 
     # Same LOWER() grouping as above, so a supplier's fill data lands on their
     # one row. `n_orders` is not returned to the UI; it is the sample size behind
@@ -1004,8 +1056,7 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     # each order, so the totals can only be added up once every order has been
     # judged. See _fill_counts_for.
     fill_rows = query(
-        """SELECT LOWER(poi.supplier)                AS supplier_key,
-                  MIN(poi.supplier)                  AS supplier,
+        """SELECT poi.supplier                       AS supplier,
                   poi.po_log_id                      AS po_log_id,
                   pol.generated_at                   AS generated_at,
                   pol.sent_at                        AS sent_at,
@@ -1024,10 +1075,13 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
              AND poi.status IN ('approved', 'modified')
              AND poi.supplier IS NOT NULL AND poi.supplier <> ''
              AND pol.reception_status <> 'pending'
-           GROUP BY LOWER(poi.supplier), poi.po_log_id, pol.generated_at,
+           GROUP BY poi.supplier, poi.po_log_id, pol.generated_at,
                     pol.sent_at, pol.reception_status""",
         (tenant_id,),
     )
+    fill_rows = _merge_spellings_per_order(fill_rows)
+    # Every supplier's planned lead time in one batch: one read of the
+    # receptions, one of the supplier cards (`effective_lead_times`).
     fill_by_supplier = _fill_counts_for(tenant_id, fill_rows)
 
     out = []
@@ -1154,16 +1208,18 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
 
 
 def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
-    """One supplier's `effective_lead_times` (see there for the rule).
-    """
-    return effective_lead_times(tenant_id, [supplier])[supplier.strip().lower()]
+    """One supplier's `effective_lead_times` (see there for the rule)."""
+    return effective_lead_times(tenant_id, [supplier])[supplier_key(supplier)]
 
 
 def effective_lead_times(tenant_id: str, suppliers) -> dict[str, tuple[float, str]]:
-    """`{supplier.strip().lower(): (lead_time_days, source)}` for every name in
+    """`{supplier_key(name): (lead_time_days, source)}` for every name in
     `suppliers`, in ONE read of the receptions and ONE read of the supplier
     cards however many suppliers there are (supply-chain program, task 8: the
-    status load and the scorecard used to ask once per supplier).
+    status load, the scorecard and the overdue list used to ask once per
+    supplier). Names are matched through the shared normaliser
+    (`supplier_key`, task 7), so "Acme S.A." on a PO line finds the card and
+    the receptions of "ACME SA".
 
     The rule, per supplier: the "already-learned" lead time, preferring real observed
     receptions over the declared value on the supplier's card, and falling
@@ -1178,26 +1234,29 @@ def effective_lead_times(tenant_id: str, suppliers) -> dict[str, tuple[float, st
     deliveries) and 'declared' is 'supplier_rule' (a value carried by the
     supplier's card, not by the SKU).
     """
-    keys = sorted({(name or "").strip().lower() for name in suppliers})
+    names = sorted({(name or "").strip() for name in suppliers})
+    keys = sorted({supplier_key(name) for name in names})
     if not keys:
         return {}
     # Weighted toward recent receptions, like every planning read
-    # (`lead_time_stats`). One supplier keeps the filtered query.
-    from backend.inventory.lead_time_stats import supplier_lead_time_stats
-    stats = supplier_lead_time_stats(tenant_id, keys[0] if len(keys) == 1 else None)
+    # (`lead_time_stats`), keyed by `supplier_key`. One supplier keeps the
+    # filtered read.
+    stats = supplier_lead_time_stats(tenant_id, names[0] if len(names) == 1 else None)
     # `lead_time_set_by` must be set: the column is NOT NULL DEFAULT 15, so
     # "the supplier card says 15" and "nobody filled the supplier card" were the
     # same row, and this screen reported our assumption as a declared value.
-    # Active cards only, like `supplier_service.get_supplier_by_name`.
-    cards = {
-        r["name_key"]: r for r in query(
-            """SELECT DISTINCT ON (LOWER(name)) LOWER(name) AS name_key,
-                      lead_time_days, lead_time_set_by
-                 FROM suppliers
-                WHERE tenant_id = %s AND active = TRUE AND LOWER(name) = ANY(%s)
-                ORDER BY LOWER(name), id""",
-            (tenant_id, keys))
-    }
+    # Active cards only, like `supplier_service.get_supplier_by_name`; matched
+    # in Python by `supplier_key` (SQL LOWER() cannot see "S.A." == "SA"). The
+    # oldest card wins when two spellings normalise to one key.
+    cards: dict[str, dict] = {}
+    for r in query(
+        """SELECT name, lead_time_days, lead_time_set_by FROM suppliers
+            WHERE tenant_id = %s AND active = TRUE ORDER BY id""",
+        (tenant_id,),
+    ):
+        key = supplier_key(r["name"])
+        if key in keys:
+            cards.setdefault(key, r)
     return {key: _lead_time_from(stats.get(key), cards.get(key)) for key in keys}
 
 
@@ -1317,7 +1376,7 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
             continue
 
         for prov in suppliers:
-            lead_time, source = lead_times[prov.lower()]
+            lead_time, source = lead_times[supplier_key(prov)]
             expected_arrival = started + timedelta(days=lead_time)
             arrival_source = confirm_core.SOURCE_MODEL
             promises = accepted.get((po_log_id, prov))

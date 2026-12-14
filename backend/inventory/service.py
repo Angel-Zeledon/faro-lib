@@ -24,7 +24,7 @@ from backend.inventory.defaults import (
     SOURCE_SUPPLIER_RULE,
     SOURCE_USER,
 )
-from backend.inventory.supplier_key import by_supplier_key, supplier_key
+from backend.inventory.supplier_key import by_supplier_key, name_key, supplier_key
 from backend.inventory import abc_xyz as _abc_xyz
 from backend.inventory import signal_thresholds as _sig_th
 from backend.inventory import service_target as _svc_target
@@ -709,7 +709,7 @@ def incoming_split(
         }
         stale = None
         if supplier and started is not None:
-            lead_time = lead_by_supplier[supplier.lower()]
+            lead_time = lead_by_supplier[supplier_key(supplier)]
             expected = started + timedelta(days=lead_time)
             if promised is not None:
                 expected = datetime.combine(promised, datetime.min.time(), tzinfo=timezone.utc)
@@ -2605,7 +2605,8 @@ def _aggregate_stock_rows_by_sku(
 # ── Main status calculation ───────────────────────────────────────────────────
 
 def get_inventory_status(tenant_id: str, session_id: str, service_level: float = 0.95,
-                         period: str = "daily") -> list[dict]:
+                         period: str = "daily", *,
+                         forecasts: Optional[dict] = None) -> list[dict]:
     """
     Merges inventory_stock with session forecast.
     Includes ABC-XYZ classification, stock trend, and order recommendation.
@@ -2620,7 +2621,8 @@ def get_inventory_status(tenant_id: str, session_id: str, service_level: float =
     callers): the actual work, including preloaded-data reuse, lives in
     _compute_inventory_status below.
     """
-    return _compute_inventory_status(tenant_id, session_id, service_level, period=period)
+    return _compute_inventory_status(tenant_id, session_id, service_level, period=period,
+                                     forecasts=forecasts)
 
 
 def get_stock_only_status(tenant_id: str, service_level: float = 0.95, period: str = "daily",
@@ -3006,24 +3008,31 @@ def _compute_inventory_status(
             # * lead_time_std`, proportional to demand by construction.
             # The multiplier applied is what this SKU's own forecast does not
             # already carry for those dates (see `_event_demand_multiplier`).
-            event_mult, events_applied = _event_demand_multiplier(
+            #
+            # The window is the PROTECTION PERIOD P = L + R, the days the order
+            # has to cover, not the lead time alone: an event or an adjustment
+            # counts on the days it covers inside P, once, so the demand over P
+            # is the sum of the daily adjusted forecast (Task 9).
+            window_days = lead_time + _resolve_review_period_days(supplier, review_period_map)
+            event_mult, events_applied, event_daily = _event_demand_multiplier_daily(
                 {"sku": sku, "family": stock.get("family") if stock else None,
                  "category": category},
-                today, lead_time, active_events, overrides_by_event,
+                today, window_days, active_events, overrides_by_event,
                 model_forecasts=model_forecasts, preferred_model=best_model.get(sku),
                 period=period,
-            ) if active_events else (1.0, [])
+            ) if active_events else (1.0, [], {})
             # A person's adjustment of this product's forecast (who/why on the
-            # row): same blending over the lead-time window as an event. A
+            # row): the same day-by-day arithmetic over P as an event. A
             # "promotion" adjustment on a declared event's dates is not
-            # stacked on it: the larger of the two applies.
+            # stacked on it: on those days the larger of the two applies.
             stacked_mult, adjustments_applied = _fa_svc.stack_with_events(
-                adjustments_by_sku.get(sku), today, lead_time,
-                event_mult, events_applied, active_events)
+                adjustments_by_sku.get(sku), today, window_days,
+                event_mult, events_applied, event_daily, active_events)
             avg_daily_eff = avg_daily * stacked_mult
             # Committed customer orders due inside the protection interval, as an
             # extra rate that adds exactly their units over that interval (see
             # committed_demand_service). Only evaluated when the SKU has any.
+            _committed_units = 0.0
             if committed_by_sku.get(sku):
                 _rp_days = _resolve_review_period_days(supplier, review_period_map)
                 _committed_units, committed_applied = _cd_svc.committed_units(
@@ -3173,6 +3182,16 @@ def _compute_inventory_status(
                 "lead_time_std_days": round(lt_std_days, 2),
                 "lead_time_std_source": lt_std_source,
                 "lead_time_demand": _demand_lt,
+                # `lead_time_demand` split into its parts, in units over the
+                # protection interval: what the plain forecast sells, what the
+                # declared events add on the days they cover, what manual
+                # adjustments add on theirs, and the committed customer orders.
+                # They add up to `lead_time_demand`.
+                "base_demand_over_protection": round(avg_daily * protection_interval, 2),
+                "event_units": round(avg_daily * (event_mult - 1.0) * protection_interval, 2),
+                "adjustment_units": round(
+                    avg_daily * (stacked_mult - event_mult) * protection_interval, 2),
+                "committed_units": round(_committed_units, 2),
                 "safety_stock":      _safety,
                 # Which method set it (see `_safety_stock_method`).
                 "safety_stock_method": _safety_stock_method(
@@ -3529,6 +3548,25 @@ def _compute_inventory_status(
 TRANSFER_MIN_DONOR_COVERAGE_DAYS = 30.0
 
 
+def stores_without_warehouse(tenant_id: str, session_id: str,
+                             forecasts: Optional[dict] = None) -> list[str]:
+    """Stores named in the session's sales forecast that match no warehouse of
+    the company (same name normaliser the per-warehouse view joins with). Their
+    demand is shown under the store's own name with no stock behind it, so the
+    inventory screen lists them instead of letting them pass as warehouses."""
+    from backend.db import session_store
+    from backend.inventory import warehouse_service as wh_svc
+    from backend.inventory.series import stores_in
+
+    if forecasts is None:
+        forecasts = session_store.get_forecasts(tenant_id, session_id) or {}
+    stores = stores_in(forecasts)
+    if not stores:
+        return []
+    known = {name_key(w["name"]) for w in wh_svc.list_warehouses(tenant_id)}
+    return sorted(s for s in stores if name_key(s) not in known)
+
+
 def get_inventory_status_by_warehouse(
     tenant_id: str, session_id: str, service_level: float = 0.95, period: str = "daily",
     *,
@@ -3645,14 +3683,19 @@ def get_inventory_status_by_warehouse(
     # A commitment names its warehouse by ID; this view works in names.
     wh_id_by_name = {w["name"]: str(w["id"]) for w in _wh_rows}
     store_names = stores_in(forecasts)
-    wh_by_lower = {w.lower().strip(): w for w in warehouses}
+    # The same normaliser every join on a free-text name uses (accents, spaces,
+    # case, "S.A."): "Sucursal Peña" in the sales and "sucursal pena" on the
+    # warehouse card are one place. First name in sorted order wins a clash.
+    wh_by_lower: dict[str, str] = {}
+    for w in sorted(warehouses):
+        wh_by_lower.setdefault(name_key(w), w)
 
     shares: dict[str, float] = {}
     per_wh_forecasts: dict[str, dict] = {}
     if store_names:
         demand_mode = "store"
         for store in store_names:
-            wh = wh_by_lower.get(store.lower().strip(), store)
+            wh = wh_by_lower.get(name_key(store), store)
             per_wh_forecasts[wh] = for_store(forecasts, store)
         # Only the SKU names are needed here — per-warehouse rows read their
         # forecasts from per_wh_forecasts, so a full rollup_by_sku (which
@@ -3824,16 +3867,17 @@ def get_inventory_status_by_warehouse(
                 # for — while the lead-time-variance term below still grows
                 # with the event because it is already `z * avg_daily *
                 # lead_time_std`, proportional to demand by construction.
-                event_mult, events_applied = _event_demand_multiplier(
+                window_days = lead_time + _resolve_review_period_days(supplier, review_period_map)
+                event_mult, events_applied, event_daily = _event_demand_multiplier_daily(
                     {"sku": sku, "family": stock.get("family") if stock else None,
                      "category": category, "warehouse": wh},
-                    today, lead_time, active_events, overrides_by_event,
+                    today, window_days, active_events, overrides_by_event,
                     model_forecasts=model_forecasts, preferred_model=best_model.get(sku),
                     period=period,
-                ) if active_events else (1.0, [])
+                ) if active_events else (1.0, [], {})
                 stacked_mult, adjustments_applied = _fa_svc.stack_with_events(
-                    adjustments_by_sku.get(sku), today, lead_time,
-                    event_mult, events_applied, active_events)
+                    adjustments_by_sku.get(sku), today, window_days,
+                    event_mult, events_applied, event_daily, active_events)
                 avg_daily_eff = avg_daily * stacked_mult
                 # Committed customer orders, scoped to THIS warehouse: ones naming
                 # it count in full, unassigned ones by its share of the SKU's
@@ -4560,9 +4604,31 @@ def _event_demand_multiplier(
     model_forecasts: Optional[dict] = None, preferred_model: Optional[str] = None,
     period: str = "daily",
 ) -> tuple[float, list[dict]]:
+    """`_event_demand_multiplier_daily` without the per-day factors."""
+    mult, applied, _daily = _event_demand_multiplier_daily(
+        item, today, lead_time_days, events, overrides_by_event,
+        model_forecasts=model_forecasts, preferred_model=preferred_model, period=period)
+    return mult, applied
+
+
+def _event_demand_multiplier_daily(
+    item: dict, today: date, lead_time_days: float, events: list[dict],
+    overrides_by_event: dict[str, dict], *,
+    model_forecasts: Optional[dict] = None, preferred_model: Optional[str] = None,
+    period: str = "daily",
+) -> tuple[float, list[dict], dict[date, float]]:
     """
-    Combined demand multiplier for THIS sku's lead-time window, blended by
+    Combined demand multiplier for THIS sku over the order window, blended by
     how much of that window each active event actually covers.
+
+    The window is the PROTECTION PERIOD P = L + R the order is sized for
+    (callers pass `lead_time + review period`; the parameter keeps its old name
+    because the arithmetic does not care what the window is called). An event
+    counts on the days it covers inside it, so `rate * P * (multiplier - 1)` is
+    exactly the units the events add: one in the review period counts, one past
+    P does not (Task 9, 2026-12-13). The third return value is each covered
+    day's factor, which `forecast_adjustment_service.stack_with_events` needs to
+    apply the "larger of the two" rule day by day.
 
     Partial overlap: a 15-day lead time that covers 4 event days and 11
     ordinary ones must NOT be scaled by the full multiplier for all 15 — that
@@ -4598,17 +4664,20 @@ def _event_demand_multiplier(
 
     Planned promotions are a separate channel, unchanged: the model never
     sees promotion columns and their uplift is already measured against
-    ordinary days around them, so their blended multiplier multiplies the
-    calendar factor.
+    ordinary days around them, so on a day both cover their multipliers
+    compound (day by day; the old product of the two window blends also
+    multiplied days only one of them covered).
 
-    Returns (multiplier, applied) where `applied` lists one entry per event
+    Returns (multiplier, applied, daily) where `applied` lists one entry per event
     that actually touched this window — enough for the "Ver por qué" panel to
     name it, never a silent change to the number.
     """
+    from backend.inventory import forecast_adjustment_service as _fa_svc
     if lead_time_days <= 0:
-        return 1.0, []
-    window = [today + timedelta(days=i) for i in range(int(math.floor(lead_time_days)))]
-    combined_promo = 1.0
+        return 1.0, [], {}
+    weights = _fa_svc.window_weights(today, lead_time_days)
+    window = [d for d, _w in weights]
+    daily: dict[date, float] = {}
     calendar: list[dict] = []       # declared events touching the window
     applied: list[dict] = []
     for ev in events:
@@ -4632,7 +4701,9 @@ def _event_demand_multiplier(
             sku_mult, mult_source, promo_extra = resolved
             fraction = min(1.0, overlap_days / float(lead_time_days))
             blended = 1.0 + fraction * (sku_mult - 1.0)
-            combined_promo *= blended
+            for d in window:
+                if ev["start_date"] <= d <= ev["end_date"]:
+                    daily[d] = daily.get(d, 1.0) * sku_mult
             entry.update({
                 "multiplier": sku_mult, "multiplier_source": mult_source,
                 "declared_multiplier": sku_mult, "model_lift": None,
@@ -4668,7 +4739,6 @@ def _event_demand_multiplier(
             best["won"] += 1
 
     forecast_days: Optional[_ForecastDays] = None
-    calendar_factor = 1.0
     for c in calendar:
         entry, declared = c["entry"], c["mult"]
         lift = None
@@ -4683,7 +4753,9 @@ def _event_demand_multiplier(
         else:
             applied_mult = declared
         blended = 1.0 + min(1.0, c["won"] / float(lead_time_days)) * (applied_mult - 1.0)
-        calendar_factor += blended - 1.0
+        for d, winner in winner_by_day.items():
+            if winner is c:
+                daily[d] = daily.get(d, 1.0) * applied_mult
         superseded_by = None
         if c["won"] == 0 and c["days"] and c["days"][0] in winner_by_day:
             superseded_by = winner_by_day[c["days"][0]]["entry"]["event_name"]
@@ -4700,7 +4772,9 @@ def _event_demand_multiplier(
             # recommendation moved by less than the raw multiplier suggests.
             "blended_multiplier": round(blended, 4),
         })
-    return calendar_factor * combined_promo, applied
+    daily = {d: f for d, f in daily.items() if f != 1.0}
+    extra = sum(w * (daily.get(d, 1.0) - 1.0) for d, w in weights)
+    return 1.0 + extra / float(lead_time_days), applied, daily
 
 
 def build_multiplier_explanation(event: Optional[dict], base: float,
