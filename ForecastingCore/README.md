@@ -435,6 +435,21 @@ suspected stockout and lifted like a stock-confirmed one — up to 28 days (14
 when it reaches the end of the history), converted to each series' own
 buckets; longer runs are reported as possibly discontinued and left alone. Every change is reported in the run's corrections.
 
+Forward buying and order batching (`data/bursts.py`, `cleaning.winsorise_bursts`,
+default `true`): a run of at least two days whose level is over the robust
+baseline (median of the 28 days ending two weeks earlier, plus 3 scaled MADs, at
+least 1.5x, and clear of the 12-week level) and that is confirmed as a pull-forward — by a valley
+after it that roughly gives the excess back, or by a price drop that recovered
+(`columns.price`) — is lowered to its baseline for training. The original values
+stay available (`Pipeline._observed_target`; each adjustment on the notice carries
+its original and applied units). A sustained step is not a burst (a run longer
+than three weeks is a new level, and a step has no valley); flagged promotion days
+(`columns.promo`) are never touched. A peak that reaches the end of the history
+has no valley yet: it is reported (`forward_buy_pending`) and only lowered when
+`cleaning.winsorise_trailing_bursts` is true, i.e. the user confirmed it. The gate
+lists the bursts as `forward_buy_bursts` (`bursts_winsorise` / `bursts_winsorise_pending`
+/ `bursts_keep`).
+
 ```python
 engine = ForecastEngine.from_config("session_config.json")
 engine.train()

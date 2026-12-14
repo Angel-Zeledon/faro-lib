@@ -90,6 +90,8 @@ class CensoringReport:
     # The no-stock-data pass over the SKUs this report could not judge; set by
     # pipeline.clean_history. Reported as its own notice, never merged in here.
     suspected: Optional["SuspectedStockoutReport"] = None
+    # The forward-buy burst pass (data/bursts.py), set by the same caller.
+    bursts: Optional[object] = None
 
     def to_dict(self) -> dict:
         return {

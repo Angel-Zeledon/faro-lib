@@ -1,0 +1,412 @@
+"""
+Forward-buy / order-batching burst detector (supply-chain audit, task 10).
+
+Task 4 measured that damping the ETS trend does not stop a two-week 2x burst
+from inflating the next 28 days (+77 / +158 / +204 % on three seeds): to a
+smoothing filter, 14 days at 2x is a level shift. The cleaning stage now
+recognises the pattern that makes it a burst rather than a shift — a peak
+followed by a compensating valley, or a peak on a price drop — and lowers it
+to the baseline for training, unless it is a flagged promotion.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from forecasting_core.config.config import SessionConfig
+from forecasting_core.data import gate
+from forecasting_core.data.bursts import (
+    STATE_CONFIRMED, STATE_PENDING, find_series_bursts, winsorise_bursts,
+)
+from forecasting_core.models.ets import run_ets_core
+from forecasting_core.pipelines.pipeline import clean_history
+
+SEEDS = (7, 11, 42)
+N = 364
+
+
+def _dates(n=N):
+    return pd.date_range("2025-01-06", periods=n, freq="D")
+
+
+def _frame(values, sku="A", **extra):
+    df = pd.DataFrame({"date": _dates(len(values)), "sku": sku, "demand": np.asarray(values, float)})
+    for k, v in extra.items():
+        df[k] = v
+    return df
+
+
+def _flat(seed, n=N, level=10):
+    return np.random.default_rng(seed).poisson(level, n).astype(float)
+
+
+def _forward_buy(seed, *, at=250, peak=14, valley=14, tail=0):
+    """Poisson(10), `peak` days at 2x from `at`, then `valley` days at 0.4x,
+    then `tail` ordinary days."""
+    rng = np.random.default_rng(seed)
+    s = rng.poisson(10, at + peak + valley + tail).astype(float)
+    s[at:at + peak] = rng.poisson(20, peak)
+    s[at + peak:at + peak + valley] = rng.poisson(4, valley)
+    return s
+
+
+def _cfg(**cleaning):
+    return SessionConfig.from_dict({
+        "columns": {"target": "demand", "date": "date", "group_keys": ["sku"],
+                    **cleaning.pop("columns", {})},
+        "cleaning": cleaning,
+    })
+
+
+# ── Detection ────────────────────────────────────────────────────────────────
+
+class TestPeakThenValley:
+
+    @pytest.mark.parametrize("seed", SEEDS)
+    def test_a_peak_followed_by_a_valley_is_detected_and_lowered_to_baseline(self, seed):
+        y = _forward_buy(seed, tail=20)
+        before = _frame(y)
+        out, report = winsorise_bursts(before, "date", "demand", "sku")
+        assert report.n_runs == 1 and report.n_pending_runs == 0
+        (adj,) = report.adjustments
+        assert adj["state"] == STATE_CONFIRMED and adj["applied"]
+        start, end = pd.Timestamp(adj["start"]), pd.Timestamp(adj["end"])
+        # the flagged window sits on the true burst (250..263), give or take
+        # the one bucket the smoothing blurs
+        assert abs((start - _dates()[250]).days) <= 3
+        assert abs((end - _dates()[263]).days) <= 3
+        peak_days = out.loc[(out.date >= start) & (out.date <= end), "demand"]
+        assert peak_days.max() <= adj["baseline"] + 1e-9
+        assert 8 <= adj["baseline"] <= 12
+        # nothing outside the burst moved, and no row was added or dropped
+        outside = ~((before.date >= start) & (before.date <= end))
+        assert (out.loc[outside, "demand"] == before.loc[outside, "demand"]).all()
+        assert len(out) == len(before)
+        # the report can reconcile against the file
+        assert adj["original_units"] > adj["applied_units"]
+        assert report.units_removed == pytest.approx(adj["original_units"] - adj["applied_units"], abs=0.01)
+
+    @pytest.mark.parametrize("seed", SEEDS)
+    def test_a_steady_series_is_left_alone(self, seed):
+        out, report = winsorise_bursts(_frame(_flat(seed)), "date", "demand", "sku")
+        assert not report.found_anything
+        assert (out["demand"] == _frame(_flat(seed))["demand"]).all()
+
+    def test_a_weekly_cycle_is_not_a_burst(self):
+        rng = np.random.default_rng(3)
+        week = np.array([14, 12, 11, 10, 12, 4, 2], float)
+        y = rng.poisson(np.tile(week, 52))
+        _, report = winsorise_bursts(_frame(y.astype(float), ), "date", "demand", "sku")
+        assert not report.found_anything
+
+    @pytest.mark.parametrize("seed", SEEDS)
+    def test_a_sustained_60pct_step_is_not_winsorised(self, seed):
+        """Task 4's real step: +60 % for eight weeks stays a change of level."""
+        rng = np.random.default_rng(seed)
+        y = rng.poisson(10, N).astype(float)
+        y[-56:] = rng.poisson(16, 56)
+        before = _frame(y)
+        out, report = winsorise_bursts(before, "date", "demand", "sku")
+        assert report.n_winsorised == 0
+        assert (out["demand"] == before["demand"]).all()
+
+    def test_a_step_that_is_still_young_is_flagged_pending_never_lowered(self):
+        rng = np.random.default_rng(5)
+        y = rng.poisson(10, N).astype(float)
+        y[-20:] = rng.poisson(16, 20)
+        before = _frame(y)
+        out, report = winsorise_bursts(before, "date", "demand", "sku")
+        assert (out["demand"] == before["demand"]).all()
+        assert report.n_winsorised == 0
+
+
+class TestPeakWithoutValleyAtTheEnd:
+
+    @pytest.mark.parametrize("seed", SEEDS)
+    def test_flagged_but_not_lowered_by_default(self, seed):
+        y = _forward_buy(seed, valley=0)
+        y = y[: 250 + 14]                       # history ends on the last peak day
+        before = _frame(y)
+        out, report = winsorise_bursts(before, "date", "demand", "sku")
+        assert report.n_pending_runs == 1 and report.n_runs == 0
+        assert report.n_winsorised == 0
+        assert (out["demand"] == before["demand"]).all()
+        (adj,) = report.adjustments
+        assert adj["state"] == STATE_PENDING and not adj["applied"]
+        assert report.pending_dict()["action"] == "forward_buy_pending"
+        assert report.pending_dict()["n_skus_affected"] == 1
+
+    @pytest.mark.parametrize("seed", SEEDS)
+    def test_lowered_once_the_user_confirms_it(self, seed):
+        y = _forward_buy(seed, valley=0)[: 250 + 14]
+        out, report = winsorise_bursts(_frame(y), "date", "demand", "sku", apply_pending=True)
+        assert report.n_pending_runs == 0 and report.pending_applied
+        assert report.n_winsorised >= 13
+        assert out["demand"].iloc[-14:].max() <= 12 + 1e-9
+
+    def test_lowered_by_default_once_the_valley_appears(self):
+        """The same peak, with the valley now in the history, needs no confirmation."""
+        y = _forward_buy(7, valley=14)
+        out, report = winsorise_bursts(_frame(y), "date", "demand", "sku")
+        assert report.n_runs == 1 and report.n_pending_runs == 0 and report.n_winsorised >= 13
+
+    def test_a_valley_that_has_barely_started_keeps_it_pending(self):
+        y = _forward_buy(7, valley=4)           # only 4 low days after the peak
+        before = _frame(y)
+        out, report = winsorise_bursts(before, "date", "demand", "sku")
+        assert report.n_winsorised == 0 and report.n_pending_runs == 1
+        assert (out["demand"] == before["demand"]).all()
+
+    def test_a_valley_that_has_mostly_arrived_confirms_it(self):
+        y = _forward_buy(7, valley=10)
+        _, report = winsorise_bursts(_frame(y), "date", "demand", "sku")
+        assert report.n_runs == 1 and report.n_winsorised >= 13
+
+
+class TestPromotionsAreNotTouched:
+
+    def test_flagged_promotion_days_are_never_lowered(self):
+        y = _forward_buy(7, tail=20)
+        promo = np.zeros(len(y), bool)
+        promo[250:264] = True
+        before = _frame(y, promo=promo)
+        out, report = winsorise_bursts(before, "date", "demand", "sku", promo_col="promo")
+        assert (out["demand"] == before["demand"]).all()
+        assert not report.found_anything
+
+    def test_only_the_unflagged_part_of_a_burst_is_lowered(self):
+        y = _forward_buy(7, tail=20)
+        promo = np.zeros(len(y), bool)
+        promo[250:253] = True                   # first three days are a real promo
+        before = _frame(y, promo=promo)
+        out, report = winsorise_bursts(before, "date", "demand", "sku", promo_col="promo")
+        assert (out["demand"].iloc[250:253] == before["demand"].iloc[250:253]).all()
+
+    def test_promo_days_do_not_set_the_baseline(self):
+        """A series full of promotions is not read as having a high baseline."""
+        y = _flat(2)
+        promo = np.zeros(N, bool)
+        promo[::5] = True
+        y[::5] *= 4
+        out, report = winsorise_bursts(_frame(y, promo=promo), "date", "demand", "sku",
+                                       promo_col="promo")
+        assert (out["demand"] == _frame(y)["demand"]).all()
+
+
+class TestPriceDrop:
+
+    def _priced(self, *, recover=True, valley=False, seed=7):
+        rng = np.random.default_rng(seed)
+        y = rng.poisson(10, 300).astype(float)
+        y[250:264] = rng.poisson(20, 14)
+        if valley:
+            y[264:278] = rng.poisson(4, 14)
+        price = np.full(300, 5.0)
+        price[250:264] = 4.0
+        if not recover:
+            price[264:] = 4.0
+        return y, price
+
+    def test_a_burst_on_a_price_drop_is_lowered_with_no_valley(self):
+        y, price = self._priced()
+        before = _frame(y, price=price)
+        out, report = winsorise_bursts(before, "date", "demand", "sku", price_col="price")
+        assert report.n_runs == 1
+        assert report.adjustments[0]["kind"] == "price_drop"
+        assert out["demand"].iloc[250:264].max() <= 12 + 1e-9
+
+    def test_the_same_burst_without_a_price_column_is_not_lowered(self):
+        y, _ = self._priced()
+        # history ends 36 days after the peak: no valley, so nothing to vouch for it
+        out, report = winsorise_bursts(_frame(y), "date", "demand", "sku")
+        assert report.n_winsorised == 0
+
+    def test_a_price_that_never_came_back_is_a_new_level_not_a_burst(self):
+        y, price = self._priced(recover=False)
+        _, report = winsorise_bursts(_frame(y, price=price), "date", "demand", "sku",
+                                     price_col="price")
+        assert report.n_winsorised == 0
+
+    def test_a_peak_with_the_price_still_down_at_the_end_is_pending(self):
+        rng = np.random.default_rng(7)
+        y = rng.poisson(10, 264).astype(float)
+        y[250:264] = rng.poisson(20, 14)
+        price = np.full(264, 5.0)
+        price[250:] = 4.0
+        _, report = winsorise_bursts(_frame(y, price=price), "date", "demand", "sku",
+                                     price_col="price")
+        assert report.n_pending_runs == 1 and report.n_winsorised == 0
+
+
+class TestEdges:
+
+    def test_series_with_zero_baseline_are_skipped(self):
+        y = np.zeros(120)
+        y[100:104] = 50
+        _, report = winsorise_bursts(_frame(y), "date", "demand", "sku")
+        assert not report.found_anything
+
+    def test_short_history_is_skipped(self):
+        assert find_series_bursts(np.arange(10.0), _dates(10).to_numpy()) == []
+
+    def test_a_monthly_series_is_not_judged(self):
+        d = pd.date_range("2022-01-01", periods=48, freq="MS").to_numpy()
+        y = np.full(48, 10.0)
+        y[30:33] = 40
+        assert find_series_bursts(y, d) == []
+
+    def test_every_series_is_judged_on_its_own(self):
+        a = _frame(_forward_buy(7, tail=20), sku="A")
+        b = _frame(_flat(3, n=len(a)), sku="B")
+        out, report = winsorise_bursts(pd.concat([a, b], ignore_index=True), "date", "demand", "sku")
+        assert report.skus_affected == ["A"]
+        assert (out.loc[out.sku == "B", "demand"].to_numpy() == b["demand"].to_numpy()).all()
+
+    def test_apply_false_reports_and_changes_nothing(self):
+        before = _frame(_forward_buy(7, tail=20))
+        out, report = winsorise_bursts(before, "date", "demand", "sku", apply=False)
+        assert report.n_runs == 1 and report.n_winsorised == 0
+        assert out is before
+        assert report.adjustments[0]["applied"] is False
+
+
+# ── The cleaning stage ───────────────────────────────────────────────────────
+
+class TestCleanHistory:
+
+    def test_it_runs_in_the_cleaning_stage_and_the_report_travels(self):
+        df = _frame(_forward_buy(7, tail=20))
+        out, _, censoring = clean_history(df, _cfg(clip_outliers=False))
+        assert censoring.bursts is not None and censoring.bursts.n_runs == 1
+        assert out["demand"].iloc[252:264].max() <= 12 + 1e-9
+
+    def test_keeping_the_original_values_is_honoured(self):
+        df = _frame(_forward_buy(7, tail=20))
+        out, _, censoring = clean_history(df, _cfg(clip_outliers=False, winsorise_bursts=False))
+        assert (out["demand"].to_numpy() == df["demand"].to_numpy()).all()
+        assert censoring.bursts is None or not censoring.bursts.changed_anything
+
+    def test_a_confirmed_trailing_peak_is_lowered_through_the_config(self):
+        df = _frame(_forward_buy(7, valley=0)[:264])
+        kept, _, c1 = clean_history(df, _cfg(clip_outliers=False))
+        assert (kept["demand"].to_numpy() == df["demand"].to_numpy()).all()
+        assert c1.bursts.n_pending_runs == 1
+        lowered, _, c2 = clean_history(df, _cfg(clip_outliers=False, winsorise_trailing_bursts=True))
+        assert lowered["demand"].iloc[-14:].max() <= 12 + 1e-9
+
+    def test_the_promotion_column_protects_the_peak_in_the_stage(self):
+        y = _forward_buy(7, tail=20)
+        promo = np.zeros(len(y), int)
+        promo[250:264] = 1
+        df = _frame(y, promo=promo)
+        out, _, _ = clean_history(df, _cfg(clip_outliers=False, columns={"promo": "promo"}))
+        assert (out["demand"].to_numpy() == df["demand"].to_numpy()).all()
+
+    def test_the_corrections_say_what_was_lowered(self):
+        from forecasting_core.pipelines.pipeline import burst_corrections
+        df = _frame(_forward_buy(7, tail=20))
+        _, _, censoring = clean_history(df, _cfg(clip_outliers=False))
+        (note,) = burst_corrections(censoring)
+        assert note["action"] == "forward_buy_winsorised"
+        assert note["n_runs"] == 1 and note["units_removed"] > 0
+        assert note["adjustments"][0]["original_units"] > note["adjustments"][0]["applied_units"]
+
+
+# ── The brief's scenario: ETS after a 2x last-two-weeks burst ───────────────
+
+def _ets_mean(df):
+    res = run_ets_core(df, "date", "demand", "sku", 0.8, 20, 7, horizon=28)["A"]
+    return float(np.mean(res["forecast"]))
+
+
+def _spike_end(seed):
+    rng = np.random.default_rng(seed)
+    base = rng.poisson(10, N).astype(float)
+    s = base.copy()
+    s[-14:] = rng.poisson(20, 14)
+    return s, float(base[:-14].mean())
+
+
+class TestEtsAfterAForwardBuy:
+
+    @pytest.mark.parametrize("seed", SEEDS)
+    def test_a_burst_at_the_end_confirmed_by_the_user_stays_within_40pct(self, seed):
+        s, base = _spike_end(seed)
+        df = _frame(s)
+        raw = _ets_mean(df)
+        assert raw / base - 1 > 0.40, "the premise: unprotected, the forecast is inflated"
+        cleaned, report = winsorise_bursts(df, "date", "demand", "sku", apply_pending=True)
+        assert report.n_winsorised >= 13
+        assert _ets_mean(cleaned) / base - 1 <= 0.40
+
+    @pytest.mark.parametrize("seed", SEEDS)
+    def test_the_same_burst_by_default_is_flagged_and_the_notice_offers_to_apply_it(self, seed):
+        s, _ = _spike_end(seed)
+        out, report = winsorise_bursts(_frame(s), "date", "demand", "sku")
+        assert report.n_pending_runs == 1 and report.n_winsorised == 0
+        assert report.pending_dict()["n_flagged"] >= 13
+
+    @pytest.mark.parametrize("seed", SEEDS)
+    def test_a_burst_followed_by_its_valley_needs_no_confirmation(self, seed):
+        """Peak 2x for 14 days, valley 0.4x for 14 days, history ends: the
+        forecast comes back to the real level without anyone confirming."""
+        y = _forward_buy(seed, at=N - 28, peak=14, valley=14)
+        base = float(y[: N - 28].mean())
+        cleaned, report = winsorise_bursts(_frame(y), "date", "demand", "sku")
+        assert report.n_runs == 1 and report.n_winsorised >= 13
+        raw = _ets_mean(_frame(y))
+        assert _ets_mean(cleaned) / base - 1 <= 0.40
+        assert raw / base - 1 <= 0.40       # (the valley already pulls an unprotected fit down)
+
+
+# ── The data check offers it, in the one place choices are stored ────────────
+
+class TestGateIssue:
+
+    def _file(self, **kw):
+        return _frame(_forward_buy(7, tail=20), **kw)
+
+    def test_the_issue_lists_the_adjustments_and_offers_to_keep_the_originals(self):
+        issues = gate.detect_forward_buy_bursts(self._file(), "date", "demand", "sku")
+        (issue,) = issues
+        assert issue["type"] == "forward_buy_bursts"
+        assert issue["classification"] == gate.ADVISORY and not issue["blocking"]
+        codes = [o["code"] for o in issue["remediations"]]
+        assert codes == ["bursts_winsorise", "bursts_keep"]   # no pending: no third option
+        assert [o["code"] for o in issue["remediations"] if o["recommended"]] == ["bursts_winsorise"]
+        assert issue["params"]["n_runs"] == 1
+        assert issue["adjustments"][0]["sku"] == "A"
+
+    def test_a_trailing_peak_adds_the_option_to_apply_it(self):
+        df = _frame(_forward_buy(7, valley=0)[:264])
+        (issue,) = gate.detect_forward_buy_bursts(df, "date", "demand", "sku")
+        codes = [o["code"] for o in issue["remediations"]]
+        assert codes == ["bursts_winsorise_pending", "bursts_keep"]
+        assert issue["params"]["n_pending_runs"] == 1
+        # the default for a peak with no valley is NOT to lower it
+        assert not any(o["recommended"] for o in issue["remediations"])
+
+    def test_a_confirmed_burst_and_a_trailing_one_offer_all_three(self):
+        rng = np.random.default_rng(9)
+        y = rng.poisson(10, 400).astype(float)
+        y[120:134] = rng.poisson(20, 14)
+        y[134:148] = rng.poisson(4, 14)
+        y[-14:] = rng.poisson(20, 14)
+        (issue,) = gate.detect_forward_buy_bursts(_frame(y), "date", "demand", "sku")
+        assert [o["code"] for o in issue["remediations"]] == [
+            "bursts_winsorise", "bursts_winsorise_pending", "bursts_keep"]
+        assert issue["params"]["n_runs"] == 1 and issue["params"]["n_pending_runs"] == 1
+
+    def test_a_clean_file_raises_nothing(self):
+        assert gate.detect_forward_buy_bursts(_frame(_flat(1)), "date", "demand", "sku") == []
+
+    def test_the_options_belong_to_the_catalogue(self):
+        gate.validate_catalogue()
+        for code in ("bursts_winsorise", "bursts_winsorise_pending", "bursts_keep"):
+            assert gate.OPTION_EFFECTS[code]["issue_type"] == "forward_buy_bursts"
+
+    def test_evaluate_includes_it(self):
+        out = gate.evaluate(self._file(), "date", "demand", "sku", series_col="sku")
+        assert "forward_buy_bursts" in {i["type"] for i in out["issues"]}

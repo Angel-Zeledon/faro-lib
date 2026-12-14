@@ -112,6 +112,10 @@ OPTION_EFFECTS: dict = {
     # 7b — per-product missing days (the engine's calendar completion)
     "calendar_complete":            {"issue_type": "sparse_calendar",        "prep": "calendar_completion"},
     "calendar_leave":               {"issue_type": "sparse_calendar",        "prep": "calendar_completion"},
+    # 7c — forward buying / order batching (the engine's burst winsorising)
+    "bursts_winsorise":             {"issue_type": "forward_buy_bursts",     "prep": "burst_winsorising"},
+    "bursts_winsorise_pending":     {"issue_type": "forward_buy_bursts",     "prep": "burst_winsorising"},
+    "bursts_keep":                  {"issue_type": "forward_buy_bursts",     "prep": "burst_winsorising"},
     # 8 — non-numeric values in a minority of rows
     "non_numeric_strip_symbols":    {"issue_type": "non_numeric_target",     "prep": "non_numeric"},
     "non_numeric_as_zero":          {"issue_type": "non_numeric_target",     "prep": "non_numeric"},
@@ -869,6 +873,93 @@ def detect_sparse_calendar(df: pd.DataFrame, date_col: Optional[str],
     )]
 
 
+def detect_forward_buy_bursts(df: pd.DataFrame, date_col: Optional[str],
+                              target_col: Optional[str], series_col: Optional[str],
+                              promo_col: str = "", price_col: str = "") -> list:
+    """Peaks the customers bought ahead, each followed by a valley.
+
+    Not a fault in the file — a pattern in the demand — and the engine's answer
+    is a default, not a gate: a peak confirmed by a compensating valley (or by a
+    price drop) is lowered to its baseline for training, so the forecast is not
+    built on stock the customers already hold (data/bursts.py). It rewrites
+    numbers the user sent, so the adjustments are LISTED here and the user can
+    keep the original values. A peak that reaches the end of the history has no
+    valley yet: it is listed, not lowered, and a third option applies it.
+    """
+    if not date_col or not target_col or not series_col:
+        return []
+    if any(c not in df.columns for c in (date_col, target_col, series_col)):
+        return []
+    from forecasting_core.data.bursts import scan_bursts
+    from forecasting_core.data.calendar_fill import complete_calendar
+    try:
+        extra = [c for c in (promo_col, price_col) if c and c in df.columns]
+        frame = df[[series_col, date_col, target_col, *extra]].copy()
+        dayfirst = detect_determined_date_order(df, date_col) == DATE_ORDER_DAY_FIRST
+        frame[date_col] = pd.to_datetime(frame[date_col], errors="coerce",
+                                         dayfirst=dayfirst)
+        frame[target_col] = pd.to_numeric(frame[target_col], errors="coerce")
+        frame = frame.dropna(subset=[date_col])
+        # What the run will see: a sparse export is completed before cleaning.
+        unknown = frame.loc[frame[target_col].isna(), [series_col, date_col]]
+        frame, _ = complete_calendar(frame.dropna(subset=[target_col]), date_col,
+                                     target_col, [series_col], unknown=unknown)
+        _, report = scan_bursts(frame, date_col, target_col, series_col,
+                                promo_col=promo_col, price_col=price_col, apply=False)
+    except Exception:
+        return []
+    if not report.found_anything:
+        return []
+    n_runs, n_pending = report.n_runs, report.n_pending_runs
+    n_skus = len(set(report.skus_affected) | set(report.pending_skus))
+    units = round(sum(a["excess_units"] for a in report.adjustments
+                      if a["state"] == "confirmed"), 1)
+    params = {"n_runs": n_runs, "n_pending_runs": n_pending, "n_skus": n_skus,
+              "n_bursts": n_runs + n_pending}
+    remediations = []
+    if n_runs:
+        remediations.append(_opt(
+            "bursts_winsorise",
+            f"Lower the {n_runs} burst(s) to the normal level for training.",
+            "Right when customers bought ahead — a peak followed by a quiet spell — "
+            "so the forecast is not built on stock they already hold. The original "
+            "values are kept for display. If the peak was real, new demand, the "
+            "forecast comes out low until it shows again.",
+            params=params, recommended=True))
+    if n_pending:
+        remediations.append(_opt(
+            "bursts_winsorise_pending",
+            f"Also lower the {n_pending} recent peak(s) that have no valley after them yet.",
+            "The history ends before the quiet spell that would confirm a forward buy. "
+            "Choose this only if you know those orders were bought ahead: a peak that "
+            "is really a new level would be lowered with them.",
+            params=params))
+    remediations.append(_opt(
+        "bursts_keep",
+        "Keep the original values.",
+        "Nothing is lowered. A forward buy is learned as a rise in demand, and the "
+        "forecast and the purchase plan run high for the weeks that follow it.",
+        params=params))
+    return [_issue(
+        "forward_buy_bursts", "info",
+        f"{n_runs + n_pending} burst(s) of forward buying or order batching in {n_skus} "
+        f"product(s): demand well above its usual level, then a quiet spell that gives "
+        f"it back. By default the confirmed ones are lowered to the normal level for "
+        f"training; the original values are kept.",
+        ADVISORY,
+        params={**params, "units": units},
+        remediations=remediations,
+        # What the user is asked about, one line each: the units the burst
+        # holds today and the units it would hold at the normal level.
+        adjustments=[
+            {**{k: a[k] for k in ("sku", "start", "end", "kind", "state",
+                                  "original_units", "baseline")},
+             "applied_units": round(a["original_units"] - a["excess_units"], 2)}
+            for a in report.adjustments[:10]
+        ],
+    )]
+
+
 def detect_non_numeric_target(df: pd.DataFrame, target_col: Optional[str]) -> list:
     """`N/D`, `-`, `$10`, `10 kg` — text where a quantity belongs.
 
@@ -1131,6 +1222,10 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
     found += detect_cumulative_demand(df, date_col, target_col, series_col)
     found += detect_dataset_wide_gap(df, date_col, series_col)
     found += detect_sparse_calendar(df, date_col, target_col, series_col)
+    cmap = canonical_mapping or {}
+    found += detect_forward_buy_bursts(
+        df, date_col, target_col, series_col,
+        promo_col=cmap.get("promo") or "", price_col=cmap.get("price") or "")
     found += detect_censored_demand(canonical_mapping, stock_history=stock_history)
     found += detect_customer_columns_not_key(df, series_keys or [series_col, group_col])
 
