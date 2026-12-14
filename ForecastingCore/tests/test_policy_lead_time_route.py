@@ -89,6 +89,20 @@ def test_shrunk_mean():
     assert shrunk_mean([1, 2], 15.0) is None
 
 
+def test_min_obs_floored_at_two():
+    # min_obs 0/1 would allow a variance from <2 points; floor at 2
+    assert shrunk_sigma([5.0], 3.0, min_obs=0) is None
+    assert shrunk_sigma([5.0, 7.0], None, min_obs=1).value == pytest.approx(2 ** 0.5)  # s2 = 2
+    assert shrunk_mean([5.0], 3.0, min_obs=0) is None
+
+
+def test_rejects_negative_inputs():
+    with pytest.raises(ValueError):
+        shrunk_sigma(LevelStats("route", 5, -1.0), 3.0)
+    with pytest.raises(ValueError):
+        resolve_sigma([], None, -1)
+
+
 def test_estimate_is_frozen():
     with pytest.raises(Exception):
         SigmaEstimate(1.0, 1, 1.0, "default").value = 2.0
