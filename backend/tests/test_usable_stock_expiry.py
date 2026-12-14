@@ -185,6 +185,8 @@ def test_a_floor_the_lead_time_cannot_reach_is_flagged_on_the_line(
     assert line["safety_stock"] == 18.1
     assert line["safety_stock_met"] is False
     assert line["safety_stock_shortfall"] == 18.1
+    # The dip is before any order can land (days 5-7 < lead time 7).
+    assert line["safety_stock_shortfall_phase"] == "before_arrival"
 
 
 def test_a_reach_past_the_forecast_plans_exactly_the_semaforos_59(

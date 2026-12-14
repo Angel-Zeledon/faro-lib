@@ -425,6 +425,7 @@ def effective_horizon_buckets(
 def extended_horizon(
     requested_buckets: int, reach_by_sku: dict[str, int],
     forecast_buckets: Optional[int], n_vars_for,
+    value_by_sku: Optional[dict[str, float]] = None,
 ) -> tuple[int, list[str]]:
     """The MILP horizon and the SKUs it can plan (Wave A polish, fix round 1).
 
@@ -443,6 +444,12 @@ def extended_horizon(
 
     The requested horizon is never shortened. A SKU whose reach is still past
     the horizon returned is sized like the Panel, flagged, never dropped.
+
+    Fix round 3: when the cart does not fit the budget even at that horizon
+    (the loop above never runs at the requested horizon), the MILP keeps as
+    many SKUs as fit, highest `value_by_sku` first (forecast value over the
+    horizon); the rest are sized like the Panel, instead of the whole cart
+    going to the greedy fallback.
     Returns (horizon in buckets, SKUs the MILP plans).
     """
     from forecasting_core.business import optimizer as _engine
@@ -453,7 +460,21 @@ def extended_horizon(
     while horizon > requested and n_vars_for(horizon, list(fitting)) > _engine.MAX_VARS_BEFORE_FALLBACK:
         fitting = {s: r for s, r in fitting.items() if r < horizon}
         horizon = max([requested, *fitting.values()])
-    return horizon, [s for s in reach_by_sku if s in fitting]
+    chosen = [s for s in reach_by_sku if s in fitting]
+    if chosen and n_vars_for(horizon, chosen) > _engine.MAX_VARS_BEFORE_FALLBACK:
+        value = value_by_sku or {}
+        ranked = sorted(chosen, key=lambda s: (-float(value.get(s, 0.0)), chosen.index(s)))
+        lo, hi = 0, len(ranked)   # the largest prefix that fits (size is monotonic)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if n_vars_for(horizon, ranked[:mid]) <= _engine.MAX_VARS_BEFORE_FALLBACK:
+                lo = mid
+            else:
+                hi = mid - 1
+        kept = set(ranked[:lo])
+        chosen = [s for s in chosen if s in kept]
+        horizon = max([requested, *(reach_by_sku[s] for s in chosen if reach_by_sku[s] <= horizon)])
+    return horizon, chosen
 
 
 def build_optimization_input(
@@ -649,7 +670,7 @@ def build_optimization_input(
     # The safety stock the plan must keep, per (sku, warehouse): the Panel's
     # own figure, not a second derivation (fix round 2).
     if safety_stock is None:
-        safety_stock = _safety_floors(tenant_id, session_id, period, raw_forecasts,
+        safety_stock = {} if not skus else _safety_floors(tenant_id, session_id, period, raw_forecasts,
                                       stock_rows, lanes)
     floors = {(sku, w): float(v) for (sku, w), v in safety_stock.items()
               if sku in set(skus) and w in warehouses and v is not None and float(v) > 0}
@@ -670,15 +691,32 @@ def build_optimization_input(
     curve_lengths = [len(_avg_forecast_curve(forecasts[sku], max_steps=100_000))
                      for sku in skus if forecasts.get(sku)]
     forecast_buckets = min(curve_lengths) if curve_lengths else None
+    # What a SKU is worth to the plan when the cart is too big for the solver:
+    # its forecast units over the requested horizon at its unit cost.
+    value_by_sku: dict[str, float] = {}
+    for sku in skus:
+        row_costs = [c for c in (_usable_unit_cost(r.get("unit_cost"))
+                                 for r in rows_by_sku.get(sku, {}).values()) if c is not None]
+        units = sum(p["value"] for p in _avg_forecast_curve(
+            forecasts.get(sku) or {}, max_steps=horizon_buckets))
+        value_by_sku[sku] = float(units) * (max(row_costs) if row_costs else _DEFAULT_UNIT_COST)
     horizon_buckets, milp_skus = extended_horizon(
-        horizon_buckets, reach_by_sku, forecast_buckets, _n_vars)
+        horizon_buckets, reach_by_sku, forecast_buckets, _n_vars, value_by_sku)
     like_panel = [sku for sku in skus if sku not in set(milp_skus)]
+    # Why each left the MILP: its next order lands past the horizon ("reach"),
+    # or the cart outgrew the solver and it ranked below the SKUs that fit
+    # ("size").
+    panel_reason = {sku: ("reach" if reach_by_sku[sku] > horizon_buckets else "size")
+                    for sku in like_panel}
     for sku in like_panel:
         del lead_time_buckets[sku]
 
     panel_lines = _panel_lines(
         tenant_id, session_id, like_panel, raw_forecasts, stock_rows,
         period, warehouses)
+
+    for line in panel_lines:
+        line["reason"] = panel_reason.get(line["sku"], "reach")
 
     if not milp_skus and not panel_lines:
         return None
@@ -920,13 +958,16 @@ def _panel_lines(
     return lines
 
 
-def _floor_fields(floor: Optional[float], gap: float) -> dict:
+def _floor_fields(floor: Optional[float], gap: float, phase: Optional[str] = None) -> dict:
+    """`phase`: whether the worst dip is "before_arrival" (no order can land
+    yet) or "after_arrival" (the plan fails the floor even with its orders in)."""
     if floor is None or floor <= 0:
         return {"safety_stock": None, "safety_stock_shortfall": None,
-                "safety_stock_met": None}
+                "safety_stock_met": None, "safety_stock_shortfall_phase": None}
     gap = round(gap, 2)
     return {"safety_stock": round(float(floor), 2), "safety_stock_shortfall": gap,
-            "safety_stock_met": gap <= 0}
+            "safety_stock_met": gap <= 0,
+            "safety_stock_shortfall_phase": phase if gap > 0 else None}
 
 
 def serialize_optimization_result(inp, result, stock_rows: list[dict],
@@ -1013,7 +1054,14 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
     stockout_basis: dict[str, str] = getattr(inp, "stockout_cost_basis", None) or {}
     floors: dict = getattr(inp, "safety_stock", None) or {}
     floor_gaps: dict[tuple[str, str], float] = {}
-    for (sku, w, _t), gap in (getattr(result, "floor_shortfalls", None) or {}).items():
+    floor_phase: dict[tuple[str, str], str] = {}
+    lead_buckets = getattr(inp, "lead_time_buckets", None) or {}
+    for (sku, w, t), gap in sorted((getattr(result, "floor_shortfalls", None) or {}).items(),
+                                   key=lambda kv: kv[0][2]):
+        # `>=` over ascending buckets: on a tie the later bucket names the phase.
+        if float(gap) > 0 and float(gap) >= floor_gaps.get((sku, w), 0.0):
+            floor_phase[(sku, w)] = ("before_arrival" if t <= lead_buckets.get(sku, 0)
+                                     else "after_arrival")
         floor_gaps[(sku, w)] = max(floor_gaps.get((sku, w), 0.0), float(gap))
     orders = []
     for (sku, w) in sorted(order_totals):
@@ -1059,7 +1107,8 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             # the projected stock ends a bucket under it — including the days
             # before this order can land, which no purchase can lift. None
             # when the SKU has no cushion here.
-            **_floor_fields(floors.get((sku, w)), floor_gaps.get((sku, w), 0.0)),
+            **_floor_fields(floors.get((sku, w)), floor_gaps.get((sku, w), 0.0),
+                            floor_phase.get((sku, w))),
         })
 
     # SKUs whose next order lands past the horizon carry the Panel's own
@@ -1078,6 +1127,9 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             "sized_like_panel": True,
             "horizon_extended": True,
             "effective_horizon_days": line["protection_days"],
+            # "reach": the supplier's next order lands past the horizon;
+            # "size": the cart outgrew the solver and this SKU ranked last.
+            "panel_reason": line.get("reason", "reach"),
             # The Panel's quantity already carries its safety stock; there is
             # no projected path to check it against.
             **_floor_fields(None, 0.0),
@@ -1095,7 +1147,10 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
         "effective_horizon_days": int(inp.horizon) * int(getattr(inp, "days_per_period", 1) or 1),
         # How many lines carry the Panel's quantity because their supplier's
         # next order lands past the horizon — said once, above the list.
-        "extended_lines": sum(1 for o in orders if o["sized_like_panel"]),
+        "extended_lines": sum(1 for o in orders if o.get("panel_reason") == "reach"),
+        # Lines sized like the Panel only because the cart is bigger than the
+        # solver takes (fix round 3): the highest-value SKUs are solved.
+        "size_limited_lines": sum(1 for o in orders if o.get("panel_reason") == "size"),
         # Lines whose projected stock dips under the safety stock.
         "lines_below_safety_stock": sum(
             1 for o in orders if o["safety_stock_met"] is False),

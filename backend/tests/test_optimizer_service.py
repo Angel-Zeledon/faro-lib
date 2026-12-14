@@ -474,7 +474,8 @@ class TestSerializeOptimizationResult:
              # Built by hand with no safety stock: no floor to report
              # (fix round 2).
              "safety_stock": None, "safety_stock_shortfall": None,
-             "safety_stock_met": None},
+             "safety_stock_met": None,
+             "safety_stock_shortfall_phase": None},
         ]
         assert out["extended_lines"] == 0
         assert out["transfers"] == [

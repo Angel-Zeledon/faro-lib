@@ -2312,6 +2312,11 @@ export default function HoyPage() {
              used to be planned at 0 under a heading promising {horizon} days.
              Its plan now reaches the next order's arrival, and the panel says
              how many lines that is before the buyer reads them. */}
+         {(optimization.size_limited_lines ?? 0) > 0 && (
+          <p style={{ fontSize: 11.5, color: 'var(--text)', marginBottom: 14, lineHeight: 1.6 }}>
+           {t('hoy.optimizer_size_limited_note', { count: optimization.size_limited_lines })}
+          </p>
+         )}
          {(optimization.extended_lines ?? 0) > 0 && (
           <p style={{ fontSize: 11.5, color: 'var(--text)', marginBottom: 14, lineHeight: 1.6 }}>
            {t('hoy.optimizer_extended_note', {
@@ -2355,14 +2360,21 @@ export default function HoyPage() {
             }}>
              <span style={{ fontSize: 13 }}>
               {order.sku} — {order.warehouse}: <strong>{order.qty}</strong>
-              {order.sized_like_panel && order.effective_horizon_days != null && (
+              {order.sized_like_panel && order.panel_reason === 'size' && (
+               <span style={{ display: 'block', fontSize: 11.5, color: 'var(--dim)', marginTop: 2 }}>
+                {t('hoy.optimizer_line_size_limited')}
+               </span>
+              )}
+              {order.sized_like_panel && order.panel_reason !== 'size' && order.effective_horizon_days != null && (
                <span style={{ display: 'block', fontSize: 11.5, color: 'var(--dim)', marginTop: 2 }}>
                 {t('hoy.optimizer_line_extended', { days: order.effective_horizon_days })}
                </span>
               )}
               {order.safety_stock_met === false && order.safety_stock != null && (
                <span style={{ display: 'block', fontSize: 11.5, color: 'var(--warning)', marginTop: 2 }}>
-                {t('hoy.optimizer_line_below_safety', {
+                {t(order.safety_stock_shortfall_phase === 'after_arrival'
+                  ? 'hoy.optimizer_line_below_safety_after'
+                  : 'hoy.optimizer_line_below_safety_before', {
                  units: order.safety_stock_shortfall ?? 0,
                  safety: order.safety_stock,
                 })}
