@@ -53,6 +53,16 @@ DEFAULT_HOLDING_COST_PCT = 0.20
 # errs toward the smaller order. It is labelled an assumption on screen, and a
 # supplier's real cadence replaces it as soon as three of its orders show it.
 DEFAULT_REVIEW_PERIOD_DAYS = 7
+
+# The lead-time spread assumed when a supplier's real receptions are still too
+# few to measure one and nobody declared it on the supplier card: one standard
+# deviation = this fraction of the lead time (supply-chain audit 2026-12-13).
+# Not 0, because no supplier delivers every order on the exact same day and a
+# zero term sized the cushion as if they did. Not the old flat 3 days, which
+# was the column's default and the form's pre-fill, so nobody had chosen it
+# and it weighed the same on a 2-day supplier as on a 60-day import. The
+# assumption is labelled `default` wherever the lead time's own provenance is.
+DEFAULT_LEAD_TIME_CV = 0.2
 # A learned cadence needs this many distinct order days with the supplier in
 # the lookback window, and is clamped to the range a cycle can mean.
 LEARNED_REVIEW_MIN_ORDERS = 3

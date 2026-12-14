@@ -3031,6 +3031,42 @@ _OAUTH = [
 _MIGRATIONS += _OAUTH
 
 
+def lead_time_std_to_numeric_sql(table: str = "suppliers") -> str:
+    """`lead_time_std` stops inventing a spread nobody declared (supply-chain
+    audit 2026-12-13, S2).
+
+    It was `INT NOT NULL DEFAULT 3`, and the supplier form pre-filled "3": a
+    stored 3 is almost always that default, not a declaration, and it put a
+    3-day lead-time spread into every cushion (one SKU's safety stock went from
+    34 to 104 on it). Now NULL means "not declared" and the semáforo labels its
+    own assumption instead (`DEFAULT_LEAD_TIME_CV`); decimals are allowed.
+
+    Guarded on the column still being an integer, so the clean-up of the 3s runs
+    exactly once: a 3 typed after the migration is a real declaration and must
+    survive every later startup. Known cost: a supplier who really declared 3
+    before the migration falls back to the assumption until three receptions
+    are learned."""
+    return f"""DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = '{table}'
+               AND column_name = 'lead_time_std' AND data_type = 'integer'
+          ) THEN
+            ALTER TABLE {table} ALTER COLUMN lead_time_std DROP DEFAULT;
+            ALTER TABLE {table} ALTER COLUMN lead_time_std DROP NOT NULL;
+            ALTER TABLE {table} ALTER COLUMN lead_time_std TYPE NUMERIC;
+            UPDATE {table} SET lead_time_std = NULL WHERE lead_time_std = 3;
+          END IF;
+        END $$"""
+
+
+_SUPPLY_CHAIN_QW = [
+    ("suppliers_lead_time_std_nullable_numeric", lead_time_std_to_numeric_sql()),
+]
+_MIGRATIONS += _SUPPLY_CHAIN_QW
+
+
 # Postgres SQLSTATE codes that mean "this object is already there", which is the
 # expected outcome of re-running an idempotent migration on a live database.
 # Everything else is a real failure and must not be swallowed.

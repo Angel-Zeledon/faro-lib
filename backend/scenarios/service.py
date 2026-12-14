@@ -28,6 +28,7 @@ from backend.db.connection import query, query_one, execute, _json
 from backend.errors import AppError
 from backend.sessions.planning_scope import refuse_unusable_session
 from backend.inventory.defaults import SOURCE_USER
+from backend.inventory.supplier_key import supplier_key
 
 log = logging.getLogger(__name__)
 
@@ -418,10 +419,11 @@ def _apply_supply_rules(
                     # so claiming the value is deliberate is exactly right: in a
                     # what-if, the user IS stating the lead time.
                     row["lead_time_set_by"] = SOURCE_USER
-            for supplier_key in list(learned):
-                if target is None or supplier_key == target:
-                    learned[supplier_key] = min(
-                        float(MAX_EXTRA_DAYS), float(learned[supplier_key]) + extra
+            # `learned` is keyed by `supplier_key` (trim, spaces, case, accents).
+            for learned_key in list(learned):
+                if target is None or learned_key == supplier_key(target):
+                    learned[learned_key] = min(
+                        float(MAX_EXTRA_DAYS), float(learned[learned_key]) + extra
                     )
         elif rule["type"] == "safety_stock":
             service_level = float(rule["service_level"])

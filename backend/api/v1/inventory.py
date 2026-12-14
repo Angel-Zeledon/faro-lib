@@ -3015,7 +3015,11 @@ class SupplierCreate(BaseModel):
     # entirely, so the column's own DEFAULT 15 applies without anybody claiming
     # to have chosen it.
     lead_time_days: Optional[int] = Field(default=None, ge=1, le=365)
-    lead_time_std:  int   = Field(default=3, ge=0, le=60)
+    # How many days delivery varies. None = not declared: the semáforo then
+    # uses its own labelled assumption (DEFAULT_LEAD_TIME_CV x lead time). It
+    # used to default to 3, which filed a spread nobody chose as the
+    # supplier's declaration. Decimals allowed (1.5 days is a real answer).
+    lead_time_std:  Optional[float] = Field(default=None, ge=0, le=60)
     # How often this buyer actually orders from this supplier, in days
     # (stability.md 17/19.3). 0 (the column's own default) means no cadence
     # has been declared, and the recommendation reproduces today's arithmetic
@@ -3056,7 +3060,7 @@ class SupplierPatch(BaseModel):
     phone:          Optional[str]   = None
     whatsapp:       Optional[str]   = None
     lead_time_days: Optional[int]   = Field(default=None, ge=1, le=365)
-    lead_time_std:  Optional[int]   = Field(default=None, ge=0, le=60)
+    lead_time_std:  Optional[float] = Field(default=None, ge=0, le=60)
     review_period_days: Optional[int] = Field(default=None, ge=0, le=365)
     payment_terms:  Optional[str]   = None
     payment_terms_days: Optional[int] = Field(default=None, ge=0, le=365)

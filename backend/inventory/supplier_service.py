@@ -9,6 +9,7 @@ from typing import Optional
 
 from backend.db.connection import query, query_one, execute, transaction
 from backend.errors import AppError
+from backend.inventory.supplier_key import by_supplier_key
 from backend.inventory.defaults import (
     DEFAULT_LEAD_TIME_DAYS, LEARNED_REVIEW_LOOKBACK_DAYS, LEARNED_REVIEW_MAX_DAYS,
     LEARNED_REVIEW_MIN_DAYS, LEARNED_REVIEW_MIN_ORDERS, SOURCE_LEARNED, SOURCE_USER,
@@ -188,9 +189,9 @@ def count_suppliers(tenant_id: str, q: str | None = None) -> int:
 
 
 def get_lead_time_std_map(tenant_id: str) -> dict[str, float]:
-    """Configured `lead_time_std` per active supplier, keyed by lower-cased
-    name so `service._resolve_lead_time_std` can match it the same way it
-    matches `get_learned_lead_times`.
+    """Configured `lead_time_std` per active supplier, keyed by
+    `supplier_key` (trim, spaces, case, accents) so `service._resolve_lead_time_std`
+    matches it the same way it matches `get_learned_lead_times`.
 
     This is fallback (b) in the safety-stock formula: the number the buyer
     typed on the supplier form, used only once a supplier has not yet cleared
@@ -202,11 +203,13 @@ def get_lead_time_std_map(tenant_id: str) -> dict[str, float]:
         "WHERE tenant_id = %s AND active = TRUE",
         (tenant_id,),
     )
-    return {
+    # NULL means nobody declared a spread: absent, so the semáforo falls to
+    # its labelled assumption rather than reading a number nobody chose.
+    return by_supplier_key({
         r["name"]: float(r["lead_time_std"])
         for r in rows
         if r.get("name") and r.get("lead_time_std") is not None
-    }
+    })
 
 
 def get_review_period_map(tenant_id: str) -> dict[str, float]:
@@ -279,6 +282,10 @@ def get_effective_review_periods(tenant_id: str) -> tuple[dict[str, float], dict
     from `service._resolve_review_period_days`, labelled `default`."""
     declared = {k: v for k, v in get_review_period_map(tenant_id).items() if v > 0}
     learned = get_learned_review_period_map(tenant_id)
+    # Keyed by `supplier_key` (trim, spaces, case, accents) like every
+    # supplier map the semáforo reads.
+    declared = by_supplier_key(declared)
+    learned = by_supplier_key(learned)
     days = {**learned, **declared}
     sources = {k: (SOURCE_USER if k in declared else SOURCE_LEARNED) for k in days}
     return days, sources
@@ -404,7 +411,7 @@ def create_supplier(tenant_id: str, data: dict) -> dict:
 # What a null in an update empties (PATCH /inventory/suppliers/{id}).
 CLEARABLE_FIELDS = frozenset({
     "email", "phone", "whatsapp", "notes", "payment_terms", "payment_terms_days",
-    "erp_code", "lead_time_days",
+    "erp_code", "lead_time_days", "lead_time_std",
 })
 
 

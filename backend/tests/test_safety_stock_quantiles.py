@@ -295,28 +295,35 @@ class TestSafetyStockWithLeadTimeVariance:
 
 
 class TestResolveLeadTimeStd:
-    """Priority order for sigma_L (stability.md 17a): learned spread from real
-    receptions (once there is enough of it) beats the configured value, which
-    beats zero for a SKU with no supplier at all."""
+    """Priority order for sigma_L (stability.md 17a; supply-chain audit
+    2026-12-13): learned spread from real receptions (once there is enough of
+    it) beats the spread declared on the supplier card, which beats our
+    labelled assumption DEFAULT_LEAD_TIME_CV x L — also for a SKU with no
+    supplier at all (it used to be 0, a cushion sized as if every delivery
+    landed on the exact day)."""
 
-    def test_no_supplier_collapses_to_zero(self):
-        assert _resolve_lead_time_std(None, {}, {}) == 0.0
-        assert _resolve_lead_time_std("", {"x": 9.0}, {"x": 9.0}) == 0.0
+    def test_no_supplier_uses_the_labelled_assumption(self):
+        assert _resolve_lead_time_std(None, {}, {}, 10) == (pytest.approx(2.0), "default")
+        assert _resolve_lead_time_std("", {"x": 9.0}, {"x": 9.0}, 10) == (
+            pytest.approx(2.0), "default")
 
     def test_learned_wins_over_configured(self):
-        got = _resolve_lead_time_std("Acme", {"acme": 6.0}, {"acme": 2.0})
-        assert got == 6.0
+        got = _resolve_lead_time_std("Acme", {"acme": 6.0}, {"acme": 2.0}, 10)
+        assert got == (6.0, "learned")
 
     def test_falls_back_to_configured_when_not_yet_learned(self):
-        got = _resolve_lead_time_std("Acme", {}, {"acme": 2.0})
-        assert got == 2.0
+        got = _resolve_lead_time_std("Acme", {}, {"acme": 2.0}, 10)
+        assert got == (2.0, "supplier_rule")
 
-    def test_neither_map_having_the_supplier_is_zero(self):
-        assert _resolve_lead_time_std("Acme", {}, {}) == 0.0
+    def test_neither_map_having_the_supplier_is_the_assumption(self):
+        assert _resolve_lead_time_std("Acme", {}, {}, 15) == (pytest.approx(3.0), "default")
 
     def test_matched_case_insensitively_and_trimmed(self):
-        got = _resolve_lead_time_std("  ACME  ", {}, {"acme": 3.5})
-        assert got == 3.5
+        got = _resolve_lead_time_std("  ACME  ", {}, {"acme": 3.5}, 10)
+        assert got == (3.5, "supplier_rule")
+
+    def test_declared_zero_is_a_declaration_not_missing(self):
+        assert _resolve_lead_time_std("Acme", {}, {"acme": 0.0}, 10) == (0.0, "supplier_rule")
 
 
 class TestLearnedLeadTimeStdThreshold:
