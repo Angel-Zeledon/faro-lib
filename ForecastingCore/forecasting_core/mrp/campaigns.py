@@ -12,6 +12,7 @@ _EPS = 1e-9
 class Run:
     slot_date: date
     qty: float
+    late: bool = False  # serves a requirement dated before the anchor (cannot be met on time)
 
 
 def merge_into_cycle(
@@ -26,7 +27,8 @@ def merge_into_cycle(
 
     Slots are ``anchor + k*cycle_days <= horizon_end``. A requirement due in ``[slot, next_slot)`` is served by the
     run at ``slot``; requirements dated before ``anchor`` are served by the first slot (never dropped) and those
-    after ``horizon_end`` are outside the horizon (ignored). A run is created only when the window's need exceeds the
+    after ``horizon_end`` are outside the horizon (ignored); a run serving a pre-anchor requirement has ``late=True``.
+    ``horizon_end < anchor`` raises ValueError. A run is created only when the window's need exceeds the
     surplus carried from earlier runs; it is sized ``max(need - carry, min_run)`` and ``carry += run - need``.
     """
     if cycle_days <= 0:
@@ -37,19 +39,22 @@ def merge_into_cycle(
         slots.append(d)
         d += timedelta(days=cycle_days)
     if not slots:
-        return []
+        raise ValueError("horizon_end_before_anchor")
     need = [0.0] * len(slots)
+    late_first = False
     for day, qty in requirements.items():
         if qty <= 0 or day > horizon_end:
             continue
+        if day < anchor:
+            late_first = True
         idx = 0 if day < anchor else (day - anchor).days // cycle_days
         need[idx] += qty
     runs: list[Run] = []
     carry = 0.0
-    for slot, n in zip(slots, need):
+    for k, (slot, n) in enumerate(zip(slots, need)):
         if n > carry + _EPS:
             qty = max(n - carry, min_run)
-            runs.append(Run(slot, qty))
+            runs.append(Run(slot, qty, late=(k == 0 and late_first)))
             carry += qty
         carry -= n
     return runs

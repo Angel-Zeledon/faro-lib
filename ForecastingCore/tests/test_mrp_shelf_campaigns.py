@@ -85,3 +85,39 @@ def test_sequence_runs():
     assert s.changeover_hours == pytest.approx(4.0, abs=1e-9)
     assert sequence_runs(runs[:1], changeover_hours=2).changeover_hours == 0.0
     assert sequence_runs([], changeover_hours=2).changeover_hours == 0.0
+
+
+def test_expiry_with_stock_and_no_later_consumption_is_reported_with_zero_pull_forward():
+    lots = [RmLot(500, date(2027, 2, 10))]
+    risks = rm_expiry_risk(lots, {date(2027, 2, 1): 100}, horizon_end=date(2027, 3, 1))
+    assert len(risks) == 1
+    assert risks[0].qty_at_risk == pytest.approx(400.0, abs=1e-6)
+    assert risks[0].pull_forward_qty == 0.0
+
+
+def test_lots_expiring_after_horizon_end_not_reported():
+    lots = [RmLot(500, date(2027, 4, 1))]
+    assert rm_expiry_risk(lots, {date(2027, 2, 1): 100}, horizon_end=date(2027, 3, 1)) == []
+
+
+def test_default_horizon_is_last_consumption_date_and_empty_inputs():
+    lots = [RmLot(500, date(2027, 2, 10))]
+    assert rm_expiry_risk(lots, {}) == []  # no consumption, no horizon
+    assert rm_expiry_risk([], {date(2027, 2, 1): 5}) == []
+    r = rm_expiry_risk(lots, {date(2027, 2, 10): 100})  # expires ON the last consumption date
+    assert len(r) == 1 and r[0].qty_at_risk == pytest.approx(400.0, abs=1e-6)
+
+
+def test_merge_into_cycle_degenerate_inputs():
+    for bad in (0, -7):
+        with pytest.raises(ValueError):
+            merge_into_cycle(REQ, anchor=date(2027, 1, 4), cycle_days=bad, min_run=1, horizon_end=date(2027, 3, 1))
+    with pytest.raises(ValueError):
+        merge_into_cycle(REQ, anchor=date(2027, 3, 1), cycle_days=14, min_run=1, horizon_end=date(2027, 1, 4))
+
+
+def test_pre_anchor_requirement_marks_run_late():
+    runs = merge_into_cycle({date(2026, 12, 20): 500, date(2027, 1, 20): 100}, anchor=date(2027, 1, 4),
+                            cycle_days=14, min_run=100, horizon_end=date(2027, 2, 1))
+    assert runs[0].late is True and runs[0].qty == pytest.approx(500.0, abs=1e-6)
+    assert runs[1].late is False

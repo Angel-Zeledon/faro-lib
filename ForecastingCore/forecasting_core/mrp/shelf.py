@@ -32,14 +32,21 @@ class ExpiryRisk:
     pull_forward_qty: float  # min(at risk, consumption scheduled after the expiry date)
 
 
-def rm_expiry_risk(lots: Sequence[RmLot], consumption: Mapping[date, float]) -> list[ExpiryRisk]:
+def rm_expiry_risk(
+    lots: Sequence[RmLot], consumption: Mapping[date, float], *, horizon_end: date | None = None
+) -> list[ExpiryRisk]:
     """Raw-material lots that will expire with stock left, given a dated consumption schedule.
 
     Each consumption date draws first-expired-first-out (ties by lot index) from the lots still usable that day
     (``day <= expiry``); consumption nobody can serve is ignored. A lot is reported only if it expires with
-    quantity left AND consumption is scheduled after its expiry (so the stock could have been pulled forward);
-    lots expiring after the last consumption date lie outside the horizon and are not reported.
+    quantity left and its expiry is on or before ``horizon_end`` (default: the last consumption date; with no
+    consumption and no horizon nothing is reported). ``pull_forward_qty = min(at risk, consumption after expiry)``
+    and may be 0 (visible waste). Lots expiring after ``horizon_end`` are not reported.
     """
+    if horizon_end is None:
+        if not consumption:
+            return []
+        horizon_end = max(consumption)
     remaining = [lot.qty for lot in lots]
     for day in sorted(consumption):
         need = consumption[day]
@@ -53,10 +60,8 @@ def rm_expiry_risk(lots: Sequence[RmLot], consumption: Mapping[date, float]) -> 
             need -= take
     out: list[ExpiryRisk] = []
     for i, lot in enumerate(lots):
-        if remaining[i] <= _EPS:
+        if remaining[i] <= _EPS or lot.expiry > horizon_end:
             continue
         after = sum(q for d, q in consumption.items() if d > lot.expiry)
-        pull = min(remaining[i], after)
-        if pull > _EPS:
-            out.append(ExpiryRisk(i, lot.expiry, remaining[i], pull))
+        out.append(ExpiryRisk(i, lot.expiry, remaining[i], min(remaining[i], after)))
     return out
