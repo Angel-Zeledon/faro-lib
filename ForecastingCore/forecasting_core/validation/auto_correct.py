@@ -97,15 +97,38 @@ def auto_correct_config(config: Dict[str, Any]) -> CorrectionLog:
     return log
 
 
+def promotion_mask(values: pd.Series) -> pd.Series:
+    """True where a promotion column says the row was a promotion.
+
+    Accepts what files actually carry: booleans, 0/1, and the words a person
+    types (`si`, `yes`, `true`, `x`). Empty and unreadable cells are False.
+    """
+    if pd.api.types.is_bool_dtype(values):
+        return values.fillna(False).astype(bool)
+    numeric = pd.to_numeric(values, errors="coerce")
+    words = values.astype(str).str.strip().str.lower().isin(
+        {"true", "yes", "y", "si", "sí", "s", "x", "promo", "promocion", "promoción"})
+    return ((numeric > 0) & numeric.notna()) | words
+
+
 def auto_correct_data(
     df: pd.DataFrame,
     config: Dict[str, Any],
     clip_outliers: bool = True,
     fill_missing_dates: bool = True,
+    protected_col: str = "",
 ) -> tuple[pd.DataFrame, CorrectionLog]:
-    """Apply medium-risk data corrections. Returns (corrected_df, log)."""
+    """Apply medium-risk data corrections. Returns (corrected_df, log).
+
+    `protected_col`: a promotion flag column. Rows it marks are never altered
+    by the outlier clip and do not widen or narrow its bounds — a promotion
+    peak is a sale the business caused on purpose, not an error to flatten.
+    """
     log = CorrectionLog()
     df = df.copy()
+    protected = (promotion_mask(df[protected_col])
+                 if protected_col and protected_col in df.columns
+                 else pd.Series(False, index=df.index))
 
     target_col = config.get("target")
     group_col  = config.get("group_id")
@@ -140,6 +163,9 @@ def auto_correct_data(
         clipped_skus = []
         groups2 = df.groupby(group_col).groups if group_col and group_col in df.columns else {"__all__": df.index}
         for sku, idx in groups2.items():
+            idx = pd.Index(idx)[~protected.loc[idx].to_numpy()]
+            if len(idx) == 0:
+                continue
             s = df.loc[idx, target_col]
             q1, q3 = s.quantile(0.25), s.quantile(0.75)
             iqr = q3 - q1

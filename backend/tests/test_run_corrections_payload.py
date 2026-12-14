@@ -200,3 +200,46 @@ class TestResilience:
     def test_no_corrections_is_an_empty_list(self):
         out = _collect_run_warnings(_Engine([]))
         assert out["corrections"] == []
+
+
+class TestDemandCleaningNotices:
+    """Calendar completion and suspected stockouts change the user's numbers
+    too: the counts the sentences name have to arrive (audit task 3)."""
+
+    def test_the_added_zero_rows_are_counted(self):
+        from forecasting_core.data.calendar_fill import CalendarFillReport
+
+        report = CalendarFillReport(
+            cadence="daily", n_rows_added=812,
+            skus_affected=[f"SKU_{i}" for i in range(37)]).to_dict()
+        correction = _collect_run_warnings(_Engine([report]))["corrections"][0]
+        assert correction["action"] == "calendar_completed"
+        assert correction["n_rows"] == 812
+        assert correction["n_skus"] == 37
+
+    def test_the_suspected_stockout_days_are_counted(self):
+        from forecasting_core.data.censoring import SuspectedStockoutReport
+
+        report = SuspectedStockoutReport(
+            n_flagged=12, n_recovered=10, n_runs=2, units_recovered=498.6,
+            skus_affected=["S1", "S2"]).to_dict()
+        correction = _collect_run_warnings(_Engine([report]))["corrections"][0]
+        assert correction["action"] == "suspected_stockouts_recovered"
+        assert correction["n_recovered"] == 10
+        assert correction["units_recovered"] == pytest.approx(498.6)
+        assert correction["n_skus"] == 2
+
+    def test_both_rank_with_the_corrections_that_rewrote_numbers(self):
+        from forecasting_core.data.calendar_fill import CalendarFillReport
+        from forecasting_core.data.censoring import SuspectedStockoutReport
+
+        noise = [{"action": f"cosmetic_{i}", "description": "x", "skus_affected": ["A"]}
+                 for i in range(MAX_WARNING_CODES)]
+        out = _collect_run_warnings(_Engine(noise + [
+            CalendarFillReport(n_rows_added=5, skus_affected=["A"]).to_dict(),
+            SuspectedStockoutReport(n_recovered=3, units_recovered=9.0,
+                                    skus_affected=["A"]).to_dict(),
+        ]))
+        actions = [c["action"] for c in out["corrections"]]
+        assert "calendar_completed" in actions
+        assert "suspected_stockouts_recovered" in actions

@@ -105,10 +105,40 @@ def _config_as_validation_dict(cfg) -> dict:
     }
 
 
+def complete_history_calendar(df: pd.DataFrame, cfg):
+    """Give every series a demand-0 row for each trading day it is missing.
+
+    Returns ``(frame, report)``; a no-op report when the session turned it off.
+    Shared by ``Pipeline.run``, ``reforecast.prepare_history`` and the engine's
+    routing preview, so the series the user is shown routed is the series that
+    trains. See data/calendar_fill.py.
+    """
+    from forecasting_core.data.calendar_fill import CalendarFillReport, complete_calendar
+
+    cleaning = getattr(cfg, "cleaning", None)
+    if cleaning is not None and not cleaning.complete_calendar:
+        return df, CalendarFillReport(skipped_reason="turned_off")
+    c = cfg.columns
+    # A rescaled target (engine API transforms, never set by the backend) has
+    # no "0 units" value to write: 0 after standard scaling is average demand.
+    target_spec = (getattr(getattr(cfg, "transforms", None), "columns", {}) or {}).get(c.target) or {}
+    if (target_spec.get("scale") or "none") != "none":
+        return df, CalendarFillReport(skipped_reason="target_rescaled")
+    inventory_col = getattr(c, "inventory", "") or ""
+    from forecasting_core.data.censoring import SNAPSHOT_STOCK_COLUMN
+    # Snapshot stock is a reading per DAY: a day without one is unknown, not
+    # the previous day's stock, so only a stock column from the file is
+    # carried onto the added rows.
+    carry = inventory_col if inventory_col != SNAPSHOT_STOCK_COLUMN else ""
+    group_cols = [k for k in (c.group_keys or []) if k in df.columns]
+    return complete_calendar(df, c.date, c.target, group_cols, carry)
+
+
 def clean_history(df: pd.DataFrame, cfg):
     """Fill NaN demand, recover stockout-censored demand, THEN clip outliers.
 
-    Returns ``(frame, correction_log, censoring_report)``. Shared by
+    Returns ``(frame, correction_log, censoring_report)``; the censoring report
+    carries the suspected-stockout pass as ``.suspected``. Shared by
     ``Pipeline.run`` and ``reforecast.prepare_history`` so the two can never
     prepare the history in different orders.
 
@@ -121,22 +151,45 @@ def clean_history(df: pd.DataFrame, cfg):
     a stockout day is no longer an outlier, and the clip judges what is left on
     the series as it really was. NaN demand is filled before recovery so the
     estimate reads the same numbers the clip would have.
+
+    SKUs with no stock data at all go through the suspected-stockout pass
+    instead (see censoring.recover_suspected_stockouts), in the same slot and
+    for the same reason: a stockout run lifted after the clip is lifted only
+    from wherever the clip left it.
+
+    The clip itself is the engine's default treatment, not a mandate: it is
+    skipped when the session says the user chose their own (`cleaning.
+    clip_outliers`), and it never touches a row the promotion column flags.
     """
-    from forecasting_core.data.censoring import recover_censored_demand
+    from forecasting_core.data.censoring import (
+        recover_censored_demand, recover_suspected_stockouts,
+    )
     from forecasting_core.validation.auto_correct import auto_correct_data
 
     c = cfg.columns
     val_cfg = _config_as_validation_dict(cfg)
+    inventory_col = getattr(c, "inventory", "") or ""
     df, fill_log = auto_correct_data(df, val_cfg, clip_outliers=False)
     df, censoring_report = recover_censored_demand(
         df, date_col=c.date, target_col=c.target,
         group_col=_primary_group(c),
-        inventory_col=getattr(c, "inventory", "") or "",
+        inventory_col=inventory_col,
     )
-    # No NaN is left, so this pass only clips; its log holds the clip alone.
-    df, clip_log = auto_correct_data(df, val_cfg, clip_outliers=True)
-    for correction in clip_log.corrections:
-        fill_log.add(correction)
+    df, suspected_report = recover_suspected_stockouts(
+        df, date_col=c.date, target_col=c.target,
+        group_col=_primary_group(c),
+        inventory_col=inventory_col,
+    )
+    censoring_report.suspected = suspected_report
+    cleaning = getattr(cfg, "cleaning", None)
+    if cleaning is None or cleaning.clip_outliers:
+        # No NaN is left, so this pass only clips; its log holds the clip alone.
+        df, clip_log = auto_correct_data(
+            df, val_cfg, clip_outliers=True,
+            protected_col=getattr(c, "promo", "") or "",
+        )
+        for correction in clip_log.corrections:
+            fill_log.add(correction)
     return df, fill_log, censoring_report
 
 
@@ -294,6 +347,11 @@ class Pipeline:
         ).reset_index(drop=True)
 
         df = self._maybe_resample(df)
+
+        # 1c. Trading days a series has no row for are days it sold nothing.
+        # After the resample, so an aggregated session completes the calendar
+        # it actually trains on.
+        df, calendar_report = complete_history_calendar(df, cfg)
 
         # Resolve group_cols: use configured group_keys filtered to columns
         # actually present in the DataFrame so that multi-key configs (e.g.
@@ -697,8 +755,15 @@ class Pipeline:
                 # measurements. Silently rewriting someone's sales figures and
                 # only logging it would be the worst version of this feature.
                 "corrections": correction_log.to_list() + (
+                    [calendar_report.to_dict()]
+                    if calendar_report.changed_anything else []
+                ) + (
                     [censoring_report.to_dict()]
                     if censoring_report.changed_anything else []
+                ) + (
+                    [censoring_report.suspected.to_dict()]
+                    if censoring_report.suspected is not None
+                    and censoring_report.suspected.changed_anything else []
                 ),
                 "censoring": censoring_report.to_dict(),
                 # SKUs no trained model could beat a naive forecast on. Worth

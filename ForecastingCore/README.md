@@ -414,9 +414,20 @@ forecast_df = engine.predict(horizon=14)   # No retraining needed
   "business": {"service_level": 0.95, "lead_time_days": 7,
                "holding_cost_pct": 0.20, "stockout_cost_multiplier": 3.0},
   "transforms": {"sales": {"impute": "median", "scale": "log"},
-                 "price": {"scale": "minmax"}, "region": {"encode": "label"}}
+                 "price": {"scale": "minmax"}, "region": {"encode": "label"}},
+  "cleaning": {"complete_calendar": true, "clip_outliers": true}
 }
 ```
+
+`cleaning` (both default `true`): `complete_calendar` gives every daily/weekly
+series a demand-0 row for each trading day of the file (a date some series has
+a row for) from its first observation on — an export that lists only the days
+with a sale otherwise reads a slow mover as one that never sells zero.
+`clip_outliers` is the engine's IQR×3 safety clip; turn it off when the user
+chose their own outlier treatment. Rows flagged by `columns.promo` are never
+clipped. Without stock data (`columns.inventory` empty), an improbable run of
+zeros (k ≥ 3 days with p0^k < 1 %) is read as a suspected stockout and lifted
+like a stock-confirmed one; every change is reported in the run's corrections.
 
 ```python
 engine = ForecastEngine.from_config("session_config.json")

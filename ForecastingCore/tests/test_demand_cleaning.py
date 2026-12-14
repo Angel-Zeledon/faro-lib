@@ -1,0 +1,423 @@
+"""
+Demand cleaning that does not bias the forecast (supply-chain audit, task 3).
+
+Three ways the history the models learn from used to differ from what the
+market actually did, each measured by the audit before it was fixed:
+
+* A sparse export — only the days a product sold — reached the engine with no
+  zero rows. A slow mover then had a zero ratio of 0, was routed as a regular
+  series, never met Croston, and its "lag 7" meant seven ROWS, not seven days.
+* The IQR clip ran on every series even when the user had chosen, at the gate,
+  to leave extreme values in — and it flattened promotion days the file itself
+  flagged as promotions.
+* Without a stock column a run of stockout zeros was learned as a demand
+  collapse: ten zeros before the origin took the forecast 28-52 % low.
+
+The S1 / S5 scenarios are the auditor's, driven the way the auditor drove them:
+the config `build_engine_config` assembles for a canonical session, through
+`ForecastEngine` -> `Pipeline.run`.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from forecasting_core.config.config import SessionConfig
+from forecasting_core.data.calendar_fill import complete_calendar
+from forecasting_core.data.canonical import apply_canonical_defaults
+from forecasting_core.data.censoring import recover_suspected_stockouts
+from forecasting_core.engine import ForecastEngine
+from forecasting_core.evaluation.champion import select_champions
+from forecasting_core.evaluation.metrics import CHAMPION_METRIC_ORDER
+from forecasting_core.pipelines.pipeline import clean_history
+
+
+# ---------------------------------------------------------------------------
+# The auditor's setup (scratchpad audit/p1/run_scenarios.py), made
+# deterministic per seed.
+# ---------------------------------------------------------------------------
+
+N_DAYS = 84
+HORIZON = 14
+DATES = pd.date_range("2026-08-03", periods=N_DAYS, freq="D")
+# "Near the origin": ten stockout days ending four normal days before the last
+# observation — the auditor's `s1_frame("end")`.
+STOCKOUT = slice(N_DAYS - 14, N_DAYS - 4)
+
+
+def _fillers(rng) -> list:
+    return [
+        pd.DataFrame({"fecha": DATES, "producto": sku,
+                      "ventas": rng.poisson(level, N_DAYS).astype(int),
+                      "stock": 500, "promocion": 0})
+        for sku, level in (("F1", 30), ("F2", 80), ("F3", 12), ("F4", 45))
+    ]
+
+
+def _s1(seed: int) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    v = rng.poisson(50, N_DAYS).astype(int)
+    inv = np.full(N_DAYS, 300)
+    v[STOCKOUT] = 0
+    inv[STOCKOUT] = 0
+    s1 = pd.DataFrame({"fecha": DATES, "producto": "S1", "ventas": v,
+                       "stock": inv, "promocion": 0})
+    return pd.concat([s1, *_fillers(rng)], ignore_index=True)
+
+
+def _engine_config(models, *, map_inventory=False, map_promo=False,
+                   clip_outliers=True, complete=True,
+                   stockout_cost_multiplier=3.0) -> tuple:
+    """(canonical mapping, engine config) — the shape build_engine_config makes."""
+    cmap = {"sku": "producto", "date": "fecha", "demand": "ventas"}
+    if map_inventory:
+        cmap["inventory"] = "stock"
+    if map_promo:
+        cmap["promo"] = "promocion"
+    return cmap, {
+        "name": "audit_p1",
+        "data": {"path": "", "date_freq": None},
+        "columns": {"target": "ventas", "date": "fecha", "group_keys": ["producto"],
+                    "exogenous": [], "inventory": cmap.get("inventory") or "",
+                    "promo": cmap.get("promo") or ""},
+        "cleaning": {"complete_calendar": complete, "clip_outliers": clip_outliers},
+        "features": {"lags": [1, 7, 14], "rolling": [7, 14, 28], "diffs": [1],
+                     "calendar": True, "ewm_spans": [], "fourier_periods": [],
+                     "fourier_K": 2, "holiday_country": "CR"},
+        "models": {m: {} for m in models},
+        "training": {"train_ratio": 0.8, "walk_forward": True, "wfv_splits": 8,
+                     "min_history": 20, "seasonal_period": 7, "max_workers": 1},
+        "forecast": {"horizon": HORIZON},
+        "granularity": {"strategy": "native", "target_freq": None},
+        "hierarchy": {"levels": [], "reconciliation": "bottom_up"},
+        "business": {"service_level": 0.95, "lead_time_days": 7,
+                     "holding_cost_pct": 0.2,
+                     "stockout_cost_multiplier": stockout_cost_multiplier},
+    }
+
+
+def _train(raw: pd.DataFrame, cmap: dict, cfg: dict) -> ForecastEngine:
+    eng = ForecastEngine.from_dict(cfg)
+    eng._df = apply_canonical_defaults(raw, cmap)
+    eng.train()
+    return eng
+
+
+def _champion_mean(eng: ForecastEngine, sku: str) -> tuple:
+    rows = eng.get_metrics()["rows"]
+    scores: dict = {}
+    for r in rows:
+        if r.get("type") == "baseline":
+            continue
+        for metric in CHAMPION_METRIC_ORDER:
+            v = r.get(metric)
+            if v is not None and np.isfinite(v):
+                scores.setdefault(str(r["sku"]), {})[r["model"]] = float(v)
+                break
+    champion = select_champions(scores)[sku]
+    fc = pd.DataFrame(eng.get_forecast()["rows"])
+    sub = fc[(fc["sku"] == sku) & (fc["model"] == champion)]
+    assert len(sub) == HORIZON
+    return champion, float(sub["forecast"].mean())
+
+
+# The preset "fast" minus the global model, which costs ~35 s per run on this
+# catalogue against ~8 s for the rest. The cleaning path under test is the same
+# for any model set; the full preset's numbers are in the task report.
+S1_MODELS = ["lightgbm", "croston"]
+
+
+# ---------------------------------------------------------------------------
+# S1 — stockout zeros near the origin
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_s1_without_a_stock_column_the_forecast_is_not_dragged_down(seed):
+    cmap, cfg = _engine_config(S1_MODELS, map_inventory=False)
+    eng = _train(_s1(seed), cmap, cfg)
+    champion, mean = _champion_mean(eng, "S1")
+    assert abs(mean - 50.0) <= 0.12 * 50.0, (champion, mean)
+    actions = [c["action"] for c in eng.get_run_warnings()["corrections"]]
+    assert "suspected_stockouts_recovered" in actions
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_s1_with_a_stock_column_is_still_recovered_from_the_stock(seed):
+    cmap, cfg = _engine_config(S1_MODELS, map_inventory=True)
+    eng = _train(_s1(seed), cmap, cfg)
+    champion, mean = _champion_mean(eng, "S1")
+    assert abs(mean - 50.0) <= 0.08 * 50.0, (champion, mean)
+    corrections = eng.get_run_warnings()["corrections"]
+    actions = [c["action"] for c in corrections]
+    # The stock column is the evidence; the zero-run heuristic stays out of it.
+    assert "censored_demand_recovered" in actions
+    assert "suspected_stockouts_recovered" not in actions
+
+
+# ---------------------------------------------------------------------------
+# Sparse exports — only the days with a sale
+# ---------------------------------------------------------------------------
+
+def _sparse_catalogue() -> tuple:
+    rng = np.random.default_rng(3)
+    dates = pd.date_range("2026-06-01", periods=120, freq="D")
+    occ = rng.random(120) < 0.3
+    qty = np.where(occ, rng.integers(1, 6, 120), 0)
+    slow = pd.DataFrame({"fecha": dates, "producto": "SLOW", "ventas": qty})
+    slow = slow[slow["ventas"] > 0]                     # the ERP export
+    fast = pd.DataFrame({"fecha": dates, "producto": "FAST",
+                         "ventas": rng.poisson(50, 120)})
+    return pd.concat([slow, fast], ignore_index=True), int(occ.sum())
+
+
+def test_a_sparse_export_of_a_slow_mover_is_routed_as_intermittent():
+    raw, n_sale_days = _sparse_catalogue()
+    cmap, cfg = _engine_config(["lightgbm", "croston"])
+    eng = ForecastEngine.from_dict(cfg)
+    eng._df = apply_canonical_defaults(raw, cmap)
+
+    quality = eng.get_data_quality_report()
+    assert quality["SLOW"]["series_type"] == "intermittent", quality["SLOW"]
+    plan = eng.get_routing_plan()
+    assert "croston" in plan["SLOW"]["models"], plan["SLOW"]
+
+    eng.train()
+    rows = [r for r in eng.get_metrics()["rows"] if str(r["sku"]) == "SLOW"]
+    assert "croston" in {r["model"] for r in rows}
+    completed = [c for c in eng.get_run_warnings()["corrections"]
+                 if c["action"] == "calendar_completed"]
+    assert completed, "the user must be told zero rows were added"
+    first_sale = raw.loc[raw["producto"] == "SLOW", "fecha"].min()
+    expected = len(pd.date_range(first_sale, raw["fecha"].max())) - n_sale_days
+    assert completed[0]["n_rows"] == expected
+    assert completed[0]["n_skus_affected"] == 1
+
+
+def test_a_sparse_export_with_calendar_completion_off_is_left_as_it_was():
+    raw, _ = _sparse_catalogue()
+    cmap, cfg = _engine_config(["lightgbm", "croston"], complete=False)
+    eng = ForecastEngine.from_dict(cfg)
+    eng._df = apply_canonical_defaults(raw, cmap)
+    assert eng.get_data_quality_report()["SLOW"]["series_type"] != "intermittent"
+
+
+class TestCompleteCalendar:
+    def _frame(self):
+        d = pd.to_datetime
+        return pd.DataFrame({
+            "date": d(["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-05",
+                       "2026-01-02", "2026-01-05"]),
+            "sku": ["A", "A", "A", "A", "B", "B"],
+            "qty": [5.0, 3.0, 4.0, 6.0, 2.0, 1.0],
+            "demand": [5.0, 3.0, 4.0, 6.0, 2.0, 1.0],   # canonical alias
+            "stock": [10.0, 9.0, 8.0, 7.0, 4.0, 3.0],
+            "price": [1.5, 1.5, 1.5, 1.5, 2.0, 2.0],
+            "promo": [0, 0, 1, 0, 0, 0],
+        })
+
+    def test_fills_zero_from_first_observation_to_the_dataset_end(self):
+        out, report = complete_calendar(self._frame(), "date", "qty", ["sku"], "stock")
+        b = out[out["sku"] == "B"].sort_values("date")
+        # B starts on the 2nd; the 3rd exists for A so it is a trading day.
+        assert list(b["date"].dt.day) == [2, 3, 5]
+        assert b.loc[b["date"].dt.day == 3, "qty"].item() == 0.0
+        assert report.n_rows_added == 1
+        assert report.skus_affected == ["B"]
+
+    def test_a_date_no_product_has_is_not_a_zero(self):
+        """The 4th is absent for every SKU: closed, or unknown — not a zero."""
+        out, _ = complete_calendar(self._frame(), "date", "qty", ["sku"], "stock")
+        assert not (out["date"] == pd.Timestamp("2026-01-04")).any()
+
+    def test_a_product_is_never_backfilled_before_its_first_observation(self):
+        out, _ = complete_calendar(self._frame(), "date", "qty", ["sku"], "stock")
+        assert out.loc[out["sku"] == "B", "date"].min() == pd.Timestamp("2026-01-02")
+
+    def test_other_columns_on_added_rows(self):
+        out, _ = complete_calendar(self._frame(), "date", "qty", ["sku"], "stock")
+        added = out[(out["sku"] == "B") & (out["date"] == pd.Timestamp("2026-01-03"))].iloc[0]
+        assert added["stock"] == 4.0, "stock carried forward from the last reading"
+        assert added["demand"] == 0.0, "an alias of the target is the target"
+        assert pd.isna(added["price"]) and pd.isna(added["promo"])
+
+    def test_stock_is_not_invented_when_the_source_had_none(self):
+        out, _ = complete_calendar(self._frame(), "date", "qty", ["sku"], "")
+        added = out[(out["sku"] == "B") & (out["date"] == pd.Timestamp("2026-01-03"))].iloc[0]
+        assert pd.isna(added["stock"])
+
+    def test_existing_rows_are_untouched(self):
+        df = self._frame()
+        out, _ = complete_calendar(df, "date", "qty", ["sku"], "stock")
+        merged = df.merge(out, on=["date", "sku"], suffixes=("", "_out"))
+        assert len(merged) == len(df)
+        for col in ("qty", "stock", "price", "promo"):
+            assert (merged[col] == merged[f"{col}_out"]).all(), col
+
+    def test_weekly_data_is_completed(self):
+        weeks = pd.date_range("2026-01-05", periods=10, freq="W-MON")
+        df = pd.DataFrame({
+            "date": list(weeks) + list(weeks[[0, 4, 9]]),
+            "sku": ["A"] * 10 + ["B"] * 3,
+            "qty": [10.0] * 10 + [1.0] * 3,
+        })
+        out, report = complete_calendar(df, "date", "qty", ["sku"], "")
+        assert report.cadence == "weekly"
+        assert (out["sku"] == "B").sum() == 10
+        assert report.n_rows_added == 7
+
+    def test_monthly_data_is_left_alone(self):
+        months = pd.date_range("2024-01-01", periods=12, freq="MS")
+        df = pd.DataFrame({"date": list(months) + [months[0], months[6]],
+                           "sku": ["A"] * 12 + ["B", "B"],
+                           "qty": [10.0] * 14})
+        out, report = complete_calendar(df, "date", "qty", ["sku"], "")
+        assert report.n_rows_added == 0
+        assert report.skipped_reason == "not_daily_or_weekly"
+        assert len(out) == len(df)
+
+    def test_a_dense_file_adds_nothing(self):
+        df = _s1(1)
+        out, report = complete_calendar(df, "fecha", "ventas", ["producto"], "stock")
+        assert report.n_rows_added == 0
+        assert len(out) == len(df)
+
+    def test_the_report_names_the_count(self):
+        _, report = complete_calendar(self._frame(), "date", "qty", ["sku"], "stock")
+        payload = report.to_dict()
+        assert payload["action"] == "calendar_completed"
+        assert payload["n_rows"] == 1
+        assert payload["n_skus_affected"] == 1
+        assert payload["description"].strip()
+
+
+# ---------------------------------------------------------------------------
+# Suspected stockouts without stock data
+# ---------------------------------------------------------------------------
+
+def _steady(n=60, level=20.0, zeros=(), start="2026-03-02"):
+    rng = np.random.default_rng(0)
+    qty = rng.poisson(level, n).astype(float)
+    qty[list(zeros)] = 0.0
+    return pd.DataFrame({"date": pd.date_range(start, periods=n, freq="D"),
+                         "sku": "A", "qty": qty})
+
+
+class TestSuspectedStockouts:
+    def test_a_long_zero_run_in_a_steady_seller_is_lifted(self):
+        df = _steady(zeros=range(40, 46))
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        assert report.n_flagged == 6
+        assert report.n_recovered == 6
+        assert report.skus_affected == ["A"]
+        assert (out.loc[40:45, "qty"] >= 10.0).all(), out.loc[40:45, "qty"].tolist()
+        # the cap: never above MAX_LIFT_FACTOR x the level
+        assert (out.loc[40:45, "qty"] <= 3 * 25.0).all()
+
+    def test_two_zeros_are_not_a_run(self):
+        df = _steady(zeros=(40, 41))
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        assert report.n_flagged == 0
+        pd.testing.assert_frame_equal(out, df)
+
+    def test_zeros_before_the_first_sale_are_not_a_stockout(self):
+        df = _steady(zeros=range(0, 10))
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        assert report.n_flagged == 0
+        pd.testing.assert_frame_equal(out, df)
+
+    def test_a_series_that_often_sells_nothing_is_left_alone(self):
+        """p0 ~ 0.5: three zeros in a row is 1-in-8, nowhere near 1-in-100."""
+        rng = np.random.default_rng(4)
+        qty = np.where(rng.random(90) < 0.5, rng.integers(1, 5, 90), 0).astype(float)
+        qty[[30, 31, 32, 33]] = 0.0
+        df = pd.DataFrame({"date": pd.date_range("2026-01-01", periods=90),
+                           "sku": "A", "qty": qty})
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        assert report.n_recovered == 0
+        pd.testing.assert_frame_equal(out, df)
+
+    def test_the_threshold_is_p0_to_the_k_below_one_percent(self):
+        """Six zeros outside the run in 60 days: p0 = 0.1. A run of 2 is
+        p0^2 = 0.01 (not below), a run of 3 is 0.001 (below)."""
+        base = list(range(5, 60, 10))[:6]          # six isolated zeros
+        two = _steady(n=66, zeros=base + [62, 63])
+        three = _steady(n=66, zeros=base + [61, 62, 63])
+        _, r2 = recover_suspected_stockouts(two, "date", "qty", "sku", "")
+        _, r3 = recover_suspected_stockouts(three, "date", "qty", "sku", "")
+        assert r2.n_flagged == 0
+        assert r3.n_flagged == 3
+
+    def test_a_sku_with_usable_stock_is_judged_by_its_stock_only(self):
+        df = _steady(zeros=range(40, 46))
+        df["stock"] = 100.0
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "stock")
+        assert report.n_flagged == 0
+        pd.testing.assert_frame_equal(out, df)
+
+    def test_the_canonical_zero_stock_default_is_not_stock_data(self):
+        df = _steady(zeros=range(40, 46))
+        df["inventory"] = 0
+        _, report = recover_suspected_stockouts(df, "date", "qty", "sku", "inventory")
+        assert report.n_recovered == 6
+
+    def test_report_payload(self):
+        df = _steady(zeros=range(40, 46))
+        _, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        payload = report.to_dict()
+        assert payload["action"] == "suspected_stockouts_recovered"
+        assert payload["n_recovered"] == 6
+        assert payload["n_skus_affected"] == 1
+        assert payload["units_recovered"] > 0
+        assert payload["description"].strip()
+
+
+# ---------------------------------------------------------------------------
+# The outlier clip respects the user and the promotion flag (S5)
+# ---------------------------------------------------------------------------
+
+def _s5(seed=7):
+    rng = np.random.default_rng(seed)
+    v = rng.poisson(50, N_DAYS).astype(int)
+    promo = np.zeros(N_DAYS, dtype=int)
+    weekend = [i for i, d in enumerate(DATES) if d.dayofweek >= 5 and 50 <= i <= 60][:2]
+    v[weekend] = 200
+    promo[weekend] = 1
+    s5 = pd.DataFrame({"fecha": DATES, "producto": "S5", "ventas": v,
+                       "stock": 500, "promocion": promo})
+    return pd.concat([s5, *_fillers(rng)], ignore_index=True), weekend
+
+
+def _cleaned(raw, cmap, cfg):
+    df = apply_canonical_defaults(raw, cmap)
+    out, log, _ = clean_history(df.copy(), SessionConfig.from_dict(cfg))
+    return df, out, log
+
+
+def test_s5_flagged_promotion_days_are_untouched_by_the_clip():
+    raw, weekend = _s5()
+    cmap, cfg = _engine_config(S1_MODELS, map_promo=True)
+    before, after, _ = _cleaned(raw, cmap, cfg)
+    s5_before = before[before["producto"] == "S5"]["ventas"].to_numpy()
+    s5_after = after[after["producto"] == "S5"]["ventas"].to_numpy()
+    assert (s5_after[weekend] == 200).all(), s5_after[weekend]
+    assert np.allclose(s5_after, s5_before)
+
+
+def test_s5_unflagged_spikes_are_still_clipped():
+    """The control: the same weekend with no promotion column mapped."""
+    raw, weekend = _s5()
+    cmap, cfg = _engine_config(S1_MODELS, map_promo=False)
+    _, after, log = _cleaned(raw, cmap, cfg)
+    s5_after = after[after["producto"] == "S5"]["ventas"].to_numpy()
+    assert (s5_after[weekend] < 200).all()
+    assert "clip_outliers" in [c["action"] for c in log.to_list()]
+
+
+def test_outliers_leave_means_no_clip():
+    raw, weekend = _s5()
+    cmap, cfg = _engine_config(S1_MODELS, map_promo=False, clip_outliers=False)
+    before, after, log = _cleaned(raw, cmap, cfg)
+    assert np.allclose(after["ventas"].to_numpy(), before["ventas"].to_numpy())
+    assert "clip_outliers" not in [c["action"] for c in log.to_list()]

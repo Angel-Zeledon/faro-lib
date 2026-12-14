@@ -124,6 +124,9 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             # passing the canonical default here would flag every row in the
             # dataset as censored and inflate the whole tenant's forecast.
             "inventory":  cmap.get("inventory") or "",
+            # Same rule for the promotion flag: only a column the user mapped.
+            # The engine's outlier clip never flattens a row it flags.
+            "promo":      cmap.get("promo") or "",
         }
     else:
         # Legacy path: columns_cfg has flat sku_column / date_column / target_column
@@ -137,6 +140,7 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             # Legacy sessions have no canonical mapping and therefore no
             # inventory column to point at; censoring stays off for them.
             "inventory":  columns_cfg.get("inventory_column", "") or "",
+            "promo":      "",
         }
 
     return {
@@ -146,7 +150,11 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             "date_freq": None,
         },
         "columns": cols_dict,
-        "_gap_fill": columns_cfg.get("gap_fill", "leave"),
+        # The runner's own reindex strategies (zero/forward/interpolate),
+        # applied before the engine. Unset means none of them; the engine's
+        # calendar completion below is a separate, default step.
+        "_gap_fill": columns_cfg.get("gap_fill") or "leave",
+        "cleaning": _engine_cleaning(columns_cfg),
         "_outlier_config": columns_cfg.get("outlier_config", {}),
         # The answers the user gave at the pre-training gate,
         # {issue_type: option_code} — see forecasting_core.data.gate.
@@ -196,6 +204,35 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
             "holding_cost_pct": business_cfg.get("holding_cost_pct", 0.20),
             "stockout_cost_multiplier": business_cfg.get("stockout_cost_multiplier", 3.0),
         },
+    }
+
+
+def _engine_cleaning(columns_cfg: dict) -> dict:
+    """What the engine may do to the history before training.
+
+    `complete_calendar` (default on): every series gets a demand-0 row for each
+    trading day of the file it has no row for — a sparse ERP export otherwise
+    reads a slow mover as one that never sells zero. Off only when the session
+    explicitly stores `gap_fill: "leave"`. The gate's `gaps_leave` answer does
+    NOT turn it off: it answers the dataset-wide gap, a stretch where no
+    product has a row, and completion never fills a date no product has.
+
+    `clip_outliers` (default on): the engine's IQR x3 safety clip. It is the
+    default treatment, so it steps aside once the user has chosen one — at the
+    gate (`outliers_leave` included: "leave them in" means leave them in) or as
+    a configured strategy.
+    """
+    remediations = _remediation_choices(columns_cfg)
+    outlier_cfg = columns_cfg.get("outlier_config")
+    outlier_cfg = outlier_cfg if isinstance(outlier_cfg, dict) else {}
+    chose_outliers = (
+        remediations.get("outliers") in _OUTLIER_STRATEGY_BY_OPTION
+        or (outlier_cfg.get("strategy") or "leave") != "leave"
+        or bool(outlier_cfg.get("per_sku_overrides"))
+    )
+    return {
+        "complete_calendar": columns_cfg.get("gap_fill") != "leave",
+        "clip_outliers": not chose_outliers,
     }
 
 

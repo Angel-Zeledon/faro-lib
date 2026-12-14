@@ -273,7 +273,7 @@ class ForecastEngine:
             cv_volatile=rt.cv_volatile,
             seasonal_strength_threshold=rt.seasonal_strength,
         )
-        self._dq = checker.check(self._df_prepared())
+        self._dq = checker.check(self._df_for_routing())
         return {sku: r.to_dict() for sku, r in self._dq.items()}
 
     def get_config_schema(self) -> dict:
@@ -323,7 +323,7 @@ class ForecastEngine:
             cv_volatile=rt.cv_volatile,
             seasonal_strength_threshold=rt.seasonal_strength,
         )
-        reports = checker.check(self._df_prepared())
+        reports = checker.check(self._df_for_routing())
         router = ModelRouter(self._config.models, self._config.routing.enabled)
         routing = router.route(reports)
         return {
@@ -1402,6 +1402,17 @@ class ForecastEngine:
         df = df.dropna(subset=[c.target])
         sort_cols = [_primary_group(c), c.date] if _primary_group(c) else [c.date]
         return df.sort_values(sort_cols).reset_index(drop=True)
+
+    def _df_for_routing(self) -> pd.DataFrame:
+        """The history as the pipeline will route it: calendar completed.
+
+        A sparse export classified before completion is a different series
+        from the one that trains — a slow mover would be previewed as regular
+        and then routed to Croston, or the other way round.
+        """
+        from forecasting_core.pipelines.pipeline import complete_history_calendar
+        df, _ = complete_history_calendar(self._df_prepared(), self._config)
+        return df
 
     def _df_for_training(self) -> pd.DataFrame:
         """Return the DataFrame to pass to Pipeline.run().
