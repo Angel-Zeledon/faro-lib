@@ -6,8 +6,8 @@
  * term as a NEW DRAFT contract for the buyer to review before activating.
  *
  * The maths (buckets, fill rate, late deliveries, the renewed term) is the
- * server's: this component only shows it. The routes are served by the Rust
- * API; where it is not deployed the old Python answers "contract not found" to
+ * server's: this component only shows it. The routes are served by the Python
+ * API; if a deployment lacks them it answers "contract not found" to
  * the literal id `renewals`, which would read as a lie, so that case is turned
  * into "not available here" instead.
  */

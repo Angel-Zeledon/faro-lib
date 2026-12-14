@@ -1,6 +1,4 @@
-"""The pure rules of approval chains (`cost_center_chain_core`). The Rust copy
-(`backend-rs/src/chain.rs`) is held to the same answers by
-`tests/contract/chain_fixtures.json`, written from this module."""
+"""The pure rules of approval chains (`cost_center_chain_core`). """
 
 import pytest
 

@@ -211,7 +211,7 @@ def active_by_sku(tenant_id: str, session_id: str, today: Optional[date] = None)
 
 # ── The published S&OP consensus ─────────────────────────────────────────────
 #
-# The consensus (routes in Rust, `backend-rs/src/routes/consensus.rs`) layers on
+# The consensus (routes in `api/v1/consensus.py`) layers on
 # the statistical forecast: each function submits an adjustment, a tenant rule
 # turns them into one percentage per SKU and period, and a person with the
 # authority approves the frozen result. ONLY an approved version reaches

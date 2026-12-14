@@ -3,9 +3,8 @@
 `token = <recipient_row_id>.<base64url(HMAC-SHA256(SECRET_KEY, "report-unsubscribe|<id>"))>`
 (no padding). No address in the URL, no expiry (a "stop sending me this" link
 that stops working is a trap), and the signature only proves the link was
-minted by this installation for that recipient row. The Rust API verifies it
-(`backend-rs/src/routes/scheduled_reports.rs`); both sides pin the same
-vector in their tests.
+minted by this installation for that recipient row. The unsubscribe route verifies it
+(`api/v1/scheduled_reports.py`); the tests pin a fixed vector.
 """
 
 from __future__ import annotations

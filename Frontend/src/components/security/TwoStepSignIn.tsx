@@ -19,8 +19,8 @@ import MfaEnrollFlow, {
 /**
  * "Two-step verification" inside Mi cuenta -> Seguridad: the person's own
  * authenticator, and, for an admin, the organization-wide requirement and the
- * reset of a locked-out colleague. Everything here talks to the Rust routes
- * under /mfa (backend-rs/src/routes/mfa/).
+ * reset of a locked-out colleague. Everything here talks to the /mfa routes
+ * (backend/api/v1/mfa.py).
  */
 
 type Panel = 'none' | 'enroll' | 'disable' | 'regenerate' | 'codes'

@@ -113,10 +113,14 @@ already implemented were switched to Python in the production gateway; on
 2026-12-02 the 18 groups that existed only in Rust were ported to Python
 (`backend/tests/test_port_*.py`), compared in production (39 GET paths, same
 answers on both sides with live data) and switched too. Every gateway file is
-now in `deploy/rust-api/routes.d/off/`, in git and on the server. `backend-rs/`
-is no longer served; never add work there. On 2026-12-02 the `api-rs` container
-and the gateway were removed: production deploys with `deploy/docker-compose.prod.yml`
-ONLY (the frontend's BACKEND_URL is `api:8010`) and `TRUSTED_PROXY_HOPS=2`.
+off. On 2026-12-02 the `api-rs` container and the gateway were removed:
+production deploys with `deploy/docker-compose.prod.yml` ONLY (the frontend's
+BACKEND_URL is `api:8010`) and `TRUSTED_PROXY_HOPS=2`. **On 2026-12-13 the Rust
+code itself was removed from the repository** (`backend-rs/`, `deploy/rust-api/`,
+the Python-vs-Rust contract harness `tests/contract/`); it lives in git history
+only, and `docs/rust-migration.md` is kept as history. Never add work in Rust.
+The reference implementations and golden vectors the Python tests still use are
+in `backend/tests/reference/` and `backend/tests/fixtures/vectors/`.
 
 Do not put ML logic in `backend/` or business logic in `Frontend/`. pandas/numpy live only in `backend/dataframes/`, `backend/utils/temporal_agg.py`, and `backend/workers/runner.py`; no other backend module imports them (enforced by `backend/tests/test_no_pandas_in_backend.py`). Every tabular read/analysis in the API/service layer routes through the `backend/dataframes/` boundary, which returns plain Python (a DataFrame only ever crosses out via the explicit ForecastingCore-bridge helpers).
 

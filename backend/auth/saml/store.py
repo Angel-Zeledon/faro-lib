@@ -2,7 +2,7 @@
 
 The validation (certificates, metadata, entity id, URL, group rules) is
 `config.py`; the sign-in that reads the row is `service.py`. Rows the retired
-Rust service wrote (`backend-rs/src/routes/saml.rs`) have exactly the shape
+Rust service wrote have exactly the shape
 written here.
 """
 

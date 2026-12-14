@@ -9,7 +9,7 @@
  *
  * Pure: `qrMatrix(text)` returns the modules, `qrPath(matrix)` an SVG path.
  * Correctness is checked by decoding its output with an independent reader
- * (see `scripts/` notes in docs/rust-migration.md, "MFA") and by the fixed
+ * (see the MFA notes in git history) and by the fixed
  * property checks in the test script, not by eye.
  */
 

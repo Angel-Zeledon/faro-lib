@@ -14,7 +14,7 @@ valued at the cost. A real bargain that deep only means somebody looks at it.
 An order already received counts against a budget at its own prices.
 
 The price stored on the order is untouched: this is a valuation, not a price.
-`backend-rs/src/routes/po_approvals.rs` (`order_facts`) applies the same rule.
+`api/v1/po_approvals.py` applies the same rule.
 """
 from __future__ import annotations
 

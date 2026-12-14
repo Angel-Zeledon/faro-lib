@@ -1354,7 +1354,7 @@ export interface OutlookReason {
   params: Record<string, unknown>
 }
 
-/** One open commitment's fulfillment outlook (Rust route, no Python twin). */
+/** One open commitment's fulfillment outlook (served by the Python API). */
 export interface CommitmentOutlook {
   id: string
   sku: string
@@ -3184,7 +3184,7 @@ export interface AdjustmentValueAdded {
   by_reason: (ValueAddedGroup & { reason: AdjustmentReason })[]
 }
 
-// ── S&OP forecast consensus (routes served by the Rust API) ──────────────────
+// ── S&OP forecast consensus (routes served by the Python API) ──────────────────
 export type ConsensusFunction = 'sales' | 'finance' | 'operations'
 export type ConsensusRuleName = 'priority' | 'weighted'
 /** Percentages are integer basis points (1 bp = 0.01%) end to end. */
@@ -4628,7 +4628,7 @@ export interface CustomerPortalPublicView {
   }[]
 }
 
-// ── Cost centers and approval chains (served by the Rust API only) ───────────
+// ── Cost centers and approval chains (served by the Python API) ───────────
 export interface CostCenter {
   id: string
   code: string
@@ -4697,7 +4697,7 @@ export interface CostCenterSpend {
   unattributed: { ordered: number; unknown_cost_lines: number; orders: number }
 }
 
-// ── Recurring delivery schedules (Rust service; their rows are committed demand) ──
+// ── Recurring delivery schedules (served by the Python API; their rows are committed demand) ──
 export type RecurringDeliveryFrequency = 'weekly' | 'fortnightly' | 'semimonthly' | 'monthly'
 export type RecurringDeliveryStatus = 'active' | 'paused' | 'cancelled'
 export type RecurringDeliveryShiftRule = 'skip' | 'before' | 'after'

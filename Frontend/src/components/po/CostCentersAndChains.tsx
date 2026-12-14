@@ -10,7 +10,7 @@
  *    cost center (and the centers below it) or is the default for every other
  *    order.
  *
- * Off until the first chain exists. Served by the Rust API only: with it down
+ * Off until the first chain exists. Served by the Python API: if the request fails
  * these calls answer 404 and the card says so. Nothing is ever deleted: a
  * center or a chain is paused, because orders and approvals keep pointing at it.
  */
@@ -65,8 +65,8 @@ export default function CostCentersAndChains() {
   const [maxLevels, setMaxLevels] = useState(5)
   const [maxBands, setMaxBands] = useState(10)
   const [error, setError] = useState<string | null>(null)
-  // The Rust service that serves these routes is not part of every
-  // installation: then both lists answer 404. That is "not available here",
+  // The routes may be missing from some
+  // installations: then both lists answer 404. That is "not available here",
   // not an error, and every form below would only fail the same way.
   const [unavailable, setUnavailable] = useState(false)
   const [busy, setBusy] = useState(false)

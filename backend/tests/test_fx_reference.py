@@ -3,7 +3,7 @@
 * by hand on the cases where float arithmetic or early rounding gets it wrong;
 * against an independent oracle (`fractions.Fraction`, which shares no code with
   the module under test) over seeded cases;
-* the committed golden vectors the Rust core replays are exactly what the
+* the committed golden vectors (`fixtures/vectors/fx_vectors.json`) are exactly what the
   reference produces today, so changing a rule without regenerating them is red.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import pytest
 from backend.fx import reference as ref
 from backend.fx import vectors
 
-VECTORS = Path(__file__).resolve().parents[2] / "backend-rs" / "tests" / "fx_vectors.json"
+VECTORS = Path(__file__).resolve().parent / "fixtures" / "vectors" / "fx_vectors.json"
 
 
 def test_a_float_is_the_decimal_it_spells_not_its_binary_value():
@@ -104,7 +104,7 @@ def test_the_golden_vectors_are_what_the_reference_produces_today():
     doc = json.loads(VECTORS.read_text(encoding="utf-8"))
     fresh = vectors.generate(doc["seed"], len(doc["cases"]) - 11)  # 11 fixed edge cases are appended
     assert doc["cases"] == json.loads(json.dumps(fresh)), (
-        "backend-rs/tests/fx_vectors.json is stale: run "
-        "python -m backend.fx.vectors --out backend-rs/tests/fx_vectors.json")
+        "backend/tests/fixtures/vectors/fx_vectors.json is stale: run "
+        "python -m backend.fx.vectors --out backend/tests/fixtures/vectors/fx_vectors.json")
     assert any(c["expect"].get("error") for c in doc["cases"])
     assert sum(1 for c in doc["cases"] if c["op"] == "resolve") > 100

@@ -1,8 +1,7 @@
 """The published S&OP consensus reaching the purchase recommendation (Python side).
 
-The consensus routes are Rust (`backend-rs/src/routes/consensus.rs`) and write the
-rows these tests insert by hand with the same shapes. What Python owns, and what is
-pinned here:
+The consensus routes (`api/v1/consensus.py`) write the rows these tests insert by
+hand with the same shapes. What is pinned here:
 
 * with nothing published, every number is exactly what it was;
 * ONLY an approved version moves a recommendation, through the one place demand

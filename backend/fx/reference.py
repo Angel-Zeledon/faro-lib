@@ -1,9 +1,8 @@
 """The conversion rules of multi-currency, as a plain Python reference.
 
-This module is the SPEC of the Rust conversion core (`backend-rs/src/fx.rs`):
-the two are kept in step by a differential test (`tests/test_fx_reference.py`
-replays seeded cases against the committed vectors, and
-`tests/contract/fx_differential.py` runs fresh seeds against the Rust binary).
+This module is the conversion core (originally also implemented in the retired
+Rust API). `tests/test_fx_reference.py` replays seeded cases against the
+committed vectors (`tests/fixtures/vectors/fx_vectors.json`).
 Python paths that sum money (purchase budgets, PO totals, the cash calendar)
 use THESE functions, never their own arithmetic.
 
@@ -56,8 +55,8 @@ _NUMBER = re.compile(r"\+?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", re.ASCII)
 class FxError(ValueError):
     """An input the rules refuse (not a number, negative, too precise).
 
-    `code` is the machine reason the rate routes report (the same words as the
-    Rust core's `FxError::code`): not_a_number, too_large, too_many_decimals,
+    `code` is the machine reason the rate routes report (the same codes as the
+    rate routes): not_a_number, too_large, too_many_decimals,
     rate_out_of_range, rate_too_precise."""
 
     def __init__(self, message: str, code: str = "not_a_number"):
@@ -78,7 +77,7 @@ def to_decimal(value: Any) -> Decimal:
         d = Decimal(value)
     elif isinstance(value, str):
         text = value.strip()
-        # One grammar, shared with the Rust core: optional +, digits with an
+        # One grammar: optional +, digits with an
         # optional fraction (or just a fraction), optional exponent. No sign
         # minus, no underscores, no "NaN" / "Infinity".
         if not _NUMBER.fullmatch(text):
@@ -95,7 +94,7 @@ def to_decimal(value: Any) -> Decimal:
         d = d.copy_abs()  # never "-0.00"
     if d < 0:
         raise FxError("amount must not be negative")
-    # Bounds shared with the Rust core, so both refuse the same inputs.
+    # Bounds on what is accepted.
     if d >= AMOUNT_LIMIT:
         raise FxError("amount too large", "too_large")
     if -d.as_tuple().exponent > MAX_DECIMALS:
@@ -167,6 +166,6 @@ def total(values: Sequence[Decimal]) -> Decimal:
 
 
 def money_text(value: Decimal) -> str:
-    """The canonical text of a 2-decimal amount ("1234.50"), what the Rust core
-    prints too."""
+    """The canonical text of a 2-decimal amount ("1234.50"), the text form
+    money is printed in."""
     return format(quantize_money(value), "f")

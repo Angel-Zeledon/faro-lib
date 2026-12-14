@@ -1,4 +1,4 @@
-"""S&OP forecast consensus routes (ported from `backend-rs/src/routes/consensus.rs`).
+"""S&OP forecast consensus routes (originally ported from the Rust API, retired 2026-11-30).
 
 * `GET  /consensus/settings`, `PUT /consensus/settings` (admin)
 * `GET|POST /sessions/{id}/consensus/submissions`

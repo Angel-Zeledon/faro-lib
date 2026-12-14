@@ -1,6 +1,6 @@
 """Stock allocation among committed customers: the reads, the policy and the
-reservations behind `/allocation/*` (ported from
-`backend-rs/src/routes/stock_allocation.rs` and `allocation/supply.rs`).
+reservations behind `/allocation/*` (originally ported from the Rust API, retired
+2026-11-30).
 
 When the stock on hand plus the arrivals that can be counted cannot cover every
 open commitment of a SKU, this says who gets what: by the tenant's customer

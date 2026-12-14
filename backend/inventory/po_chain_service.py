@@ -1,11 +1,8 @@
 """Chained purchase-order approval: the Python decision path.
 
-Cost centers and approval chains are MANAGED by Rust
-(`backend-rs/src/routes/cost_centers.rs`, no Python route and no failover).
-Everything that DECIDES an order is still Python (`po_approval_service`), so
-this module is the Python half: it reads the rows Rust writes and applies the
-same rules (`cost_center_chain_core.py`, differential-tested against
-`backend-rs/src/chain.rs`).
+Cost centers and approval chains are managed by `api/v1/cost_centers.py`.
+Everything that DECIDES an order is `po_approval_service`, so this module reads
+the chain rows and applies the rules of `cost_center_chain_core.py`.
 
 How it plugs into `po_approval_service`, each in one line:
 

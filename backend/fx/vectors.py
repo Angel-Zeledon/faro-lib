@@ -1,19 +1,15 @@
 """Seeded test cases for the conversion core, and the Python evaluator that
 answers them.
 
-Used three ways:
+Used two ways:
 
-* `python -m backend.fx.vectors --out backend-rs/tests/fx_vectors.json` writes
-  the committed golden vectors the Rust unit test replays
-  (`fx::tests::the_python_reference_vectors_are_reproduced_exactly`);
+* `python -m backend.fx.vectors --out backend/tests/fixtures/vectors/fx_vectors.json`
+  writes the committed golden vectors;
 * `tests/test_fx_reference.py` checks the committed file is exactly what the
-  reference produces today (so changing a rule without regenerating is red);
-* `tests/contract/fx_differential.py` generates FRESH seeds and compares the
-  reference with the `stockai-api fx-eval` binary, line for line.
+  reference produces today (so changing a rule without regenerating is red).
 
-Case encoding (shared with `backend-rs/src/fx_eval.rs`): a number is a JSON
-string of decimal text, a JSON integer, or `{"f": "<text>"}` for a float parsed
-from text (the Rust side uses Rust's correctly rounded parser).
+Case encoding: a number is a JSON string of decimal text, a JSON integer, or
+`{"f": "<text>"}` for a float parsed from text.
 """
 from __future__ import annotations
 

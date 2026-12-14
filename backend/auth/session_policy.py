@@ -1,11 +1,10 @@
 """Per-tenant session and password policy: the enforcement half.
 
 The admin routes (`GET/PUT/DELETE /session-policy`, `POST
-/session-policy/unlock/{user_id}`) are served by the Rust API
-(`backend-rs/src/routes/session_policy.rs`) and have no Python twin. This module
-READS what they store (`tenant_session_policies`) and enforces it where the
-Python app still owns the path: login, refresh, password entry points, and the
-JWT guard (the Rust auth path mirrors the guard half, check for check).
+/session-policy/unlock/{user_id}`) are
+`backend/api/v1/session_policy.py`. This module READS what they store
+(`tenant_session_policies`) and enforces it on login, refresh, the password entry
+points and the JWT guard.
 
 THE RULE THAT MATTERS: a tenant with no row, or a row with every limit unset,
 behaves exactly as before. Every function here starts by asking for the policy
@@ -68,7 +67,7 @@ DEFAULT_LOCKOUT_MINUTES = 15
 # What `add_refresh_token` has always kept per user, with no policy.
 DEFAULT_MAX_REFRESH_TOKENS = 5
 
-# Bounds, shared with the Rust admin route and the table's CHECK constraints.
+# Bounds, shared with the admin route and the table's CHECK constraints.
 BOUNDS = {
     "max_session_hours": (1, 168),
     "idle_timeout_minutes": (5, 1440),
@@ -390,8 +389,8 @@ def enforce_refresh(user: dict, token_hash: str) -> None:
 
 
 def unlock_user(tenant_id: str, user_id: str) -> bool:
-    """Clear a user's lock and failure count (Python-side twin of the Rust route,
-    used by the password reset: proving the mailbox is as good as an admin)."""
+    """Clear a user's lock and failure count (also used by
+    the password reset: proving the mailbox is as good as an admin)."""
     rows = query(
         "UPDATE users SET failed_login_count = 0, locked_until = NULL "
         "WHERE id = %s AND tenant_id = %s "

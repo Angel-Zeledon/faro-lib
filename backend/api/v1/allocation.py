@@ -1,5 +1,5 @@
-"""Stock allocation among committed customers (ported from
-`backend-rs/src/routes/stock_allocation.rs`; the logic is in
+"""Stock allocation among committed customers (originally ported
+from the Rust API, retired 2026-11-30; the logic is in
 `backend/inventory/allocation_service.py`).
 
 Routes (all `/api/v1/allocation/...`):

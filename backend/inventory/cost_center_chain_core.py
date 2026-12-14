@@ -1,13 +1,9 @@
 """The pure rules of approval chains: which chain and band govern an order, and
 who may decide a level. No I/O, no clock.
 
-Rust owns the management routes (`backend-rs/src/routes/cost_centers.rs`) and
-carries a second implementation of `resolve` (`backend-rs/src/chain.rs`);
-Python keeps this one because the approval DECISION path is still served by
-Python and must apply exactly the same rules. The two are held together by a
-differential test (`tests/contract/chain_differential.py`) over seeded cases
-and by a fixtures file both sides read (`tests/contract/chain_fixtures.json`,
-written by `tests/contract/gen_chain_fixtures.py` from THIS module).
+The management routes are `api/v1/cost_centers.py`; the approval DECISION
+path (`po_chain_service.py`) applies these rules. Originally ported from the
+Rust API (retired 2026-11-30).
 
 The model, deliberately small:
 

@@ -1,15 +1,13 @@
 """Recurring delivery schedules: the Python-owned halves.
 
-The routes and the materialiser are Rust (`backend-rs/src/recurring/`, cases in
-`tests/contract/contract_test.py`). Python owns the schema and must itself
-honour the feature wherever it still serves a path:
+The routes are `api/v1/recurring_deliveries.py`. This file pins:
 
-* the reference date rules the Rust port is differentially tested against;
+* the reference date rules;
 * the table, its CHECK constraints, and the unique index that makes
   materialisation idempotent (shared with blanket contracts);
 * reopening a commitment a schedule made, which follows the schedule's status;
 * whole-tenant export and erasure cover the table;
-* /health reports the loop the Rust service records;
+* /health reports the loop the materialiser records;
 * the two event vocabularies carry the three recurring-delivery events.
 """
 

@@ -176,8 +176,7 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
     # the end of the subscription (ONVO has no portal: the app is it).
     ("POST", "/billing/onvo/confirm"):              _r("billing.payment_checked", "billing"),
     ("POST", "/billing/onvo/cancel"):               _r("billing.cancellation_changed", "billing"),
-    # Scheduled management reports (served by the Rust API; the catalogue is
-    # shared data). Who defined, changed, paused or removed a recurring report,
+    # Scheduled management reports (api/v1/scheduled_reports.py). Who defined, changed, paused or removed a recurring report,
     # and which external address an admin allowed to receive them.
     ("POST", "/scheduled-reports"):                 _r("report_schedule.created", "report_schedule"),
     ("PATCH", "/scheduled-reports/{schedule_id}"):  _r("report_schedule.updated", "report_schedule", "schedule_id"),
@@ -190,18 +189,17 @@ ROUTES: dict[tuple[str, str], AuditRoute] = {
 }
 
 
-# Routes that exist ONLY in the Rust service (backend-rs/), so FastAPI has no
-# such route to match. They are audited by the Rust handler through the same
-# entry shape (`audit::record`), and they are part of ROUTES so the filter
-# vocabulary is one list. `test_every_catalogued_route_is_a_real_route` allows
-# exactly these.
+# Routes that were once served ONLY by the Rust service (retired 2026-11-30) and
+# are now served by Python (api/v1/roles.py, audit_stream.py, mfa.py). The name is
+# kept because tests import it. They are part of ROUTES so the filter vocabulary
+# is one list; `test_every_catalogued_route_is_a_real_route` allows exactly these.
 RUST_ONLY_ROUTES: dict[tuple[str, str], AuditRoute] = {
-    # Custom roles (backend-rs/src/routes/roles.rs): audited with before/after.
+    # Custom roles (backend/api/v1/roles.py): audited with before/after.
     ("POST", "/roles"):                             _r("role.created", "role"),
     ("PATCH", "/roles/{role_id}"):                  _r("role.updated", "role", "role_id"),
     ("DELETE", "/roles/{role_id}"):                 _r("role.deleted", "role", "role_id"),
     ("PUT", "/users/{user_id}/custom-role"):        _r("user.role_assigned", "user", "user_id"),
-    # Continuous audit export (backend-rs/src/routes/audit_stream.rs).
+    # Continuous audit export (backend/api/v1/audit_stream.py).
     ("PUT", "/audit-stream"):                       _r("audit_stream.configured", "audit_stream"),
     ("DELETE", "/audit-stream"):                    _r("audit_stream.deleted", "audit_stream"),
     ("POST", "/audit-stream/enable"):               _r("audit_stream.enabled", "audit_stream"),
@@ -210,7 +208,7 @@ RUST_ONLY_ROUTES: dict[tuple[str, str], AuditRoute] = {
     ("POST", "/audit-stream/replay"):               _r("audit_stream.replayed", "audit_stream"),
     ("POST", "/audit-stream/test"):                 _r("audit_stream.tested", "audit_stream"),
     # Two-step sign-in: an admin changes the tenant policy, or clears a
-    # locked-out person's enrollment (backend-rs/src/routes/mfa/).
+    # locked-out person's enrollment (backend/api/v1/mfa.py).
     ("PUT", "/mfa/policy"):                         _r("config.changed", "setting"),
     ("POST", "/mfa/users/{user_id}/reset"):         _r("user.mfa_reset", "user", "user_id"),
 }
@@ -244,8 +242,8 @@ LEGACY: dict[str, tuple[str, str]] = {
     "account.scim_settings_changed":   ("scim_token", "scim_token.changed"),
     "account.ip_allowlist_changed":    ("ip_allowlist", "ip_allowlist.changed"),
     "account.ip_access_refused":       ("ip_allowlist", "ip_allowlist.access_refused"),
-    # Session and password policy: the admin routes are Rust-only, so they
-    # write these events (a catalogued ROUTES entry would need a Python route).
+    # Session and password policy: the admin routes write these events
+    # themselves (api/v1/session_policy.py), not through a catalogued ROUTES entry.
     "account.session_policy_changed":  ("session_policy", "session_policy.changed"),
     "account.user_locked_out":         ("user", "user.locked_out"),
     "account.user_unlocked":           ("user", "user.unlocked"),
@@ -374,10 +372,9 @@ LEGACY: dict[str, tuple[str, str]] = {
     "scheduled_report.unsubscribed":   ("report_schedule", "report_schedule.unsubscribed"),
 }
 
-# Catalogue entries whose route exists ONLY in the Rust API (new routes have no
-# Python implementation: docs/rust-migration.md). `test_audit_trail` checks every
-# other entry against the FastAPI routes; these are checked by a Rust unit test
-# that reads this tuple and asserts the Rust router serves each one.
+# Catalogue entries that were once Rust-only routes (the scheduled-reports
+# routes, api/v1/scheduled_reports.py, now served by Python). The name is kept
+# because tests import it; `test_audit_trail` reads this tuple.
 RUST_ONLY: tuple[tuple[str, str], ...] = (
     ("POST", "/scheduled-reports"),
     ("PATCH", "/scheduled-reports/{schedule_id}"),

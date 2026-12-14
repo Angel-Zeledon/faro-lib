@@ -170,7 +170,7 @@ EVENTS: dict[str, EventSpec] = {
         kind="training", severity=INFO,
         detail_keys=("plan_name",),
     ),
-    # S&OP forecast consensus (routes in backend-rs/src/routes/consensus.rs): a
+    # S&OP forecast consensus (routes in api/v1/consensus.py): a
     # function's adjustment of the statistical forecast, the tenant's rule, and
     # the sign-off of a frozen consensus. Unlike a demand plan, an APPROVED
     # consensus is read by planning (inventory/forecast_adjustment_service.py).
@@ -214,7 +214,7 @@ EVENTS: dict[str, EventSpec] = {
         kind="purchase", severity=INFO,
         detail_keys=("sku", "status"),
     ),
-    # The customer portal (backend-rs/src/routes/customer_portal.rs): a private,
+    # The customer portal (api/v1/customer_portal.py): a private,
     # read-only link where a corporate customer sees their own commitments. The
     # tenant's acts carry the person's name; the customer's two answers are
     # recorded under the person who made the link, and never change a commitment.
@@ -248,7 +248,7 @@ EVENTS: dict[str, EventSpec] = {
         kind="purchase", severity=WARNING,
         detail_keys=("customer", "sku", "delivery_date"),
     ),
-    # Stock allocation among committed customers (backend-rs, advisory data): who
+    # Stock allocation among committed customers (advisory data): who
     # changed the customer priority order, who recorded reservations for a SKU
     # and how many units stayed short, and who released them. None of these
     # moves a stock row.
@@ -278,7 +278,7 @@ EVENTS: dict[str, EventSpec] = {
         kind="purchase", severity=INFO,
         detail_keys=("customer", "lines", "revision", "status"),
     ),
-    # Recurring delivery schedules (backend-rs, routes/recurring_deliveries.rs):
+    # Recurring delivery schedules (api/v1/recurring_deliveries.py):
     # who created, edited, paused or cancelled a standing delivery instruction.
     "recurring_delivery.created": EventSpec(
         kind="purchase", severity=INFO,
@@ -332,7 +332,7 @@ EVENTS: dict[str, EventSpec] = {
     # Purchase budgets (inventory/purchase_budget_service.py): who set or changed
     # a cap, and every order that went past what a cap had left (with the reason
     # a person gave, when an administrator overrode a hard cap).
-    # Exchange rates (backend-rs/src/routes/fx_rates.rs): who entered, changed
+    # Exchange rates (api/v1/fx_rates.py): who entered, changed
     # or removed a rate that purchase totals and budget checks convert with.
     "currency_rate.created": EventSpec(
         kind="purchase", severity=INFO,
@@ -499,7 +499,7 @@ EVENTS: dict[str, EventSpec] = {
         detail_keys=("delegate",),
     ),
     # Cost centers and approval chains (inventory/po_chain_service.py; the
-    # management routes are Rust). A chained order is approved only when its
+    # management routes are api/v1/cost_centers.py). A chained order is approved only when its
     # LAST level approves; each earlier level is recorded here instead, so the
     # feed never says "approved" about an order that still waits for somebody.
     "purchase.approval_level_approved": EventSpec(
@@ -852,8 +852,8 @@ EVENTS: dict[str, EventSpec] = {
     # Organization hierarchy (backend/organizations/): a holding reading its
     # subsidiaries through an explicit, two-sided link. `label` is the holding's
     # own name for the subsidiary, `member` the holding's person who got or lost
-    # access. Recorded by the Rust routes (backend-rs/src/activity.rs mirrors
-    # these specs). Ending a link is a warning: whoever depended on the
+    # access. Recorded by the organization routes (api/v1/organization.py).
+    # Ending a link is a warning: whoever depended on the
     # consolidated view, or whoever gave access to it, should see why it stopped.
     "org.link_created": EventSpec(
         kind="account", severity=INFO, detail_keys=("label",),
@@ -973,7 +973,7 @@ EVENTS: dict[str, EventSpec] = {
     "account.scim_settings_changed": EventSpec(
         kind="account", severity=WARNING, detail_keys=("manage_admins",),
     ),
-    # Two-step sign-in (backend/auth/mfa.py, backend-rs/src/routes/mfa/). Turning
+    # Two-step sign-in (backend/auth/mfa.py, api/v1/mfa.py). Turning
     # it off, resetting somebody's, using a recovery code and changing the
     # tenant policy are the moments an owner is asked "who did that?", so they
     # are warnings; enrolling and renewing the recovery codes are history.
@@ -996,7 +996,7 @@ EVENTS: dict[str, EventSpec] = {
         kind="account", severity=WARNING, detail_keys=("mfa_required",),
     ),
 
-    # IP allowlist (backend/ip_allowlist/, and the Rust admin routes). A change
+    # IP allowlist (backend/ip_allowlist/ and its admin routes). A change
     # to who may reach the account is a warning (an admin did it, and "I did not
     # do that" is only noticed if it is shown). What was done is carried by the
     # reason (entry added / removed, policy enabled / disabled), so no detail is
@@ -1009,7 +1009,7 @@ EVENTS: dict[str, EventSpec] = {
         kind="account", severity=WARNING, detail_keys=("ip",),
     ),
     # Session and password policy (backend/auth/session_policy.py; the admin
-    # routes live in the Rust API). A change to what every person of the tenant
+    # routes are api/v1/session_policy.py). A change to what every person of the tenant
     # must satisfy is a warning, with the names of the settings that moved (never
     # a value that could weaken a guess); a lockout is the thing an admin is
     # asked about the next morning, and an unlock says who lifted it.
@@ -1136,7 +1136,7 @@ REASONS: tuple[str, ...] = (
     "scim_request_refused",
     # the caller's address is outside the tenant's IP allowlist
     "ip_not_in_allowlist",
-    # an account admin changed the IP allowlist (written by the Rust routes)
+    # an account admin changed the IP allowlist (written by the admin routes)
     "ip_allowlist_entry_added",
     "ip_allowlist_entry_removed",
     "ip_allowlist_enabled",

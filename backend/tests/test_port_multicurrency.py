@@ -1,8 +1,8 @@
-"""Multi-currency: exchange-rate CRUD, resolve and convert, ported from the Rust API.
+"""Multi-currency: exchange-rate CRUD, resolve and convert, ported from the retired Rust API.
 
 State is read back from `exchange_rates` and `activity_logs`. The conversion
-arithmetic is the one in `backend/fx/reference.py`; the golden vectors Rust
-replays (`backend-rs/tests/fx_vectors.json`) are replayed here through the
+arithmetic is the one in `backend/fx/reference.py`; the golden vectors
+(`fixtures/vectors/fx_vectors.json`) are replayed here through the
 ROUTE, so the HTTP answer equals the reference for every committed case.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from backend.users import service as user_svc
 API = "/api/v1"
 R = f"{API}/tenant/currency/rates"
 CONVERT = f"{API}/tenant/currency/convert"
-VECTORS = Path(__file__).resolve().parents[2] / "backend-rs" / "tests" / "fx_vectors.json"
+VECTORS = Path(__file__).resolve().parent / "fixtures" / "vectors" / "fx_vectors.json"
 
 
 def today() -> date:

@@ -1,7 +1,7 @@
 """What Python itself must do for the organization hierarchy.
 
 Everything else (the handshake, the grants, the consolidated reads) is served by
-`backend-rs/src/routes/org*.rs`. See `backend/organizations/__init__.py` for the
+`backend/api/v1/organization.py`. See `backend/organizations/__init__.py` for the
 grant model.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ _ENDED_ACTION = "org.link_revoked"
 
 def drop_user_grants(user_id: str, conn: Optional[Any] = None) -> int:
     """Delete every grant a person holds. Called when their account is
-    deactivated or suspended: the Rust reads also refuse a non-active user, but a
+    deactivated or suspended: the consolidated reads also refuse a non-active user, but a
     dormant grant would come back the day the account is reactivated, and
     nobody would have decided that. Returns how many grants went."""
     if conn is None:

@@ -1,7 +1,7 @@
-"""S&OP forecast consensus routes, ported from Rust (`backend-rs/src/routes/consensus.rs`).
+"""S&OP forecast consensus routes, ported from the retired Rust API.
 
 Two halves. The arithmetic (`backend/consensus/arithmetic.py`) is held to EXACT
-equality with the independent reference in `tests/contract/consensus_reference.py`
+equality with the independent reference in `backend/tests/reference/consensus_reference.py`
 over seeded random cases. The routes are driven through the API with every
 assertion on state read straight from the database.
 """
@@ -18,8 +18,7 @@ import pytest
 from backend.consensus import arithmetic as math_
 from backend.db.connection import execute, query, query_one
 
-ROOT = Path(__file__).resolve().parents[2]
-CONTRACT = ROOT / "tests" / "contract"
+CONTRACT = Path(__file__).resolve().parent / "reference"
 
 
 def _load(name: str):

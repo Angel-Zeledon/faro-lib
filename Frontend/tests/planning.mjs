@@ -6,8 +6,8 @@
  * versions, sign-off, manual adjustments flowing into them), /precision
  * (forecast vs reality), /automatizacion (retrain schedules: create, change cron
  * and mode, disable, delete, run history) and /reportes-programados and
- * /consenso (served by the Rust API; a plain local checkout does not run it, so
- * only how those screens behave without it is asserted).
+ * /consenso (written when the Rust API served them and a plain checkout answered
+ * 404; Python serves both now, see the stale-expectation note in section 7).
  *
  * Every action is asserted twice: what the screen shows AND the exact row in
  * the database. Every mutating action also gets its permission pair: a viewer
@@ -1051,10 +1051,12 @@ await section('precision', async () => {
   check(!scOpts.includes(bt.id), 'scenarios do not offer the back-test as a forecast to plan on', scOpts.join(','))
 })
 
-// ── 7. Screens served by the Rust API (not running locally) ────────────────
+// ── 7. Scheduled reports and consensus screens ─────────────────────────────
+// STALE EXPECTATION: written when these routes were Rust-only and answered 404 here;
+// Python serves them since 2026-11-30, so the two 404 checks below need updating
+// (to 200) the next time this suite is run against a live app.
 await section('rust-screens', async () => {
-  // Scheduled reports and consensus have no Python route; a plain checkout
-  // answers 404. What must hold: the screen says something, does not crash,
+  // (Historic) a plain checkout answered 404. What must hold: the screen says something, does not crash,
   // and a viewer is told the screen is not for them.
   const probe = await api('GET', '/scheduled-reports')
   check(probe.status === 404, 'the scheduled-reports API is absent here (404) — Rust-only', String(probe.status))

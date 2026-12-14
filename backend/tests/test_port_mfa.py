@@ -21,7 +21,7 @@ from backend.config import settings
 from backend.db.connection import execute, query, query_one
 
 VECTORS = json.loads(
-    (Path(__file__).resolve().parents[2] / "backend-rs" / "test-vectors" / "mfa.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parent / "fixtures" / "vectors" / "mfa.json").read_text(encoding="utf-8")
 )
 
 BASE = "/api/v1/mfa"

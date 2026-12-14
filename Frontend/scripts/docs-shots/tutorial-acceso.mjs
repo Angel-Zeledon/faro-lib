@@ -21,9 +21,8 @@
 // Python helper, written to the temp folder and run with the backend's venv
 // against DOCS_DATABASE_URL (default: the throwaway Postgres on :5545).
 //
-// /cliente/<token> and /aprobar/<token> are served by the Rust API
-// (backend-rs) only; with the Python backend alone they answer 404, so the
-// script captures their "link not available" state, which is the real page.
+// /cliente/<token> and /aprobar/<token> need a live token; the script captures
+// their "link not available" state, which is the real page.
 import { execFileSync } from 'node:child_process'
 import { unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -339,7 +338,7 @@ async function proveedor() {
   await app.close()
 }
 
-// ── /cliente and /aprobar (Rust-only APIs, see header) ──────────────────────
+// ── /cliente and /aprobar (token pages, see header) ──────────────────────
 async function links() {
   const app = await openPublic('es')
   const { page } = app

@@ -3,7 +3,7 @@
  * "Charge this order to…": the cost center an order's spend is attributed to.
  * Renders nothing until the company has at least one active cost center, so a
  * tenant that never set any sees the cart exactly as it was. Centers come from
- * the Rust API; when it is down the list is empty and so is this control.
+ * the Python API; when the request fails the list is empty and so is this control.
  */
 import { useEffect, useState } from 'react'
 import { listCostCenters } from '@/lib/api'

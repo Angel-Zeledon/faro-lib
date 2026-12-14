@@ -1,5 +1,5 @@
-"""S&OP forecast consensus (ported from `backend-rs/src/consensus` and
-`routes/consensus.rs`).
+"""S&OP forecast consensus (originally ported from the Rust API, retired
+2026-11-30).
 
 Each function (sales, finance, operations) submits an adjustment, in basis
 points, to the statistical forecast of a SKU for a period, with a reason. A

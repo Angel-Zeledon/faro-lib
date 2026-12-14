@@ -1,6 +1,6 @@
 """Commitment fulfillment outlook: three read routes that answer, for each open
-committed-demand row, "will it be met on its delivery date?" (ported from
-`backend-rs/src/routes/commitment_outlook.rs`).
+committed-demand row, "will it be met on its delivery date?" (originally ported
+from the Rust API, retired 2026-11-30).
 
 * `GET /committed-demand/outlook`                 the list, with filters
 * `GET /committed-demand/outlook/summary`         the tenant roll-up

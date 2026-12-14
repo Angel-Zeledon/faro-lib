@@ -1,8 +1,8 @@
-"""Schema for the S&OP forecast consensus (see `docs/rust-migration.md`, "Forecast consensus").
+"""Schema for the S&OP forecast consensus (routes in `api/v1/consensus.py`).
 
-The routes that write these tables live in Rust (`backend-rs/src/routes/consensus.rs`);
-Python owns the schema and reads the one published row set (`consensus_versions`
-with status 'approved') where it decides purchase demand
+The tables are written by the consensus service (`consensus/service.py`) and
+the one published row set (`consensus_versions`
+with status 'approved') is read where purchase demand is decided
 (`inventory/forecast_adjustment_service.py::active_by_sku`).
 
 Every table is a ledger:
@@ -13,7 +13,7 @@ Every table is a ledger:
 * `consensus_members` - who speaks for which function.
 * `consensus_submissions` - one function's adjustment of the statistical forecast
   for a SKU and a period, in basis points (1 bp = 0.01%) so the consensus is
-  integer arithmetic and the Rust and Python implementations agree to the digit.
+  integer arithmetic.
   Append-only: a correction is a new revision that supersedes the old row, which
   stays. A trigger refuses any other UPDATE.
 * `consensus_versions` - one frozen consensus (the lines, and the rule that made
@@ -22,7 +22,7 @@ Every table is a ledger:
 * `consensus_version_events` - who moved a version to which status, and when.
 * `consensus_evidence` - the statistical forecast next to what really sold, per
   SKU and period, written by the Python grader (it reads the dataset files) and
-  read by the Rust accuracy route.
+  read by the accuracy route.
 
 DELETE stays possible only because whole-tenant erasure must remove a tenant's
 rows (`tenants/data_export.py`); nothing else in the product deletes them.

@@ -4,7 +4,7 @@ Enforced here for JWT and `sk_live_*` calls (`backend/auth/guards.py`), login
 and refresh (`backend/api/v1/auth.py`) and the training-progress websocket. The
 admin routes that edit the entries and the policy are `backend/api/v1/
 ip_allowlist.py`. Rows written earlier by the retired Rust service
-(`backend-rs/src/ip_allowlist.rs`) are normalised the same way (`parse_cidr`)
+are normalised the same way (`parse_cidr`)
 and read here unchanged.
 
 With no policy row, or a disabled one, nothing here changes any answer.

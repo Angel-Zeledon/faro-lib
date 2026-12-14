@@ -1,11 +1,9 @@
 """Contract renewal tracking against Postgres: the Python-owned half.
 
-Python owns the schema and still serves create / revise / status, so it must
-carry the renewal fields (notice period, auto-renew, alert lead times) through
-every revision, and it runs the daily alert pass. The renewals list, the
-commitment comparison and the renew action are Rust-only (see
-`tests/contract/contract_test.py`); their maths is pinned by
-`test_contract_renewal_pure.py`.
+Create / revise / status must carry the renewal fields (notice period,
+auto-renew, alert lead times) through every revision, and the daily alert pass
+runs here. The maths of the renewals list, the commitment comparison and the
+renew action is pinned by `test_contract_renewal_pure.py`.
 """
 
 from __future__ import annotations
@@ -135,7 +133,7 @@ class TestFieldsSurviveTheRevisionChain:
 
     def test_a_status_change_and_a_revision_carry_renewed_from(self, client, analyst_headers):
         c = _create(client, analyst_headers, status="draft", notice_days=10)
-        # What the Rust renew action writes on the new contract.
+        # What the renew action writes on the new contract.
         execute("UPDATE supply_contracts SET renewed_from_root_id = %s WHERE id = %s",
                 ("previous-lineage", c["id"]))
         r = client.post(f"{URL}/{c['root_id']}/status",

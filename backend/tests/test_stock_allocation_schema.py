@@ -1,10 +1,10 @@
 """Stock allocation: what Python owns (the schema) and what it must keep true.
 
-The allocation routes are written in Rust (`backend-rs/src/routes/
-stock_allocation.rs`). Python has no twin of them, so what is checked here is
-the part Python is responsible for:
+The allocation routes live in `backend/api/v1/allocation.py` and
+`backend/inventory/allocation_service.py` (originally written in Rust, retired
+2026-11-30). What is checked here is the schema and its guarantees:
 
-* the schema the Rust routes write (constraints, the one-active-reservation
+* the schema the routes write (constraints, the one-active-reservation
   guarantee, cascade from the tenant, whole-tenant erasure);
 * the promise that makes the feature safe: it is ADVISORY. No allocation table
   is an input of the semaforo, and no Python module reads one, so the purchase
@@ -141,9 +141,10 @@ class TestAdvisoryOnly:
             assert not any(t.startswith(f"status_bump_{table}_") for t in have), table
 
     def test_no_python_module_reads_or_writes_an_allocation_table(self):
-        """Python only creates, exports and erases them. A query against one
-        anywhere else would be a second authority over committed demand."""
-        allowed = {"stock_allocation_migrations.py", "data_export.py"}
+        """Only the allocation service, the migrations and the tenant export/erasure
+        touch them. A query against one anywhere else would be a second authority
+        over committed demand."""
+        allowed = {"stock_allocation_migrations.py", "data_export.py", "allocation_service.py"}
         pattern = re.compile(r"\b(" + "|".join(ALLOCATION_TABLES) + r")\b")
         offenders = []
         for path in BACKEND.rglob("*.py"):
@@ -153,10 +154,8 @@ class TestAdvisoryOnly:
                 offenders.append(str(path.relative_to(BACKEND)))
         assert offenders == []
 
-    def test_the_rust_routes_never_write_stock_rows(self):
-        src = (BACKEND.parent / "backend-rs" / "src").joinpath("routes", "stock_allocation.rs").read_text(encoding="utf-8")
-        src += (BACKEND.parent / "backend-rs" / "src" / "allocation" / "supply.rs").read_text(encoding="utf-8")
-        src += (BACKEND.parent / "backend-rs" / "src" / "allocation" / "engine.rs").read_text(encoding="utf-8")
+    def test_the_allocation_service_never_writes_stock_rows(self):
+        src = (BACKEND / "inventory" / "allocation_service.py").read_text(encoding="utf-8")
         writes = re.findall(r"(?i)\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+([a-z_]+)", src)
         writes = [w for w in writes if w.upper() != "SET"]  # `DO UPDATE SET`
         assert set(writes) <= {

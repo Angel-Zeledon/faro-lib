@@ -1,9 +1,7 @@
 """Organization hierarchy: what PYTHON must honour.
 
-The links, grants and consolidated reads are served by Rust
-(`backend-rs/src/routes/org*.rs`, exercised end to end by
-`tests/contract/contract_test.py::run_org`). Python owns the schema and the
-paths that still run here: whole-tenant erasure, the data export, deactivating a
+The links, grants and consolidated reads are `api/v1/organization.py`. These
+tests cover the schema and the paths around it: whole-tenant erasure, the data export, deactivating a
 person, the audit/event vocabulary and the public surface. These tests assert
 state with direct database queries.
 """
@@ -339,7 +337,7 @@ class TestPublicSurface:
         from backend.main import app
         paths = [getattr(r, "path", "") for r in app.routes]
         assert not [p for p in paths if "/org/" in p or p.endswith("/org")], \
-            "the organization routes are Rust-only; a Python twin would be an unreviewed second implementation"
+            "the organization routes live in api/v1/organization.py; no other router may serve them"
 
     def test_organization_is_not_an_exposed_tag(self):
         from backend.api.public_surface import EXPOSED_TAGS

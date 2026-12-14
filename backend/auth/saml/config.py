@@ -2,7 +2,7 @@
 
 The routes are `backend/api/v1/saml.py` (`/auth/saml/config`, `/auth/saml/
 sp-metadata`); the sign-in half that READS the row is `service.py`. Rows the
-retired Rust service wrote (`backend-rs/src/routes/saml.rs`) have exactly the
+retired Rust service wrote have exactly the
 shape written here: `idp_certificates` is a JSON list of standard-base64 DER
 strings, domains and group rules are normalised, and a row this module would
 refuse to store is never needed to be read back.

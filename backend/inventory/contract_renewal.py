@@ -6,13 +6,10 @@ notice period (say 60 days) can make the real deadline earlier than the end
 date. This module holds the arithmetic every renewal screen, alert and action
 shares; nothing here touches the database.
 
-The same maths is implemented a second time in Rust
-(`backend-rs/src/contract_renewal.rs`, which serves the renewals list, the
-commitment comparison and the renew action). THIS file is the reference of the
-differential test: `tests/contract/renewal_diff_cases.json` is generated from
-it by `backend/tests/test_contract_renewal_pure.py` (and the test fails when
-the file is stale), and the Rust unit tests replay every case and demand the
-same numbers. Change a rule here and both sides move, or the suite is red.
+It serves the renewals list, the commitment comparison and the renew action.
+`tests/fixtures/vectors/renewal_diff_cases.json` is generated from it by
+`backend/tests/test_contract_renewal_pure.py` (and the test fails when the file
+is stale), so a rule change here that is not regenerated turns the suite red.
 
 Rules that keep it honest:
 

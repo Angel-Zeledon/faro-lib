@@ -1,14 +1,14 @@
 """The Python side of the allocation differential test.
 
-`backend-rs/src/allocation/core.rs` is checked against an independent Python
-reference (`tests/contract/allocation_reference.py`) over thousands of seeded
-cases: the reference solves them, `backend-rs/tests/fixtures/allocation_cases.json`
-holds the answers, and the Rust unit test demands exactly the same integers.
+`backend/inventory/allocation_core.py` is checked against an independent Python
+reference (`backend/tests/reference/allocation_reference.py`) over thousands of seeded
+cases: the reference solves them, `backend/tests/fixtures/vectors/allocation_cases.json`
+holds the answers, and the tests demand exactly the same integers.
 
 What guards that arrangement from this side:
 
 * the committed fixture is what the generator produces today (a stale fixture
-  would let the Rust test pass against answers nobody can reproduce);
+  would let a replay pass against answers nobody can reproduce);
 * the reference itself obeys the properties the feature promises, on cases
   that are NOT in the fixture (another seed): never more than a claim wants,
   never more than the supply on any day, higher priority never loses units to
@@ -22,8 +22,7 @@ import random
 
 import pytest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-CONTRACT = ROOT / "tests" / "contract"
+CONTRACT = pathlib.Path(__file__).resolve().parent / "reference"
 
 
 def _load(name):

@@ -1,10 +1,8 @@
 """SAML 2.0 sign-in end to end: start, the identity provider's POST, the tenant.
 
-The configuration routes are Rust and cannot be called from this suite, so the
-`saml_providers` and `sso_domains` rows are written here with SQL in exactly the
-shape `backend-rs/src/routes/saml.rs` writes them (the contract test walks the
-two halves together against real servers). Everything this file asserts is the
-Python half: the AuthnRequest, the ACS, the tenant rules, enforcement on the
+The `saml_providers` and `sso_domains` rows are written here with SQL in
+exactly the shape the configuration route (and the retired Rust service) wrote
+them. Everything this file asserts is the sign-in half: the AuthnRequest, the ACS, the tenant rules, enforcement on the
 password path, and that nothing is created or logged in unless every check held.
 
 State is asserted in the database - users, identities, flows, handoffs,
@@ -74,7 +72,7 @@ class Company:
         return saml_service.sp_entity_id(self.tid)
 
     def configure(self, **over):
-        """What the Rust PUT writes: the provider row and the domain rows."""
+        """What the configuration PUT writes: the provider row and the domain rows."""
         cfg = dict(idp_entity_id=self.idp.entity_id, sso_url=self.idp.sso_url,
                    certs=[self.idp.cert_b64], domains=[self.domain], default_role="viewer",
                    enforce_sso=False, email_attribute=None, groups_attribute=None,

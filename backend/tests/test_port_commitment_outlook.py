@@ -1,7 +1,7 @@
-"""Commitment fulfillment outlook (`/api/v1/committed-demand/outlook*`), ported from Rust.
+"""Commitment fulfillment outlook (`/api/v1/committed-demand/outlook*`), ported from the retired Rust API.
 
 The arithmetic (`backend/fulfillment/core.py`, `money.py`) is held to exact
-equality with the plain-Python references in `tests/contract/`. The routes are
+equality with the plain-Python references in `backend/tests/reference/`. The routes are
 driven through the API with state read from the database.
 """
 import importlib.util
@@ -17,8 +17,7 @@ from backend.db.connection import execute, query_one
 from backend.fulfillment import core, data, money
 from backend.inventory import service as inv_svc
 
-ROOT = Path(__file__).resolve().parents[2]
-CONTRACT = ROOT / "tests" / "contract"
+CONTRACT = Path(__file__).resolve().parent / "reference"
 
 
 def _load(name: str):

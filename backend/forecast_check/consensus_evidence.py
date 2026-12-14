@@ -1,12 +1,11 @@
 """The evidence the consensus accuracy report is graded on.
 
-The S&OP consensus routes are served by Rust (`backend-rs/src/routes/consensus.rs`)
-and Rust reads no dataset files. What a forecast was worth is only known once real
-sales exist, and those sit in the dataset files that this Python service reads. So
-this module does the one thing only Python can: for every SKU and period any
+The S&OP consensus routes (`api/v1/consensus.py`) read no dataset files. What a
+forecast was worth is only known once real sales exist, and those sit in the
+dataset files. So this module reads them: for every SKU and period any
 current consensus submission (or the published consensus) touches, it records the
 UNADJUSTED statistical forecast next to what really sold, in `consensus_evidence`.
-Rust then grades each function, each reason and the consensus itself against it.
+The accuracy route then grades each function, each reason and the consensus itself against it.
 
 Nothing here retrains or changes the forecast; it copies two numbers per SKU and
 period. A refresh replaces the session's previous evidence in one transaction, so
