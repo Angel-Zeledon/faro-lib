@@ -745,3 +745,25 @@ def test_preview_cells_and_columns_are_bounded(tmp_path):
     result = contract_stage.sniff(path)
     assert len(result.headers) == 200 and len(result.preview[0]) == 200
     assert len(result.preview[0]["c0"]) == 256
+
+
+def test_a_file_load_with_no_staged_parts_is_never_read_as_zero_rows(test_tenant, tmp_path):
+    from backend.errors import AppError
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    path = _csv(tmp_path / "in.csv", "name\nA\n")
+    load = _file_load(tid, path, entity="suppliers")
+    with pytest.raises(AppError) as exc:
+        list(appliers._row_source(loads.get_load(tid, load["id"]))())
+    assert exc.value.code == "contract_load_not_staged"
+    _ready(tid, load["id"])
+    appliers.request_apply(tid, load["id"], None)
+    done = appliers.run_apply(tid, load["id"], None)
+    assert (done["status"], done["error"]) == ("failed", "contract_load_not_staged")
+    assert _suppliers(tid) == {}
+
+
+def test_the_not_staged_error_is_in_every_language():
+    text = (Path(__file__).resolve().parents[2] / "Frontend" / "src" / "i18n" / "translations.ts").read_text(encoding="utf-8")
+    for code in ("contract_load_not_staged", "contract_load_retried"):
+        assert len(__import__("re").findall(rf"['\"]errors\.{code}['\"]:", text)) == 3

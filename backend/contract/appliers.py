@@ -341,7 +341,19 @@ def _row_source(load: dict) -> Callable[[], Iterator[StagedRow]]:
     path = load.get("file_path")
     if path and str(path).endswith(".jsonl") and Path(path).exists():
         return lambda: _jsonl_rows(path)
+    if path:
+        return _not_staged(load["id"])
     return lambda: iter(())
+
+
+def _not_staged(load_id: str) -> Callable[[], Iterator[StagedRow]]:
+    """A file load has no rows of its own until staging wrote them: reading it before then must fail
+    loudly, never apply zero rows and call it done."""
+    def rows() -> Iterator[StagedRow]:
+        raise AppError("contract_load_not_staged", "The file of this load has not been staged yet.",
+                       status_code=409, params={"load_id": load_id})
+        yield  # pragma: no cover - makes this a generator, so the error surfaces on the first read
+    return rows
 
 
 def _tenant_profiles(tenant_id: str) -> tuple[str, ...]:
