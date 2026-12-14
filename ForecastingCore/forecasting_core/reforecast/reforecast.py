@@ -223,10 +223,15 @@ def _stat_from_state(model: str, state: dict, series: np.ndarray, h: int,
                   "optimized": False}
         if seasonal:
             fit_kw["smoothing_seasonal"] = p.get("smoothing_seasonal")
-        if p.get("damping_trend") is not None:
+        # A state saved before the trend was damped (no "damped" key) was
+        # estimated undamped and is re-run undamped; a damped one must be
+        # re-run damped with its own phi, or the reforecast would silently be
+        # a different model from the one that was trained.
+        damped = bool(state.get("damped"))
+        if damped:
             fit_kw["damping_trend"] = p.get("damping_trend")
         res = ExponentialSmoothing(
-            series, trend="add",
+            series, trend="add", damped_trend=damped,
             seasonal="add" if seasonal else None,
             seasonal_periods=int(state["seasonal_period"]) if seasonal else None,
             initialization_method="known",
