@@ -155,17 +155,15 @@ const KNOWN_FAILURES = new Set([
   '/automatizacion@390:text#17',
   '/automatizacion@768:tap-min#until:R22',
   '/automatizacion@768:text#17',
+  '/automatizacion@768:cls#700#until:R22',
   '/compras@1024:tap-min',
   '/compras@1024:tap-primary',
   '/compras@1024:text#37',
   '/compras@360:cut',
-  '/compras@360:tap-primary',
   '/compras@360:text#52',
   '/compras@390:cls#1150',
-  '/compras@390:tap-primary',
   '/compras@390:text#52',
   '/compras@768:tap-min#until:R11',
-  '/compras@768:tap-primary',
   '/compras@768:text#52',
   '/configuracion@1024:text#8',
   '/configuracion@360:text#10',
@@ -181,6 +179,7 @@ const KNOWN_FAILURES = new Set([
   '/configurar-inventario@390:text#11',
   '/configurar-inventario@768:tap-min',
   '/configurar-inventario@768:text#11',
+  '/configurar-inventario@768:cls#300#until:R23',
   '/consenso@1024:tap-min',
   '/consenso@1024:text#20',
   '/consenso@360:notice',
@@ -191,6 +190,7 @@ const KNOWN_FAILURES = new Set([
   '/consenso@390:text#13',
   '/consenso@768:tap-min',
   '/consenso@768:text#20#until:R16',
+  '/consenso@768:cls#300#until:R16',
   '/docs@1024:tap-min',
   '/docs@1024:tap-primary',
   '/docs@1024:text#6',
@@ -208,6 +208,7 @@ const KNOWN_FAILURES = new Set([
   '/escenarios@390:text#10',
   '/escenarios@768:input-zoom#until:R16',
   '/escenarios@768:text#17#until:R16',
+  '/escenarios@768:cls#350#until:R16',
   '/historial@1024:cut',
   '/historial@1024:text#20',
   '/historial@360:text#12',
@@ -218,12 +219,12 @@ const KNOWN_FAILURES = new Set([
   '/impacto@1024:text#34',
   '/impacto@360:tap-min',
   '/impacto@360:text#21',
-  '/impacto@390:cls#600',
   '/impacto@390:tap-min',
   '/impacto@390:text#21',
   '/impacto@768:cut#until:R19',
   '/impacto@768:tap-min',
   '/impacto@768:text#34#until:R19',
+  '/impacto@768:cls#350#until:R19',
   '/integraciones@1024:tap-min',
   '/integraciones@1024:tap-primary',
   '/integraciones@1024:text#6',
@@ -243,7 +244,8 @@ const KNOWN_FAILURES = new Set([
   '/inventario@390:tap-min',
   '/inventario@390:text#90',
   '/inventario@768:tap-min',
-  '/inventario@768:text#117',
+  '/inventario@768:text#101#until:R12',
+  '/inventario@768:cls#1300#until:R12',
   '/login@1024:tap-min',
   '/login@1024:tap-primary',
   '/login@768:tap-min',
@@ -260,6 +262,7 @@ const KNOWN_FAILURES = new Set([
   '/mi-cuenta@1024:text#71',
   '/mi-cuenta@768:tap-min#until:R20',
   '/mi-cuenta@768:text#72#until:R20',
+  '/mi-cuenta@768:cls#500#until:R20',
   '/organizacion@1024:text#7',
   '/organizacion@360:notice',
   '/organizacion@360:tap-min',
@@ -269,6 +272,7 @@ const KNOWN_FAILURES = new Set([
   '/organizacion@390:tap-min',
   '/organizacion@390:text#9',
   '/organizacion@768:text#9',
+  '/organizacion@768:cls#250#until:R20',
   '/pedidos@1024:tap-primary',
   '/pedidos@1024:text#45',
   '/pedidos@360:cut',
@@ -280,6 +284,7 @@ const KNOWN_FAILURES = new Set([
   '/pedidos@768:cut#until:R13',
   '/pedidos@768:tap-primary',
   '/pedidos@768:text#45#until:R13',
+  '/pedidos@768:cls#400#until:R13',
   '/plan-de-demanda@1024:text#15',
   '/plan-de-demanda@360:notice',
   '/plan-de-demanda@360:tap-min',
@@ -288,6 +293,7 @@ const KNOWN_FAILURES = new Set([
   '/plan-de-demanda@390:tap-min',
   '/plan-de-demanda@390:text#13',
   '/plan-de-demanda@768:text#13',
+  '/plan-de-demanda@768:cls#350#until:R15',
   '/precios@1024:tap-min',
   '/precios@1024:tap-primary',
   '/precios@1024:text#6',
@@ -327,6 +333,7 @@ const KNOWN_FAILURES = new Set([
   '/pronosticos@768:hover-only',
   '/pronosticos@768:tap-min#until:R14',
   '/pronosticos@768:text#64#until:R14',
+  '/pronosticos@768:cls#1350#until:R14',
   '/proveedores/scorecard@1024:cut',
   '/proveedores/scorecard@1024:text#17',
   '/proveedores/scorecard@360:text#11',
@@ -345,6 +352,7 @@ const KNOWN_FAILURES = new Set([
   '/proveedores@768:cut#until:R18',
   '/proveedores@768:tap-min#until:R18',
   '/proveedores@768:text#41#until:R18',
+  '/proveedores@768:cls#1500#until:R18',
   '/reportes-programados@360:notice',
   '/reportes-programados@360:tap-min',
   '/reportes-programados@390:notice',
@@ -373,6 +381,7 @@ const KNOWN_FAILURES = new Set([
   '/usuarios@768:tap-min#until:R21',
   '/usuarios@768:tap-primary#until:R21',
   '/usuarios@768:text#22#until:R21',
+  '/usuarios@768:cls#350#until:R21',
   '/ventas@1024:tap-min',
   '/ventas@1024:text#7',
   '/ventas@360:covered',
@@ -577,7 +586,7 @@ async function runCell(page, route, vp, shell, label = route) {
   }
 
   // CLS first: it is the load itself, before anything below moves the page.
-  if (w === 390) merge(cells, 'cls', await page.evaluate(readCls))
+  if (w === 390 || w === 768) merge(cells, 'cls', await page.evaluate(readCls))
   if (!shell) {
     // Landing pages fade sections in as they scroll into view (opacity 0 until then).
     // That is not "reachable only by hover", so walk the page once to let them appear.
@@ -673,7 +682,7 @@ async function runWidth(vp) {
         if (dismiss) localStorage.setItem('stockai_storage_notice', JSON.stringify({ version, seenAt: '2026-01-01T00:00:00.000Z', granted: [] }))
       } catch { /* storage unavailable */ }
     }, [dismissNotice, NOTICE_VERSION])
-    if (vp.w === 390 && CHECK_LIST.includes('cls')) await ctx.addInitScript(installClsObserver)
+    if ((vp.w === 390 || vp.w === 768) && CHECK_LIST.includes('cls')) await ctx.addInitScript(installClsObserver)
   }
 
   if (appRoutes.length) {
