@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { PHONE_MAX } from '@/lib/breakpoints'
 
 /**
  * Is the viewport narrow enough that a desktop table is unusable?
@@ -16,12 +17,17 @@ import { useEffect, useState } from 'react'
  *    and a hydration error on `/hoy` is a worse bug than a table on a phone.
  *    The real answer arrives one paint later, from `useEffect`.
  *
- * 2. **One source of truth for the breakpoint.** 768px is the line between "a
+ * 2. **One source of truth for the breakpoint.** 699px (`PHONE_MAX`) is the line between "a
  *    phone in a warehouse" and "a laptop". Every consumer imports it from here
  *    so the sidebar drawer, the `/hoy` card list and the desktop-only notice
  *    can never disagree about which side of it the user is on.
  */
-export const NARROW_BREAKPOINT_PX = 768
+/**
+ * @deprecated Use `useBreakpoint() === 'phone'` (hooks/useBreakpoint.ts).
+ * The line is now `PHONE_MAX` (699 px): 700 to 768 px, which used to get the
+ * phone shell, now gets the tablet shell.
+ */
+export const NARROW_BREAKPOINT_PX = PHONE_MAX
 
 export const NARROW_MEDIA_QUERY = `(max-width: ${NARROW_BREAKPOINT_PX}px)`
 

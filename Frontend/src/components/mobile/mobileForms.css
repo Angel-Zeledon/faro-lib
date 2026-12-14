@@ -3,7 +3,7 @@
      and does not zoom back out. The desktop inputs are 12–13px on purpose.
    - A field shorter than 44px is a miss-tap waiting to happen.
    Scoped to `.m-form` under the phone breakpoint, so desktop is untouched. */
-@media (max-width: 768px) {
+@media (width < 700px) {
   .m-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   .m-form select,
   .m-form textarea {
