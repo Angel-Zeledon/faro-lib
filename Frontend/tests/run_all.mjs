@@ -49,6 +49,8 @@ const STATIC = [
   // Responsive tiers (phone / tablet / desktop), pure part, plain node.
   { name: 'breakpoints.mjs', cmd: process.execPath, args: [path.join(__dirname, 'breakpoints.mjs')],
     cwd: path.join(REPO, 'Frontend') },
+  { name: 'chart_responsive.mjs', cmd: process.execPath, args: [path.join(__dirname, 'chart_responsive.mjs')],
+    cwd: path.join(REPO, 'Frontend') },
   // Voice mode's pure modules, in plain node (seconds, no app): the listening
   // session and the off phrases, the local resolver, follow-ups, the voice
   // detector, chained commands, which clicks run without asking and which

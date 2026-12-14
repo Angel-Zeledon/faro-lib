@@ -11701,6 +11701,9 @@ export const translations = {
     'events.reason.connected_by_a_person': 'La aprobó una persona de la cuenta y actúa en su nombre. Si no la reconoces, desconéctala en Automatización.',
     'events.reason.revoked_by_a_person': 'Una persona de la cuenta la desconectó; sus credenciales dejaron de funcionar.',
     'events.reason.oauth_token_replayed': 'Una de sus credenciales de un solo uso se presentó dos veces, señal de que pudo ser copiada, así que la conexión se cortó por seguridad. Vuelve a conectarla si fuiste tú.',
+    // -- Charts --
+    'chart.view_table':                'Ver tabla',
+    'chart.view_chart':                'Ver gráfico',
   },
   en: {
     // Purchasing autopilot (backend/inventory/po_autopilot_service.py)
@@ -23248,6 +23251,9 @@ export const translations = {
     'events.reason.connected_by_a_person': 'A person on the account approved it and it acts on their behalf. If you do not recognise it, disconnect it in Automation.',
     'events.reason.revoked_by_a_person': 'A person on the account disconnected it; its credentials stopped working.',
     'events.reason.oauth_token_replayed': 'One of its single-use credentials was presented twice, a sign it may have been copied, so the connection was cut for safety. Connect it again if it was you.',
+    // -- Charts --
+    'chart.view_table':                'View table',
+    'chart.view_chart':                'View chart',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -34504,6 +34510,8 @@ export const translations = {
     "events.reason.connected_by_a_person": "Uma pessoa da conta o aprovou e ele age em nome dela. Se você não o reconhece, desconecte-o em Automação.",
     "events.reason.revoked_by_a_person": "Uma pessoa da conta o desconectou; suas credenciais deixaram de funcionar.",
     "events.reason.oauth_token_replayed": "Uma de suas credenciais de uso único foi apresentada duas vezes, sinal de que pode ter sido copiada, então a conexão foi cortada por segurança. Conecte-o novamente se foi você.",
+    "chart.view_table": "Ver tabela",
+    "chart.view_chart": "Ver gráfico",
   },
 } as const
 
