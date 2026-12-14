@@ -36,6 +36,7 @@ from typing import Optional
 import psycopg2.extras
 
 from backend.db.connection import execute, query, query_one, transaction
+from backend.planning import clock
 from backend.errors import AppError
 
 log = logging.getLogger(__name__)
@@ -170,9 +171,11 @@ def mark_superseded(tenant_id: str, analogy_ids: list[str], session_id: str) -> 
     if not analogy_ids:
         return
     execute(
-        """UPDATE sku_analogies SET superseded_at = NOW(), superseded_session_id = %s
+        # `superseded_at` is read back in the status payload (`analogy_retired`), so it is
+        # stamped by the planning clock, not the database's.
+        """UPDATE sku_analogies SET superseded_at = %s, superseded_session_id = %s
             WHERE tenant_id = %s AND id = ANY(%s) AND superseded_at IS NULL""",
-        (session_id, tenant_id, list(analogy_ids)))
+        (clock.now(), session_id, tenant_id, list(analogy_ids)))
 
 
 # ── Serving (pure) ───────────────────────────────────────────────────────────
