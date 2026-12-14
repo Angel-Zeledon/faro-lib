@@ -11733,6 +11733,11 @@ export const translations = {
     // -- Charts --
     'chart.view_table':                'Ver tabla',
     'chart.view_chart':                'Ver gráfico',
+    'responsive.scroll_hint': 'Desliza para ver más →',
+    'responsive.row_detail': 'Ver detalle',
+    'responsive.row_detail_for': 'Ver detalle de {name}',
+    'responsive.select_all': 'Seleccionar todas las filas',
+    'responsive.scroll_region': 'Zona desplazable horizontalmente',
   },
   en: {
     // Purchasing autopilot (backend/inventory/po_autopilot_service.py)
@@ -23312,6 +23317,11 @@ export const translations = {
     // -- Charts --
     'chart.view_table':                'View table',
     'chart.view_chart':                'View chart',
+    'responsive.scroll_hint': 'Swipe to see more →',
+    'responsive.row_detail': 'View details',
+    'responsive.row_detail_for': 'View details for {name}',
+    'responsive.select_all': 'Select all rows',
+    'responsive.scroll_region': 'Horizontally scrollable area',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -34599,6 +34609,11 @@ export const translations = {
     "events.reason.oauth_token_replayed": "Uma de suas credenciais de uso único foi apresentada duas vezes, sinal de que pode ter sido copiada, então a conexão foi cortada por segurança. Conecte-o novamente se foi você.",
     "chart.view_table": "Ver tabela",
     "chart.view_chart": "Ver gráfico",
+    "responsive.scroll_hint": "Deslize para ver mais →",
+    "responsive.row_detail": "Ver detalhes",
+    "responsive.row_detail_for": "Ver detalhes de {name}",
+    "responsive.select_all": "Selecionar todas as linhas",
+    "responsive.scroll_region": "Área rolável horizontalmente",
   },
 } as const
 

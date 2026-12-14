@@ -7,17 +7,15 @@ import type { SessionLibraryQuery } from '@/lib/api'
 import type { SessionStatus, SessionSummary } from '@/lib/types'
 import { EmptyState, ErrorState, LoadingState, SkeletonTable } from '@/components/ui/States'
 import Card from '@/components/ui/Card'
-import Table, { Th, Td } from '@/components/ui/Table'
+import ResponsiveTable, { type Column, type RowActionsContext } from '@/components/ui/ResponsiveTable'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getUser } from '@/lib/auth'
 import { fmtNum, localeFor } from '@/lib/numberLocale'
-import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { trainingFailureText } from '@/lib/trainingFailure'
 import { useTenantFacts, has } from '@/hooks/useTenantFacts'
-import {
-  BottomSheet, MobileList, MobileCard, type StatusTone,
-} from '@/components/mobile'
+import type { StatusTone } from '@/components/mobile'
 
 // The sessions library. Every session the tenant ever trained is here, for as
 // long as the account exists: nothing expires, and "archive" hides a run from
@@ -69,9 +67,12 @@ function Tag({ children }: { children: React.ReactNode }) {
   )
 }
 
+// Explicit resets, not `all: unset`: that also wipes the focus ring. Pair with
+// className="tap" so the button is 44px below 1280.
 const iconBtnStyle: React.CSSProperties = {
-  all: 'unset', cursor: 'pointer', padding: 5, borderRadius: 6,
-  color: 'var(--dim)', display: 'inline-flex', alignItems: 'center',
+  appearance: 'none', background: 'transparent', border: 0, margin: 0, font: 'inherit',
+  boxSizing: 'border-box', cursor: 'pointer', padding: 5, borderRadius: 6,
+  color: 'var(--dim)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
 }
 
 const fieldStyle: React.CSSProperties = {
@@ -121,11 +122,9 @@ export default function SessionsHistoryPage() {
   // Inline rename state — one row at a time.
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName,  setEditName]  = useState('')
+  const [editInSheet, setEditInSheet] = useState(false)
   const [saving,    setSaving]    = useState(false)
-  // Phones: the run whose detail sheet is open. Kept as an id so a rename
-  // shows up in the open sheet without re-opening it.
-  const narrow = useIsNarrow()
-  const [detailId,  setDetailId]  = useState<string | null>(null)
+  const phone = useBreakpoint() === 'phone'
   // The failed run being re-queued, so its button cannot be pressed twice.
   const [retryingId, setRetryingId] = useState<string | null>(null)
 
@@ -159,12 +158,16 @@ export default function SessionsHistoryPage() {
 
   useEffect(() => { load(true) }, [load])
 
-  const startRename = (s: SessionSummary) => {
+  // `inSheet`: the rename input lives in the detail sheet (always on a phone,
+  // and when started from the sheet on a tablet), so the name cell must not
+  // mount a second one behind it.
+  const startRename = (s: SessionSummary, inSheet = false) => {
     setEditingId(s.session_id)
     setEditName(s.name)
+    setEditInSheet(inSheet)
   }
 
-  const cancelRename = () => { setEditingId(null); setEditName('') }
+  const cancelRename = () => { setEditingId(null); setEditName(''); setEditInSheet(false) }
 
   const saveRename = async () => {
     if (!editingId || saving) return
@@ -192,20 +195,20 @@ export default function SessionsHistoryPage() {
       message: t('sessions.archive_msg', { name: s.name }),
       confirmLabel: t('sessions.archive_action'),
     })
-    if (!okToArchive) return
+    if (!okToArchive) return false
     try {
       await archiveSession(s.session_id)
-    } catch { return }   // the interceptor already told the user why
-    setDetailId(null)
+    } catch { return false }   // the interceptor already told the user why
     load()
+    return true
   }
 
   const restore = async (s: SessionSummary) => {
     try {
       await restoreSession(s.session_id)
-    } catch { return }   // e.g. at the plan's ceiling: the message says so
-    setDetailId(null)
+    } catch { return false }   // e.g. at the plan's ceiling: the message says so
     load()
+    return true
   }
 
   // A failed run goes back in the queue as it was: same settings, same file.
@@ -330,6 +333,301 @@ export default function SessionsHistoryPage() {
     </div>
   )
 
+  // One definition, three layouts (components/ui/ResponsiveTable): every
+  // column on desktop; name, status, dataset, date and accuracy on a tablet
+  // (the rest one tap away, the name pinned); a card on a phone.
+  const columns: Column<SessionSummary>[] = [
+    {
+      id: 'name', header: t('sessions.col_name'), priority: 1, card: 'title', sticky: true,
+      style: { fontWeight: 600, minWidth: 180 },
+      cellProps: (_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.name' : undefined }),
+      cardCell: s => s.name,
+      cell: s => editingId === s.session_id && !editInSheet ? (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={e => e.stopPropagation()}>
+          <input
+            autoFocus
+            value={editName}
+            onChange={e => setEditName(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') saveRename()
+              if (e.key === 'Escape') cancelRename()
+            }}
+            aria-label={t('sessions.rename_action')}
+            disabled={saving}
+            style={{
+              background: 'transparent', border: `1px solid ${C.accent}`,
+              borderRadius: 6, padding: '4px 8px', fontSize: 13,
+              color: C.text, width: 200, outline: 'none',
+            }}
+          />
+          <button onClick={saveRename} disabled={saving}
+                  title={t('sessions.rename_save')} className="tap" style={{ ...iconBtnStyle, color: '#2E8B62' }}>
+            <Check size={14} />
+          </button>
+          <button onClick={cancelRename} disabled={saving}
+                  title={t('sessions.rename_cancel')} className="tap" style={iconBtnStyle}>
+            <X size={14} />
+          </button>
+        </span>
+      ) : (
+        <>
+          {s.name}
+          {s.is_backtest && <Tag>{t('sessions.tag_backtest')}</Tag>}
+          {s.archived_at && <Tag>{t('sessions.tag_archived')}</Tag>}
+        </>
+      ),
+    },
+    {
+      id: 'status', header: t('sessions.col_status'), priority: 1, card: 'status',
+      cellProps: (_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.status' : undefined }),
+      cardCell: s => t(`sessions.status_${s.status}`),
+      cell: s => (
+        <>
+          <StatusBadge status={s.status} />
+          {/* A bare "Fallida" left the buyer with nothing to act on:
+              the reason was in the job all along. */}
+          {s.status === 'FAILED' && s.failure_reason && (
+            <div style={{ marginTop: 4, fontSize: 11, color: C.dim, maxWidth: 280,
+                          whiteSpace: 'normal', lineHeight: 1.35 }}>
+              <span style={{ color: C.muted }}>
+                {t('sessions.failure_detail_label')}{' '}
+              </span>
+              {trainingFailureText(s.failure_reason, t)}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'dataset', header: t('sessions.col_dataset'), priority: 2, card: 'subtitle',
+      style: { color: C.muted, whiteSpace: 'nowrap' },
+      cellProps: (_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.dataset' : undefined }),
+      cardCell: s => `${s.dataset_filename ?? s.dataset_name ?? '—'} · ${fmtDate(s.created_at)}${s.archived_at ? ` · ${t('sessions.tag_archived')}` : ''}`,
+      cell: s => s.dataset_filename ?? s.dataset_name ?? '—',
+    },
+    {
+      id: 'created', header: t('sessions.col_created'), priority: 2,
+      style: { color: C.muted, whiteSpace: 'nowrap' },
+      cellProps: (_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.created' : undefined }),
+      cell: s => fmtDate(s.created_at),
+    },
+    {
+      id: 'horizon', header: t('sessions.col_horizon'), priority: 3,
+      style: { color: C.muted },
+      cellProps: (_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.horizon' : undefined }),
+      cell: s => s.horizon ?? '—',
+    },
+    {
+      id: 'granularity', header: t('sessions.col_granularity'), priority: 3,
+      style: { color: C.muted },
+      cellProps: (_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.granularity' : undefined }),
+      cell: s => granularityLabel(s.granularity),
+    },
+    {
+      id: 'skus', header: t('sessions.col_skus'), priority: 3, card: 'valueCaption',
+      style: { color: C.muted },
+      cellProps: (_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.skus' : undefined }),
+      cardCell: s => s.accuracy != null ? t('sessions.col_accuracy') : t('sessions.col_skus'),
+      cell: s => s.sku_count ?? '—',
+    },
+    {
+      id: 'accuracy', header: t('sessions.col_accuracy'), priority: 2, card: 'value',
+      style: { color: C.text, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+      cellProps: () => ({ title: t('sessions.accuracy_hint') }),
+      cardCell: s => s.accuracy != null ? accuracyLabel(s) : (s.sku_count ?? '—'),
+      cell: s => accuracyLabel(s),
+    },
+    {
+      id: 'models', header: t('sessions.col_models'), priority: 3,
+      style: { color: C.muted, maxWidth: 150, whiteSpace: 'normal', fontSize: 12 },
+      cellProps: s => ({ title: modelsLabel(s, true) }),
+      cell: s => modelsLabel(s),
+    },
+  ]
+
+  // The row's buttons: the pinned last cell on a tablet or desktop, under the
+  // card on a phone (components/ui/ResponsiveTable `rowActions`).
+  const rowActions = (s: SessionSummary, idx: number, { tier, openDetail }: RowActionsContext) => {
+    const isEditing = editingId === s.session_id
+    const archived = !!s.archived_at
+    return (
+      <>
+          {s.status === 'COMPLETED' && canCompareReality && (
+            <button className="tap" onClick={() => openAccuracy(s)} title={t('sessions.compare_reality')}
+                    aria-label={t('sessions.compare_reality')} style={iconBtnStyle}>
+              <Target size={14} />
+            </button>
+          )}
+          {canEdit && !isEditing && s.status === 'FAILED' && !archived && (
+            <button className="tap" onClick={() => retry(s)}
+                    disabled={retryingId === s.session_id}
+                    title={t('sessions.retry_action')}
+                    aria-label={t('sessions.retry_action')}
+                    aria-busy={retryingId === s.session_id}
+                    style={{
+                      ...iconBtnStyle,
+                      opacity: retryingId === s.session_id ? 0.4 : 1,
+                      cursor: retryingId === s.session_id ? 'progress' : 'pointer',
+                    }}>
+              <RotateCcw size={14} />
+            </button>
+          )}
+          {canEdit && !isEditing && (
+            <>
+              <button className="tap" data-voice-opens onClick={() => {
+                        // A phone card has no room for an inline input: rename in the sheet.
+                        if (tier === 'phone') { startRename(s, true); openDetail() } else startRename(s)
+                      }}
+                      data-tour={idx === 0 ? 'ses.rename' : undefined}
+                      title={t('sessions.rename_action')}
+                      aria-label={t('sessions.rename_action')} style={iconBtnStyle}>
+                <Pencil size={14} />
+              </button>
+              {archived ? (
+                <button className="tap" onClick={() => restore(s)}
+                        title={t('sessions.restore_action')}
+                        aria-label={t('sessions.restore_action')} style={iconBtnStyle}>
+                  <ArchiveRestore size={14} />
+                </button>
+              ) : (
+                <button
+                  className="tap"
+                  onClick={() => archive(s)}
+                  data-tour={idx === 0 ? 'ses.delete' : undefined}
+                  disabled={s.status === 'RUNNING' || s.status === 'QUEUED'}
+                  title={s.status === 'RUNNING' || s.status === 'QUEUED'
+                    ? t('sessions.archive_running_hint')
+                    : t('sessions.archive_action')}
+                  aria-label={t('sessions.archive_action')}
+                  style={{
+                    ...iconBtnStyle,
+                    opacity: s.status === 'RUNNING' || s.status === 'QUEUED' ? 0.4 : 1,
+                    cursor: s.status === 'RUNNING' || s.status === 'QUEUED' ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  <Archive size={14} />
+                </button>
+              )}
+            </>
+          )}
+      </>
+    )
+  }
+
+  // The detail sheet (phone card tap, tablet "Ver detalle"): every column, the
+  // failure reason, and what a run can be asked to do as full-width buttons.
+  const renderDetail = (d: SessionSummary, { close }: { close: () => void }) => {
+    const renaming = editingId === d.session_id
+    const inFlight = d.status === 'RUNNING' || d.status === 'QUEUED'
+    const row = (label: string, value: React.ReactNode) => (
+      <div style={{
+        display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0',
+        borderBottom: `1px solid ${C.border}`, fontSize: 14,
+      }}>
+        <span style={{ color: C.dim, flexShrink: 0 }}>{label}</span>
+        <span style={{ color: C.text, textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere' }}>{value}</span>
+      </div>
+    )
+    const footer = !renaming ? (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+        {d.status === 'COMPLETED' && (
+          <button className="mobile-btn mobile-btn-primary" style={{ flex: 'none', width: '100%' }}
+                  onClick={() => openResults(d)}>
+            {t('sessions.view_results')}
+          </button>
+        )}
+        {d.status === 'COMPLETED' && canCompareReality && (
+          <button className="mobile-btn mobile-btn-secondary" style={{ flex: 'none', width: '100%' }}
+                  onClick={() => openAccuracy(d)}>
+            <Target size={16} aria-hidden="true" /> {t('sessions.compare_reality')}
+          </button>
+        )}
+        {canEdit && d.status === 'FAILED' && !d.archived_at && (
+          <button className="mobile-btn mobile-btn-primary" style={{ flex: 'none', width: '100%' }}
+                  disabled={retryingId === d.session_id}
+                  aria-busy={retryingId === d.session_id}
+                  onClick={() => retry(d)}>
+            <RotateCcw size={16} aria-hidden="true" /> {t('sessions.retry_action')}
+          </button>
+        )}
+        {canEdit && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="mobile-btn mobile-btn-secondary" data-voice-opens onClick={() => startRename(d, true)}>
+              <Pencil size={16} aria-hidden="true" /> {t('sessions.rename_action')}
+            </button>
+            {d.archived_at ? (
+              <button className="mobile-btn mobile-btn-secondary"
+                      onClick={async () => { if (await restore(d)) close() }}>
+                <ArchiveRestore size={16} aria-hidden="true" /> {t('sessions.restore_action')}
+              </button>
+            ) : (
+              <button className="mobile-btn mobile-btn-secondary" disabled={inFlight}
+                      onClick={async () => { if (await archive(d)) close() }}>
+                <Archive size={16} aria-hidden="true" /> {t('sessions.archive_action')}
+              </button>
+            )}
+          </div>
+        )}
+        {canEdit && inFlight && (
+          <div style={{ fontSize: 12.5, color: C.dim }}>{t('sessions.archive_running_hint')}</div>
+        )}
+      </div>
+    ) : (
+      <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+        <button className="mobile-btn mobile-btn-secondary" onClick={cancelRename} disabled={saving}>
+          {t('sessions.rename_cancel')}
+        </button>
+        <button className="mobile-btn mobile-btn-primary" onClick={saveRename} disabled={saving || !editName.trim()}>
+          <Check size={16} aria-hidden="true" /> {t('sessions.rename_save')}
+        </button>
+      </div>
+    )
+    return {
+      title: d.name,
+      footer,
+      body: (
+        <div>
+          {renaming && (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12, fontSize: 13, color: C.muted }}>
+              {t('sessions.rename_action')}
+              <input
+                autoFocus
+                value={editName}
+                onChange={e => setEditName(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') saveRename() }}
+                enterKeyHint="done"
+                disabled={saving}
+                className="form-input"
+                style={{ fontSize: 16, minHeight: 44, boxSizing: 'border-box', width: '100%' }}
+              />
+            </label>
+          )}
+          {row(t('sessions.col_status'), <StatusBadge status={d.status} />)}
+          {d.archived_at && row(t('sessions.tag_archived'), fmtDate(d.archived_at))}
+          {d.is_backtest && row(t('sessions.tag_backtest'),
+            t('sessions.backtest_periods', { n: d.backtest_holdout_periods ?? '—' }))}
+          {d.status === 'FAILED' && d.failure_reason && (
+            <div style={{
+              padding: '10px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13,
+              color: C.dim, lineHeight: 1.45, overflowWrap: 'anywhere',
+            }}>
+              <span style={{ color: C.muted }}>{t('sessions.failure_detail_label')} </span>
+              {trainingFailureText(d.failure_reason, t)}
+            </div>
+          )}
+          {row(t('sessions.col_dataset'), d.dataset_filename ?? d.dataset_name ?? '—')}
+          {row(t('sessions.col_created'), fmtDate(d.created_at))}
+          {row(t('sessions.col_horizon'), d.horizon ?? '—')}
+          {row(t('sessions.col_granularity'), granularityLabel(d.granularity))}
+          {row(t('sessions.col_skus'), d.sku_count ?? '—')}
+          {row(t('sessions.col_accuracy'), accuracyLabel(d))}
+          {row(t('sessions.col_models'), modelsLabel(d, true))}
+        </div>
+      ),
+    }
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
@@ -343,7 +641,7 @@ export default function SessionsHistoryPage() {
       {loading ? (
         <Card padding={8}>
           <LoadingState label={t('common.loading')}>
-            <SkeletonTable rows={6} columns={narrow ? 1 : 8} />
+            <SkeletonTable rows={6} columns={phone ? 1 : 8} />
           </LoadingState>
         </Card>
       ) : error ? (
@@ -364,376 +662,39 @@ export default function SessionsHistoryPage() {
             actions={[{ label: t('hoy.empty_cta_primary'), href: '/ventas' }]}
           />
         )
-      ) : narrow ? (
-        <>
-          <HistoryCards
-            items={items}
-            detailId={detailId}
-            onOpen={id => { cancelRename(); setDetailId(id) }}
-            onClose={() => { cancelRename(); setDetailId(null) }}
-            canEdit={canEdit}
-            fmtDate={fmtDate}
-            granularityLabel={granularityLabel}
-            accuracyLabel={accuracyLabel}
-            modelsLabel={modelsLabel}
-            onOpenResults={openResults}
-            onOpenAccuracy={openAccuracy}
-            editingId={editingId}
-            editName={editName}
-            saving={saving}
-            onStartRename={startRename}
-            onEditName={setEditName}
-            onSaveRename={saveRename}
-            onCancelRename={cancelRename}
-            onArchive={archive}
-            onRestore={restore}
-            onRetry={retry}
-            retryingId={retryingId}
-          />
-          {pager}
-        </>
       ) : (
         <>
-          <Card padding={0} overflow="auto">
-            <Table>
-              <thead>
-                <tr style={{ borderBottom: `1px solid ${C.border}` }}>
-                  {[
-                    t('sessions.col_name'), t('sessions.col_status'), t('sessions.col_dataset'),
-                    t('sessions.col_created'), t('sessions.col_horizon'),
-                    t('sessions.col_granularity'), t('sessions.col_skus'),
-                    t('sessions.col_accuracy'), t('sessions.col_models'), '',
-                  ].map((h, i) => <Th key={i}>{h}</Th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((s, idx) => {
-                  const clickable = s.status === 'COMPLETED'
-                  const isEditing = editingId === s.session_id
-                  const archived = !!s.archived_at
-                  return (
-                    <tr
-                      key={s.session_id}
-                      data-voice-scope={s.name}
-                      data-tour={idx === 0 ? 'ses.row' : undefined}
-                      data-archived={archived ? 'true' : undefined}
-                      onClick={() => { if (!isEditing) openResults(s) }}
-                      title={clickable ? t('sessions.view_results') : undefined}
-                      style={{
-                        borderBottom: `1px solid ${C.border}`,
-                        cursor: clickable && !isEditing ? 'pointer' : 'default',
-                        opacity: archived ? 0.72 : 1,
-                      }}
-                    >
-                      {/* The divider is on the <tr>, so the cells do not draw their own. */}
-                      <Td divider={false} style={{ fontWeight: 600, minWidth: 180 }}
-                          data-tour={idx === 0 ? 'ses.name' : undefined}>
-                        {isEditing ? (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                                onClick={e => e.stopPropagation()}>
-                            <input
-                              autoFocus
-                              value={editName}
-                              onChange={e => setEditName(e.target.value)}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') saveRename()
-                                if (e.key === 'Escape') cancelRename()
-                              }}
-                              aria-label={t('sessions.rename_action')}
-                              disabled={saving}
-                              style={{
-                                background: 'transparent', border: `1px solid ${C.accent}`,
-                                borderRadius: 6, padding: '4px 8px', fontSize: 13,
-                                color: C.text, width: 200, outline: 'none',
-                              }}
-                            />
-                            <button onClick={saveRename} disabled={saving}
-                                    title={t('sessions.rename_save')} style={{ ...iconBtnStyle, color: '#2E8B62' }}>
-                              <Check size={14} />
-                            </button>
-                            <button onClick={cancelRename} disabled={saving}
-                                    title={t('sessions.rename_cancel')} style={iconBtnStyle}>
-                              <X size={14} />
-                            </button>
-                          </span>
-                        ) : (
-                          <>
-                            {s.name}
-                            {s.is_backtest && <Tag>{t('sessions.tag_backtest')}</Tag>}
-                            {archived && <Tag>{t('sessions.tag_archived')}</Tag>}
-                          </>
-                        )}
-                      </Td>
-                      <Td divider={false} data-tour={idx === 0 ? 'ses.status' : undefined}>
-                        <StatusBadge status={s.status} />
-                        {/* A bare "Fallida" left the buyer with nothing to act on:
-                            the reason was in the job all along. */}
-                        {s.status === 'FAILED' && s.failure_reason && (
-                          <div style={{ marginTop: 4, fontSize: 11, color: C.dim, maxWidth: 280,
-                                        whiteSpace: 'normal', lineHeight: 1.35 }}>
-                            <span style={{ color: C.muted }}>
-                              {t('sessions.failure_detail_label')}{' '}
-                            </span>
-                            {trainingFailureText(s.failure_reason, t)}
-                          </div>
-                        )}
-                      </Td>
-                      <Td divider={false} nowrap style={{ color: C.muted }}
-                          data-tour={idx === 0 ? 'ses.dataset' : undefined}>
-                        {s.dataset_filename ?? s.dataset_name ?? '—'}
-                      </Td>
-                      <Td divider={false} nowrap style={{ color: C.muted }}
-                          data-tour={idx === 0 ? 'ses.created' : undefined}>
-                        {fmtDate(s.created_at)}
-                      </Td>
-                      <Td divider={false} style={{ color: C.muted }}
-                          data-tour={idx === 0 ? 'ses.horizon' : undefined}>{s.horizon ?? '—'}</Td>
-                      <Td divider={false} style={{ color: C.muted }}
-                          data-tour={idx === 0 ? 'ses.granularity' : undefined}>{granularityLabel(s.granularity)}</Td>
-                      <Td divider={false} style={{ color: C.muted }}
-                          data-tour={idx === 0 ? 'ses.skus' : undefined}>{s.sku_count ?? '—'}</Td>
-                      <Td divider={false} nowrap style={{ color: C.text, fontVariantNumeric: 'tabular-nums' }}
-                          title={t('sessions.accuracy_hint')}>{accuracyLabel(s)}</Td>
-                      <Td divider={false} title={modelsLabel(s, true)}
-                          style={{ color: C.muted, maxWidth: 150, whiteSpace: 'normal', fontSize: 12 }}>
-                        {modelsLabel(s)}
-                      </Td>
-                      <Td divider={false} nowrap align="right"
-                          data-tour={idx === 0 ? 'ses.actions' : undefined}
-                          onClick={e => e.stopPropagation()}>
-                        {s.status === 'COMPLETED' && canCompareReality && (
-                          <button onClick={() => openAccuracy(s)} title={t('sessions.compare_reality')}
-                                  aria-label={t('sessions.compare_reality')} style={iconBtnStyle}>
-                            <Target size={14} />
-                          </button>
-                        )}
-                        {canEdit && !isEditing && s.status === 'FAILED' && !archived && (
-                          <button onClick={() => retry(s)}
-                                  disabled={retryingId === s.session_id}
-                                  title={t('sessions.retry_action')}
-                                  aria-label={t('sessions.retry_action')}
-                                  aria-busy={retryingId === s.session_id}
-                                  style={{
-                                    ...iconBtnStyle,
-                                    opacity: retryingId === s.session_id ? 0.4 : 1,
-                                    cursor: retryingId === s.session_id ? 'progress' : 'pointer',
-                                  }}>
-                            <RotateCcw size={14} />
-                          </button>
-                        )}
-                        {canEdit && !isEditing && (
-                          <>
-                            <button data-voice-opens onClick={() => startRename(s)}
-                                    data-tour={idx === 0 ? 'ses.rename' : undefined}
-                                    title={t('sessions.rename_action')} style={iconBtnStyle}>
-                              <Pencil size={14} />
-                            </button>
-                            {archived ? (
-                              <button onClick={() => restore(s)}
-                                      title={t('sessions.restore_action')}
-                                      aria-label={t('sessions.restore_action')} style={iconBtnStyle}>
-                                <ArchiveRestore size={14} />
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => archive(s)}
-                                data-tour={idx === 0 ? 'ses.delete' : undefined}
-                                disabled={s.status === 'RUNNING' || s.status === 'QUEUED'}
-                                title={s.status === 'RUNNING' || s.status === 'QUEUED'
-                                  ? t('sessions.archive_running_hint')
-                                  : t('sessions.archive_action')}
-                                aria-label={t('sessions.archive_action')}
-                                style={{
-                                  ...iconBtnStyle,
-                                  opacity: s.status === 'RUNNING' || s.status === 'QUEUED' ? 0.4 : 1,
-                                  cursor: s.status === 'RUNNING' || s.status === 'QUEUED' ? 'not-allowed' : 'pointer',
-                                }}
-                              >
-                                <Archive size={14} />
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </Td>
-                    </tr>
-                  )
+          {(() => {
+            const list = (
+              <ResponsiveTable
+                rows={items}
+                getKey={s => s.session_id}
+                columns={columns}
+                caption={t('sessions.page_title')}
+                hintKey="historial"
+                statusTone={s => STATUS_TONE[s.status] ?? 'neutral'}
+                onRowOpen={s => { if (editingId !== s.session_id) openResults(s) }}
+                rowActions={rowActions}
+                actionsCellProps={(_s, idx) => ({ 'data-tour': idx === 0 ? 'ses.actions' : undefined })}
+                renderDetail={renderDetail}
+                onDetailClose={cancelRename}
+                rowProps={(s, idx) => ({
+                  'data-voice-scope': s.name,
+                  'data-tour': idx === 0 ? 'ses.row' : undefined,
+                  'data-archived': s.archived_at ? 'true' : undefined,
+                  title: s.status === 'COMPLETED' ? t('sessions.view_results') : undefined,
+                  style: {
+                    cursor: s.status === 'COMPLETED' && editingId !== s.session_id ? 'pointer' : 'default',
+                    opacity: s.archived_at ? 0.72 : 1,
+                  },
                 })}
-              </tbody>
-            </Table>
-          </Card>
+              />
+            )
+            return phone ? list : <Card padding={0} overflow="auto">{list}</Card>
+          })()}
           {pager}
         </>
       )}
     </div>
-  )
-}
-
-// ── Phone layout ─────────────────────────────────────────────────────────────
-// Ten columns do not fit 360px, and the row icons were 24px targets at the far
-// right of a sideways-scrolling row. On a phone each run is a card (name,
-// dataset and date, status, SKU count); tapping it opens a sheet with every
-// column, the failure reason, and what a run can be asked to do — open its
-// results, compare it with reality, rename it, archive or restore it — as
-// full-width buttons.
-function HistoryCards({
-  items, detailId, onOpen, onClose, canEdit, fmtDate, granularityLabel, accuracyLabel, modelsLabel,
-  onOpenResults, onOpenAccuracy,
-  editingId, editName, saving, onStartRename, onEditName, onSaveRename, onCancelRename,
-  onArchive, onRestore, onRetry, retryingId,
-}: {
-  items: SessionSummary[]
-  detailId: string | null
-  onOpen: (id: string) => void
-  onClose: () => void
-  canEdit: boolean
-  fmtDate: (iso: string) => string
-  granularityLabel: (g: string | null) => string
-  accuracyLabel: (s: SessionSummary) => string
-  modelsLabel: (s: SessionSummary, full?: boolean) => string
-  onOpenResults: (s: SessionSummary) => void
-  onOpenAccuracy: (s: SessionSummary) => void
-  editingId: string | null
-  editName: string
-  saving: boolean
-  onStartRename: (s: SessionSummary) => void
-  onEditName: (v: string) => void
-  onSaveRename: () => void
-  onCancelRename: () => void
-  onArchive: (s: SessionSummary) => void
-  onRestore: (s: SessionSummary) => void
-  onRetry: (s: SessionSummary) => void
-  retryingId: string | null
-}) {
-  const { t } = useLanguage()
-  const canCompareReality = has(useTenantFacts().completedSessions, 2)
-  const detail = items.find(i => i.session_id === detailId) ?? null
-  const renaming = !!detail && editingId === detail.session_id
-  const inFlight = !!detail && (detail.status === 'RUNNING' || detail.status === 'QUEUED')
-
-  const row = (label: string, value: React.ReactNode) => (
-    <div style={{
-      display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0',
-      borderBottom: `1px solid ${C.border}`, fontSize: 14,
-    }}>
-      <span style={{ color: C.dim, flexShrink: 0 }}>{label}</span>
-      <span style={{ color: C.text, textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere' }}>{value}</span>
-    </div>
-  )
-
-  return (
-    <>
-      <MobileList ariaLabel={t('sessions.page_title')}>
-        {items.map(s => (
-          <MobileCard
-            key={s.session_id}
-            title={s.name}
-            subtitle={`${s.dataset_filename ?? s.dataset_name ?? '—'} · ${fmtDate(s.created_at)}${s.archived_at ? ` · ${t('sessions.tag_archived')}` : ''}`}
-            status={{ label: t(`sessions.status_${s.status}`), tone: STATUS_TONE[s.status] ?? 'neutral' }}
-            value={s.accuracy != null ? accuracyLabel(s) : (s.sku_count ?? '—')}
-            valueCaption={s.accuracy != null ? t('sessions.col_accuracy') : t('sessions.col_skus')}
-            onClick={() => onOpen(s.session_id)}
-          />
-        ))}
-      </MobileList>
-
-      <BottomSheet
-        open={!!detail}
-        onClose={onClose}
-        title={detail?.name ?? ''}
-        footer={detail && !renaming ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-            {detail.status === 'COMPLETED' && (
-              <button className="mobile-btn mobile-btn-primary" style={{ flex: 'none', width: '100%' }}
-                      onClick={() => onOpenResults(detail)}>
-                {t('sessions.view_results')}
-              </button>
-            )}
-            {detail.status === 'COMPLETED' && canCompareReality && (
-              <button className="mobile-btn mobile-btn-secondary" style={{ flex: 'none', width: '100%' }}
-                      onClick={() => onOpenAccuracy(detail)}>
-                <Target size={16} aria-hidden="true" /> {t('sessions.compare_reality')}
-              </button>
-            )}
-            {canEdit && detail.status === 'FAILED' && !detail.archived_at && (
-              <button className="mobile-btn mobile-btn-primary" style={{ flex: 'none', width: '100%' }}
-                      disabled={retryingId === detail.session_id}
-                      aria-busy={retryingId === detail.session_id}
-                      onClick={() => onRetry(detail)}>
-                <RotateCcw size={16} aria-hidden="true" /> {t('sessions.retry_action')}
-              </button>
-            )}
-            {canEdit && (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="mobile-btn mobile-btn-secondary" data-voice-opens onClick={() => onStartRename(detail)}>
-                  <Pencil size={16} aria-hidden="true" /> {t('sessions.rename_action')}
-                </button>
-                {detail.archived_at ? (
-                  <button className="mobile-btn mobile-btn-secondary" onClick={() => onRestore(detail)}>
-                    <ArchiveRestore size={16} aria-hidden="true" /> {t('sessions.restore_action')}
-                  </button>
-                ) : (
-                  <button className="mobile-btn mobile-btn-secondary" disabled={inFlight}
-                          onClick={() => onArchive(detail)}>
-                    <Archive size={16} aria-hidden="true" /> {t('sessions.archive_action')}
-                  </button>
-                )}
-              </div>
-            )}
-            {canEdit && inFlight && (
-              <div style={{ fontSize: 12.5, color: C.dim }}>{t('sessions.archive_running_hint')}</div>
-            )}
-          </div>
-        ) : detail && renaming ? (
-          <div style={{ display: 'flex', gap: 8, width: '100%' }}>
-            <button className="mobile-btn mobile-btn-secondary" onClick={onCancelRename} disabled={saving}>
-              {t('sessions.rename_cancel')}
-            </button>
-            <button className="mobile-btn mobile-btn-primary" onClick={onSaveRename} disabled={saving || !editName.trim()}>
-              <Check size={16} aria-hidden="true" /> {t('sessions.rename_save')}
-            </button>
-          </div>
-        ) : undefined}
-      >
-        {detail && (
-          <div>
-            {renaming && (
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12, fontSize: 13, color: C.muted }}>
-                {t('sessions.rename_action')}
-                <input
-                  autoFocus
-                  value={editName}
-                  onChange={e => onEditName(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') onSaveRename() }}
-                  enterKeyHint="done"
-                  disabled={saving}
-                  className="form-input"
-                  style={{ fontSize: 16, minHeight: 44, boxSizing: 'border-box', width: '100%' }}
-                />
-              </label>
-            )}
-            {row(t('sessions.col_status'), <StatusBadge status={detail.status} />)}
-            {detail.archived_at && row(t('sessions.tag_archived'), fmtDate(detail.archived_at))}
-            {detail.is_backtest && row(t('sessions.tag_backtest'),
-              t('sessions.backtest_periods', { n: detail.backtest_holdout_periods ?? '—' }))}
-            {detail.status === 'FAILED' && detail.failure_reason && (
-              <div style={{
-                padding: '10px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13,
-                color: C.dim, lineHeight: 1.45, overflowWrap: 'anywhere',
-              }}>
-                <span style={{ color: C.muted }}>{t('sessions.failure_detail_label')} </span>
-                {trainingFailureText(detail.failure_reason, t)}
-              </div>
-            )}
-            {row(t('sessions.col_dataset'), detail.dataset_filename ?? detail.dataset_name ?? '—')}
-            {row(t('sessions.col_created'), fmtDate(detail.created_at))}
-            {row(t('sessions.col_horizon'), detail.horizon ?? '—')}
-            {row(t('sessions.col_granularity'), granularityLabel(detail.granularity))}
-            {row(t('sessions.col_skus'), detail.sku_count ?? '—')}
-            {row(t('sessions.col_accuracy'), accuracyLabel(detail))}
-            {row(t('sessions.col_models'), modelsLabel(detail, true))}
-          </div>
-        )}
-      </BottomSheet>
-    </>
   )
 }

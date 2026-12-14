@@ -1,4 +1,5 @@
 'use client'
+import { Fragment } from 'react'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import type { InventorySignal } from '@/lib/types'
@@ -112,11 +113,15 @@ export interface MobileCardProps {
   chevron?: boolean
   selected?: boolean
   ariaLabel?: string
+  /** Buttons under the card (a sibling of the tappable row, never nested in it). */
+  actions?: React.ReactNode
+  /** A 44px checkbox to the left of the card (a sibling of the tappable row). */
+  select?: { checked: boolean; onChange: () => void; label?: string }
 }
 
 export function MobileCard({
   title, subtitle, value, valueCaption, status, leading, children,
-  href, onClick, chevron, selected, ariaLabel,
+  href, onClick, chevron, selected, ariaLabel, actions, select,
 }: MobileCardProps) {
   const interactive = !!href || !!onClick
   const showChevron = chevron ?? interactive
@@ -152,8 +157,11 @@ export function MobileCard({
     </>
   )
 
+  // Explicit resets, not `all: unset`: that also wipes the focus ring
+  // (`.mobile-card-row:focus-visible` in globals.css puts it back).
   const rowStyle: React.CSSProperties = {
-    all: 'unset', boxSizing: 'border-box', width: '100%',
+    appearance: 'none', margin: 0, border: 0, borderRadius: 0, font: 'inherit', textAlign: 'left',
+    boxSizing: 'border-box', width: '100%',
     display: 'flex', alignItems: 'center', gap: 12,
     minHeight: 56, padding: '10px 14px',
     background: selected ? 'var(--accent-dim)' : 'transparent',
@@ -161,17 +169,38 @@ export function MobileCard({
     textDecoration: 'none', color: 'inherit',
   }
 
+  // Only a card with a checkbox needs a column beside it; others keep the plain DOM.
+  const Wrap: React.ElementType = select ? 'div' : Fragment
+  const wrapProps = select ? { style: { flex: 1, minWidth: 0 } } : {}
+
   return (
     // data-voice-scope: voice mode reads "edita <title>" as an action of THIS
     // card (lib/voice/uiMap.ts). Only a plain-text title can name it.
-    <li className="mobile-list-item" data-voice-scope={typeof title === 'string' ? title : undefined}>
-      {href ? (
-        <Link href={href} onClick={onClick} aria-label={ariaLabel} className="tap-feedback" style={rowStyle}>{body}</Link>
-      ) : onClick ? (
-        <button type="button" onClick={onClick} aria-label={ariaLabel} aria-pressed={selected} className="tap-feedback" style={rowStyle}>{body}</button>
-      ) : (
-        <div style={rowStyle}>{body}</div>
+    <li className="mobile-list-item" data-voice-scope={typeof title === 'string' ? title : undefined}
+        style={select ? { display: 'flex', alignItems: 'center' } : undefined}>
+      {select && (
+        <label style={{
+          flexShrink: 0, width: 'var(--tap-min, 44px)', minHeight: 'var(--tap-min, 44px)', display: 'flex',
+          alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+        }}>
+          <input type="checkbox" checked={select.checked} onChange={select.onChange}
+                 aria-label={select.label} style={{ width: 22, height: 22 }} />
+        </label>
       )}
+      <Wrap {...wrapProps}>
+      {href ? (
+        <Link href={href} onClick={onClick} aria-label={ariaLabel} className="tap-feedback mobile-card-row" style={rowStyle}>{body}</Link>
+      ) : onClick ? (
+        <button type="button" onClick={onClick} aria-label={ariaLabel} aria-pressed={selected} className="tap-feedback mobile-card-row" style={rowStyle}>{body}</button>
+      ) : (
+        <div className="mobile-card-row" style={rowStyle}>{body}</div>
+      )}
+      {actions && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4, padding: '0 10px 8px' }}>
+          {actions}
+        </div>
+      )}
+      </Wrap>
     </li>
   )
 }

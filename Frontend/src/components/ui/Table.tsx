@@ -22,6 +22,9 @@
  * Header weight standardises on 600, which is what `.data-table` declares; the
  * screens that had reached for 700 were the ones that never saw the rule.
  *
+ * Phone and tablet (1279 px and below) set headers in 12 px sentence case, not
+ * the uppercase tracked 10-11 px above: see `TH_CLASS`.
+ *
  * `tableStyle`, `thStyle` and `tdStyle` are exported as plain style objects so
  * a virtualized grid — which renders divs with `role="row"` rather than real
  * `<tr>` elements — lines up pixel for pixel with the normal tables beside it
@@ -144,12 +147,20 @@ export interface ThProps extends Omit<React.ThHTMLAttributes<HTMLTableCellElemen
   children?: ReactNode
 }
 
+/**
+ * Header cells carry this class so globals.css can set them in 12 px sentence
+ * case at 1279 px and below ("Responsive: table"); inline styles cannot hold a
+ * media query. Callers rendering their own `<th>` from `thStyle` add it too.
+ */
+export const TH_CLASS = 'tbl-th'
+
 export function Th({
-  size = 'md', align = 'left', divider = true, sortable, style, children, ...props
+  size = 'md', align = 'left', divider = true, sortable, style, className, children, ...props
 }: ThProps) {
   return (
     <th
       {...props}
+      className={className ? `${TH_CLASS} ${className}` : TH_CLASS}
       style={{
         ...thStyle(size, align, divider),
         ...(sortable ? { cursor: 'pointer', userSelect: 'none' } : {}),
