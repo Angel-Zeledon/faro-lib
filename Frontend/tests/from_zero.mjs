@@ -20,8 +20,9 @@
  *
  * Deliberately NOT covered: connecting a database (needs an external server) and
  * the historical back-test (owned by its own suite). The committed-demand
- * "fulfilment outlook" and "scarce stock allocation" panels were served by the
- * Rust API (retired 2026-11-30; Python serves them now) and are still not asserted.
+ * "fulfilment outlook" and "scarce stock allocation" panels (served by the
+ * Python API since the Rust API was retired on 2026-11-30) are not asserted
+ * beyond the no-5xx check at the end.
  *
  * Run:   node tests/from_zero.mjs
  * Needs: the app on :5000 (SMOKE_BASE), a backend with the training worker ON,
@@ -398,11 +399,10 @@ try {
   // ── Browser-side health ─────────────────────────────────────────────────────
   group('browser health')
   check(pageErrors.length === 0, 'no uncaught page errors during the whole walk', pageErrors.join(' | '))
-  // Written when the committed-demand panels failed on a plain local checkout (Rust API absent);
-  // Python serves them now, so this allowance may no longer be needed.
-  const unexpected = serverErrors.filter(e => !/committed|allocation|fulfil|outlook/i.test(e))
-  check(unexpected.length === 0, 'no unexpected 5xx responses', unexpected.slice(0, 5).join(' | '))
-  if (serverErrors.length) console.log(`  (5xx seen, listed for the record: ${[...new Set(serverErrors)].slice(0, 8).join(' | ')})`)
+  // The committed-demand panels used to fail on a plain local checkout (Rust
+  // API absent) and were allowed to answer 5xx; the Python API serves them, so
+  // no 5xx is allowed any more.
+  check(serverErrors.length === 0, 'no 5xx responses', serverErrors.slice(0, 5).join(' | '))
 } catch (err) {
   check(false, `the walk aborted: ${String(err.message || err).split('\n')[0]}`)
   await page.screenshot({ path: path.join(os.tmpdir(), 'from_zero_fail.png') }).catch(() => {})

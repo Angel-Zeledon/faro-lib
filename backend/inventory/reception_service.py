@@ -939,7 +939,8 @@ def _percentile_cont(sorted_values: list[float], p: float) -> Optional[float]:
 def _scorecard_lead_rows(tenant_id: str) -> list[dict]:
     """One row per supplier of the lead-time observations, pooled by
     `supplier_key` in Python so "Acme S.A." and "ACME SA" are one supplier here
-    exactly as they are in the planner (SQL LOWER() kept them apart).
+    exactly as they are in the planner (the SQL LOWER() grouping this replaced
+    kept them apart).
 
     The declared lead time comes from the supplier cards pooled the same way and
     gated by `lead_time_set_by`: `suppliers.lead_time_days` is INT NOT NULL
@@ -1010,17 +1011,18 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     and value purchased. Anchored to suppliers with at least one recorded
     reception — nothing to score before that.
     """
-    # Grouped by LOWER(supplier), like every other reader of this data
-    # (service.get_learned_lead_times, _effective_lead_time). A CSV import that
-    # spells the same supplier "Acme" and "ACME" used to produce two scorecard
-    # rows, each with half the deliveries, while the planner had long since
-    # merged them into one lead time — two answers to "how does this supplier
-    # perform?" on two screens.
+    # Grouped by `supplier_key` (case, accents, whitespace, dots and commas),
+    # in Python, like every other reader of this data
+    # (service.get_learned_lead_times, effective_lead_times). A CSV import that
+    # spells the same supplier "Acme S.A." and "ACME SA" used to produce two
+    # scorecard rows, each with half the deliveries, while the planner had long
+    # since merged them into one lead time — two answers to "how does this
+    # supplier perform?" on two screens. See `_scorecard_lead_rows`.
     #
-    # The suppliers side is collapsed by LOWER(name) in a subquery BEFORE the
-    # join for the same reason it matters here: joining a case-insensitive name
-    # against a table that may hold both spellings would multiply every
-    # observation row and inflate n_receptions.
+    # The supplier cards are pooled by the same key BEFORE they meet the
+    # observations, for the reason a join would have mattered: matching one
+    # name against cards that hold several spellings would multiply every
+    # observation and inflate n_receptions.
     #
     # `lead_time_set_by` gates the declared value exactly as _effective_lead_time
     # does further down: `suppliers.lead_time_days` is INT NOT NULL DEFAULT 15,
@@ -1032,8 +1034,9 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     # deviation_days down with it.
     lead_rows = _scorecard_lead_rows(tenant_id)
 
-    # Same LOWER() grouping as above, so a supplier's fill data lands on their
-    # one row. `n_orders` is not returned to the UI; it is the sample size behind
+    # Same `supplier_key` pooling as above (SQL groups by the raw spelling,
+    # `_merge_spellings_per_order` folds the spellings per order), so a
+    # supplier's fill data lands on their one row. `n_orders` is not returned to the UI; it is the sample size behind
     # fill_rate — how many orders that percentage averages over.
     #
     # On `purchased_value`: deliberately NOT COALESCEd to 0. A NULL unit_cost

@@ -5358,8 +5358,10 @@ both the company row and the warehouse row call this one helper):
    its share of the window's extra demand, and the calendar factor is 1 plus the sum of those shares.
    Aguinaldo x1.9 + Navidad x2.2 on a flat forecast is now x2.2, not x4.18.
    The losing event is named: `days_applied: 0`, `superseded_by: "Navidad"`.
-   Promotions are a separate channel, unchanged: their blend multiplies the
-   calendar factor.
+   Promotions are a separate channel: they never take a day from a declared
+   event, and on a day both cover the two compound on that day only (since
+   Task 9; before it, the promotion's window blend multiplied the calendar
+   factor's blend, which also multiplied days only one of them covered).
    Update 2026-12-13 (supply-chain Task 9): the window is the protection
    period P = L + R (callers pass `lead_time + review period`), not the lead
    time alone, and everything is worked per day: the helper returns each

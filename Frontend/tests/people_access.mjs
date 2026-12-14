@@ -25,9 +25,9 @@
  * STOCKAI_SECRET_KEY), and checked against a real access token before use — a
  * wrong key aborts the run instead of failing in confusing places.
  *
- * Not covered, and why: custom roles and /organizacion (written when the Rust
- * API served them and a plain local checkout answered 404; Python serves both
- * now, so the organization expectation below needs a re-check). The planning period can only be changed once a
+ * Not covered, and why: custom roles (the Python API serves them since the
+ * Rust API was retired; /organizacion is checked to load, section 12, not
+ * exercised). The planning period can only be changed once a
  * forecast exists (the API refuses with `planning_period_unavailable`), so this
  * suite asserts the refusal and the hidden section, not a switch. Linking a
  * WhatsApp number would send a real message (Twilio is configured), so the
@@ -933,10 +933,12 @@ await part('password change', async () => {
 
 await part('organization', async () => {
   await visit(page, '/organizacion')
-  // Written when /org/* answered 404 locally (Rust API not running); Python serves it
-  // now, so re-check this expectation the next time the suite is run.
-  // What the screen must not do is spin forever or crash: it states the failure.
-  check(await appears(page.locator('[role="alert"]'), 30000), '/organizacion states that it could not load (no endless spinner)')
+  // /org/* used to answer 404 locally (Rust-only); the Python API serves
+  // GET /org/overview (backend/api/v1/organization.py), so the screen loads:
+  // its intro is shown and no error is.
+  check(await appears(page.getByText(/Una empresa matriz ve a sus filiales/), 30000),
+        '/organizacion loads (its intro is shown, no endless spinner)')
+  check(await page.locator('[role="alert"]').count() === 0, '/organizacion shows no load error')
 })
 
 group('browser health')
