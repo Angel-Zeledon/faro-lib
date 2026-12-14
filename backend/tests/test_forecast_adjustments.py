@@ -139,6 +139,87 @@ class TestApplicationToTheRecommendation:
 
 # ── The API ──────────────────────────────────────────────────────────────────
 
+class TestStackingWithDeclaredEvents:
+    """A "promotion" adjustment on the dates of a declared promotion/event is one
+    judgement entered twice: the larger multiplier applies, never the product
+    (supply-chain audit 2026-12-13). Flat 10/day, lead time 20, stock 50; the
+    flat forecast carries no lift of its own, so an event applies in full."""
+
+    @staticmethod
+    def _event(test_tenant, start, end, multiplier, name="Hot Sale"):
+        return inv_svc.create_event(test_tenant["id"], {
+            "name": name, "start_date": start, "end_date": end, "multiplier": multiplier})
+
+    def test_the_adjustment_wins_when_it_is_larger(self, test_tenant):
+        sku = f"ADJ-{uuid4().hex[:6]}"
+        sid = _flat_session(test_tenant, sku)
+        today = date.today()
+        self._event(test_tenant, today, today + timedelta(days=30), 1.3)
+        _adjust(test_tenant, sid, sku, today, today + timedelta(days=30), 50)
+        row = _row(test_tenant, sid, sku)
+        # max(1.3, 1.5) = 1.5, not 1.3 * 1.5 = 1.95 (which would be 340).
+        assert row["recommended_qty"] == pytest.approx(10 * 1.5 * 20 - 50)
+        (a,) = row["adjustments_applied"]
+        assert a["overlaps_event"] == "Hot Sale" and a["counted"] is True
+        assert row["calc_explanation"]["events_applied"], "the event is still named"
+
+    def test_the_event_wins_when_it_is_larger(self, test_tenant):
+        sku = f"ADJ-{uuid4().hex[:6]}"
+        sid = _flat_session(test_tenant, sku)
+        today = date.today()
+        self._event(test_tenant, today, today + timedelta(days=30), 2.0)
+        _adjust(test_tenant, sid, sku, today, today + timedelta(days=30), 50)
+        row = _row(test_tenant, sid, sku)
+        assert row["recommended_qty"] == pytest.approx(10 * 2.0 * 20 - 50)     # not 10*3.0*20-50
+        (a,) = row["adjustments_applied"]
+        assert a["overlaps_event"] == "Hot Sale" and a["counted"] is False
+
+    def test_another_reason_still_compounds(self, test_tenant):
+        sku = f"ADJ-{uuid4().hex[:6]}"
+        sid = _flat_session(test_tenant, sku)
+        today = date.today()
+        self._event(test_tenant, today, today + timedelta(days=30), 1.3)
+        _adjust(test_tenant, sid, sku, today, today + timedelta(days=30), 50, reason="new_customer")
+        row = _row(test_tenant, sid, sku)
+        assert row["recommended_qty"] == pytest.approx(10 * 1.3 * 1.5 * 20 - 50)
+        assert "overlaps_event" not in row["adjustments_applied"][0]
+
+    def test_a_promotion_cut_still_tones_the_event_down(self, test_tenant):
+        """A negative "promotion" adjustment is not the same uplift twice: it
+        keeps compounding, so the person's reduction is honoured."""
+        sku = f"ADJ-{uuid4().hex[:6]}"
+        sid = _flat_session(test_tenant, sku)
+        today = date.today()
+        self._event(test_tenant, today, today + timedelta(days=30), 1.5)
+        _adjust(test_tenant, sid, sku, today, today + timedelta(days=30), -20)
+        row = _row(test_tenant, sid, sku)
+        # 1.5 * 0.8 is 1.2000000000000002 in floats and the order is rounded
+        # UP to whole units, so 190 may print as 191.
+        assert row["recommended_qty"] == pytest.approx(10 * 1.5 * 0.8 * 20 - 50, abs=1)
+        assert "overlaps_event" not in row["adjustments_applied"][0]
+
+    def test_a_promotion_on_other_dates_still_compounds(self, test_tenant):
+        sku = f"ADJ-{uuid4().hex[:6]}"
+        sid = _flat_session(test_tenant, sku)
+        today = date.today()
+        # Event on days 0-9 (x2 over 10 of 20 days -> 1.5), promotion on 10-19 (+50% -> 1.25).
+        self._event(test_tenant, today, today + timedelta(days=9), 2.0)
+        _adjust(test_tenant, sid, sku, today + timedelta(days=10), today + timedelta(days=19), 50)
+        row = _row(test_tenant, sid, sku)
+        assert row["recommended_qty"] == pytest.approx(10 * 1.5 * 1.25 * 20 - 50)
+        assert "overlaps_event" not in row["adjustments_applied"][0]
+
+    def test_the_warehouse_view_stacks_the_same_way(self, test_tenant):
+        sku = f"ADJ-{uuid4().hex[:6]}"
+        sid = _flat_session(test_tenant, sku)
+        today = date.today()
+        self._event(test_tenant, today, today + timedelta(days=30), 1.3)
+        _adjust(test_tenant, sid, sku, today, today + timedelta(days=30), 50)
+        rows = [r for r in inv_svc.get_inventory_status_by_warehouse(test_tenant["id"], sid)
+                if r["sku"] == sku and r["signal"] != "SIN_DATOS"]
+        assert rows and all(r["adjustments_applied"][0].get("counted") is True for r in rows)
+
+
 def _first_series(tid, sid, n_dates=6):
     fc = _champion_forecasts(tid, sid)
     skus = sorted(fc)

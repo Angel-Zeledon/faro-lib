@@ -316,6 +316,68 @@ def _with_published_consensus(tenant_id: str, session_id: str, today: date,
     return out
 
 
+# A manual adjustment with this reason, on the dates of a declared promotion or
+# event, is the same judgement entered twice (the guard above does the same for
+# a consensus over a manual adjustment).
+_EVENT_LIKE_REASON = "promotion"
+
+
+def _day(value) -> date:
+    return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
+
+
+def stack_with_events(adjustments: Optional[list[dict]], today: date, lead_time_days: float,
+                      event_mult: float, events_applied: list[dict],
+                      events: Optional[list[dict]]) -> tuple[float, list[dict]]:
+    """The factor an SKU's demand carries from its declared events AND its
+    adjustments, and one entry per adjustment that touched the window.
+
+    Normally the two compound (`event_mult * demand_multiplier(...)`): a new
+    customer on top of Semana Santa is two different facts. But an adjustment
+    whose reason is "promotion", on dates a declared promotion/event of this
+    SKU also covers, describes the same uplift twice — a +50% promotion typed
+    over a declared x1.3 Hot Sale planned for x1.95. Those take the LARGER of
+    the two, never the product (supply-chain audit 2026-12-13): every such
+    adjustment entry names the event (`overlaps_event`) and says whether its
+    own number is the one that counted (`counted`), so "Ver por qué" explains
+    why the order moved by less than both together.
+
+    Only two UPLIFTS are one judgement twice: a negative "promotion"
+    adjustment over a declared event is a person toning the event down, and
+    keeps compounding. Deliberately coarse: the comparison is between the
+    window's whole event factor and those adjustments' blended factor, and
+    since max(a, b) <= a * b for two uplifts it can only ever remove a double
+    count, never add demand.
+    """
+    adj_mult, applied = demand_multiplier(adjustments, today, lead_time_days)
+    if not applied or not events_applied or event_mult <= 1.0:
+        return event_mult * adj_mult, applied
+    last_day = today + timedelta(days=max(0, math.ceil(lead_time_days) - 1))
+    by_id = {ev.get("id"): ev for ev in (events or [])}
+    touched = [by_id[e["event_id"]] for e in events_applied if e.get("event_id") in by_id]
+    overlapping: dict = {}
+    for adj in adjustments or []:
+        if adj.get("reason_code") != _EVENT_LIKE_REASON or float(adj.get("pct") or 0) <= 0:
+            continue
+        lo, hi = max(today, _day(adj["start_date"])), min(last_day, _day(adj["end_date"]))
+        names = [str(ev.get("name") or ev.get("id")) for ev in touched
+                 if max(lo, _day(ev["start_date"])) <= min(hi, _day(ev["end_date"]))]
+        if names:
+            overlapping[adj["id"]] = ", ".join(dict.fromkeys(names))
+    if not overlapping:
+        return event_mult * adj_mult, applied
+    same_mult, _ = demand_multiplier(
+        [a for a in adjustments if a["id"] in overlapping], today, lead_time_days)
+    other_mult, _ = demand_multiplier(
+        [a for a in adjustments if a["id"] not in overlapping], today, lead_time_days)
+    counted = same_mult > event_mult
+    for entry in applied:
+        if entry["adjustment_id"] in overlapping:
+            entry["overlaps_event"] = overlapping[entry["adjustment_id"]]
+            entry["counted"] = counted
+    return max(event_mult, same_mult) * other_mult, applied
+
+
 def demand_multiplier(adjustments: Optional[list[dict]], today: date,
                       lead_time_days: float) -> tuple[float, list[dict]]:
     """The factor an SKU's demand carries for the lead-time window starting

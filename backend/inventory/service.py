@@ -2852,10 +2852,13 @@ def _compute_inventory_status(
                 period=period,
             ) if active_events else (1.0, [])
             # A person's adjustment of this product's forecast (who/why on the
-            # row): same blending over the lead-time window as an event.
-            adj_mult, adjustments_applied = _fa_svc.demand_multiplier(
-                adjustments_by_sku.get(sku), today, lead_time)
-            avg_daily_eff = avg_daily * event_mult * adj_mult
+            # row): same blending over the lead-time window as an event. A
+            # "promotion" adjustment on a declared event's dates is not
+            # stacked on it: the larger of the two applies.
+            stacked_mult, adjustments_applied = _fa_svc.stack_with_events(
+                adjustments_by_sku.get(sku), today, lead_time,
+                event_mult, events_applied, active_events)
+            avg_daily_eff = avg_daily * stacked_mult
             # Committed customer orders due inside the protection interval, as an
             # extra rate that adds exactly their units over that interval (see
             # committed_demand_service). Only evaluated when the SKU has any.
@@ -3580,9 +3583,10 @@ def get_inventory_status_by_warehouse(
                     model_forecasts=model_forecasts, preferred_model=best_model.get(sku),
                     period=period,
                 ) if active_events else (1.0, [])
-                adj_mult, adjustments_applied = _fa_svc.demand_multiplier(
-                    adjustments_by_sku.get(sku), today, lead_time)
-                avg_daily_eff = avg_daily * event_mult * adj_mult
+                stacked_mult, adjustments_applied = _fa_svc.stack_with_events(
+                    adjustments_by_sku.get(sku), today, lead_time,
+                    event_mult, events_applied, active_events)
+                avg_daily_eff = avg_daily * stacked_mult
                 # Committed customer orders, scoped to THIS warehouse: ones naming
                 # it count in full, unassigned ones by its share of the SKU's
                 # demand. In store mode every store has its own forecast and
