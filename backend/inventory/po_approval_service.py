@@ -146,6 +146,9 @@ def update_rule(tenant_id: str, rule_id: str, data: dict) -> dict:
         "threshold", "warehouse", "supplier_id", "self_approve_below")}}
     if data.get("threshold") is not None:
         merged["threshold_multiplier"] = None      # an explicit absolute value replaces a relative one
+    elif data.get("threshold_multiplier") is not None:
+        merged["threshold_multiplier"] = data["threshold_multiplier"]
+        merged["threshold"] = None
     clean = _clean_rule(tenant_id, merged)
     active = current["active"] if data.get("active") is None else bool(data["active"])
     if active and not list_approvers(tenant_id):

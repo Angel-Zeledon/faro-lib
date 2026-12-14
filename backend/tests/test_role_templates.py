@@ -210,3 +210,27 @@ def test_assigning_a_store_role_applies_its_warehouse_scope(client, test_tenant,
     buyer = _install(client, "comprador", auth_headers).json()["data"]["role"]
     client.put(f"{API}/users/{other}/custom-role", json={"custom_role_id": buyer["id"]}, headers=auth_headers)
     assert scope(other) is None
+
+
+def test_settings_show_needs_approver_and_multiplier_is_editable(client, test_tenant, auth_headers):
+    tid = test_tenant["id"]
+    wh, _ = _warehouse(tid)
+    data = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": wh}).json()["data"]
+    rule_id = data["approval_rule"]["id"]
+    rules = client.get(f"{API}/inventory/po-approval/settings", headers=auth_headers).json()["data"]["rules"]
+    shown = next(r for r in rules if r["id"] == rule_id)
+    assert shown["threshold"] is None and shown["threshold_multiplier"] == 2
+    assert shown["active"] is False and shown["needs_approver"] is True
+
+    r = client.patch(f"{API}/inventory/po-approval/rules/{rule_id}",
+                     json={"threshold_multiplier": 3}, headers=auth_headers)
+    assert r.status_code == 200, r.text
+    row = query_one("SELECT threshold, threshold_multiplier, threshold_basis FROM po_approval_rules WHERE id = %s", (rule_id,))
+    assert row["threshold"] is None and float(row["threshold_multiplier"]) == 3
+    assert row["threshold_basis"] == "suggested_value"
+
+    # An absolute value replaces the relative one.
+    r = client.patch(f"{API}/inventory/po-approval/rules/{rule_id}", json={"threshold": 500}, headers=auth_headers)
+    assert r.status_code == 200, r.text
+    row = query_one("SELECT threshold, threshold_multiplier, threshold_basis FROM po_approval_rules WHERE id = %s", (rule_id,))
+    assert float(row["threshold"]) == 500 and row["threshold_multiplier"] is None and row["threshold_basis"] is None
