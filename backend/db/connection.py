@@ -175,6 +175,26 @@ def get_conn():
         _pool.putconn(conn, close=broken)
 
 
+@contextmanager
+def dedicated_conn():
+    """A pooled connection that the caller owns for a long stretch (a session-level advisory lock, a
+    worker run) and that is handed back without ever raising at the end of the block.
+
+    Unlike `get_conn` it does not commit on exit: it rolls back whatever is open, and a connection
+    that cannot even do that (or was closed) is dropped from the pool instead of returned.
+    """
+    conn = _acquire()
+    broken = False
+    try:
+        yield conn
+    finally:
+        try:
+            conn.rollback()
+        except Exception:
+            broken = True
+        _pool.putconn(conn, close=broken)
+
+
 def _sanitize(obj: Any) -> Any:
     """Recursively replace NaN/Inf floats with None so PostgreSQL JSON accepts them."""
     if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):

@@ -745,3 +745,61 @@ def test_apply_and_undo_never_cross_tenants(client, analyst_headers, test_tenant
     finally:
         execute("DELETE FROM suppliers WHERE tenant_id = %s", (other["id"],))
         execute("DELETE FROM tenants WHERE id = %s", (other["id"],))
+
+
+# ── Review fixes carried from Task 5 ─────────────────────────────────────────
+
+def test_an_unlock_failure_does_not_undo_a_finished_apply(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    appliers.request_apply(tid, load["id"], None)
+    real = appliers.query_one
+
+    def dying_unlock(sql, params=(), **kw):
+        if "pg_advisory_unlock" in sql:
+            kw["conn"].close()                       # the session ends, which frees the lock server-side
+            raise psycopg2.OperationalError("connection lost")
+        return real(sql, params, **kw)
+
+    monkeypatch.setattr(appliers, "query_one", dying_unlock)
+    done = appliers.run_apply(tid, load["id"], None)
+    assert done["status"] == "applied" and len(_suppliers(tid)) == 5
+    assert _status(load["id"]) == "applied"
+
+
+def test_a_failure_right_after_taking_the_lock_never_leaks_it(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    key = f"contract_apply:{tid}:suppliers"
+    real_dedicated = appliers.dedicated_conn
+
+    class CommitFails:
+        def __init__(self, conn):
+            self._conn = conn
+
+        def __getattr__(self, name):
+            return getattr(self._conn, name)
+
+        def commit(self):
+            raise psycopg2.OperationalError("commit failed")
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def flaky():
+        with real_dedicated() as conn:
+            yield CommitFails(conn)
+
+    monkeypatch.setattr(appliers, "dedicated_conn", flaky)
+    with pytest.raises(psycopg2.OperationalError):
+        with appliers._entity_lock(key):
+            pytest.fail("the block must not run")
+    monkeypatch.undo()
+    other = psycopg2.connect(os.environ["DATABASE_URL"])    # a different session than any pooled one
+    try:
+        with other.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_lock(hashtext(%s))", (key,))
+            assert cur.fetchone()[0] is True
+    finally:
+        other.close()

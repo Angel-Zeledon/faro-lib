@@ -41,7 +41,7 @@ from forecasting_core.contract.issues import Issue
 
 import backend.contract as _pkg
 from backend.contract import loads
-from backend.db.connection import _json, execute, get_conn, query, query_one, transaction
+from backend.db.connection import _json, dedicated_conn, execute, get_conn, query, query_one, transaction
 from backend.errors import AppError
 
 log = logging.getLogger(__name__)
@@ -172,11 +172,13 @@ def _try_lock(conn, key: str) -> bool:
 @contextmanager
 def _entity_lock(key: str):
     """Hold the entity's advisory lock on a dedicated connection until the block ends.
-    Yields False (and holds nothing) when somebody else has it."""
-    with get_conn() as conn:
-        got = bool(query_one("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (key,), conn=conn)["ok"])
-        conn.commit()
+    Yields False (and holds nothing) when somebody else has it. Releasing never raises: a failed
+    unlock closes the connection, which frees the lock server-side."""
+    with dedicated_conn() as conn:
+        got = False
         try:
+            got = bool(query_one("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (key,), conn=conn)["ok"])
+            conn.commit()
             yield got
         finally:
             if got:
@@ -185,7 +187,10 @@ def _entity_lock(key: str):
                     conn.commit()
                 except Exception:  # noqa: BLE001 - never hand a connection that may hold the lock back to the pool
                     log.exception("could not release the entity lock %s; closing its connection", key)
-                    conn.close()
+                    try:
+                        conn.close()
+                    except Exception:  # noqa: BLE001
+                        pass
 
 
 def _busy(entity: Optional[str]) -> AppError:
