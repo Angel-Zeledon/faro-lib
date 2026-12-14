@@ -100,6 +100,11 @@ SOURCE_FILE = "file"
 SOURCE_SUPPLIER_RULE = "supplier_rule"
 SOURCE_LEARNED = "learned"
 SOURCE_DEFAULT = "default"
+# Wave B additions: a value read from the customer's system, one computed from
+# their data, and one a business profile assumed. Appended after the original five.
+SOURCE_SYNC = "sync"
+SOURCE_DERIVED = "derived"
+SOURCE_PRESET = "preset"
 
 VALUE_SOURCES: tuple[str, ...] = (
     SOURCE_USER,
@@ -107,12 +112,15 @@ VALUE_SOURCES: tuple[str, ...] = (
     SOURCE_SUPPLIER_RULE,
     SOURCE_LEARNED,
     SOURCE_DEFAULT,
+    SOURCE_SYNC,
+    SOURCE_DERIVED,
+    SOURCE_PRESET,
 )
 
 # Sources that mean "this number is StockAI's assumption, not the tenant's data".
 # The UI badges these as estimated; everything else is the tenant's own input or
 # evidence derived from it.
-ASSUMED_SOURCES: frozenset[str] = frozenset({SOURCE_DEFAULT})
+ASSUMED_SOURCES: frozenset[str] = frozenset({SOURCE_PRESET, SOURCE_DEFAULT})
 
 # The inventory_stock fields that carry a `<field>_set_by` provenance column.
 # Adding a field here is not enough — it also needs its migration in

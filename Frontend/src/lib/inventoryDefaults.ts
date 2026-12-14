@@ -29,7 +29,9 @@ export const DEFAULT_LEAD_TIME_CV = 0.2
  *  - supplier_rule it came from a supplier / category / global rule
  *  - learned       derived from the supplier's real recorded receptions
  *  - default       nobody configured anything; this is our assumption */
-export type ValueSource = 'user' | 'file' | 'supplier_rule' | 'learned' | 'default'
+export type ValueSource =
+  | 'user' | 'file' | 'supplier_rule' | 'learned' | 'default'
+  | 'sync' | 'derived' | 'preset'
 
 /** Which level of the SKU > supplier > category > global cascade won. */
 export type RuleScope = 'supplier' | 'category' | 'global'
@@ -38,10 +40,12 @@ export type RuleScope = 'supplier' | 'category' | 'global'
  *  Anything unknown is treated as assumed on purpose: claiming authorship we
  *  cannot prove is the exact failure this whole change exists to fix. */
 export function isAssumed(source: ValueSource | null | undefined): boolean {
-  return !source || source === 'default'
+  return !source || source === 'default' || source === 'preset'
 }
 
-/** i18n key for a provenance badge: `inventory.source_<source>`. */
+/** i18n key for a provenance badge: `inventory.source_<source>` for the original
+ *  five, `provenance.<source>` for the Wave B sources (sync, derived, preset). */
 export function sourceLabelKey(source: ValueSource | null | undefined): string {
-  return `inventory.source_${source || 'default'}`
+  const s = source || 'default'
+  return s === 'sync' || s === 'derived' || s === 'preset' ? `provenance.${s}` : `inventory.source_${s}`
 }

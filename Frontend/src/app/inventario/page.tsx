@@ -375,6 +375,9 @@ const SOURCE_FALLBACK_EN: Record<ValueSource, string> = {
   supplier_rule: 'rule',
   learned:       'learned from your deliveries',
   default:       'estimated',
+  sync:          'synced from your system',
+  derived:       'calculated from your data',
+  preset:        'profile assumption',
 }
 
 /** Names where a value came from, across all five sources. Used in the detail

@@ -2257,6 +2257,34 @@ _MIGRATIONS += _SANDBOX
 # Planned promotions with a learned uplift (backend/inventory/promotion_service.py).
 from backend.inventory.promotion_migrations import MIGRATIONS as _PROMOTIONS  # noqa: E402
 _MIGRATIONS += _PROMOTIONS
+# Wave B scaffolding: every new migration module is registered here once, in order,
+# so later tasks only fill their module's MIGRATIONS and never edit this file.
+from backend.contract.migrations import MIGRATIONS as _WB_CONTRACT, STATUS_INPUT_TABLES as _WB_CONTRACT_TABLES  # noqa: E402
+_MIGRATIONS += _WB_CONTRACT
+from backend.inventory.masters_v2_migrations import MIGRATIONS as _WB_MASTERS_V2, STATUS_INPUT_TABLES as _WB_MASTERS_V2_TABLES  # noqa: E402
+_MIGRATIONS += _WB_MASTERS_V2
+from backend.inventory.snapshots_v2_migrations import MIGRATIONS as _WB_SNAPSHOTS_V2, STATUS_INPUT_TABLES as _WB_SNAPSHOTS_V2_TABLES  # noqa: E402
+_MIGRATIONS += _WB_SNAPSHOTS_V2
+from backend.inventory.documents_v2_migrations import MIGRATIONS as _WB_DOCUMENTS_V2, STATUS_INPUT_TABLES as _WB_DOCUMENTS_V2_TABLES  # noqa: E402
+_MIGRATIONS += _WB_DOCUMENTS_V2
+from backend.inventory.receptions_v2_migrations import MIGRATIONS as _WB_RECEPTIONS_V2, STATUS_INPUT_TABLES as _WB_RECEPTIONS_V2_TABLES  # noqa: E402
+_MIGRATIONS += _WB_RECEPTIONS_V2
+from backend.inventory.orders_v2_migrations import MIGRATIONS as _WB_ORDERS_V2, STATUS_INPUT_TABLES as _WB_ORDERS_V2_TABLES  # noqa: E402
+_MIGRATIONS += _WB_ORDERS_V2
+from backend.inventory.bom_promo_v2_migrations import MIGRATIONS as _WB_BOM_PROMO_V2, STATUS_INPUT_TABLES as _WB_BOM_PROMO_V2_TABLES  # noqa: E402
+_MIGRATIONS += _WB_BOM_PROMO_V2
+from backend.planning.migrations import MIGRATIONS as _WB_PLANNING, STATUS_INPUT_TABLES as _WB_PLANNING_TABLES  # noqa: E402
+_MIGRATIONS += _WB_PLANNING
+from backend.planning.shares_migrations import MIGRATIONS as _WB_SHARES, STATUS_INPUT_TABLES as _WB_SHARES_TABLES  # noqa: E402
+_MIGRATIONS += _WB_SHARES
+from backend.forecast_store.migrations import MIGRATIONS as _WB_FORECAST_STORE, STATUS_INPUT_TABLES as _WB_FORECAST_STORE_TABLES  # noqa: E402
+_MIGRATIONS += _WB_FORECAST_STORE
+from backend.inventory.cost_learning_migrations import MIGRATIONS as _WB_COST_LEARNING, STATUS_INPUT_TABLES as _WB_COST_LEARNING_TABLES  # noqa: E402
+_MIGRATIONS += _WB_COST_LEARNING
+from backend.inventory.masters_v2_backfill_migrations import MIGRATIONS as _WB_MASTERS_BACKFILL, STATUS_INPUT_TABLES as _WB_MASTERS_BACKFILL_TABLES  # noqa: E402
+_MIGRATIONS += _WB_MASTERS_BACKFILL
+from backend.contract.ledger_migrations import MIGRATIONS as _WB_LEDGER, STATUS_INPUT_TABLES as _WB_LEDGER_TABLES  # noqa: E402
+_MIGRATIONS += _WB_LEDGER
 
 
 # ── Inventory status snapshot (docs/status-performance.md) ───────────────────
@@ -2294,6 +2322,7 @@ STATUS_INPUT_TABLES = (
     # invalidate the cache.
     "po_confirmation_requests", "po_line_confirmations", "po_confirmation_acceptances",
 )
+STATUS_INPUT_TABLES = STATUS_INPUT_TABLES + (_WB_CONTRACT_TABLES + _WB_MASTERS_V2_TABLES + _WB_SNAPSHOTS_V2_TABLES + _WB_DOCUMENTS_V2_TABLES + _WB_RECEPTIONS_V2_TABLES + _WB_ORDERS_V2_TABLES + _WB_BOM_PROMO_V2_TABLES + _WB_PLANNING_TABLES + _WB_SHARES_TABLES + _WB_FORECAST_STORE_TABLES + _WB_COST_LEARNING_TABLES + _WB_MASTERS_BACKFILL_TABLES + _WB_LEDGER_TABLES)
 
 
 def _status_trigger_migrations() -> list[tuple[str, str]]:
@@ -2383,6 +2412,8 @@ _STATUS_SNAPSHOT = [
      "(tenant_id, session_id, period, service_level, generation, urgency_pos)"),
 ] + _status_trigger_migrations()
 _MIGRATIONS += _STATUS_SNAPSHOT
+from backend.inventory.status_snapshot_v2_migrations import MIGRATIONS as _STATUS_SNAPSHOT_V2  # noqa: E402
+_MIGRATIONS += _STATUS_SNAPSHOT_V2
 
 
 # ── Enterprise access (2026-10-05): per-tenant OIDC sign-on, warehouse scopes ─

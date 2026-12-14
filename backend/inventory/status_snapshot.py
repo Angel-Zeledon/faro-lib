@@ -32,6 +32,7 @@ exists to prevent.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import logging
 from datetime import date, datetime, timedelta, timezone
@@ -61,6 +62,16 @@ _CODE_FILES = (
 _code_hash_cache: Optional[str] = None
 
 
+def _code_dirs() -> list[Path]:
+    """Directories whose every `*.py` joins the code hash: backend/planning and the
+    forecasting_core.policy package (located without importing it)."""
+    dirs = [Path(__file__).resolve().parent.parent / "planning"]
+    spec = importlib.util.find_spec("forecasting_core.policy")
+    for loc in (spec.submodule_search_locations or []) if spec else []:
+        dirs.append(Path(loc))
+    return [d for d in dirs if d.is_dir()]
+
+
 def code_hash() -> str:
     global _code_hash_cache
     if _code_hash_cache is None:
@@ -70,8 +81,27 @@ def code_hash() -> str:
             f = base / rel
             h.update(rel.encode())
             h.update(f.read_bytes() if f.exists() else b"missing")
+        # Planning and policy code also define the numbers in a status row.
+        for root in _code_dirs():
+            for f in sorted(root.rglob("*.py"), key=lambda p: p.relative_to(root).as_posix()):
+                h.update(f"{root.name}/{f.relative_to(root).as_posix()}".encode())
+                h.update(f.read_bytes())
         _code_hash_cache = h.hexdigest()[:16]
     return _code_hash_cache
+
+
+def bump(tenant_id: str, reason: str, *, conn: Any = None) -> None:
+    """Mark the tenant's cached status stale for state that lives outside the
+    watched tables (e.g. `tenants.settings`). Writes one `status_input_bumps` row,
+    the same shape the triggers write; pass `conn` to join the caller's transaction."""
+    sql = "INSERT INTO status_input_bumps (tenant_id, source) VALUES (%s, %s)"
+    if conn is not None:
+        with conn.cursor() as cur:
+            cur.execute(sql, (tenant_id, reason))
+        return
+    with get_conn() as own:
+        with own.cursor() as cur:
+            cur.execute(sql, (tenant_id, reason))
 
 
 def current_version(tenant_id: str) -> int:
