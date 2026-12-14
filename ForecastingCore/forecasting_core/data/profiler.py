@@ -15,6 +15,7 @@ Example:
 
 from __future__ import annotations
 
+import re
 import numpy as np
 import pandas as pd
 from typing import List, Optional
@@ -839,7 +840,14 @@ class DataProfiler:
             if col == dt_col or self._is_customer(col):
                 continue
             name = str(col).strip().lower()
-            if any(hint in name for hint in self._GROUP_NAME_HINTS):
+            # A measure column ("cantidad", "unidades") is never the group.
+            if any(hint in name for hint in self._TARGET_NAME_HINTS):
+                continue
+            # "id" is matched as a word: as a substring it sits inside
+            # "cantidad", "unidad", "valido"...
+            words = set(re.split(r"[^a-z0-9]+", name))
+            if ("id" in words
+                    or any(hint in name for hint in self._GROUP_NAME_HINTS if hint != "id")):
                 n_u = df[col].nunique()
                 n = len(df)
                 if 1 <= n_u < n:

@@ -68,7 +68,7 @@ def test_no_customer_like_name_is_ever_proposed_as_the_key(name):
 def test_a_file_with_only_a_customer_column_does_not_get_the_customer_as_key(name):
     df = _df(ORDERS[0], name).drop(columns=["codigo_producto"])
     prof = DataProfiler().profile(df)
-    assert prof["recommended"]["group"] != name
+    assert prof["recommended"]["group"] is None
 
 
 def test_the_canonical_sku_suggestion_skips_customer_codes():
@@ -116,3 +116,18 @@ def test_no_notice_when_the_person_chose_the_customer_as_part_of_the_key():
 def test_the_profile_gate_carries_the_notice_too():
     prof = DataProfiler().profile(_df(ORDERS[1]))
     assert "customer_column_not_key" in {i["type"] for i in prof["data_quality"]["issues"]}
+
+
+@pytest.mark.parametrize("measure,product", [("cantidad", "codigo_producto"), ("unidades", "sku")])
+def test_a_quantity_column_before_the_product_is_never_the_key(measure, product):
+    rows = [{"fecha": r["fecha"], measure: r["cantidad"], product: r["codigo_producto"]}
+            for r in _rows()]
+    prof = DataProfiler().profile(pd.DataFrame(rows))
+    assert prof["recommended"]["group"] == product
+    assert prof["recommended"]["target"] == measure
+
+
+def test_id_still_counts_as_a_key_name_as_a_word():
+    df = pd.DataFrame([{"fecha": r["fecha"], "id": r["codigo_producto"], "cantidad": r["cantidad"]}
+                       for r in _rows()])
+    assert DataProfiler().profile(df)["recommended"]["group"] == "id"
