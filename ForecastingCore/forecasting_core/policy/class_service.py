@@ -60,6 +60,8 @@ def safety_capital(skus: Sequence[SkuLoad], service_of: Callable[[SkuLoad], floa
 def capital_service_curve(skus: Sequence[SkuLoad], levels=LEVELS, z_fn=default_z) -> list[CurvePoint]:
     """One class's SKUs at a uniform level per point; marginal capital per percentage point
     is relative to the previous point (None for the first)."""
+    if any(b <= a for a, b in zip(levels, levels[1:])):
+        raise ValueError("levels must be strictly ascending")
     points: list[CurvePoint] = []
     prev: tuple[float, float] | None = None
     for level in levels:

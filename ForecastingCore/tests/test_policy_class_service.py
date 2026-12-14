@@ -116,3 +116,22 @@ def test_validate_matrix():
     assert validate_matrix({("A", "X"): 0.90, ("C", "X"): 0.93}) == ["not_monotone_in_abc"]
     # different XYZ columns are not compared
     assert validate_matrix({("A", "X"): 0.90, ("C", "Z"): 0.93}) == []
+
+
+def test_by_cell_deltas_sum_to_total_delta():
+    skus = _skus() + [SkuLoad("S3", "B", "Y", 10.0, 1.0), SkuLoad("S4", "C", "Z", 20.0, 2.0)]
+    old = {("A", "X"): 0.95, ("B", "Y"): 0.90, ("C", "Z"): 0.95}
+    new = {("A", "X"): 0.98, ("B", "Y"): 0.90, ("C", "Z"): 0.90}
+    d = matrix_delta(skus, old, new, z_stub)
+    assert set(d.by_cell) == {("A", "X"), ("C", "Z")}   # changed cells only
+    # C.Z: before 1.645*20*2 = 65.8 ; after 1.2816*20*2 = 51.264
+    assert d.by_cell[("C", "Z")]["capital_after"] == pytest.approx(51.264)
+    assert sum(c["capital_after"] - c["capital_before"] for c in d.by_cell.values()) == pytest.approx(d.delta)
+    assert d.delta == pytest.approx(286.3 + (51.264 - 65.8))
+
+
+def test_curve_levels_must_be_strictly_ascending():
+    with pytest.raises(ValueError):
+        capital_service_curve(_skus(), levels=(0.90, 0.90), z_fn=z_stub)
+    with pytest.raises(ValueError):
+        capital_service_curve(_skus(), levels=(0.95, 0.90), z_fn=z_stub)
