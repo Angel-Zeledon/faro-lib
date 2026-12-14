@@ -1679,11 +1679,30 @@ input[type="password"]::-ms-clear { display: none; }
   padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
   color: var(--text); background: var(--surface-2); border: 1px solid var(--border);
 }
-/* Pinned first column: a shadow edge once the table has scrolled sideways. */
-.scroll-x[data-scrolled="true"] .rt-sticky:not(th):not(.rt-no-shadow),
-.scroll-x[data-scrolled="true"] th.rt-sticky {
+/* Pinned cells (ResponsiveTable, tablet): the first column on the left, the row
+   actions on the right. Their offset is inline; the opaque background is here so
+   it can follow the row's hover tint. */
+.rt-sticky { position: sticky; z-index: 1; background: var(--surface); }
+.rt-hover:hover > .rt-sticky { background: var(--surface-2); }
+/* A shadow edge once the table has scrolled sideways (left) or can still scroll (right). */
+.scroll-x[data-scrolled="true"] .rt-sticky:not(.rt-sticky-end):not(.rt-no-shadow) {
   box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.25);
 }
+.scroll-x[data-can-right="true"] .rt-sticky-end {
+  box-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.25);
+}
+.rt-row-open { cursor: pointer; }
+.rt-row-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.scroll-x-scroller:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* "Ver detalle": explicit resets (not `all: unset`) so :focus-visible shows. */
+.rt-detail-btn {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box;
+  margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent;
+  font: inherit; color: var(--accent); cursor: pointer;
+  min-width: var(--tap-min); min-height: var(--tap-min);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.rt-detail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .scroll-x-fade { transition: none; }
 }

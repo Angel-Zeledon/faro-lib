@@ -112,11 +112,13 @@ export interface MobileCardProps {
   chevron?: boolean
   selected?: boolean
   ariaLabel?: string
+  /** Buttons under the card (a sibling of the tappable row, never nested in it). */
+  actions?: React.ReactNode
 }
 
 export function MobileCard({
   title, subtitle, value, valueCaption, status, leading, children,
-  href, onClick, chevron, selected, ariaLabel,
+  href, onClick, chevron, selected, ariaLabel, actions,
 }: MobileCardProps) {
   const interactive = !!href || !!onClick
   const showChevron = chevron ?? interactive
@@ -171,6 +173,11 @@ export function MobileCard({
         <button type="button" onClick={onClick} aria-label={ariaLabel} aria-pressed={selected} className="tap-feedback" style={rowStyle}>{body}</button>
       ) : (
         <div style={rowStyle}>{body}</div>
+      )}
+      {actions && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4, padding: '0 10px 8px' }}>
+          {actions}
+        </div>
       )}
     </li>
   )
