@@ -77,11 +77,25 @@ class TestRejectedApproval:
         _po(s, 50, approval_status="approved")
         assert _incoming(s) == 150
 
-    def test_rejecting_through_the_service_takes_it_out(self, s):
-        """The real path: a person rejects the request; nothing cancels the PO."""
+    def test_rejecting_through_the_service_takes_it_out(self, s, monkeypatch):
+        """The real path: an approval rule, a request, an approver rejecting it
+        through `po_approval_service.decide`. Nothing cancels the PO."""
+        from backend.inventory import po_approval_service as approval
+        from backend.users import service as user_svc
+        from backend.notifications import email as email_mod
+        monkeypatch.setattr(email_mod, "send_po_approval_request_email", lambda **kw: True)
+        monkeypatch.setattr(email_mod, "send_po_approval_decision_email", lambda **kw: True)
+        query_one("""INSERT INTO po_approval_rules (tenant_id, threshold, created_by)
+                     VALUES (%s, 1, 'test') RETURNING id""", (s["tid"],))
+        approver = user_svc.create_user(
+            tenant_id=s["tid"], email=f"appr-{uuid4().hex[:8]}@example.com",
+            password="TestPass123!", role="admin", full_name="Approver")
+        execute("UPDATE users SET can_approve_po = TRUE WHERE id = %s", (approver["id"],))
         po_id, _ = _po(s, 300)
-        assert _incoming(s) == 300
-        execute("UPDATE inventory_po_log SET approval_status = 'rejected' WHERE id = %s", (po_id,))
+        approval.request_approval(s["tid"], po_id, "usr_requester")
+        assert _incoming(s) == 300           # pending approval still counts
+        approval.decide(s["tid"], po_id, approver["id"], "rejected",
+                        "Over budget this month, buy next week")
         assert _incoming(s) == 0
         stored = query_one("SELECT cancelled_at, approval_status FROM inventory_po_log WHERE id = %s",
                            (po_id,))

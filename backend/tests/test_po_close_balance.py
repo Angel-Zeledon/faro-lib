@@ -127,3 +127,39 @@ class TestRefusals:
         r = client.post(f"/api/v1/inventory/po/{partial['po']}/close-balance", headers=other)
         assert r.status_code in (403, 404)
         assert _incoming(partial) == 20
+
+
+class TestConcurrentReopen:
+    def test_two_simultaneous_reopens_record_one_change(self, partial, client, analyst_headers,
+                                                         monkeypatch):
+        """Both requests read "closed" before either writes; only one may
+        report the change (and so only one audit row)."""
+        import threading
+        from backend.inventory import po_close_balance_service as svc
+        client.post(f"/api/v1/inventory/po/{partial['po']}/close-balance", headers=analyst_headers)
+
+        real, barrier, passed = svc._po, threading.Barrier(2, timeout=10), set()
+
+        def both_read_first(*a, **k):
+            row = real(*a, **k)
+            me = threading.get_ident()
+            if me not in passed:
+                passed.add(me)
+                barrier.wait()
+            return row
+        monkeypatch.setattr(svc, "_po", both_read_first)
+        results, errors = [], []
+
+        def reopen():
+            try:
+                results.append(svc.reopen_balance(partial["tid"], partial["po"], "u1"))
+            except Exception as exc:  # pragma: no cover - surfaced below
+                errors.append(exc)
+        threads = [threading.Thread(target=reopen) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(30)
+        assert errors == []
+        assert sorted(r["changed"] for r in results) == [False, True]
+        assert _incoming(partial) == 20

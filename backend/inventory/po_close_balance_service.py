@@ -146,12 +146,18 @@ def reopen_balance(tenant_id: str, po_log_id: str, user_id: str) -> dict:
         po = _po(tenant_id, po_log_id, conn)
         if po.get("balance_closed_at") is None:
             return _result(tenant_id, po, changed=False, conn=conn)
-        execute(
+        # Conditional, like the close: of two concurrent reopens only one
+        # finds the balance still closed; the other reads what the winner did
+        # (and so writes no second audit row).
+        won = query_one(
             """UPDATE inventory_po_log
                   SET reception_status = 'partial', balance_closed_at = NULL,
                       balance_closed_by = NULL
-                WHERE id = %s AND tenant_id = %s""",
+                WHERE id = %s AND tenant_id = %s AND balance_closed_at IS NOT NULL
+            RETURNING id""",
             (po_log_id, tenant_id), conn=conn)
+        if won is None:
+            return _result(tenant_id, _po(tenant_id, po_log_id, conn), changed=False, conn=conn)
         execute(
             "UPDATE inventory_po_items SET short_closed_qty = NULL WHERE po_log_id = %s AND tenant_id = %s",
             (po_log_id, tenant_id), conn=conn)

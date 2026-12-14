@@ -63,7 +63,11 @@ def supplier_lead_time_stats(tenant_id: str, supplier: Optional[str] = None,
     if supplier is not None:
         sql += " AND LOWER(supplier) = LOWER(%s)"
         params.append(supplier.strip())
-    sql += " ORDER BY LOWER(supplier), observed_at DESC, id DESC"
+    # Newest first (the weights favour recent receptions). Receptions recorded
+    # in the same instant used to fall back on `id`, a random UUID, so the
+    # weighted mean changed from one read to the next; the tie now breaks on
+    # the order the reception belongs to and then on the value itself.
+    sql += " ORDER BY LOWER(supplier), observed_at DESC, po_log_id DESC, lead_time_days, id"
     by_supplier: dict[str, list[float]] = {}
     for r in query(sql, tuple(params)):
         if r.get("supplier") and r.get("lead_time_days") is not None:

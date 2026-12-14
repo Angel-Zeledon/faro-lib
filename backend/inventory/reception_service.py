@@ -1246,12 +1246,18 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
     _effective_lead_time) — has passed. One row per (po_log_id, supplier)
     pair, since a single PO can span several suppliers with different lead
     times and only some of them may actually be late.
+
+    It follows the same lifecycle as "on its way" (`service.incoming_split`,
+    task 8): an order whose approval was REJECTED is not coming, a line the
+    supplier DECLINED is not coming, and a line whose accepted (lower)
+    quantity has all arrived owes nothing more. Neither is chased as late.
     """
     pos = query(
         """SELECT id, generated_at, sent_at FROM inventory_po_log
            WHERE tenant_id = %s AND reception_status IN %s
              AND cancelled_at IS NULL
-           ORDER BY generated_at""",
+             AND COALESCE(approval_status, '') <> 'rejected'
+           ORDER BY generated_at, id""",
         (tenant_id, RECEIVABLE_STATES),
     )
     if not pos:
@@ -1267,13 +1273,21 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
     # Every open order's lines in one query, and every supplier's lead time in
     # one batch (task 8) — this list used to ask once per order and once per
     # supplier of each order.
+    # Declined lines cap at 0, accepted lower confirmations at what was
+    # accepted (`supplier_line_caps`, the reading incoming uses).
+    caps = confirm_svc.supplier_line_caps(tenant_id, [p["id"] for p in pos])
     items_by_po: dict[str, list[dict]] = {}
     for item in query(
-        """SELECT id, po_log_id, supplier, status FROM inventory_po_items
+        """SELECT id, po_log_id, supplier, status, final_qty, received_qty FROM inventory_po_items
             WHERE tenant_id = %s AND po_log_id = ANY(%s) AND status IN %s
-            ORDER BY supplier NULLS LAST, sku""",
+            ORDER BY supplier NULLS LAST, sku, id""",
         (tenant_id, [p["id"] for p in pos], _ORDERED),
     ):
+        owed = float(item["final_qty"] or 0)
+        if item["id"] in caps:
+            owed = min(owed, float(caps[item["id"]]))
+        if owed - float(item["received_qty"] or 0) <= 1e-9:
+            continue                      # nothing more is coming on this line
         items_by_po.setdefault(item["po_log_id"], []).append(item)
     lead_times = effective_lead_times(tenant_id, {
         (i.get("supplier") or "").strip()

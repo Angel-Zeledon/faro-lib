@@ -225,7 +225,10 @@ class TestEveryReaderFollows:
 
     def test_the_overdue_list_drops_it(self, client, auth_headers, test_tenant):
         tid, sku = test_tenant["id"], f"C-{uuid4().hex[:6]}"
-        po_id = _po(tid, sku, 50, generated_days_ago=60)
+        # Sent the day it was written: the supplier's clock starts at the send
+        # (`reception_service.order_clock`), so an order sent 3 days ago is not
+        # late however old its draft is.
+        po_id = _po(tid, sku, 50, generated_days_ago=60, sent_days_ago=60)
         assert any(r["po_log_id"] == po_id for r in rec_svc.get_overdue_receptions(tid))
         client.post(f"/api/v1/inventory/po/{po_id}/cancel", headers=auth_headers)
         assert all(r["po_log_id"] != po_id for r in rec_svc.get_overdue_receptions(tid))
