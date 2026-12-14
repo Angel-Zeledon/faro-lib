@@ -4,16 +4,17 @@ import { Play, Volume2, VolumeX } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { persistPreference } from '@/lib/persistPreference'
 import {
-  BRAND_VARIANT, SOUND_DEFAULTS, SOUND_NAMES, SOUND_VARIANTS, SOUND_VOLUMES,
-  previewSound, readSoundPrefs, subscribeSoundPrefs, toServerSoundPrefs, writeSoundPrefs,
-  type SoundName, type SoundPrefs,
+  SOUND_DEFAULTS, SOUND_NAMES, SOUND_VARIANTS, SOUND_VOLUMES,
+  previewSound, readSoundChoice, readSoundPrefs, subscribeSoundPrefs, toServerSoundPrefs, writeSoundPrefs,
+  type SoundName, type SoundPatch, type SoundPrefs, type SoundVariant,
 } from '@/lib/sound'
 
 /**
  * "Sonidos de la app" — the rows under language and theme in Mi cuenta ›
- * Configuración de App: the on/off switch, the style (E, the brand sound,
- * listed first and labelled; then D and F), the volume (low/medium) and a
- * "Probar" button per sound.
+ * Configuración de App: the on/off switch, the style ("Sonido de la marca",
+ * the recommended default that follows the brand if it ever changes — today
+ * E; or a fixed E, D or F), the volume (low/medium) and a "Probar" button
+ * per sound.
  *
  * The change takes effect at once in this browser and is saved to the account
  * in the background (persistPreference), like the theme.
@@ -25,14 +26,22 @@ export default function SoundSettings({ tapStyle }: {
   const { t } = useLanguage()
   // Defaults on the server render; this browser's copy right after mount.
   const [prefs, setPrefs] = useState<SoundPrefs>(SOUND_DEFAULTS)
+  // The style the person picked; null = "Sonido de la marca".
+  const [choice, setChoice] = useState<SoundVariant | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
     setPrefs(readSoundPrefs())
-    return subscribeSoundPrefs(setPrefs)
+    setChoice(readSoundChoice())
+    return subscribeSoundPrefs(p => { setPrefs(p); setChoice(readSoundChoice()) })
   }, [])
 
-  function change(patch: Partial<SoundPrefs>, audition?: SoundName) {
+  const styles: { key: string; value: SoundVariant | null; label: string }[] = [
+    { key: 'brand', value: null, label: t('sound.variant_brand') },
+    ...SOUND_VARIANTS.map(v => ({ key: v, value: v, label: t(`sound.variant_${v}`) })),
+  ]
+
+  function change(patch: SoundPatch, audition?: SoundName) {
     const next = writeSoundPrefs(patch)
     void persistPreference(toServerSoundPrefs(patch))
     if (audition && next.enabled) preview(audition, next)
@@ -100,18 +109,15 @@ export default function SoundSettings({ tapStyle }: {
         <div style={{ ...row, paddingTop: 14 }}>
           <span style={label}>{t('sound.style')}</span>
           <div role="radiogroup" aria-label={t('sound.style')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {SOUND_VARIANTS.map(v => (
+            {styles.map(o => (
               <button
-                key={v}
+                key={o.key}
                 role="radio"
-                aria-checked={prefs.variant === v}
-                onClick={() => change({ variant: v }, 'welcome')}
-                style={pill(prefs.variant === v)}
+                aria-checked={choice === o.value}
+                onClick={() => change({ variant: o.value }, 'welcome')}
+                style={pill(choice === o.value)}
               >
-                {t(`sound.variant_${v}`)}
-                {v === BRAND_VARIANT && (
-                  <span style={{ fontWeight: 500, opacity: 0.8 }}> · {t('sound.brand_tag')}</span>
-                )}
+                {o.label}
               </button>
             ))}
           </div>

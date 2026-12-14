@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { TIPS, randomTipIndex } from '@/lib/tips'
-import { playSound } from '@/lib/sound'
+import { playWelcome } from '@/lib/sound'
 
 /**
  * A short branded entrance when the app opens: the mark, a bar that fills and
@@ -36,7 +36,7 @@ export default function AppIntro() {
     } catch {
       return // storage blocked: skip the flourish rather than replay it on every page
     }
-    playSound('welcome')
+    playWelcome() // waits for the account's sound preference (SoundBoot)
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     setShow(true)
   }, [])

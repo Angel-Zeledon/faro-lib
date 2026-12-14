@@ -1,4 +1,4 @@
-import type { UserPreferences } from './types'
+import type { UserPreferencesPatch } from './types'
 
 /**
  * Write a display preference (language, theme, sounds) to the signed-in account.
@@ -20,8 +20,8 @@ import type { UserPreferences } from './types'
  * case is observable when someone goes looking.
  */
 export async function persistPreference(
-  patch: Partial<Pick<UserPreferences,
-    'language' | 'theme' | 'sound_enabled' | 'sound_variant' | 'sound_volume'>>,
+  patch: Pick<UserPreferencesPatch,
+    'language' | 'theme' | 'sound_enabled' | 'sound_variant' | 'sound_volume'>,
 ): Promise<void> {
   try {
     const { getToken } = await import('./auth')

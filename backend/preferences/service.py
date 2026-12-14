@@ -10,6 +10,8 @@ from backend.db.connection import query_one, execute
 # everybody who never picked follows it, and an explicit choice stays.
 SOUND_VARIANTS = ("D", "E", "F")
 SOUND_DEFAULT_VARIANT = "E"
+# Passed as `sound_variant` to go back to following the brand (stores NULL).
+SOUND_BRAND = "brand"
 SOUND_VOLUMES = ("low", "medium")
 
 _DEFAULTS = {
@@ -48,9 +50,14 @@ def _stored(tenant_id: str, user_id: str) -> dict:
 
 
 def _resolved(stored: dict) -> dict:
+    """What the API returns: `sound_variant` is the style in effect;
+    `sound_variant_choice` is what the person picked, or None while they follow
+    the brand — so a client can mirror the choice without freezing today's
+    brand sound into it."""
     prefs = dict(stored)
-    if prefs.get("sound_variant") not in SOUND_VARIANTS:
-        prefs["sound_variant"] = SOUND_DEFAULT_VARIANT
+    choice = prefs.get("sound_variant")
+    prefs["sound_variant_choice"] = choice if choice in SOUND_VARIANTS else None
+    prefs["sound_variant"] = prefs["sound_variant_choice"] or SOUND_DEFAULT_VARIANT
     return prefs
 
 
@@ -77,6 +84,8 @@ def update_preferences(
         "sound_volume": sound_volume,
     }
     new = {k: (v if v is not None else current[k]) for k, v in patch.items()}
+    if sound_variant == SOUND_BRAND:
+        new["sound_variant"] = None
     execute(
         f"""INSERT INTO user_preferences (user_id, tenant_id, {_COLUMNS}, updated_at)
            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())

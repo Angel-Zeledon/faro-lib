@@ -17,9 +17,14 @@ import {
  *
  * On by default, at the lowest volume, with the brand sound (E) until the
  * person picks a style: only fields the person set are stored, so somebody who
- * never picked keeps following the brand sound if it changes. A stored value
+ * never picked keeps following the brand sound if it changes. Picking "Sonido
+ * de la marca" again (`variant: null`) removes the stored style. A stored value
  * from the earlier sketches (styles A/B/C) is no longer valid and reads as E.
  * Turning sounds off is one switch in Mi cuenta → Configuración de App.
+ *
+ * This browser's copy belongs to whoever is signed in: lib/auth removes it at
+ * logout and when a different person signs in, so the next person starts from
+ * their own account's copy, not the previous one's.
  */
 export interface SoundPrefs {
   enabled: boolean
@@ -27,15 +32,29 @@ export interface SoundPrefs {
   volume: SoundVolume
 }
 
-/** The account's copy, as `/me/preferences` names the fields. */
+/** A change from the settings screen. `variant: null` = follow the brand. */
+export interface SoundPatch {
+  enabled?: boolean
+  variant?: SoundVariant | null
+  volume?: SoundVolume
+}
+
+/** What PATCH `/me/preferences` takes. `sound_variant: null` = follow the brand. */
 export interface ServerSoundPrefs {
   sound_enabled?: boolean
-  sound_variant?: SoundVariant
+  sound_variant?: SoundVariant | null
   sound_volume?: SoundVolume
 }
 
-/** What a server answer may carry — untrusted until parsed. */
-type ServerSoundInput = { sound_enabled?: unknown; sound_variant?: unknown; sound_volume?: unknown }
+/**
+ * What a server answer may carry — untrusted until parsed. `sound_variant` is
+ * the resolved style (the brand's when the person never picked);
+ * `sound_variant_choice` is what the person picked, or null. Only the choice
+ * is adopted, so the brand default is never frozen into this browser.
+ */
+type ServerSoundInput = {
+  sound_enabled?: unknown; sound_variant?: unknown; sound_variant_choice?: unknown; sound_volume?: unknown
+}
 
 export const SOUND_DEFAULTS: SoundPrefs = { enabled: true, variant: BRAND_VARIANT, volume: 'low' }
 export const SOUND_STORAGE_KEY = 'stockai_sound'
@@ -91,6 +110,11 @@ export function readSoundPrefs(): SoundPrefs {
   return parseSoundPrefs(readStored())
 }
 
+/** The style the person picked, or null while they follow the brand sound. */
+export function readSoundChoice(): SoundVariant | null {
+  return readStored().variant ?? null
+}
+
 function save(stored: Partial<SoundPrefs>): SoundPrefs {
   try { store()?.setItem(SOUND_STORAGE_KEY, JSON.stringify(stored)) } catch { /* blocked: in-memory only */ }
   const next = parseSoundPrefs(stored)
@@ -100,14 +124,16 @@ function save(stored: Partial<SoundPrefs>): SoundPrefs {
 
 /** A change made on this device. Bumps the version, so a boot-time read of the
  *  account that is still in flight will not overwrite it. Invalid values in
- *  the patch are dropped; untouched fields stay unstored. */
-export function writeSoundPrefs(patch: Partial<SoundPrefs>): SoundPrefs {
+ *  the patch are dropped; untouched fields stay unstored; `variant: null`
+ *  removes the stored style (back to the brand sound). */
+export function writeSoundPrefs(patch: SoundPatch): SoundPrefs {
   version++
-  const valid: Partial<SoundPrefs> = {}
-  if (typeof patch.enabled === 'boolean') valid.enabled = patch.enabled
-  if (SOUND_VARIANTS.includes(patch.variant as SoundVariant)) valid.variant = patch.variant
-  if (SOUND_VOLUMES.includes(patch.volume as SoundVolume)) valid.volume = patch.volume
-  return save({ ...readStored(), ...valid })
+  const next: Partial<SoundPrefs> = { ...readStored() }
+  if (typeof patch.enabled === 'boolean') next.enabled = patch.enabled
+  if (patch.variant === null) delete next.variant
+  else if (SOUND_VARIANTS.includes(patch.variant as SoundVariant)) next.variant = patch.variant as SoundVariant
+  if (SOUND_VOLUMES.includes(patch.volume as SoundVolume)) next.volume = patch.volume
+  return save(next)
 }
 
 export function soundPrefsVersion(): number {
@@ -119,7 +145,7 @@ export function subscribeSoundPrefs(fn: (p: SoundPrefs) => void): () => void {
   return () => { listeners.delete(fn) }
 }
 
-export function toServerSoundPrefs(p: Partial<SoundPrefs>): ServerSoundPrefs {
+export function toServerSoundPrefs(p: SoundPatch): ServerSoundPrefs {
   const out: ServerSoundPrefs = {}
   if (p.enabled !== undefined) out.sound_enabled = p.enabled
   if (p.variant !== undefined) out.sound_variant = p.variant
@@ -131,19 +157,23 @@ export function toServerSoundPrefs(p: Partial<SoundPrefs>): ServerSoundPrefs {
  * Adopt the account's copy, read with a request that started at
  * `versionAtRequest`. Ignored when the person changed the setting on this
  * device meanwhile, and field by field when the server sent nothing valid
- * (an older backend without the columns). Returns whether anything applied.
+ * (an older backend without the columns). Only what the account actually
+ * holds is stored: a person who never picked a style stays "follows the
+ * brand" here too (`sound_variant_choice: null`), instead of having today's
+ * brand sound written down as their choice. Returns whether anything changed.
  */
 export function applyServerSoundPrefs(server: ServerSoundInput | null | undefined, versionAtRequest: number): boolean {
   if (!server || versionAtRequest !== version) return false
-  const current = readSoundPrefs()
-  const next = parseSoundPrefs({
-    enabled: typeof server.sound_enabled === 'boolean' ? server.sound_enabled : current.enabled,
-    variant: SOUND_VARIANTS.includes(server.sound_variant as SoundVariant) ? server.sound_variant : current.variant,
-    volume: SOUND_VOLUMES.includes(server.sound_volume as SoundVolume) ? server.sound_volume : current.volume,
-  })
-  if (next.enabled === current.enabled && next.variant === current.variant && next.volume === current.volume) return false
-  // The account's answer is resolved (a person who never picked a style gets
-  // the brand sound), so it is stored as such here; the next boot refreshes it.
+  const before = readStored()
+  const next: Partial<SoundPrefs> = { ...before }
+  if (typeof server.sound_enabled === 'boolean') next.enabled = server.sound_enabled
+  if (SOUND_VOLUMES.includes(server.sound_volume as SoundVolume)) next.volume = server.sound_volume as SoundVolume
+  if ('sound_variant_choice' in server) {
+    const choice = server.sound_variant_choice
+    if (choice === null) delete next.variant
+    else if (SOUND_VARIANTS.includes(choice as SoundVariant)) next.variant = choice as SoundVariant
+  }
+  if (next.enabled === before.enabled && next.variant === before.variant && next.volume === before.volume) return false
   save(next)
   return true
 }

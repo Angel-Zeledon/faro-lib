@@ -424,6 +424,183 @@ test('unlock creates and resumes the context on a gesture when sounds are on', (
   assert.equal(contexts[0].resumeCalls, 1)
 })
 
+test('a sound whose resume was refused or came too late does not use up the gap', async () => {
+  const p = load('player')
+  const clock = { t: 0 }
+  let attempts = 0
+  const ctx = fakeContext({ state: 'suspended' })
+  ctx.resume = () => {
+    attempts++
+    if (attempts === 1) return Promise.reject(new Error('NotAllowedError'))
+    if (attempts === 2) { clock.t += p.RESUME_GRACE_MS + 1; return Promise.resolve() } // still suspended, and late
+    ctx.state = 'running'
+    return Promise.resolve()
+  }
+  const player = p.createSoundPlayer({
+    createContext: () => ctx, now: () => clock.t, hasUserActivation: () => true,
+    prefs: () => ({ enabled: true, variant: 'E', volume: 'low' }),
+  })
+  assert.equal(player.play('success'), true)
+  await flush()
+  assert.equal(oscs(ctx).length, 0, 'refused: nothing played')
+  assert.equal(player.play('success'), true, 'the refused one did not start the 1.5 s gap')
+  await flush()
+  assert.equal(oscs(ctx).length, 0, 'late: dropped')
+  assert.equal(player.play('notify'), true, 'nor did the late one')
+  await flush()
+  assert.ok(oscs(ctx).length > 0)
+  assert.equal(player.play('notify'), false, 'a sound that did play starts the gap')
+})
+
+test('while a resume is pending a second sound is refused, so it never doubles', async () => {
+  const { player, contexts } = setup({ ctxOpts: { state: 'suspended' } })
+  assert.equal(player.play('success'), true)
+  assert.equal(player.play('notify'), false)
+  await flush()
+  const m = load('motif')
+  const count = s => m.soundSpec('E', s).notes.reduce((a, n) => a + m.DESIGNS.E.voice[n.layer].partials.length * 2, 0)
+  assert.equal(oscs(contexts[0]).length, count('success'))
+})
+
+// ── Welcome waits for the account's preference ───────────────────────────────
+
+function fakeTimers() {
+  const pending = new Map()
+  let id = 0
+  return {
+    pending,
+    set: (fn, ms) => { pending.set(++id, { fn, ms }); return id },
+    clear: h => { pending.delete(h) },
+    fire: () => { for (const [h, { fn }] of [...pending]) { pending.delete(h); fn() } },
+  }
+}
+
+test('welcome gate: held until the account answers, dropped after the wait, re-armed by a new boot', () => {
+  const w = load('welcome')
+  const timers = fakeTimers()
+  let played = 0
+  const gate = w.createWelcomeGate(() => { played++ }, timers)
+  assert.equal(w.WELCOME_WAIT_MS, 1500)
+
+  gate.request()
+  assert.equal(played, 0, 'held while the account is being read')
+  assert.equal([...timers.pending.values()][0].ms, 1500)
+  gate.settle()
+  assert.equal(played, 1, 'played as soon as it answered')
+  assert.equal(timers.pending.size, 0, 'the timeout is cancelled')
+
+  gate.request()
+  assert.equal(played, 2, 'already settled: plays at once')
+
+  gate.reset()
+  gate.request()
+  timers.fire()                    // 1.5 s pass without an answer
+  gate.settle()
+  assert.equal(played, 2, 'too late: dropped, not played late')
+
+  gate.reset()
+  gate.settle()
+  gate.settle()
+  assert.equal(played, 2, 'settling without a request plays nothing')
+})
+
+function browserGlobals({ store = memoryStore(), contexts = [] } = {}) {
+  return {
+    contexts, store,
+    globals: {
+      window: { AudioContext: function () { const c = fakeContext(); contexts.push(c); return c } },
+      navigator: { userActivation: { hasBeenActive: true } },
+      performance: { now: () => 100000 },
+      localStorage: store,
+    },
+  }
+}
+
+test('the account says off: the welcome asked for before it answered never plays', () => {
+  const b = browserGlobals()
+  const s = load('index', b.globals)
+  const done = s.startSoundPrefsSync()      // SoundBoot mounts first…
+  const asked = s.soundPrefsVersion()
+  s.playWelcome()                          // …AppIntro asks for the welcome
+  assert.equal(b.contexts.length, 0, 'nothing plays before the account answered')
+  s.applyServerSoundPrefs({ sound_enabled: false, sound_variant: 'E', sound_variant_choice: null, sound_volume: 'low' }, asked)
+  done()
+  assert.equal(b.contexts.length, 0, 'the account said off: no welcome')
+})
+
+test('the account says on (or cannot be read): the welcome plays once it answers', () => {
+  for (const answer of ['on', 'failed']) {
+    const b = browserGlobals()
+    const s = load('index', b.globals)
+    const done = s.startSoundPrefsSync()
+    const asked = s.soundPrefsVersion()
+    s.playWelcome()
+    if (answer === 'on') s.applyServerSoundPrefs({ sound_enabled: true, sound_variant_choice: 'F' }, asked)
+    done()
+    assert.equal(b.contexts.length, 1, answer)
+    assert.ok(voices(b.contexts[0]).length > 0, answer)
+  }
+})
+
+test('logout and a different person signing in remove this browser\'s sound copy', () => {
+  const pr = load('prefs')
+  const auth = readFileSync(path.join(here, '..', 'src', 'lib', 'auth.ts'), 'utf8')
+  assert.ok(auth.includes(`const SOUND_KEY = '${pr.SOUND_STORAGE_KEY}'`), 'auth.ts names the same key')
+  const clear = auth.slice(auth.indexOf('export function clearAuth'), auth.indexOf('\n}', auth.indexOf('export function clearAuth')))
+  assert.match(clear, /removeItem\(SOUND_KEY\)/)
+  const set = auth.slice(auth.indexOf('export function setAuth'), auth.indexOf('\n}', auth.indexOf('export function setAuth')))
+  assert.match(set, /previous\.id !== user\.id[\s\S]*removeItem\(SOUND_KEY\)/)
+})
+
+// ── Direct-message poller (lib/dmUnread) ─────────────────────────────────────
+
+/** Loads src/lib/dmUnread.ts with React, the API and the sound module stubbed. */
+function loadDmUnread() {
+  const calls = { notify: 0 }
+  const answers = []
+  const stubs = {
+    react: {
+      useState: init => [init, () => {}],
+      useEffect: fn => { stubs.react.cleanup = fn() },
+    },
+    '@/lib/api': { getDmUnreadCount: () => new Promise(resolve => answers.push(resolve)) },
+    '@/lib/sound': { playSound: name => { if (name === 'notify') calls.notify++; return true } },
+  }
+  const file = path.join(here, '..', 'src', 'lib', 'dmUnread.ts')
+  const js = ts.transpileModule(readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText
+  const mod = { exports: {} }
+  const context = vm.createContext({ console, Promise, setInterval: () => 1, clearInterval: () => {} })
+  vm.runInContext(`(function (exports, require, module) {${js}
+})`, context)(mod.exports, n => stubs[n], mod)
+  const mount = () => { mod.exports.useDmUnread(); return stubs.react.cleanup }
+  return { dm: mod.exports, mount, answers, calls }
+}
+
+test('a direct-message poll that answers after the last unsubscribe is ignored', async () => {
+  const { mount, answers, calls } = loadDmUnread()
+  const unmount = mount()              // first poll goes out…
+  unmount()                            // …and the screen is left before it answers
+  answers.shift()({ unread: 2 })       // stale answer: must not prime the next session
+  await flush()
+  mount()                              // back: the next session's first poll
+  answers.shift()({ unread: 5 })
+  await flush()
+  assert.equal(calls.notify, 0, 'messages already waiting are a number on the badge, not a sound')
+})
+
+test('a direct-message count that rises while the app is open plays notify', async () => {
+  const { dm, mount, answers, calls } = loadDmUnread()
+  mount()
+  answers.shift()({ unread: 1 })
+  await flush()
+  dm.refreshDmUnread()
+  answers.shift()({ unread: 2 })
+  await flush()
+  assert.equal(calls.notify, 1)
+})
+
 // ── Browser entry points ─────────────────────────────────────────────────────
 
 test('on the server (no window) every entry point is a silent no-op', () => {
@@ -488,13 +665,47 @@ test('the account copy applies at boot unless the person changed it here meanwhi
   const store = memoryStore()
   pr._setSoundStore(() => store)
   const v0 = pr.soundPrefsVersion()
-  assert.equal(pr.applyServerSoundPrefs({ sound_enabled: false, sound_variant: 'E', sound_volume: 'medium' }, v0), true)
-  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: false, variant: 'E', volume: 'medium' })
+  assert.equal(pr.applyServerSoundPrefs({ sound_enabled: false, sound_variant: 'D', sound_variant_choice: 'D', sound_volume: 'medium' }, v0), true)
+  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: false, variant: 'D', volume: 'medium' })
 
   const v1 = pr.soundPrefsVersion()
   pr.writeSoundPrefs({ enabled: true })            // toggled while the GET was in flight
   assert.equal(pr.applyServerSoundPrefs({ sound_enabled: false }, v1), false)
   assert.equal(pr.readSoundPrefs().enabled, true)
+})
+
+test('the account copy is stored only as far as it is explicit: the brand default is never frozen', () => {
+  const pr = load('prefs')
+  const store = memoryStore()
+  pr._setSoundStore(() => store)
+  const stored = () => JSON.parse(store.data[pr.SOUND_STORAGE_KEY] ?? '{}')
+  // Never picked: the server resolves the style to E but says there is no choice.
+  pr.applyServerSoundPrefs({ sound_enabled: true, sound_variant: 'E', sound_variant_choice: null, sound_volume: 'low' }, pr.soundPrefsVersion())
+  assert.equal('variant' in stored(), false, 'E is not written down as a choice')
+  assert.equal(pr.readSoundChoice(), null)
+  // Picked F on another device.
+  pr.applyServerSoundPrefs({ sound_variant: 'F', sound_variant_choice: 'F' }, pr.soundPrefsVersion())
+  assert.equal(stored().variant, 'F')
+  // Went back to the brand sound on another device.
+  pr.applyServerSoundPrefs({ sound_variant: 'E', sound_variant_choice: null }, pr.soundPrefsVersion())
+  assert.equal('variant' in stored(), false)
+  // A server that does not say (no choice field) leaves this browser's style alone.
+  pr.writeSoundPrefs({ variant: 'D' })
+  assert.equal(pr.applyServerSoundPrefs({ sound_variant: 'E' }, pr.soundPrefsVersion()), false)
+  assert.equal(pr.readSoundChoice(), 'D')
+})
+
+test('choosing "Sonido de la marca" again removes the stored style and tells the account', () => {
+  const pr = load('prefs')
+  const store = memoryStore()
+  pr._setSoundStore(() => store)
+  pr.writeSoundPrefs({ variant: 'D', volume: 'medium' })
+  assert.equal(pr.readSoundChoice(), 'D')
+  const next = pr.writeSoundPrefs({ variant: null })
+  assert.deepEqual(JSON.parse(store.data[pr.SOUND_STORAGE_KEY]), { volume: 'medium' })
+  assert.equal(pr.readSoundChoice(), null)
+  assert.equal(next.variant, 'E', 'plays the brand sound')
+  assert.deepEqual({ ...pr.toServerSoundPrefs({ variant: null }) }, { sound_variant: null })
 })
 
 test('an older backend without the fields, or junk values, changes nothing', () => {

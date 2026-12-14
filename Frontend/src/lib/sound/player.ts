@@ -199,7 +199,8 @@ export function scheduleSound(
 }
 
 export interface SoundPlayer {
-  /** Plays a brand sound if the rules allow it. Returns whether it was scheduled. */
+  /** Plays a brand sound if the rules allow it. Returns whether it was started
+   *  (on a suspended context it still depends on resume()). */
   play: (name: SoundName) => boolean
   /** "Probar" in Mi cuenta: plays even when sounds are off and ignores the gap. */
   preview: (name: SoundName, variant?: SoundVariant, volume?: SoundVolume) => boolean
@@ -209,7 +210,14 @@ export interface SoundPlayer {
 
 export function createSoundPlayer(env: SoundEnv): SoundPlayer {
   let ctx: AudioContextLike | null = null
+  // When the last sound was actually scheduled. Set only then: a sound that
+  // was refused, or whose resume failed or came too late, must not silence
+  // the next one for 1.5 s.
   let lastPlayed = -Infinity
+  // A sound is waiting on resume(): a second one now would double it once
+  // the context runs. Bounded by the grace period, so a resume() that never
+  // settles cannot mute the app.
+  let resumingSince = -Infinity
 
   function context(): AudioContextLike | null {
     if (ctx && ctx.state !== 'closed') return ctx
@@ -219,27 +227,33 @@ export function createSoundPlayer(env: SoundEnv): SoundPlayer {
     return ctx
   }
 
+  function schedule(c: AudioContextLike, name: SoundName, variant: SoundVariant, volume: SoundVolume): void {
+    scheduleSound(c, variant, name, volume, c.currentTime + LEAD_S)
+    lastPlayed = env.now()
+  }
+
   function start(c: AudioContextLike, name: SoundName, variant: SoundVariant, volume: SoundVolume): void {
     if (c.state === 'running') {
-      scheduleSound(c, variant, name, volume, c.currentTime + LEAD_S)
+      schedule(c, name, variant, volume)
       return
     }
     const asked = env.now()
+    resumingSince = asked
     c.resume().then(() => {
+      resumingSince = -Infinity
       try {
         if (c.state !== 'running' || env.now() - asked > RESUME_GRACE_MS) return
-        scheduleSound(c, variant, name, volume, c.currentTime + LEAD_S)
+        schedule(c, name, variant, volume)
       } catch { /* see header: never throws */ }
-    }, () => { /* refused: drop the sound */ })
+    }, () => { resumingSince = -Infinity /* refused: drop the sound */ })
   }
 
   function attempt(name: SoundName, variant: SoundVariant, volume: SoundVolume, rules: boolean): boolean {
     try {
       const t = env.now()
-      if (rules && t - lastPlayed < MIN_GAP_MS) return false
+      if (rules && (t - lastPlayed < MIN_GAP_MS || t - resumingSince <= RESUME_GRACE_MS)) return false
       const c = context()
       if (!c) return false
-      lastPlayed = t
       start(c, name, variant, volume)
       return true
     } catch {

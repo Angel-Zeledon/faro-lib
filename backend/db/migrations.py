@@ -1282,7 +1282,8 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
         BEGIN
           IF EXISTS (
             SELECT 1 FROM information_schema.columns
-             WHERE table_name = 'user_preferences'
+             WHERE table_schema = current_schema()
+               AND table_name = 'user_preferences'
                AND column_name = 'sound_variant' AND is_nullable = 'NO'
           ) THEN
             ALTER TABLE user_preferences ALTER COLUMN sound_variant DROP NOT NULL;

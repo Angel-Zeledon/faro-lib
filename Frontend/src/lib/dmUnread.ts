@@ -20,12 +20,18 @@ let unread = 0
 // False until a poll has answered: messages already waiting when the app
 // opened are a number on the badge, not a sound.
 let primed = false
+// Bumped when the last subscriber leaves. A poll that was in flight then
+// answers for a session of the poller that is over: it must neither prime the
+// next one (that would turn messages already waiting into a sound) nor ring.
+let generation = 0
 let timer: ReturnType<typeof setInterval> | null = null
 const subscribers = new Set<(n: number) => void>()
 
 function poll() {
+  const asked = generation
   getDmUnreadCount()
     .then(d => {
+      if (asked !== generation) return
       // A new direct message arrived: the brand's `notify` sound (lib/sound).
       if (primed && d.unread > unread) playSound('notify')
       primed = true
@@ -50,6 +56,7 @@ export function useDmUnread(): number {
         clearInterval(timer)
         timer = null
         primed = false
+        generation++
       }
     }
   }, [])
