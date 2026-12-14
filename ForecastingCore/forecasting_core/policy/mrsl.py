@@ -28,6 +28,8 @@ def mrsl_days_for(days: float | None, pct: float | None, shelf_life_days: float 
 
 
 def sellable_units(lots: Sequence[Lot], today: date, mrsl_days: int | None) -> float:
+    if any(lot.qty < 0 for lot in lots):
+        raise ValueError("negative lot quantity")
     total = 0.0
     for lot in lots:
         if lot.status != "released":
@@ -49,7 +51,9 @@ def allocatable_by_customer(lots: Sequence[Lot], today: date,
 
 
 def purchase_cap_mrsl(arrival_remaining_days: float, mrsl_days: float, daily_demand: float) -> float:
-    return daily_demand * max(0.0, arrival_remaining_days - mrsl_days)
+    if daily_demand < 0:
+        raise ValueError("daily_demand must be >= 0")
+    return max(0.0, daily_demand * max(0.0, arrival_remaining_days - mrsl_days))
 
 
 def receipt_acceptable(remaining_days: float, receipt_mrsl_days: float | None) -> bool:

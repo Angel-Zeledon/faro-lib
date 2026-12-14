@@ -64,6 +64,14 @@ def test_purchase_cap():
     assert purchase_cap_mrsl(40, 45, 10) == 0
 
 
+def test_negative_inputs_rejected():
+    with pytest.raises(ValueError):
+        sellable_units([Lot(-1, _in(10))], TODAY, None)
+    with pytest.raises(ValueError):
+        purchase_cap_mrsl(70, 45, -1)
+    assert purchase_cap_mrsl(70, 45, 0) == 0
+
+
 def test_receipt_acceptable():
     assert receipt_acceptable(100, 120) is False   # remaining 100 vs MRSL 120
     assert receipt_acceptable(130, 120) is True    # remaining 130 vs MRSL 120
