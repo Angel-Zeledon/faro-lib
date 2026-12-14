@@ -73,7 +73,7 @@ export function H3({ children, style }: { children: React.ReactNode; style?: Rea
 // Wide tables scroll inside their own box so the page body never scrolls sideways.
 export function Scroller({ minWidth, children }: { minWidth: number; children: React.ReactNode }) {
  return (
- <div className="lp-scroller">
+ <div className="lp-scroller" data-scroll-x>
  <div style={{ minWidth }}>{children}</div>
  </div>
  )

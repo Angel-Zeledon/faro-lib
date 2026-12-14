@@ -1650,3 +1650,31 @@ input[type="password"]::-ms-clear { display: none; }
   gap: var(--gap, var(--sp-3));
 }
 .h-viewport { height: 100vh; height: 100dvh; }
+
+/* ── Responsive: public pages ──
+   R26. Auth screens at touch widths (phone and tablet), and the storage notice's
+   reserved height (components/legal/StorageNotice.tsx sets --storage-notice-h on <html>
+   while the notice is visible). */
+@media (width < 1280px) {
+  .auth-split .auth-tool { min-width: var(--tap-min); height: var(--tap-min); }
+  .auth-split .auth-lang { height: auto; }
+  .auth-split .auth-lang .auth-tool { height: var(--tap-min); min-width: var(--tap-min); }
+  .auth-split .auth-link { display: inline-flex; align-items: center; min-height: var(--tap-min); margin-block: -13px; }
+  /* The terms and privacy links sit inside the checkbox label, not in a paragraph. */
+  .auth-split label a { display: inline-block; padding-block: 4px; margin-block: -4px; }
+  .tips-dot { width: 24px; height: 24px; background: none; position: relative; }
+  .tips-dot::after {
+    content: ''; position: absolute; top: 50%; left: 50%; width: 7px; height: 7px;
+    transform: translate(-50%, -50%); border-radius: 999px; background: rgba(255,255,255,0.22);
+    transition: width 0.35s ease, background 0.35s ease;
+  }
+  .tips-dot:hover { background: none; }
+  .tips-dot:hover::after { background: rgba(255,255,255,0.45); }
+  .tips-dot.is-on { width: 36px; background: none; }
+  .tips-dot.is-on::after { width: 22px; background: #5EEAD4; }
+  .tips-dots { gap: 0; }
+}
+/* The storage notice reserves its own height at the end of the page while visible:
+   the app shell's scroller gets a spacer, a public page gets body padding. */
+html[data-storage-notice] .page-content::after { content: ''; flex: 0 0 var(--storage-notice-h, 0px); }
+html[data-storage-notice] body:not(:has(.page-content)) { padding-bottom: var(--storage-notice-h, 0px); }

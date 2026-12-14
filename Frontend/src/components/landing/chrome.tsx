@@ -175,7 +175,7 @@ export function Nav(props: ChromeProps) {
  return (
  <header>
  <nav aria-label={L.nav.ariaLabel} className={`nav-shell${scrolled || menuOpen ? ' is-scrolled' : ''}`}>
- <a href={props.onHome ? '#top' : localizeHref('/', lang)} aria-label="StockAI" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+ <a href={props.onHome ? '#top' : localizeHref('/', lang)} aria-label="StockAI" className="nav-brand" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
  <BrandMark size={36} />
  </a>
  <div className="nav-links">

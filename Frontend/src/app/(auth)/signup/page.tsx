@@ -296,7 +296,7 @@ function SignupPageContent() {
                     value={form.whatsapp_number} required
                     onChange={v => set('whatsapp_number', v)}
                   />
-                  <p style={{ margin: '6px 0 0', fontSize: 11.5, color: 'var(--a-muted)', lineHeight: 1.45 }}>
+                  <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--a-muted)', lineHeight: 1.45 }}>
                     {t('auth.whatsapp_hint')}
                   </p>
                 </div>

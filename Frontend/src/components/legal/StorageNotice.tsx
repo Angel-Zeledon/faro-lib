@@ -1,7 +1,7 @@
 'use client'
 // SiteLink: on an English page (or for an English user) /cookies is /en/cookies.
 import Link from '@/components/landing/SiteLink'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { noticePending, recordNoticeSeen } from '@/lib/consent'
@@ -16,9 +16,9 @@ import { LEGAL_PATHS } from '@/components/landing/legalPaths'
  * functional, which needs no consent, so there is no "accept all" here —
  * `lib/consent.ts` explains what changes if that ever stops being true.
  *
- * Placement: bottom-left card on a wide screen, a strip with a margin on a
- * phone. Inside the app on a phone the bottom tab bar owns the last 56px, so
- * the notice sits above it rather than over the navigation.
+ * Placement: bottom-left card on a wide screen, a compact strip (about 56px) on a
+ * phone. It sits above the bottom tab bar and any sticky action bar, and while
+ * visible it reserves its own height at the end of the page.
  *
  * `suppress` keeps it off the sign-in and sign-up screens: there it covered
  * the submit button on a phone (measured at 360px), and /signup and /prueba
@@ -32,6 +32,7 @@ export default function StorageNotice({ suppress = false }: { suppress?: boolean
   // it first and removing it after would flash it at everyone who closed it.
   const [open, setOpen] = useState(false)
   const [lift, setLift] = useState(0)
+  const barRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (noticePending()) setOpen(true)
@@ -39,9 +40,17 @@ export default function StorageNotice({ suppress = false }: { suppress?: boolean
 
   useEffect(() => {
     if (!open || suppress) return
+    // Lift above whatever is pinned to the bottom edge: the phone tab bar and a
+    // page's sticky action bar. What counts is how far the highest one reaches up.
     const measure = () => {
-      const bar = document.querySelector('[data-mobile-tabbar]')
-      setLift(bar ? bar.getBoundingClientRect().height : 0)
+      const vh = window.innerHeight
+      let reach = 0
+      document.querySelectorAll('[data-mobile-tabbar], [data-sticky-actions]').forEach(el => {
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0 || r.top < vh / 2 || r.top >= vh) return
+        reach = Math.max(reach, vh - r.top)
+      })
+      setLift(Math.round(reach))
     }
     measure()
     window.addEventListener('resize', measure)
@@ -51,7 +60,30 @@ export default function StorageNotice({ suppress = false }: { suppress?: boolean
     return () => { window.removeEventListener('resize', measure); ids.forEach(window.clearTimeout) }
   }, [open, suppress, pathname])
 
-  if (!open || suppress) return null
+  const shown = open && !suppress
+
+  // While visible, the notice reserves its own height at the end of the page
+  // (`--storage-notice-h`, consumed by the Responsive: public pages block in
+  // globals.css), so it never covers the last row or the last button.
+  useEffect(() => {
+    const root = document.documentElement
+    if (!shown) return
+    const el = barRef.current
+    const apply = () => {
+      const h = el ? Math.round(el.getBoundingClientRect().height) : 0
+      root.style.setProperty('--storage-notice-h', `${h + 12}px`)
+      root.setAttribute('data-storage-notice', '')
+    }
+    apply()
+    window.addEventListener('resize', apply)
+    return () => {
+      window.removeEventListener('resize', apply)
+      root.style.removeProperty('--storage-notice-h')
+      root.removeAttribute('data-storage-notice')
+    }
+  }, [shown])
+
+  if (!shown) return null
 
   function close() {
     recordNoticeSeen()
@@ -63,7 +95,8 @@ export default function StorageNotice({ suppress = false }: { suppress?: boolean
       role="region"
       aria-label={t('legal.notice_label')}
       className="storage-notice"
-      style={{ bottom: `calc(${lift}px + 16px)` }}
+      ref={barRef}
+      style={{ bottom: `calc(${lift}px + 8px + var(--safe-bottom, 0px))` }}
     >
       <style dangerouslySetInnerHTML={{ __html: NOTICE_CSS }} />
       <p>
@@ -96,9 +129,15 @@ const NOTICE_CSS = `
 }
 .storage-notice-ok:hover { border-color: var(--accent); color: var(--accent); }
 .storage-notice button:focus-visible, .storage-notice a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Touch widths: a compact bar (about 56px) with a 44px button. */
+@media (width < 1280px) {
+ .storage-notice-ok { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+}
 @media (max-width: 760px) {
- .storage-notice { left: 12px; right: auto; width: calc(100vw - 24px); }
- .storage-notice-ok { min-height: 44px; }
+ .storage-notice { left: 12px; right: auto; width: calc(100vw - 24px); gap: 8px; padding: 4px 6px 4px 12px; border-radius: 12px; min-height: 56px; }
+ .storage-notice p { font-size: 12px; line-height: 1.3; }
+ .storage-notice a { white-space: normal; }
+ .storage-notice-ok { padding: 0 10px; font-size: 13px; }
 }
 @keyframes storage-notice-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .storage-notice { animation: none; } }
