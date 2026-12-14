@@ -5008,6 +5008,26 @@ SKU.
   or 14 days their default-15 SKUs are Panel-sized and never reach the MILP
   input they inspect.
 
+**O1 follow-up (Wave A polish, fix round 2) — the MILP keeps the Panel's
+safety stock.** Once the horizon reached lead time + review for most of the
+catalogue, the MILP (no safety-stock term) bought less than the Panel for the
+same SKU: 40 against 59 in `test_usable_stock_expiry`. The engine now takes
+`OptimizationInput.safety_stock` ({(sku, warehouse): units}) and adds a soft
+floor `inv + below >= ceil(SS)` per bucket from the first one an order can
+land in, `below` charged the stockout penalty — never infeasible, and no
+floor before the lead time (it would only ration customers to keep the
+cushion). `short <= demand` stops an "unmet demand" from minting stock that
+stands in for the floor. The floor is whole units because orders are: held
+at 18.1 the plan bought 58 and left 0.1 unmet. SS is read off the
+per-warehouse semáforo rows (`get_inventory_status_by_warehouse`, new
+`safety_stock` key — the cushion inside `reorder_point`), not re-derived. The
+greedy fallback orders up to the same floor. Lines carry `safety_stock`,
+`safety_stock_shortfall` (most units under it in any bucket, including those
+before the order can land) and `safety_stock_met`; /compras prints the dip.
+Tests: `ForecastingCore/tests/test_optimizer_safety_floor.py`,
+`backend/tests/test_usable_stock_expiry.py` (59 = the Panel's, 219 at 30
+days, the flag at 50 on hand).
+
 **O3 — purchase orders have a paid state; the calendar says what it does not
 know.**
 
