@@ -468,13 +468,15 @@ def reforecast(
     *,
     max_shift_buckets: Optional[float] = None,
     allow_refit: bool = True,
+    unknown_demand: Optional[pd.DataFrame] = None,
 ) -> ReforecastResult:
     """A fresh forecast from ``artifacts`` over ``new_history``.
 
     ``config`` is the ``SessionConfig`` to forecast under (its business rules
     drive the inventory recommendations); its input schema must equal the one the
     artifacts were trained with. ``horizon`` defaults to ``config.forecast.horizon``.
-    Raises ``ReforecastRefused``."""
+    ``unknown_demand``: rows the caller removed from ``new_history`` for an
+    empty quantity (see ``prepare_history``). Raises ``ReforecastRefused``."""
     from forecasting_core.ensemble.ensemble import WeightedEnsemble
     from forecasting_core.pipelines.pipeline import Pipeline
 
@@ -485,7 +487,7 @@ def reforecast(
     cfg.forecast.horizon = h
 
     _check_columns(cfg, new_history)
-    df = prepare_history(cfg, new_history)
+    df = prepare_history(cfg, new_history, unknown=unknown_demand)
     if df.empty:
         raise ReforecastRefused("schema_incompatible", "The new history has no usable rows.",
                                 {"missing_columns": ""})

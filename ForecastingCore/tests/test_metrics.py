@@ -32,9 +32,10 @@ class TestScalarMetrics:
         assert abs(rmse([10, 20], [12, 18]) - 2.0) < 1e-9
 
     def test_wape_zero_target(self):
-        # denominator is protected by 1e-8
+        # WAPE is undefined when there is no demand: NaN, never a huge number
+        # that could rank a model (audit task 3).
         result = wape([0, 0, 0], [1, 1, 1])
-        assert result > 0  # large but not inf/nan
+        assert np.isnan(result)
 
     def test_wape_perfect(self):
         assert wape([10, 20], [10, 20]) == 0.0
@@ -167,7 +168,9 @@ class TestGlobalWapeDelegatesToWape:
         assert global_wape(y, yhat) == wape(y, yhat)
 
     def test_matches_wape_on_zero_actuals(self):
-        assert global_wape([0, 0, 0], [1, 2, 3]) == wape([0, 0, 0], [1, 2, 3])
+        # Both are undefined (NaN) on all-zero actuals.
+        assert np.isnan(global_wape([0, 0, 0], [1, 2, 3]))
+        assert np.isnan(wape([0, 0, 0], [1, 2, 3]))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -181,7 +184,7 @@ class TestGlobalWapeBusinessLoss:
 
     def test_global_wape_all_zero_y(self):
         result = global_wape([0, 0], [1, 1])
-        assert np.isfinite(result)
+        assert np.isnan(result)  # undefined, not a sentinel
 
     def test_business_loss_zero_errors(self):
         assert business_loss([10, 20], [10, 20]) == 0.0

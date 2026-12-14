@@ -414,9 +414,26 @@ forecast_df = engine.predict(horizon=14)   # No retraining needed
   "business": {"service_level": 0.95, "lead_time_days": 7,
                "holding_cost_pct": 0.20, "stockout_cost_multiplier": 3.0},
   "transforms": {"sales": {"impute": "median", "scale": "log"},
-                 "price": {"scale": "minmax"}, "region": {"encode": "label"}}
+                 "price": {"scale": "minmax"}, "region": {"encode": "label"}},
+  "cleaning": {"complete_calendar": true, "clip_outliers": true}
 }
 ```
+
+`cleaning` (both default `true`): `complete_calendar` gives every daily/weekly
+series a demand-0 row for each trading day of the file (a date some series has
+a row for) from its first observation on — an
+export that lists only the days with a sale otherwise reads a slow mover as one
+that never sells zero. A day the file has with an empty quantity is unknown and
+never filled (callers that drop such rows pass them as `unknown` /
+`ForecastEngine.unknown_demand`). The gate offers it as `sparse_calendar`
+(`calendar_complete` / `calendar_leave`). `clip_outliers` is the engine's
+IQR×3 safety clip; turn it off when the user chose their own outlier
+treatment. Rows flagged by `columns.promo` are never clipped. Without stock
+data (`columns.inventory` empty), a run of k ≥ 3 zeros whose expected count by
+chance over the whole history, (n−k+1)(1−p0)p0^k, is below 1 % is read as a
+suspected stockout and lifted like a stock-confirmed one — up to 28 days (14
+when it reaches the end of the history), converted to each series' own
+buckets; longer runs are reported as possibly discontinued and left alone. Every change is reported in the run's corrections.
 
 ```python
 engine = ForecastEngine.from_config("session_config.json")

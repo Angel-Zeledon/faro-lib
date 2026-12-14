@@ -109,6 +109,9 @@ OPTION_EFFECTS: dict = {
     "gaps_forward_fill":            {"issue_type": "dataset_wide_gap",       "prep": "gap_fill"},
     "gaps_interpolate":             {"issue_type": "dataset_wide_gap",       "prep": "gap_fill"},
     "gaps_leave":                   {"issue_type": "dataset_wide_gap",       "prep": "gap_fill"},
+    # 7b — per-product missing days (the engine's calendar completion)
+    "calendar_complete":            {"issue_type": "sparse_calendar",        "prep": "calendar_completion"},
+    "calendar_leave":               {"issue_type": "sparse_calendar",        "prep": "calendar_completion"},
     # 8 — non-numeric values in a minority of rows
     "non_numeric_strip_symbols":    {"issue_type": "non_numeric_target",     "prep": "non_numeric"},
     "non_numeric_as_zero":          {"issue_type": "non_numeric_target",     "prep": "non_numeric"},
@@ -806,6 +809,66 @@ def detect_dataset_wide_gap(df: pd.DataFrame, date_col: Optional[str],
 _CURRENCY_STRIP = re.compile(r"[^0-9,.\-]")
 
 
+def detect_sparse_calendar(df: pd.DataFrame, date_col: Optional[str],
+                           target_col: Optional[str],
+                           series_col: Optional[str]) -> list:
+    """The file lists a product only on the days it sold.
+
+    Not a fault — it is how most ERPs export — and the engine's answer is a
+    default, not a gate: every series gets a demand-0 row for each trading day
+    it has no row for (data/calendar_fill.py), so a slow mover is read as one.
+    But it writes rows the user never sent, so it is said here with the count,
+    and the user can decline it: a file whose missing days really are unknown
+    (a store that did not report) should not have them read as zero sales.
+    """
+    if not date_col or not target_col or not series_col:
+        return []
+    if any(c not in df.columns for c in (date_col, target_col, series_col)):
+        return []
+    from forecasting_core.data.calendar_fill import preview_calendar_completion
+    try:
+        frame = df[[series_col, date_col, target_col]].copy()
+        # The reading the loader will apply (data/loader.py): a column that can
+        # only be day-first is parsed day-first, or every day past the 12th is
+        # lost and the count describes a different file.
+        dayfirst = detect_determined_date_order(df, date_col) == DATE_ORDER_DAY_FIRST
+        frame[date_col] = pd.to_datetime(frame[date_col], errors="coerce",
+                                         dayfirst=dayfirst)
+        frame = frame.dropna(subset=[date_col])
+        report = preview_calendar_completion(frame, date_col, target_col, [series_col])
+    except Exception:
+        return []
+    n_rows = int(report.n_rows_added)
+    if not n_rows:
+        return []
+    n_skus = len(report.skus_affected)
+    pct = round((report.growth_factor - 1.0) * 100, 1)
+    return [_issue(
+        "sparse_calendar", "info",
+        f"{n_skus} product(s) have no row on {n_rows} trading day(s) on which other "
+        f"products do. By default those days are read as zero sales ({pct}% more rows).",
+        ADVISORY,
+        params={"n_rows": n_rows, "n_skus": n_skus, "pct": pct,
+                "cadence": report.cadence},
+        remediations=[
+            _opt("calendar_complete",
+                 f"Read the {n_rows} missing day(s) as zero sales.",
+                 "Right when the file lists only the days a product sold — what most "
+                 "systems export. A slow mover is then recognised as one. If a product "
+                 "really did sell on those days and the rows were lost, its demand is "
+                 "understated.",
+                 params={"n_rows": n_rows, "n_skus": n_skus}, recommended=True),
+            _opt("calendar_leave",
+                 "Leave the missing days out.",
+                 "Each product trains only on the days it has a row. A product that "
+                 "sells two days a week is read as one that sells every day, so its "
+                 "forecast comes out high and the intermittent-demand models are "
+                 "never tried on it.",
+                 params={"n_rows": n_rows, "n_skus": n_skus}),
+        ],
+    )]
+
+
 def detect_non_numeric_target(df: pd.DataFrame, target_col: Optional[str]) -> list:
     """`N/D`, `-`, `$10`, `10 kg` — text where a quantity belongs.
 
@@ -879,14 +942,15 @@ def detect_non_numeric_target(df: pd.DataFrame, target_col: Optional[str]) -> li
 
 def detect_censored_demand(canonical_mapping: Optional[dict],
                            stock_history: bool = False) -> list:
-    """Detectable, unfixable, and it must still be said.
+    """Detectable, only partly fixable, and it must still be said.
 
-    Without stock history there is no way to tell "sold none" from "had none to
-    sell". Every stockout is read as zero demand, the forecast is biased down,
-    the reorder point follows it down, and the next stockout is more likely than
-    the last. There is no remediation — only a column the user does not have —
-    so this is a statement, not a gate. Saying nothing would leave the bias in
-    place AND unmentioned, which is how it survived this long.
+    Without stock history "sold none" and "had none to sell" look the same.
+    The engine estimates the clearest case — a run of zeros a steady seller
+    would almost never produce by chance (data/censoring.py,
+    `recover_suspected_stockouts`) — but a short or ambiguous stockout still
+    reads as zero demand, and only a stock column makes the reading exact.
+    There is no option to offer, only a column the user does not have, so this
+    is a statement, not a gate.
 
     `stock_history`: the caller found the tenant's own daily stock snapshots
     covering this file, and the run will judge stockouts from them (see
@@ -913,9 +977,10 @@ def detect_censored_demand(canonical_mapping: Optional[dict],
         )]
     return [_issue(
         "censored_demand_no_inventory", "info",
-        "No stock column is mapped, so a day with no sales cannot be told apart from a day "
-        "with nothing on the shelf. Demand is measured low wherever the product was out of "
-        "stock, and the forecast will run conservative.",
+        "No stock column is mapped, so stockouts are estimated: a run of days with no "
+        "sales on a product that almost never stops selling is read as out of stock and "
+        "raised to what it had been selling. Long absences are reported, not raised. A "
+        "stock column makes this exact.",
         ADVISORY,
         params={"missing_field": "inventory"},
         remediable=False,
@@ -1065,6 +1130,7 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
     found += detect_target_looks_like_money(df, target_col)
     found += detect_cumulative_demand(df, date_col, target_col, series_col)
     found += detect_dataset_wide_gap(df, date_col, series_col)
+    found += detect_sparse_calendar(df, date_col, target_col, series_col)
     found += detect_censored_demand(canonical_mapping, stock_history=stock_history)
     found += detect_customer_columns_not_key(df, series_keys or [series_col, group_col])
 

@@ -14,8 +14,16 @@ Example:
     # → {"mae": 4.2, "rmse": 5.8, "wape": 0.12, "bias": -0.3, "mape": 0.09, "smape": 0.10}
 """
 
+import contextvars
+from contextlib import contextmanager
+from typing import Dict, Iterator, List, Optional
+
 import numpy as np
-from typing import Dict, List
+
+# Below this, a sum of |actual| is "no demand at all", and a ratio over it is
+# undefined rather than enormous. The old `+ 1e-8` turned a validation window
+# with no sales into a WAPE of ~1e9, which reached the metrics table raw.
+UNDEFINED_DENOMINATOR = 1e-9
 
 
 def mae(y, yhat) -> float:
@@ -25,16 +33,32 @@ def rmse(y, yhat) -> float:
     return float(np.sqrt(np.mean((np.array(y, float) - np.array(yhat, float)) ** 2)))
 
 def wape(y, yhat) -> float:
+    """sum|error| / sum|actual|. NaN when there was no demand to weight by:
+    "how wrong, relative to what sold" has no answer when nothing sold, and a
+    NaN is read as missing by every consumer — champion selection, the session
+    accuracy, the metrics table — where 1e9 was read as a score."""
     y, yhat = np.array(y, float), np.array(yhat, float)
-    return float(np.sum(np.abs(y - yhat)) / (np.sum(np.abs(y)) + 1e-8))
+    denominator = float(np.sum(np.abs(y)))
+    if denominator < UNDEFINED_DENOMINATOR:
+        return float("nan")
+    return float(np.sum(np.abs(y - yhat)) / denominator)
 
 def bias(y, yhat) -> float:
     """Mean signed error. Positive = over-forecast, negative = under-forecast."""
     return float(np.mean(np.array(yhat, float) - np.array(y, float)))
 
-def mape(y, yhat, eps: float = 1e-8) -> float:
+def mape(y, yhat, eps: float = UNDEFINED_DENOMINATOR) -> float:
+    """Mean |error| / |actual| over the points where something was sold.
+
+    A point with no demand has no percentage error, so it is left out rather
+    than divided by an epsilon (one zero day used to put the whole SKU's MAPE
+    in the hundreds of millions). NaN when no point had demand at all.
+    """
     y, yhat = np.array(y, float), np.array(yhat, float)
-    return float(np.mean(np.abs((y - yhat) / (np.abs(y) + eps))))
+    defined = np.abs(y) >= eps
+    if not defined.any():
+        return float("nan")
+    return float(np.mean(np.abs((y[defined] - yhat[defined]) / np.abs(y[defined]))))
 
 def smape(y, yhat, eps: float = 1e-8) -> float:
     """Symmetric MAPE. Bounded in [0, 2]; avoids MAPE's blow-up near y≈0."""
@@ -63,6 +87,38 @@ DEFAULT_STOCKOUT_MULTIPLIER = 3.0
 # every model family. `cost` is the one-step-ahead version, kept for results
 # produced before that existed; `wape` and `mae` are the pre-cost fallbacks.
 CHAMPION_METRIC_ORDER = ("cost_horizon", "cost", "wape", "mae")
+
+# The tenant's configured multiplier for the run in progress. Every model
+# runner scores with `evaluate_all(y, yhat)` and was written before the setting
+# reached this module, so instead of re-plumbing a parameter through each of
+# them the pipeline opens a scope (`stockout_multiplier_scope`) for the run and
+# `evaluate_all` reads it whenever its caller passes nothing. A context
+# variable rather than a module global: two sessions training at once in the
+# same worker process must not score with each other's multiplier.
+_RUN_STOCKOUT_MULTIPLIER: contextvars.ContextVar[Optional[float]] = (
+    contextvars.ContextVar("stockout_multiplier", default=None))
+
+
+@contextmanager
+def stockout_multiplier_scope(multiplier: Optional[float]) -> Iterator[None]:
+    """Score every `evaluate_all` call inside the block with `multiplier`.
+
+    Context variables do not follow work into a thread pool on their own: a
+    caller that fans scoring out to worker threads has to submit through
+    `contextvars.copy_context().run` for the scope to reach them.
+    """
+    token = _RUN_STOCKOUT_MULTIPLIER.set(
+        None if multiplier is None else float(multiplier))
+    try:
+        yield
+    finally:
+        _RUN_STOCKOUT_MULTIPLIER.reset(token)
+
+
+def current_stockout_multiplier() -> float:
+    """The multiplier of the enclosing scope, or the product default."""
+    value = _RUN_STOCKOUT_MULTIPLIER.get()
+    return DEFAULT_STOCKOUT_MULTIPLIER if value is None else value
 
 
 def asymmetric_cost(y, yhat, stockout_multiplier: float = DEFAULT_STOCKOUT_MULTIPLIER) -> float:
@@ -104,8 +160,14 @@ def pinball_loss(y, yhat, quantile: float) -> float:
     return float(np.mean(np.maximum(q * diff, (q - 1.0) * diff)))
 
 
-def evaluate_all(y, yhat, stockout_multiplier: float = DEFAULT_STOCKOUT_MULTIPLIER) -> Dict[str, float]:
-    """All metrics in one dict, including the asymmetric `cost`."""
+def evaluate_all(y, yhat, stockout_multiplier: Optional[float] = None) -> Dict[str, float]:
+    """All metrics in one dict, including the asymmetric `cost`.
+
+    `stockout_multiplier` None means the run's configured value (see
+    `stockout_multiplier_scope`), or the product default outside a run.
+    """
+    if stockout_multiplier is None:
+        stockout_multiplier = current_stockout_multiplier()
     return {"mae": mae(y, yhat), "rmse": rmse(y, yhat),
             "wape": wape(y, yhat), "bias": bias(y, yhat),
             "mape": mape(y, yhat), "smape": smape(y, yhat),

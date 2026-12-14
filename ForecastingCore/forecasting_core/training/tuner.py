@@ -12,12 +12,12 @@ Example:
 from __future__ import annotations
 
 import logging
-from typing import Dict, Any
+from typing import Any, Dict, Optional
 
 import numpy as np
 import pandas as pd
 
-from forecasting_core.evaluation.metrics import asymmetric_cost, DEFAULT_STOCKOUT_MULTIPLIER
+from forecasting_core.evaluation.metrics import asymmetric_cost, current_stockout_multiplier
 from forecasting_core.training.trainer import WalkForwardSplitter
 
 log = logging.getLogger(__name__)
@@ -109,7 +109,9 @@ class HyperparamTuner:
         cv_splits:            Walk-forward splits used in the objective (default 3).
         gap:                  Buckets withheld before each test window (default 0 — off).
         stockout_multiplier:  How much worse a shortfall is than a surplus of the
-                              same size (default DEFAULT_STOCKOUT_MULTIPLIER).
+                              same size. None (default): the run's configured
+                              value (evaluation.metrics.stockout_multiplier_scope),
+                              or DEFAULT_STOCKOUT_MULTIPLIER outside a run.
     """
 
     def __init__(
@@ -119,7 +121,7 @@ class HyperparamTuner:
         timeout: int = 300,
         cv_splits: int = 3,
         gap: int = 0,
-        stockout_multiplier: float = DEFAULT_STOCKOUT_MULTIPLIER,
+        stockout_multiplier: Optional[float] = None,
         fixed_params: Dict[str, Any] = None,
     ):
         # Held constant in every trial and overriding any sampled value — the
@@ -131,7 +133,9 @@ class HyperparamTuner:
         self.timeout              = timeout
         self.cv_splits            = cv_splits
         self.gap                  = max(0, int(gap))
-        self.stockout_multiplier  = stockout_multiplier
+        self.stockout_multiplier  = (current_stockout_multiplier()
+                                     if stockout_multiplier is None
+                                     else float(stockout_multiplier))
 
     # ------------------------------------------------------------------
     # Public API

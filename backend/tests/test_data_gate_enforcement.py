@@ -395,6 +395,28 @@ class TestTheOptionsChangeTheDataAsClaimed:
             == [5.0, 0.0, 7.0]
         assert len(runner._apply_null_target_policy(df, "cantidad", "drop")) == 2
 
+    def test_dropped_rows_are_recorded_as_unknown_not_forgotten(self):
+        """The engine completes each product's calendar with zeros. A row the
+        user chose to drop for an empty or unreadable quantity must reach it
+        as UNKNOWN, or completion writes back the 0 the user declined."""
+        df = pd.DataFrame({"sku": ["A", "A", "A", "B"],
+                           "fecha": ["2025-01-01", "2025-01-02", "2025-01-03", "2025-01-01"],
+                           "cantidad": ["5", None, "N/D", "4"]})
+        unknown: list = []
+        out = runner._apply_non_numeric_policy(df, "cantidad", "drop", unknown=unknown)
+        out = runner._apply_null_target_policy(out, "cantidad", "drop", unknown=unknown)
+        assert len(out) == 2
+        recorded = pd.concat(unknown)
+        assert sorted(recorded["fecha"]) == ["2025-01-02", "2025-01-03"]
+        assert set(recorded["sku"]) == {"A"}
+
+    def test_unknown_rows_follow_the_unified_product_codes(self):
+        before = pd.DataFrame({"sku": ["SKU-1", "SKU-1", " sku-1 "], "cantidad": [1, 2, 3]})
+        after = runner._unify_group_values(before, ["sku"])
+        unknown = pd.DataFrame({"sku": ["sku-1"], "fecha": ["2025-01-05"]})
+        mapped = runner._follow_unified_keys(unknown, before, after, ["sku"])
+        assert mapped["sku"].tolist() == ["SKU-1"]
+
     def test_gap_strategies_assert_different_things_about_the_hole(self):
         """Jan 4 and 5 are missing. Each strategy claims something different
         about what happened on those two days — that claim is the choice."""
@@ -464,3 +486,80 @@ class TestNoOptionIsOfferedWithoutAnImplementation:
         # and that is exactly what the user asserted.
         r = client.post(f"/api/v1/sessions/{sid}/train", headers=auth_headers)
         assert r.status_code == 202, r.text
+
+
+class TestDroppedQuantitiesStayUnknownThroughReforecast:
+    """The runner drops rows with an empty quantity when the user chose to. The
+    engine's calendar completion must not write them back as zero sales — not
+    in training, and not in the two paths that re-prepare the history: the
+    artifact bundle written after training and a later re-forecast."""
+
+    CONFIG = {
+        "name": "dropped-then-reforecast",
+        "columns": {"target": "cantidad", "date": "fecha", "group_keys": ["producto"]},
+        "models": {"croston": {}},
+        "training": {"train_ratio": 0.8, "walk_forward": True, "wfv_splits": 2,
+                     "min_history": 20, "max_workers": 1},
+        "forecast": {"horizon": 5},
+        "routing": {"enabled": False},
+    }
+
+    def _prepared_engine(self):
+        import numpy as np
+        from forecasting_core.engine import ForecastEngine
+
+        rng = np.random.default_rng(4)
+        dates = pd.date_range("2026-03-02", periods=90, freq="D")
+        df = pd.concat([
+            pd.DataFrame({"fecha": dates, "producto": sku,
+                          "cantidad": rng.poisson(level, 90).astype(float)})
+            for sku, level in (("A", 20), ("B", 30))
+        ], ignore_index=True)
+        gone = dates[[30, 31, 60]]
+        df.loc[(df["producto"] == "A") & df["fecha"].isin(gone), "cantidad"] = np.nan
+
+        # What run_training_job does for `null_target_drop_rows`.
+        unknown: list = []
+        df = runner._apply_null_target_policy(df, "cantidad", "drop", unknown=unknown)
+        engine = ForecastEngine.from_dict(self.CONFIG)
+        engine.load_data(df)
+        engine.unknown_demand = runner._unknown_demand_frame(unknown, "fecha", ["producto"])
+        return engine, gone
+
+    def test_neither_the_bundle_nor_the_reforecast_refills_them(self, monkeypatch):
+        import importlib
+
+        from forecasting_core.reforecast import load_artifact_set
+
+        # The package re-exports a FUNCTION named `reforecast`; the module the
+        # entry point lives in has to be fetched by its dotted name.
+        bundle_mod = importlib.import_module("forecasting_core.reforecast.bundle")
+        reforecast_mod = importlib.import_module("forecasting_core.reforecast.reforecast")
+
+        prepared: dict = {}
+
+        def spy(name, original):
+            def wrapped(*args, **kwargs):
+                out = original(*args, **kwargs)
+                prepared[name] = out
+                return out
+            return wrapped
+
+        monkeypatch.setattr(bundle_mod, "prepare_history",
+                            spy("bundle", bundle_mod.prepare_history))
+        monkeypatch.setattr(reforecast_mod, "prepare_history",
+                            spy("reforecast", reforecast_mod.prepare_history))
+
+        engine, gone = self._prepared_engine()
+        engine.train()
+        artifact_set = engine.export_artifacts()
+
+        follow_up, _ = self._prepared_engine()
+        follow_up.reforecast(load_artifact_set(
+            [(f.family, f.data, f.sha256) for f in artifact_set.files]))
+
+        assert set(prepared) == {"bundle", "reforecast"}
+        for name, frame in prepared.items():
+            a_days = frame.loc[frame["producto"].astype(str) == "A", "fecha"]
+            assert not a_days.isin(gone).any(), name
+            assert len(a_days) == 90 - len(gone), name
