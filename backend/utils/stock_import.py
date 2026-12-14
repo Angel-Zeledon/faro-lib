@@ -18,6 +18,9 @@ import re
 import unicodedata
 from typing import Optional
 
+from forecasting_core.contract import formats
+from forecasting_core.contract.issues import FormatError
+
 # Canonical stock fields an imported file can fill. Mirrors the columns of
 # StockPatch in backend/api/v1/inventory.py — the import can never write a
 # field the direct PATCH endpoint would not accept.
@@ -271,21 +274,14 @@ def has_decimal_comma(samples: list[str]) -> bool:
     Deciding this once per FILE instead of per cell is what keeps "1,250" from
     being read as 1.25 in a file that means 1250 — the ambiguous cell inherits
     the answer its unambiguous neighbours already gave.
+
+    The per-cell verdict is the contract's (`formats.detect_number_format`); a
+    cell only counts when it actually carries a comma.
     """
-    for raw in samples:
-        if raw and re.search(r",\d{1,2}(?!\d)", str(raw)):
-            return True
-        if raw and re.search(r",\d{4,}", str(raw)):
-            return True
-    return False
-
-
-# A cell that is a digit group, a dot, and exactly three more digits: "1.250".
-# It is 1250 in a dot-as-thousands file and 1.25 in a dot-as-decimals one, and
-# nothing inside the cell can tell you which.
-_DOT_THEN_THREE = re.compile(r"(?<!\d)\d{1,3}(?:\.\d{3})+(?!\d)")
-# A dot followed by one or two digits ("3.50"): only a decimal point does that.
-_DOT_DECIMAL = re.compile(r"\.\d{1,2}(?!\d)")
+    return any(
+        raw and "," in str(raw) and formats.detect_number_format([raw]).decimal == "comma"
+        for raw in samples
+    )
 
 
 def dot_is_ambiguous(samples: list[str]) -> list[str]:
@@ -308,15 +304,18 @@ def dot_is_ambiguous(samples: list[str]) -> list[str]:
     rather than a boolean is deliberate: the question the wizard asks has to
     quote the file ("does 1.250 mean 1,250 or 1.25?"), because that is the only
     form a person can answer without knowing what a thousands separator is.
+    A cell is ambiguous when the contract's detector asks `contract.ask.dot_thousands`
+    for it (`formats.detect_number_format`).
     """
     text_samples = [str(x) for x in samples if x not in (None, "")]
     if has_decimal_comma(text_samples):
         return []
-    if any(_DOT_DECIMAL.search(t) for t in text_samples):
+    verdicts = [(t, formats.detect_number_format([t])) for t in text_samples]
+    if any(v.decimal == "dot" for _, v in verdicts):
         return []
     seen: list[str] = []
-    for t in text_samples:
-        if _DOT_THEN_THREE.search(t) and t not in seen:
+    for t, verdict in verdicts:
+        if verdict.ask == "contract.ask.dot_thousands" and t not in seen:
             seen.append(t)
         if len(seen) >= 5:
             break
@@ -337,6 +336,10 @@ def parse_number(raw, decimal_comma: Optional[bool] = None,
     means "1.250" is 1250 in this file. It is only ever set from a person's
     reply in the import wizard — the parser does not guess it, because guessing
     it wrong divides a whole catalogue by a thousand and reports success.
+
+    The cell is cleaned here (sign, parentheses, a currency code or symbol next
+    to the figure); the figure itself is read by the contract's parser
+    (`formats.parse_number`), so one rule decides what "1.250" and "1,250" mean.
     """
     if raw is None:
         return None
@@ -375,36 +378,19 @@ def parse_number(raw, decimal_comma: Optional[bool] = None,
     if not text or re.search(r"[^\d.,]", text):
         return None
 
-    has_dot, has_comma = "." in text, "," in text
-    if has_dot and has_comma:
-        # Whichever separator comes last is the decimal one.
-        if text.rfind(",") > text.rfind("."):
-            text = text.replace(".", "").replace(",", ".")
-        else:
-            text = text.replace(",", "")
-    elif has_comma:
-        groups = text.split(",")
-        looks_like_thousands = len(groups) > 1 and all(len(g) == 3 for g in groups[1:])
-        use_decimal = not looks_like_thousands if decimal_comma is None else decimal_comma
-        text = text.replace(",", "." if use_decimal else "")
-    elif has_dot:
-        groups = text.split(".")
-        # "1.234.567" is a thousands-formatted integer, never a decimal.
-        if len(groups) > 2 and all(len(g) == 3 for g in groups[1:]):
-            text = text.replace(".", "")
-        elif len(groups) == 2 and len(groups[1]) == 3 and (decimal_comma or thousands_dot):
-            # A lone dot before exactly 3 digits is a thousands separator when
-            # the file writes decimals with a comma — or when the user answered
-            # that it does (thousands_dot).
-            text = text.replace(".", "")
-
-    if not re.fullmatch(r"\d*\.?\d+(?:[eE][+-]?\d+)?", text):
+    # A decimal-comma file (or the answer "dots are thousands") reads a lone dot
+    # before three digits as thousands; a cell that mark cannot read ("3.5") falls
+    # back to the contract's per-cell reading instead of failing.
+    marks = ("comma", "auto") if (decimal_comma or thousands_dot) else ("auto",)
+    for mark in marks:
+        try:
+            value = formats.parse_number(text, decimal=mark)
+        except FormatError:
+            continue
+        break
+    else:
         return None
-    try:
-        value = float(text)
-    except ValueError:
-        return None
-    if value != value or value in (float("inf"), float("-inf")):  # NaN / inf
+    if value is None:
         return None
     return -value if negative else value
 

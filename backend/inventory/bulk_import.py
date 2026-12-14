@@ -28,6 +28,8 @@ import logging
 import re
 from typing import Optional
 
+from forecasting_core.contract.aliases import v1_alias_table
+
 from backend.config import settings
 from backend.errors import AppError
 from backend.utils import stock_import
@@ -71,95 +73,41 @@ SUPPLIER_INT_FIELDS = (
 )
 SUPPLIER_TEXT_FIELDS = ("name", "email", "phone", "whatsapp", "payment_terms", "notes")
 
-_SUPPLIER_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("name", (
-        "name", "supplier", "supplier name", "vendor", "nombre", "proveedor",
-        "nombre proveedor", "nombre del proveedor", "razon social", "empresa",
-        "suplidor",
-    )),
-    ("email", (
-        "email", "e mail", "mail", "correo", "correo electronico", "email address",
-    )),
-    ("whatsapp", (
-        "whatsapp", "whats app", "wa", "numero whatsapp", "whatsapp number",
-    )),
-    ("phone", (
-        "phone", "telephone", "tel", "telefono", "celular", "movil", "contacto telefono",
-    )),
-    ("lead_time_days", (
-        "lead time days", "lead time", "leadtime", "dias entrega", "dias de entrega",
-        "tiempo entrega", "tiempo de entrega", "plazo entrega",
-    )),
-    ("lead_time_std", (
-        "lead time std", "lead time variability", "desviacion entrega",
-        "variabilidad entrega", "variacion entrega",
-    )),
-    ("review_period_days", (
-        "review period days", "review period", "periodo revision", "cadencia pedido",
-        "dias entre pedidos", "frecuencia pedido",
-    )),
-    ("payment_terms_days", (
-        "payment terms days", "credit days", "dias credito", "dias de credito",
-        "credito dias", "plazo pago dias",
-    )),
-    ("payment_terms", (
-        "payment terms", "terms", "condiciones pago", "condiciones de pago",
-        "terminos pago", "forma de pago", "plazo pago", "credito",
-    )),
-    ("notes", ("notes", "notas", "observaciones", "comentarios", "nota")),
-    ("min_order_value", (
-        "min order value", "minimum order value", "pedido minimo monto",
-        "monto minimo", "compra minima monto", "valor minimo pedido",
-    )),
-    ("min_order_units", (
-        "min order units", "minimum order units", "pedido minimo unidades",
-        "unidades minimas", "compra minima unidades",
-    )),
-    ("shipment_capacity_m3", (
-        "shipment capacity m3", "container m3", "capacidad m3", "capacidad contenedor m3",
-        "capacidad camion m3", "volumen contenedor",
-    )),
-    ("shipment_capacity_kg", (
-        "shipment capacity kg", "container kg", "capacidad kg", "capacidad contenedor kg",
-        "capacidad camion kg", "peso maximo envio",
-    )),
-    ("shipment_cost", (
-        "shipment cost", "freight cost", "costo flete", "flete", "costo envio",
-        "costo contenedor", "costo camion",
-    )),
-)
+# v1 field -> the contract column (entity E05 `suppliers`) that carries it, in the order the
+# fields are tried. The alias tables below are derived from the registry, so the v1 importer
+# and the v2 loader accept the same headers; every alias this importer ever accepted is kept.
+SUPPLIER_V1_COLUMNS = {
+    "name": "supplier_name",
+    "email": "email",
+    "whatsapp": "whatsapp",
+    "phone": "phone",
+    "lead_time_days": "lead_time_days",
+    "lead_time_std": "lead_time_std_days",
+    "review_period_days": "review_period_days",
+    "payment_terms_days": "payment_terms_days",
+    "payment_terms": "payment_terms",
+    "notes": "notes",
+    "min_order_value": "min_order_value",
+    "min_order_units": "min_order_units",
+    "shipment_capacity_m3": "shipment_capacity_m3",
+    "shipment_capacity_kg": "shipment_capacity_kg",
+    "shipment_cost": "shipment_cost",
+}
+_SUPPLIER_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = v1_alias_table("suppliers", SUPPLIER_V1_COLUMNS)
 
 PO_FIELDS = (
     "order_ref", "supplier", "sku", "qty", "unit_cost", "warehouse",
 )
-_PO_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("order_ref", (
-        "order ref", "order reference", "order", "order number", "order no", "po",
-        "po number", "po ref", "orden", "numero orden", "no orden", "orden de compra",
-        "oc", "numero oc", "referencia orden", "pedido", "numero pedido",
-    )),
-    ("supplier", (
-        "supplier", "supplier name", "vendor", "proveedor", "nombre proveedor",
-        "suplidor", "razon social",
-    )),
-    ("sku", (
-        "sku", "product code", "item code", "code", "codigo", "codigo producto",
-        "codigo articulo", "cod", "clave", "referencia", "ref", "item", "articulo",
-        "part number", "producto", "product", "descripcion", "description", "nombre",
-    )),
-    ("qty", (
-        "qty", "quantity", "order qty", "units", "cantidad", "cantidad pedida",
-        "cantidad ordenada", "unidades", "cant",
-    )),
-    ("unit_cost", (
-        "unit cost", "cost", "unit price", "price", "costo", "costo unitario",
-        "precio", "precio compra", "precio unitario", "precio de compra",
-    )),
-    ("warehouse", (
-        "warehouse", "destination", "destination warehouse", "bodega", "almacen",
-        "deposito", "sucursal", "destino", "bodega destino",
-    )),
-)
+# v1 field -> the contract column (entity E12 `supply_orders`), same idea as the suppliers table.
+PO_V1_COLUMNS = {
+    "order_ref": "order_ref",
+    "supplier": "supplier_code",
+    "sku": "item_code",
+    "qty": "ordered_qty",
+    "unit_cost": "unit_cost",
+    "warehouse": "location_code",
+}
+_PO_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = v1_alias_table("supply_orders", PO_V1_COLUMNS)
 
 # What the template files carry. English headers on purpose: they are the
 # canonical names the importer reads back verbatim (the Spanish aliases are for
