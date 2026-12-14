@@ -110,8 +110,12 @@ async def create_load(request: Request, user: CurrentUser = Depends(require_anal
         recipe_id = form.get("recipe_id") or manifest.get("recipe_id")
         stored = await _store_upload(user, upload)
     else:
+        cap = _size_cap(user)
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit():
+            _refuse_size(user, int(declared), cap)     # refused before a byte of the body is read
         raw_body = await request.body()
-        _refuse_size(user, len(raw_body), _size_cap(user))
+        _refuse_size(user, len(raw_body), cap)         # a sender that did not declare its length
         try:
             body = json.loads(raw_body)
         except ValueError:

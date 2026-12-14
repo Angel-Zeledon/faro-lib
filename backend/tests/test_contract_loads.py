@@ -874,3 +874,17 @@ def test_a_failure_that_attempted_no_restore_keeps_its_own_code(test_tenant, mon
     monkeypatch.setattr(appliers, "transaction", flaky_once)
     out = appliers._fail(tid, load["id"], RuntimeError("x"), from_status="undoing", to_status="applied")
     assert out["status"] == "applied" and out["error"] == "internal_error"
+
+
+def test_json_push_is_refused_by_content_length_before_the_body_is_read(client, analyst_headers, test_tenant, monkeypatch):
+    from starlette.requests import Request
+    from backend.api.v1 import data_contract
+    monkeypatch.setattr(data_contract, "_size_cap", lambda user: 200, raising=False)
+
+    async def never(self):
+        raise AssertionError("the body was read")
+
+    monkeypatch.setattr(Request, "body", never)
+    resp = client.post(f"{BASE}/loads", headers=analyst_headers, json={"entity": "suppliers", "rows": ROWS * 20})
+    assert resp.status_code == 413 and resp.json()["error_code"] == "file_too_large"
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (test_tenant["id"],))["n"] == 0
