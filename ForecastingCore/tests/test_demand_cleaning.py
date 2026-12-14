@@ -562,15 +562,40 @@ class TestSuspectedStockouts:
 
     @pytest.mark.parametrize("freq,caps", [
         ("D", (28, 14)),
-        # 14 // 7 = 2 is under the 3-bucket minimum run: the floor sets it.
-        ("W-MON", (4, 3)),
-        # 28 // 30 = 14 // 30 = 0: both caps are the floor, 3 months.
-        ("MS", (3, 3)),
+        # 14 // 7 = 2 is under the 3-bucket minimum run: no trailing run can
+        # be lifted (fix round 1 ruling), so the trailing cap is 0.
+        ("W-MON", (4, 0)),
+        # 28 // 30 = 0: the interior cap is the floor, 3 months; the trailing
+        # cap 14 // 30 = 0 lifts nothing.
+        ("MS", (3, 0)),
     ])
     def test_run_caps_per_cadence_are_the_documented_ones(self, freq, caps):
         """Wave A polish: the per-cadence table in `_run_caps`' docstring."""
         from forecasting_core.data.censoring import _run_caps
         assert _run_caps(pd.Series(pd.date_range("2024-01-01", periods=24, freq=freq))) == caps
+
+    @pytest.mark.parametrize("freq,n", [("MS", 36), ("W-MON", 60)])
+    def test_a_coarse_trailing_run_is_reported_not_lifted(self, freq, n):
+        """Fix round 1 ruling: the 14-day trailing cap is under the 3-bucket
+        minimum run at weekly and monthly grain, so with no stock data a run of
+        zeros reaching the end of the history is reported (maybe discontinued),
+        never lifted: 3 months (or 3 weeks) of invented sales for a product
+        that may be gone is the error the cap exists to avoid."""
+        dates = pd.date_range("2023-01-01", periods=n, freq=freq)
+        qty = np.random.default_rng(2).poisson(140, n).astype(float)
+        qty[-3:] = 0.0
+        df = pd.DataFrame({"date": dates, "sku": "M", "qty": qty})
+        out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
+        pd.testing.assert_frame_equal(out, df)
+        assert report.n_recovered == 0 and report.long_run_days == 3
+
+    def test_a_coarse_interior_run_is_still_lifted(self):
+        dates = pd.date_range("2023-01-01", periods=36, freq="MS")
+        qty = np.random.default_rng(2).poisson(140, 36).astype(float)
+        qty[20:23] = 0.0
+        out, report = recover_suspected_stockouts(
+            pd.DataFrame({"date": dates, "sku": "M", "qty": qty}), "date", "qty", "sku", "")
+        assert report.n_recovered == 3
 
     def test_a_sku_with_usable_stock_is_judged_by_its_stock_only(self):
         df = _steady(zeros=range(40, 46))
