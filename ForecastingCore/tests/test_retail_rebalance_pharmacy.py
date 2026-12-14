@@ -65,3 +65,46 @@ def test_substitution():
     assert set(out) == {"B", "C"}
     same = redistribute_demand({"A": 4, "B": 6}, {"A": True, "B": True}, transfer_rate=0.5)
     assert same == {"A": 4, "B": 6}
+
+
+def test_rebalance_default_lane_is_free_and_assumed():
+    # no lane A->B: default 1-day free lane, labelled assumed
+    out = rebalance({"A": 40}, {"B": 25}, unit_margin=3.0, lanes={})
+    assert len(out) == 1 and out[0].assumed_lane is True
+    assert out[0].transfer_cost == 0.0 and out[0].qty == pytest.approx(25.0)
+
+
+def test_rebalance_default_lane_ranks_with_real_lanes():
+    # donor C has no lane (free, assumed) so it beats A's priced lane
+    out = rebalance({"A": 40, "C": 40}, {"B": 25}, unit_margin=3.0, lanes={("A", "B"): Lane(per_unit=0.5)})
+    assert [(p.from_location, p.assumed_lane) for p in out] == [("C", True)]
+
+
+def test_rtv_consumes_lots_fefo():
+    # rate 1/day. L1 (60 d, 120 u) sells 60 -> return 60. L2 (80 d, 100 u): by day 80 only 80 units
+    # of demand exist and 60 went to L1, so 20 sell -> return 80 (not 100 - 80 = 20).
+    lots = [RtvLot("L2", 100, 80), RtvLot("L1", 120, 60)]  # given out of order
+    r = rtv_candidates(lots, window_days=90, daily_rate=1.0)
+    assert [(s.lot, s.qty_to_return) for s in r] == [("L1", pytest.approx(60.0)), ("L2", pytest.approx(80.0))]
+
+
+def test_rtv_expired_lot_does_not_consume_demand():
+    lots = [RtvLot("OLD", 500, -3), RtvLot("L1", 120, 60)]
+    r = rtv_candidates(lots, window_days=90, daily_rate=1.0)
+    assert [(s.lot, s.qty_to_return) for s in r] == [("L1", pytest.approx(60.0))]
+
+
+def test_substitution_nothing_in_stock_is_unserved():
+    out = redistribute_demand({"A": 4, "B": 6}, {"A": False, "B": False}, transfer_rate=0.5)
+    assert out == {"__unserved__": pytest.approx(10.0)}
+
+
+def test_substitution_zero_rates_split_equally():
+    out = redistribute_demand({"A": 4, "B": 0, "C": 0}, {"A": False, "B": True, "C": True}, transfer_rate=0.5)
+    assert out == pytest.approx({"B": 1.0, "C": 1.0})
+
+
+def test_transfer_rate_validated():
+    for bad in (-0.1, 1.1):
+        with pytest.raises(ValueError, match="transfer_rate"):
+            redistribute_demand({"A": 1}, {"A": True}, transfer_rate=bad)

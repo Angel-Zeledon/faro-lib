@@ -15,6 +15,9 @@ class Lane:
         return self.fixed + self.per_unit * qty
 
 
+DEFAULT_LANE = Lane(per_unit=0.0, fixed=0.0, assumed=True)
+
+
 @dataclass(frozen=True)
 class Proposal:
     from_location: str
@@ -29,9 +32,11 @@ def rebalance(excess: Mapping[str, float], shortage: Mapping[str, float], *, uni
               lanes: Mapping[tuple[str, str], Lane]) -> list[Proposal]:
     """Move excess to shortages when the transfer cost is below the margin at risk.
 
-    For each shortage location (sorted by name) donors are tried in order of the total transfer cost
-    of the quantity they would send (fixed + per_unit * qty), cheapest first. A donor with no lane is
-    skipped; a move that costs at least its margin at risk is not proposed.
+    Greedy ranking: shortage locations are served in name order; for each, donors are ranked by the
+    total transfer cost of the quantity they would send now (fixed + per_unit * min(excess, need)),
+    cheapest first, ties by name. A donor takes min(its remaining excess, remaining need); a move that
+    costs at least its margin at risk is not proposed (and the next donor is tried). A pair with no
+    lane uses the default 1-day free lane (``DEFAULT_LANE``), labelled ``assumed=True``.
     """
     left = {k: v for k, v in excess.items() if v > 0}
     out: list[Proposal] = []
@@ -41,8 +46,8 @@ def rebalance(excess: Mapping[str, float], shortage: Mapping[str, float], *, uni
             continue
         ranked = []
         for frm, avail in left.items():
-            lane = lanes.get((frm, to_loc))
-            if lane is None or avail <= 0:
+            lane = lanes.get((frm, to_loc), DEFAULT_LANE)
+            if avail <= 0:
                 continue
             ranked.append((lane.cost(min(avail, need)), frm, lane))
         ranked.sort(key=lambda t: (t[0], t[1]))
