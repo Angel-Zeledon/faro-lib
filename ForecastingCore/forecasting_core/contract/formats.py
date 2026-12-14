@@ -63,8 +63,9 @@ def normalise_key(s: Optional[str], kind: Literal["code", "name"] = "code", *,
 _CUR = "|".join(re.escape(c) for c in sorted(CURRENCY_SYMBOLS, key=len, reverse=True))
 _CUR_LEAD = re.compile(rf"^(?:{_CUR})(?=[\s\d\-(.,])\s*", re.IGNORECASE)
 _CUR_TRAIL = re.compile(rf"(?<=[\d)])\s*(?:{_CUR})$", re.IGNORECASE)
-_NUM_BODY = re.compile(r"^[\d.,\s']+$")
-_DOT_DECIMAL_ONLY_LEADING_ZERO = re.compile(r"^0\.\d+$")
+_NUM_BODY = re.compile(r"^[\d.,\s'’]+$")
+_SHORT_HEAD = re.compile(r"^[1-9]\d{0,2}$")  # same head rule as gate._DOT_THEN_THREE
+_SPACED = re.compile(r"^(\d{1,3}(?:[\s'’]\d{3})+)(?:([.,])(\d+))?$")
 
 
 @dataclass(frozen=True)
@@ -78,52 +79,73 @@ def _fail_number(raw: Any) -> FormatError:
 
 
 def _unsigned(raw: Any) -> tuple[bool, str]:
-    """(negative, digits-and-separators text) with sign, parentheses and currency removed."""
+    """(negative, digits-and-separators text) with sign, parentheses and currency removed.
+    A sign or parenthesis is read once: "--5" and "(-5)" are left as text and fail later."""
     text = _clean(raw)
     neg = False
     for _ in range(2):
-        if text.startswith("(") and text.endswith(")"):
-            neg, text = True, text[1:-1].strip()
-        if text[:1] in ("-", "\u2212"):
-            neg, text = True, text[1:].strip()
-        if text[-1:] in ("-", "\u2212"):
-            neg, text = True, text[:-1].strip()
+        if not neg:
+            if text.startswith("(") and text.endswith(")"):
+                neg, text = True, text[1:-1].strip()
+            elif text[:1] in ("-", "−"):
+                neg, text = True, text[1:].strip()
+            elif text[-1:] in ("-", "−"):
+                neg, text = True, text[:-1].strip()
         text = _CUR_LEAD.sub("", text)
         text = _CUR_TRAIL.sub("", text).strip()
     return neg, text
 
 
-def _separators(text: str) -> tuple[str, str]:
-    """(digits with thousands spaces/apostrophes removed, separator-only view)."""
-    compact = re.sub(r"[\s']", "", text)
-    return compact, compact
-
-
-def _classify(compact: str) -> str:
-    """'comma' / 'dot' (the decimal mark this token proves), 'ambig_dot', 'ambig_comma', or 'none'."""
-    has_dot, has_comma = "." in compact, "," in compact
-    if has_dot and has_comma:
-        return "comma" if compact.rfind(",") > compact.rfind(".") else "dot"
-    if has_comma:
-        if compact.count(",") > 1:
-            return "dot"
-        tail = compact.rsplit(",", 1)[1]
-        return "ambig_comma" if len(tail) == 3 and not compact.startswith(("0", "-0")) else "comma"
-    if has_dot:
-        if compact.count(".") > 1:
-            return "comma"
-        tail = compact.rsplit(".", 1)[1]
-        if len(tail) == 3 and not _DOT_DECIMAL_ONLY_LEADING_ZERO.match(compact.lstrip("-")):
-            return "ambig_dot"
-        return "dot"
-    return "none"
+def _read(text: str, decimal: str) -> Optional[tuple[str, str, str]]:
+    """Split a number body into (integer digits, fraction digits, kind), or None when the
+    grouping is malformed. kind is the evidence the text gives about the decimal mark:
+    'comma' / 'dot' (proved), 'ambig_dot' / 'ambig_comma' (one separator, three digits after a
+    1-3 digit non-zero head: thousands or decimal), 'none'. `decimal` is "auto", "comma" or "dot"."""
+    dec_ch = {"comma": ",", "dot": "."}.get(decimal)
+    m = _SPACED.match(text)
+    if m:  # space/apostrophe thousands prove the one dot/comma after them is the decimal mark
+        if m[2] and dec_ch and m[2] != dec_ch:
+            return None
+        return re.sub(r"\D", "", m[1]), m[3] or "", ("comma" if m[2] == "," else "dot" if m[2] else "none")
+    if re.search(r"[\s'’]", text):
+        return None
+    dots, commas = text.count("."), text.count(",")
+    if not dots and not commas:
+        return text, "", "none"
+    if dots and commas:
+        d = "," if text.rfind(",") > text.rfind(".") else "."
+        t = "." if d == "," else ","
+        head, frac = text.rsplit(d, 1)
+        if (dec_ch and d != dec_ch) or not frac.isdigit() or not re.fullmatch(rf"\d{{1,3}}(?:{re.escape(t)}\d{{3}})+", head):
+            return None
+        return head.replace(t, ""), frac, "comma" if d == "," else "dot"
+    c = "," if commas else "."
+    n = max(dots, commas)
+    if n > 1:  # repeated mark: it can only be the thousands separator
+        if dec_ch == c or not re.fullmatch(rf"\d{{1,3}}(?:{re.escape(c)}\d{{3}})+", text):
+            return None
+        return text.replace(c, ""), "", "dot" if c == "," else "comma"
+    head, tail = text.split(c)
+    if not tail.isdigit() or (head and not head.isdigit()):
+        return None
+    shaped = len(tail) == 3 and bool(_SHORT_HEAD.match(head))
+    if dec_ch:
+        if dec_ch == c:
+            return head or "0", tail, "comma" if c == "," else "dot"
+        return (head + tail, "", "none") if shaped else None
+    if shaped:
+        return (head, tail, "ambig_dot") if c == "." else (head, tail, "ambig_comma")
+    return head or "0", tail, "comma" if c == "," else "dot"
 
 
 def parse_number(raw: Any, *, decimal: Literal["auto", "comma", "dot"] = "auto") -> Optional[float]:
     """`1234.56`, `1234,56`, `1.234,56`, `1,234.56`, `1 234,56`; currency symbols stripped;
-    `-5`, `(5)`, `5-` negative. Empty -> None. Anything else raises FormatError.
-    Auto: a lone `1,250` is thousands, a lone `1.250` is a decimal (the dot-thousands question is
-    asked by `detect_number_format`; answer it with decimal="comma")."""
+    `-5`, `(5)`, `5-` negative. Empty -> None. Anything else (words, "1,2,3", "50 0") raises
+    FormatError. A thousands group must be 1-3 digits then groups of exactly 3.
+    Auto: a lone separator followed by exactly three digits, after a 1-3 digit non-zero head, is
+    ambiguous: `1,250` reads as 1250 and `1.250` as 1.25 (the question is asked by
+    `detect_number_format`; answer it with decimal="comma"/"dot"). Any other head (`1234,567`,
+    `0.125`) is a plain decimal."""
     if raw is None:
         return None
     if isinstance(raw, bool):
@@ -135,31 +157,22 @@ def parse_number(raw: Any, *, decimal: Literal["auto", "comma", "dot"] = "auto")
         return None
     if not _NUM_BODY.match(text) or not any(ch.isdigit() for ch in text):
         raise _fail_number(raw)
-    compact, _ = _separators(text)
-    if decimal == "auto":
-        kind = _classify(compact)
-        decimal = {"comma": "comma", "dot": "dot", "none": "dot", "ambig_dot": "dot",
-                   "ambig_comma": "dot"}[kind]
-    dec_ch, thou_ch = ("," , ".") if decimal == "comma" else (".", ",")
-    if compact.count(dec_ch) > 1:
+    got = _read(text, decimal)
+    if got is None:
         raise _fail_number(raw)
-    whole, _, frac = compact.partition(dec_ch)
-    if thou_ch in frac:
-        raise _fail_number(raw)
-    whole = whole.replace(thou_ch, "")
-    if not whole and not frac:
-        raise _fail_number(raw)
-    try:
-        value = float(f"{whole or '0'}.{frac}" if frac else (whole or "0"))
-    except ValueError:
-        raise _fail_number(raw) from None
+    whole, frac, kind = got
+    if decimal == "auto" and kind == "ambig_comma":
+        whole, frac = whole + frac, ""
+    value = float(f"{whole or '0'}.{frac}" if frac else (whole or "0"))
     return -value if neg else value
 
 
 def detect_number_format(values: Sequence[Any]) -> NumberFormat:
-    """The decimal mark a column uses, or the question to ask when the cells cannot tell
-    (`contract.ask.dot_thousands` for `1.250`-style cells, `contract.ask.decimal_separator`
-    for `1,250`-style or contradictory ones)."""
+    """The decimal mark a column uses, or the question to ask when the cells cannot tell:
+    `contract.ask.dot_thousands` for `1.250`-style cells (the T7 rule) and
+    `contract.ask.decimal_separator` for `1,250`-style cells or contradictory ones.
+    Comma-and-three-digits is a question too: `1,250` is 1250 in English-style files and 1.25
+    where the comma is the decimal mark (most of LatAm), so the contract asks instead of guessing."""
     proofs: set[str] = set()
     ambig_dot = ambig_comma = False
     for v in values:
@@ -168,7 +181,10 @@ def detect_number_format(values: Sequence[Any]) -> NumberFormat:
         _, text = _unsigned(v)
         if not text or not _NUM_BODY.match(text):
             continue
-        kind = _classify(re.sub(r"[\s']", "", text))
+        got = _read(text, "auto")
+        if got is None:
+            continue
+        kind = got[2]
         if kind in ("comma", "dot"):
             proofs.add(kind)
         elif kind == "ambig_dot":
@@ -189,9 +205,10 @@ def detect_number_format(values: Sequence[Any]) -> NumberFormat:
 # ---------------------------------------------------------------- dates
 
 _EXCEL_EPOCH = date(1899, 12, 30)
-_ISO = re.compile(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$")
+_TIME = r"(?:[T\s]\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s?(?:Z|[+-]\d{2}:?\d{2})?)?"
+_ISO = re.compile(rf"^(\d{{4}})[-/.](\d{{1,2}})[-/.](\d{{1,2}}){_TIME}$", re.IGNORECASE)
 _COMPACT = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
-_SEP3 = re.compile(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})(?:[T\s].*)?$")
+_SEP3 = re.compile(rf"^(\d{{1,2}})[/\-.](\d{{1,2}})[/\-.](\d{{4}}|\d{{2}}){_TIME}$", re.IGNORECASE)
 _SERIAL_TEXT = re.compile(r"^\d{5}(?:\.\d+)?$")
 
 
@@ -203,6 +220,12 @@ class DateFormat:
 
 def _fail_date(raw: Any) -> FormatError:
     return FormatError("contract.row.invalid_date", {"value": str(raw)})
+
+
+def _year(token: str) -> int:
+    """Two-digit years pivot at 70: 00-69 -> 2000-2069, 70-99 -> 1970-1999."""
+    y = int(token)
+    return y if len(token) == 4 else (2000 + y if y < 70 else 1900 + y)
 
 
 def _make(y: int, m: int, d: int, raw: Any) -> date:
@@ -254,6 +277,11 @@ def parse_date(raw: Any, *, order: Literal["auto", "dmy", "mdy", "ymd"] = "auto"
     if isinstance(raw, (int, float)):
         if raw != raw:
             return None
+        if isinstance(raw, int) and 19000101 <= raw <= 29991231:
+            m = _COMPACT.match(str(raw))
+            return _make(int(m[1]), int(m[2]), int(m[3]), raw)
+        if raw < 20000:  # before 1954: not a plausible Excel serial for this product
+            raise _fail_date(raw)
         return _from_serial(float(raw), raw)
     text = _clean(raw)
     if not text:
@@ -273,7 +301,7 @@ def parse_date(raw: Any, *, order: Literal["auto", "dmy", "mdy", "ymd"] = "auto"
         return _make(int(m[1]), int(m[2]), int(m[3]), raw)
     m = _SEP3.match(text)
     if m:
-        a, b, y = int(m[1]), int(m[2]), int(m[3])
+        a, b, y = int(m[1]), int(m[2]), _year(m[3])
         if order == "mdy":
             return _make(y, a, b, raw)
         if order == "dmy":
@@ -339,7 +367,7 @@ def parse_pct(raw: Any, *, column_has_values_above_one: Optional[bool] = None) -
     value = parse_number(raw.replace("%", "") if isinstance(raw, str) else raw)
     if value is None:
         return None
-    if value < 0 or (value > 100 if not pct_sign else value > 100):
+    if value < 0 or value > 100:
         raise _fail_number(raw)
     if pct_sign or value > 1:
         return value / 100.0
@@ -373,31 +401,56 @@ def parse_bool(raw: Any) -> Optional[bool]:
 _DAY_WORDS = {"lun": 1, "mar": 2, "mie": 3, "jue": 4, "vie": 5, "sab": 6, "dom": 7,
               "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6, "sun": 7}
 _DAY_LETTERS = {"l": 1, "m": 2, "x": 3, "j": 4, "v": 5, "s": 6, "d": 7}
-_FILLER = {"y", "e", "and", "&", "y/o"}
+_FILLER = {"y", "e", "and"}
+_RANGE_WORDS = {"a", "al", "to", "hasta", "thru"}
+
+
+def _token_days(tok: str, raw: Any) -> list[int]:
+    if tok.isdigit() and all(c in "1234567" for c in tok):
+        return [int(c) for c in tok]  # "4" or a run such as "14"
+    if len(tok) == 1 and tok in _DAY_LETTERS:
+        return [_DAY_LETTERS[tok]]
+    if len(tok) >= 3 and tok[:3] in _DAY_WORDS:
+        return [_DAY_WORDS[tok[:3]]]
+    raise FormatError("contract.row.invalid_weekdays", {"value": str(raw), "token": tok})
 
 
 def parse_weekdays(raw: Any) -> int:
-    """`lun,jue`, `L J`, `lunes y jueves`, `1,4` (ISO Mon=1), `mon,thu` -> a 7-bit mask,
-    bit `iso_weekday - 1`. Empty -> 0; an unknown token raises FormatError."""
+    """`lun,jue`, `L J`, `lunes y jueves`, `1,4` (ISO Mon=1), `mon,thu`, digit runs (`14`) and
+    ranges (`lun-vie`, `lunes a viernes`, `L-V`, `1-5`; `vie-lun` wraps across Sunday) -> a 7-bit
+    mask, bit `iso_weekday - 1`. Empty -> 0; an unknown token or a dangling range raises FormatError."""
     if raw is None:
         return 0
     if isinstance(raw, (int, float)) and not isinstance(raw, bool):
         raw = str(int(raw))
     text = _strip_accents(_clean(raw).casefold())
-    mask = 0
-    for tok in re.split(r"[^a-z0-9]+", text):
-        if not tok or tok in _FILLER:
+    items: list[Any] = []  # day lists and "-" range markers
+    for tok in re.findall(r"[a-z0-9]+|[-–]", text):
+        if tok in _FILLER:
             continue
-        if tok.isdigit() and all(c in "1234567" for c in tok) and (len(tok) == 1 or "," not in text and " " not in text):
-            days = [int(c) for c in tok]
-        elif len(tok) == 1 and tok in _DAY_LETTERS:
-            days = [_DAY_LETTERS[tok]]
-        elif len(tok) >= 3 and tok[:3] in _DAY_WORDS:
-            days = [_DAY_WORDS[tok[:3]]]
-        else:
-            raise FormatError("contract.row.invalid_weekdays", {"value": str(raw), "token": tok})
-        for d in days:
+        items.append("-" if tok in _RANGE_WORDS or tok in ("-", "–") else _token_days(tok, raw))
+    mask, i = 0, 0
+    while i < len(items):
+        item = items[i]
+        if item == "-":
+            raise FormatError("contract.row.invalid_weekdays", {"value": str(raw), "token": "-"})
+        if i + 1 < len(items) and items[i + 1] == "-":
+            if i + 2 >= len(items) or items[i + 2] == "-":
+                raise FormatError("contract.row.invalid_weekdays", {"value": str(raw), "token": "-"})
+            start, end = item[-1], items[i + 2][0]
+            day = start
+            while True:
+                mask |= 1 << (day - 1)
+                if day == end:
+                    break
+                day = day % 7 + 1
+            for d in items[i + 2][1:]:
+                mask |= 1 << (d - 1)
+            i += 3
+            continue
+        for d in item:
             mask |= 1 << (d - 1)
+        i += 1
     return mask
 
 

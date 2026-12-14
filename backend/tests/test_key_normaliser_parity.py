@@ -25,10 +25,29 @@ def test_corpus_has_200_names():
     assert len(CORPUS) == 200 and len(set(CORPUS)) == 200
 
 
+def _invisible(n):
+    return any(unicodedata.category(ch) == "Cf" for ch in n)
+
+
+def _without_invisible(n):
+    return "".join(ch for ch in n if unicodedata.category(ch) != "Cf")
+
+
 def test_backend_helper_is_unchanged_on_the_corpus():
-    for n in CORPUS:
+    for n in (n for n in CORPUS if not _invisible(n)):
         assert supplier_key(n) == _pre_contract_supplier_key(n), n
         assert name_key(n) == supplier_key(n)
+
+
+def test_zero_width_soft_hyphen_and_bidi_characters_are_the_one_intended_change():
+    """The contract removes invisible (Cf) characters from every key; the pre-contract helper kept
+    them, so "Distribuidora​ Perez" and "Distribuidora Perez" were two suppliers. This is
+    the only behaviour change of the delegation, and it only merges spellings that look identical."""
+    odd = [n for n in CORPUS if _invisible(n)]
+    assert len(odd) == 3
+    for n in odd:
+        assert supplier_key(n) == _pre_contract_supplier_key(_without_invisible(n))
+        assert supplier_key(n) != _pre_contract_supplier_key(n)
 
 
 def test_backend_helper_delegates_to_normalise_key():

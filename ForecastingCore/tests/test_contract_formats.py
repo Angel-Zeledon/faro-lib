@@ -150,3 +150,70 @@ def test_issue_is_frozen_with_defaults():
     assert i.column is None and i.lines == ()
     with pytest.raises(Exception):
         i.code = "other"
+
+
+# ---- fix round 1 -------------------------------------------------------------
+
+def test_three_trailing_digits_are_thousands_only_after_a_short_head():
+    assert parse_number("1234,567") == 1234.567
+    assert parse_number("12345.678") == 12345.678
+    assert parse_number("0,125") == 0.125
+    assert parse_number("1,250") == 1250.0
+    assert detect_number_format(["1234.567"]).ask is None
+    assert detect_number_format(["12345.678", "2.5"]).decimal == "dot"
+    assert detect_number_format(["0.125"]).ask is None
+    assert detect_number_format(["1.250"]).ask == "contract.ask.dot_thousands"
+
+
+def test_lone_comma_three_digits_stays_a_decimal_separator_question():
+    # "1,250" is 1250 in English and 1.25 in comma-decimal countries: ask, never guess.
+    assert detect_number_format(["1,250", "2,500"]).ask == "contract.ask.decimal_separator"
+
+
+@pytest.mark.parametrize("bad", ["1,2,3", "1.2.3", "50 0", "1 2", "1,23,456", "--5", "1.234.56", "1 234 5", "(-5)"])
+def test_malformed_grouping_is_rejected(bad):
+    with pytest.raises(FormatError) as e:
+        parse_number(bad)
+    assert e.value.code == "contract.row.invalid_number"
+
+
+@pytest.mark.parametrize("ok,exp", [("1 234 567,5", 1234567.5), ("1'234'567", 1234567.0), ("1.234.567,89", 1234567.89),
+                                    ("1,234,567.89", 1234567.89), ("-1 234", -1234.0)])
+def test_well_formed_grouping_is_accepted(ok, exp):
+    assert parse_number(ok) == exp
+
+
+@pytest.mark.parametrize("raw,mask", [("lun-vie", 0b0011111), ("lunes a viernes", 0b0011111), ("mon-fri", 0b0011111),
+                                      ("L-V", 0b0011111), ("vie-lun", 0b1110001), ("sab-dom", 0b1100000),
+                                      ("1-5", 0b0011111), ("lun-mie,vie", 0b0010111), ("14", 0b0001001)])
+def test_weekday_ranges_and_digit_runs(raw, mask):
+    assert parse_weekdays(raw) == mask
+
+
+def test_dangling_range_is_rejected():
+    for bad in ("lun-", "-vie", "80"):
+        with pytest.raises(FormatError):
+            parse_weekdays(bad)
+
+
+def test_two_digit_years_pivot_at_70():
+    assert parse_date("30/11/26") == date(2026, 11, 30)
+    assert parse_date("30/11/69", order="dmy") == date(2069, 11, 30)
+    assert parse_date("30/11/70", order="dmy") == date(1970, 11, 30)
+    assert detect_date_format(["30/11/26"]).order == "dmy"
+
+
+def test_typed_integers():
+    assert parse_date(20261130) == date(2026, 11, 30)
+    assert parse_date(46356.0) == date(2026, 11, 30)
+    for bad in (5, 19999, 20261399):
+        with pytest.raises(FormatError):
+            parse_date(bad)
+
+
+def test_trailing_junk_after_a_date_is_rejected():
+    assert parse_date("30/11/2026 10:30") == date(2026, 11, 30)
+    assert parse_date("2026-11-30 10:30:00") == date(2026, 11, 30)
+    for bad in ("30/11/2026 hola", "2026-11-30xyz", "30/11/2026 25"):
+        with pytest.raises(FormatError):
+            parse_date(bad)
