@@ -39,6 +39,13 @@ def size_run(
     if abs(sum(o.share for o in outputs) - 1.0) > 1e-6:
         raise ValueError("shares_must_sum_to_one")
     by_item = {o.item: o for o in outputs}
+    if len(by_item) != len(outputs):
+        raise ValueError("duplicate_output_item")
+    for o in outputs:
+        if o.kind not in ("co_product", "by_product"):
+            raise ValueError(f"invalid_kind:{o.kind}")
+        if o.share <= 0:
+            raise ValueError(f"share_must_be_positive:{o.item}")
     unknown = [i for i in needs if i not in by_item]
     if unknown:
         raise ValueError(f"unknown_output:{unknown[0]}")

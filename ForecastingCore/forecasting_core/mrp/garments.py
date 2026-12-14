@@ -37,6 +37,9 @@ def cut_plan(
         raise ValueError("scrap_pct_out_of_range")
     if max_layers <= 0 or units < 0:
         raise ValueError("invalid_quantity")
+    for size, r in size_ratio.items():
+        if r > 0 and size not in consumption_per_unit:
+            raise ValueError(f"missing_consumption:{size}")
     layers = math.ceil(units / per_layer)
     units_by_size = {s: layers * r for s, r in size_ratio.items()}
     net = sum(n * consumption_per_unit.get(s, 0.0) for s, n in units_by_size.items())

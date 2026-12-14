@@ -108,3 +108,39 @@ def test_cut_plan_rejects_bad_input():
         cut_plan(10, {}, {})
     with pytest.raises(ValueError):
         cut_plan(10, RATIO, CONS, scrap_pct=100.0)
+
+
+def test_cut_plan_missing_consumption_raises():
+    with pytest.raises(ValueError, match="missing_consumption:XL"):
+        cut_plan(60, RATIO, {"S": 1.1, "M": 1.2, "L": 1.3})
+
+
+def test_cut_plan_zero_ratio_size_needs_no_consumption():
+    plan = cut_plan(60, {"S": 1, "M": 1, "XXL": 0}, {"S": 1.0, "M": 1.0})
+    assert plan.material_net == pytest.approx(60.0, abs=1e-9)
+
+
+def test_cut_plan_max_layers_must_be_positive():
+    for bad in (0, -1):
+        with pytest.raises(ValueError):
+            cut_plan(10, RATIO, CONS, max_layers=bad)
+
+
+def test_size_run_degenerate_inputs():
+    with pytest.raises(ValueError):
+        size_run({"Z": 5}, OUTS)  # unknown item
+    with pytest.raises(ValueError):
+        size_run({"A": 5}, OUTS, pacing="C")  # pacing must be a co-product
+    with pytest.raises(ValueError):
+        size_run({"A": 5}, OUTS, pacing="nope")
+    with pytest.raises(ValueError):
+        size_run({"A": 5}, [])
+
+
+def test_outputs_validated():
+    with pytest.raises(ValueError):  # share 0
+        size_run({"A": 5}, [Output("A", 1.0, "co_product"), Output("B", 0.0, "co_product")])
+    with pytest.raises(ValueError):  # bad kind
+        size_run({"A": 5}, [Output("A", 1.0, "waste")])
+    with pytest.raises(ValueError):  # duplicate item
+        size_run({"A": 5}, [Output("A", 0.5, "co_product"), Output("A", 0.5, "co_product")])
