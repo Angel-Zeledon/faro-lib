@@ -156,3 +156,57 @@ def test_the_response_shape_is_unchanged():
     assert set(a) == {"sku", "display_name", "supplier", "baseline_diaria", "peak_value",
                       "uplift_pct", "peak_date", "days_until_peak", "lead_time_days",
                       "order_by_date", "already_late", "signal"}
+
+
+# -- A curve too short for the weekly-cycle test (Wave A polish, Task 4 minor) --
+# Rule (c) needs two full weeks of day-to-day changes (15 points). A 14-day
+# horizon has 14. Ruling (fix round 1): the baseline stays the lead-time mean;
+# on such a curve the alert is skipped only when week 2 repeats week 1 (the
+# 7 day pairs correlate >= 0.8 AND no pair differs by more than a quarter of
+# the curve's level), which is what weekly batching looks like.
+
+@pytest.mark.parametrize("offset", range(7))
+@pytest.mark.parametrize("lead", [1, 3, 5])
+def test_a_14_day_curve_of_weekly_batches_is_not_a_spike(offset, lead):
+    # 5 a day of steady sales plus a batch of 70 one day a week.
+    values = [5.0 + (70.0 if (i + offset) % 7 == 0 else 0.0) for i in range(14)]
+    assert _spikes(values, lead) == [], f"offset={offset} lead={lead}"
+
+
+@pytest.mark.parametrize("offset", range(7))
+def test_a_14_day_weekly_pattern_with_noise_is_not_a_spike(offset):
+    rng = random.Random(offset)
+    week = [5.0 + (70.0 if (i + offset) % 7 == 0 else 0.0) for i in range(7)]
+    values = week + [v + rng.uniform(-1.0, 1.0) for v in week]
+    assert _spikes(values, 1) == []
+
+
+def test_a_real_step_on_a_14_day_curve_is_still_a_spike():
+    values = [10.0] * 7 + [30.0] * 7
+    (a,) = _spikes(values, 3)
+    # Lead-time baseline (10), the higher week (30): +200 %.
+    assert a["baseline_diaria"] == 10.0 and a["peak_value"] == 30.0
+    assert a["uplift_pct"] == 200
+
+
+def test_a_50pct_step_from_day_1_on_a_14_day_curve_is_a_spike():
+    values = [10.0] + [15.0] * 13
+    (a,) = _spikes(values, 1)
+    assert a["baseline_diaria"] == 10.0 and a["peak_value"] == 15.0
+    assert a["uplift_pct"] == 50
+
+
+@pytest.mark.parametrize("lead", [1, 2, 3])
+def test_a_tripling_from_day_3_on_a_14_day_curve_is_a_spike(lead):
+    values = [10.0] * 3 + [30.0] * 11
+    (a,) = _spikes(values, lead)
+    assert a["baseline_diaria"] == 10.0 and a["peak_value"] == 30.0
+
+
+def test_days_until_the_peak_count_from_the_tenants_today(monkeypatch):
+    """Fix round 1: the spike alert counts from the tenant's calendar day."""
+    from backend.inventory import service
+    monkeypatch.setattr(service, "tenant_today",
+                        lambda _tid, now=None: date.today() + timedelta(days=3))
+    (a,) = _spikes([20.0] * 20 + [32.0] * 70, 10)
+    assert a["days_until_peak"] == 18          # day 21 of the curve, 3 days on

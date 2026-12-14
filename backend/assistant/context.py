@@ -231,6 +231,21 @@ def _risks(data: AccountData) -> list[Section]:
     return out
 
 
+def _overstock_value_text(data: AccountData, row: dict) -> str:
+    """An overstock row's value as the model must repeat it. Excess that comes
+    from an incoming order (`excess_from_incoming`) is the POSITION's value,
+    the one the briefing ranks it by; no cost on file is unknown, not zero."""
+    if row.get("excess_from_incoming"):
+        value = row.get("position_value")
+        suffix = " including what is on its way"
+    else:
+        value = row.get("inventory_value")
+        suffix = ""
+    if value is None:
+        return "value unknown (no unit cost on file)"
+    return f"value {data.money(value)}{suffix}"
+
+
 def _overstock(data: AccountData) -> Section | None:
     rows = data.briefing.get("overstocked") or []
     if not rows:
@@ -238,7 +253,7 @@ def _overstock(data: AccountData) -> Section | None:
     k = data.briefing.get("kpis") or {}
     lines = [
         f"- {i.get('display_name') or i.get('sku')} [{i.get('sku')}]: stock {_num(i.get('current_stock'))}, "
-        f"cover {_num(i.get('coverage_days'))} {data.coverage_unit}(s), value {data.money(i.get('inventory_value') or 0)}"
+        f"cover {_num(i.get('coverage_days'))} {data.coverage_unit}(s), {_overstock_value_text(data, i)}"
         + (f", supplier {i['supplier']}" if i.get("supplier") else "")
         for i in rows[:_OVERSTOCK_ROWS]
     ]
@@ -367,9 +382,13 @@ def _demand(data: AccountData) -> Section | None:
                      f"vs forecast over the last 14 days")
     for s in (b.get("demand_spikes") or [])[:3]:
         name = s.get("display_name") or s.get("sku")
+        # `peak_value` is the mean of the highest 7-day window, not the value
+        # of the peak day (`get_demand_spikes`, rule (a)); `peak_date` is the
+        # highest day inside that week.
         lines.append(
-            f"- Upcoming demand peak for {name}: {_num(s.get('peak_value'))} per period on "
-            f"{s.get('peak_date')} (+{_num(s.get('uplift_pct'))}% over normal); order by "
+            f"- Upcoming demand peak for {name}: averaging {_num(s.get('peak_value'))} per "
+            f"period over the week around {s.get('peak_date')} (+{_num(s.get('uplift_pct'))}% "
+            f"over the lead-time average); order by "
             f"{s.get('order_by_date')}" + (" — ALREADY LATE" if s.get("already_late") else ""))
     if not lines:
         return None

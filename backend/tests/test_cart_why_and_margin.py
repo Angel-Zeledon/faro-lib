@@ -220,6 +220,31 @@ class TestExplanation:
         for jargon in ("forecast", "modelo", "lightgbm", "safety stock", "z-score", "wape"):
             assert jargon not in text, f"ML jargon leaked: {jargon}"
 
+    def test_a_row_covered_by_incoming_names_the_order_on_its_way(self):
+        """The shelf alone would order, what lands within the protection
+        interval brings the position to OK (Wave A polish, Task 1 minor): the
+        sentence must say why a row with 2 days of shelf cover is quiet."""
+        exp = build_explanation(
+            current_stock=50, daily_demand=22.0, coverage_days=2.3,
+            lead_time=5, lead_time_source=SOURCE_USER, reorder_point=300.0,
+            signal="OK", incoming_due=300.0, covered_by_incoming=True,
+        )
+        assert exp["code"] == "inventory_explain_reorder"
+        assert exp["params"]["covered_by_incoming"] is True
+        assert exp["params"]["incoming_due"] == 300.0
+        assert "300 units already on their way" in exp["text"]
+        assert "nothing to order" in exp["text"]
+
+    def test_a_row_not_covered_carries_no_incoming_clause(self):
+        exp = build_explanation(
+            current_stock=500, daily_demand=22.0, coverage_days=22.7,
+            lead_time=5, lead_time_source=SOURCE_USER, reorder_point=300.0,
+            signal="OK", incoming_due=40.0, covered_by_incoming=False,
+        )
+        assert "covered_by_incoming" not in exp["params"]
+        assert "incoming_due" not in exp["params"]
+        assert "on their way" not in exp["text"]
+
     def test_zero_demand_does_not_claim_a_coverage_window(self):
         exp = build_explanation(
             current_stock=50, daily_demand=0.0, coverage_days=None,

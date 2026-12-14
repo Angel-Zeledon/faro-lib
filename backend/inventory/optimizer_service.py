@@ -422,6 +422,61 @@ def effective_horizon_buckets(
     return max(int(horizon_buckets), reach)
 
 
+def extended_horizon(
+    requested_buckets: int, reach_by_sku: dict[str, int],
+    forecast_buckets: Optional[int], n_vars_for,
+    value_by_sku: Optional[dict[str, float]] = None,
+) -> tuple[int, list[str]]:
+    """The MILP horizon and the SKUs it can plan (Wave A polish, fix round 1).
+
+    Controller ruling: the horizon is extended to the farthest reach in the
+    cart (`effective_horizon_buckets`: lead time + review period), so a SKU
+    whose next order lands past the requested horizon is OPTIMIZED instead of
+    sized like the Panel. Two caps:
+
+    * the forecast's length (`forecast_buckets`, the shortest curve among the
+      SKUs that have one): past it there is no demand to plan on, and a SKU
+      with a shorter curve would be planned against zeros;
+    * the engine's variable budget (`n_vars_for(horizon, skus)` against
+      `MAX_VARS_BEFORE_FALLBACK`): a horizon that pushed the solve into the
+      greedy fallback would trade a labelled Panel line for an unlabelled
+      approximation of every line. The longest reaches are dropped first.
+
+    The requested horizon is never shortened. A SKU whose reach is still past
+    the horizon returned is sized like the Panel, flagged, never dropped.
+
+    Fix round 3: when the cart does not fit the budget even at that horizon
+    (the loop above never runs at the requested horizon), the MILP keeps as
+    many SKUs as fit, highest `value_by_sku` first (forecast value over the
+    horizon); the rest are sized like the Panel, instead of the whole cart
+    going to the greedy fallback.
+    Returns (horizon in buckets, SKUs the MILP plans).
+    """
+    from forecasting_core.business import optimizer as _engine
+    requested = max(1, int(requested_buckets))
+    cap = requested if forecast_buckets is None else max(requested, int(forecast_buckets))
+    fitting = {s: r for s, r in reach_by_sku.items() if r <= cap}
+    horizon = max([requested, *fitting.values()])
+    while horizon > requested and n_vars_for(horizon, list(fitting)) > _engine.MAX_VARS_BEFORE_FALLBACK:
+        fitting = {s: r for s, r in fitting.items() if r < horizon}
+        horizon = max([requested, *fitting.values()])
+    chosen = [s for s in reach_by_sku if s in fitting]
+    if chosen and n_vars_for(horizon, chosen) > _engine.MAX_VARS_BEFORE_FALLBACK:
+        value = value_by_sku or {}
+        ranked = sorted(chosen, key=lambda s: (-float(value.get(s, 0.0)), chosen.index(s)))
+        lo, hi = 0, len(ranked)   # the largest prefix that fits (size is monotonic)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if n_vars_for(horizon, ranked[:mid]) <= _engine.MAX_VARS_BEFORE_FALLBACK:
+                lo = mid
+            else:
+                hi = mid - 1
+        kept = set(ranked[:lo])
+        chosen = [s for s in chosen if s in kept]
+        horizon = max([requested, *(reach_by_sku[s] for s in chosen if reach_by_sku[s] <= horizon)])
+    return horizon, chosen
+
+
 def build_optimization_input(
     tenant_id: str,
     session_id: str,
@@ -431,10 +486,14 @@ def build_optimization_input(
     lanes: Optional[dict] = None,
     planning: Optional[dict[str, dict]] = None,
     incoming: Optional[dict] = None,
+    safety_stock: Optional[dict[tuple[str, str], float]] = None,
 ) -> Optional[OptimizationInput]:
     """
     `incoming`: preloaded `service.get_incoming_qty` ({(sku, warehouse): qty});
     fetched here when omitted.
+
+    `safety_stock`: preloaded floors in units ({(sku, warehouse): SS}); read
+    from the per-warehouse semáforo rows when omitted (see `_safety_floors`).
 
     `horizon_days` is in CALENDAR DAYS, whatever the active period is — it is
     the caller's natural unit and the endpoint's query parameter. The MILP's
@@ -579,23 +638,85 @@ def build_optimization_input(
     #
     # A SKU whose next-order arrival lies past the horizon (O1) leaves the MILP
     # here and is sized like the Panel below.
-    like_panel: list[str] = []
+    reach_by_sku: dict[str, int] = {}
     for sku in skus:
         sku_planning = planning.get(sku) or {}
         raw_lead = int(sku_planning.get("lead_time_days") or _DEFAULT_LEAD_TIME_DAYS)
         lead_time_buckets[sku] = max(1, _math.ceil(raw_lead / days_per_period))
         review_days = float(sku_planning.get("review_period_days") or 0.0)
         review_buckets = _math.ceil(review_days / days_per_period) if review_days > 0 else 0
-        if effective_horizon_buckets(
-                horizon_buckets, lead_time_buckets[sku], review_buckets) > horizon_buckets:
-            like_panel.append(sku)
-    milp_skus = [sku for sku in skus if sku not in set(like_panel)]
+        reach_by_sku[sku] = effective_horizon_buckets(
+            horizon_buckets, lead_time_buckets[sku], review_buckets)
+
+    # Lanes first: a fixed-cost lane adds one variable per bucket, and the
+    # horizon below is sized against the engine's variable budget.
+    if lanes is None:
+        lanes = lane_svc.lane_map(tenant_id)
+    transfer_cost_by_lane: dict[tuple[str, str], float] = {}
+    transfer_lead_buckets: dict[tuple[str, str], int] = {}
+    transfer_fixed_cost_by_lane: dict[tuple[str, str], float] = {}
+    for a in warehouses:
+        for b in warehouses:
+            if a == b:
+                continue
+            lane = lane_svc.lane_for(lanes, a, b)
+            transfer_cost_by_lane[(a, b)] = float(lane["cost_per_unit"])
+            transfer_lead_buckets[(a, b)] = int(
+                _math.ceil(int(lane["lead_time_days"]) / days_per_period))
+            transfer_fixed_cost_by_lane[(a, b)] = float(lane["fixed_cost"])
+    n_fixed_lanes = sum(1 for c in transfer_fixed_cost_by_lane.values() if c > 0)
+    n_pairs = len(warehouses) * (len(warehouses) - 1)
+
+    # The safety stock the plan must keep, per (sku, warehouse): the Panel's
+    # own figure, not a second derivation (fix round 2).
+    if safety_stock is None:
+        safety_stock = {} if not skus else _safety_floors(tenant_id, session_id, period, raw_forecasts,
+                                      stock_rows, lanes)
+    floors = {(sku, w): float(v) for (sku, w), v in safety_stock.items()
+              if sku in set(skus) and w in warehouses and v is not None and float(v) > 0}
+    floored_skus = {sku for sku, _w in floors}
+
+    def _n_vars(h: int, plan_skus: list[str]) -> int:
+        # The engine's VariableIndex: order, inv and short per (sku, warehouse,
+        # bucket), a transfer per (sku, ordered pair, bucket), one shipment
+        # binary per fixed-cost lane and bucket, and — when any planned SKU
+        # carries a safety stock — one `below` per (sku, warehouse, bucket).
+        per_sku = 3 * len(warehouses) + n_pairs
+        if floored_skus.intersection(plan_skus):
+            per_sku += len(warehouses)
+        return h * (len(plan_skus) * per_sku + n_fixed_lanes)
+
+    # How far the forecast reaches, in buckets: the shortest curve among the
+    # SKUs that have one (a commitments-only SKU has none and caps nothing).
+    curve_lengths = [len(_avg_forecast_curve(forecasts[sku], max_steps=100_000))
+                     for sku in skus if forecasts.get(sku)]
+    forecast_buckets = min(curve_lengths) if curve_lengths else None
+    # What a SKU is worth to the plan when the cart is too big for the solver:
+    # its forecast units over the requested horizon at its unit cost.
+    value_by_sku: dict[str, float] = {}
+    for sku in skus:
+        row_costs = [c for c in (_usable_unit_cost(r.get("unit_cost"))
+                                 for r in rows_by_sku.get(sku, {}).values()) if c is not None]
+        units = sum(p["value"] for p in _avg_forecast_curve(
+            forecasts.get(sku) or {}, max_steps=horizon_buckets))
+        value_by_sku[sku] = float(units) * (max(row_costs) if row_costs else _DEFAULT_UNIT_COST)
+    horizon_buckets, milp_skus = extended_horizon(
+        horizon_buckets, reach_by_sku, forecast_buckets, _n_vars, value_by_sku)
+    like_panel = [sku for sku in skus if sku not in set(milp_skus)]
+    # Why each left the MILP: its next order lands past the horizon ("reach"),
+    # or the cart outgrew the solver and it ranked below the SKUs that fit
+    # ("size").
+    panel_reason = {sku: ("reach" if reach_by_sku[sku] > horizon_buckets else "size")
+                    for sku in like_panel}
     for sku in like_panel:
         del lead_time_buckets[sku]
 
     panel_lines = _panel_lines(
         tenant_id, session_id, like_panel, raw_forecasts, stock_rows,
         period, warehouses)
+
+    for line in panel_lines:
+        line["reason"] = panel_reason.get(line["sku"], "reach")
 
     if not milp_skus and not panel_lines:
         return None
@@ -653,7 +774,8 @@ def build_optimization_input(
             if _default_wh not in warehouses:
                 _default_wh = sorted(warehouses, key=wh_svc.name_precedence_key)[0]
             extra = _cd_svc.demand_buckets_by_warehouse(
-                committed_by_sku[sku], date.today(), horizon_days, days_per_period,
+                committed_by_sku[sku], date.today(), horizon_buckets * days_per_period,
+                days_per_period,
                 horizon_buckets, warehouses, None if per_wh_forecasts else shares,
                 _default_wh,
                 _wh_ids)
@@ -734,21 +856,7 @@ def build_optimization_input(
     # either. The engine turns each lane with a positive fixed_cost into a
     # binary per (lane, bucket); lanes left at the default 0 add no variable,
     # so a tenant that never configures a fixed cost solves exactly as before.
-    if lanes is None:
-        lanes = lane_svc.lane_map(tenant_id)
-    transfer_cost_by_lane: dict[tuple[str, str], float] = {}
-    transfer_lead_buckets: dict[tuple[str, str], int] = {}
-    transfer_fixed_cost_by_lane: dict[tuple[str, str], float] = {}
-    for a in warehouses:
-        for b in warehouses:
-            if a == b:
-                continue
-            lane = lane_svc.lane_for(lanes, a, b)
-            transfer_cost_by_lane[(a, b)] = float(lane["cost_per_unit"])
-            transfer_lead_buckets[(a, b)] = int(
-                _math.ceil(int(lane["lead_time_days"]) / days_per_period))
-            transfer_fixed_cost_by_lane[(a, b)] = float(lane["fixed_cost"])
-
+    # (The lanes were resolved above, before the horizon was sized.)
     inp = OptimizationInput(
         skus=milp_skus,
         warehouses=warehouses,
@@ -764,6 +872,7 @@ def build_optimization_input(
         transfer_cost_by_lane=transfer_cost_by_lane,
         transfer_lead_buckets=transfer_lead_buckets,
         transfer_fixed_cost_by_lane=transfer_fixed_cost_by_lane,
+        safety_stock={pair: v for pair, v in floors.items() if pair[0] in set(milp_skus)},
     )
     # The lines sized like the Panel ride along to serialize_optimization_result.
     # Not engine input: the engine never sees these SKUs.
@@ -771,6 +880,27 @@ def build_optimization_input(
     inp.days_per_period = days_per_period
     inp.stockout_cost_basis = stockout_cost_basis
     return inp
+
+
+def _safety_floors(
+    tenant_id: str, session_id: str, period: str, raw_forecasts: dict,
+    stock_rows: list[dict], lanes: Optional[dict],
+) -> dict[tuple[str, str], float]:
+    """The Panel's safety stock per (sku, warehouse), in units.
+
+    Read off the per-warehouse semáforo rows
+    (`service.get_inventory_status_by_warehouse`, the `safety_stock` it builds
+    its reorder point on) on the same preloaded data, rather than derived a
+    second time here: the same demand split, lead-time spread, review period,
+    service level, events and minimum-stock floor. A row with no signal (no
+    stock figure, no demand) has no cushion and gets no floor.
+    """
+    from backend.inventory.service import get_inventory_status_by_warehouse
+    rows = get_inventory_status_by_warehouse(
+        tenant_id, session_id, 0.95, period,
+        forecasts=raw_forecasts, stock_rows=stock_rows, lanes=lanes)
+    return {(r["sku"], r["warehouse"]): float(r["safety_stock"])
+            for r in rows if r.get("safety_stock") is not None}
 
 
 def _panel_lines(
@@ -826,6 +956,18 @@ def _panel_lines(
             "protection_days": int(_math.ceil(float(protection))),
         })
     return lines
+
+
+def _floor_fields(floor: Optional[float], gap: float, phase: Optional[str] = None) -> dict:
+    """`phase`: whether the worst dip is "before_arrival" (no order can land
+    yet) or "after_arrival" (the plan fails the floor even with its orders in)."""
+    if floor is None or floor <= 0:
+        return {"safety_stock": None, "safety_stock_shortfall": None,
+                "safety_stock_met": None, "safety_stock_shortfall_phase": None}
+    gap = round(gap, 2)
+    return {"safety_stock": round(float(floor), 2), "safety_stock_shortfall": gap,
+            "safety_stock_met": gap <= 0,
+            "safety_stock_shortfall_phase": phase if gap > 0 else None}
 
 
 def serialize_optimization_result(inp, result, stock_rows: list[dict],
@@ -910,6 +1052,17 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
                 qty_by_line[biggest] += boxed - planned
 
     stockout_basis: dict[str, str] = getattr(inp, "stockout_cost_basis", None) or {}
+    floors: dict = getattr(inp, "safety_stock", None) or {}
+    floor_gaps: dict[tuple[str, str], float] = {}
+    floor_phase: dict[tuple[str, str], str] = {}
+    lead_buckets = getattr(inp, "lead_time_buckets", None) or {}
+    for (sku, w, t), gap in sorted((getattr(result, "floor_shortfalls", None) or {}).items(),
+                                   key=lambda kv: kv[0][2]):
+        # `>=` over ascending buckets: on a tie the later bucket names the phase.
+        if float(gap) > 0 and float(gap) >= floor_gaps.get((sku, w), 0.0):
+            floor_phase[(sku, w)] = ("before_arrival" if t <= lead_buckets.get(sku, 0)
+                                     else "after_arrival")
+        floor_gaps[(sku, w)] = max(floor_gaps.get((sku, w), 0.0), float(gap))
     orders = []
     for (sku, w) in sorted(order_totals):
         row = row_by_sku_warehouse.get((sku, w), {})
@@ -949,6 +1102,13 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             "stockout_cost_basis": stockout_basis.get(sku),
             "sized_like_panel": False,
             "horizon_extended": False,
+            # The Panel's safety stock this warehouse is held at (units), and
+            # whether the plan keeps it: `safety_stock_shortfall` is the most
+            # the projected stock ends a bucket under it — including the days
+            # before this order can land, which no purchase can lift. None
+            # when the SKU has no cushion here.
+            **_floor_fields(floors.get((sku, w)), floor_gaps.get((sku, w), 0.0),
+                            floor_phase.get((sku, w))),
         })
 
     # SKUs whose next order lands past the horizon carry the Panel's own
@@ -967,6 +1127,12 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             "sized_like_panel": True,
             "horizon_extended": True,
             "effective_horizon_days": line["protection_days"],
+            # "reach": the supplier's next order lands past the horizon;
+            # "size": the cart outgrew the solver and this SKU ranked last.
+            "panel_reason": line.get("reason", "reach"),
+            # The Panel's quantity already carries its safety stock; there is
+            # no projected path to check it against.
+            **_floor_fields(None, 0.0),
         })
 
     transfers = _net_transfer_moves(transfer_totals)
@@ -975,9 +1141,19 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
         "status": result.status,
         "total_cost": round(result.total_cost, 2),
         "horizon_days": horizon_days if horizon_days is not None else inp.horizon,
+        # The horizon the MILP actually solved, in calendar days: the request,
+        # extended to the farthest lead time + review period the forecast and
+        # the variable budget allow (`extended_horizon`).
+        "effective_horizon_days": int(inp.horizon) * int(getattr(inp, "days_per_period", 1) or 1),
         # How many lines carry the Panel's quantity because their supplier's
         # next order lands past the horizon — said once, above the list.
-        "extended_lines": sum(1 for o in orders if o["sized_like_panel"]),
+        "extended_lines": sum(1 for o in orders if o.get("panel_reason") == "reach"),
+        # Lines sized like the Panel only because the cart is bigger than the
+        # solver takes (fix round 3): the highest-value SKUs are solved.
+        "size_limited_lines": sum(1 for o in orders if o.get("panel_reason") == "size"),
+        # Lines whose projected stock dips under the safety stock.
+        "lines_below_safety_stock": sum(
+            1 for o in orders if o["safety_stock_met"] is False),
         "orders": orders,
         "transfers": transfers,
     }

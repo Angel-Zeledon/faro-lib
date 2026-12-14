@@ -174,3 +174,40 @@ def test_the_summarys_accuracy_says_it_was_measured_at_training():
                            briefing={"kpis": {"avg_accuracy": 0.9496}})
     text = " ".join(_freshness(data).lines)
     assert "Forecast accuracy measured at training: 95% (not a comparison with real sales" in text
+
+
+def test_a_demand_peak_is_described_as_the_weeks_average():
+    # `peak_value` is the mean of the highest 7-day window (get_demand_spikes,
+    # rule (a)), not the peak day's value: the context used to say "32 per
+    # period on <date>", which the model then repeated as a one-day figure.
+    from backend.assistant.context import _demand
+    data = SimpleNamespace(briefing={"demand_spikes": [{
+        "sku": "A", "display_name": "Agua", "peak_value": 32.0, "peak_date": "2026-03-10",
+        "uplift_pct": 60, "order_by_date": "2026-03-01", "already_late": False}]})
+    (line,) = _demand(data).lines
+    assert "averaging 32 per period over the week around 2026-03-10" in line
+    assert "per period on 2026-03-10" not in line
+
+
+def _overstock_line(row):
+    from backend.assistant.context import _overstock
+    data = SimpleNamespace(briefing={"overstocked": [row], "kpis": {"overstock": 1}},
+                           coverage_unit="day", money=lambda v: f"${float(v):,.0f}")
+    (line,) = _overstock(data).lines
+    return line
+
+
+def test_an_overstock_without_a_unit_cost_says_its_value_is_unknown():
+    # Fix round 1: a row with no cost on file used to print "value $0".
+    line = _overstock_line({"sku": "A", "display_name": "Agua", "current_stock": 50,
+                            "coverage_days": 90, "inventory_value": None})
+    assert "value unknown" in line and "$0" not in line
+
+
+def test_a_projected_overstock_is_valued_on_its_position():
+    # Excess that only exists once the incoming order lands (excess_from_incoming)
+    # is the POSITION's value (shelf + on the way), as the briefing ranks it.
+    line = _overstock_line({"sku": "B", "display_name": "Bolsa", "current_stock": 20,
+                            "coverage_days": 4, "inventory_value": 200.0,
+                            "excess_from_incoming": True, "position_value": 1200.0})
+    assert "$1,200" in line and "including what is on its way" in line

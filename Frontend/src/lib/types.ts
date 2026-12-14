@@ -2517,6 +2517,18 @@ export interface OptimizationOrder {
   sized_like_panel?:       boolean
   horizon_extended?:       boolean
   effective_horizon_days?: number
+  // The Panel's safety stock for this warehouse (units) and whether the plan
+  // keeps the projected stock at or above it. `safety_stock_shortfall` is the
+  // most it ends a day under it — typically before the order can land. null
+  // for a line sized like the Panel or a warehouse with no cushion.
+  safety_stock?:           number | null
+  safety_stock_shortfall?: number | null
+  safety_stock_met?:       boolean | null
+  // Where the worst dip falls: before any order can land, or after it has.
+  safety_stock_shortfall_phase?: 'before_arrival' | 'after_arrival' | null
+  // Why a line is sized like the Panel: its supplier's next order lands past
+  // the horizon ('reach'), or the cart outgrew the solver ('size').
+  panel_reason?:           'reach' | 'size'
 }
 
 export interface OptimizationTransfer {
@@ -2530,10 +2542,17 @@ export interface OptimizationResponse {
   status:        'optimal' | 'fallback'
   total_cost:    number
   horizon_days:  number
+  // The horizon the plan actually solved, in days: the request, extended to
+  // the farthest lead time + review period the forecast allows.
+  effective_horizon_days?: number
   orders:        OptimizationOrder[]
   transfers:     OptimizationTransfer[]
   // Lines whose plan reaches past `horizon_days` (see OptimizationOrder).
   extended_lines?: number
+  // Lines sized like the Panel only because the cart is bigger than the solver takes.
+  size_limited_lines?: number
+  // Lines whose projected stock dips under the safety stock.
+  lines_below_safety_stock?: number
   // SKUs left out of the optimization because nobody has told us what is on the
   // shelf. How much to buy depends on how much is left, so there is no honest
   // quantity to show — the screen names them instead of printing a number.

@@ -58,6 +58,16 @@ def _shipped_calc_signal(coverage_days, lead_time, reorder_point_days):
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
+# The bands here are worked by hand with the reorder point equal to the lead
+# time (no cushion, see `_flat_forecast`). The assumed weekly cadence
+# (2026-12-07) and the assumed lead-time spread (2026-12-13) would add 7 days and
+# 1.645 x d x 0.2 L to it; this file is about the threshold FACTORS, so it plans
+# without those two assumptions. A declared review period (the supplier case
+# in TestConfiguredMultipliersMoveTheSignal) still applies: the fixtures replace
+# only the defaults.
+pytestmark = pytest.mark.usefixtures("no_review_period", "no_lead_time_spread")
+
+
 def _sku() -> str:
     return f"SKU-{uuid4().hex[:8].upper()}"
 

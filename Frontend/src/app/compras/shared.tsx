@@ -155,13 +155,17 @@ export function tOr(
 // a fixed number and it is never shown when there is nothing to admit.
 export const ASSUMPTION_FIELDS: { id: string; source: (i: InventoryStatusItem) => ValueSource | undefined }[] = [
  { id: 'lead_time',     source: i => i.lead_time_source },
+ // How much the delivery varies (sigma_L): with nothing declared or learned
+ // the cushion assumes 0.2 x the lead time (owner ruling 2026-12-13: a default
+ // only as a labelled assumption), so it is counted like the other fields.
+ { id: 'lead_time_std', source: i => i.lead_time_std_source ?? undefined },
  { id: 'service_level', source: i => i.service_level_source },
  { id: 'unit_cost',     source: i => i.unit_cost_source },
  { id: 'moq',           source: i => i.moq_source },
 ]
 
 export interface AssumptionSummary {
- /** Which of the four planning fields we had to assume in at least one SKU. */
+ /** Which of the planning fields we had to assume in at least one SKU. */
  fields: string[]
  /** SKUs on this screen resting on at least one assumption. */
  skus:   number
@@ -172,7 +176,7 @@ export interface AssumptionSummary {
 
 export function summarizeAssumptions(briefing: MorningBriefing | null): AssumptionSummary {
  // Overstock counts too: "you already have enough" is a verdict built on the
- // same four numbers, and a tenant whose whole catalogue is overstocked would
+ // same numbers, and a tenant whose whole catalogue is overstocked would
  // otherwise never be told their configuration is missing.
  const items = [
   ...(briefing?.risks ?? []),
@@ -224,6 +228,7 @@ export function provenanceText(
 
 const ASSUMPTION_FIELD_FALLBACK_EN: Record<string, string> = {
  lead_time:     'the lead time',
+ lead_time_std: 'how much the delivery varies',
  service_level: 'the service level',
  unit_cost:     'the unit cost',
  moq:           'the minimum order',

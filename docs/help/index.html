@@ -336,7 +336,7 @@
               <thead><tr><th>Estado</th><th>Qué significa</th><th>Qué hacer</th></tr></thead>
               <tbody>
                 <tr><td><span class="signal s-now">PEDIR_YA</span></td><td>La cobertura es menos de la mitad del tiempo de entrega: aunque pidas hoy, probablemente te quedes sin producto antes de que llegue.</td><td>Ordena hoy. Si esperas, te quedas sin producto.</td></tr>
-                <tr><td><span class="signal s-soon">PEDIR_PRONTO</span></td><td>Todavía tienes, pero la cobertura ya no supera tu punto de reorden: lo que vendes mientras llega el pedido, más el colchón.</td><td>Ponlo en la próxima orden.</td></tr>
+                <tr><td><span class="signal s-soon">PEDIR_PRONTO</span></td><td>Todavía tienes, pero lo que tienes más lo que ya viene en camino ya no supera tu punto de reorden: lo que vendes mientras llega el pedido y hasta tu próxima compra (tu ciclo de pedido; 7 días si no lo indicaste), más el colchón.</td><td>Ponlo en la próxima orden.</td></tr>
                 <tr><td><span class="signal s-ok">OK</span></td><td>La cobertura es sana para el horizonte que estás planificando.</td><td>Nada. No lo mires.</td></tr>
                 <tr><td><span class="signal s-over">SOBRESTOCK</span></td><td>Tienes mucho más de lo que vas a vender en ese periodo.</td><td>No compres más. Considera moverlo o promocionarlo.</td></tr>
               </tbody>
@@ -365,7 +365,7 @@
               <thead><tr><th>State</th><th>What it means</th><th>What to do</th></tr></thead>
               <tbody>
                 <tr><td><span class="signal s-now">PEDIR_YA</span></td><td>Cover is under half the lead time: even ordering today, you will probably run out before it arrives.</td><td>Order today. Waiting means running out.</td></tr>
-                <tr><td><span class="signal s-soon">PEDIR_PRONTO</span></td><td>You still have stock, but cover no longer exceeds your reorder point: what you sell while the order arrives, plus the cushion.</td><td>Put it on the next order.</td></tr>
+                <tr><td><span class="signal s-soon">PEDIR_PRONTO</span></td><td>You still have stock, but what you hold plus what is already on its way no longer exceeds your reorder point: what you sell while the order arrives and until your next purchase (your order cycle; 7 days if you have not set one), plus the cushion.</td><td>Put it on the next order.</td></tr>
                 <tr><td><span class="signal s-ok">OK</span></td><td>Coverage is healthy for the horizon you are planning.</td><td>Nothing. Don't spend attention here.</td></tr>
                 <tr><td><span class="signal s-over">SOBRESTOCK</span></td><td>You hold far more than you will sell in the period.</td><td>Don't buy more. Consider moving or promoting it.</td></tr>
               </tbody>

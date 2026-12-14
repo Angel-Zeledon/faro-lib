@@ -357,8 +357,9 @@ def _recover(
 # discontinued product or a supply failure as a shelf briefly empty, and
 # inventing weeks of sales for a dead product is worse than leaving it: such
 # runs are REPORTED, never lifted. The caps are in DAYS and converted to each
-# series' own buckets (a weekly series: 4 weeks, and 3 when trailing — never
-# below SUSPECTED_MIN_RUN, or no run could be lifted at all).
+# series' own buckets (a weekly series: 4 weeks interior; a trailing cap that
+# converts to fewer buckets than SUSPECTED_MIN_RUN — weekly and monthly — lifts
+# no trailing run at all; per-cadence table in `_run_caps`).
 #
 # What it deliberately does not touch:
 # * a SKU with usable stock data — the stock is the evidence there;
@@ -435,11 +436,31 @@ class SuspectedStockoutReport:
 
 
 def _run_caps(dates: pd.Series) -> tuple[int, int]:
-    """(interior cap, trailing cap) in this series' buckets, from the day caps."""
+    """(interior cap, trailing cap) in this series' buckets, from the day caps.
+
+    Floor division by the median step. The INTERIOR cap never goes below
+    SUSPECTED_MIN_RUN (a cap under the minimum run would make every interior
+    run unliftable, and a later sale shows the product came back). The
+    TRAILING cap does: when the 14 days convert to fewer buckets than the
+    minimum run, the shortest run that can be suspected is already longer than
+    the cap, so a trailing run is reported, never lifted (fix round 1 ruling;
+    with nothing after it to show the product is still sold, three weeks or
+    three months of invented sales are the error the cap exists to avoid).
+    Per cadence:
+
+        cadence   step   interior                  trailing
+        daily      1     28 days                   14 days
+        weekly     7     4 weeks (28 days)         0 (14 // 7 = 2 < 3): reported
+        monthly   30     3 months (~90 days;       0 (14 // 30 = 0): reported
+                         28 // 30 = 0, the floor)
+
+    A trailing cap of 0 reports every suspected trailing run.
+    """
     steps = dates.diff().dropna().dt.days
     step = max(1, int(round(float(steps.median())))) if len(steps) else 1
+    trailing = SUSPECTED_MAX_TRAILING_RUN_DAYS // step
     return (max(SUSPECTED_MIN_RUN, SUSPECTED_MAX_RUN_DAYS // step),
-            max(SUSPECTED_MIN_RUN, SUSPECTED_MAX_TRAILING_RUN_DAYS // step))
+            trailing if trailing >= SUSPECTED_MIN_RUN else 0)
 
 
 def _suspected_runs(values: np.ndarray,

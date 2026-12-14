@@ -2296,7 +2296,7 @@ export default function HoyPage() {
          {(optimization.orders.length > 0 || optimization.transfers.length > 0) && (
           <>
          <p style={{ fontSize: 12, color: 'var(--dim)', marginBottom: 6 }}>
-          {t('hoy.optimizer_subtitle').replace('{horizon}', String(optimization.horizon_days))}
+          {t('hoy.optimizer_subtitle').replace('{horizon}', String(optimization.effective_horizon_days ?? optimization.horizon_days))}
          </p>
          {/* Why this panel's numbers are bigger than the semáforo's, said before
              the buyer has to wonder. The two answer different questions — "order
@@ -2304,7 +2304,7 @@ export default function HoyPage() {
              no explanation they read as a contradiction: measured on one tenant,
              the semáforo said SKU-002 needed nothing while this said buy 1966. */}
          <p style={{ fontSize: 11.5, color: 'var(--dim)', marginBottom: 14, lineHeight: 1.6 }}>
-          {t('hoy.optimizer_vs_semaforo').replace('{horizon}', String(optimization.horizon_days))}
+          {t('hoy.optimizer_vs_semaforo').replace('{horizon}', String(optimization.effective_horizon_days ?? optimization.horizon_days))}
          </p>
           </>
          )}
@@ -2312,10 +2312,16 @@ export default function HoyPage() {
              used to be planned at 0 under a heading promising {horizon} days.
              Its plan now reaches the next order's arrival, and the panel says
              how many lines that is before the buyer reads them. */}
+         {(optimization.size_limited_lines ?? 0) > 0 && (
+          <p style={{ fontSize: 11.5, color: 'var(--text)', marginBottom: 14, lineHeight: 1.6 }}>
+           {t('hoy.optimizer_size_limited_note', { count: optimization.size_limited_lines })}
+          </p>
+         )}
          {(optimization.extended_lines ?? 0) > 0 && (
           <p style={{ fontSize: 11.5, color: 'var(--text)', marginBottom: 14, lineHeight: 1.6 }}>
            {t('hoy.optimizer_extended_note', {
-            count: optimization.extended_lines, horizon: optimization.horizon_days,
+            count: optimization.extended_lines,
+            horizon: optimization.effective_horizon_days ?? optimization.horizon_days,
            })}
           </p>
          )}
@@ -2354,9 +2360,24 @@ export default function HoyPage() {
             }}>
              <span style={{ fontSize: 13 }}>
               {order.sku} — {order.warehouse}: <strong>{order.qty}</strong>
-              {order.sized_like_panel && order.effective_horizon_days != null && (
+              {order.sized_like_panel && order.panel_reason === 'size' && (
+               <span style={{ display: 'block', fontSize: 11.5, color: 'var(--dim)', marginTop: 2 }}>
+                {t('hoy.optimizer_line_size_limited')}
+               </span>
+              )}
+              {order.sized_like_panel && order.panel_reason !== 'size' && order.effective_horizon_days != null && (
                <span style={{ display: 'block', fontSize: 11.5, color: 'var(--dim)', marginTop: 2 }}>
                 {t('hoy.optimizer_line_extended', { days: order.effective_horizon_days })}
+               </span>
+              )}
+              {order.safety_stock_met === false && order.safety_stock != null && (
+               <span style={{ display: 'block', fontSize: 11.5, color: 'var(--warning)', marginTop: 2 }}>
+                {t(order.safety_stock_shortfall_phase === 'after_arrival'
+                  ? 'hoy.optimizer_line_below_safety_after'
+                  : 'hoy.optimizer_line_below_safety_before', {
+                 units: order.safety_stock_shortfall ?? 0,
+                 safety: order.safety_stock,
+                })}
                </span>
               )}
              </span>
@@ -2534,9 +2555,14 @@ export default function HoyPage() {
                 {formatCoverage(item.coverage_days)} {coverageUnitLabel(briefing?.coverage_unit, roundCoverage(item.coverage_days), t)} {t('hoy.reason_coverage_suffix')}
                </span>
               )}
-              {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null && (
+              {/* A projected excess with no unit cost is still listed (the PO
+                  can still be reduced); its value is unknown, not zero. */}
+              {((item.excess_from_incoming ? item.position_value : item.inventory_value) != null
+                || item.excess_from_incoming) && (
                <span style={{ fontSize: 13, fontWeight: 600, color: C.text, fontVariantNumeric: 'tabular-nums' }}>
-                {fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)}
+                {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null
+                  ? fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)
+                  : '—'}
                </span>
               )}
              </div>
@@ -2664,8 +2690,8 @@ function HoyMobileExtras({ briefing, optimization, optimizationLoading, canEdit,
      <h2 style={sectionTitle}>{t('hoy.optimizer_title')}</h2>
      {(optimization.orders.length > 0 || optimization.transfers.length > 0) && (
       <>
-     <p style={sectionDesc}>{t('hoy.optimizer_subtitle').replace('{horizon}', String(optimization.horizon_days))}</p>
-     <p style={{ ...sectionDesc, fontSize: 12 }}>{t('hoy.optimizer_vs_semaforo').replace('{horizon}', String(optimization.horizon_days))}</p>
+     <p style={sectionDesc}>{t('hoy.optimizer_subtitle').replace('{horizon}', String(optimization.effective_horizon_days ?? optimization.horizon_days))}</p>
+     <p style={{ ...sectionDesc, fontSize: 12 }}>{t('hoy.optimizer_vs_semaforo').replace('{horizon}', String(optimization.effective_horizon_days ?? optimization.horizon_days))}</p>
       </>
      )}
      {optimization.status === 'fallback' && (
@@ -2798,8 +2824,13 @@ function HoyMobileExtras({ briefing, optimization, optimizationLoading, canEdit,
          )}
          <ExcessFromIncomingNote show={item.excess_from_incoming} size={12} />
         </span>
-        {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null && (
-         <strong style={{ fontSize: 14, fontWeight: 600, color: C.text, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)}</strong>
+        {((item.excess_from_incoming ? item.position_value : item.inventory_value) != null
+          || item.excess_from_incoming) && (
+         <strong style={{ fontSize: 14, fontWeight: 600, color: C.text, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+          {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null
+            ? fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)
+            : '—'}
+         </strong>
         )}
        </li>
       ))}

@@ -19,8 +19,11 @@ import pytest
 from backend.db.connection import query, query_one
 
 # Constant demand makes the semáforo arithmetic exact:
-#   lead time 10 days → lead-time demand = 100 units
-#   std per point = upper − value = 2 → safety (z=1.645) = 1.645·2·√10 ≈ 10.4
+#   lead time 10 days, no cadence declared → assumed weekly review (7 days):
+#   protection interval P = 10 + 7 = 17 days → demand over P = 170 units
+#   sigma per point = (upper − value) / z90 = 2 / 1.2816 = 1.5605
+#   no lead-time spread declared → assumed sigma_L = 0.2 × 10 = 2 days
+#   safety = z·sqrt(P·sigma² + d²·sigma_L²) with z(95%) = 1.645 (see TestDemandMultiplier)
 _DAILY = 10.0
 _UPPER = 12.0
 _LOWER = 8.0
@@ -116,8 +119,8 @@ class TestBaseline:
         assert base["order_now"] == 1        # SCN_A
         assert base["order_soon"] == 1       # SCN_B
         assert base["ok"] == 1               # SCN_C
-        # SCN_A: 100 lead-time demand + 8.12 safety − 40 stock = 68.12 → ceil(MOQ 1) = 69
-        # (see TestDemandMultiplier for why the safety cushion is 8.12, not 10.4)
+        # SCN_A: 170 demand over P + 34.56 safety − 40 stock = 164.56 → ceil(MOQ 1) = 165
+        # (worked in TestDemandMultiplier)
         by_sku = {c["sku"]: c for c in data["changes"]}
         assert by_sku == {}, "an empty scenario must not report any change"
         assert base["total_units_to_order"] > 0
@@ -164,15 +167,25 @@ class TestDemandMultiplier:
         # caller ~1.28 sigma and the caller applied z(0.95) again, serving a
         # configured 95% service level at roughly 98%.
         #
-        #   sigma    = (12 − 10) / 1.2816                     = 1.5605
-        #   base     = 10·10 + 1.645·1.5605·√10 − 40 = 68.12  → ceil = 69
-        #   ×1.5     = 15·10 + 1.645·2.3408·√10 − 40 = 122.18 → ceil = 123
+        #
+        # The protection interval is lead time + the assumed weekly review,
+        # P = 10 + 7 = 17 days, and the cushion adds the assumed lead-time
+        # spread sigma_L = 0.2 × 10 = 2 days in quadrature (SS = z·sqrt(P·σ² +
+        # d²·σ_L²)); the multiplier scales the demand and its band, not σ_L.
+        #
+        #   sigma      = (12 − 10) / 1.2816                          = 1.5605
+        #   base   SS  = sqrt((1.645·1.5605·√17)² + (1.645·10·2)²)
+        #              = sqrt(10.584² + 32.900²)                      = 34.561
+        #          qty = 10·17 + 34.561 − 40 = 164.56                 → ceil = 165
+        #   ×1.5   SS  = sqrt((1.645·2.3408·√17)² + (1.645·15·2)²)
+        #              = sqrt(15.877² + 49.350²)                      = 51.841
+        #          qty = 15·17 + 51.841 − 40 = 266.84                 → ceil = 267
         row = next(c for c in data["changes"] if c["sku"] == "SCN_A")
-        assert row["base_qty"] == 69.0
-        assert row["scenario_qty"] == 123.0
-        assert row["delta_qty"] == 54.0
+        assert row["base_qty"] == 165.0
+        assert row["scenario_qty"] == 267.0
+        assert row["delta_qty"] == 102.0
         assert row["scenario_daily_demand"] == 15.0
-        assert row["delta_value"] == 108.0     # 54 units × $2
+        assert row["delta_value"] == 204.0     # 102 units × $2
 
     def test_lower_multiplier_decreases_units_to_order(self, client, auth_headers, scenario_session):
         data = _run(client, auth_headers, scenario_session["session_id"],

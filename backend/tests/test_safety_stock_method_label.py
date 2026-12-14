@@ -16,6 +16,14 @@ from backend.tests.test_calibrated_cushion_reaches_semaforo import (
     LEAD_TIME, OFFSET_95, _risk, _rows, _session, _sku, _stock,
 )
 
+# The helpers above come from a module that plans over the lead time alone
+# (its band is keyed at LEAD_TIME = 15 days and its cushions carry no lead-time
+# spread); a module's `pytestmark` does not travel with an import, so the same
+# opt-in is declared here. Without it the protection interval is 15 + 7 (the
+# assumed weekly review), no band is keyed at 22 days, and the row falls back
+# to the normal formula with the assumed spread on top.
+pytestmark = pytest.mark.usefixtures("no_review_period", "no_lead_time_spread")
+
 
 def test_a_lead_time_sums_band_is_named_on_the_row(test_tenant):
     sku = _sku()

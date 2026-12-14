@@ -1,8 +1,8 @@
 """The conversion rules of multi-currency, as a plain Python reference.
 
 This module is the conversion core (originally also implemented in the retired
-Rust API). `tests/test_fx_reference.py` replays seeded cases against the
-committed vectors (`tests/fixtures/vectors/fx_vectors.json`).
+Rust API). `backend/tests/test_fx_reference.py` replays seeded cases against
+the committed vectors (`backend/tests/fixtures/vectors/fx_vectors.json`).
 Python paths that sum money (purchase budgets, PO totals, the cash calendar)
 use THESE functions, never their own arithmetic.
 

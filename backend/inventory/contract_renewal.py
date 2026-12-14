@@ -7,7 +7,7 @@ date. This module holds the arithmetic every renewal screen, alert and action
 shares; nothing here touches the database.
 
 It serves the renewals list, the commitment comparison and the renew action.
-`tests/fixtures/vectors/renewal_diff_cases.json` is generated from it by
+`backend/tests/fixtures/vectors/renewal_diff_cases.json` is generated from it by
 `backend/tests/test_contract_renewal_pure.py` (and the test fails when the file
 is stale), so a rule change here that is not regenerated turns the suite red.
 

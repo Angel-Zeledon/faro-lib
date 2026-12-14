@@ -84,6 +84,11 @@ ALLOWED: dict[str, str] = {
     "pricing.py:competitors":
         "Prices are per product for the whole company (sale_price, competitor "
         "prices); no stock quantity or warehouse figure is returned.",
+    "pricing.py:clearance_view":
+        "Company-wide stock and capital, refused to a warehouse-scoped user by the "
+        "module's `reader` dependency (`_pricing_user` calls wscope.require_company_wide), "
+        "which this text scan cannot see (test_module_pricing_clearance::"
+        "test_a_warehouse_scoped_user_is_refused_the_clearance_view).",
     "inventory.py:list_shrinkage_reasons":
         "A static list of reason codes; no tenant data.",
     "inventory.py:download_po_pdf":

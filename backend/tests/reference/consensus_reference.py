@@ -115,9 +115,9 @@ def adjusted_value(base: float, pct_bp: int) -> float:
 
 def forecast_value_added(points: list[dict]) -> dict:
     """The engine's `forecast_value_added` over {base, pct_bp, actual} points, with
-    sequential sums (see the module docstring), and one deliberate difference: a
-    perfect statistical forecast that an adjustment spoiled is "worsened", not
-    "neutral"."""
+    sequential sums (see the module docstring). A perfect statistical forecast that
+    an adjustment spoiled is "worsened", not "neutral" — the engine agrees since
+    fix(fva) 14fc67c1."""
     n = len(points)
     if n == 0:
         return {"n_points": 0, "base_error": 0.0, "adjusted_error": 0.0, "actual_total": 0.0,
@@ -135,9 +135,9 @@ def forecast_value_added(points: list[dict]) -> dict:
     if n < FVA_MIN_POINTS:
         verdict = "too_little"
     elif improvement is None:
-        # The engine reads this as "neutral". When the statistical forecast was
-        # perfect, any adjustment that moved it made it worse, and saying "neutral"
-        # would hide exactly the case the report exists for.
+        # When the statistical forecast was perfect, any adjustment that moved it
+        # made it worse, and saying "neutral" would hide exactly the case the
+        # report exists for. (The engine used to say "neutral"; it agrees now.)
         verdict = "worsened" if adj_err > 0 else "neutral"
     elif improvement > FVA_NEUTRAL_BAND_PCT:
         verdict = "improved"

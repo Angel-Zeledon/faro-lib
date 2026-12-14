@@ -6,8 +6,8 @@
  * versions, sign-off, manual adjustments flowing into them), /precision
  * (forecast vs reality), /automatizacion (retrain schedules: create, change cron
  * and mode, disable, delete, run history) and /reportes-programados and
- * /consenso (written when the Rust API served them and a plain checkout answered
- * 404; Python serves both now, see the stale-expectation note in section 7).
+ * /consenso (the Python API serves both since the Rust API was retired on
+ * 2026-11-30; section 7 asserts that).
  *
  * Every action is asserted twice: what the screen shows AND the exact row in
  * the database. Every mutating action also gets its permission pair: a viewer
@@ -1052,14 +1052,14 @@ await section('precision', async () => {
 })
 
 // ── 7. Scheduled reports and consensus screens ─────────────────────────────
-// STALE EXPECTATION: written when these routes were Rust-only and answered 404 here;
-// Python serves them since 2026-11-30, so the two 404 checks below need updating
-// (to 200) the next time this suite is run against a live app.
-await section('rust-screens', async () => {
-  // (Historic) a plain checkout answered 404. What must hold: the screen says something, does not crash,
+// These were Rust-only routes and answered 404 on a plain checkout; the Python
+// API serves them since 2026-11-30 (backend/api/v1/scheduled_reports.py,
+// backend/api/v1/consensus.py), so both probes now expect 200.
+await section('reports-and-consensus', async () => {
+  // What must hold: the API answers, the screen says something, does not crash,
   // and a viewer is told the screen is not for them.
   const probe = await api('GET', '/scheduled-reports')
-  check(probe.status === 404, 'the scheduled-reports API is absent here (404) — Rust-only', String(probe.status))
+  check(probe.status === 200, 'admin: the scheduled-reports API answers (200)', String(probe.status))
   await go('/reportes-programados')
   const txt = await contentText()
   check(txt.trim().length > 0, 'admin: /reportes-programados renders a message, not a blank page', txt.slice(0, 80))
@@ -1067,7 +1067,7 @@ await section('rust-screens', async () => {
   check(await appears(vpage.getByText('Los reportes programados los definen administradores y analistas.', { exact: true }), 15000),
         'viewer: /reportes-programados says it is not available to their role')
   const cprobe = await api('GET', '/consensus/settings')
-  check(cprobe.status === 404, 'the consensus API is absent here (404) — Rust-only', String(cprobe.status))
+  check(cprobe.status === 200, 'admin: the consensus settings API answers (200)', String(cprobe.status))
   await go('/consenso')
   check(await appears(btn('Enviar ajuste'), 20000), '/consenso renders its form')
   check(await page.getByRole('button', { name: 'Enviar ajuste' }).first().isDisabled(),

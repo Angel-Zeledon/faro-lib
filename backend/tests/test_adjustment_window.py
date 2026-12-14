@@ -118,6 +118,26 @@ def test_another_reason_compounds_on_the_same_day():
     assert "overlaps_event" not in applied[0]
 
 
+@pytest.mark.offline
+def test_an_event_that_lost_every_day_is_not_named_as_the_overlap():
+    """Two declared events on the same days: the larger (Hot Sale x2.0) governs
+    every day and the smaller (Feria x1.3) is superseded. A promotion
+    adjustment on those days overlaps the event that applied, not the one
+    that applied nowhere (Wave A polish, Task 9 minor)."""
+    window = 22
+    events = [_event(0, 5, 1.3, ident="e1", name="Feria"),
+              _event(0, 5, 2.0, ident="e2", name="Hot Sale")]
+    ev_mult, ev_applied, daily = inv_svc._event_demand_multiplier_daily(
+        {"sku": "S"}, TODAY, window, events, {})
+    assert {e["event_name"]: e["superseded_by"] for e in ev_applied} == {
+        "Feria": "Hot Sale", "Hot Sale": None}
+    mult, applied = adj_svc.stack_with_events(
+        [_adj(0, 5, 50)], TODAY, window, ev_mult, ev_applied, daily, events)
+    assert applied[0]["overlaps_event"] == "Hot Sale"
+    # Hot Sale's x2.0 is larger than +50 % on every shared day.
+    assert _extra_units(40, mult, window) == pytest.approx(40 * 6 * 1.0)
+
+
 # -- Through the recommendation: R > 0 ---------------------------------------
 
 def _flat_session(test_tenant, sku, per_day=40.0, lead_time=15, stock=500.0):

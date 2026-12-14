@@ -41,8 +41,26 @@ What it deliberately does not do
 * A promotion day is never touched and never counts towards a baseline or a
   peak: a promotion is demand the business caused on purpose, and it is
   modelled, not removed (task 3's `promotion_mask`).
-* Rows are never added or removed, and values are only ever lowered, to the
-  baseline.
+* Rows are never added or removed. A peak is only ever lowered, to the
+  baseline; the valley that vouched for it is raised toward the baseline by
+  at most the units taken out of the peak. Bursts are applied in date order,
+  and a bucket an earlier valley lift raised is not lowered again by a later
+  run that overlaps it.
+
+Ordering in the cleaning stage, and the trade it makes
+------------------------------------------------------
+`clean_history` runs the stock-confirmed stockout recovery first, then this
+pass, then the SUSPECTED-stockout pass (no stock file, zeros inferred from the
+demand alone). Bursts go before the suspected pass on purpose: a run of zeros
+right after a forward buy is the customer living off what it bought, and read
+as a suspected stockout it would be "recovered" upward, doubling the units the
+peak already pulled forward. The cost is the opposite case: a real stockout
+(with no stock file to confirm it) right after a real peak can vouch for that
+peak as its valley, so the peak is lowered and the empty-shelf days are raised
+toward the baseline by the same units; total mass is kept, but the peak is
+not modelled as demand. With a stock file the stockout days are recovered
+before this pass (so they no longer look like a valley) and are never lifted
+again here (supply-chain audit task 10, fix round 1).
 """
 
 from __future__ import annotations
@@ -480,6 +498,9 @@ def scan_bursts(
     from forecasting_core.data.censoring import CENSORED_FLAG
     stock_days = (pd.to_numeric(df[CENSORED_FLAG], errors="coerce").fillna(0).to_numpy() > 0
                   if CENSORED_FLAG in df.columns else None)
+    # Buckets a valley lift already raised: a later burst never lowers them
+    # again (its cap would write the un-lifted value back over the lift).
+    lifted = np.zeros(len(out), bool)
     touched = False
     affected: List[str] = []
     pending: List[str] = []
@@ -499,15 +520,24 @@ def scan_bursts(
             lowered = apply and (confirmed or apply_pending)
             rows = pos[burst.start:burst.end + 1]
             applied_units = burst.original_units
+            # Units this burst takes out, measured on the series as it stands
+            # (an earlier, overlapping burst may already have lowered part of
+            # the run, or a valley lift raised it): never against the original
+            # file, or overlapping runs count the same units twice and the
+            # valley lift below invents demand.
+            removed = 0.0
             if lowered:
                 keep = (promo[rows] if promo is not None else np.zeros(len(rows), bool))
-                current = demand[rows]
+                keep = keep | lifted[rows]
+                # What is there NOW (an earlier burst may already have written
+                # these buckets), not the original file.
+                current = out[rows]
                 capped = np.where(~keep & np.isfinite(current),
                                   np.minimum(current, burst.baseline), current)
                 out[rows] = capped
                 applied_units = float(np.nansum(capped))
+                removed = float(np.nansum(current)) - applied_units
                 touched = touched or bool(np.any(capped != current))
-            removed = burst.original_units - applied_units
             # A valley that vouched for a lowered peak was the other half of the
             # same pull-forward: raise it to the baseline too, never by more than
             # was taken out of the peak (the units move, they are not invented),
@@ -526,6 +556,7 @@ def scan_bursts(
                 if total > 0:
                     lift = room * min(1.0, removed / total)
                     out[vrows] = np.where(blocked, cur, cur + lift)
+                    lifted[vrows] |= ~blocked & (lift > 0)
                     valley_units = float(lift.sum())
                     touched = True
                     report.units_restored += valley_units

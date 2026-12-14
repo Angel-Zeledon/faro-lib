@@ -3,8 +3,8 @@
 The product code is held to `backend/tests/reference/consensus_reference.py` by exact
 equality (a replay of `fixtures/vectors/consensus_cases.json`). This file keeps that spec
 honest: the fixture is current, the reference agrees with the engine's own
-`forecast_value_added` (within float noise, except the one case it deliberately
-reads differently), and the consensus rule behaves as documented. It also pins the
+`forecast_value_added` (within float noise, including an adjustment that
+spoiled an exact forecast), and the consensus rule behaves as documented. It also pins the
 pure part of the Python evidence writer. No database.
 """
 
@@ -106,7 +106,13 @@ class TestForecastValueAdded:
         from forecasting_core.evaluation.realized import forecast_value_added
         pts = [{"base": 100.0, "pct_bp": 5000, "actual": 100.0}] * 6
         engine = forecast_value_added([{"base": 100.0, "adjusted": 150.0, "actual": 100.0}] * 6)
-        assert engine["verdict"] == "neutral", "the engine's reading, the gap this reference closes"
+        # The model alone was exact (base error 0), the adjustment moved it 50
+        # units off on each of 6 points: improvement is undefined (0 base
+        # error) and the adjusted error is 300 > 0, so it is "worsened". The
+        # engine used to answer "neutral" here — the gap this reference was
+        # written to close; fix(fva) 14fc67c1 closed it in the engine too, so
+        # both must now agree.
+        assert engine["verdict"] == "worsened"
         assert ref.forecast_value_added(pts)["verdict"] == "worsened"
         assert ref.forecast_value_added([{"base": 100.0, "pct_bp": 0, "actual": 100.0}] * 6)["verdict"] == "neutral"
 

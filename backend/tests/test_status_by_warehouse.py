@@ -122,10 +122,15 @@ class TestNetworkPassPeriodAware:
         needy = next(i for i in items
                      if i["warehouse"] == "Norte" and i["sku"] == "A")
         ts = needy["transfer_suggestion"]
-        # Donor donates 45, keeps 555 units at 10/day = 55.5 DAYS — the exact
-        # value produced before the polish (daily path is untouched).
+        # Norte's need, by hand: lead 5 + assumed weekly review 7 = 12 days of
+        # protection at 10/day = 120; no band (lower/upper None) so the demand
+        # term of the cushion is 0, and the assumed lead-time spread
+        # sigma_L = 0.2 x 5 = 1 day gives 1.645 x 10 x 1 = 16.45. With 5 on
+        # hand: 120 + 16.45 - 5 = 131.45 -> 132 whole units. The donor gives
+        # 132 and keeps 468 units at 10/day = 46.8 DAYS.
         assert ts is not None
-        assert ts["donor_coverage_days_after"] == 55.5
+        assert ts["qty"] == 132
+        assert ts["donor_coverage_days_after"] == 46.8
         assert ts["coverage_unit"] == "day"
 
     def test_weekly_same_situation_reads_in_weeks(self, test_tenant, completed_session):
@@ -140,9 +145,13 @@ class TestNetworkPassPeriodAware:
         ts = needy["transfer_suggestion"]
         assert ts is not None, "transfer must still fire under a weekly horizon"
         assert ts["coverage_unit"] == "week"
-        # 555 units / 70 per-week = 7.9 WEEKS == the daily 55.5 days / 7.
-        assert ts["donor_coverage_days_after"] == 7.9
-        assert ts["donor_coverage_days_after"] == pytest.approx(55.5 / 7, abs=0.05)
+        # Same need in weeks: lead 5/7 + review 1 week = 12/7 weeks x 70 = 120,
+        # sigma_L = 1 day = 1/7 week -> 1.645 x 70 x 1/7 = 16.45, so again
+        # 120 + 16.45 - 5 -> 132 donated. 468 units / 70 per-week = 6.7 WEEKS
+        # == the daily 46.8 days / 7.
+        assert ts["qty"] == 132
+        assert ts["donor_coverage_days_after"] == 6.7
+        assert ts["donor_coverage_days_after"] == pytest.approx(46.8 / 7, abs=0.05)
 
 
 class TestPreloadedData:
