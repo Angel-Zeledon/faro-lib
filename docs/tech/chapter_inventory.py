@@ -22,13 +22,13 @@ CHAPTER = {
         "topics": [
             {
                 "name": "Días de cobertura",
-                "where": "backend/inventory/service.py:2869 · coverage_days",
+                "where": "backend/inventory/service.py:3103 · position_coverage",
                 "what": (
                     "Cuánto dura tu posición de inventario al ritmo de venta pronosticado. "
                     "Es el número del que cuelga todo lo demás."
                 ),
                 "formulas": [
-                    ("Cobertura", "coverage_days = (current_stock + en_camino_dentro_de_L+R) / avg_daily   si avg_daily > 0, si no 9999.0",
+                    ("Cobertura", "position_coverage = (stock_utilizable + en_camino_dentro_de_L+R) / avg_daily   si avg_daily > 0, si no 9999.0; coverage_days = stock_utilizable / avg_daily (solo el estante, para mostrar)",
                      "`avg_daily` es la media de los primeros `steps` puntos del pronóstico del MEJOR modelo del SKU, con steps = ceil(lead_time_días / días_por_período)."),
                 ],
                 "caveats": [
@@ -40,7 +40,7 @@ CHAPTER = {
             },
             {
                 "name": "El semáforo",
-                "where": "backend/inventory/service.py:1581 · _calc_signal",
+                "where": "backend/inventory/service.py:1673 · _calc_signal",
                 "what": "Toda la regla son cuatro comparaciones; dos de sus multiplicadores son configurables.",
                 "formulas": [
                     ("Señal",
@@ -56,7 +56,7 @@ CHAPTER = {
             },
             {
                 "name": "Cantidad recomendada",
-                "where": "backend/inventory/service.py:1779 · _calc_recommended",
+                "where": "backend/inventory/service.py:1885 · _calc_recommended",
                 "what": (
                     "Demanda del intervalo de protección (lead time + período de revisión) "
                     "más stock de seguridad, menos lo que ya tienes y lo que viene en "
@@ -86,7 +86,7 @@ CHAPTER = {
             },
             {
                 "name": "Lead time aprendido",
-                "where": "backend/inventory/service.py:2056 · get_learned_lead_times",
+                "where": "backend/inventory/service.py:2163 · get_learned_lead_times",
                 "what": (
                     "Cada recepción completa de una orden deja una observación del "
                     "plazo real del proveedor. Con tres observaciones, el promedio "
@@ -104,7 +104,7 @@ CHAPTER = {
             },
             {
                 "name": "Multi-bodega y traslados",
-                "where": "backend/inventory/service.py:3285 · get_inventory_status_by_warehouse",
+                "where": "backend/inventory/service.py:3570 · get_inventory_status_by_warehouse",
                 "what": (
                     "La demanda se reparte entre bodegas de dos formas, y cuando una "
                     "bodega necesita lo que a otra le sobra, se propone un traslado en "
@@ -171,13 +171,13 @@ CHAPTER = {
         "topics": [
             {
                 "name": "Coverage days",
-                "where": "backend/inventory/service.py:2869 · coverage_days",
+                "where": "backend/inventory/service.py:3103 · position_coverage",
                 "what": (
                     "How long your inventory position lasts at the forecast sales rate. "
                     "Every other number hangs off this one."
                 ),
                 "formulas": [
-                    ("Coverage", "coverage_days = (current_stock + incoming_within_L+R) / avg_daily   if avg_daily > 0, else 9999.0",
+                    ("Coverage", "position_coverage = (usable_stock + incoming_within_L+R) / avg_daily   if avg_daily > 0, else 9999.0; coverage_days = usable_stock / avg_daily (the shelf alone, for display)",
                      "`avg_daily` is the mean of the first `steps` forecast points of the SKU's BEST model, with steps = ceil(lead_time_days / days_per_period)."),
                 ],
                 "caveats": [
@@ -189,7 +189,7 @@ CHAPTER = {
             },
             {
                 "name": "The stock signal",
-                "where": "backend/inventory/service.py:1581 · _calc_signal",
+                "where": "backend/inventory/service.py:1673 · _calc_signal",
                 "what": "The whole rule is four comparisons; two of its multipliers are configurable.",
                 "formulas": [
                     ("Signal",
@@ -205,7 +205,7 @@ CHAPTER = {
             },
             {
                 "name": "Recommended quantity",
-                "where": "backend/inventory/service.py:1779 · _calc_recommended",
+                "where": "backend/inventory/service.py:1885 · _calc_recommended",
                 "what": (
                     "Protection-interval demand (lead time + review period) plus safety "
                     "stock, minus what you have and what is already coming. With an MOQ "
@@ -235,7 +235,7 @@ CHAPTER = {
             },
             {
                 "name": "Learned lead time",
-                "where": "backend/inventory/service.py:2056 · get_learned_lead_times",
+                "where": "backend/inventory/service.py:2163 · get_learned_lead_times",
                 "what": (
                     "Every completed reception leaves an observation of the supplier's "
                     "real lead time. At three observations, the learned average "
@@ -253,7 +253,7 @@ CHAPTER = {
             },
             {
                 "name": "Multi-warehouse and transfers",
-                "where": "backend/inventory/service.py:3285 · get_inventory_status_by_warehouse",
+                "where": "backend/inventory/service.py:3570 · get_inventory_status_by_warehouse",
                 "what": (
                     "Demand is split across warehouses in one of two ways, and when one "
                     "warehouse needs what another has spare, a transfer is proposed "
