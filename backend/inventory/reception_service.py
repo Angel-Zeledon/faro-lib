@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory.supplier_key import supplier_key
 from backend.inventory.value_completeness import is_value_complete, unconverted_line_sql
 from backend.inventory.defaults import (
     DEFAULT_LEAD_TIME_DAYS,
@@ -485,11 +486,11 @@ def receive_po(
                 name = (i.get("supplier") or "").strip()
                 if not name or float(i["received_qty"] or 0) <= 0:
                     continue
-                key = name.lower()
+                key = supplier_key(name)
                 if key not in supplier_by_key or name < supplier_by_key[key]:
                     supplier_by_key[key] = name
             already_observed = {
-                (r["supplier"] or "").strip().lower()
+                supplier_key(r["supplier"])
                 for r in query(
                     """SELECT DISTINCT supplier FROM supplier_lead_time_obs
                        WHERE tenant_id = %s AND po_log_id = %s""",
@@ -1128,7 +1129,7 @@ def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
     # Weighted toward recent receptions, like every planning read
     # (`lead_time_stats`).
     from backend.inventory.lead_time_stats import supplier_lead_time_stats
-    _stats = supplier_lead_time_stats(tenant_id, supplier).get(supplier.strip().lower())
+    _stats = supplier_lead_time_stats(tenant_id, supplier).get(supplier_key(supplier))
     obs = {"avg_days": _stats[0], "n": _stats[2]} if _stats else None
     # Require enough receptions before trusting the observed average: a single
     # freak delivery must not rewrite the supplier's lead time and move the

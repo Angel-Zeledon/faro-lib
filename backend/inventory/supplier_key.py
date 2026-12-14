@@ -34,6 +34,11 @@ def supplier_key(name: Optional[str]) -> str:
     return " ".join(bare.split()).casefold()
 
 
+# The same normaliser serves every free-text name used as a join key (suppliers,
+# warehouses, stores): one definition of "the same name".
+name_key = supplier_key
+
+
 def by_supplier_key(mapping: Mapping[str, V]) -> dict[str, V]:
     """`mapping` re-keyed by `supplier_key`. Two spellings of one supplier
     collapse to one entry; the first name in sorted order wins, so the result

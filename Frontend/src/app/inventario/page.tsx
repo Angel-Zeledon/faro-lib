@@ -3015,6 +3015,22 @@ export default function InventoryPage() {
  </div>
  )}
 
+ {/* Stores in the sales that match no warehouse: their demand cannot meet any
+     stock, so say which ones instead of listing them as if they were places. */}
+ {(data?.stores_without_warehouse?.length ?? 0) > 0 && (
+ <div style={{ padding: '12px 16px', borderRadius: 10, background: C.surface, border: `1px solid ${C.amber}`, display: 'flex', alignItems: 'flex-start', gap: 10 }} role="alert">
+ <AlertTriangle size={14} color={C.amber} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
+ <div style={{ flex: 1, fontSize: 12.5, color: C.text }}>
+ <span style={{ fontWeight: 600 }}>
+ {t('inventory.stores_without_warehouse', { n: data!.stores_without_warehouse!.length, stores: data!.stores_without_warehouse!.slice(0, 8).join(', ') })}
+ </span>
+ <div style={{ marginTop: 6, fontSize: 11, color: C.dim }}>
+ {t('inventory.stores_without_warehouse_hint')}
+ </div>
+ </div>
+ </div>
+ )}
+
  {/* Upcoming events alert */}
  {upcomingAlerts.length > 0 && (
  <div style={{ padding: '10px 16px', borderRadius: 10, background: C.surface, border: `1px solid ${C.border}`, display: 'flex', alignItems: 'flex-start', gap: 10 }}>

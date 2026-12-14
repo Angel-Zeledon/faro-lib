@@ -31,6 +31,8 @@ from backend.auth.guards import CurrentUser
 from backend.db.connection import query
 from backend.fulfillment import core, money
 from backend.inventory.reception_service import order_clock
+from backend.inventory.stock_defaults_service import index_key
+from backend.inventory.supplier_key import supplier_key
 from backend.inventory.roi_service import format_po_number
 from backend.inventory.warehouse_service import name_precedence_key
 
@@ -102,7 +104,13 @@ class Loaded:
 
 
 def _lower_strip(s: str) -> str:
+    """Category / warehouse keys: trimmed, lower-case."""
     return s.strip().lower()
+
+
+def _sup_key(s: Optional[str]) -> str:
+    """Supplier keys: the shared `supplier_key` normaliser."""
+    return supplier_key(s)
 
 
 def _in_scope(names: Optional[frozenset[str]], warehouse: Optional[str]) -> bool:
@@ -200,7 +208,7 @@ def load(user: CurrentUser, today: date) -> Loaded:
             rule = _rule_hit(rules, supplier, rep["category"])
             learned_avg = None
             if supplier is not None:
-                obs = learned.get(_lower_strip(supplier))
+                obs = learned.get(_sup_key(supplier))
                 if obs is not None and obs[1] >= core.MIN_LEAD_TIME_OBSERVATIONS:
                     learned_avg = obs[0]
             lead = core.sku_lead_days(rep["lead_time_days"], rep["lead_time_declared"], rule, learned_avg)
@@ -214,7 +222,7 @@ def load(user: CurrentUser, today: date) -> Loaded:
             name = (line["supplier"] or "").strip() or None
             po_lead = None
             if name is not None:
-                key = _lower_strip(name)
+                key = _sup_key(name)
                 obs = learned.get(key)
                 card = cards.get(key)
                 po_lead = core.po_lead_days(obs[0] if obs else None, obs[1] if obs else 0,
@@ -321,7 +329,7 @@ def _supplier_cards(tenant_id: str) -> dict[str, tuple[int, bool]]:
     for r in query("SELECT name, lead_time_days, lead_time_set_by FROM suppliers "
                    "WHERE tenant_id = %s AND active = TRUE ORDER BY name", (tenant_id,)):
         if r["lead_time_days"] is not None:
-            out.setdefault(r["name"].lower(), (int(r["lead_time_days"]), bool(r["lead_time_set_by"])))
+            out.setdefault(_sup_key(r["name"]), (int(r["lead_time_days"]), bool(r["lead_time_set_by"])))
     return out
 
 
@@ -344,13 +352,13 @@ def _lead_rules(tenant_id: str) -> _LeadRules:
             """SELECT name, lead_time_days FROM suppliers
                 WHERE tenant_id = %s AND lead_time_days IS NOT NULL AND lead_time_set_by IS NOT NULL
                 ORDER BY COALESCE(active, TRUE) DESC""", (tenant_id,)):
-        key = _lower_strip(r["name"])
+        key = _sup_key(r["name"])
         if key:
             rules.supplier.setdefault(key, int(r["lead_time_days"]))
     for r in query("SELECT scope_type, scope_value, lead_time_days FROM stock_defaults "
                    "WHERE tenant_id = %s ORDER BY scope_type, scope_value", (tenant_id,)):
         scope = r["scope_type"]
-        key = r["scope_value"] or ""
+        key = index_key(scope, r["scope_value"])
         days = int(r["lead_time_days"]) if r["lead_time_days"] is not None else None
         if scope == "supplier":
             # Merged over the card: a rule that leaves the lead time empty keeps the card's.
@@ -367,7 +375,7 @@ def _lead_rules(tenant_id: str) -> _LeadRules:
 def _rule_hit(rules: _LeadRules, supplier: Optional[str], category: Optional[str]) -> Optional[int]:
     """`stock_defaults_service._rule_hit` for the lead-time field: the narrowest
     rule that has a value; a rule without one falls through."""
-    s = _lower_strip(supplier or "")
+    s = _sup_key(supplier)
     if s and rules.supplier.get(s) is not None:
         return rules.supplier[s]
     c = _lower_strip(category or "")
