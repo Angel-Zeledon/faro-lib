@@ -188,6 +188,19 @@ export interface RunCorrection {
   // Censored-demand recovery only: where the stock that judged a stockout came
   // from — the user's mapped column ('file') or recorded snapshots ('snapshots').
   inventory_source?: 'file' | 'snapshots'
+  // Forward-buy bursts only: the first few adjustments, one per burst, so the
+  // user can see which product and days were lowered (or only flagged).
+  adjustments?: BurstAdjustment[]
+}
+
+/** One forward-buy / order-batching burst: where it is and what it holds
+ *  before and after being lowered to the product's normal level. */
+export interface BurstAdjustment {
+  sku:            string
+  start:          string
+  end:            string
+  original_units: number
+  applied_units:  number
 }
 
 export interface RunWarnings {

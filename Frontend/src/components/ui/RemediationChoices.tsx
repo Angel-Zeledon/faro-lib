@@ -20,7 +20,7 @@
 
 import { AlertTriangle, Check } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import type { DataQualityIssue, RemediationOption } from '@/lib/types'
+import type { BurstAdjustment, DataQualityIssue, RemediationOption } from '@/lib/types'
 
 /** Spanish from the catalogue when we have it, the engine's English when we
  *  don't — a rough sentence beats a raw key, and beats silence. */
@@ -142,6 +142,19 @@ function IssueQuestion({ issue, selected, onChoose, disabled, copy }: {
       <legend style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', padding: 0 }}>
         {title}
       </legend>
+      {/* A choice that rewrites the user's figures lists which ones. */}
+      {Array.isArray(issue.adjustments) && issue.adjustments.length > 0 && (
+        <ul style={{
+          margin: '6px 0 0', paddingLeft: 16, listStyle: 'disc',
+          fontSize: 11.5, color: 'var(--dim)', lineHeight: 1.5,
+        }}>
+          {(issue.adjustments as BurstAdjustment[]).slice(0, 5).map((a, i) => (
+            <li key={i}>
+              {t('runcorr.burst_adjustment', a as unknown as Record<string, unknown>)}
+            </li>
+          ))}
+        </ul>
+      )}
       <div
         role="radiogroup"
         aria-label={title}

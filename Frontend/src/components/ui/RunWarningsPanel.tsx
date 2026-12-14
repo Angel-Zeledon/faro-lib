@@ -274,6 +274,17 @@ export default function RunWarningsPanel(
               return (
                 <li key={i} style={{ fontSize: 12.5, color: 'var(--dim)', lineHeight: 1.55 }}>
                   {line}
+                  {/* Forward-buy bursts rewrite the user's own figures: name
+                      which product and days, so they can check the file. */}
+                  {c.adjustments && c.adjustments.length > 0 && (
+                    <ul style={{ margin: '3px 0 0', paddingLeft: 16, listStyle: 'disc' }}>
+                      {c.adjustments.slice(0, 5).map((a, j) => (
+                        <li key={j}>
+                          {t('runcorr.burst_adjustment', a as unknown as Record<string, unknown>)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               )
             })}
