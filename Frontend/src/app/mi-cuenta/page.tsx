@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { LEGAL_HUB_PATH, LEGAL_PATHS } from '@/components/landing/legalPaths'
+import SoundSettings from '@/components/settings/SoundSettings'
 import { MobileList, MobileCard, MobileSection, useMobileHeader } from '@/components/mobile'
 import MobileFormScope from '@/components/mobile/MobileFormScope'
 import { useIsNarrow } from '@/hooks/useIsNarrow'
@@ -344,7 +345,7 @@ function AppConfigSection({ t }: { t: (k: string) => string }) {
 
   return (
     <Card>
-      <SectionTitle icon={Settings2} color="#2E8B62" title={t('app_settings')} subtitle={`${t('language')} · ${t('theme')}`} />
+      <SectionTitle icon={Settings2} color="#2E8B62" title={t('app_settings')} subtitle={`${t('language')} · ${t('theme')} · ${t('sound.short')}`} />
 
       <div data-tour="config.appearance" style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
 
@@ -430,6 +431,9 @@ function AppConfigSection({ t }: { t: (k: string) => string }) {
             ))}
           </div>
         </div>
+
+        {/* Brand sounds: on/off, motif, volume, "Probar" (lib/sound). */}
+        <SoundSettings tapStyle={tap(drill)} />
       </div>
     </Card>
   )
