@@ -52,6 +52,14 @@ class FreshOrder:
 def fresh_order_quantity(*, base_mean: float, base_sd: float, factors: Sequence[float], start_weekday: int,
                          days_covered: int, critical_ratio: float, usable_on_hand: float = 0.0,
                          shelf_life_days: int | None = None) -> FreshOrder:
+    if not 0.0 < critical_ratio < 1.0:
+        raise ValueError(f"critical_ratio must be in (0, 1), got {critical_ratio}")
+    if len(factors) != 7:
+        raise ValueError(f"factors must have 7 entries (Mon..Sun), got {len(factors)}")
+    if days_covered < 0:
+        raise ValueError(f"days_covered must not be negative, got {days_covered}")
+    if shelf_life_days is not None and shelf_life_days < 0:
+        raise ValueError(f"shelf_life_days must not be negative, got {shelf_life_days}")
     days = days_covered if shelf_life_days is None else min(days_covered, shelf_life_days)
     mean = 0.0
     var = 0.0
@@ -69,9 +77,11 @@ def fresh_order_quantity(*, base_mean: float, base_sd: float, factors: Sequence[
 def empirical_quantile_order(samples: Sequence[float], critical_ratio: float, *,
                              usable_on_hand: float = 0.0) -> float:
     """Linear-interpolation quantile of the samples at the critical ratio, minus usable stock."""
+    if not 0.0 < critical_ratio < 1.0:
+        raise ValueError(f"critical_ratio must be in (0, 1), got {critical_ratio}")
     xs = sorted(samples)
     if not xs:
-        return 0.0
+        raise ValueError("samples must not be empty")
     pos = critical_ratio * (len(xs) - 1)
     lo = int(math.floor(pos))
     hi = min(lo + 1, len(xs) - 1)

@@ -84,3 +84,43 @@ def test_waste_and_availability():
     assert waste == pytest.approx(0.12, abs=1e-9)
     assert avail == pytest.approx(26 / 28, abs=1e-9)  # 0.928571
     assert waste_and_availability(received=0, sold=0, days=28, stockout_days=0)[0] is None
+
+
+def test_weekday_factors_missing_weekday():
+    # Mon..Sat for 3 weeks, no Sundays: overall mean 310/6; raw factors v/mean sum to 6 + 1.0 (Sunday) = 7 -> mean 1
+    start = date(2027, 1, 4)
+    pattern = [40, 45, 45, 50, 60, 70]
+    data = [(start + timedelta(days=7 * w + i), float(pattern[i])) for w in range(3) for i in range(6)]
+    f = weekday_factors(data)
+    assert f[:6] == pytest.approx([v * 6 / 310 for v in pattern], abs=1e-9)
+    assert f[6] == pytest.approx(1.0, abs=1e-9)
+    assert sum(f) / 7 == pytest.approx(1.0, abs=1e-9)
+
+
+def test_weekday_factors_uneven_counts():
+    # 15 days from Monday; the third Monday sells 70. Monday has 3 observations (40, 40, 70) -> mean 50, others as pattern -> mean of means 360/7
+    start = date(2027, 1, 4)
+    week = [40, 45, 45, 50, 60, 70, 40]
+    vals = [week[i % 7] for i in range(15)]
+    vals[14] = 70
+    f = weekday_factors([(start + timedelta(days=i), float(v)) for i, v in enumerate(vals)])
+    means = [50, 45, 45, 50, 60, 70, 40]
+    assert f == pytest.approx([m / (360 / 7) for m in means], abs=1e-9)
+    assert sum(f) / 7 == pytest.approx(1.0, abs=1e-9)
+
+
+def test_input_validation():
+    base = dict(base_mean=10, base_sd=1, factors=[1.0] * 7, start_weekday=0, days_covered=1, critical_ratio=0.5)
+    for bad in (0.0, 1.0, -0.1, 1.5):
+        with pytest.raises(ValueError, match="critical_ratio"):
+            fresh_order_quantity(**{**base, "critical_ratio": bad})
+        with pytest.raises(ValueError, match="critical_ratio"):
+            empirical_quantile_order([1, 2, 3], bad)
+    with pytest.raises(ValueError, match="factors"):
+        fresh_order_quantity(**{**base, "factors": [1.0] * 6})
+    with pytest.raises(ValueError, match="days_covered"):
+        fresh_order_quantity(**{**base, "days_covered": -1})
+    with pytest.raises(ValueError, match="shelf_life_days"):
+        fresh_order_quantity(**base, shelf_life_days=-1)
+    with pytest.raises(ValueError, match="samples"):
+        empirical_quantile_order([], 0.3)
