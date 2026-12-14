@@ -53,8 +53,16 @@ _NOT_SALES_TABLE = ("stock", "inventario", "inventory", "existencias", "existenc
                     "purchase", "purchases", "compra", "compras", "recepcion", "recepciones",
                     "receipt", "receipts", "bom", "receta", "recetas", "recipe", "recipes",
                     "component", "components", "componente", "componentes", "logs", "audits")
-_SALE_TYPES = ("venta", "ventas", "sale", "sales", "salida", "salidas", "issue", "despacho",
-               "factura", "invoice", "egreso")
+_SALE_TYPES = ("venta", "ventas", "sale", "sales", "factura", "facturas", "invoice", "invoices")
+# What LEFT the warehouse without being a sale to an end customer: a
+# distribution centre's dispatches to its stores, issues, exits. They used to
+# count as sales, so a CEDIS kardex trained on its stores' weekly batches and
+# forward-buys — the bullwhip (supply-chain audit 2026-12-13). A kardex with
+# only these is still proposed, but marked: the person confirms before
+# dispatches are used as demand.
+_DISPATCH_TYPES = ("salida", "salidas", "issue", "issues", "despacho", "despachos", "egreso",
+                   "egresos", "dispatch", "dispatches", "shipment", "shipments")
+DISPATCHES_AS_DEMAND = "dispatches_as_demand"
 # Schemas a database platform or engine keeps for itself (Supabase's auth and
 # storage, MySQL's and SQL Server's catalogues): never a company's sales, and
 # reading them used six of the fifteen looks on the owner's Supabase.
@@ -127,9 +135,15 @@ def _ctype(columns: list[dict], name: str) -> str:
 
 
 def _proposal(kind: str, sql: str, score: float, reasons: list[str], tables: list[str],
-              output: dict[str, Optional[str]], params: Optional[dict] = None) -> dict:
+              output: dict[str, Optional[str]], params: Optional[dict] = None,
+              needs_confirmation: Optional[str] = None) -> dict:
     return {"kind": kind, "sql": sql, "score": round(score, 3), "reasons": reasons,
-            "tables": tables, "output": output, "params": params or {}}
+            "tables": tables, "output": output, "params": params or {},
+            "needs_confirmation": needs_confirmation}
+
+
+def _type_is(value: Any, types: tuple[str, ...]) -> bool:
+    return str(value).strip().lower() in types
 
 
 def propose(tables: list[dict], engine: str, *, type_values: Optional[dict] = None) -> list[dict]:
@@ -156,7 +170,7 @@ def propose(tables: list[dict], engine: str, *, type_values: Optional[dict] = No
         # A ledger: a type column whose values include a sale, or a table named so.
         ledger = "type" in r and ("qty" in r and "date" in r and "sku" in r) and (
             any(tok in ("movimiento", "movimientos", "kardex") for tok in tokens(t["name"]))
-            or any(str(v).strip().lower() in _SALE_TYPES for v in type_values.get(key, [])))
+            or any(_type_is(v, _SALE_TYPES + _DISPATCH_TYPES) for v in type_values.get(key, [])))
         if {"date", "sku", "qty"} <= r.keys():
             d_col, s_col, q_col = r["date"][0], r["sku"][0], r["qty"][0]
             store = r.get("store", (None, 0))[0]
@@ -168,13 +182,22 @@ def propose(tables: list[dict], engine: str, *, type_values: Optional[dict] = No
             qty = quote_ident(engine, q_col)
             reasons = [f"date:{d_col}", f"sku:{s_col}", f"qty:{q_col}"] + ([f"store:{store}"] if store else [])
             where = ""
+            confirm: Optional[str] = None
             if ledger:
                 tcol = r["type"][0]
-                sale_vals = [v for v in type_values.get(key, []) if str(v).strip().lower() in _SALE_TYPES]
-                if sale_vals:
-                    lits = ", ".join("'" + str(v).replace("'", "''") + "'" for v in sale_vals)
+                sale_vals = [v for v in type_values.get(key, []) if _type_is(v, _SALE_TYPES)]
+                dispatch_vals = [v for v in type_values.get(key, []) if _type_is(v, _DISPATCH_TYPES)]
+                if sale_vals or dispatch_vals:
+                    vals = sale_vals or dispatch_vals
+                    lits = ", ".join("'" + str(v).replace("'", "''") + "'" for v in vals)
                     where = f" WHERE {quote_ident(engine, tcol)} IN ({lits})"
-                    reasons.append(f"ledger_type:{tcol}={','.join(map(str, sale_vals))}")
+                    if sale_vals:
+                        reasons.append(f"ledger_type:{tcol}={','.join(map(str, sale_vals))}")
+                    else:
+                        # No sale type at all: these are dispatches, and only
+                        # the person can say they are this company's demand.
+                        reasons.append(f"ledger_dispatch:{tcol}={','.join(map(str, dispatch_vals))}")
+                        confirm = DISPATCHES_AS_DEMAND
                 else:
                     where = f" WHERE {qty} < 0"
                     reasons.append("ledger_negative")
@@ -185,9 +208,11 @@ def propose(tables: list[dict], engine: str, *, type_values: Optional[dict] = No
                 select.append(f"SUM({qty}) AS cantidad")
                 kind = "table"
             sql = f"SELECT {', '.join(select)} FROM {target}{where} GROUP BY {', '.join(group)}"
-            score = 2.0 + tscore + r["date"][1] + r["sku"][1] + r["qty"][1] - (0.5 if ledger else 0)
+            score = (2.0 + tscore + r["date"][1] + r["sku"][1] + r["qty"][1] - (0.5 if ledger else 0)
+                     - (1.0 if confirm else 0))
             out.append(_proposal(kind, sql, score, reasons, [key],
-                                 {"date": "fecha", "sku": "sku", "qty": "cantidad", "store": "tienda" if store else None}))
+                                 {"date": "fecha", "sku": "sku", "qty": "cantidad", "store": "tienda" if store else None},
+                                 needs_confirmation=confirm))
             continue
         # Invoice lines: product and units but no date, plus a document key that
         # a header table (with the date) shares.

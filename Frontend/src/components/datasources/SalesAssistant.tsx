@@ -31,6 +31,13 @@ function partsLine(p: SalesProposal, t: (k: string, x?: Record<string, string | 
   return bits.join(' · ')
 }
 
+/** The movement types a dispatch-only kardex proposal filters on ("DESPACHO, SALIDA"). */
+function dispatchTypes(p: SalesProposal): string {
+  const r = p.reasons.find(x => x.startsWith('ledger_dispatch:'))
+  const types = r ? r.slice(r.indexOf('=') + 1) : ''
+  return types.split(',').filter(Boolean).join(', ')
+}
+
 export default function SalesAssistant({ sourceId, onUse }: {
   sourceId: string
   /** Put this SQL in the editor and run it. */
@@ -42,9 +49,11 @@ export default function SalesAssistant({ sourceId, onUse }: {
   const [err, setErr] = useState<string | null>(null)
   const [found, setFound] = useState<{ proposals: SalesProposal[]; tables_read: number } | null>(null)
   const [open, setOpen] = useState<number | null>(null)
+  // Proposals whose dispatches the person has agreed to use as demand, by SQL.
+  const [confirmed, setConfirmed] = useState<Set<string>>(new Set())
 
   const search = async () => {
-    setBusy(true); setErr(null)
+    setBusy(true); setErr(null); setConfirmed(new Set())
     try { setFound(await suggestSalesQueries(sourceId)) }
     catch (e) { setErr(errorDetail(e)) }
     finally { setBusy(false) }
@@ -80,11 +89,30 @@ export default function SalesAssistant({ sourceId, onUse }: {
                   {i === 0 && <span style={{ fontSize: 11, fontWeight: 700, color: C.accent }}>{t('salesai.best')}</span>}
                 </div>
                 <div style={{ fontSize: 12.5, color: C.muted, marginTop: 3, lineHeight: 1.5 }}>{partsLine(p, t)}</div>
+                {p.needs_confirmation === 'dispatches_as_demand' && (
+                  <div role="note" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 7, fontSize: 12.5, lineHeight: 1.5,
+                                            border: '1px solid var(--warning, #d97706)', color: C.text }}>
+                    {t('salesai.dispatch_warning', { types: dispatchTypes(p) })}
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontWeight: 600, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={confirmed.has(p.sql)} onChange={e => setConfirmed(prev => {
+                        const next = new Set(prev)
+                        if (e.target.checked) next.add(p.sql); else next.delete(p.sql)
+                        return next
+                      })} />
+                      {t('salesai.dispatch_confirm')}
+                    </label>
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                  <button type="button" onClick={() => onUse(p.sql)} style={{
-                    padding: '6px 12px', borderRadius: 7, border: 'none', background: C.accent, color: '#fff',
-                    fontWeight: 600, fontSize: 12, cursor: 'pointer',
-                  }}>{t('salesai.use')}</button>
+                  {(() => {
+                    const blocked = p.needs_confirmation === 'dispatches_as_demand' && !confirmed.has(p.sql)
+                    return (
+                      <button type="button" disabled={blocked} onClick={() => { if (!blocked) onUse(p.sql) }} style={{
+                        padding: '6px 12px', borderRadius: 7, border: 'none', background: C.accent, color: '#fff',
+                        fontWeight: 600, fontSize: 12, cursor: blocked ? 'not-allowed' : 'pointer', opacity: blocked ? 0.5 : 1,
+                      }}>{t('salesai.use')}</button>
+                    )
+                  })()}
                   <button type="button" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} style={{
                     all: 'unset', cursor: 'pointer', fontSize: 12, color: C.muted, display: 'inline-flex', alignItems: 'center', gap: 4,
                   }}>

@@ -1070,6 +1070,9 @@ export interface SalesProposal {
   /** role:column pairs it read (date:fecha, sku:codigo, qty:unidades, store:...). */
   reasons: string[]
   tables: string[]
+  /** Set when the proposal must not be used without the person's say-so: a
+   *  kardex whose only exits are dispatches (`ledger_dispatch:<col>=<types>`). */
+  needs_confirmation: 'dispatches_as_demand' | null
 }
 /** Where this database keeps its sales, and the query that imports them. Reads only. */
 export const suggestSalesQueries = (id: string) =>
