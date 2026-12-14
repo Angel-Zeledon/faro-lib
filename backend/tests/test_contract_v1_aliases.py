@@ -126,15 +126,14 @@ INTENTIONAL_NUMBER = {
     ("1234,567", None, True): 1234.567,    # same, comma is the decimal mark when dots are thousands
     ("0,125", None, None): 0.125,          # a zero head is a decimal, never a thousands group
     ("0,125", None, True): 0.125,
-    ("0.125", None, True): None,           # dots are thousands and 0.125 is not a thousands group
-    ("0.125", True, None): None,           # same, in a decimal-comma file
+    ("0.125", None, True): 0.125,          # zero head: never a thousands group, so read as the decimal it is
+    ("0.125", True, None): 0.125,          # same, in a decimal-comma file
     ("1,250", None, True): 1.25,           # dots are thousands, so the comma is the decimal mark
-    ("1,234,567", None, True): None,       # a repeated comma cannot be a decimal mark
+    ("1,234,567", True, None): 1234567.0,  # v1 could not read it; a repeated comma is thousands
 }
 INTENTIONAL_DECIMAL_COMMA = {
     ("0,125",): True,                      # zero head: the comma is the decimal mark
     ("1234,567",): True,                   # four-digit head: the comma is the decimal mark
-    ("1,2,3",): False,                     # repeated comma, not a decimal mark
 }
 INTENTIONAL_AMBIGUOUS = {
     ("1.250.000",): [],                    # repeated dots can only be thousands: nothing to ask
@@ -281,3 +280,86 @@ def test_registry_columns_match_the_master_tables(_schema, entity_id):
 def test_v1_alias_normalisation_matches_the_stock_importer():
     for header in ("Costo Unitario ($)", "Código", "UNIDAD_DE_MEDIDA", " Lead-Time (días) ", None, ""):
         assert normalise_header(header) == stock_import.normalize(header)
+
+
+# ---------------------------------------------------------------- frozen old-vs-new grid
+
+GRID = json.loads((Path(__file__).parent / "fixtures" / "v1_number_grid.json").read_text(encoding="utf-8"))
+
+DECLARED = json.loads((Path(__file__).parent / "fixtures" / "v1_number_grid_declared.json").read_text(encoding="utf-8"))
+GRID_INTENTIONAL = {(r, dc, td): v for r, dc, td, v in DECLARED["parse_number"]}
+GRID_INTENTIONAL_DECIMAL_COMMA = {tuple(c): v for c, v in DECLARED["has_decimal_comma"]}
+GRID_INTENTIONAL_AMBIGUOUS = {tuple(c): v for c, v in DECLARED["dot_is_ambiguous"]}
+
+
+def difference_reason(cell: str, thousands_dot=None):
+    """Why the contract reads `cell` differently from v1; None means there is no accepted reason."""
+    import re
+    c = re.sub(r"^[^\d.,]+|[^\d.,]+$", "", cell.strip().lstrip("-").strip("()- "))
+    if re.fullmatch(r"0[.,]\d{3}", c):
+        return "zero head: a decimal, never a thousands group"
+    if re.fullmatch(r"\d{4,}[.,]\d{3}", c):
+        return "head of four or more digits: a plain decimal"
+    if "." in c and "," in c:
+        return "both separators: the last one is the decimal mark, and a malformed grouping is rejected"
+    if re.fullmatch(r"\d{1,3}(\.\d{3}){2,}|\d{1,3}(,\d{3}){2,}", c):
+        return "repeated separator: only thousands (nothing to ask) / cannot be the decimal mark"
+    if re.fullmatch(r"\d+([.,]\d+){2,}", c):
+        return "repeated separator with a malformed grouping is rejected"
+    if thousands_dot and re.fullmatch(r"\d{1,3},\d{3}", c):
+        return "the user said dots are thousands, so the comma is the decimal mark"
+    if re.fullmatch(r"\d*[.,]\d*[.,]?\d*", c) and (c.startswith((".", ",")) or c.endswith((".", ","))):
+        return "dangling separator is not a number"
+    return None
+
+
+def test_number_grid_is_frozen_and_wide():
+    assert len(GRID["parse_number"]) > 1400
+    assert {tuple(c) for c in GRID["combos"]} == {(None, None), (True, None), (False, None), (None, True),
+                                                  (True, True)}
+
+
+def test_new_parse_number_equals_v1_on_the_whole_grid_except_the_declared_cells():
+    undeclared = []
+    for raw, dc, td, old in GRID["parse_number"]:
+        got = stock_import.parse_number(raw, dc, td)
+        want = GRID_INTENTIONAL.get((raw, dc, td), old)
+        if got != want:
+            undeclared.append((raw, dc, td, old, got))
+    assert not undeclared, (len(undeclared), undeclared[:40])
+
+
+def test_grid_detectors_equal_v1_except_the_declared_cells():
+    bad = []
+    for cells, old in GRID["has_decimal_comma"]:
+        want = GRID_INTENTIONAL_DECIMAL_COMMA.get(tuple(cells), old)
+        if stock_import.has_decimal_comma(cells) != want:
+            bad.append(("has_decimal_comma", cells, old))
+    for cells, old in GRID["dot_is_ambiguous"]:
+        want = GRID_INTENTIONAL_AMBIGUOUS.get(tuple(cells), old)
+        if stock_import.dot_is_ambiguous(cells) != want:
+            bad.append(("dot_is_ambiguous", cells, old))
+    assert not bad, (len(bad), bad[:40])
+
+
+def test_declared_grid_differences_are_real():
+    old = {(r, dc, td): o for r, dc, td, o in GRID["parse_number"]}
+    for key, new in GRID_INTENTIONAL.items():
+        assert key in old and old[key] != new, key
+
+
+def test_every_declared_grid_difference_has_a_reason():
+    unexplained = [k for k in GRID_INTENTIONAL if difference_reason(k[0], k[2]) is None]
+    unexplained += [c for c in GRID_INTENTIONAL_DECIMAL_COMMA if difference_reason(c[0]) is None]
+    unexplained += [c for c in GRID_INTENTIONAL_AMBIGUOUS if difference_reason(c[0]) is None]
+    assert not unexplained, unexplained[:30]
+
+
+def test_v1_readable_figures_stay_readable_in_every_mode():
+    # the explicit answer picks the preferred reading; it never makes a v1-readable cell unreadable
+    for raw in ("3.5", "10.5", "12.50", "1.0", "122.43", "0.5", ".5", "1,234.56"):
+        for dc, td in ((True, None), (None, True), (True, True)):
+            assert stock_import.parse_number(raw, dc, td) is not None, (raw, dc, td)
+    assert stock_import.parse_number("1.234,56", decimal_comma=False) == 1234.56
+    assert stock_import.parse_number("9.331,2", decimal_comma=False) == 9331.2
+    assert stock_import.parse_number("1,5", decimal_comma=False) == 15.0

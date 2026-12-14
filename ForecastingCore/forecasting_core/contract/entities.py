@@ -20,6 +20,8 @@ Conventions
   (`default`, `derived`, `preset`, `rule`, `learned`); None means there is no substitute.
 - `key` lists the columns that are K for every profile and identify the row; further identity
   columns (grain, line refs, validity) are optional columns documented in the spec.
+- `min_exclusive` and `storage_scale` are metadata only: this module has no validator. The appliers
+  (Tasks 13/14) enforce the exclusive bound and convert shown values to stored ones.
 - Module entities (plant, retail, distributor) live in `entities_modules.py`.
 """
 from __future__ import annotations

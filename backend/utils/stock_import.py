@@ -265,89 +265,12 @@ def detect_mapping(columns: list[str]) -> dict[str, str]:
     return mapping
 
 
-def has_decimal_comma(samples: list[str]) -> bool:
-    """
-    Does this file write decimals with a comma? True as soon as one cell has a
-    comma followed by anything other than a 3-digit group ("12,5", "1.234,56"),
-    which no thousands separator ever produces.
-
-    Deciding this once per FILE instead of per cell is what keeps "1,250" from
-    being read as 1.25 in a file that means 1250 — the ambiguous cell inherits
-    the answer its unambiguous neighbours already gave.
-
-    The per-cell verdict is the contract's (`formats.detect_number_format`); a
-    cell only counts when it actually carries a comma.
-    """
-    return any(
-        raw and "," in str(raw) and formats.detect_number_format([raw]).decimal == "comma"
-        for raw in samples
-    )
-
-
-def dot_is_ambiguous(samples: list[str]) -> list[str]:
-    """Cells whose dot could be a thousands separator or a decimal point, when
-    the file itself does not settle it. Empty list means there is no question.
-
-    `has_decimal_comma` only ever detected a decimal COMMA; there was no mirror
-    rule for dot-as-thousands, so `["1.250", "980", "12.500"]` imported as 1.25
-    and 12.5 — no row errors, the wizard said "1,200 products imported", and
-    the whole catalogue dropped to PEDIR_YA with the stock divided by a
-    thousand (stability 11.2). Measured against the real module, not
-    inferred.
-
-    Two things settle the question and leave nothing to ask:
-      * a decimal COMMA anywhere ("3,50") — then the dot is thousands;
-      * a dot followed by one or two digits ("3.50") — then the dot is a
-        decimal point, and "1.250" really is 1.25.
-
-    Otherwise the answer is the user's to give. Returning the offending cells
-    rather than a boolean is deliberate: the question the wizard asks has to
-    quote the file ("does 1.250 mean 1,250 or 1.25?"), because that is the only
-    form a person can answer without knowing what a thousands separator is.
-    A cell is ambiguous when the contract's detector asks `contract.ask.dot_thousands`
-    for it (`formats.detect_number_format`).
-    """
-    text_samples = [str(x) for x in samples if x not in (None, "")]
-    if has_decimal_comma(text_samples):
-        return []
-    verdicts = [(t, formats.detect_number_format([t])) for t in text_samples]
-    if any(v.decimal == "dot" for _, v in verdicts):
-        return []
-    seen: list[str] = []
-    for t, verdict in verdicts:
-        if verdict.ask == "contract.ask.dot_thousands" and t not in seen:
-            seen.append(t)
-        if len(seen) >= 5:
-            break
-    return seen
-
-
-def parse_number(raw, decimal_comma: Optional[bool] = None,
-                 thousands_dot: Optional[bool] = None) -> Optional[float]:
-    """
-    Read a spreadsheet cell as a number, or None when it is not one.
-
-    Handles: plain "120", money "₡ 1.234,56" / "$1,234.56", spaced thousands
-    "1 234", accounting negatives "(50)", and the trailing "-" some ERPs
-    append. `decimal_comma` overrides the per-cell guess with the file-level
-    verdict from has_decimal_comma().
-
-    `thousands_dot` is the answer to the question `dot_is_ambiguous` asks: True
-    means "1.250" is 1250 in this file. It is only ever set from a person's
-    reply in the import wizard — the parser does not guess it, because guessing
-    it wrong divides a whole catalogue by a thousand and reports success.
-
-    The cell is cleaned here (sign, parentheses, a currency code or symbol next
-    to the figure); the figure itself is read by the contract's parser
-    (`formats.parse_number`), so one rule decides what "1.250" and "1,250" mean.
-    """
-    if raw is None:
+def _figure(raw) -> Optional[tuple[bool, str]]:
+    """(negative, digits-and-separators) of a spreadsheet cell, or None when it is not a figure.
+    Cleans what v1 always tolerated around a number: parentheses, a trailing "-", a currency
+    code or symbol next to the figure ("12,50 USD", "S/ 45", "₡1.234"), spaced thousands."""
+    if raw is None or isinstance(raw, bool):
         return None
-    if isinstance(raw, bool):
-        return None
-    if isinstance(raw, (int, float)):
-        return float(raw)
-
     text = str(raw).strip()
     if not text:
         return None
@@ -377,21 +300,133 @@ def parse_number(raw, decimal_comma: Optional[bool] = None,
     # A letter still glued to the figure means this was never a number.
     if not text or re.search(r"[^\d.,]", text):
         return None
+    return negative, text
 
-    # Explicit answers are honoured as given: decimal_comma=False means every comma is a
-    # thousands separator (dropped here, as v1 did: "1,5" is 15), decimal_comma=True /
-    # thousands_dot=True mean the comma is the decimal mark, and with neither the contract
-    # reads the cell by its own shape.
-    if decimal_comma is False and not thousands_dot:
-        text, mark = text.replace(",", ""), "auto"
-    elif decimal_comma or thousands_dot:
-        mark = "comma"
-    else:
-        mark = "auto"
-    try:
-        value = formats.parse_number(text, decimal=mark)
-    except FormatError:
+
+_V1_COMMA_DECIMAL = re.compile(r",\d{1,2}(?!\d)|,\d{4,}")
+
+
+def _decimal_mark(raw) -> Optional[str]:
+    """The decimal mark one cell proves ("comma" / "dot"), by the contract's reading of the figure.
+    A cell the contract cannot read as a number (malformed grouping, "1 234,5") keeps v1's rule:
+    a comma followed by one, two or four-plus digits is a decimal comma."""
+    figure = _figure(raw)
+    if figure is not None:
+        try:
+            formats.parse_number(figure[1])
+        except FormatError:
+            figure = None
+    if figure is None:
+        return "comma" if _V1_COMMA_DECIMAL.search(str(raw)) else None
+    return formats.detect_number_format([figure[1]]).decimal
+
+
+def has_decimal_comma(samples: list[str]) -> bool:
+    """
+    Does this file write decimals with a comma? True as soon as one cell has a
+    comma followed by anything other than a 3-digit group ("12,5", "1.234,56"),
+    which no thousands separator ever produces.
+
+    Deciding this once per FILE instead of per cell is what keeps "1,250" from
+    being read as 1.25 in a file that means 1250 — the ambiguous cell inherits
+    the answer its unambiguous neighbours already gave.
+
+    The per-cell verdict is the contract's (`formats.detect_number_format`); a
+    cell only counts when it actually carries a comma.
+    """
+    for raw in samples:
+        if not raw or "," not in str(raw):
+            continue
+        if _decimal_mark(raw) == "comma":
+            return True
+    return False
+
+
+def dot_is_ambiguous(samples: list[str]) -> list[str]:
+    """Cells whose dot could be a thousands separator or a decimal point, when
+    the file itself does not settle it. Empty list means there is no question.
+
+    `has_decimal_comma` only ever detected a decimal COMMA; there was no mirror
+    rule for dot-as-thousands, so `["1.250", "980", "12.500"]` imported as 1.25
+    and 12.5 — no row errors, the wizard said "1,200 products imported", and
+    the whole catalogue dropped to PEDIR_YA with the stock divided by a
+    thousand (stability 11.2). Measured against the real module, not
+    inferred.
+
+    Two things settle the question and leave nothing to ask:
+      * a decimal COMMA anywhere ("3,50") — then the dot is thousands;
+      * a dot followed by one or two digits ("3.50") — then the dot is a
+        decimal point, and "1.250" really is 1.25.
+
+    Otherwise the answer is the user's to give. Returning the offending cells
+    rather than a boolean is deliberate: the question the wizard asks has to
+    quote the file ("does 1.250 mean 1,250 or 1.25?"), because that is the only
+    form a person can answer without knowing what a thousands separator is.
+    A cell is ambiguous when the contract's detector asks `contract.ask.dot_thousands`
+    for it (`formats.detect_number_format`).
+    """
+    text_samples = [str(x) for x in samples if x not in (None, "")]
+    if has_decimal_comma(text_samples):
+        return []
+    figures = [(t, _figure(t)) for t in text_samples]
+    if any(f and _decimal_mark(t) == "dot" for t, f in figures):
+        return []
+    seen: list[str] = []
+    for t, figure in figures:
+        asks = figure and formats.detect_number_format([figure[1]]).ask == "contract.ask.dot_thousands"
+        if asks and t not in seen:
+            seen.append(t)
+        if len(seen) >= 5:
+            break
+    return seen
+
+
+def parse_number(raw, decimal_comma: Optional[bool] = None,
+                 thousands_dot: Optional[bool] = None) -> Optional[float]:
+    """
+    Read a spreadsheet cell as a number, or None when it is not one.
+
+    Handles: plain "120", money "₡ 1.234,56" / "$1,234.56", spaced thousands
+    "1 234", accounting negatives "(50)", and the trailing "-" some ERPs
+    append. `decimal_comma` overrides the per-cell guess with the file-level
+    verdict from has_decimal_comma().
+
+    `thousands_dot` is the answer to the question `dot_is_ambiguous` asks: True
+    means "1.250" is 1250 in this file. It is only ever set from a person's
+    reply in the import wizard — the parser does not guess it, because guessing
+    it wrong divides a whole catalogue by a thousand and reports success.
+
+    The cell is cleaned here (sign, parentheses, a currency code or symbol next
+    to the figure); the figure itself is read by the contract's parser
+    (`formats.parse_number`), so one rule decides what "1.250" and "1,250" mean.
+    """
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        return float(raw)
+    figure = _figure(raw)
+    if figure is None:
         return None
+    negative, text = figure
+
+    # An explicit answer picks the preferred reading and never makes a cell v1 could read
+    # unreadable: comma mode (decimal_comma=True / thousands_dot=True) tries the comma as the
+    # decimal mark first and falls back to the contract's per-cell reading; decimal_comma=False
+    # drops commas as thousands when the cell has no dot ("1,5" is 15) and reads a cell with both
+    # separators by position ("1.234,56").
+    if decimal_comma is False and not thousands_dot:
+        marks = ("auto",)
+        if "." not in text:
+            text = text.replace(",", "")
+    elif decimal_comma or thousands_dot:
+        marks = ("comma", "auto")
+    else:
+        marks = ("auto",)
+    value = None
+    for mark in marks:
+        try:
+            value = formats.parse_number(text, decimal=mark)
+        except FormatError:
+            continue
+        break
     if value is None:
         return None
     return -value if negative else value
