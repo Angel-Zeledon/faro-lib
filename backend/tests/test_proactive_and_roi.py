@@ -43,7 +43,10 @@ def test_demand_spike_detected_with_future_order_by():
     assert len(alerts) == 1
     a = alerts[0]
     assert a["sku"] == "SKU-1"
-    assert a["uplift_pct"] == 200          # (30-10)/10 = +200%
+    # Judged on the week around the peak (bullwhip guard, 2026-12-13): the
+    # 7-day mean (6*10 + 30)/7 = 12.86 against the lead-time mean of 10.
+    assert a["uplift_pct"] == 29
+    assert a["peak_value"] == 12.9
     assert a["days_until_peak"] == 20
     assert a["already_late"] is False      # order_by = peak - 15d = day 5 ahead
     expected_order_by = (today + timedelta(days=20) - timedelta(days=15)).isoformat()
@@ -54,8 +57,10 @@ def test_demand_spike_marks_already_late_when_lead_time_exceeds_horizon():
     from backend.inventory import service
 
     today = date.today()
-    vals = [10.0] * 8
-    vals[4] = 25.0  # spike on day 5 ahead
+    # A week at 25 from day 5 ahead (a single high day is no longer a spike),
+    # inside a 15-day lead time.
+    vals = [10.0] * 30
+    vals[4:11] = [25.0] * 7
     forecasts = {"SKU-2": {"prophet": {"forecast": _curve(today, vals)}}}
     items = [{
         "sku": "SKU-2", "display_name": "Producto 2", "has_forecast": True,

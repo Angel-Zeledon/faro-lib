@@ -5100,6 +5100,56 @@ def get_excluded_skus(tenant_id: str, session_id: str) -> list[dict]:
     return result.get("excluded_skus") or []
 
 
+# Bullwhip guards on the proactive spike alert (supply-chain audit 2026-12-13).
+# Comparing the single highest forecast point with the lead-time mean fired on
+# pure noise (+25..46%) and, on a distribution centre's weekly sell-in batches,
+# on every Monday (+400..900%) — each one an instruction to order ahead of a
+# peak that is not there, which is the bullwhip itself.
+_SPIKE_WINDOW_DAYS = 7          # a spike is a WEEK of elevated demand, not a day
+_SPIKE_SIGMA_MULTIPLE = 2.0     # ...whose excess is beyond the model's own error
+_SPIKE_CYCLE_ACF = 0.6          # ...and that is not a weekly cycle
+_SPIKE_CYCLE_LAG = 7
+
+
+def _lag_autocorrelation(values: list[float], lag: int) -> float:
+    """Sample autocorrelation of `values` at `lag` (0.0 when undefined)."""
+    n = len(values)
+    if n <= lag:
+        return 0.0
+    mean = sum(values) / n
+    dev = [v - mean for v in values]
+    den = sum(d * d for d in dev)
+    if den <= 0:
+        return 0.0
+    return sum(dev[i] * dev[i + lag] for i in range(n - lag)) / den
+
+
+def _is_weekly_cycle(values: list[float]) -> bool:
+    """True when the curve repeats every 7 days (weekly batches, weekday
+    pattern). Measured on the day-to-day CHANGES, not the levels: a real
+    sustained step correlates with itself at every lag (lag-7 autocorrelation
+    0.63 on a 90-day horizon), so on the levels a genuine new level would be
+    mistaken for a cycle; its changes are one jump and correlate with nothing.
+    A batch every Monday repeats in its changes too (~0.9)."""
+    changes = [b - a for a, b in zip(values, values[1:])]
+    if len(changes) < 2 * _SPIKE_CYCLE_LAG:
+        return False
+    return _lag_autocorrelation(changes, _SPIKE_CYCLE_LAG) >= _SPIKE_CYCLE_ACF
+
+
+def _peak_window(curve: list[dict], width: int) -> tuple[float, dict]:
+    """The `width`-step window with the highest mean: (that mean, the highest
+    point inside it). Ties go to the earliest window."""
+    width = max(1, min(width, len(curve)))
+    best_mean, best_start = None, 0
+    for start in range(len(curve) - width + 1):
+        m = sum(c["value"] for c in curve[start:start + width]) / width
+        if best_mean is None or m > best_mean:
+            best_mean, best_start = m, start
+    window = curve[best_start:best_start + width]
+    return float(best_mean or 0.0), max(window, key=lambda c: c["value"])
+
+
 def get_demand_spikes(
     tenant_id: str,
     session_id: str,
@@ -5121,6 +5171,16 @@ def get_demand_spikes(
     to today) and within whatever horizon the session was trained for. If the
     forecast horizon is shorter than the lead time, the alert says "the peak
     arrives inside your lead time — order now if you haven't".
+
+    A spike needs all three (supply-chain audit 2026-12-13):
+      (a) the highest 7-day mean of the curve exceeds the lead-time mean by
+          `uplift_threshold` (and by at least one unit);
+      (b) that excess is more than 2 sigma of the daily forecast error, when
+          the forecast carries one;
+      (c) the curve is not a weekly cycle (lag-7 autocorrelation >= 0.6).
+    The alert reports what was judged: `peak_value` is that 7-day mean,
+    `baseline_diaria` the lead-time mean, and `peak_date` the highest day of
+    the week in question.
     """
     from datetime import date as _date
 
@@ -5157,20 +5217,32 @@ def get_demand_spikes(
         if len(curve) < 2:
             continue
 
-        baseline = item.get("daily_demand")
-        if not baseline or baseline <= 0:
-            baseline = sum(c["value"] for c in curve) / len(curve)
+        lead = int(item.get("lead_time_days") or DEFAULT_LEAD_TIME_DAYS)
+        days_per_step = _days_per_period(period)
+        lt_steps = _steps_for_lead_time(lead, period)
+        # The lead-time mean of the SAME curve the window is read from, so both
+        # sides of the comparison are one model in one unit.
+        lt_points = curve[:lt_steps]
+        baseline = sum(c["value"] for c in lt_points) / len(lt_points)
         if not baseline or baseline <= 0:
             continue
 
-        peak = max(curve, key=lambda c: c["value"])
-        uplift = (peak["value"] - baseline) / baseline
+        # (a) a week of elevated demand, not one high point.
+        window_steps = max(1, math.ceil(_SPIKE_WINDOW_DAYS / days_per_step))
+        window_mean, peak = _peak_window(curve, window_steps)
+        excess = window_mean - baseline
+        uplift = excess / baseline
         # Require both a relative and a small absolute jump (avoids noise on
         # tiny-volume SKUs where +30% is still < 1 unit).
-        if uplift < uplift_threshold or (peak["value"] - baseline) < 1:
+        if uplift < uplift_threshold or excess < 1:
             continue
-
-        lead = int(item.get("lead_time_days") or DEFAULT_LEAD_TIME_DAYS)
+        # (b) beyond the model's own daily error, when it measured one.
+        _, sigma = _avg_daily_forecast(model_forecasts, lt_steps, best_model.get(sku))
+        if sigma > 0 and excess <= _SPIKE_SIGMA_MULTIPLE * sigma:
+            continue
+        # (c) a weekly cycle (sell-in batches, weekday pattern) is not a spike.
+        if days_per_step == 1 and _is_weekly_cycle([c["value"] for c in curve]):
+            continue
 
         peak_date: Optional[object] = None
         days_until = peak["step"] + 1
@@ -5194,7 +5266,7 @@ def get_demand_spikes(
             "display_name":    item.get("display_name") or sku,
             "supplier":       item.get("supplier"),
             "baseline_diaria": round(baseline, 1),
-            "peak_value":      round(peak["value"], 1),
+            "peak_value":      round(window_mean, 1),
             "uplift_pct":      round(uplift * 100),
             "peak_date":       peak_date.isoformat() if peak_date else None,
             "days_until_peak": days_until,
