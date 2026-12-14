@@ -252,6 +252,12 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     # Data contract v2 (backend/contract/): every load with its findings, before-images and
     # recipes. The server-side file path and the worker lease are internal and stay out; the
     # uploaded files themselves travel under loads/<id>/ (see build_export_zip).
+    ("items", "items", "*"),
+    ("item_uoms", "item_uoms", "*"),
+    ("customers", "customers", "*"),
+    ("price_lists", "price_lists", "*"),
+    ("location_calendars", "location_calendars", "*"),
+    ("legal_entities", "legal_entities", "*"),
     ("data_loads", "data_loads",
      "id, tenant_id, source_id, entity, contract_version, mode, scope, recipe_id, recipe_revision, "
      "answers, manifest, status, counts, file_sha256, no_changes_of, created_by, created_at, "
@@ -561,6 +567,13 @@ _DELETE_ORDER: list[str] = [
     # Before `users`: both reference it.
     "oauth_codes",
     "oauth_grants",
+    # Master data v2 (Task 11): no foreign keys, children listed before parents anyway.
+    "item_uoms",
+    "items",
+    "customers",
+    "price_lists",
+    "location_calendars",
+    "legal_entities",
     "data_load_changes",
     "data_load_issues",
     "data_loads",
