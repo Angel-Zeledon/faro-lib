@@ -237,6 +237,9 @@ def _data_sheets(names: list[str]) -> list[str]:
 
 MB = 1024 * 1024
 _MAX_CELL_CHARS = 256
+_SMALL_PART_BYTES = 4 * MB                  # workbook.xml, its rels, styles, custom properties
+_MAX_SCANNED_ROWS = 10_000                  # `<row>` elements read per sheet, blank or not
+_PREVIEW_SCAN_ROWS = _HEADER_SCAN_ROWS + PREVIEW_ROWS + 10      # rows kept for the header search and the preview
 _MAX_COLUMNS = 200
 _BUILTIN_DATE_FORMATS = frozenset(range(14, 23)) | {27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58}
 
@@ -280,61 +283,60 @@ def _column_index(ref: Optional[str], fallback: int) -> int:
     return n - 1 if n else fallback
 
 
-class _SharedStrings:
-    """The workbook's shared strings, streamed: a string is read only when a cell points at it, and
-    reading stops at the highest index asked for."""
+class _Ref:
+    """A cell that points at a shared string; resolved once the whole preview is known."""
+    __slots__ = ("index",)
 
-    def __init__(self, zf: Any, name: Optional[str]):
-        self._values: list[str] = []
-        self._events = None
-        if name:
-            _entry_size(zf, name, settings.contract_max_shared_strings_mb * MB)
-            self._handle = zf.open(name)
-            self._events = self._parse()
+    def __init__(self, index: int):
+        self.index = index
 
-    def _parse(self) -> Iterator[str]:
-        parts: list[str] = []
-        in_phonetic = 0
-        in_item = False
-        for event, el in safe_iterparse(self._handle, events=("start", "end")):
+
+def _resolve_strings(zf: Any, name: Optional[str], needed: set[int]) -> dict[int, str]:
+    """The shared strings at the `needed` indexes, in one streaming pass that keeps only those and
+    stops at the highest. Parsed items are detached from the tree as they go, so memory does not
+    grow with the length of the part."""
+    if not name or not needed:
+        return {}
+    _entry_size(zf, name, settings.contract_max_shared_strings_mb * MB)
+    wanted_max = max(needed)
+    found: dict[int, str] = {}
+    parts: list[str] = []
+    in_phonetic = 0
+    in_item = False
+    n = 0
+    root = None
+    with zf.open(name) as fh:
+        for event, el in safe_iterparse(fh, events=("start", "end")):
             tag = _local(el.tag)
             if event == "start":
-                if tag == "si":
+                if root is None:
+                    root = el
+                elif tag == "si":
                     in_item, parts = True, []
                 elif tag == "rPh":
                     in_phonetic += 1
-            else:
-                if tag == "t" and in_item and not in_phonetic:
-                    parts.append(el.text or "")
-                elif tag == "rPh":
-                    in_phonetic -= 1
-                elif tag == "si":
-                    in_item = False
-                    yield "".join(parts)[:_MAX_CELL_CHARS]
-                    el.clear()
-
-    def _advance(self, upto: int) -> None:
-        while self._events is not None and len(self._values) <= upto:
-            try:
-                self._values.append(next(self._events))
-            except StopIteration:
-                self._events = None
-
-    def get(self, index: int) -> Optional[str]:
-        self._advance(index)
-        return self._values[index] if 0 <= index < len(self._values) else None
-
-    def close(self) -> None:
-        if self._events is not None:
-            self._events.close()
-            self._handle.close()
+                continue
+            if tag == "t" and in_item and not in_phonetic:
+                parts.append(el.text or "")
+            elif tag == "rPh":
+                in_phonetic -= 1
+            elif tag == "si":
+                in_item = False
+                if n in needed:
+                    found[n] = "".join(parts)[:_MAX_CELL_CHARS]
+                n += 1
+                el.clear()
+                root.clear()                       # detach what has been read: the tree never grows
+                if n > wanted_max:
+                    break
+    return found
 
 
 def _date_styles(zf: Any) -> set[int]:
     """Indexes (`s=` of a cell) of the cell formats that are dates or times."""
     if "xl/styles.xml" not in zf.namelist():
         return set()
-    _entry_size(zf, "xl/styles.xml", 16 * MB)
+    _entry_size(zf, "xl/styles.xml", _SMALL_PART_BYTES)
     custom: dict[int, str] = {}
     xfs: list[int] = []
     in_xfs = False
@@ -360,6 +362,8 @@ def _date_styles(zf: Any) -> set[int]:
 
 def _sheet_paths(zf: Any) -> dict[str, str]:
     """Sheet name -> path inside the archive, in workbook order."""
+    _entry_size(zf, "xl/workbook.xml", _SMALL_PART_BYTES)
+    _entry_size(zf, "xl/_rels/workbook.xml.rels", _SMALL_PART_BYTES)
     with zf.open("xl/workbook.xml") as fh:
         sheets = [(_attr(el, "name") or "", _attr(el, "id")) for _e, el in safe_iterparse(fh, events=("end",))
                   if _local(el.tag) == "sheet"]
@@ -372,8 +376,10 @@ def _sheet_paths(zf: Any) -> dict[str, str]:
     return {name: targets[rid] for name, rid in sheets if rid in targets}
 
 
-def _xlsx_rows(zf: Any, path: str, strings: _SharedStrings, date_styles: set[int]) -> Iterator[list]:
-    """Rows of one sheet, streamed from its XML; columns past `_MAX_COLUMNS` are dropped."""
+def _xlsx_rows(zf: Any, path: str, date_styles: set[int]) -> Iterator[list]:
+    """Rows of one sheet, streamed from its XML; columns past `_MAX_COLUMNS` are dropped and shared
+    strings come back as `_Ref`s. At most `_MAX_SCANNED_ROWS` `<row>` elements are read, blank or not,
+    so a sheet padded with empty rows cannot keep the sniff busy."""
     from openpyxl.utils.datetime import from_excel
     with zf.open(path) as fh:
         row: list = []
@@ -381,6 +387,7 @@ def _xlsx_rows(zf: Any, path: str, strings: _SharedStrings, date_styles: set[int
         inline: list[str] = []
         in_inline = False
         position = 0
+        scanned = 0
         for event, el in safe_iterparse(fh, events=("start", "end")):
             tag = _local(el.tag)
             if event == "start":
@@ -407,7 +414,7 @@ def _xlsx_rows(zf: Any, path: str, strings: _SharedStrings, date_styles: set[int
                         cell = "".join(inline)[:_MAX_CELL_CHARS]
                     elif value is not None:
                         if cell_type == "s":
-                            cell = strings.get(int(value))
+                            cell = _Ref(int(value))
                         elif cell_type in ("str", "d"):
                             cell = value[:_MAX_CELL_CHARS]
                         elif cell_type == "b":
@@ -428,6 +435,9 @@ def _xlsx_rows(zf: Any, path: str, strings: _SharedStrings, date_styles: set[int
             elif tag == "row":
                 yield row
                 el.clear()
+                scanned += 1
+                if scanned >= _MAX_SCANNED_ROWS:
+                    return
 
 
 def _sniff_xlsx(path: Path) -> SniffResult:
@@ -445,21 +455,23 @@ def _sniff_xlsx(path: Path) -> SniffResult:
             sheet_limit = settings.contract_max_uncompressed_mb * MB
             for name in names:
                 _entry_size(zf, sheet_paths[name], sheet_limit)
-            shared = "xl/sharedStrings.xml" if "xl/sharedStrings.xml" in zf.namelist() else None
-            strings = _SharedStrings(zf, shared)
             styles = _date_styles(zf)
             version = _contract_property(zf)
-
-            def stream() -> Iterator[tuple[int, list]]:
-                for n, name in enumerate(names):
-                    for row in _xlsx_rows(zf, sheet_paths[name], strings, styles):
-                        yield n, row
-
-            try:
-                return _scan(stream(), encoding="utf-8", separator=None, sheet=names[0], sheets=names,
-                             contract_version=version)
-            finally:
-                strings.close()
+            kept: list[tuple[int, list]] = []                 # pass 1: the rows the preview needs
+            needed: set[int] = set()
+            for n, name in enumerate(names):
+                for row in _xlsx_rows(zf, sheet_paths[name], styles):
+                    kept.append((n, row))
+                    needed.update(c.index for c in row if isinstance(c, _Ref))
+                    if len(kept) >= _PREVIEW_SCAN_ROWS:
+                        break
+                if len(kept) >= _PREVIEW_SCAN_ROWS:
+                    break
+            shared = "xl/sharedStrings.xml" if "xl/sharedStrings.xml" in zf.namelist() else None
+            strings = _resolve_strings(zf, shared, needed)    # pass 2: only those strings
+            resolved = ((n, [strings.get(c.index) if isinstance(c, _Ref) else c for c in row]) for n, row in kept)
+            return _scan(resolved, encoding="utf-8", separator=None, sheet=names[0], sheets=names,
+                         contract_version=version)
         except UnreadableFile:
             raise
         except (KeyError, ValueError, ET.ParseError, DefusedXmlException, zipfile.BadZipFile) as exc:
@@ -471,7 +483,7 @@ def _contract_property(zf: Any) -> Optional[str]:
     name = "docProps/custom.xml"
     if name not in zf.namelist():
         return None
-    _entry_size(zf, name, 4 * MB)
+    _entry_size(zf, name, _SMALL_PART_BYTES)
     with zf.open(name) as fh:
         props = [el for _e, el in safe_iterparse(fh, events=("end",)) if _local(el.tag) == "property"]
     for prop in props:

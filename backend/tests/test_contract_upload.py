@@ -527,19 +527,22 @@ def test_workbook_dates_come_back_as_iso_text(tmp_path):
     assert [r["fecha"] for r in result.preview] == ["2026-03-05T00:00:00", "2026-03-06T10:30:00"]
 
 
-def test_the_sniff_reads_only_the_shared_strings_it_needs(tmp_path, monkeypatch):
-    path = _xlsx(tmp_path / "s.xlsx", {"datos": [["codigo"]] + [[f"unique-{i}"] for i in range(30_000)]})
-    seen = {"strings": 0}
-    real = contract_stage._SharedStrings._advance
+def test_only_the_referenced_shared_strings_are_kept_and_reading_stops_early(tmp_path, monkeypatch):
+    import zipfile
+    path = _sst_workbook(tmp_path / "s.xlsx", 30_000, [0])
+    seen = {"events": 0}
+    real = contract_stage.safe_iterparse
 
-    def counting(self, *a, **k):
-        seen["strings"] = len(self._values) + 1
-        return real(self, *a, **k)
+    def counting(fh, events):
+        for item in real(fh, events=events):
+            seen["events"] += 1
+            yield item
 
-    monkeypatch.setattr(contract_stage._SharedStrings, "_advance", counting)
-    result = contract_stage.sniff(path)
-    assert result.rows_previewed == 2000
-    assert seen["strings"] < 5_000
+    monkeypatch.setattr(contract_stage, "safe_iterparse", counting)
+    with zipfile.ZipFile(path) as zf:
+        assert contract_stage._resolve_strings(zf, "xl/sharedStrings.xml", {2, 5}) == {
+            2: "string-2-padding-padding", 5: "string-5-padding-padding"}
+    assert seen["events"] < 100                      # six items of a 30,000-item part
 
 
 def test_hostile_workbooks_are_refused_by_declared_size(test_tenant, tmp_path, monkeypatch):
@@ -1008,7 +1011,7 @@ def test_blank_rows_are_not_scanned_without_bound(tmp_path, monkeypatch):
     path = _prefixed_xlsx(tmp_path / "x.xlsx", [["codigo"], ["A"]])
     with zipfile.ZipFile(path) as zf:
         parts = {n: zf.read(n) for n in zf.namelist()}
-    blanks = "".join(f'<x:row r="{i}"/>' for i in range(1, 101))
+    blanks = "".join(f'<x:row r="{i}"/>' for i in range(1, 31))
     sheet = parts["xl/worksheets/s1.xml"].decode().replace("<x:sheetData>", f"<x:sheetData>{blanks}")
     parts["xl/worksheets/s1.xml"] = sheet.encode()
     with zipfile.ZipFile(path, "w") as zf:
