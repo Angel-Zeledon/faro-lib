@@ -2968,7 +2968,19 @@ def _compute_inventory_status(
                 avg_daily_eff += _cd_svc.extra_rate(
                     _committed_units,
                     lt_periods + _lead_time_in_periods(_rp_days, period))
-            coverage_days = current_stock / avg_daily_eff if avg_daily_eff > 0 else 9999.0
+            # USABLE stock (supply-chain program, task 8): on hand minus the
+            # units FEFO says expire before they can be sold. It, not the
+            # shelf, drives coverage, the position, the signal and the
+            # quantity — 300 on hand with 200 about to expire is 100 that will
+            # sell. Equal to the shelf for a product without lots.
+            at_risk_units, expiry_info = (
+                _shelf.expiry_assessment(
+                    lots_by_sku[sku], current_stock, avg_daily_eff / _days_per_period(period),
+                    float(stock["unit_cost"]) if stock.get("unit_cost") is not None else None,
+                    today)
+                if lots_by_sku.get(sku) else (0.0, None))
+            usable_stock = _shelf.usable_on_hand(current_stock, at_risk_units)
+            coverage_days = usable_stock / avg_daily_eff if avg_daily_eff > 0 else 9999.0
             # The measured band belongs to ONE model's forecast. Pairing it with
             # a different model's point forecast would mix a global model's
             # error distribution with, say, prophet's numbers — a plausible
@@ -3014,11 +3026,11 @@ def _compute_inventory_status(
             # The signal reads the INVENTORY POSITION (supply-chain audit
             # 2026-12-13, S3): the shelf plus what is due within the protection
             # interval (`incoming_due_within`). `coverage_days` stays the
-            # shelf alone, for display.
+            # (usable) shelf alone, for display.
             incoming_due = incoming_due_within(
                 incoming_detail_by_sku.get(sku, []), today, lead_time,
                 lead_time + review_period_days)
-            position_qty = current_stock + incoming_due
+            position_qty = usable_stock + incoming_due
             position_coverage = position_qty / avg_daily_eff if avg_daily_eff > 0 else 9999.0
             signal = _calc_signal(position_coverage, lt_periods, reorder_point_days,
                                   sku_thresholds)
@@ -3039,29 +3051,28 @@ def _compute_inventory_status(
             #   the shelf, and screens must not call it shelf overstock.
             shelf_signal = (
                 _calc_signal(coverage_days, lt_periods, reorder_point_days, sku_thresholds)
-                if position_qty > current_stock else signal)
+                if position_qty > usable_stock else signal)
             covered_by_incoming = signal == "OK" and shelf_signal in _ORDERING_SIGNALS
             excess_from_incoming = signal == "SOBRESTOCK" and shelf_signal != "SOBRESTOCK"
             # R-2: the quantity subtracts the SAME incoming the position counts
             # (due within the protection interval). An order landing after it
             # cannot protect this interval, so it must not zero the order either.
+            # Sized against the usable stock (task 8), never the shelf.
             recommended = _calc_recommended(
-                current_stock, avg_daily_eff, avg_std, lt_periods, moq,
+                usable_stock, avg_daily_eff, avg_std, lt_periods, moq,
                 sku_service_level, risk=sku_risk, incoming=incoming_due,
                 lead_time_std=lt_std_periods, review_period=review_periods,
                 case_pack=(stock.get("case_pack") if stock else None),
                 min_stock=_min_floor, service_target=service_target,
             )
             recommended = _gate_recommended_by_signal(signal, recommended)
-            # Shelf life: never recommend more than can sell before it expires,
-            # and report what is already going to expire. Both are None for a
-            # SKU with no shelf life and no lots, which leaves the row as it was.
-            if shelf_days or lots_by_sku.get(sku):
-                recommended, shelf_note, expiry_info = _shelf.assess(
-                    shelf_days, lots_by_sku.get(sku, []), current_stock,
-                    avg_daily_eff / _days_per_period(period), sku_incoming,
-                    float(stock["unit_cost"]) if stock and stock.get("unit_cost") is not None else None,
-                    recommended, moq, today,
+            # Shelf life: never recommend more than can sell before it expires.
+            # None for a SKU with no shelf life, which leaves the row as it was.
+            if shelf_days:
+                recommended, shelf_note = _shelf.cap_to_shelf_life(
+                    shelf_days, avg_daily_eff / _days_per_period(period),
+                    _shelf.usable_stock(current_stock, at_risk_units, sku_incoming),
+                    recommended, moq,
                     case_pack=(stock.get("case_pack") if stock else None))
             inventory_value = (
                 round(current_stock * float(stock["unit_cost"]), 2)
@@ -3076,7 +3087,7 @@ def _compute_inventory_status(
             #   units already on their way were subtracted from `final_qty`
             #   but missing from the steps, so "before rounding 150" was
             #   followed by an order of 50.
-            _antes_moq   = round(max(0.0, _demand_lt + _safety - current_stock
+            _antes_moq   = round(max(0.0, _demand_lt + _safety - usable_stock
                                      - max(0.0, incoming_due)), 2)
             calc_explanation = {
                 "daily_demand":    round(avg_daily_eff / _days_per_period(period), 2),
@@ -3157,6 +3168,11 @@ def _compute_inventory_status(
             }
             if shelf_note is not None:
                 calc_explanation["shelf_life"] = shelf_note
+            if expiry_info is not None:
+                # "Vence antes de venderse": the step between the shelf and
+                # the usable stock, so the sum still adds up by hand
+                # (LT demand + safety - stock + this - incoming = before rounding).
+                calc_explanation["expiring_before_sale"] = round(at_risk_units, 2)
             if recommended <= 0:
                 # Enough stock: keep the numbers (the what-if simulator needs
                 # them) but flag it so the tooltip shows "no ordering needed".
@@ -3167,7 +3183,9 @@ def _compute_inventory_status(
             # plus the safety cushion). Computed earlier now, ahead of the
             # signal — see the comment above `_demand_lt`.
             explanation_obj = build_explanation(
-                current_stock=current_stock,
+                # The usable stock (task 8): the one `coverage_days` was
+                # computed from, so the sentence's arithmetic holds.
+                current_stock=usable_stock,
                 # The effective (event-adjusted) rate: `coverage_days` and
                 # `reorder_point` below were both computed from it, and the
                 # sentence's own arithmetic (current_stock / daily_demand ==
@@ -3189,6 +3207,7 @@ def _compute_inventory_status(
             avg_daily = avg_std = None
             coverage_days = None
             position_qty = position_coverage = None
+            usable_stock = None
             covered_by_incoming = excess_from_incoming = False
             lt_std_days = lt_std_source = None
             signal = "SIN_DATOS"
@@ -3196,10 +3215,10 @@ def _compute_inventory_status(
             if lots_by_sku.get(sku) and has_stock:
                 # No forecast: only lots already past their date can be called
                 # lost; nothing is projected.
-                _, _, expiry_info = _shelf.assess(
-                    shelf_days, lots_by_sku[sku], current_stock, None, sku_incoming,
+                _, expiry_info = _shelf.expiry_assessment(
+                    lots_by_sku[sku], current_stock, None,
                     float(stock["unit_cost"]) if stock.get("unit_cost") is not None else None,
-                    None, moq, today)
+                    today)
             # What the stock is worth is stock x cost: it needs no forecast. A
             # company that imported stock with costs and had not trained yet
             # read "Valor inventario —" over products whose every unit and
@@ -3383,6 +3402,11 @@ def _compute_inventory_status(
             items[-1]["shelf_life_days"] = int(shelf_days)
         if expiry_info is not None:
             items[-1]["expiry"] = expiry_info
+            if usable_stock is not None:
+                # What the semáforo judged instead of the shelf (task 8): the
+                # units on hand that will sell, and those that expire first.
+                items[-1]["usable_stock"] = round(usable_stock, 2)
+                items[-1]["expiring_before_sale_qty"] = round(current_stock - usable_stock, 2)
         if committed_only is not None:
             # This row's signal came from its commitments alone (no forecast or
             # no stock row). Named so no screen mistakes it for the semaphore's
@@ -3779,7 +3803,18 @@ def get_inventory_status_by_warehouse(
                 review_period_days = _resolve_review_period_days(supplier, review_period_map)
                 review_periods = _lead_time_in_periods(review_period_days, period)
                 protection_interval = lt_periods + review_periods
-                coverage_days = current_stock / avg_daily_eff if avg_daily_eff > 0 else 9999.0
+                # Usable stock (task 8), with THIS warehouse's own lots: the
+                # same reading as the aggregated row (see there).
+                wh_lots = lots_by_pair.get((sku, wh))
+                at_risk_units, expiry_info = (
+                    _shelf.expiry_assessment(
+                        wh_lots, current_stock, avg_daily_eff / _days_per_period(period),
+                        (float(stock["unit_cost"])
+                         if stock and stock.get("unit_cost") is not None else None),
+                        today)
+                    if wh_lots else (0.0, None))
+                usable_stock = _shelf.usable_on_hand(current_stock, at_risk_units)
+                coverage_days = usable_stock / avg_daily_eff if avg_daily_eff > 0 else 9999.0
                 # Reorder point ahead of the signal (stability.md 17c): the
                 # signal's ordering boundary IS the reorder point.
                 reorder_point = round(
@@ -3798,7 +3833,7 @@ def get_inventory_status_by_warehouse(
                 incoming_due = incoming_due_within(
                     incoming_detail_by_pair.get((sku, wh), []), today, lead_time,
                     lead_time + review_period_days)
-                position_qty = current_stock + incoming_due
+                position_qty = usable_stock + incoming_due
                 position_coverage = (position_qty / avg_daily_eff
                                      if avg_daily_eff > 0 else 9999.0)
                 signal = _calc_signal(position_coverage, lt_periods, reorder_point_days,
@@ -3810,12 +3845,12 @@ def get_inventory_status_by_warehouse(
                 # Same three readings as the aggregated row (see there).
                 shelf_signal = (
                     _calc_signal(coverage_days, lt_periods, reorder_point_days, sku_thresholds)
-                    if position_qty > current_stock else signal)
+                    if position_qty > usable_stock else signal)
                 covered_by_incoming = signal == "OK" and shelf_signal in _ORDERING_SIGNALS
                 excess_from_incoming = (signal == "SOBRESTOCK"
                                         and shelf_signal != "SOBRESTOCK")
                 recommended = _calc_recommended(
-                    current_stock, avg_daily_eff, avg_std, lt_periods, moq,
+                    usable_stock, avg_daily_eff, avg_std, lt_periods, moq,
                     sku_service_level, risk=sku_risk, risk_scale=share,
                     incoming=incoming_due, lead_time_std=lt_std_periods,
                     review_period=review_periods,
@@ -3823,18 +3858,17 @@ def get_inventory_status_by_warehouse(
                     min_stock=_min_stock_floor(stock), service_target=service_target)
                 recommended = _gate_recommended_by_signal(signal, recommended)
                 wh_shelf_days = stock.get("shelf_life_days") if stock else None
-                if wh_shelf_days or lots_by_pair.get((sku, wh)):
-                    recommended, shelf_note, expiry_info = _shelf.assess(
-                        wh_shelf_days, lots_by_pair.get((sku, wh), []), current_stock,
-                        avg_daily_eff / _days_per_period(period), wh_incoming,
-                        (float(stock["unit_cost"])
-                         if stock and stock.get("unit_cost") is not None else None),
-                        recommended, moq, today,
+                if wh_shelf_days:
+                    recommended, shelf_note = _shelf.cap_to_shelf_life(
+                        wh_shelf_days, avg_daily_eff / _days_per_period(period),
+                        _shelf.usable_stock(current_stock, at_risk_units, wh_incoming),
+                        recommended, moq,
                         case_pack=(stock.get("case_pack") if stock else None))
             else:
                 avg_daily = avg_std = None
                 coverage_days = None
                 position_qty = position_coverage = None
+                usable_stock = None
                 covered_by_incoming = excess_from_incoming = False
                 lt_std_days = lt_std_source = None
                 signal = "SIN_DATOS"
@@ -3940,6 +3974,9 @@ def get_inventory_status_by_warehouse(
                 items[-1]["shelf_life"] = shelf_note
             if expiry_info is not None:
                 items[-1]["expiry"] = expiry_info
+                # Same usable-stock keys as the aggregated row (task 8).
+                items[-1]["usable_stock"] = round(usable_stock, 2)
+                items[-1]["expiring_before_sale_qty"] = round(current_stock - usable_stock, 2)
 
     if lanes is None:
         from backend.inventory import transfer_lane_service as lane_svc
