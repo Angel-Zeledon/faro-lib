@@ -66,3 +66,15 @@ def test_inflow_indexing():
 def test_rate_none_gives_zeros():
     assert return_rate([0, 0], [0, 0]) is None
     assert resaleable_inflow([5.0, 5.0], None, 0.7, return_lag_days=0) == [0.0, 0.0, 0.0]
+
+
+def test_invalid_inputs_raise():
+    with pytest.raises(ValueError):
+        resaleable_inflow([1.0], 0.2, 0.5, return_lag_days=-1)
+    with pytest.raises(ValueError):
+        resaleable_inflow([1.0], 0.2, 0.5, return_lag_days=1, inspection_days=-1)
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            resaleable_inflow([1.0], bad, 0.5, return_lag_days=1)
+    with pytest.raises(ValueError):
+        return_rate([1, 2, 3], [1, 2])

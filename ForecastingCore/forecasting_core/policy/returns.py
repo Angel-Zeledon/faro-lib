@@ -1,11 +1,14 @@
 """Return rate, net/gross demand policy and resaleable return inflow (pure stdlib, wired later by C30)."""
 from __future__ import annotations
 
+import math
 from typing import Sequence
 
 
 def return_rate(sold: Sequence[float], returned: Sequence[float], *, window: int | None = None) -> float | None:
     """Sum(returned) / Sum(sold) over the last `window` periods (all when None); None when nothing sold."""
+    if len(sold) != len(returned):
+        raise ValueError("sold and returned must have the same length")
     if window is not None:
         sold = sold[-window:] if window > 0 else []
         returned = returned[-window:] if window > 0 else []
@@ -32,6 +35,10 @@ def resaleable_inflow(
     """
     if not 0.0 <= resaleable_share <= 1.0:
         raise ValueError("resaleable_share must be within [0, 1]")
+    if return_lag_days < 0 or inspection_days < 0:
+        raise ValueError("return_lag_days and inspection_days must be >= 0")
+    if rate is not None and not math.isfinite(rate):
+        raise ValueError("rate must be finite or None")
     horizon = len(forecast_sales)
     out = [0.0] * (horizon + 1)
     if rate is None or rate <= 0:
