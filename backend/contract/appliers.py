@@ -493,9 +493,10 @@ def _fail(tenant_id: str, load_id: str, exc: BaseException, *, from_status: str 
                 restore_load(conn, load_id)
             return loads._clean(row)
     except Exception:  # noqa: BLE001 - the load must still leave `applying`
-        log.exception("load %s: restoring its before-images failed", load_id)
+        log.exception("load %s: %s", load_id, "restoring its before-images failed" if restore
+                      else "moving it to its end status failed")
         with transaction() as conn:
-            row = move(conn, "contract_restore_failed")
+            row = move(conn, "contract_restore_failed" if restore else _error_code(exc))
         return loads._clean(row) if row else loads.get_load(tenant_id, load_id)
 
 
