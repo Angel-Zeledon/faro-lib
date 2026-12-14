@@ -18,19 +18,21 @@ import pytest
 
 from forecasting_core.evaluation.champion import select_champions
 from forecasting_core.evaluation.metrics import (
-    evaluate_all, mape, stockout_multiplier_scope, wape,
+    DEFAULT_STOCKOUT_MULTIPLIER, evaluate_all, mape, stockout_multiplier_scope, wape,
 )
 from forecasting_core.pipelines.pipeline import Pipeline
+from forecasting_core.training.trainer import _fold_average
+from forecasting_core.training.tuner import HyperparamTuner
 from forecasting_core.config.config import SessionConfig
 
 
-def _run(raw: pd.DataFrame, models, multiplier: float = 3.0):
+def _run(raw: pd.DataFrame, models, multiplier: float = 3.0, max_workers: int = 1):
     cfg = SessionConfig.from_dict({
         "columns": {"target": "ventas", "date": "fecha", "group_keys": ["producto"]},
         "cleaning": {"complete_calendar": False, "clip_outliers": True},
         "models": {m: {} for m in models},
         "training": {"train_ratio": 0.8, "walk_forward": True, "wfv_splits": 8,
-                     "min_history": 20, "seasonal_period": 7, "max_workers": 1},
+                     "min_history": 20, "seasonal_period": 7, "max_workers": max_workers},
         "forecast": {"horizon": 14},
         "business": {"stockout_cost_multiplier": multiplier},
     })
@@ -89,3 +91,40 @@ class TestStockoutMultiplier:
             over = (r["mae"] + r["bias"]) / 2
             under = (r["mae"] - r["bias"]) / 2
             assert r["cost"] == pytest.approx(over + 5.0 * under, rel=1e-6), r["model"]
+
+    def test_parallel_trainer_workers_score_with_the_configured_multiplier(self):
+        """Context variables do not follow work into a thread pool by
+        themselves: with more than one worker the per-SKU Trainer used to
+        score every model at the product default of 3."""
+        rng = np.random.default_rng(5)
+        dates = pd.date_range("2026-08-03", periods=84)
+        raw = pd.concat([
+            pd.DataFrame({"fecha": dates, "producto": sku, "ventas": rng.poisson(lvl, 84)})
+            for sku, lvl in (("P", 20), ("Q", 35), ("R", 12))
+        ], ignore_index=True)
+        metrics = _run(raw, ["lightgbm"], multiplier=5.0, max_workers=3).metrics_df
+        rows = metrics[metrics["model"] == "lightgbm"].to_dict(orient="records")
+        assert len(rows) == 3
+        for r in rows:
+            over = (r["mae"] + r["bias"]) / 2
+            under = (r["mae"] - r["bias"]) / 2
+            assert r["cost"] == pytest.approx(over + 5.0 * under, rel=1e-6), r["sku"]
+
+    def test_the_tuner_reads_the_run_multiplier(self):
+        with stockout_multiplier_scope(5.0):
+            assert HyperparamTuner("lightgbm").stockout_multiplier == 5.0
+        assert HyperparamTuner("lightgbm").stockout_multiplier == DEFAULT_STOCKOUT_MULTIPLIER
+        assert HyperparamTuner("lightgbm", stockout_multiplier=2.0).stockout_multiplier == 2.0
+
+
+class TestFoldAverage:
+    def test_one_fold_without_demand_does_not_blank_the_model(self):
+        folds = [{"wape": float("nan"), "mae": 1.0}, {"wape": 0.2, "mae": 3.0}]
+        assert _fold_average(folds) == {"wape": pytest.approx(0.2), "mae": pytest.approx(2.0)}
+
+    def test_every_fold_without_demand_stays_undefined(self):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            avg = _fold_average([{"wape": float("nan")}, {"wape": float("nan")}])
+        assert math.isnan(avg["wape"])
