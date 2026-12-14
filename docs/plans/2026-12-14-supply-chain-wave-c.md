@@ -37,7 +37,7 @@
 12. Back-compat: every v1 endpoint keeps its response shape (new keys only); the trial path (`/prueba` → `POST /trial`) gains no question; sessions stay permanent.
 13. Commits: conventional (`feat(planning): …`, `test(policy): …`), small, each ending with:
     ```
-    Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
     ```
     Commit on the task branch only. No push, no merge (the controller merges).
 14. **Data backfills never run at boot.** `run_all()` runs DDL only. Backfills register with `backend/contract/backfills.py` (B12) and run in the worker as per-tenant batched jobs (≤ 5,000 rows per statement, resumable, idempotent, duration logged). Every task with an irreversible data step has a **Rollback** line.
