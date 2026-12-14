@@ -35,6 +35,7 @@ from backend.inventory.defaults import (
     SOURCE_SUPPLIER_RULE,
     SYSTEM_DEFAULTS,
 )
+from backend.inventory.supplier_key import supplier_key
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +62,20 @@ def _normalize_scope_value(scope_type: str, scope_value: Optional[str]) -> str:
     if scope_type == "global":
         return ""
     return (scope_value or "").strip().lower()
+
+
+def index_key(scope_type: str, name: Optional[str]) -> str:
+    """The key a rule is indexed and looked up by. Supplier names go through
+    `supplier_key` (accents, punctuation, spaces, case: "Distribuidora Pérez
+    S.A." finds a rule written for "distribuidora perez SA"); categories keep
+    the trimmed lower-case match. Stored `scope_value`s are untouched — the
+    normalisation happens on both sides of the lookup, so rules saved before
+    it still apply."""
+    if scope_type == "supplier":
+        return supplier_key(name)
+    if scope_type == "global":
+        return ""
+    return (name or "").strip().lower()
 
 
 def list_stock_defaults(tenant_id: str) -> list[dict]:
@@ -170,7 +185,27 @@ def count_affected_skus(tenant_id: str, scope_type: str, scope_value: Optional[s
     """
     value = _normalize_scope_value(scope_type, scope_value)
     if scope_type == "supplier":
-        where, params = "LOWER(COALESCE(supplier, '')) = %s", (value,)
+        # The same match the cascade applies (`index_key`), so the preview
+        # counts exactly the rows the rule will reach. SQL cannot strip
+        # accents and punctuation without an extension, so the per-name counts
+        # are matched here: one row per distinct supplier spelling.
+        wanted = index_key("supplier", value)
+        counts = {"matched": 0, "lead_time_owned": 0, "service_level_owned": 0, "moq_owned": 0}
+        for r in query(
+            """SELECT supplier,
+                      COUNT(*)::int AS matched,
+                      COUNT(lead_time_set_by)::int AS lead_time_owned,
+                      COUNT(service_level_set_by)::int AS service_level_owned,
+                      COUNT(moq_set_by)::int AS moq_owned
+                 FROM inventory_stock
+                WHERE tenant_id = %s AND supplier IS NOT NULL
+                GROUP BY supplier""",
+            (tenant_id,),
+        ):
+            if wanted and supplier_key(r.get("supplier")) == wanted:
+                for k in counts:
+                    counts[k] += int(r.get(k) or 0)
+        return _affected(scope_type, value, counts)
     elif scope_type == "category":
         where, params = "LOWER(COALESCE(category, '')) = %s", (value,)
     else:
@@ -185,7 +220,10 @@ def count_affected_skus(tenant_id: str, scope_type: str, scope_value: Optional[s
             WHERE tenant_id = %s AND {where}""",
         (tenant_id, *params),
     )
-    row = rows[0] if rows else {}
+    return _affected(scope_type, value, rows[0] if rows else {})
+
+
+def _affected(scope_type: str, value: str, row: dict) -> dict:
     matched = int(row.get("matched") or 0)
     return {
         "scope_type": scope_type,
@@ -253,10 +291,11 @@ def build_rule_index(tenant_id: str) -> dict:
             "ORDER BY COALESCE(active, TRUE) DESC",
             (tenant_id,),
         ):
-            name = (s.get("name") or "").strip().lower()
+            name = index_key("supplier", s.get("name"))
             # First writer wins, and the ORDER BY puts active rows first: two
-            # cards differing only in case ('andina' beside 'Andina') collapse
-            # to one key here, and the live one has to be the one that answers.
+            # cards differing only in case, accents or punctuation ('andina'
+            # beside 'Andina S.A.') collapse to one key here, and the live one
+            # has to be the one that answers.
             if name and name not in idx["supplier"]:
                 idx["supplier"][name] = {"lead_time_days": s["lead_time_days"]}
     except Exception as e:
@@ -273,7 +312,7 @@ def build_rule_index(tenant_id: str) -> dict:
         scope = r.get("scope_type")
         if scope not in idx:
             continue
-        key = r.get("scope_value") or ""
+        key = index_key(scope, r.get("scope_value"))
         if scope == "supplier" and key in idx["supplier"]:
             # Merge rather than replace, so a stock_defaults rule that only sets
             # an MOQ does not discard the supplier card's lead time.
@@ -294,8 +333,8 @@ def _rule_hit(field: str, rule_index: dict, supplier: Optional[str],
     stopping at the first matching rule.
     """
     candidates = (
-        ("supplier", (supplier or "").strip().lower()),
-        ("category", (category or "").strip().lower()),
+        ("supplier", index_key("supplier", supplier)),
+        ("category", index_key("category", category)),
         ("global", ""),
     )
     for scope, key in candidates:

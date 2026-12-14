@@ -4,7 +4,7 @@ One way to compare supplier names (supply-chain audit 2026-12-13, S2).
 The supplier on a stock row is free text typed or imported by the buyer; the
 supplier card, the receptions and the order book carry their own spelling of
 the same company. Lookups used to match on `LOWER(name)`, so "Distribuidora
-Pérez " on a product and "distribuidora perez" on the card were two different
+Pérez S.A. " on a product and "distribuidora perez SA" on the card were two different
 suppliers: the declared lead-time spread, the learned lead time and the order
 cadence silently did not reach the product, and its cushion was sized on
 nothing. Both sides of every such lookup go through `supplier_key`.
@@ -18,12 +18,19 @@ V = TypeVar("V")
 
 
 def supplier_key(name: Optional[str]) -> str:
-    """Trimmed, inner whitespace collapsed, accents stripped, casefolded.
-    "" for no name."""
+    """Accents stripped, dots and commas dropped ("S.A." == "SA"), whitespace
+    trimmed and collapsed, casefolded. "" for no name.
+
+    Only "other" punctuation (Unicode Po: . , ; : ' and the like) is dropped,
+    and dropped rather than turned into a space, so "S.A." and "SA" agree;
+    "S. A." keeps its space and stays "s a". Dashes, brackets and the rest
+    stay: "Andina-Norte" is a name, not a typo of "AndinaNorte"."""
     if not name:
         return ""
     decomposed = unicodedata.normalize("NFKD", str(name))
-    bare = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    bare = "".join(ch for ch in decomposed
+                   if not unicodedata.combining(ch)
+                   and unicodedata.category(ch) != "Po")
     return " ".join(bare.split()).casefold()
 
 

@@ -398,11 +398,13 @@ def _apply_supply_rules(
             extra = int(rule["extra_days"])
             if extra <= 0:
                 continue
-            target = (rule.get("supplier") or "").strip().lower() or None
+            # Names compare through `supplier_key` (accents, punctuation,
+            # spaces, case), like every other supplier lookup.
+            target = supplier_key(rule.get("supplier")) or None
             # A supplier no stock row names delays nothing: the comparison
             # came back identical and read as "a 7-day delay changes nothing".
             if target is not None and not any(
-                (r.get("supplier") or "").strip().lower() == target for r in rows
+                supplier_key(r.get("supplier")) == target for r in rows
             ):
                 raise AppError(
                     "scenario_supplier_unknown",
@@ -410,8 +412,7 @@ def _apply_supply_rules(
                     status_code=400, params={"supplier": str(rule.get("supplier"))},
                 )
             for row in rows:
-                supplier = (row.get("supplier") or "").strip().lower()
-                if target is None or supplier == target:
+                if target is None or supplier_key(row.get("supplier")) == target:
                     current = _effective_lead_time(row)
                     row["lead_time_days"] = min(MAX_EXTRA_DAYS, current + extra)
                     # Without this the number above is written and then ignored.
@@ -421,7 +422,7 @@ def _apply_supply_rules(
                     row["lead_time_set_by"] = SOURCE_USER
             # `learned` is keyed by `supplier_key` (trim, spaces, case, accents).
             for learned_key in list(learned):
-                if target is None or learned_key == supplier_key(target):
+                if target is None or learned_key == target:
                     learned[learned_key] = min(
                         float(MAX_EXTRA_DAYS), float(learned[learned_key]) + extra
                     )
