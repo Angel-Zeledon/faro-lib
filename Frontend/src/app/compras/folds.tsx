@@ -114,7 +114,8 @@ export function analysisSections(
   if ((briefing.demand_spikes?.length ?? 0) > 0) out.push({ id: 'spikes', labelKey: 'hoy.more_label_spikes' })
   if (briefing.demand_changes.length > 0) out.push({ id: 'changes', labelKey: 'hoy.more_label_changes' })
   if (recsCount > 0) out.push({ id: 'recs', labelKey: 'hoy.more_label_recs' })
-  if (briefing.overstocked.length > 0 && briefing.kpis.capital_in_overstock > 0) {
+  if (briefing.overstocked.length > 0 && (briefing.kpis.capital_in_overstock > 0
+      || briefing.overstocked.some(i => i.excess_from_incoming))) {
     out.push({ id: 'capital', labelKey: 'hoy.more_label_capital' })
   }
   return out

@@ -68,6 +68,7 @@ import {
   CoveredByIncomingList,
 } from './shared'
 import HoyMobile from './HoyMobile'
+import { ExcessFromIncomingNote } from '@/components/inventory/ExcessFromIncomingNote'
 import { MoreAnalysis, StaleLine, analysisSections, useTabFold } from './folds'
 import { StaleSignalChip } from '@/components/ui/StaleDataBanner'
 import { fmtNum } from '@/lib/numberLocale'
@@ -2478,7 +2479,8 @@ export default function HoyPage() {
         </section>
        )}
 
-       {briefing.overstocked.length > 0 && kpis!.capital_in_overstock > 0 && (
+       {briefing.overstocked.length > 0 && (kpis!.capital_in_overstock > 0
+         || briefing.overstocked.some(i => i.excess_from_incoming)) && (
         <section style={{ marginBottom: 20 }}>
          <h2 style={{ fontSize: 14, fontWeight: 600, color: C.text, margin: '0 0 14px' }}>
           {t('hoy.section_capital_opportunities')}
@@ -2487,9 +2489,11 @@ export default function HoyPage() {
           background: C.surface, border: `1px solid ${C.border}`,
           borderRadius: 12, padding: '16px 20px',
          }}>
+          {kpis!.capital_in_overstock > 0 && (
           <p style={{ fontSize: 14, color: C.text, margin: '0 0 16px' }}>
            {t('hoy.capital_overstock_prefix')} {fmtM(kpis!.capital_in_overstock)} {t('hoy.capital_overstock_suffix')}
           </p>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
            {briefing.overstocked.slice(0, 3).map(item => (
             <div
@@ -2505,16 +2509,18 @@ export default function HoyPage() {
               {item.display_name && (
                <span style={{ fontSize: 13, color: C.muted }}> — {item.display_name}</span>
               )}
+              {/* Excess that is an order still on its way, not shelf stock. */}
+              <ExcessFromIncomingNote show={item.excess_from_incoming} size={12} />
              </div>
              <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
-              {item.coverage_days != null && (
+              {item.coverage_days != null && !item.excess_from_incoming && (
                <span style={{ fontSize: 12, color: C.dim }}>
                 {formatCoverage(item.coverage_days)} {coverageUnitLabel(briefing?.coverage_unit, roundCoverage(item.coverage_days), t)} {t('hoy.reason_coverage_suffix')}
                </span>
               )}
-              {item.inventory_value != null && (
+              {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null && (
                <span style={{ fontSize: 13, fontWeight: 600, color: C.text, fontVariantNumeric: 'tabular-nums' }}>
-                {fmtM(item.inventory_value)}
+                {fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)}
                </span>
               )}
              </div>
@@ -2753,12 +2759,15 @@ function HoyMobileExtras({ briefing, optimization, optimizationLoading, canEdit,
     </section>
    )}
 
-   {briefing.overstocked.length > 0 && kpis.capital_in_overstock > 0 && (
+   {briefing.overstocked.length > 0 && (kpis.capital_in_overstock > 0
+     || briefing.overstocked.some(i => i.excess_from_incoming)) && (
     <section>
      <h2 style={{ ...sectionTitle, marginBottom: 6 }}>{t('hoy.section_capital_opportunities')}</h2>
+     {kpis.capital_in_overstock > 0 && (
      <p style={{ fontSize: 13.5, color: C.text, margin: '0 0 10px', lineHeight: 1.5 }}>
       {t('hoy.capital_overstock_prefix')} {fmtM(kpis.capital_in_overstock)} {t('hoy.capital_overstock_suffix')}
      </p>
+     )}
      <ul style={group}>
       {briefing.overstocked.slice(0, 3).map((item, idx) => (
        <li key={item.sku} style={first(idx)}>
@@ -2766,14 +2775,15 @@ function HoyMobileExtras({ briefing, optimization, optimizationLoading, canEdit,
          <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: C.text, overflow: 'hidden', overflowWrap: 'anywhere', }}>
           {item.display_name || item.sku}
          </span>
-         {item.coverage_days != null && (
+         {item.coverage_days != null && !item.excess_from_incoming && (
           <span style={{ display: 'block', fontSize: 12, color: C.dim }}>
            {formatCoverage(item.coverage_days)} {coverageUnitLabel(briefing.coverage_unit, roundCoverage(item.coverage_days), t)} {t('hoy.reason_coverage_suffix')}
           </span>
          )}
+         <ExcessFromIncomingNote show={item.excess_from_incoming} size={12} />
         </span>
-        {item.inventory_value != null && (
-         <strong style={{ fontSize: 14, fontWeight: 600, color: C.text, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{fmtM(item.inventory_value)}</strong>
+        {(item.excess_from_incoming ? item.position_value : item.inventory_value) != null && (
+         <strong style={{ fontSize: 14, fontWeight: 600, color: C.text, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{fmtM((item.excess_from_incoming ? item.position_value : item.inventory_value)!)}</strong>
         )}
        </li>
       ))}

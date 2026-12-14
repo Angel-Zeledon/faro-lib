@@ -1227,6 +1227,9 @@ export interface InventoryCalcExplanation {
    *  own lead time, so no longer trusted to arrive (backend
    *  `service.incoming_split`). Empty when none. */
   incoming_excluded?: IncomingExcluded[]
+  /** Still on its way but landing after the protection interval, so NOT
+   *  subtracted (it cannot protect this interval). */
+  incoming_beyond_protection?: number
   daily_demand?:    number
   lead_time_days?:    number
   // Where the lead time came from: user | file | supplier_rule | learned |
@@ -1249,8 +1252,8 @@ export interface InventoryCalcExplanation {
   case_pack?:         number | null
   // Set when the buyer's own minimum stock, not the model, set the cushion.
   min_stock_floor?:   number | null
-  // Units already on their way (sent POs + transfers in transit), subtracted
-  // before `antes_moq`.
+  // Units already on their way (sent POs + transfers in transit) that land
+  // within the protection interval, subtracted before `antes_moq`.
   incoming?:          number
   moq?:               number
   final_qty?:    number
@@ -2158,6 +2161,8 @@ export interface WarehouseStatusItem {
   position_qty?: number | null
   position_coverage_days?: number | null
   covered_by_incoming?: boolean
+  excess_from_incoming?: boolean
+  position_value?: number | null
   lead_time_std_days?: number | null
   lead_time_std_source?: ValueSource | null
   reorder_point: number | null
@@ -2257,8 +2262,14 @@ export interface InventoryStatusItem extends InventoryStock {
   position_qty?:           number | null
   position_coverage_days?: number | null
   /** The shelf alone would say PEDIR_YA / PEDIR_PRONTO, what is on its way
-   *  covers it: never critical or warning, shown as covered. */
+   *  brings the position to OK: never critical or warning, shown as covered. */
   covered_by_incoming?:    boolean
+  /** SOBRESTOCK on the position only: the excess is an order still on its
+   *  way (reduce or cancel it), not stock on the shelf. Never label it as
+   *  shelf overstock. */
+  excess_from_incoming?:   boolean
+  /** position_qty at unit cost; null without a cost. */
+  position_value?:         number | null
   signal:               InventorySignal
   /** The lead-time multipliers this row's signal was judged by, and which
    *  rule they came from. Absent on a backend older than the feature. */

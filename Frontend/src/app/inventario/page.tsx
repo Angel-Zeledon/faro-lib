@@ -78,6 +78,7 @@ import CustomerPortalPanel from '@/components/inventory/CustomerPortalPanel'
 import RecurringDeliveriesPanel from '@/components/inventory/RecurringDeliveriesPanel'
 import ForecastAdjustPanel, { ADJUSTMENT_RELOAD_EVENT, adjustmentLine } from '@/components/forecast/ForecastAdjustPanel'
 import { errorOr } from '@/lib/userFacingError'
+import { ExcessFromIncomingNote } from '@/components/inventory/ExcessFromIncomingNote'
 
 // Maps the active UI language to a concrete BCP-47 locale for date formatting,
 // so dates follow the language toggle instead of always rendering in Spanish.
@@ -600,6 +601,19 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
  </div>
  ) : null
 
+ // Still on its way, but landing after the protection interval: not
+ // subtracted, because it cannot protect it (R-2, 2026-12-13). Without this
+ // line the quantity reads as ignoring an order the row lists as on the way.
+ const beyond = exp.incoming_beyond_protection ?? 0
+ const beyondNote = beyond > 0 ? (
+ <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid color-mix(in srgb, var(--accent) 15%, transparent)`, fontSize: 12, color: C.text, lineHeight: 1.5 }}>
+ {t('inventory.calc_incoming_beyond_protection', {
+ units: Number(beyond.toFixed(0)).toLocaleString(),
+ days: Math.round(exp.protection_interval_days ?? exp.lead_time_days ?? 0),
+ })}
+ </div>
+ ) : null
+
  if (exp.suficiente) {
  // "Stock suficiente" under a red row read as a contradiction when what
  // makes the quantity zero is an order already on its way.
@@ -607,6 +621,7 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
  <div style={{ fontSize: 11, color: 'var(--dim)', padding: '4px 0' }}>
  {(exp.incoming ?? 0) > 0 ? t('inventory.calc_covered_by_incoming') : t('inventory.calc_enough_stock')}
  {excludedNote}
+ {beyondNote}
  {shelfNote}
  </div>
  )
@@ -703,6 +718,7 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
  )}
  </div>
  {excludedNote}
+ {beyondNote}
  {shelfNote}
  {/* A declared event (stability.md 19.5) that overlaps this sku's lead-time
      window right now — a standing fact the semáforo already applied, not a
@@ -3524,7 +3540,7 @@ export default function InventoryPage() {
  {item.display_name && <div style={{ fontSize: 11, color: C.dim, fontFamily: 'monospace' }}>{item.sku}</div>}
  </div>
  </div>
- <SignalBadge s={item.signal} />
+ <div><SignalBadge s={item.signal} /><ExcessFromIncomingNote show={item.excess_from_incoming} size={10.5} /></div>
  <div style={{ textAlign: 'right' }}>
  {item.recommended_qty != null && item.recommended_qty > 0
  ? <span style={{ fontSize: 18, fontWeight: 800, color: signalColor(item.signal) }}>{fmt(item.recommended_qty, 0)}</span>
@@ -4730,7 +4746,7 @@ export default function InventoryPage() {
  </button>
  )}
  </td>
- <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}><SignalBadge s={item.signal} /></td>
+ <td style={{ padding: '10px 12px', borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}><SignalBadge s={item.signal} /><ExcessFromIncomingNote show={item.excess_from_incoming} size={10.5} /></td>
  {/* The product names the row: every other cell is only meaningful once you
      know which SKU it belongs to. */}
  <th scope="row" style={{ padding: '10px 12px', textAlign: 'left', fontWeight: 400, color: C.text, borderBottom: isExpanded ? 'none' : `1px solid ${C.border}` }}>

@@ -25,6 +25,7 @@ import { SIGNAL_STYLES } from '@/components/ui/SignalBadge'
 import { formatMoney, formatMoneyCompact } from '@/lib/currency'
 import { coverageUnitShort, formatCoverage } from '@/lib/period'
 import { incomingText } from '@/lib/incomingCopy'
+import { ExcessFromIncomingNote } from '@/components/inventory/ExcessFromIncomingNote'
 import { fmtNum } from '@/lib/numberLocale'
 import type { InventoryStatusItem, InventorySignal, CoverageUnit, Supplier } from '@/lib/types'
 
@@ -163,6 +164,7 @@ export function MobileStockCards({ items, coverageUnit, mode, notYet, onOpen, ar
                 {incomingText(t, item.incoming_qty, item.incoming_sources)}
               </span>
             )}
+            <ExcessFromIncomingNote show={item.excess_from_incoming} size={12} />
           </MobileCard>
         )
       })}
@@ -289,6 +291,7 @@ export function MobileSkuSheet({
                 {incomingText(t, it.incoming_qty, it.incoming_sources)}
               </div>
             )}
+            <ExcessFromIncomingNote show={it.excess_from_incoming} size={12} />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px 12px' }}>
