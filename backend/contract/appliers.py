@@ -41,8 +41,9 @@ from forecasting_core.contract.issues import Issue
 
 import backend.contract as _pkg
 from backend.contract import loads
-from backend.db.connection import _json, execute, get_conn, query, query_one, transaction
+from backend.db.connection import _json, dedicated_conn, execute, get_conn, query, query_one, transaction
 from backend.errors import AppError
+from backend.storage import paths
 
 log = logging.getLogger(__name__)
 
@@ -172,11 +173,13 @@ def _try_lock(conn, key: str) -> bool:
 @contextmanager
 def _entity_lock(key: str):
     """Hold the entity's advisory lock on a dedicated connection until the block ends.
-    Yields False (and holds nothing) when somebody else has it."""
-    with get_conn() as conn:
-        got = bool(query_one("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (key,), conn=conn)["ok"])
-        conn.commit()
+    Yields False (and holds nothing) when somebody else has it. Releasing never raises: a failed
+    unlock closes the connection, which frees the lock server-side."""
+    with dedicated_conn() as conn:
+        got = False
         try:
+            got = bool(query_one("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (key,), conn=conn)["ok"])
+            conn.commit()
             yield got
         finally:
             if got:
@@ -185,7 +188,10 @@ def _entity_lock(key: str):
                     conn.commit()
                 except Exception:  # noqa: BLE001 - never hand a connection that may hold the lock back to the pool
                     log.exception("could not release the entity lock %s; closing its connection", key)
-                    conn.close()
+                    try:
+                        conn.close()
+                    except Exception:  # noqa: BLE001
+                        pass
 
 
 def _busy(entity: Optional[str]) -> AppError:
@@ -319,12 +325,35 @@ def _jsonl_rows(path: str) -> Iterator[StagedRow]:
                 yield StagedRow(line=n, values=json.loads(line))
 
 
+def _staged_rows(staging_dir: Path) -> Iterator[StagedRow]:
+    from backend.dataframes.contract_stage import iter_staged_rows
+    for line, values in iter_staged_rows(staging_dir):
+        yield StagedRow(line=line, values=values)
+
+
 def _row_source(load: dict) -> Callable[[], Iterator[StagedRow]]:
-    """Pushed rows are read back from `raw.jsonl`. Staged files (Task 6) replace this reader."""
+    """The rows an applier reads: the staged parquet parts of a file load, else the `raw.jsonl` of a
+    pushed one. Each call of the returned function starts a fresh pass."""
+    from backend.dataframes.contract_stage import staged_parts
+    staging = paths.load_staging_dir(load["tenant_id"], load["id"])
+    if staged_parts(staging):
+        return lambda: _staged_rows(staging)
     path = load.get("file_path")
     if path and str(path).endswith(".jsonl") and Path(path).exists():
         return lambda: _jsonl_rows(path)
+    if path:
+        return _not_staged(load["id"])
     return lambda: iter(())
+
+
+def _not_staged(load_id: str) -> Callable[[], Iterator[StagedRow]]:
+    """A file load has no rows of its own until staging wrote them: reading it before then must fail
+    loudly, never apply zero rows and call it done."""
+    def rows() -> Iterator[StagedRow]:
+        raise AppError("contract_load_not_staged", "The file of this load has not been staged yet.",
+                       status_code=409, params={"load_id": load_id})
+        yield  # pragma: no cover - makes this a generator, so the error surfaces on the first read
+    return rows
 
 
 def _tenant_profiles(tenant_id: str) -> tuple[str, ...]:
@@ -362,7 +391,8 @@ def stored_preview(tenant_id: str, load: dict) -> Optional[dict]:
     data = asdict(diff)
     if data["money_delta"] is not None and not math.isfinite(data["money_delta"]):
         data["money_delta"] = None
-    execute("UPDATE data_loads SET preview = %s WHERE tenant_id = %s AND id = %s",
+    execute("UPDATE data_loads SET preview = %s WHERE tenant_id = %s AND id = %s "
+            "AND status IN ('validated', 'awaiting_answers', 'ready')",
             (_json(data), tenant_id, load["id"]))
     return data
 
@@ -487,15 +517,23 @@ def _fail(tenant_id: str, load_id: str, exc: BaseException, *, from_status: str 
                 restore_load(conn, load_id)
             return loads._clean(row)
     except Exception:  # noqa: BLE001 - the load must still leave `applying`
-        log.exception("load %s: restoring its before-images failed", load_id)
+        log.exception("load %s: %s", load_id, "restoring its before-images failed" if restore
+                      else "moving it to its end status failed")
         with transaction() as conn:
-            row = move(conn, "contract_restore_failed")
+            row = move(conn, "contract_restore_failed" if restore else _error_code(exc))
         return loads._clean(row) if row else loads.get_load(tenant_id, load_id)
 
 
 def _lock_row(conn, tenant_id: str, load_id: str) -> Optional[dict]:
-    return loads._clean(query_one(
-        "SELECT * FROM data_loads WHERE tenant_id = %s AND id = %s FOR UPDATE", (tenant_id, load_id), conn=conn))
+    """Read the load again and let go of the row at once. The entity's session lock is what keeps
+    two runs apart, so the row lock is only taken to read a settled status (`FOR NO KEY UPDATE` does
+    not block an issue insert's key-share), and it is not held through the run: the worker's lease
+    heartbeat updates this row from another connection while the run is writing."""
+    row = loads._clean(query_one(
+        "SELECT * FROM data_loads WHERE tenant_id = %s AND id = %s FOR NO KEY UPDATE",
+        (tenant_id, load_id), conn=conn))
+    conn.commit()
+    return row
 
 
 def run_apply(tenant_id: str, load_id: str, user_id: Optional[str]) -> dict:

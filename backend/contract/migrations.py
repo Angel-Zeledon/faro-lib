@@ -34,6 +34,13 @@ MIGRATIONS: list[tuple[str, str]] = [
      )"""),
     ("add_data_loads_preview",
      "ALTER TABLE data_loads ADD COLUMN IF NOT EXISTS preview JSONB"),
+    # Leases handed out since the load last changed status; the worker gives up on a load that was
+    # leased three times without getting anywhere (a file that kills its worker).
+    ("add_data_loads_attempts",
+     "ALTER TABLE data_loads ADD COLUMN IF NOT EXISTS attempts INT"),
+    # The worker's lease query: oldest claimable load by status.
+    ("create_data_loads_lease_idx",
+     "CREATE INDEX IF NOT EXISTS data_loads_lease_idx ON data_loads (status, lease_until, created_at)"),
     ("create_data_loads_source_idx",
      "CREATE INDEX IF NOT EXISTS data_loads_source_idx "
      "ON data_loads (tenant_id, source_id, entity, created_at DESC)"),

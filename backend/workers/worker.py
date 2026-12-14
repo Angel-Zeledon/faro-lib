@@ -811,6 +811,26 @@ def _accounting_sync_loop() -> None:
     loop()
 
 
+# Data-contract loads (backend/contract/jobs.py): `data_loads` is its own queue, leased row by row.
+# Same claim-loop shape as the file drops; safe on N workers.
+def _contract_load_loop() -> None:
+    from backend.contract import jobs
+    jobs.loop()
+
+
+# Database connections the worker process needs. Each concurrent contract run holds up to
+# `jobs.CONNECTIONS_PER_RUN` (the entity lock's connection, the applier's, a pooled one for the lease
+# heartbeat); each training job holds one. The rest is the scheduler and the other claim loops.
+_WORKER_POOL_BASE = 8
+
+
+def worker_pool_size() -> int:
+    """`max_conn` of the worker process's pool: never below the API's 20."""
+    from backend.contract.jobs import CONNECTIONS_PER_RUN
+    runs = settings.max_concurrent_jobs
+    return max(20, _WORKER_POOL_BASE + runs * (1 + CONNECTIONS_PER_RUN))
+
+
 def enabled_components() -> list[str]:
     """Thread names start() will launch under the current settings.
 
@@ -826,6 +846,7 @@ def enabled_components() -> list[str]:
         components.append("sales-sync")
         components.append("commerce-sync")
         components.append("accounting-sync")
+        components.append("contract-load")
     if settings.scheduler_enabled:
         components += [
             "job-scheduler", "inventory-alerts", "overstock-snapshot",
@@ -851,6 +872,7 @@ _COMPONENT_TARGETS = {
     "sales-sync":         _sales_sync_loop,
     "commerce-sync":      _commerce_sync_loop,
     "accounting-sync":    _accounting_sync_loop,
+    "contract-load":      _contract_load_loop,
 }
 
 

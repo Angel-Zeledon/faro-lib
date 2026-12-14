@@ -37,6 +37,7 @@ class TestEnabledComponents:
         monkeypatch.setattr(settings, "scheduler_enabled", True)
         assert worker.enabled_components() == [
             "job-worker", "inventory-sync", "file-drop", "sales-sync", "commerce-sync", "accounting-sync",
+            "contract-load",
             "job-scheduler", "inventory-alerts",
             "overstock-snapshot", "operator-digest", "trial-reaper", "billing-sweep",
             "webhook-deliveries", "outbox-drain", "audit-stream", "report-scheduler",
@@ -54,7 +55,7 @@ class TestEnabledComponents:
         components = worker.enabled_components()
         # The inventory sync is a lease-based claim loop too: safe on N workers.
         assert components == ["job-worker", "inventory-sync", "file-drop", "sales-sync", "commerce-sync",
-                              "accounting-sync"]
+                              "accounting-sync", "contract-load"]
 
     def test_scheduler_only_instance_has_no_claim_loop(self, monkeypatch):
         monkeypatch.setattr(settings, "worker_enabled", False)

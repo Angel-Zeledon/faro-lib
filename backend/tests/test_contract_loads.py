@@ -12,7 +12,7 @@ from pathlib import Path
 import psycopg2
 import pytest
 
-from backend.contract import appliers, loads, recipes
+from backend.contract import appliers, loads, recipes, upload
 from backend.contract.appliers import (
     ApplyContext, ApplyCounts, DiffSummary, fetch_row, record_change, register_applier,
 )
@@ -90,6 +90,19 @@ def _make(tenant_id, rows, *, source_id="src", entity="suppliers", user_id=None)
 def _ready(tenant_id, load_id):
     for status in ("staging", "validated", "ready"):
         loads.transition(tenant_id, load_id, status)
+
+
+def _stage_parts(tenant_id, load_id, rows):
+    """What staging leaves for a file load: one typed parquet part, each row with its file line."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from backend.storage import paths
+    folder = paths.load_staging_dir(tenant_id, load_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    columns = {"_line": list(range(2, len(rows) + 2))}
+    for key in rows[0]:
+        columns[key] = [r[key] for r in rows]
+    pq.write_table(pa.table(columns), folder / "part-0001.parquet")
 
 
 def _apply(tenant_id, load_id):
@@ -180,6 +193,7 @@ def test_same_file_twice_is_no_changes(test_tenant, tmp_path):
     file.write_bytes(b"name\nA\n")
     one = loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, file_path=str(file))
     assert one["status"] == "received" and one["no_changes_of"] is None
+    _stage_parts(tid, one["id"], [{"name": "A"}])
     _ready(tid, one["id"])
     _apply(tid, one["id"])
     file2 = tmp_path / "again.csv"
@@ -639,7 +653,7 @@ def test_undo_of_a_no_changes_load_has_its_own_code(test_tenant):
 
 def test_json_push_and_upload_share_the_size_ceiling(client, analyst_headers, test_tenant, monkeypatch):
     from backend.api.v1 import data_contract
-    monkeypatch.setattr(data_contract, "_size_cap", lambda user: 200, raising=False)
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 200)
     pushed = client.post(f"{BASE}/loads", headers=analyst_headers, json={"entity": "suppliers", "rows": ROWS * 20})
     assert pushed.status_code == 413 and pushed.json()["error_code"] == "file_too_large"
     big = client.post(f"{BASE}/loads", headers=analyst_headers,
@@ -745,3 +759,175 @@ def test_apply_and_undo_never_cross_tenants(client, analyst_headers, test_tenant
     finally:
         execute("DELETE FROM suppliers WHERE tenant_id = %s", (other["id"],))
         execute("DELETE FROM tenants WHERE id = %s", (other["id"],))
+
+
+# ── Review fixes carried from Task 5 ─────────────────────────────────────────
+
+def test_an_unlock_failure_does_not_undo_a_finished_apply(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    appliers.request_apply(tid, load["id"], None)
+    real = appliers.query_one
+
+    def dying_unlock(sql, params=(), **kw):
+        if "pg_advisory_unlock" in sql:
+            kw["conn"].close()                       # the session ends, which frees the lock server-side
+            raise psycopg2.OperationalError("connection lost")
+        return real(sql, params, **kw)
+
+    monkeypatch.setattr(appliers, "query_one", dying_unlock)
+    done = appliers.run_apply(tid, load["id"], None)
+    assert done["status"] == "applied" and len(_suppliers(tid)) == 5
+    assert _status(load["id"]) == "applied"
+
+
+def test_a_failure_right_after_taking_the_lock_never_leaks_it(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    key = f"contract_apply:{tid}:suppliers"
+    real_dedicated = appliers.dedicated_conn
+
+    class CommitFails:
+        def __init__(self, conn):
+            self._conn = conn
+
+        def __getattr__(self, name):
+            return getattr(self._conn, name)
+
+        def commit(self):
+            raise psycopg2.OperationalError("commit failed")
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def flaky():
+        with real_dedicated() as conn:
+            yield CommitFails(conn)
+
+    monkeypatch.setattr(appliers, "dedicated_conn", flaky)
+    with pytest.raises(psycopg2.OperationalError):
+        with appliers._entity_lock(key):
+            pytest.fail("the block must not run")
+    monkeypatch.undo()
+    other = psycopg2.connect(os.environ["DATABASE_URL"])    # a different session than any pooled one
+    try:
+        with other.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_lock(hashtext(%s))", (key,))
+            assert cur.fetchone()[0] is True
+    finally:
+        other.close()
+
+
+def test_a_heartbeat_and_issues_do_not_wait_for_the_apply_to_finish(test_tenant):
+    """The worker renews its lease (and a stager files issues) from other connections while an apply
+    is writing; neither may queue behind the apply's own row lock."""
+    import threading
+    from forecasting_core.contract.issues import Issue
+    tid = test_tenant["id"]
+    seen = {}
+
+    class Beat(SupplierApplier):
+        def between_chunks(self, ctx):
+            if ctx.chunk != 0:
+                return
+
+            def side():
+                execute("UPDATE data_loads SET lease_owner = 'w', lease_until = NOW() + interval '5 minutes' WHERE id = %s",
+                        (ctx.load["id"],))
+                loads.add_issues(ctx.load["id"], [Issue("contract.test.note", "info")])
+
+            thread = threading.Thread(target=side, daemon=True)
+            thread.start()
+            thread.join(timeout=5)
+            seen["blocked"] = thread.is_alive()
+
+    register_applier(Beat(chunk=2))
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    done = _apply(tid, load["id"])
+    assert done["status"] == "applied" and seen == {"blocked": False}
+    row = query_one("SELECT lease_owner FROM data_loads WHERE id = %s", (load["id"],))
+    assert row["lease_owner"] == "w"
+    assert query_one("SELECT COUNT(*) AS n FROM data_load_issues WHERE load_id = %s", (load["id"],))["n"] == 1
+
+
+def test_a_preview_is_not_stored_on_a_load_that_moved_on(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    stale = loads.get_load(tid, load["id"])
+    real = appliers.preview_load
+
+    def moves_on(tenant_id, row):
+        diff = real(tenant_id, row)
+        loads.transition(tenant_id, row["id"], "applying")       # the apply was requested meanwhile
+        return diff
+
+    monkeypatch.setattr(appliers, "preview_load", moves_on)
+    assert appliers.stored_preview(tid, stale)["new"] == 5      # still answers the caller
+    assert query_one("SELECT preview FROM data_loads WHERE id = %s", (load["id"],))["preview"] is None
+
+
+def test_a_failure_that_attempted_no_restore_keeps_its_own_code(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    _apply(tid, load["id"])
+    appliers.request_undo(tid, load["id"], None)
+    real, state = appliers.transaction, {"calls": 0}
+
+    def flaky_once():
+        state["calls"] += 1
+        if state["calls"] == 1:
+            raise psycopg2.OperationalError("blip")
+        return real()
+
+    monkeypatch.setattr(appliers, "transaction", flaky_once)
+    out = appliers._fail(tid, load["id"], RuntimeError("x"), from_status="undoing", to_status="applied")
+    assert out["status"] == "applied" and out["error"] == "internal_error"
+
+
+def test_json_push_is_refused_by_content_length_before_the_body_is_read(client, analyst_headers, test_tenant, monkeypatch):
+    from starlette.requests import Request
+    from backend.api.v1 import data_contract
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 200)
+
+    async def never(self):
+        raise AssertionError("the body was read")
+
+    monkeypatch.setattr(Request, "body", never)
+    resp = client.post(f"{BASE}/loads", headers=analyst_headers, json={"entity": "suppliers", "rows": ROWS * 20})
+    assert resp.status_code == 413 and resp.json()["error_code"] == "file_too_large"
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (test_tenant["id"],))["n"] == 0
+
+
+def test_the_idempotency_check_runs_under_the_keys_lock(test_tenant, monkeypatch):
+    """Two identical files arriving together must be decided one after the other: the lookup of an
+    already-applied twin and the insert share a transaction that holds an advisory lock on the key."""
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    one = _make(tid, ROWS)
+    _ready(tid, one["id"])
+    _apply(tid, one["id"])
+    row = query_one("SELECT file_sha256, recipe_revision FROM data_loads WHERE id = %s", (one["id"],))
+    key = loads.idempotency_key(tid, "src", "suppliers", row["file_sha256"], row["recipe_revision"])
+    real, seen = loads._previous_applied, {}
+
+    def spy(*args, **kwargs):
+        other = psycopg2.connect(os.environ["DATABASE_URL"])
+        try:
+            with other.cursor() as cur:
+                cur.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s))", (key,))
+                seen["free"] = cur.fetchone()[0]
+        finally:
+            other.rollback()
+            other.close()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(loads, "_previous_applied", spy)
+    again = _make(tid, ROWS)
+    assert again["status"] == "applied" and again["no_changes_of"] == one["id"]
+    assert seen == {"free": False}
