@@ -29,23 +29,29 @@ COMPONENT_WEIGHTS: dict[str, dict[str, int]] = {
     "C15": {"D": 2, "R": 2, "M": 5},
 }
 
-# Input columns whose assumption removal would raise each component (exposure keys).
+# Inputs whose assumption removal would raise each component. Names are qualified
+# "entity.column" registry ids (or a bare entity id); the same keys are used for the
+# exposure maps passed to `next_steps`. A test checks each resolves in the registry.
 COMPONENT_INPUTS: dict[str, tuple[str, ...]] = {
-    "C1": ("sales_history",),
-    "C2": ("on_hand",),
-    "C3": ("inventory_history",),
-    "C4": ("lead_time_days",),
-    "C5": ("lead_time_std_days",),
-    "C6": ("unit_cost",),
-    "C7": ("pack_size", "moq", "min_order_value", "order_weekdays"),
-    "C8": ("expected_date",),
-    "C9": ("due_date",),
-    "C10": ("location_role", "parent_location", "lane_lead_time_days"),
-    "C11": ("service_class", "display_min", "shelf_capacity"),
-    "C12": ("bom_items",),
-    "C13": ("routings", "capacity"),
-    "C14": ("promotions",),
-    "C15": ("uom_conversions", "supersessions"),
+    "C1": ("sales.quantity",),
+    "C2": ("inventory.on_hand_qty",),
+    "C3": ("inventory.as_of_date", "sales.on_hand_qty"),
+    "C4": ("suppliers.lead_time_days", "item_suppliers.lead_time_days"),
+    "C5": ("suppliers.lead_time_std_days", "item_suppliers.lead_time_std_days"),
+    "C6": ("item_suppliers.unit_cost", "items.standard_cost"),
+    "C7": ("item_suppliers.pack_size", "item_suppliers.moq", "suppliers.min_order_value",
+           "suppliers.order_weekdays", "suppliers.review_period_days"),
+    "C8": ("supply_orders.expected_date",),
+    "C9": ("customer_orders.due_date",),
+    "C10": ("locations.role", "locations.parent_code", "lanes.lead_time_days"),
+    "C11": ("item_location_policy.service_level", "item_location_policy.review_period_days",
+            "item_location_policy.moq", "item_location_policy.display_min_qty",
+            "store_assortment.shelf_capacity_qty"),
+    "C12": ("bom.qty_per",),
+    "C13": ("resources.capacity_hours_week", "routings.hours_per_unit",
+            "routings.production_lead_time_days"),
+    "C14": ("promotions.promo_code", "sales.promo_flag"),
+    "C15": ("item_uoms.uom", "item_uoms.factor", "supersessions.new_item_code"),
 }
 
 Level = Literal["initial", "assumptions", "solid", "complete"]
@@ -76,16 +82,23 @@ def q_for(source: str | None, *, derived_from_assumed: bool = False, confirmed: 
 
 def freshness(age_days: float, cadence_days: float) -> float:
     """1 while younger than the cadence, linear to 0 at 7x the cadence."""
+    if cadence_days <= 0:
+        raise ValueError("cadence_days must be > 0")
     if age_days <= cadence_days:
         return 1.0
     return max(0.0, 1.0 - (age_days - cadence_days) / (6.0 * cadence_days))
 
 
 def coverage(weighted: Iterable[tuple[float, float]], f: float = 1.0) -> float:
-    """Value-weighted coverage from (v_i, q_i) pairs, times freshness f."""
+    """Value-weighted coverage from (v_i, q_i) pairs, times freshness f.
+
+    v_i must use the money weighting of the status path (demand x unit cost, the
+    same unit-cost fallback: category median, then units). v and q are clamped to >= 0."""
     total = 0.0
     acc = 0.0
     for v, q in weighted:
+        v = max(0.0, v)
+        q = min(1.0, max(0.0, q))
         total += v
         acc += v * q
     return 0.0 if total <= 0 else acc * f / total
@@ -94,6 +107,7 @@ def coverage(weighted: Iterable[tuple[float, float]], f: float = 1.0) -> float:
 def score(coverages: Mapping[str, float], profiles: Sequence[str]) -> int:
     w = combined_weights(profiles)
     s = sum(w[c] * min(1.0, max(0.0, coverages.get(c, 0.0))) for c in w)
+    # round half up (not banker's); the epsilon absorbs float error such as 36.4999999
     return int(math.floor(s + 0.5 + 1e-9))
 
 
@@ -109,7 +123,10 @@ def level(s: int) -> Level:
 
 def next_steps(coverages: Mapping[str, float], exposure_by_param: Mapping[str, float],
                profiles: Sequence[str]) -> list[dict]:
-    """Missing inputs ranked by w_k*(1-c_k) x exposure (ties by the gap)."""
+    """Missing inputs ranked by w_k*(1-c_k) x exposure (ties by the gap).
+
+    `exposure_by_param` is keyed by the qualified input names of COMPONENT_INPUTS;
+    the caller has already summed exposure per input over all rows."""
     w = combined_weights(profiles)
     out = []
     for c, wk in w.items():

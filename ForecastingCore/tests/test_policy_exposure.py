@@ -1,12 +1,13 @@
 import pytest
 
-from forecasting_core.policy.exposure import BOUNDS, exposure, param_bounds
+from forecasting_core.contract.readiness import COMPONENT_INPUTS
+from forecasting_core.policy.exposure import BOUNDS, PARAM_TO_INPUT, exposure, param_bounds
 
 
 def test_bounds():
     assert param_bounds("lead_time_days", 10) == (5, 20)
     assert param_bounds("lead_time_std_days", 0, lead_time=10) == (0, 5)
-    assert param_bounds("service_level", 0.95) == (0.90, 0.98)
+    assert param_bounds("service_level", 95) == (90.0, 98.0)
 
 
 def test_other_bounds():
@@ -28,3 +29,14 @@ def test_std_needs_lead_time():
 def test_exposure():
     assert exposure(10, 100, 300) == 1000
     assert exposure(10, 300, 100) == 1000
+
+
+def test_service_level_is_in_registry_percent():
+    assert param_bounds("service_level", 99.0) == (90.0, 98.0)
+
+
+def test_every_bound_maps_to_inputs_in_component_inputs():
+    all_inputs = {n for names in COMPONENT_INPUTS.values() for n in names}
+    assert set(PARAM_TO_INPUT) == set(BOUNDS)
+    for param, inputs in PARAM_TO_INPUT.items():
+        assert inputs and set(inputs) <= all_inputs, param

@@ -1,5 +1,6 @@
 import pytest
 
+from forecasting_core.contract.entities import all_entities
 from forecasting_core.contract.readiness import (
     COMPONENT_INPUTS, COMPONENT_WEIGHTS, combined_weights, coverage, freshness,
     level, next_steps, q_for, score,
@@ -56,13 +57,37 @@ def test_coverage_value_weighted():
 
 
 def test_inputs_declared():
-    assert COMPONENT_INPUTS["C4"] == ("lead_time_days",)
-    assert COMPONENT_INPUTS["C5"] == ("lead_time_std_days",)
-    assert COMPONENT_INPUTS["C7"] == ("pack_size", "moq", "min_order_value", "order_weekdays")
+    assert "item_suppliers.lead_time_days" in COMPONENT_INPUTS["C4"]
+    assert "suppliers.lead_time_std_days" in COMPONENT_INPUTS["C5"]
+    assert {"item_suppliers.pack_size", "item_suppliers.moq", "suppliers.min_order_value",
+            "suppliers.order_weekdays"} <= set(COMPONENT_INPUTS["C7"])
+    assert set(COMPONENT_INPUTS["C10"]) == {"locations.role", "locations.parent_code", "lanes.lead_time_days"}
+    assert "item_location_policy.service_level" in COMPONENT_INPUTS["C11"]
+
+
+def test_every_input_resolves_to_a_registry_column_or_entity():
+    ents = all_entities()
+    for comp, inputs in COMPONENT_INPUTS.items():
+        for name in inputs:
+            if "." in name:
+                ent, col = name.split(".", 1)
+                assert ent in ents, (comp, name)
+                ents[ent].column(col)
+            else:
+                assert name in ents, (comp, name)
+
+
+def test_zero_cadence_rejected():
+    with pytest.raises(ValueError):
+        freshness(1, 0)
+
+
+def test_coverage_clamps_negative():
+    assert coverage([(100, 1.5), (-50, 1.0), (100, -1.0)]) == pytest.approx(0.5)
 
 
 def test_next_steps_ranked_by_gap_times_exposure():
-    steps = next_steps({"C1": 1.0, "C2": 1.0, "C4": 0.0, "C6": 0.0}, {"lead_time_days": 4200.0, "unit_cost": 100.0},
+    steps = next_steps({"C1": 1.0, "C2": 1.0, "C4": 0.0, "C6": 0.0}, {"suppliers.lead_time_days": 4200.0, "item_suppliers.lead_time_days": 0.0, "item_suppliers.unit_cost": 100.0},
                        ["distribute"])
     assert steps[0]["component"] == "C4" and steps[0]["priority"] == pytest.approx(10 * 4200)
     assert steps[1]["component"] == "C6"
