@@ -145,3 +145,13 @@ def logs_dir(tenant_id: str, session_id: str) -> Path:
 
 def training_log_file(tenant_id: str, session_id: str, job_id: str) -> Path:
     return logs_dir(tenant_id, session_id) / f"training_{job_id}.log"
+
+
+# ── Data-contract loads ────────────────────────────────────────────────────
+# One folder per load (contract spec 4.7): raw upload / pushed rows, staging parts.
+
+def load_dir(tenant_id: str, load_id: str) -> Path:
+    return _base() / tenant_id / "loads" / load_id
+
+def load_raw_jsonl(tenant_id: str, load_id: str) -> Path:
+    return load_dir(tenant_id, load_id) / "raw.jsonl"

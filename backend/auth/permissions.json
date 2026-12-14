@@ -67,6 +67,7 @@
     {"class": "write", "prefix": "/datasets", "permission": "manage_data_sources"},
     {"class": "write", "prefix": "/data-sources", "permission": "manage_data_sources"},
     {"class": "write", "prefix": "/data-sources/{}/export-query", "permission": "export_data"},
+    {"class": "write", "prefix": "/contract/v2", "permission": "manage_data_sources"},
 
     {"class": "write", "prefix": "/inventory", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/inventory-sync", "permission": "manage_inventory"},

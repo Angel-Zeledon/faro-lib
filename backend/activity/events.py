@@ -137,6 +137,9 @@ EVENTS: dict[str, EventSpec] = {
     "quality.dataset_imported": EventSpec(kind="data", severity=INFO, detail_keys=("dataset_name", "runs")),
     "quality.dataset_deleted": EventSpec(kind="data", severity=INFO, detail_keys=("dataset_name",)),
     "quality.deviations_found": EventSpec(kind="data", severity=WARNING, detail_keys=("dataset_name", "deviations")),
+    # A data load (backend/contract/loads.py) was written to the company's data, or taken back.
+    "data_load.applied": EventSpec(kind="data", severity=INFO, detail_keys=("entity", "rows")),
+    "data_load.undone": EventSpec(kind="data", severity=INFO, detail_keys=("entity", "rows")),
     # Procurement module: a person confirmed a supplier quotation, or removed one.
     "procurement.quote_saved": EventSpec(kind="purchase", severity=INFO, detail_keys=("supplier", "lines")),
     "procurement.quote_deleted": EventSpec(kind="purchase", severity=INFO, detail_keys=("supplier", "lines")),
