@@ -53,7 +53,7 @@ deviations or predicted-above-target runs newer than the previous analysis
 SKU x average input -> scrap units per run -> raw material per run through
 `bom_items`. Nothing is written and no purchase recommendation changes.
 
-## Routes (`backend/api/v1/quality.py`, tag `quality`)
+## Routes (`backend/modules/quality/api.py`, tag `quality`)
 POST `/quality/preview`, GET `/quality/source-datasets/{id}/preview`,
 POST `/quality/sources/{source_id}/materialize`, POST `/quality/datasets`
 (multipart), POST `/quality/datasets/from-dataset`, GET `/quality/datasets`,

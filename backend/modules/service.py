@@ -4,12 +4,12 @@ from __future__ import annotations
 from backend.activity.events import record_event
 from backend.db.connection import execute, query
 from backend.errors import AppError
-from backend.modules.registry import KEYS, MODULES
+from backend.modules import registry
 
 
 def enabled_keys(tenant_id: str) -> set[str]:
     rows = query("SELECT module_key FROM tenant_modules WHERE tenant_id = %s AND enabled", (tenant_id,))
-    return {r["module_key"] for r in rows if r["module_key"] in KEYS}
+    return {r["module_key"] for r in rows if r["module_key"] in registry.KEYS}
 
 
 def is_enabled(tenant_id: str, key: str) -> bool:
@@ -19,11 +19,11 @@ def is_enabled(tenant_id: str, key: str) -> bool:
 def list_for(tenant_id: str) -> list[dict]:
     """Every module, with whether this company has it on."""
     on = enabled_keys(tenant_id)
-    return [{"key": m.key, "route": m.route, "enabled": m.key in on} for m in MODULES]
+    return [{"key": m.key, "route": m.route, "enabled": m.key in on} for m in registry.MODULES]
 
 
 def set_enabled(tenant_id: str, user_id: str, key: str, enabled: bool) -> list[dict]:
-    if key not in KEYS:
+    if key not in registry.KEYS:
         raise AppError("module_not_found", "No such module", status_code=404, params={"module": key})
     execute(
         """INSERT INTO tenant_modules (tenant_id, module_key, enabled, changed_by, changed_at)

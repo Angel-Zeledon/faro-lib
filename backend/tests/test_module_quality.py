@@ -419,7 +419,7 @@ def test_every_mapping_reason_has_a_sentence_in_every_language():
     import re
     from pathlib import Path
 
-    from backend.api.v1 import quality as router
+    from backend.modules.quality import api as router
     from backend.modules.quality import service
 
     src = inspect.getsource(service.clean_mapping) + inspect.getsource(router.import_file)
