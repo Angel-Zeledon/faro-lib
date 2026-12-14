@@ -24,6 +24,7 @@ Rules that make editing roles safe:
 """
 from __future__ import annotations
 
+import json
 import logging
 import unicodedata
 from datetime import datetime, timezone
@@ -71,7 +72,7 @@ def admin_write(user: CurrentUser = Depends(require_admin)) -> CurrentUser:
 # -- Shared helpers -----------------------------------------------------------
 
 _ROLE_SQL = """SELECT r.id, r.name, r.description, r.permissions, r.created_by,
-                      r.created_at, r.updated_at,
+                      r.created_at, r.updated_at, r.template_key, r.template_scope,
                       (SELECT COUNT(*) FROM users u
                         WHERE u.custom_role_id = r.id AND u.tenant_id = r.tenant_id) AS user_count
                  FROM custom_roles r"""
@@ -101,6 +102,7 @@ def _role_json(r: dict) -> dict:
         "created_at": _iso(r["created_at"]),
         "updated_at": _iso(r["updated_at"]),
         "user_count": int(r["user_count"]),
+        "template_key": r.get("template_key"),
     }
 
 
@@ -289,18 +291,44 @@ class TemplateInstall(BaseModel):
     warehouse: Optional[str] = Field(None, max_length=200)
 
 
+def _insert_template_role(conn, user: CurrentUser, key: str, name: str,
+                          scope: Optional[list[str]]) -> tuple[dict, bool]:
+    """The tenant's role for this template (made when absent). Caller holds the
+    tenant lock."""
+    tpl = role_templates.ROLE_TEMPLATES[key]
+    wanted = _checked_permissions(tpl["permissions"])
+    _require_within(_grantable(_caller_effective(user)), wanted)
+    row = query_one("SELECT id FROM custom_roles WHERE tenant_id = %s AND lower(name) = lower(%s)",
+                    (user.tenant_id, name), conn=conn)
+    created = row is None
+    if created:
+        count = query_one("SELECT COUNT(*) AS n FROM custom_roles WHERE tenant_id = %s",
+                          (user.tenant_id,), conn=conn)["n"]
+        if count >= MAX_ROLES_PER_TENANT:
+            raise AppError("custom_role_limit",
+                           "This account already has the maximum number of custom roles",
+                           status_code=409, params={"max": MAX_ROLES_PER_TENANT})
+        row = query_one(
+            """INSERT INTO custom_roles (id, tenant_id, name, description, permissions, created_by,
+                                         template_key, template_scope)
+               VALUES (gen_random_uuid()::text, %s, %s, %s, %s, %s, %s, %s::jsonb) RETURNING id""",
+            (user.tenant_id, name, tpl["description"], sorted(wanted), user.user_id, key,
+             json.dumps(scope) if scope is not None else None), conn=conn)
+    return _load_role(user.tenant_id, row["id"], conn=conn), created
+
+
 @router.post("/roles/templates/{key}/install")
-def install_template(key: str, request: Request, body: TemplateInstall = None,
+def install_template(key: str, request: Request,
+                     body: Optional[TemplateInstall] = None,
                      user: CurrentUser = Depends(admin_write)):
-    """Create the custom role of a template; installing it again returns the
-    role that is already there. A location-scoped template needs a warehouse."""
+    """Create the custom role of a template (and, for a store manager, the
+    approval rule that goes with it); installing again returns what is already
+    there. A location-scoped template needs a warehouse."""
     tpl = role_templates.ROLE_TEMPLATES.get(key)
     if tpl is None:
         raise AppError("role_template_not_found", "Role template not found", status_code=404)
     warehouse = ((body.warehouse if body else None) or "").strip()
-    name, scope, approval = tpl["name"], None, None
-    if tpl["approval_template"]:
-        approval = dict(role_templates.APPROVAL_TEMPLATES[tpl["approval_template"]])
+    name, scope, wh = tpl["name"], None, None
     if tpl["requires_warehouse"]:
         if not warehouse:
             raise AppError("role_template_requires_warehouse",
@@ -312,35 +340,54 @@ def install_template(key: str, request: Request, body: TemplateInstall = None,
             raise AppError("warehouse_not_found", "Warehouse not found", status_code=404)
         name = f"{name} - {wh['name']}"[:MAX_NAME]
         scope = [wh["id"]]
-        if approval is not None:
-            approval["warehouse"] = wh["name"]
-    wanted = _checked_permissions(tpl["permissions"])
-    _require_within(_grantable(_caller_effective(user)), wanted)
 
-    created = False
+    approver_tpl = None
+    if tpl["approval_template"]:
+        approver_tpl = role_templates.APPROVAL_TEMPLATES[tpl["approval_template"]]["approver_template"]
     with transaction() as conn:
         take_tenant_lock(user.tenant_id, conn)
-        row = query_one("SELECT id FROM custom_roles WHERE tenant_id = %s AND lower(name) = lower(%s)",
-                        (user.tenant_id, name), conn=conn)
-        if row is None:
-            count = query_one("SELECT COUNT(*) AS n FROM custom_roles WHERE tenant_id = %s",
-                              (user.tenant_id,), conn=conn)["n"]
-            if count >= MAX_ROLES_PER_TENANT:
-                raise AppError("custom_role_limit",
-                               "This account already has the maximum number of custom roles",
-                               status_code=409, params={"max": MAX_ROLES_PER_TENANT})
-            row = query_one(
-                """INSERT INTO custom_roles (id, tenant_id, name, description, permissions, created_by)
-                   VALUES (gen_random_uuid()::text, %s, %s, %s, %s, %s) RETURNING id""",
-                (user.tenant_id, name, tpl["description"], sorted(wanted), user.user_id), conn=conn)
-            created = True
-        role = _load_role(user.tenant_id, row["id"], conn=conn)
+        role, created = _insert_template_role(conn, user, key, name, scope)
+        approver_role, approver_created = (None, False)
+        if approver_tpl:
+            approver_role, approver_created = _insert_template_role(
+                conn, user, approver_tpl, role_templates.ROLE_TEMPLATES[approver_tpl]["name"], None)
 
-    if created:
-        _event(user, "account.custom_role_created", role["id"], {"role_name": name})
-        audit.note(request, target_id=role["id"], label=name, after=_snapshot(role))
+    for r, was_created, label in ((role, created, name), (approver_role, approver_created, None)):
+        if r is not None and was_created:
+            _event(user, "account.custom_role_created", r["id"], {"role_name": r["name"]})
+            audit.note(request, target_id=r["id"], label=r["name"], after=_snapshot(r))
+
+    rule = None
+    if tpl["approval_template"]:
+        rule = _install_approval_rule(user, tpl["approval_template"], wh["name"])
     return ok({"created": created, "template": key, "role": _role_json(role),
-               "warehouse_scope": scope, "approval_template": approval})
+               "warehouse_scope": scope,
+               "approver_role": _role_json(approver_role) if approver_role else None,
+               "approval_rule": rule})
+
+
+def _install_approval_rule(user: CurrentUser, template_key: str, warehouse_name: str) -> dict:
+    """The template's rule for one warehouse, made once. It is active only when
+    somebody can approve (a rule with nobody to decide would freeze the store's
+    orders); installing again activates it once an approver exists."""
+    from backend.inventory import po_approval_service as approvals
+    tpl = role_templates.APPROVAL_TEMPLATES[template_key]
+    existing = next((r for r in approvals.list_rules(user.tenant_id)
+                     if (r["warehouse"] or "").lower() == warehouse_name.lower()
+                     and r["threshold_multiplier"] == float(tpl["threshold_multiplier"])
+                     and r["threshold_basis"] == tpl["threshold_basis"]), None)
+    has_approver = bool(approvals.list_approvers(user.tenant_id))
+    if existing is None:
+        rule = approvals.create_rule(
+            user.tenant_id, user.user_id,
+            {"threshold_multiplier": tpl["threshold_multiplier"], "warehouse": warehouse_name,
+             "supplier_id": tpl["supplier_id"], "self_approve_below": tpl["self_approve_below"]},
+            active=has_approver)
+    elif not existing["active"] and has_approver:
+        rule = approvals.update_rule(user.tenant_id, existing["id"], {"active": True})
+    else:
+        rule = existing
+    return {**rule, "source": "preset", "needs_approver": not has_approver}
 
 
 @router.patch("/roles/{role_id}")
@@ -408,6 +455,30 @@ def delete_role(role_id: str, request: Request, user: CurrentUser = Depends(admi
     return ok({"deleted": role_id})
 
 
+def _apply_template_scope(conn, tenant_id: str, user_id: str,
+                          role: Optional[dict]) -> Optional[list[str]]:
+    """A role made from a location-scoped template confines whoever is given it
+    to that location, so its name never promises a limit that is not there.
+    A person who is already limited keeps only what both allow: assigning a role
+    never widens anybody. Returns the warehouse names now in force, or None when
+    the role carries no scope."""
+    scope = (role or {}).get("template_scope")
+    if isinstance(scope, str):
+        scope = json.loads(scope)
+    if not scope:
+        return None
+    current = query_one("SELECT warehouse_scope FROM users WHERE id = %s AND tenant_id = %s",
+                        (user_id, tenant_id), conn=conn)["warehouse_scope"]
+    if isinstance(current, str):
+        current = json.loads(current)
+    ids = [i for i in scope if current is None or i in current]
+    execute("UPDATE users SET warehouse_scope = %s::jsonb, updated_at = NOW() "
+            "WHERE id = %s AND tenant_id = %s", (json.dumps(ids), user_id, tenant_id), conn=conn)
+    return [r["name"] for r in query(
+        "SELECT name FROM warehouses WHERE tenant_id = %s AND id = ANY(%s) ORDER BY name",
+        (tenant_id, ids), conn=conn)]
+
+
 def _assignment_json(user_id: str, role: Optional[dict]) -> dict:
     return {"user_id": user_id,
             "custom_role": {"id": role["id"], "name": role["name"]} if role else None}
@@ -468,6 +539,7 @@ def assign_role(user_id: str, body: AssignBody, request: Request,
 
         execute("UPDATE users SET custom_role_id = %s, updated_at = NOW() WHERE id = %s AND tenant_id = %s",
                 (new_role, user_id, user.tenant_id), conn=conn)
+        applied_scope = _apply_template_scope(conn, user.tenant_id, user_id, new_row)
 
     def shown(row: Optional[dict], role_id: Optional[str]) -> dict:
         if row is not None:
@@ -476,6 +548,9 @@ def assign_role(user_id: str, body: AssignBody, request: Request,
             return {"custom_role": {"id": role_id, "name": None}}
         return {"custom_role": None}
 
+    if applied_scope is not None:
+        _event(user, "account.warehouse_scope_changed", user_id,
+               {"email": email, "warehouses": ", ".join(applied_scope) or "-"})
     role_name = new_row["name"] if new_row else ""
     _event(user, "account.custom_role_assigned", user_id,
            {"email": email, "role_name": role_name or "-"})

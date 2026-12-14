@@ -52,15 +52,15 @@ ROLE_TEMPLATES: dict[str, dict] = {
     },
 }
 
-# `po_approval_rules` shape (threshold, warehouse, supplier_id, self_approve_below).
-# The table stores an absolute `threshold`; the multiplier is relative to the
-# suggested need, so it travels beside the row until a purchase suggestion fixes
-# the amount.
+# `po_approval_rules` shape (threshold_multiplier + threshold_basis instead of an
+# absolute threshold, warehouse, supplier_id, self_approve_below). The evaluator
+# (`po_approval_service`) compares the order's value with the multiplier times
+# the value it was suggested at. `approver_template` is the role whose holders
+# may decide (`po_approval_service.list_approvers`). Source: preset.
 APPROVAL_TEMPLATES: dict[str, dict] = {
     "store_order_over_twice_suggested": {
-        "threshold": None,
         "threshold_multiplier": 2,
-        "threshold_basis": "suggested_need",
+        "threshold_basis": "suggested_value",
         "warehouse": None,
         "supplier_id": None,
         "self_approve_below": None,

@@ -7,9 +7,14 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+import pytest
+
 from backend.auth import permissions as perms
 from backend.db.connection import execute, query, query_one
+from backend.inventory import po_approval_service as approvals
+from backend.inventory import roi_service
 from backend.profiles import role_templates as rt
+from backend.users import service as user_svc
 
 API = "/api/v1"
 
@@ -87,7 +92,121 @@ def test_store_manager_requires_warehouse_scope(client, test_tenant, auth_header
     assert ok.status_code == 200, ok.text
     data = ok.json()["data"]
     assert data["warehouse_scope"] == [wh_id]
-    assert data["approval_template"]["warehouse"] == wh
-    assert data["approval_template"]["threshold_multiplier"] == 2
-    rows = _roles(tid)
+    rows = [r for r in _roles(tid) if r["template_key"] == "jefe_de_tienda"]
     assert len(rows) == 1 and wh in rows[0]["name"]
+    assert rows[0]["template_scope"] == [wh_id]
+
+
+def _warehouse(tid: str) -> tuple[str, str]:
+    name = f"Tienda-{uuid4().hex[:6]}"
+    execute("INSERT INTO warehouses (tenant_id, name) VALUES (%s, %s)", (tid, name))
+    return name, query_one("SELECT id FROM warehouses WHERE tenant_id = %s AND name = %s",
+                           (tid, name))["id"]
+
+
+def _user(tid: str, role: str = "analyst") -> str:
+    u = user_svc.create_user(tenant_id=tid, email=f"u-{uuid4().hex[:8]}@example.com",
+                             password="TestPass123!", role=role, full_name="Person")
+    user_svc.mark_verified(tid, u["id"])
+    return u["id"]
+
+
+def _order(tid: str, warehouse: str, qty: float, suggested: float) -> dict:
+    po_id = roi_service.log_po_generation(
+        tid, "sess-test",
+        [{"sku": f"S-{uuid4().hex[:6]}", "recommended_qty": suggested, "final_qty": qty,
+          "unit_cost": 10.0, "status": "approved", "supplier": "Acme", "warehouse": warehouse}],
+        destination_warehouse=warehouse)["id"]
+    return query_one("SELECT * FROM inventory_po_log WHERE id = %s", (po_id,))
+
+
+def test_no_body_post_installs(client, test_tenant, auth_headers):
+    r = client.post(f"{API}/roles/templates/comprador/install", headers=auth_headers)
+    assert r.status_code == 200, r.text
+    assert len(_roles(test_tenant["id"])) == 1
+
+
+def test_store_manager_per_warehouse_roles_and_reuse(client, test_tenant, auth_headers):
+    tid = test_tenant["id"]
+    (w1, _), (w2, _) = _warehouse(tid), _warehouse(tid)
+    first = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": w1}).json()["data"]
+    again = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": w1.lower()}).json()["data"]
+    other = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": w2}).json()["data"]
+    assert again["created"] is False and again["role"]["id"] == first["role"]["id"]
+    assert other["created"] is True and other["role"]["id"] != first["role"]["id"]
+    stores = query("SELECT id FROM custom_roles WHERE tenant_id = %s AND template_key = 'jefe_de_tienda'", (tid,))
+    assert len(stores) == 2
+    rules = query("SELECT warehouse FROM po_approval_rules WHERE tenant_id = %s AND threshold_multiplier IS NOT NULL", (tid,))
+    assert sorted(r["warehouse"] for r in rules) == sorted([w1, w2])
+
+
+def test_installed_rule_row_and_inactive_without_approver(client, test_tenant, auth_headers):
+    tid = test_tenant["id"]
+    wh, _ = _warehouse(tid)
+    data = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": wh}).json()["data"]
+    assert data["approval_rule"]["needs_approver"] is True
+    row = query_one("SELECT * FROM po_approval_rules WHERE tenant_id = %s AND warehouse = %s", (tid, wh))
+    assert row["threshold"] is None and float(row["threshold_multiplier"]) == 2
+    assert row["threshold_basis"] == "suggested_value" and row["active"] is False
+    assert data["approver_role"]["template_key"] == "gerente"
+    # An approver appears (a holder of the area-manager role): installing again activates the rule.
+    uid = _user(tid)
+    execute("UPDATE users SET custom_role_id = %s WHERE id = %s", (data["approver_role"]["id"], uid))
+    assert uid in [a["id"] for a in approvals.list_approvers(tid)]
+    _install(client, "jefe_de_tienda", auth_headers, {"warehouse": wh})
+    assert query_one("SELECT active FROM po_approval_rules WHERE id = %s", (row["id"],))["active"] is True
+    assert query_one("SELECT COUNT(*) AS n FROM po_approval_rules WHERE tenant_id = %s", (tid,))["n"] == 1
+
+
+def test_relative_rule_enforces_2_5x_not_1_5x(client, test_tenant, auth_headers):
+    tid = test_tenant["id"]
+    wh, _ = _warehouse(tid)
+    data = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": wh}).json()["data"]
+    uid = _user(tid)
+    execute("UPDATE users SET custom_role_id = %s WHERE id = %s", (data["approver_role"]["id"], uid))
+    _install(client, "jefe_de_tienda", auth_headers, {"warehouse": wh})
+    over = approvals.requirement(tid, _order(tid, wh, qty=250, suggested=100))
+    under = approvals.requirement(tid, _order(tid, wh, qty=150, suggested=100))
+    exact = approvals.requirement(tid, _order(tid, wh, qty=200, suggested=100))
+    unsuggested = approvals.requirement(tid, _order(tid, wh, qty=10, suggested=0))
+    other_store = approvals.requirement(tid, _order(tid, "principal", qty=250, suggested=100))
+    assert over["required"] is True and over["status"] == "approval_needed"
+    assert under["required"] is False and under["status"] == "not_required"
+    assert exact["required"] is False
+    assert unsuggested["required"] is True      # nothing suggested: any order exceeds 2x of it
+    assert other_store["required"] is False     # the rule is scoped to the store's warehouse
+
+
+def test_absolute_rules_unchanged(test_tenant):
+    tid = test_tenant["id"]
+    rule = query_one(
+        "INSERT INTO po_approval_rules (tenant_id, threshold, created_by) VALUES (%s, 1000, 'test') RETURNING id",
+        (tid,))["id"]
+    big = approvals.requirement(tid, _order(tid, "principal", qty=100, suggested=100))     # 1000
+    small = approvals.requirement(tid, _order(tid, "principal", qty=99, suggested=99))     # 990
+    assert big["required"] is True and big["rule_id"] == rule
+    assert small["required"] is False
+    with pytest.raises(Exception):      # a rule is absolute or relative, never neither
+        execute("INSERT INTO po_approval_rules (tenant_id, created_by) VALUES (%s, 'test')", (tid,))
+
+
+def test_assigning_a_store_role_applies_its_warehouse_scope(client, test_tenant, auth_headers):
+    tid = test_tenant["id"]
+    (w1, id1), (w2, id2) = _warehouse(tid), _warehouse(tid)
+    role = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": w1}).json()["data"]["role"]
+    free, narrow, pre = _user(tid), _user(tid), _user(tid)
+    execute("UPDATE users SET warehouse_scope = %s::jsonb WHERE id = %s", (f'["{id2}"]', narrow))
+    execute("UPDATE users SET warehouse_scope = %s::jsonb WHERE id = %s", (f'["{id1}", "{id2}"]', pre))
+    for uid in (free, narrow, pre):
+        r = client.put(f"{API}/users/{uid}/custom-role", json={"custom_role_id": role["id"]}, headers=auth_headers)
+        assert r.status_code == 200, r.text
+    scope = lambda u: query_one("SELECT warehouse_scope FROM users WHERE id = %s", (u,))["warehouse_scope"]
+    assert scope(free) == [id1]
+    assert scope(narrow) == []              # never widened beyond what they had
+    assert scope(pre) == [id1]
+    assert query_one("SELECT custom_role_id FROM users WHERE id = %s", (free,))["custom_role_id"] == role["id"]
+    # An unscoped template leaves the person's scope alone.
+    other = _user(tid)
+    buyer = _install(client, "comprador", auth_headers).json()["data"]["role"]
+    client.put(f"{API}/users/{other}/custom-role", json={"custom_role_id": buyer["id"]}, headers=auth_headers)
+    assert scope(other) is None

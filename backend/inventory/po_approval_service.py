@@ -61,28 +61,39 @@ def _iso(value: Any) -> Any:
 
 def list_rules(tenant_id: str) -> list[dict]:
     rows = query(
-        """SELECT r.id, r.threshold, r.warehouse, r.supplier_id,
+        """SELECT r.id, r.threshold, r.threshold_multiplier, r.threshold_basis, r.warehouse, r.supplier_id,
                   s.name AS supplier_name, r.self_approve_below, r.active,
                   r.created_by, r.created_at, r.updated_at
              FROM po_approval_rules r
              LEFT JOIN suppliers s ON s.id = r.supplier_id AND s.tenant_id = r.tenant_id
             WHERE r.tenant_id = %s
-            ORDER BY r.threshold, r.created_at""",
+            ORDER BY r.threshold NULLS LAST, r.created_at""",
         (tenant_id,),
     )
-    return [{**dict(r), "created_at": _iso(r["created_at"]),
+    return [{**dict(r),
+             "threshold_multiplier": (float(r["threshold_multiplier"])
+                                      if r["threshold_multiplier"] is not None else None),
+             "created_at": _iso(r["created_at"]),
              "updated_at": _iso(r["updated_at"])} for r in rows]
 
 
 def _clean_rule(tenant_id: str, data: dict) -> dict:
-    threshold = float(data["threshold"])
-    if not threshold > 0:
-        raise AppError("po_approval_rule_invalid", "The threshold must be above zero",
-                       params={"field": "threshold"})
+    multiplier = data.get("threshold_multiplier")
+    if multiplier is not None:
+        multiplier = float(multiplier)
+        if not multiplier > 0:
+            raise AppError("po_approval_rule_invalid", "The multiplier must be above zero",
+                           params={"field": "threshold_multiplier"})
+        threshold = None
+    else:
+        threshold = float(data["threshold"])
+        if not threshold > 0:
+            raise AppError("po_approval_rule_invalid", "The threshold must be above zero",
+                           params={"field": "threshold"})
     below = data.get("self_approve_below")
     if below is not None:
         below = float(below)
-        if not below > threshold:
+        if threshold is not None and not below > threshold:
             raise AppError(
                 "po_approval_rule_invalid",
                 "The self-approval limit must be above the threshold",
@@ -97,24 +108,27 @@ def _clean_rule(tenant_id: str, data: dict) -> dict:
             (supplier_id, tenant_id)):
         raise AppError("supplier_not_found", "Supplier not found", status_code=404)
     return {"threshold": threshold, "self_approve_below": below,
+            "threshold_multiplier": multiplier,
+            "threshold_basis": "suggested_value" if multiplier is not None else None,
             "warehouse": warehouse, "supplier_id": supplier_id}
 
 
-def create_rule(tenant_id: str, user_id: str, data: dict) -> dict:
+def create_rule(tenant_id: str, user_id: str, data: dict, *, active: bool = True) -> dict:
     clean = _clean_rule(tenant_id, data)
     # A rule with nobody to approve would freeze every order it matches.
-    if not list_approvers(tenant_id):
+    if active and not list_approvers(tenant_id):
         raise AppError(
             "po_approval_no_approver",
             "Flag at least one person who can approve before creating a rule",
             status_code=409)
     row = query_one(
         """INSERT INTO po_approval_rules
-               (tenant_id, threshold, warehouse, supplier_id, self_approve_below, created_by)
-           VALUES (%s, %s, %s, %s, %s, %s)
+               (tenant_id, threshold, threshold_multiplier, threshold_basis, warehouse,
+                supplier_id, self_approve_below, active, created_by)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id""",
-        (tenant_id, clean["threshold"], clean["warehouse"], clean["supplier_id"],
-         clean["self_approve_below"], user_id),
+        (tenant_id, clean["threshold"], clean["threshold_multiplier"], clean["threshold_basis"],
+         clean["warehouse"], clean["supplier_id"], clean["self_approve_below"], active, user_id),
     )
     return get_rule(tenant_id, row["id"])
 
@@ -130,6 +144,8 @@ def update_rule(tenant_id: str, rule_id: str, data: dict) -> dict:
     current = get_rule(tenant_id, rule_id)
     merged = {**current, **{k: v for k, v in data.items() if k in (
         "threshold", "warehouse", "supplier_id", "self_approve_below")}}
+    if data.get("threshold") is not None:
+        merged["threshold_multiplier"] = None      # an explicit absolute value replaces a relative one
     clean = _clean_rule(tenant_id, merged)
     active = current["active"] if data.get("active") is None else bool(data["active"])
     if active and not list_approvers(tenant_id):
@@ -139,10 +155,12 @@ def update_rule(tenant_id: str, rule_id: str, data: dict) -> dict:
             status_code=409)
     execute(
         """UPDATE po_approval_rules
-              SET threshold = %s, warehouse = %s, supplier_id = %s,
+              SET threshold = %s, threshold_multiplier = %s, threshold_basis = %s,
+                  warehouse = %s, supplier_id = %s,
                   self_approve_below = %s, active = %s, updated_at = NOW()
             WHERE id = %s AND tenant_id = %s""",
-        (clean["threshold"], clean["warehouse"], clean["supplier_id"],
+        (clean["threshold"], clean["threshold_multiplier"], clean["threshold_basis"],
+         clean["warehouse"], clean["supplier_id"],
          clean["self_approve_below"], active, rule_id, tenant_id),
     )
     return get_rule(tenant_id, rule_id)
@@ -167,10 +185,12 @@ def list_approvers(tenant_id: str) -> list[dict]:
     (a viewer who was flagged and later demoted cannot)."""
     rows = query(
         """SELECT id, email, full_name, role FROM users
-            WHERE tenant_id = %s AND can_approve_po AND status = 'active'
+            WHERE tenant_id = %s AND status = 'active'
               AND role IN ('admin', 'analyst')
+              AND (can_approve_po OR custom_role_id IN (
+                     SELECT id FROM custom_roles WHERE tenant_id = %s AND template_key = 'gerente'))
             ORDER BY full_name NULLS LAST, email""",
-        (tenant_id,),
+        (tenant_id, tenant_id),
     )
     return [dict(r) for r in rows]
 
@@ -214,9 +234,32 @@ def _order_facts(tenant_id: str, po: dict) -> dict:
     ))
 
 
-_LINE_COLUMNS = ("i.po_log_id, i.supplier, i.supplier_id, i.warehouse, i.final_qty, "
+_LINE_COLUMNS = ("i.po_log_id, i.supplier, i.supplier_id, i.warehouse, i.final_qty, i.recommended_qty, "
                  "i.unit_cost, i.currency, i.value_base, "
                  f"{order_valuation.CATALOGUE_COST_SQL} AS catalogue_cost")
+
+
+def _suggested_value(lines: list[dict]) -> float:
+    """The order's value at the quantities StockAI suggested: each line's value
+    scaled by recommended_qty / final_qty. A line nobody suggested (no
+    recommendation) contributes nothing, so an order made up of such lines
+    exceeds any multiple of its suggestion."""
+    total = 0.0
+    for l in lines:
+        final, rec = float(l.get("final_qty") or 0), float(l.get("recommended_qty") or 0)
+        value = order_valuation.line_value(l)
+        if value is None or final <= 0 or rec <= 0:
+            continue
+        total += value * rec / final
+    return total
+
+
+def effective_threshold(rule: dict, facts: dict) -> float:
+    """The amount at which a rule bites for THIS order: the absolute threshold,
+    or the multiplier of the order's suggested value."""
+    if rule.get("threshold_multiplier") is not None:
+        return float(rule["threshold_multiplier"]) * float(facts.get("suggested_amount") or 0.0)
+    return float(rule["threshold"])
 
 
 def _facts_of(po: dict, lines: list[dict]) -> dict:
@@ -225,12 +268,15 @@ def _facts_of(po: dict, lines: list[dict]) -> dict:
     total that is only part of the truth never reads as the whole."""
     values = [order_valuation.line_value(l) for l in lines]
     priced = [v for v in values if v is not None]
+    suggested = _suggested_value(lines)
     warehouses = {(l.get("warehouse") or "").strip().lower() for l in lines}
     if po.get("destination_warehouse"):
         warehouses.add(str(po["destination_warehouse"]).strip().lower())
     return {
         "amount": sum(priced) if priced else None,
         "unvalued_lines": len(values) - len(priced),
+        # What the lines were suggested at (the base of a relative rule).
+        "suggested_amount": suggested,
         "warehouses": {w for w in warehouses if w},
         "supplier_ids": {l["supplier_id"] for l in lines if l.get("supplier_id")},
         "supplier_names": {(l.get("supplier") or "").strip().lower()
@@ -239,7 +285,13 @@ def _facts_of(po: dict, lines: list[dict]) -> dict:
 
 
 def _rule_matches(rule: dict, amount: float, facts: dict) -> bool:
-    if not rule["active"] or amount + _EPS < float(rule["threshold"]):
+    if not rule["active"]:
+        return False
+    if rule.get("threshold_multiplier") is not None:
+        # "More than N times the suggestion": strictly above.
+        if not amount > effective_threshold(rule, facts) + _EPS:
+            return False
+    elif amount + _EPS < float(rule["threshold"]):
         return False
     if rule.get("warehouse") and rule["warehouse"].strip().lower() not in facts["warehouses"]:
         return False
@@ -287,7 +339,7 @@ def _rule_requirement(tenant_id: str, po: dict, rules: Optional[list[dict]] = No
     # The strictest matching rule decides: highest threshold, and a missing
     # self-approval limit (never) beats a present one.
     rule = sorted(matching, key=lambda r: (
-        r["self_approve_below"] is not None, -float(r["threshold"])))[0]
+        r["self_approve_below"] is not None, -effective_threshold(r, facts)))[0]
     state = po.get("approval_status")
     approved_amount = po.get("approved_amount")
     if state == APPROVED and approved_amount is not None \
