@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 
 /**
@@ -15,6 +15,8 @@ import { useLanguage } from '@/contexts/LanguageContext'
  * - `hintKey` adds a "Desliza para ver más →" line the first time that
  *   scroller overflows in a session, and hides it on the first scroll.
  *   Without a key there is no hint.
+ * - While the content overflows, the scroller is a labelled, focusable
+ *   `region`, so a keyboard user can focus it and scroll with the arrow keys.
  * - `data-scrolled="true"` is set once the content has moved, so sticky
  *   children can draw a shadow (see ResponsiveTable).
  */
@@ -24,9 +26,14 @@ export interface ScrollXProps {
   hintKey?: string
   className?: string
   style?: React.CSSProperties
+  /** Accessible name of the scrollable region (default: a generic one). */
+  label?: string
   /** Gets the live container width, for callers that adapt to it. */
   onWidth?: (width: number) => void
 }
+
+// Measuring before paint avoids a flash of the wrong layout; on the server there is nothing to measure.
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 const HINT_PREFIX = 'scrollx-hint:'
 
@@ -37,12 +44,13 @@ function markHintSeen(key: string) {
   try { sessionStorage.setItem(HINT_PREFIX + key, '1') } catch { /* private mode: show again, harmless */ }
 }
 
-export default function ScrollX({ children, hintKey, className, style, onWidth }: ScrollXProps) {
+export default function ScrollX({ children, hintKey, className, style, label, onWidth }: ScrollXProps) {
   const { t } = useLanguage()
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [canLeft, setCanLeft] = useState(false)
   const [canRight, setCanRight] = useState(false)
+  const [overflowing, setOverflowing] = useState(false)
   const [hint, setHint] = useState(false)
   const onWidthRef = useRef(onWidth)
   onWidthRef.current = onWidth
@@ -53,19 +61,33 @@ export default function ScrollX({ children, hintKey, className, style, onWidth }
     // 1px slack: fractional scroll positions on zoomed screens.
     setCanLeft(el.scrollLeft > 1)
     setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    setOverflowing(el.scrollWidth > el.clientWidth + 1)
   }, [])
 
-  useEffect(() => {
+  useIsoLayoutEffect(() => {
     const el = scrollerRef.current
     if (!el) return
-    measure()
-    onWidthRef.current?.(el.clientWidth)
+    const run = () => { measure(); onWidthRef.current?.(el.clientWidth) }
+    run()
     if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => { measure(); onWidthRef.current?.(el.clientWidth) })
+    const ro = new ResizeObserver(run)
+    const watched = new Set<Element>()
+    // The content (a table) changing size does not resize the scroller, and
+    // the content itself may be swapped (rows loaded, a column added): follow
+    // the direct children as they come and go.
+    const watchChildren = () => {
+      for (const child of Array.from(el.children)) {
+        if (!watched.has(child)) { watched.add(child); ro.observe(child) }
+      }
+      for (const old of Array.from(watched)) {
+        if (!el.contains(old)) { watched.delete(old); ro.unobserve(old) }
+      }
+    }
     ro.observe(el)
-    // The content (a table) changing size does not resize the scroller.
-    for (const child of Array.from(el.children)) ro.observe(child)
-    return () => ro.disconnect()
+    watchChildren()
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { watchChildren(); run() })
+    mo?.observe(el, { childList: true, subtree: true })
+    return () => { ro.disconnect(); mo?.disconnect() }
   }, [measure])
 
   // Offer the hint once per session, the first time there is something to reveal.
@@ -95,6 +117,7 @@ export default function ScrollX({ children, hintKey, className, style, onWidth }
         ref={scrollerRef}
         className="scroll-x-scroller"
         onScroll={onScroll}
+        {...(overflowing ? { role: 'region', tabIndex: 0, 'aria-label': label ?? t('responsive.scroll_region') } : {})}
         style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}
       >
         {children}

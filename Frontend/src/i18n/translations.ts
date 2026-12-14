@@ -11705,6 +11705,7 @@ export const translations = {
     'responsive.row_detail': 'Ver detalle',
     'responsive.row_detail_for': 'Ver detalle de {name}',
     'responsive.select_all': 'Seleccionar todas las filas',
+    'responsive.scroll_region': 'Zona desplazable horizontalmente',
   },
   en: {
     // Purchasing autopilot (backend/inventory/po_autopilot_service.py)
@@ -23256,6 +23257,7 @@ export const translations = {
     'responsive.row_detail': 'View details',
     'responsive.row_detail_for': 'View details for {name}',
     'responsive.select_all': 'Select all rows',
+    'responsive.scroll_region': 'Horizontally scrollable area',
   },
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
@@ -34516,6 +34518,7 @@ export const translations = {
     "responsive.row_detail": "Ver detalhes",
     "responsive.row_detail_for": "Ver detalhes de {name}",
     "responsive.select_all": "Selecionar todas as linhas",
+    "responsive.scroll_region": "Área rolável horizontalmente",
   },
 } as const
 
