@@ -75,6 +75,10 @@ const BROWSER = [
   // KNOWN_FAILURES entry, so the list of known failures can only shrink.
   { name: 'responsive: overflow, touch targets, text, dialogs (5 widths)', cmd: process.execPath,
     args: [path.join(__dirname, 'responsive.mjs')] },
+  // The shell per device: phone bar, tablet rail and drawer, desktop sidebar, and the
+  // visible search button that opens the command palette on every tier.
+  { name: 'shell navigation per tier (rail, drawer, search)', cmd: process.execPath,
+    args: [path.join(__dirname, 'shell_nav.mjs')] },
   { name: 'critical flows (login form, signup, CSV upload)', cmd: process.execPath,
     args: [path.join(__dirname, 'critical_flows.mjs')] },
   { name: 'clear stock / suppliers and undo, ERP order number (DB assertions)', cmd: process.execPath,

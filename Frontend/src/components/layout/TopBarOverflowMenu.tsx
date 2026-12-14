@@ -122,7 +122,7 @@ export default function TopBarOverflowMenu() {
               {unread > 0 && (
                 <span style={{
                   minWidth: 20, height: 20, borderRadius: 10, padding: '0 6px',
-                  background: 'var(--accent)', color: '#fff', fontSize: 11, fontWeight: 700,
+                  background: 'var(--accent)', color: '#fff', fontSize: 12, fontWeight: 700,
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 }}>
                   {unread > 99 ? '99+' : unread}

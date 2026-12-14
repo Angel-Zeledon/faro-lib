@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { Monitor, X, ArrowRight } from 'lucide-react'
-import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { useLanguage } from '@/contexts/LanguageContext'
 
 /**
@@ -70,7 +70,9 @@ export function isMobileReady(path: string): boolean {
 const DISMISS_KEY = 'fp_mobile_notice_dismissed'
 
 export default function DesktopOnlyNotice() {
-  const narrow = useIsNarrow()
+  // Phone tier only: a tablet has room for the tables, so it never says "for a computer".
+  // Retired with the last desktop-only screen (Task 27).
+  const narrow = useBreakpoint() === 'phone'
   const path   = usePathname()
   const { t }  = useLanguage()
   const [dismissed, setDismissed] = useState(true)

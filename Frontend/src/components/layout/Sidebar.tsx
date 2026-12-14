@@ -1,7 +1,7 @@
 'use client'
 import { InstallAppButton } from './InstallAppButton'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { LogOut, User, ChevronLeft, ChevronRight, X, LifeBuoy, MessageSquareText, GraduationCap } from 'lucide-react'
 import clsx from 'clsx'
@@ -11,7 +11,6 @@ import { useSidebar } from '@/contexts/SidebarContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useFeedback } from '@/components/feedback/context'
 import { roleLabel } from '@/lib/enumLabels'
-import { useIsNarrow } from '@/hooks/useIsNarrow'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { NAV, TOOLS_NAV, SETTINGS_ITEM, drawn, activePrimary, rememberOrigin, type Screen } from './navItems'
 import { siteHref } from '@/lib/siteUrls'
@@ -24,7 +23,13 @@ import AttentionDot from './AttentionDot'
 // Configuración pinned at the foot. Every other screen is reached from the one
 // it belongs to, and lights up that entry while it is open.
 
-export default function Sidebar() {
+/**
+ * `column` is the desktop sidebar: a column of the layout, 220 px (48 px when
+ * collapsed). `drawer` is the same navigation as a 280 px panel that slides
+ * over a tablet, opened by the rail's "Más" button (NavRail). A phone has
+ * neither: it has the bottom tab bar and its "Más" sheet.
+ */
+export default function Sidebar({ variant = 'column' }: { variant?: 'column' | 'drawer' }) {
   const path    = usePathname()
   const router  = useRouter()
   const user    = getUser()
@@ -32,33 +37,46 @@ export default function Sidebar() {
   const { t } = useLanguage()
   const sendFeedback = useFeedback()
 
-  // On a phone the rail is not a column of the layout — it is a drawer that
-  // slides over the page. `collapsed` (the icons-only desktop rail) is
-  // meaningless there: a 48px strip of unlabelled icons is worse than either
-  // full nav or no nav, so inside the drawer the sidebar is always expanded.
-  const narrow    = useIsNarrow()
-  const isDrawer  = narrow
+  // The drawer is a panel over the page, not a column of the layout.
+  // `collapsed` (the icons-only desktop rail) is meaningless there, so inside
+  // the drawer the sidebar is always expanded.
+  const isDrawer  = variant === 'drawer'
   const collapsedNow = isDrawer ? false : collapsed
+  const panelRef  = useRef<HTMLElement>(null)
 
   // Navigating closes the drawer. Without this the destination renders behind
   // the panel that took the user there.
   useEffect(() => {
-    if (drawerOpen) closeDrawer()
+    if (isDrawer && drawerOpen) closeDrawer()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path])
 
-  // Escape closes it too — and leaving the narrow viewport (rotating a tablet,
-  // resizing a desktop window) must not strand a fixed panel over the page.
+  // Escape closes it, and Tab stays inside the panel while it is open (it is
+  // modal: the page behind is dimmed and not reachable). Focus goes in when it
+  // opens and back to the control that opened it when it closes.
   useEffect(() => {
-    if (!isDrawer && drawerOpen) closeDrawer()
-  }, [isDrawer, drawerOpen, closeDrawer])
-
-  useEffect(() => {
-    if (!drawerOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeDrawer() }
+    if (!isDrawer || !drawerOpen) return
+    const opener = document.activeElement as HTMLElement | null
+    const panel = panelRef.current
+    const focusables = () => Array.from(panel?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? []).filter(el => el.offsetParent !== null)
+    focusables()[0]?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); return }
+      if (e.key !== 'Tab') return
+      const items = focusables()
+      if (!items.length) return
+      const first = items[0], last = items[items.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || !panel?.contains(active))) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && (active === last || !panel?.contains(active))) { e.preventDefault(); first.focus() }
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [drawerOpen, closeDrawer])
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      opener?.focus?.()
+    }
+  }, [isDrawer, drawerOpen, closeDrawer])
 
   function handleLogout() {
     authLogout().catch(() => {})
@@ -126,28 +144,28 @@ export default function Sidebar() {
     )
   }
 
-  // Off-canvas on a phone: taken out of the flex row entirely (so the page gets
-  // the full width) and slid in over it. On desktop this object is empty and
-  // the rail behaves exactly as it always has.
+  // A drawer that is closed is not in the page at all: nothing off-canvas to
+  // measure, tab into or announce.
+  if (isDrawer && !drawerOpen) return null
+
+  // Over the page, from the left edge (the rail it opened from is 72 px wide
+  // and stays visible behind the dimmed backdrop).
   const drawerStyle: React.CSSProperties = isDrawer
     ? {
       position: 'fixed', top: 0, left: 0, bottom: 0, zIndex: 70,
-      width: 260, minWidth: 260, maxWidth: '85vw',
-      transform: drawerOpen ? 'translateX(0)' : 'translateX(-100%)',
-      // On the shared timing scale so the panel and its veil move as one
-      // gesture instead of two hand-tuned durations that drift apart.
-      transition: 'transform var(--dur-4) var(--ease-out)',
-      boxShadow: drawerOpen ? '0 0 40px rgba(0,0,0,0.45)' : 'none',
+      width: 280, minWidth: 280, maxWidth: '85vw',
+      boxShadow: '0 0 40px rgba(0,0,0,0.45)',
+      paddingLeft: 'var(--safe-left)',
     }
     : {}
 
   return (
     <>
-    {/* Overlay: dismisses the drawer and, just as importantly, stops taps
+    {/* Backdrop: dismisses the drawer and, just as importantly, stops taps
         landing on the page underneath it. It fades in rather than snapping to
         black, so it reads as part of the drawer arriving and not as a second,
         harsher event on top of it. */}
-    {isDrawer && drawerOpen && (
+    {isDrawer && (
       <div
         onClick={closeDrawer}
         aria-hidden="true"
@@ -159,13 +177,15 @@ export default function Sidebar() {
       />
     )}
     <aside
-      aria-hidden={isDrawer && !drawerOpen ? true : undefined}
+      ref={panelRef}
+      className={isDrawer ? 'sidebar-drawer' : 'sidebar-column only-desktop'}
+      {...(isDrawer ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('shell.drawer_label') } : {})}
       style={{
-        width: collapsedNow ? 48 : 220, minWidth: collapsedNow ? 48 : 220,
+        ...(isDrawer ? {} : { width: collapsedNow ? 48 : 220, minWidth: collapsedNow ? 48 : 220 }),
         // Brand carrier: petrol in BOTH themes (see --sidebar-* in globals.css)
         background: 'var(--sidebar-bg)', borderRight: '1px solid var(--sidebar-border)',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
-        transition: 'width 0.2s ease, min-width 0.2s ease',
+        transition: isDrawer ? undefined : 'width 0.2s ease, min-width 0.2s ease',
         ...drawerStyle,
       }}
     >
@@ -181,7 +201,7 @@ export default function Sidebar() {
             app icon). The sidebar is petrol too, so the mark carries a hairline. */}
         <BrandMark size={collapsedNow ? 30 : 38} outline />
         {!collapsedNow && (
-          <div style={{ fontSize: 11, lineHeight: 1.35, color: 'var(--sidebar-dim)', minWidth: 0 }}>
+          <div style={{ fontSize: isDrawer ? 12 : 11, lineHeight: 1.35, color: 'var(--sidebar-dim)', minWidth: 0 }}>
             {t('sidebar.tagline')}
           </div>
         )}
@@ -191,7 +211,7 @@ export default function Sidebar() {
             aria-label={t('common.close')}
             style={{
               all: 'unset', boxSizing: 'border-box', cursor: 'pointer',
-              marginLeft: 'auto', width: 40, height: 40, borderRadius: 9,
+              marginLeft: 'auto', width: 44, height: 44, borderRadius: 9,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               color: 'var(--sidebar-text)',
             }}
@@ -325,7 +345,7 @@ export default function Sidebar() {
                   <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--sidebar-text-active)', overflow: 'hidden', overflowWrap: 'anywhere', }}>
                     {user.full_name || user.email.split('@')[0]}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--sidebar-dim)' }}>{roleLabel(t, user.role)}</div>
+                  <div style={{ fontSize: isDrawer ? 12 : 11, color: 'var(--sidebar-dim)' }}>{roleLabel(t, user.role)}</div>
                 </Link>
                 <button
                   onClick={handleLogout}

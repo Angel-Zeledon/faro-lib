@@ -14,10 +14,12 @@
  * its own back arrow (one SKU on /pronosticos), where a second row of
  * navigation would compete with that arrow.
  */
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { useBreakpoint } from '@/hooks/useBreakpoint'
+import type { Tier } from '@/lib/breakpoints'
 import { useMobileHeaderOverride } from '@/components/mobile/MobileHeaderContext'
 import { ANALYSIS_TABS, SECTION_GROUPS, drawn, type Screen } from './navItems'
 import { useTenantFacts } from '@/hooks/useTenantFacts'
@@ -26,6 +28,9 @@ import { getUser } from '@/lib/auth'
 /** Height the strip takes, exported so a screen sized to the viewport
  *  (/pronosticos on desktop) can subtract it. */
 export const SECTION_TABS_HEIGHT = 41
+/** A finger needs 44px: the strip is that tall on a phone and a tablet. */
+export const SECTION_TABS_HEIGHT_TOUCH = 44
+export const sectionTabsHeight = (tier: Tier) => (tier === 'desktop' ? SECTION_TABS_HEIGHT : SECTION_TABS_HEIGHT_TOUCH)
 
 const onRoute = (href: string, path: string) => path === href || path.startsWith(`${href}/`)
 
@@ -42,24 +47,71 @@ export function useSectionTabs(): Screen[] {
   return tabs.length >= 2 ? tabs : []
 }
 
+/** Which edges of a horizontal scroller have more content past them. */
+function useScrollEdges(deps: unknown[]) {
+  const ref = useRef<HTMLElement>(null)
+  const [edges, setEdges] = useState({ start: false, end: false })
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const start = el.scrollLeft > 1
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setEdges(prev => (prev.start === start && prev.end === end ? prev : { start, end }))
+  }, [])
+  useEffect(() => {
+    measure()
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    // The strip's width does not change when a tab is added or its label
+    // changes language: watch the tabs themselves.
+    for (const child of Array.from(el.children)) ro.observe(child)
+    return () => ro.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measure, ...deps])
+  return { ref, edges, measure }
+}
+
 export default function SectionTabs() {
   const path   = usePathname()
   const { t }  = useLanguage()
-  const narrow = useIsNarrow()
+  const tier   = useBreakpoint()
+  const narrow = tier === 'phone'
+  const touch  = tier !== 'desktop'
   const header = useMobileHeaderOverride()
   const tabs   = useSectionTabs()
+  const { ref, edges, measure } = useScrollEdges([tabs.length, tier])
+
+  // The active tab scrolls into view, so a strip wider than the screen never
+  // opens with the current page past the edge.
+  useEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [path, ref, tabs.length])
 
   if (tabs.length === 0) return null
   if (narrow && (header?.onBack || header?.backHref)) return null
 
+  const fade = (side: 'left' | 'right'): React.CSSProperties => ({
+    position: 'absolute', top: 0, bottom: 0, [side]: 0, width: 24, pointerEvents: 'none', zIndex: 1,
+    background: `linear-gradient(to ${side === 'left' ? 'right' : 'left'}, var(--surface), transparent)`,
+  })
+
   return (
+    <div style={{ position: 'relative', flexShrink: 0, minWidth: 0 }}>
+    {touch && edges.start && <span aria-hidden="true" data-edge-fade="start" style={fade('left')} />}
+    {touch && edges.end && <span aria-hidden="true" data-edge-fade="end" style={fade('right')} />}
     <nav
+      ref={ref}
+      onScroll={touch ? measure : undefined}
       aria-label={t(tabs[0]?.href === ANALYSIS_TABS[0].href ? 'nav.analysis_tabs' : 'nav.orders_tabs')}
       className="section-tabs"
+      data-scroll-x=""
       style={{
         display: 'flex', alignItems: 'stretch', gap: narrow ? 0 : 4,
-        height: SECTION_TABS_HEIGHT, boxSizing: 'border-box', flexShrink: 0,
-        padding: narrow ? '0 4px' : '0 20px',
+        height: sectionTabsHeight(tier), boxSizing: 'border-box', flexShrink: 0,
+        padding: narrow ? '0 4px' : touch ? '0 12px' : '0 20px',
         background: 'var(--surface)', borderBottom: '1px solid var(--border)',
         overflowX: 'auto', scrollbarWidth: 'none',
       }}
@@ -75,7 +127,8 @@ export default function SectionTabs() {
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
               padding: narrow ? '0 6px' : '0 12px',
-              ...(narrow ? { flex: '1 0 auto', minWidth: 0 } : {}),
+              minHeight: touch ? 44 : undefined, minWidth: touch ? 44 : undefined,
+              ...(narrow ? { flex: '1 0 auto' } : { flexShrink: 0 }),
               fontSize: 13, fontWeight: active ? 650 : 500, whiteSpace: 'nowrap',
               textDecoration: 'none',
               color: active ? 'var(--text)' : 'var(--muted)',
@@ -91,5 +144,6 @@ export default function SectionTabs() {
         )
       })}
     </nav>
+    </div>
   )
 }

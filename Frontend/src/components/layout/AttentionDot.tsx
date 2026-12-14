@@ -12,12 +12,13 @@ export default function AttentionDot({ count, ml }: { count: number; ml?: number
   return (
     <span
       role="img"
+      className="attention-dot"
       aria-label={t('attention.nav_dot_aria', { n: count })}
       style={{
         marginLeft: ml, flexShrink: 0, boxSizing: 'border-box',
         minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8,
         border: '1px solid color-mix(in srgb, currentColor 30%, transparent)',
-        fontSize: 10, fontWeight: 600, lineHeight: 1, fontVariantNumeric: 'tabular-nums',
+        fontWeight: 600, lineHeight: 1, fontVariantNumeric: 'tabular-nums',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       }}
     >

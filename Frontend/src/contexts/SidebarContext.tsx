@@ -5,9 +5,11 @@ interface SidebarCtx {
   /** Desktop: the rail is narrowed to icons. Persisted per browser. */
   collapsed: boolean
   toggle: () => void
-  /** Narrow viewports only: the sidebar is off-canvas and this is whether it is
-   *  currently slid in over the page. Deliberately NOT persisted — a drawer
-   *  that reopens itself on the next page load is a bug, not a preference. */
+  /** Tablet only: the rail's "Más" opens the full sidebar as a drawer over the
+   *  page (components/layout/NavRail, Sidebar variant="drawer"); this is whether
+   *  it is open. A phone has the bottom bar's "Más" sheet instead and a desktop
+   *  the column. Deliberately NOT persisted — a drawer that reopens itself on
+   *  the next page load is a bug, not a preference. */
   drawerOpen: boolean
   openDrawer:  () => void
   closeDrawer: () => void

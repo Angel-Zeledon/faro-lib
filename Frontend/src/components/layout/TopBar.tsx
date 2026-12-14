@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ChevronRight, ChevronLeft } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Search } from 'lucide-react'
 import { getSessions } from '@/lib/api'
 import type { SessionInfo } from '@/lib/types'
 import AlertBell from '@/components/alerts/AlertBell'
@@ -11,7 +11,8 @@ import TrainingPill from './TrainingPill'
 import TourLauncher from '@/components/tour/TourLauncher'
 import VoiceToggle from '@/components/voice/VoiceToggle'
 import TopBarOverflowMenu from './TopBarOverflowMenu'
-import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { useSkuSearch } from '@/contexts/SkuSearchContext'
 import { useMobileHeaderOverride } from '@/components/mobile/MobileHeaderContext'
 import { SCREENS, isSectionTab, screenFor } from './navItems'
 import type { LocalNotice } from '@/components/alerts/types'
@@ -66,8 +67,11 @@ const PATHS_WITH_OWN_SESSION_PICKER = ['/pronosticos']
 export default function TopBar() {
   const path    = usePathname()
   const { t }   = useLanguage()
-  const narrow  = useIsNarrow()
+  const tier    = useBreakpoint()
+  const narrow  = tier === 'phone'
+  const tablet  = tier === 'tablet'
   const router  = useRouter()
+  const search  = useSkuSearch()
   const headerOverride = useMobileHeaderOverride()
   // A secondary screen names the sidebar entry it lives under: a breadcrumb
   // on desktop, a back arrow on a phone. Only on the screen's own route — a
@@ -246,6 +250,20 @@ export default function TopBar() {
         }}>
           {mobileTitle}
         </h1>
+        {/* The command palette had no visible way in on a phone (Ctrl K only). */}
+        <button
+          type="button"
+          onClick={search.open}
+          aria-label={t('shell.search_label')}
+          className="tap-feedback"
+          style={{
+            all: 'unset', boxSizing: 'border-box', cursor: 'pointer', flexShrink: 0,
+            width: 44, height: 44, borderRadius: 10,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)',
+          }}
+        >
+          <Search size={20} aria-hidden="true" />
+        </button>
         <TopBarOverflowMenu />
         <VoiceToggle compact />
         <AlertBell
@@ -261,19 +279,24 @@ export default function TopBar() {
     <header style={{
       height: 52,
       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '0 24px',
+      gap: 12,
+      padding: tablet ? '0 12px 0 16px' : '0 24px',
       borderBottom: '1px solid var(--border)',
       background: 'var(--surface)',
-      flexShrink: 0, position: 'relative', zIndex: 20,
+      flexShrink: 0, position: 'relative', zIndex: 20, minWidth: 0,
     }}>
 
       {/* Title + breadcrumb */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: tablet ? '0 1 auto' : undefined }}>
         {parent && (
           <>
             <Link
               href={parent.href}
-              style={{ fontSize: 14, fontWeight: 500, color: 'var(--muted)', textDecoration: 'none', letterSpacing: '-0.01em' }}
+              style={{
+                fontSize: 14, fontWeight: 500, color: 'var(--muted)', textDecoration: 'none', letterSpacing: '-0.01em',
+                // A finger's target on a tablet: the whole bar height, not the 19px of the text.
+                display: 'inline-flex', alignItems: 'center', minHeight: tablet ? 44 : undefined,
+              }}
             >
               {t(parent.labelKey)}
             </Link>
@@ -296,6 +319,7 @@ export default function TopBar() {
               style={{
                 display: 'flex', alignItems: 'center', gap: 6,
                 textDecoration: 'none', color: 'inherit',
+                minHeight: tablet ? 44 : undefined,
               }}
             >
               <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 500, maxWidth: 180, overflow: 'hidden', overflowWrap: 'anywhere', }}>
@@ -303,7 +327,7 @@ export default function TopBar() {
               </span>
               {grainLabel && (
                 <span style={{
-                  fontSize: 10, fontWeight: 600, color: 'var(--dim)',
+                  fontSize: tablet ? 12 : 10, fontWeight: 600, color: 'var(--dim)',
                   border: '1px solid var(--border)', borderRadius: 4, padding: '1px 5px',
                   whiteSpace: 'nowrap',
                 }}>
@@ -315,7 +339,37 @@ export default function TopBar() {
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: tablet ? 4 : 16, flex: tablet ? 1 : undefined, justifyContent: 'flex-end', minWidth: 0 }}>
+        {/* The search field: a button that opens the command palette (every
+            product and every screen). It was reachable only by Ctrl K, which
+            nobody can find and no tablet has. */}
+        <button
+          type="button"
+          onClick={search.open}
+          aria-label={t('shell.search_label')}
+          className="tap-feedback"
+          style={{
+            all: 'unset', boxSizing: 'border-box', cursor: 'pointer',
+            display: 'flex', alignItems: 'center', gap: 8,
+            height: tablet ? 44 : 32, padding: '0 10px', borderRadius: 8,
+            flex: tablet ? '1 1 auto' : undefined, maxWidth: tablet ? 360 : undefined, minWidth: 0,
+            marginRight: tablet ? 4 : 0,
+            border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--muted)',
+            fontSize: 13,
+          }}
+        >
+          <Search size={tablet ? 18 : 14} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>
+            {t('shell.search_label')}
+          </span>
+          {!tablet && (
+            <kbd style={{
+              flexShrink: 0, fontFamily: 'inherit', fontSize: 11, lineHeight: 1, color: 'var(--dim)',
+              border: '1px solid var(--border)', borderRadius: 4, padding: '2px 5px',
+            }}>{t('shell.search_hint')}</kbd>
+          )}
+        </button>
+
         {/* The planning-period selector used to sit here, labelled "Ver por".
             It reads as a view toggle and is nothing of the sort: it decides
             which trained sibling feeds the purchasing panel, inventory AND the
@@ -327,24 +381,28 @@ export default function TopBar() {
             their own search box, so this was a third way to do the same thing
             from a bar that should only carry what is true everywhere. */}
 
-        <span style={{ fontSize: 12, color: 'var(--dim)', fontVariantNumeric: 'tabular-nums' }}>
-          {time}
-        </span>
+        {!tablet && (
+          <span style={{ fontSize: 12, color: 'var(--dim)', fontVariantNumeric: 'tabular-nums' }}>
+            {time}
+          </span>
+        )}
 
         {/* Training in progress / just finished — server-driven, see TrainingContext */}
         <TrainingPill />
 
-        {/* Unread direct messages — renders nothing on plans without messaging */}
-        <MessagesBadge />
+        {/* Unread direct messages — renders nothing on plans without messaging.
+            On a tablet, messages and the tour sit in the "⋯" menu instead. */}
+        {!tablet && <MessagesBadge />}
 
         {/* Voice mode on/off (also Ctrl+Shift+Space and the palette). */}
-        <VoiceToggle />
+        <VoiceToggle compact={tablet} />
 
         {/* Replay the guided tour. Only appears on screens that have one, so
             it is never a dead control, and it is how someone who dismissed the
             tour on their first visit gets it back. */}
-        <TourLauncher />
+        {!tablet && <TourLauncher />}
 
+        {tablet && <TopBarOverflowMenu />}
 
         {/* Notification bell — durable alert history + this session's notices */}
         <AlertBell
