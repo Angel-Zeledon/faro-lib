@@ -234,3 +234,86 @@ def test_settings_show_needs_approver_and_multiplier_is_editable(client, test_te
     assert r.status_code == 200, r.text
     row = query_one("SELECT threshold, threshold_multiplier, threshold_basis FROM po_approval_rules WHERE id = %s", (rule_id,))
     assert float(row["threshold"]) == 500 and row["threshold_multiplier"] is None and row["threshold_basis"] is None
+
+
+def test_approver_follows_the_roles_permission(client, test_tenant, auth_headers, monkeypatch):
+    """One definition of approver: the flag OR a role granting approve_purchases.
+    A gerente-template holder gets a working email link and can delegate; once the
+    permission leaves the role they are neither."""
+    from datetime import date, timedelta
+    from backend.auth.jwt_handler import create_access_token
+    from backend.config import settings
+    from backend.inventory import po_approval_link_service as links
+    from backend.inventory import po_delegation_service as delegation
+    from backend.notifications import email as email_mod
+
+    monkeypatch.setattr(settings, "approval_links_enabled", True)
+    sent: dict[str, str] = {}
+    monkeypatch.setattr(email_mod, "send_po_approval_request_email",
+                        lambda **kw: sent.__setitem__(kw["to"], kw.get("decision_url")) or True)
+    tid = test_tenant["id"]
+    role = _install(client, "gerente", auth_headers).json()["data"]["role"]
+    email = f"boss-{uuid4().hex[:6]}@example.com"
+    boss = user_svc.create_user(tenant_id=tid, email=email, password="TestPass123!",
+                                role="analyst", full_name="Boss")
+    user_svc.mark_verified(tid, boss["id"])
+    execute("UPDATE users SET custom_role_id = %s WHERE id = %s", (role["id"], boss["id"]))
+    requester = user_svc.create_user(tenant_id=tid, email=f"r-{uuid4().hex[:6]}@example.com",
+                                     password="TestPass123!", role="analyst", full_name="Req")
+    user_svc.mark_verified(tid, requester["id"])
+    other = _user(tid)
+
+    assert approvals.is_approver(tid, boss["id"]) is True
+    assert boss["id"] in [a["id"] for a in approvals.list_approvers(tid)]
+
+    execute("INSERT INTO po_approval_rules (tenant_id, threshold, created_by) VALUES (%s, 100, 'test')", (tid,))
+    po_id = roi_service.log_po_generation(
+        tid, "sess-test", [{"sku": f"S-{uuid4().hex[:6]}", "final_qty": 100, "unit_cost": 60.0,
+                            "status": "approved", "supplier": "Acme", "display_name": "W"}])["id"]
+    req_headers = {"Authorization": "Bearer " + create_access_token(
+        requester["id"], tid, "analyst", email_verified=True)}
+    assert client.post(f"{API}/inventory/po/{po_id}/approval/request", headers=req_headers).status_code == 200
+    assert sent.get(email), "the gerente holder was mailed a decision link"
+    token = sent[email].rstrip("/").rsplit("/", 1)[-1]
+    assert client.get(f"{API}/approval-links/{token}").status_code == 200
+    assert links._eligible_approver(tid, boss["id"], po_id) is not None
+    today = date.today()
+    made = delegation.create(tid, boss["id"], delegate_id=other, starts_on=today.isoformat(),
+                             ends_on=(today + timedelta(days=2)).isoformat(), note=None)
+    assert query_one("SELECT delegator_id FROM po_approval_delegations WHERE id = %s", (made["id"],))["delegator_id"] == boss["id"]
+
+    # The permission leaves the role: no longer an approver anywhere.
+    execute("UPDATE custom_roles SET permissions = array_remove(permissions, 'approve_purchases') WHERE id = %s",
+            (role["id"],))
+    assert approvals.is_approver(tid, boss["id"]) is False
+    assert boss["id"] not in [a["id"] for a in approvals.list_approvers(tid)]
+    assert links._eligible_approver(tid, boss["id"], po_id) is None
+    assert client.get(f"{API}/approval-links/{token}").status_code == 404
+    with pytest.raises(Exception) as err:
+        delegation.create(tid, boss["id"], delegate_id=other, starts_on=today.isoformat(),
+                          ends_on=(today + timedelta(days=2)).isoformat(), note=None)
+    assert getattr(err.value, "code", None) == "po_delegation_not_approver"
+
+
+def test_rule_is_found_by_template_not_by_its_current_value(client, test_tenant, auth_headers):
+    tid = test_tenant["id"]
+    wh, _ = _warehouse(tid)
+    first = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": wh}).json()["data"]["approval_rule"]
+    assert query_one("SELECT template_key FROM po_approval_rules WHERE id = %s", (first["id"],))["template_key"] \
+        == "store_order_over_twice_suggested"
+    client.patch(f"{API}/inventory/po-approval/rules/{first['id']}", json={"threshold": 750}, headers=auth_headers)
+    again = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": wh}).json()["data"]["approval_rule"]
+    assert again["id"] == first["id"]
+    rows = query("SELECT threshold FROM po_approval_rules WHERE tenant_id = %s AND warehouse = %s", (tid, wh))
+    assert len(rows) == 1 and float(rows[0]["threshold"]) == 750      # the admin's edit survives
+
+
+def test_scoped_admin_cannot_install_the_store_template(client, test_tenant, auth_headers, registered_user):
+    tid = test_tenant["id"]
+    wh, wh_id = _warehouse(tid)
+    execute("UPDATE users SET warehouse_scope = %s::jsonb WHERE id = %s",
+            (f'["{wh_id}"]', registered_user["user"]["id"]))
+    r = _install(client, "jefe_de_tienda", auth_headers, {"warehouse": wh})
+    assert r.status_code == 403 and r.json()["error_code"] == "warehouse_scope_company_setting"
+    assert _roles(tid) == []
+    assert query_one("SELECT COUNT(*) AS n FROM po_approval_rules WHERE tenant_id = %s", (tid,))["n"] == 0

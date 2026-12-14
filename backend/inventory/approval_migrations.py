@@ -120,6 +120,13 @@ MIGRATIONS = [
         END $$"""),
     # Where a custom role came from (backend/profiles/role_templates.py) and the
     # warehouse ids it confines the people who are given it to.
+    # Which template made a rule, so installing it again finds it whatever its
+    # multiplier or threshold became since.
+    ("add_po_approval_rules_template_key",
+     "ALTER TABLE po_approval_rules ADD COLUMN IF NOT EXISTS template_key TEXT"),
+    ("po_approval_rules_template_unique",
+     "CREATE UNIQUE INDEX IF NOT EXISTS po_approval_rules_template_idx "
+     "ON po_approval_rules (tenant_id, lower(warehouse), template_key) WHERE template_key IS NOT NULL"),
     ("add_custom_roles_template_key",
      "ALTER TABLE custom_roles ADD COLUMN IF NOT EXISTS template_key TEXT"),
     ("add_custom_roles_template_scope",

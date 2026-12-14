@@ -38,6 +38,7 @@ from pydantic_core import PydanticCustomError
 from backend import audit
 from backend.activity.events import record_event
 from backend.auth import permissions as perms
+from backend.auth import warehouse_scope as wscope
 from backend.auth.guards import CurrentUser, get_current_user, require_admin
 from backend.db.connection import query, query_one, transaction, execute
 from backend.entitlements.guards import require_active_analyst
@@ -343,7 +344,11 @@ def install_template(key: str, request: Request,
 
     approver_tpl = None
     if tpl["approval_template"]:
+        # The rule is company-wide configuration (who may approve, for every
+        # warehouse), like the rules route: a warehouse-limited admin may not.
+        wscope.require_company_setting(user)
         approver_tpl = role_templates.APPROVAL_TEMPLATES[tpl["approval_template"]]["approver_template"]
+    rule_id = None
     with transaction() as conn:
         take_tenant_lock(user.tenant_id, conn)
         role, created = _insert_template_role(conn, user, key, name, scope)
@@ -351,43 +356,60 @@ def install_template(key: str, request: Request,
         if approver_tpl:
             approver_role, approver_created = _insert_template_role(
                 conn, user, approver_tpl, role_templates.ROLE_TEMPLATES[approver_tpl]["name"], None)
+        if tpl["approval_template"]:
+            rule_id = _install_approval_rule(conn, user, tpl["approval_template"], wh["name"])
 
-    for r, was_created, label in ((role, created, name), (approver_role, approver_created, None)):
+    for r, was_created in ((role, created), (approver_role, approver_created)):
         if r is not None and was_created:
             _event(user, "account.custom_role_created", r["id"], {"role_name": r["name"]})
-            audit.note(request, target_id=r["id"], label=r["name"], after=_snapshot(r))
-
     rule = None
-    if tpl["approval_template"]:
-        rule = _install_approval_rule(user, tpl["approval_template"], wh["name"])
+    if rule_id is not None:
+        from backend.inventory import po_approval_service as approvals
+        rule = approvals.get_rule(user.tenant_id, rule_id)
+    # One audit row per request: the role, and the approval rule made with it.
+    audit.note(request, target_id=role["id"], label=role["name"],
+               after={**_snapshot(role), "created": created,
+                      "approval_rule": ({"id": rule["id"], "warehouse": rule["warehouse"],
+                                         "threshold_multiplier": rule["threshold_multiplier"],
+                                         "active": rule["active"], "source": "preset"}
+                                        if rule else None)})
     return ok({"created": created, "template": key, "role": _role_json(role),
                "warehouse_scope": scope,
                "approver_role": _role_json(approver_role) if approver_role else None,
-               "approval_rule": rule})
+               "approval_rule": ({**rule, "source": "preset",
+                                  "needs_approver": not approvals.list_approvers(user.tenant_id)}
+                                 if rule else None)})
 
 
-def _install_approval_rule(user: CurrentUser, template_key: str, warehouse_name: str) -> dict:
-    """The template's rule for one warehouse, made once. It is active only when
-    somebody can approve (a rule with nobody to decide would freeze the store's
-    orders); installing again activates it once an approver exists."""
+def _install_approval_rule(conn, user: CurrentUser, template_key: str, warehouse_name: str) -> str:
+    """The template's rule for one warehouse, made once (looked up by warehouse
+    and template, whatever it was edited to since). Runs under the tenant lock,
+    in the same transaction as the roles. Active only when somebody can approve
+    (a rule nobody can decide would freeze the store's orders); installing again
+    activates it once an approver exists."""
     from backend.inventory import po_approval_service as approvals
     tpl = role_templates.APPROVAL_TEMPLATES[template_key]
-    existing = next((r for r in approvals.list_rules(user.tenant_id)
-                     if (r["warehouse"] or "").lower() == warehouse_name.lower()
-                     and r["threshold_multiplier"] == float(tpl["threshold_multiplier"])
-                     and r["threshold_basis"] == tpl["threshold_basis"]), None)
     has_approver = bool(approvals.list_approvers(user.tenant_id))
-    if existing is None:
-        rule = approvals.create_rule(
-            user.tenant_id, user.user_id,
-            {"threshold_multiplier": tpl["threshold_multiplier"], "warehouse": warehouse_name,
-             "supplier_id": tpl["supplier_id"], "self_approve_below": tpl["self_approve_below"]},
-            active=has_approver)
-    elif not existing["active"] and has_approver:
-        rule = approvals.update_rule(user.tenant_id, existing["id"], {"active": True})
-    else:
-        rule = existing
-    return {**rule, "source": "preset", "needs_approver": not has_approver}
+    existing = query_one(
+        "SELECT id, active FROM po_approval_rules "
+        "WHERE tenant_id = %s AND template_key = %s AND lower(warehouse) = lower(%s)",
+        (user.tenant_id, template_key, warehouse_name), conn=conn)
+    if existing is not None:
+        if not existing["active"] and has_approver:
+            execute("UPDATE po_approval_rules SET active = TRUE, updated_at = NOW() "
+                    "WHERE id = %s AND tenant_id = %s", (existing["id"], user.tenant_id), conn=conn)
+        return existing["id"]
+    clean = approvals._clean_rule(user.tenant_id, {
+        "threshold_multiplier": tpl["threshold_multiplier"], "warehouse": warehouse_name,
+        "supplier_id": tpl["supplier_id"], "self_approve_below": tpl["self_approve_below"]})
+    return query_one(
+        """INSERT INTO po_approval_rules
+               (tenant_id, threshold, threshold_multiplier, threshold_basis, warehouse,
+                supplier_id, self_approve_below, active, created_by, template_key)
+           VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+        (user.tenant_id, clean["threshold_multiplier"], clean["threshold_basis"], clean["warehouse"],
+         clean["supplier_id"], clean["self_approve_below"], has_approver, user.user_id, template_key),
+        conn=conn)["id"]
 
 
 @router.patch("/roles/{role_id}")

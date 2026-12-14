@@ -61,7 +61,7 @@ def _iso(value: Any) -> Any:
 
 def list_rules(tenant_id: str) -> list[dict]:
     rows = query(
-        """SELECT r.id, r.threshold, r.threshold_multiplier, r.threshold_basis, r.warehouse, r.supplier_id,
+        """SELECT r.id, r.template_key, r.threshold, r.threshold_multiplier, r.threshold_basis, r.warehouse, r.supplier_id,
                   s.name AS supplier_name, r.self_approve_below, r.active,
                   r.created_by, r.created_at, r.updated_at
              FROM po_approval_rules r
@@ -186,20 +186,13 @@ def has_active_rules(tenant_id: str) -> bool:
 def list_approvers(tenant_id: str) -> list[dict]:
     """People who may decide: flagged by an admin, still active, and able to act
     (a viewer who was flagged and later demoted cannot)."""
-    rows = query(
-        """SELECT id, email, full_name, role FROM users
-            WHERE tenant_id = %s AND status = 'active'
-              AND role IN ('admin', 'analyst')
-              AND (can_approve_po OR custom_role_id IN (
-                     SELECT id FROM custom_roles WHERE tenant_id = %s AND template_key = 'gerente'))
-            ORDER BY full_name NULLS LAST, email""",
-        (tenant_id, tenant_id),
-    )
-    return [dict(r) for r in rows]
+    from backend.inventory import po_approver
+    return po_approver.list_approvers(tenant_id)
 
 
 def is_approver(tenant_id: str, user_id: str) -> bool:
-    return any(a["id"] == user_id for a in list_approvers(tenant_id))
+    from backend.inventory import po_approver
+    return po_approver.is_approver(tenant_id, user_id)
 
 
 def set_approver(tenant_id: str, user_id: str, can_approve: bool) -> dict:

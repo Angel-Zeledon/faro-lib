@@ -225,10 +225,11 @@ def _eligible_approver(tenant_id: str, user_id: str, po_log_id: str):
     from backend.auth import warehouse_scope as wscope
     from backend.auth.guards import CurrentUser
     from backend.entitlements.guards import require_active_analyst
+    from backend.inventory import po_approver
     row = query_one(
-        """SELECT id, email, full_name, role, email_verified FROM users
-            WHERE id = %s AND tenant_id = %s AND status = 'active' AND can_approve_po
-              AND role IN ('admin', 'analyst')""", (user_id, tenant_id))
+        f"""SELECT u.id, u.email, u.full_name, u.role, u.email_verified FROM users u
+            WHERE u.id = %s AND u.tenant_id = %s AND {po_approver.APPROVER_SQL}""",
+        (user_id, tenant_id))
     if row is None:
         return None
     user = CurrentUser(row["id"], tenant_id, row["role"], bool(row["email_verified"]), None)
