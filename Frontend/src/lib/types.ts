@@ -2551,6 +2551,8 @@ export interface InventoryStatusResponse {
     without_stock?:          number
     with_forecast?:          number
   }
+  /** Stores named in the sales that match no warehouse (same name rules as the join). */
+  stores_without_warehouse?: string[]
   /** Present only when the request asked for a page. `total` counts the
    *  filtered set. */
   page?: { limit: number; offset: number; total: number; sort: string; order?: string } | null

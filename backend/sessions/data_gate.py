@@ -114,6 +114,13 @@ def evaluate(tenant_id: str, session_id: str) -> Optional[dict]:
         cols["target"] = cols["target"] or recommended.get("target")
         cols["group"] = cols["group"] or recommended.get("group")
 
+    raw_target = None
+    if cols["target"] and cols["target"] in df.columns:
+        from backend.dataframes.io import read_column_as_text
+        raw_target = read_column_as_text(ds_meta["file_path"], cols["target"])
+        if raw_target is not None and len(raw_target) != len(df):
+            raw_target = None   # not the same rows: never judge one table by another
+
     data_quality = profiler.evaluate_gate(
         df,
         date_col=cols["date"],
@@ -129,6 +136,7 @@ def evaluate(tenant_id: str, session_id: str) -> Optional[dict]:
         # The series the run trains on: a session that aggregates is judged
         # at the aggregated cadence.
         target_freq=_aggregation_freq(tenant_id, session_id),
+        raw_target=raw_target,
     )
     data_quality["evaluated_columns"] = {
         "date": cols["date"], "target": cols["target"], "group": cols["group"],
@@ -162,9 +170,16 @@ def _will_read_snapshot_stock(tenant_id: str, df, cols: dict) -> bool:
 
 
 def chosen_remediations(tenant_id: str, session_id: str) -> dict:
+    """The answers in force: the ones remembered on the session's dataset (how
+    the file is written, e.g. "1.250"), then the session's own, which win."""
+    from backend.datasets.service import stored_format_answers
+    from backend.sessions import service as session_svc
     cfg = session_store.get_field(tenant_id, session_id, "columns_cfg") or {}
     chosen = cfg.get("remediations") or {}
-    return chosen if isinstance(chosen, dict) else {}
+    chosen = chosen if isinstance(chosen, dict) else {}
+    s = session_svc.get_session(tenant_id, session_id)
+    ds = get_dataset(tenant_id, s["dataset_id"]) if s and s.get("dataset_id") else None
+    return {**stored_format_answers(ds), **chosen}
 
 
 def enforce(tenant_id: str, session_id: str) -> Optional[dict]:

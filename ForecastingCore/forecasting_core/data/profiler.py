@@ -307,6 +307,7 @@ class DataProfiler:
         group_cols: Optional[List[str]] = None,
         stock_history: bool = False,
         target_freq: Optional[str] = None,
+        raw_target: Optional[pd.Series] = None,
     ) -> dict:
         """The pre-training gate, run against ONE explicit column mapping.
 
@@ -359,6 +360,8 @@ class DataProfiler:
             stock_history=stock_history,
             series_keys=keys or ([group_col] if group_col else []),
             target_freq=target_freq,
+            # The quantity column as written in the file (numbers lose "1.250").
+            raw_target=raw_target,
         )
 
     def _check_trainability(

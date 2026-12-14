@@ -94,6 +94,9 @@ OPTION_EFFECTS: dict = {
     # 2 — ambiguous thousands separator
     "separator_comma_is_thousands": {"issue_type": "ambiguous_number_format", "prep": "number_format"},
     "separator_comma_is_decimal":   {"issue_type": "ambiguous_number_format", "prep": "number_format"},
+    # 2b — "1.250": a dot that is thousands or decimal
+    "separator_dot_is_thousands":   {"issue_type": "ambiguous_dot_thousands", "prep": "number_format"},
+    "separator_dot_is_decimal":     {"issue_type": "ambiguous_dot_thousands", "prep": "number_format"},
     # 3 — cumulative demand
     "cumulative_to_periodic":       {"issue_type": "cumulative_demand",      "prep": "cumulative"},
     "cumulative_keep":              {"issue_type": "cumulative_demand",      "prep": "no_change"},
@@ -402,6 +405,75 @@ def detect_ambiguous_number_format(df: pd.DataFrame, target_col: Optional[str]) 
                  f"If it was really a thousands separator, every one of those {n} quantities is "
                  f"divided by a thousand and you will under-order by the same factor.",
                  params={"n_rows": n, "example": example, "result": spanish}),
+        ],
+    )]
+
+
+# A cell that is a digit group, a dot and exactly three more digits: "1.250".
+# It is 1250 in a dot-as-thousands file and 1.25 in a dot-as-decimals one.
+# (The same rule as backend/utils/stock_import.py::dot_is_ambiguous, which
+# ForecastingCore cannot import; a leading zero is added here: "0.125" can only
+# be a decimal.)
+_DOT_THEN_THREE = re.compile(r"^-?[1-9]\d{0,2}(?:\.\d{3})+$")
+_DOT_DECIMAL = re.compile(r"\.\d{1,2}$|\.\d{4,}$|^-?0\.\d")
+_ANY_COMMA_DECIMAL = re.compile(r",\d")
+
+
+def detect_ambiguous_dot_thousands(df: pd.DataFrame, target_col: Optional[str],
+                                   raw_target: Optional[pd.Series] = None) -> list:
+    """`1.250` is 1250 where the dot separates thousands and 1.25 where it is a
+    decimal point — a factor of a thousand, and nothing in the cell tells which.
+
+    Mirror of the stock importer's `dot_is_ambiguous`: sales files only asked
+    about a decimal COMMA, so ["1.250", "980", "12.500"] was read as 1.25 / 12.5
+    with no question. The file settles it when it holds a decimal comma ("3,50")
+    or a dot with one, two or four+ decimals ("3.50"); otherwise the user is
+    asked, quoting the file.
+
+    A CSV column of such cells reaches the loader as numbers (pandas reads
+    "1.250" as 1.25), so the caller passes `raw_target`, the column's text as
+    written. Without it only a text column can be judged.
+    """
+    if not target_col or target_col not in df.columns:
+        return []
+    col = raw_target if raw_target is not None else df[target_col]
+    if raw_target is None and pd.api.types.is_numeric_dtype(col):
+        return []
+    text = col.dropna().astype(str).str.strip()
+    text = text[text != ""]
+    if text.empty:
+        return []
+    if text.str.contains(_ANY_COMMA_DECIMAL).any():
+        return []   # a decimal comma declares the convention: the dot is thousands
+    if text.str.contains(_DOT_DECIMAL).any():
+        return []   # "3.50": only a decimal point does that
+    hits = text[text.str.match(_DOT_THEN_THREE)]
+    if hits.empty:
+        return []
+    examples = list(dict.fromkeys(hits.tolist()))[:3]
+    n = int(len(hits))
+    example = examples[0]
+    thousands = example.replace(".", "")
+    decimal = example
+    return [_issue(
+        "ambiguous_dot_thousands", "error",
+        f"{n} quantities in '{target_col}' are written like '{example}', where the dot "
+        f"is either a thousands separator ({thousands}) or a decimal point ({decimal}).",
+        BLOCKING_FIXABLE,
+        params={"column": target_col, "n_rows": n, "examples": examples,
+                "as_thousands": thousands, "as_decimal": decimal},
+        remediations=[
+            _opt("separator_dot_is_thousands",
+                 f"Read the dot as a thousands separator: '{example}' means {thousands}.",
+                 f"If it was really a decimal point, every one of those {n} quantities is "
+                 f"multiplied by a thousand and the purchase orders come out a thousand times "
+                 f"too large.",
+                 params={"n_rows": n, "example": example, "result": thousands}),
+            _opt("separator_dot_is_decimal",
+                 f"Read the dot as a decimal point: '{example}' means {decimal}.",
+                 f"If it was really a thousands separator, every one of those {n} quantities is "
+                 f"divided by a thousand and you will under-order by the same factor.",
+                 params={"n_rows": n, "example": example, "result": decimal}),
         ],
     )]
 
@@ -1209,7 +1281,8 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
              series_col: Optional[str] = None,
              stock_history: bool = False,
              series_keys: Optional[list] = None,
-             target_freq: Optional[str] = None) -> dict:
+             target_freq: Optional[str] = None,
+             raw_target: Optional[pd.Series] = None) -> dict:
     """Run the whole gate over one file and return the enriched data_quality dict.
 
     `data_quality` carries whatever DataProfiler's own checks already found; the
@@ -1242,6 +1315,7 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
                                        exclude={target_col} if target_col else None)
     found += detect_out_of_range_dates(df, date_col)
     found += detect_ambiguous_number_format(df, target_col)
+    found += detect_ambiguous_dot_thousands(df, target_col, raw_target)
     found += detect_non_numeric_target(df, target_col)
     found += detect_inconsistent_sku_identity(df, group_col)
     found += detect_target_looks_like_money(df, target_col)

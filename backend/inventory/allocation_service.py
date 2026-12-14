@@ -42,6 +42,7 @@ from backend.inventory.allocation_core import (
     SkuResult, SkuSupply, arrival_json, compute_sku, customer_key, round_half_away, to_micro, units,
 )
 from backend.inventory.roi_service import format_po_number
+from backend.inventory.supplier_key import supplier_key
 from backend.utils.ids import generate_id
 
 # `service.MIN_LEAD_TIME_OBSERVATIONS`.
@@ -110,7 +111,7 @@ def load_supply(tenant_id: str, skus: list[str], today: date) -> dict[str, SkuSu
     for r in query("""SELECT name, lead_time_days FROM suppliers
                        WHERE tenant_id = %s AND active = TRUE AND lead_time_days IS NOT NULL
                          AND lead_time_set_by IS NOT NULL ORDER BY name""", (tenant_id,)):
-        card_by.setdefault(r["name"].strip().lower(), int(r["lead_time_days"]))
+        card_by.setdefault(supplier_key(r["name"]), int(r["lead_time_days"]))
 
     lines = query(
         """SELECT poi.id AS item_id, poi.sku, poi.supplier,
@@ -141,7 +142,7 @@ def load_supply(tenant_id: str, skus: list[str], today: date) -> dict[str, SkuSu
         qty = r["qty"]
         if qty <= 0.0 or not math.isfinite(qty):
             continue
-        key = (r["supplier"] or "").strip().lower()
+        key = supplier_key(r["supplier"])
         lead = po_lead_days(learned_by.get(key), card_by.get(key))
         generated = r["generated_at"]
         gen_day = generated.astimezone(timezone.utc).date() if isinstance(generated, datetime) else None

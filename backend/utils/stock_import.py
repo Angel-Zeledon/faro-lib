@@ -432,3 +432,57 @@ def apply_mapping(row: dict, mapping: dict[str, str]) -> dict:
             continue
         out[field] = text
     return out
+
+
+# -- Per-load choices (shown with their default in the preview) -----------------
+
+ABSENT_KEEP = "keep"          # a SKU the file does not list keeps its stock (default)
+ABSENT_ZERO = "zero"          # ... or goes to 0 in the warehouses the file covers
+DUPLICATES_LAST = "last"      # repeated (SKU, warehouse) rows: the later values win (default)
+DUPLICATES_SUM = "sum"        # ... or the stock of the repeated rows (lots) is added up
+ABSENT_MODES = (ABSENT_KEEP, ABSENT_ZERO)
+DUPLICATE_MODES = (DUPLICATES_LAST, DUPLICATES_SUM)
+
+
+def collapse_duplicates(rows: list[dict], mode: str = DUPLICATES_LAST) -> tuple[list[dict], int]:
+    """Collapse rows that repeat a (sku, warehouse); returns (rows, repeated).
+
+    Field by field the later row wins (one row often carries the cost, another
+    the count). With `sum`, `current_stock` is ALSO added up across the repeats:
+    a file with one row per lot is one stock figure per product, not the last
+    lot's. `repeated` counts the rows folded away, the number the preview shows
+    for either choice."""
+    out: dict[tuple, dict] = {}
+    repeated = 0
+    for r in rows:
+        key = (r["sku"], r.get("warehouse"))
+        kept = out.get(key)
+        if kept is None:
+            out[key] = dict(r)
+            continue
+        repeated += 1
+        total = None
+        if (mode == DUPLICATES_SUM and kept.get("current_stock") is not None
+                and r.get("current_stock") is not None):
+            total = kept["current_stock"] + r["current_stock"]
+        kept.update(r)
+        if total is not None:
+            kept["current_stock"] = total
+    return list(out.values()), repeated
+
+
+def absent_pairs(existing: set, file_rows: list[dict], default_warehouse: str,
+                 in_scope=None, named_skus=()) -> list[tuple]:
+    """(sku, warehouse) pairs on file that the file does not list, restricted to
+    the warehouses the file covers (a sheet for "Norte" never touches "Sur").
+
+    `named_skus` are SKUs the file names but whose row could not be used (bad
+    number, missing stock): they are NOT absent, whatever warehouse they are in.
+    `in_scope(warehouse) -> bool` narrows it for a warehouse-scoped caller."""
+    named = set(named_skus)
+    listed = {(r["sku"], r.get("warehouse") or default_warehouse) for r in file_rows}
+    covered = {wh for _sku, wh in listed}
+    return sorted(
+        (sku, wh) for sku, wh in existing
+        if wh in covered and (sku, wh) not in listed and sku not in named
+        and (in_scope is None or in_scope(wh)))

@@ -458,3 +458,112 @@ class TestHeaderDetection:
 
         mapping = detect_mapping(["codigo", "columna rara", "otra cosa"])
         assert set(mapping.values()) == {"codigo"}
+
+
+# ── Per-load choices: absent SKUs and repeated (lot) rows ───────────────────
+
+def _stock_of(sku, warehouse="principal"):
+    row = query_one("SELECT current_stock FROM inventory_stock WHERE sku=%s AND warehouse=%s",
+                    (sku, warehouse))
+    return None if row is None else float(row["current_stock"])
+
+
+def _post_opts(client, headers, content: bytes, **data):
+    files = {"file": ("stock.csv", content, "application/octet-stream")}
+    return client.post("/api/v1/inventory/bulk", headers=headers, files=files, data=data)
+
+
+def test_absent_skus_keep_is_the_default_and_zero_is_a_choice(client, auth_headers):
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    # default: b is not listed and keeps its stock
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},11\n".encode()))
+    assert _stock_of(b) == 20.0
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},12\n".encode(), absent_skus="zero"))
+    assert _stock_of(a) == 12.0 and _stock_of(b) == 0.0
+    assert data["absent_zeroed"] >= 1 and data["absent_skus"] == "zero"
+
+
+def test_absent_zero_only_touches_the_warehouses_the_file_covers(client, auth_headers):
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,warehouse,current_stock\n{a},Norte,5\n{b},Sur,7\n".encode()))
+    _ok(_post_opts(client, auth_headers, f"sku,warehouse,current_stock\n{a},Norte,6\n".encode(), absent_skus="zero"))
+    assert _stock_of(b, "Sur") == 7.0
+
+
+def test_repeated_rows_keep_the_last_by_default_and_add_up_as_a_choice(client, auth_headers):
+    a = _sku()
+    csv = f"sku,current_stock\n{a},10\n{a},5\n{a},2\n".encode()
+    data = _ok(_post(client, auth_headers, csv))
+    assert _stock_of(a) == 2.0 and data["duplicate_rows"] == 2
+    data = _ok(_post_opts(client, auth_headers, csv, duplicate_rows="sum"))
+    assert _stock_of(a) == 17.0 and data["duplicate_rows_mode"] == "sum"
+
+
+def test_preview_shows_defaults_and_how_many_rows_each_choice_touches(client, auth_headers):
+    a, b, c = _sku(), _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{b},1\n{c},1\n".encode()))
+    prev = _ok(_preview(client, auth_headers, f"sku,current_stock\n{a},3\n{a},4\n{b},9\n".encode()))
+    opts = prev["import_options"]
+    assert opts["absent_skus"]["default"] == "keep" and opts["duplicate_rows"]["default"] == "last"
+    assert opts["duplicate_rows"]["affected_rows"] == 1
+    assert opts["absent_skus"]["affected_rows"] >= 1      # c (and any other product on file)
+
+
+def test_unknown_option_is_refused(client, auth_headers):
+    r = _post_opts(client, auth_headers, b"sku,current_stock\nX1,1\n", absent_skus="delete")
+    assert r.status_code == 422 and r.json()["error_code"] == "inventory_import_option_invalid"
+
+
+# ── Fix round 1: what "absent = 0" must never touch ──────────────────────────
+
+def test_absent_zero_never_zeroes_a_sku_whose_row_failed_to_parse(client, auth_headers):
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    # b is NAMED by the file but its quantity is garbage: it is rejected, not absent.
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},11\n{b},N/D\n".encode(), absent_skus="zero"))
+    assert _stock_of(b) == 20.0
+    assert data["error_count"] >= 1
+
+
+def test_absent_zero_is_skipped_when_only_fill_missing_is_on(client, auth_headers):
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},11\n".encode(),
+                          absent_skus="zero", only_fill_missing="true"))
+    assert _stock_of(b) == 20.0
+    assert data["absent_zeroed"] == 0 and data["absent_skipped_only_fill"] >= 1
+
+
+def test_absent_zero_skips_stock_owned_by_a_live_sync(client, auth_headers, monkeypatch):
+    from backend.inventory_sync import ownership
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    monkeypatch.setattr(ownership, "owned_keys", lambda tenant_id, skus=None, warehouse_visible=None: {
+        "items": [{"sku": b, "warehouse": "principal", "profile_id": "p", "fields": ["current_stock"]}],
+        "profiles": [], "truncated": False})
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},11\n".encode(), absent_skus="zero"))
+    assert _stock_of(b) == 20.0 and data["absent_skipped_synced"] >= 1
+
+
+def test_preview_counts_absent_rows_in_the_chosen_warehouse(client, auth_headers):
+    a, b, c = _sku(), _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,warehouse,current_stock\n{b},Norte,1\n{c},Sur,1\n".encode()))
+    files = {"file": ("s.csv", f"sku,current_stock\n{a},3\n".encode(), "text/csv")}
+    prev = _ok(client.post("/api/v1/inventory/bulk/preview", headers=auth_headers, files=files, data={"warehouse": "Norte"}))
+    # only products of Norte can be absent; Sur's c is out of the file's scope
+    assert prev["import_options"]["absent_skus"]["affected_rows"] >= 1
+    prev2 = _ok(client.post("/api/v1/inventory/bulk/preview", headers=auth_headers,
+                            files={"file": ("s.csv", f"sku,current_stock\n{a},3\n".encode(), "text/csv")},
+                            data={"warehouse": "Bodega Inexistente"}))
+    assert prev2["import_options"]["absent_skus"]["affected_rows"] == 0
+
+
+def test_absent_zero_does_nothing_when_the_sync_ownership_list_is_truncated(client, auth_headers, monkeypatch):
+    from backend.inventory_sync import ownership
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    monkeypatch.setattr(ownership, "owned_keys", lambda tenant_id, skus=None, warehouse_visible=None: {
+        "items": [], "profiles": [], "truncated": True})
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},11\n".encode(), absent_skus="zero"))
+    assert _stock_of(b) == 20.0 and data["absent_zeroed"] == 0 and data["absent_skipped_synced"] >= 1

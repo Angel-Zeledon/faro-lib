@@ -156,6 +156,9 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
             return meta
 
         items = svc._compute_inventory_status(tenant_id, session_id, sl, period=period)
+        # Stores of the sales that match no warehouse: decoded once, here, with
+        # the generation, so serving a request never decodes the forecasts.
+        unmatched = svc.stores_without_warehouse(tenant_id, session_id)
         generation = (int(meta["generation"]) + 1) if meta else 1
         computed_at = datetime.now(timezone.utc)
         rows = [
@@ -183,17 +186,19 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
             cur.execute(
                 """INSERT INTO inventory_status_snapshot_meta
                      (tenant_id, session_id, period, service_level, generation,
-                      inputs_version, code_hash, computed_on, computed_at, n_rows)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                      inputs_version, code_hash, computed_on, computed_at, n_rows,
+                      stores_unmatched)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                    ON CONFLICT (tenant_id, session_id, period, service_level)
                    DO UPDATE SET generation = EXCLUDED.generation,
                                  inputs_version = EXCLUDED.inputs_version,
                                  code_hash = EXCLUDED.code_hash,
                                  computed_on = EXCLUDED.computed_on,
                                  computed_at = EXCLUDED.computed_at,
-                                 n_rows = EXCLUDED.n_rows""",
+                                 n_rows = EXCLUDED.n_rows,
+                                 stores_unmatched = EXCLUDED.stores_unmatched""",
                 (tenant_id, session_id, period, sl, generation, version, code_hash(),
-                 date.today(), computed_at, len(rows)),
+                 date.today(), computed_at, len(rows), psycopg2.extras.Json(unmatched)),
             )
             # Keep the previous generation for readers that picked it a moment
             # ago; drop everything older.
@@ -350,6 +355,7 @@ def read_status(
             },
             "total_value": float(agg["total_value"] or 0),
             "computed_at": meta["computed_at"].isoformat(),
+            "stores_unmatched": list(meta.get("stores_unmatched") or []),
         }
     except Exception:
         log.exception("status snapshot unavailable for tenant=%s; computing live", tenant_id)

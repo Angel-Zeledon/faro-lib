@@ -35,6 +35,7 @@ from datetime import date
 from statistics import median
 from typing import Any, Optional
 
+from forecasting_core.data import guidance_io
 from forecasting_core.data.guidance_io import Workbook
 from forecasting_core.data.guidance_parse import (
     ORDER_DAY_FIRST, ORDER_MONTH_FIRST, _is_blank, analyze_date_column,
@@ -531,6 +532,13 @@ def analyze(book: Workbook, decisions: Optional[dict] = None, *,
     if chosen != names[0]:
         fixes.append({"code": "use_sheet", "params": {"sheet": chosen}})
     grid = book.sheets[chosen]
+    if chosen in book.too_long:
+        # Never judge or rewrite a truncated grid: the rows past the cap would
+        # vanish from the cleaned copy and the verdict would still say "ready".
+        findings.append(_finding(
+            "file_too_long_for_guide", SEV_BLOCK, check="table",
+            params={"rows": int(book.too_long[chosen]), "max_rows": int(guidance_io.MAX_ROWS)}))
+        return _finish(report)
 
     # 2. Header, totals, notes ────────────────────────────────────────────
     h = detect_header_row(grid)

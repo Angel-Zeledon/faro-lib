@@ -23,6 +23,7 @@ import statistics
 from typing import Optional
 
 from backend.db.connection import query
+from backend.inventory.supplier_key import display_spelling, supplier_key
 
 log = logging.getLogger(__name__)
 
@@ -252,7 +253,7 @@ def get_lead_time_deviations(tenant_id: str) -> list[dict]:
         """SELECT supplier, lead_time_days, observed_at
            FROM supplier_lead_time_obs
            WHERE tenant_id = %s
-           ORDER BY LOWER(supplier), observed_at""",
+           ORDER BY observed_at""",
         (tenant_id,),
     )
     if not rows:
@@ -269,14 +270,14 @@ def get_lead_time_deviations(tenant_id: str) -> list[dict]:
     # email fired: a supplier whose history was SPLIT looked exactly like a
     # supplier with too little history.
     #
-    # The display name is the first spelling seen in the (already ordered)
-    # rows, so the alert is keyed the same way the scorecard keys its row.
+    # The display name is `display_spelling` (the alphabetically first
+    # spelling), the same rule the scorecard names its row with.
     by_supplier: dict[str, list[dict]] = {}
     display_name: dict[str, str] = {}
     for r in rows:
-        key = (r["supplier"] or "").casefold()
+        key = supplier_key(r["supplier"])
         by_supplier.setdefault(key, []).append(r)
-        display_name.setdefault(key, r["supplier"])
+        display_name[key] = display_spelling(display_name.get(key), r["supplier"])
 
     out: list[dict] = []
     for key, obs in by_supplier.items():

@@ -1079,12 +1079,16 @@ export const suggestSalesQueries = (id: string) =>
   request<{ proposals: SalesProposal[]; tables_read: number; tables_total: number }>(
     'GET', `/data-sources/${id}/sales-suggest`)
 
-/** What adding rows did: new date+product rows added, existing ones updated. */
+/** What adding rows did: new date+product rows added, covered days replaced or removed, repeated lines summed. */
 export interface SalesAppendStats {
   previous_rows: number; incoming_rows: number; added: number; replaced: number
+  /** Stored days swept out of the incoming range because the file has no row for them. */
+  removed: number
+  /** Repeated lines of one day and product folded into another (summed). */
+  aggregated: number
   skipped_unreadable_date: number; total_rows: number; products_new: number
 }
-/** Add the file's sales to this source instead of replacing it (never removes a row). */
+/** Add the file's sales to this source instead of replacing it (see `SalesAppendStats`). */
 export const appendFileSource = (id: string, fd: FormData) =>
   request<DataSource & { append: SalesAppendStats }>('POST', `/data-sources/${id}/append`, fd)
 
@@ -3695,10 +3699,14 @@ export const previewStockImport = (
   file: File,
   mapping?: import('./stockSetupTypes').StockImportMapping,
   opts?: RequestOpts,
+  // Destination for rows that name no warehouse: the preview counts "absent"
+  // products inside it, so it must be the one the import will use.
+  warehouse?: string,
 ) => {
   const fd = new FormData()
   fd.append('file', file)
   if (mapping) fd.append('mapping', JSON.stringify(mapping))
+  if (warehouse) fd.append('warehouse', warehouse)
   return request<import('./stockSetupTypes').StockImportPreview>(
     'POST', '/inventory/bulk/preview', fd, opts,
   )
@@ -3716,7 +3724,12 @@ export const importStockFile = (
   // And one the screen answers: `warehouse` is the destination for rows whose
   // file names none — how /inventario's open warehouse tab stocks a location
   // without asking the user to add a column. A row that names one keeps it.
-  choices?: { thousandsDot?: boolean; onlyFillMissing?: boolean; warehouse?: string },
+  //   · `absentSkus` / `duplicateRows` — what happens to products the file does
+  //     not list, and to a product+warehouse the file repeats (one row per lot).
+  choices?: {
+    thousandsDot?: boolean; onlyFillMissing?: boolean; warehouse?: string
+    absentSkus?: 'keep' | 'zero'; duplicateRows?: 'last' | 'sum'
+  },
 ) => {
   const fd = new FormData()
   fd.append('file', file)
@@ -3726,6 +3739,8 @@ export const importStockFile = (
     fd.append('thousands_dot', String(choices.thousandsDot))
   }
   if (choices?.onlyFillMissing) fd.append('only_fill_missing', 'true')
+  if (choices?.absentSkus) fd.append('absent_skus', choices.absentSkus)
+  if (choices?.duplicateRows) fd.append('duplicate_rows', choices.duplicateRows)
   return request<import('./stockSetupTypes').StockImportResult>(
     'POST', '/inventory/bulk', fd, opts,
   )

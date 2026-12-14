@@ -24,7 +24,7 @@ from backend.inventory.defaults import (
     SOURCE_SUPPLIER_RULE,
     SOURCE_USER,
 )
-from backend.inventory.supplier_key import by_supplier_key, supplier_key
+from backend.inventory.supplier_key import by_supplier_key, name_key, supplier_key
 from backend.inventory import abc_xyz as _abc_xyz
 from backend.inventory import signal_thresholds as _sig_th
 from backend.inventory import service_target as _svc_target
@@ -2542,7 +2542,8 @@ def _aggregate_stock_rows_by_sku(
 # ── Main status calculation ───────────────────────────────────────────────────
 
 def get_inventory_status(tenant_id: str, session_id: str, service_level: float = 0.95,
-                         period: str = "daily") -> list[dict]:
+                         period: str = "daily", *,
+                         forecasts: Optional[dict] = None) -> list[dict]:
     """
     Merges inventory_stock with session forecast.
     Includes ABC-XYZ classification, stock trend, and order recommendation.
@@ -2557,7 +2558,8 @@ def get_inventory_status(tenant_id: str, session_id: str, service_level: float =
     callers): the actual work, including preloaded-data reuse, lives in
     _compute_inventory_status below.
     """
-    return _compute_inventory_status(tenant_id, session_id, service_level, period=period)
+    return _compute_inventory_status(tenant_id, session_id, service_level, period=period,
+                                     forecasts=forecasts)
 
 
 def get_stock_only_status(tenant_id: str, service_level: float = 0.95, period: str = "daily",
@@ -3460,6 +3462,25 @@ def _compute_inventory_status(
 TRANSFER_MIN_DONOR_COVERAGE_DAYS = 30.0
 
 
+def stores_without_warehouse(tenant_id: str, session_id: str,
+                             forecasts: Optional[dict] = None) -> list[str]:
+    """Stores named in the session's sales forecast that match no warehouse of
+    the company (same name normaliser the per-warehouse view joins with). Their
+    demand is shown under the store's own name with no stock behind it, so the
+    inventory screen lists them instead of letting them pass as warehouses."""
+    from backend.db import session_store
+    from backend.inventory import warehouse_service as wh_svc
+    from backend.inventory.series import stores_in
+
+    if forecasts is None:
+        forecasts = session_store.get_forecasts(tenant_id, session_id) or {}
+    stores = stores_in(forecasts)
+    if not stores:
+        return []
+    known = {name_key(w["name"]) for w in wh_svc.list_warehouses(tenant_id)}
+    return sorted(s for s in stores if name_key(s) not in known)
+
+
 def get_inventory_status_by_warehouse(
     tenant_id: str, session_id: str, service_level: float = 0.95, period: str = "daily",
     *,
@@ -3576,14 +3597,19 @@ def get_inventory_status_by_warehouse(
     # A commitment names its warehouse by ID; this view works in names.
     wh_id_by_name = {w["name"]: str(w["id"]) for w in _wh_rows}
     store_names = stores_in(forecasts)
-    wh_by_lower = {w.lower().strip(): w for w in warehouses}
+    # The same normaliser every join on a free-text name uses (accents, spaces,
+    # case, "S.A."): "Sucursal Peña" in the sales and "sucursal pena" on the
+    # warehouse card are one place. First name in sorted order wins a clash.
+    wh_by_lower: dict[str, str] = {}
+    for w in sorted(warehouses):
+        wh_by_lower.setdefault(name_key(w), w)
 
     shares: dict[str, float] = {}
     per_wh_forecasts: dict[str, dict] = {}
     if store_names:
         demand_mode = "store"
         for store in store_names:
-            wh = wh_by_lower.get(store.lower().strip(), store)
+            wh = wh_by_lower.get(name_key(store), store)
             per_wh_forecasts[wh] = for_store(forecasts, store)
         # Only the SKU names are needed here — per-warehouse rows read their
         # forecasts from per_wh_forecasts, so a full rollup_by_sku (which

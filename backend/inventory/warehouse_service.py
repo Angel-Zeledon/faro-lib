@@ -9,6 +9,7 @@ this module exposes the same table for direct listing/creation from the API.
 import logging
 
 from backend.db.connection import execute, query, query_one
+from backend.inventory.supplier_key import name_key
 
 log = logging.getLogger(__name__)
 
@@ -66,12 +67,14 @@ def resolve_canonical_name(tenant_id: str, name: str | None) -> str:
     stripped = _strip_invisible(name or "").strip()
     if not stripped:
         return DEFAULT_WAREHOUSE
-    row = query_one(
-        "SELECT name FROM warehouses WHERE tenant_id = %s AND LOWER(name) = LOWER(%s) "
-        "ORDER BY name LIMIT 1",
-        (tenant_id, stripped),
-    )
-    return row["name"] if row else stripped
+    # Compared through `name_key` (accents, spaces, case, "S.A."), the one
+    # normaliser every free-text join uses: 'Sucursal Peña' and 'sucursal pena'
+    # are one warehouse. The first spelling in sorted order is the canonical one.
+    wanted = name_key(stripped) or None      # a name of only punctuation has no key
+    for row in query("SELECT name FROM warehouses WHERE tenant_id = %s ORDER BY name", (tenant_id,)):
+        if row["name"] == stripped or (wanted and name_key(row["name"]) == wanted):
+            return row["name"]
+    return stripped
 
 
 def list_warehouses(tenant_id: str) -> list[dict]:

@@ -974,6 +974,12 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
      "NOT NULL DEFAULT 'connected'"),
     ("add_datasets_sql_config",
      "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS sql_config JSONB"),
+    # How the person answered a question about the FILE's own spelling (today:
+    # whether "1.250" is 1,250 or 1.25), {issue_type: option_code}. Kept on the
+    # dataset, not the session, so every later load of the same source (file
+    # drop, e-mail, append) reuses the answer instead of asking again.
+    ("add_datasets_format_answers",
+     "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS format_answers JSONB"),
     ("add_datasets_saved_query",
      "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS saved_query TEXT"),
     ("add_datasets_preview_cache",
@@ -2348,6 +2354,9 @@ _STATUS_SNAPSHOT = [
          n_rows         INT NOT NULL,
          PRIMARY KEY (tenant_id, session_id, period, service_level)
      )"""),
+    ("add_snapshot_meta_stores_unmatched",
+     "ALTER TABLE inventory_status_snapshot_meta "
+     "ADD COLUMN IF NOT EXISTS stores_unmatched JSONB NOT NULL DEFAULT '[]'::jsonb"),
     ("create_inventory_status_snapshot",
      """CREATE TABLE IF NOT EXISTS inventory_status_snapshot (
          tenant_id       TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
