@@ -9,10 +9,11 @@ from typing import Optional
 
 from backend.db.connection import query, query_one, execute, transaction
 from backend.errors import AppError
-from backend.inventory.supplier_key import by_supplier_key
+from backend.inventory.supplier_key import by_supplier_key, supplier_key
 from backend.inventory.defaults import (
     DEFAULT_LEAD_TIME_DAYS, LEARNED_REVIEW_LOOKBACK_DAYS, LEARNED_REVIEW_MAX_DAYS,
-    LEARNED_REVIEW_MIN_DAYS, LEARNED_REVIEW_MIN_ORDERS, SOURCE_LEARNED, SOURCE_USER,
+    LEARNED_REVIEW_MIN_DAYS, LEARNED_REVIEW_MIN_ORDERS, SOURCE_LEARNED, SOURCE_SUPPLIER_RULE,
+    SOURCE_USER,
 )
 
 log = logging.getLogger(__name__)
@@ -186,6 +187,34 @@ def count_suppliers(tenant_id: str, q: str | None = None) -> int:
         params += [like, like, like]
     row = query_one(f"SELECT COUNT(*) AS n FROM suppliers WHERE {where}", tuple(params))
     return int(row["n"]) if row else 0
+
+
+def over_delivery_tolerances(tenant_id: str, names, ids=()) -> dict[str, tuple[float, str]]:
+    """`{supplier_key(name) or id: (tolerance %, source)}` for the suppliers a
+    reception names, in one query (supply-chain program, task 8).
+
+    How much MORE than ordered a reception may book for this supplier: a
+    supplier who ships 105 against 100 within an agreed 10 % is not an error to
+    re-type. Declared on the supplier card (`supplier_rule`); a supplier with
+    none declared — or none on file — gets 0 % (`default`), which is exactly
+    the old rule that refused any over-delivery. Keyed both by the normalised
+    name and by the supplier id, so a line carrying either resolves."""
+    names = [n for n in names if n]
+    ids = [i for i in ids if i]
+    if not names and not ids:
+        return {}
+    rows = query(
+        "SELECT id, name, over_delivery_tolerance_pct FROM suppliers "
+        "WHERE tenant_id = %s AND active = TRUE AND over_delivery_tolerance_pct IS NOT NULL "
+        "AND (id::text = ANY(%s) OR LOWER(name) = ANY(%s))",
+        (tenant_id, [str(i) for i in ids], [n.strip().lower() for n in names]),
+    )
+    out: dict[str, tuple[float, str]] = {}
+    for r in rows:
+        value = (float(r["over_delivery_tolerance_pct"]), SOURCE_SUPPLIER_RULE)
+        out[str(r["id"])] = value
+        out.setdefault(supplier_key(r["name"]), value)
+    return out
 
 
 def get_lead_time_std_map(tenant_id: str) -> dict[str, float]:
@@ -379,7 +408,7 @@ PLAN_CONSTRAINT_FIELDS = ("min_order_value", "min_order_units", "shipment_capaci
 def create_supplier(tenant_id: str, data: dict) -> dict:
     allowed = {"name", "email", "phone", "whatsapp", "lead_time_days", "lead_time_std",
                "review_period_days", "payment_terms", "payment_terms_days", "notes",
-               "erp_code", *PLAN_CONSTRAINT_FIELDS}
+               "erp_code", "over_delivery_tolerance_pct", *PLAN_CONSTRAINT_FIELDS}
     safe = _stamp_lead_time_provenance(
         {k: v for k, v in data.items() if k in allowed}, data)
     if "erp_code" in safe:
@@ -411,14 +440,14 @@ def create_supplier(tenant_id: str, data: dict) -> dict:
 # What a null in an update empties (PATCH /inventory/suppliers/{id}).
 CLEARABLE_FIELDS = frozenset({
     "email", "phone", "whatsapp", "notes", "payment_terms", "payment_terms_days",
-    "erp_code", "lead_time_days", "lead_time_std",
+    "erp_code", "lead_time_days", "lead_time_std", "over_delivery_tolerance_pct",
 })
 
 
 def update_supplier(tenant_id: str, supplier_id: str, data: dict) -> Optional[dict]:
     allowed = {"name", "email", "phone", "whatsapp", "lead_time_days", "lead_time_std",
                "review_period_days", "payment_terms", "payment_terms_days", "notes",
-               "erp_code", *PLAN_CONSTRAINT_FIELDS}
+               "erp_code", "over_delivery_tolerance_pct", *PLAN_CONSTRAINT_FIELDS}
     safe = _stamp_lead_time_provenance(
         {k: v for k, v in data.items() if k in allowed}, data)
     if "lead_time_days" in safe and safe["lead_time_days"] is None:

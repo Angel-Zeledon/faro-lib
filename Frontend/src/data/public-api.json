@@ -12864,6 +12864,14 @@
          "default": 0
         },
         {
+         "name": "over_delivery_tolerance_pct",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 100.0,
+         "nullable": true
+        },
+        {
          "name": "payment_terms",
          "required": false,
          "type": "string",
@@ -13393,6 +13401,14 @@
          "type": "integer",
          "minimum": 0.0,
          "maximum": 365.0,
+         "nullable": true
+        },
+        {
+         "name": "over_delivery_tolerance_pct",
+         "required": false,
+         "type": "number",
+         "minimum": 0.0,
+         "maximum": 100.0,
          "nullable": true
         },
         {

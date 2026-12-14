@@ -3027,6 +3027,10 @@ class SupplierCreate(BaseModel):
     # has been declared, and the recommendation reproduces today's arithmetic
     # exactly — see `backend/inventory/service.py::_calc_recommended`.
     review_period_days: int = Field(default=0, ge=0, le=365)
+    # How much more than ordered a reception may book for this supplier, in
+    # percent. None = not declared: receptions then allow 0 % (the old rule),
+    # labelled as the default.
+    over_delivery_tolerance_pct: Optional[float] = Field(default=None, ge=0, le=100)
     payment_terms:  Optional[str] = None
     # Structured credit days (feature 3.6). Optional: when omitted it is derived
     # from the free-text `payment_terms`, so existing clients keep working and
@@ -3064,6 +3068,7 @@ class SupplierPatch(BaseModel):
     lead_time_days: Optional[int]   = Field(default=None, ge=1, le=365)
     lead_time_std:  Optional[float] = Field(default=None, ge=0, le=60)
     review_period_days: Optional[int] = Field(default=None, ge=0, le=365)
+    over_delivery_tolerance_pct: Optional[float] = Field(default=None, ge=0, le=100)
     payment_terms:  Optional[str]   = None
     payment_terms_days: Optional[int] = Field(default=None, ge=0, le=365)
     notes:          Optional[str]   = None

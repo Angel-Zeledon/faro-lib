@@ -213,6 +213,8 @@ def receive_po(
 
     from backend.inventory import lot_service as lot_svc
     lot_by_item: dict[str, tuple] = {}
+    # Lines booked above what was pending, within the supplier's tolerance.
+    over_delivery: list[dict] = []
 
     # Resolve received qty per ordered PO LINE (keyed by item id, not sku —
     # a PO can carry the same SKU on separate lines for different warehouses,
@@ -233,6 +235,12 @@ def receive_po(
         sku_to_items: dict[str, list[dict]] = {}
         for i in ordered:
             sku_to_items.setdefault(i["sku"], []).append(i)
+        # Each supplier's over-delivery tolerance, in one query (task 8).
+        from backend.inventory import supplier_service as sup_svc
+        from backend.inventory.supplier_key import supplier_key
+        tolerances = sup_svc.over_delivery_tolerances(
+            tenant_id, {i.get("supplier") for i in ordered},
+            {i.get("supplier_id") for i in ordered})
         for ln in lines:
             sku = str(ln.get("sku") or "")
             matches = sku_to_items.get(sku)
@@ -263,15 +271,40 @@ def receive_po(
             # units than were ordered and inflate stock arbitrarily — QA
             # received 5000 against a line of 312. Partial receptions
             # accumulate, so the bound is per remaining, not per final_qty.
+            #
+            # The supplier's over-delivery tolerance (task 8) widens it: with
+            # 10 % agreed, 105 against 100 is a delivery, not a typo, and was
+            # refused outright. The tolerance is a share of the line's ORDERED
+            # quantity; 0 % (nothing declared) is the old rule exactly.
             item = matches[0]
-            outstanding = float(item["final_qty"] or 0) - float(item.get("received_qty") or 0)
-            if qty > outstanding:
+            final_qty = float(item["final_qty"] or 0)
+            outstanding = final_qty - float(item.get("received_qty") or 0)
+            tolerance_pct, tolerance_source = (
+                tolerances.get(str(item.get("supplier_id") or ""))
+                or tolerances.get(supplier_key(item.get("supplier")))
+                or (0.0, SOURCE_DEFAULT))
+            allowed = outstanding + final_qty * tolerance_pct / 100.0
+            if qty > allowed + 1e-9:
+                # The code says where the tolerance came from, so the screen
+                # can say it: nothing declared (StockAI's 0 %, the old rule)
+                # or the percentage on the supplier's card.
+                declared = tolerance_source != SOURCE_DEFAULT
                 raise AppError(
-                    "reception_over_pending",
+                    "reception_over_tolerance" if declared else "reception_over_pending",
                     f"Received quantity of '{sku}' ({qty:g}) exceeds the amount "
-                    f"pending on this order ({outstanding:g})",
-                    params={"sku": sku, "qty": qty, "pending": outstanding},
+                    f"pending on this order ({outstanding:g}) plus the supplier's "
+                    f"over-delivery tolerance ({tolerance_pct:g}%)",
+                    params={"sku": sku, "qty": qty, "pending": outstanding,
+                            "tolerance_pct": tolerance_pct,
+                            "tolerance_source": tolerance_source,
+                            "allowed": round(allowed, 4)},
                 )
+            if qty > outstanding + 1e-9:
+                over_delivery.append({
+                    "sku": sku, "ordered": final_qty, "pending": outstanding,
+                    "received": qty, "over_units": round(qty - outstanding, 4),
+                    "tolerance_pct": tolerance_pct, "tolerance_source": tolerance_source,
+                })
             received_by_item[item["id"]] = qty
             # Optional lot + expiry for what arrived on this line. A lot code
             # with no date is refused: it would be dropped, and a dropped
@@ -524,6 +557,9 @@ def receive_po(
         "received_at": received_at.isoformat(),
         "lead_time_days": round(lead_days, 2),
         "suppliers_observed": observed_suppliers,
+        # Lines accepted above what was pending, and the tolerance (with its
+        # provenance: supplier_rule | default) that allowed it. Empty otherwise.
+        "over_delivery": over_delivery,
         "items": get_po_items(tenant_id, po_log_id),
     }
 
@@ -642,15 +678,19 @@ def unreceive_po(tenant_id: str, po_log_id: str, user_id: str) -> dict:
         lot_svc.delete_reception_lots(tenant_id, po_log_id, conn)
 
         for i in ordered:
+            # A closed balance (`po_close_balance_service`) described these
+            # receptions; it goes with them.
             execute(
-                "UPDATE inventory_po_items SET received_qty = 0 WHERE id = %s AND tenant_id = %s",
+                "UPDATE inventory_po_items SET received_qty = 0, short_closed_qty = NULL "
+                "WHERE id = %s AND tenant_id = %s",
                 (i["id"], tenant_id),
                 conn=conn,
             )
 
         execute(
             """UPDATE inventory_po_log
-                  SET reception_status = 'pending', received_at = NULL, received_by = NULL
+                  SET reception_status = 'pending', received_at = NULL, received_by = NULL,
+                      balance_closed_at = NULL, balance_closed_by = NULL
                 WHERE id = %s AND tenant_id = %s""",
             (po_log_id, tenant_id),
             conn=conn,
@@ -774,10 +814,10 @@ def _fill_rate(total_received: float, order_total: float) -> Optional[float]:
     a stock problem, not a fulfilment merit. Printed as "120%" in a column headed
     "% fill rate" it reads as the supplier outperforming, and it breaks the
     column's own promise, since a share of the order cannot exceed the order.
-    Capped rather than reported as a separate over-delivery figure because the
-    reception path already refuses to book more than a line's outstanding
-    quantity: the only way past 100% is data that predates that guard, and a
-    new column for a residue of old rows is not worth the screen space.
+    Capped rather than reported as a separate over-delivery figure: the
+    reception path books more than a line's outstanding quantity only within
+    the supplier's declared over-delivery tolerance (task 8; 0 % unless
+    declared), and that excess is agreed, not merit.
     """
     if order_total <= 0:
         return None

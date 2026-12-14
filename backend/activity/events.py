@@ -470,6 +470,16 @@ EVENTS: dict[str, EventSpec] = {
         kind="purchase", severity=WARNING,
         detail_keys=("reference",),
     ),
+    # "Cerrar saldo": the remainder of a part-received order stops counting as
+    # on the way (task 8), so the semáforo may ask for those units again.
+    "purchase.order_balance_closed": EventSpec(
+        kind="purchase", severity=WARNING,
+        detail_keys=("reference", "units"),
+    ),
+    "purchase.order_balance_reopened": EventSpec(
+        kind="purchase", severity=WARNING,
+        detail_keys=("reference",),
+    ),
     # The approval workflow (opt-in: only tenants with an approval rule ever
     # see these). Info on purpose: the approver is reached through the bell's
     # attention rows and an email, which are addressed to THEM; a tenant-wide
@@ -1154,6 +1164,8 @@ REASONS: tuple[str, ...] = (
     "reversed_by_user",
     # a person cancelled the order themselves
     "cancelled_by_user",
+    # a person closed the balance of a part-received order themselves
+    "balance_closed_by_user",
     # sales received by e-mail
     "inbound_columns_unconfirmed",
     "inbound_unreadable_file",
