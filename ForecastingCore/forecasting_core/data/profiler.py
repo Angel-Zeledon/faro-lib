@@ -204,6 +204,12 @@ class DataProfiler:
         from forecasting_core.data.guidance import classify_name
         return "sell_in" in classify_name(col)
 
+    @staticmethod
+    def _is_customer(col) -> bool:
+        """Named like WHO bought (cliente, customer, RUC, NIT...), never WHAT."""
+        from forecasting_core.data.guidance import classify_name
+        return "customer" in classify_name(col)
+
     def get_canonical_mapping(self, df: pd.DataFrame) -> dict:
         """
         Suggest which source column maps to each of the 14 canonical fields.
@@ -232,6 +238,10 @@ class DataProfiler:
 
             for col, col_lower in col_names_lower.items():
                 score = 0.0
+                # "codigo_cliente" contains the alias "codigo" but identifies a
+                # customer: never a product suggestion.
+                if field_name == "sku" and self._is_customer(col):
+                    continue
                 for rank, alias in enumerate(aliases):
                     if col_lower == alias:
                         score = 1.0 - rank * 0.03   # exact match; decays by alias rank
@@ -345,6 +355,7 @@ class DataProfiler:
             # Whether the run will read stock from recorded snapshots — only
             # the backend can know (see gate.detect_censored_demand).
             stock_history=stock_history,
+            series_keys=keys or ([group_col] if group_col else []),
         )
 
     def _check_trainability(
@@ -808,7 +819,7 @@ class DataProfiler:
     # heuristic below (e.g. two SKUs "1001"/"1002" only have n_unique=2).
     _GROUP_NAME_HINTS = (
         "sku", "product", "producto", "item", "articulo", "artículo",
-        "group", "grupo", "store", "tienda", "cliente", "customer",
+        "group", "grupo", "store", "tienda",
         "codigo", "código", "id",
     )
     # Column-name substrings that strongly imply the demand/target measure — excluded from
@@ -822,8 +833,10 @@ class DataProfiler:
         # Name-hint pre-pass: a column whose name clearly identifies it as a SKU/group
         # column should win immediately, before the cardinality heuristic gets a chance
         # to misread it (e.g. numeric SKU codes with very few distinct values).
+        # A customer column ("cliente", "codigo_cliente", RUC...) is who bought,
+        # not what was sold: it is never the key, in either pass below.
         for col in df.columns:
-            if col == dt_col:
+            if col == dt_col or self._is_customer(col):
                 continue
             name = str(col).strip().lower()
             if any(hint in name for hint in self._GROUP_NAME_HINTS):
@@ -834,7 +847,7 @@ class DataProfiler:
 
         best, best_score = None, -1
         for col in df.columns:
-            if col == dt_col:
+            if col == dt_col or self._is_customer(col):
                 continue
             name = str(col).strip().lower()
             # Don't let an obvious target/measure column win group detection by default.

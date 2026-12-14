@@ -91,6 +91,12 @@ _SELL_IN = {"despacho", "despachos", "despachado", "despachados", "despachada", 
 # ...unless the name also says it is a sale ("ventas despachadas").
 _SALE_WORDS = {"venta", "ventas", "vendido", "vendidos", "vendida", "vendidas", "sale", "sales",
                "sold"}
+# WHO bought, not WHAT was sold. Such a column is an attribute of a sale and is
+# never the product that identifies a series ("codigo_cliente" contains the
+# word "codigo" but is not a product code). Tax-id names (RUC, NIT, RFC, CUIT,
+# CNPJ) identify a customer too.
+_CUSTOMER = {"cliente", "clientes", "customer", "customers", "client", "clients",
+             "ruc", "nit", "rfc", "cuit", "cnpj"}
 _MONEY = {"total", "totales", "importe", "monto", "valor", "revenue", "ingreso", "ingresos",
           "amount", "subtotal", "facturado", "facturacion", "neto", "bruto", "dinero", "value",
           "dolares", "usd"}
@@ -117,9 +123,11 @@ def classify_name(name: Any) -> set:
     """Roles a column NAME suggests. A hint, never a verdict."""
     n, toks = _norm(name), _tokens(name)
     out: set = set()
-    if n in _SKU_STRONG_FULL or toks & _SKU_STRONG:
+    if toks & _CUSTOMER or {"razon", "social"} <= toks:
+        out.add("customer")
+    elif n in _SKU_STRONG_FULL or toks & _SKU_STRONG:
         out.add("sku_strong")
-    if toks & _SKU_MEDIUM:
+    if "customer" not in out and toks & _SKU_MEDIUM:
         out.add("sku_medium")
     if toks & _NAME:
         out.add("name")
