@@ -1,0 +1,2207 @@
+{
+ "stock_import": [
+  [
+   "sku",
+   [
+    "sku",
+    "codigo",
+    "codigo producto",
+    "codigo articulo",
+    "codigo item",
+    "cod",
+    "cod producto",
+    "clave",
+    "clave producto",
+    "referencia",
+    "ref",
+    "item",
+    "id producto",
+    "id",
+    "part number",
+    "no parte",
+    "articulo",
+    "code",
+    "product code",
+    "item code"
+   ]
+  ],
+  [
+   "barcode",
+   [
+    "barcode",
+    "codigo de barras",
+    "codigo barras",
+    "barras",
+    "ean",
+    "ean13",
+    "upc"
+   ]
+  ],
+  [
+   "display_name",
+   [
+    "display name",
+    "nombre",
+    "nombre producto",
+    "descripcion",
+    "descripcion producto",
+    "detalle",
+    "producto",
+    "product",
+    "name",
+    "description",
+    "articulo descripcion"
+   ]
+  ],
+  [
+   "current_stock",
+   [
+    "current stock",
+    "existencia",
+    "existencias",
+    "stock",
+    "stock actual",
+    "inventario",
+    "inventario actual",
+    "cantidad",
+    "cantidad actual",
+    "saldo",
+    "disponible",
+    "on hand",
+    "qty on hand",
+    "quantity",
+    "unidades",
+    "exist"
+   ]
+  ],
+  [
+   "min_stock",
+   [
+    "min stock",
+    "stock minimo",
+    "minimo",
+    "existencia minima",
+    "cantidad minima",
+    "min",
+    "minimum stock"
+   ]
+  ],
+  [
+   "lead_time_days",
+   [
+    "lead time days",
+    "lead time",
+    "leadtime",
+    "dias entrega",
+    "dias de entrega",
+    "tiempo entrega",
+    "tiempo de entrega",
+    "plazo",
+    "plazo entrega",
+    "dias reposicion"
+   ]
+  ],
+  [
+   "unit_cost",
+   [
+    "unit cost",
+    "costo",
+    "costo unitario",
+    "costo unit",
+    "ultimo costo",
+    "costo promedio",
+    "precio compra",
+    "precio de compra",
+    "precio costo",
+    "cost",
+    "purchase price"
+   ]
+  ],
+  [
+   "sale_price",
+   [
+    "sale price",
+    "precio",
+    "precio venta",
+    "precio de venta",
+    "precio publico",
+    "pvp",
+    "price",
+    "selling price"
+   ]
+  ],
+  [
+   "moq",
+   [
+    "moq",
+    "pedido minimo",
+    "compra minima",
+    "cantidad minima compra",
+    "lote minimo",
+    "minimum order quantity"
+   ]
+  ],
+  [
+   "case_pack",
+   [
+    "case pack",
+    "units per case",
+    "pack size",
+    "unidades por caja",
+    "unidades por empaque",
+    "unidades por bulto",
+    "caja master",
+    "caja maestra",
+    "empaque master",
+    "multiplo",
+    "multiplo de compra",
+    "unidades por fardo",
+    "inner pack"
+   ]
+  ],
+  [
+   "shelf_life_days",
+   [
+    "shelf life days",
+    "shelf life",
+    "shelf-life",
+    "vida util",
+    "vida util dias",
+    "dias de vida util",
+    "dias vida util",
+    "vida de anaquel",
+    "dias de caducidad",
+    "caducidad dias",
+    "dias vencimiento",
+    "dias de vencimiento"
+   ]
+  ],
+  [
+   "unit_volume_m3",
+   [
+    "unit volume m3",
+    "volume m3",
+    "volumen m3",
+    "volumen unitario m3",
+    "volumen unitario"
+   ]
+  ],
+  [
+   "unit_weight_kg",
+   [
+    "unit weight kg",
+    "weight kg",
+    "peso kg",
+    "peso unitario kg",
+    "peso unitario"
+   ]
+  ],
+  [
+   "supplier",
+   [
+    "supplier",
+    "proveedor",
+    "suplidor",
+    "distribuidor",
+    "vendor",
+    "fabricante",
+    "nombre proveedor"
+   ]
+  ],
+  [
+   "category",
+   [
+    "category",
+    "categoria",
+    "rubro",
+    "linea",
+    "departamento",
+    "grupo"
+   ]
+  ],
+  [
+   "brand",
+   [
+    "brand",
+    "marca"
+   ]
+  ],
+  [
+   "unit_of_measure",
+   [
+    "unit of measure",
+    "unidad",
+    "unidad de medida",
+    "um",
+    "uom",
+    "presentacion",
+    "medida",
+    "empaque"
+   ]
+  ],
+  [
+   "warehouse",
+   [
+    "warehouse",
+    "bodega",
+    "almacen",
+    "deposito",
+    "sucursal",
+    "tienda",
+    "ubicacion",
+    "local",
+    "centro",
+    "sede",
+    "punto de venta",
+    "pdv"
+   ]
+  ],
+  [
+   "notes",
+   [
+    "notes",
+    "notas",
+    "observaciones",
+    "comentarios",
+    "nota"
+   ]
+  ]
+ ],
+ "supplier": [
+  [
+   "name",
+   [
+    "name",
+    "supplier",
+    "supplier name",
+    "vendor",
+    "nombre",
+    "proveedor",
+    "nombre proveedor",
+    "nombre del proveedor",
+    "razon social",
+    "empresa",
+    "suplidor"
+   ]
+  ],
+  [
+   "email",
+   [
+    "email",
+    "e mail",
+    "mail",
+    "correo",
+    "correo electronico",
+    "email address"
+   ]
+  ],
+  [
+   "whatsapp",
+   [
+    "whatsapp",
+    "whats app",
+    "wa",
+    "numero whatsapp",
+    "whatsapp number"
+   ]
+  ],
+  [
+   "phone",
+   [
+    "phone",
+    "telephone",
+    "tel",
+    "telefono",
+    "celular",
+    "movil",
+    "contacto telefono"
+   ]
+  ],
+  [
+   "lead_time_days",
+   [
+    "lead time days",
+    "lead time",
+    "leadtime",
+    "dias entrega",
+    "dias de entrega",
+    "tiempo entrega",
+    "tiempo de entrega",
+    "plazo entrega"
+   ]
+  ],
+  [
+   "lead_time_std",
+   [
+    "lead time std",
+    "lead time variability",
+    "desviacion entrega",
+    "variabilidad entrega",
+    "variacion entrega"
+   ]
+  ],
+  [
+   "review_period_days",
+   [
+    "review period days",
+    "review period",
+    "periodo revision",
+    "cadencia pedido",
+    "dias entre pedidos",
+    "frecuencia pedido"
+   ]
+  ],
+  [
+   "payment_terms_days",
+   [
+    "payment terms days",
+    "credit days",
+    "dias credito",
+    "dias de credito",
+    "credito dias",
+    "plazo pago dias"
+   ]
+  ],
+  [
+   "payment_terms",
+   [
+    "payment terms",
+    "terms",
+    "condiciones pago",
+    "condiciones de pago",
+    "terminos pago",
+    "forma de pago",
+    "plazo pago",
+    "credito"
+   ]
+  ],
+  [
+   "notes",
+   [
+    "notes",
+    "notas",
+    "observaciones",
+    "comentarios",
+    "nota"
+   ]
+  ],
+  [
+   "min_order_value",
+   [
+    "min order value",
+    "minimum order value",
+    "pedido minimo monto",
+    "monto minimo",
+    "compra minima monto",
+    "valor minimo pedido"
+   ]
+  ],
+  [
+   "min_order_units",
+   [
+    "min order units",
+    "minimum order units",
+    "pedido minimo unidades",
+    "unidades minimas",
+    "compra minima unidades"
+   ]
+  ],
+  [
+   "shipment_capacity_m3",
+   [
+    "shipment capacity m3",
+    "container m3",
+    "capacidad m3",
+    "capacidad contenedor m3",
+    "capacidad camion m3",
+    "volumen contenedor"
+   ]
+  ],
+  [
+   "shipment_capacity_kg",
+   [
+    "shipment capacity kg",
+    "container kg",
+    "capacidad kg",
+    "capacidad contenedor kg",
+    "capacidad camion kg",
+    "peso maximo envio"
+   ]
+  ],
+  [
+   "shipment_cost",
+   [
+    "shipment cost",
+    "freight cost",
+    "costo flete",
+    "flete",
+    "costo envio",
+    "costo contenedor",
+    "costo camion"
+   ]
+  ]
+ ],
+ "po": [
+  [
+   "order_ref",
+   [
+    "order ref",
+    "order reference",
+    "order",
+    "order number",
+    "order no",
+    "po",
+    "po number",
+    "po ref",
+    "orden",
+    "numero orden",
+    "no orden",
+    "orden de compra",
+    "oc",
+    "numero oc",
+    "referencia orden",
+    "pedido",
+    "numero pedido"
+   ]
+  ],
+  [
+   "supplier",
+   [
+    "supplier",
+    "supplier name",
+    "vendor",
+    "proveedor",
+    "nombre proveedor",
+    "suplidor",
+    "razon social"
+   ]
+  ],
+  [
+   "sku",
+   [
+    "sku",
+    "product code",
+    "item code",
+    "code",
+    "codigo",
+    "codigo producto",
+    "codigo articulo",
+    "cod",
+    "clave",
+    "referencia",
+    "ref",
+    "item",
+    "articulo",
+    "part number",
+    "producto",
+    "product",
+    "descripcion",
+    "description",
+    "nombre"
+   ]
+  ],
+  [
+   "qty",
+   [
+    "qty",
+    "quantity",
+    "order qty",
+    "units",
+    "cantidad",
+    "cantidad pedida",
+    "cantidad ordenada",
+    "unidades",
+    "cant"
+   ]
+  ],
+  [
+   "unit_cost",
+   [
+    "unit cost",
+    "cost",
+    "unit price",
+    "price",
+    "costo",
+    "costo unitario",
+    "precio",
+    "precio compra",
+    "precio unitario",
+    "precio de compra"
+   ]
+  ],
+  [
+   "warehouse",
+   [
+    "warehouse",
+    "destination",
+    "destination warehouse",
+    "bodega",
+    "almacen",
+    "deposito",
+    "sucursal",
+    "destino",
+    "bodega destino"
+   ]
+  ]
+ ],
+ "profiler": {
+  "sku": [
+   "sku",
+   "producto",
+   "product",
+   "articulo",
+   "item",
+   "codigo",
+   "code",
+   "referencia",
+   "ref",
+   "id"
+  ],
+  "date": [
+   "fecha",
+   "date",
+   "dt",
+   "timestamp",
+   "periodo",
+   "mes",
+   "semana"
+  ],
+  "demand": [
+   "demanda",
+   "demand",
+   "ventas",
+   "sales",
+   "cantidad",
+   "qty",
+   "units",
+   "unidades",
+   "pedidos"
+  ],
+  "store": [
+   "tienda",
+   "store",
+   "sucursal",
+   "punto_venta",
+   "pdv",
+   "local",
+   "canal",
+   "negocio"
+  ],
+  "region": [
+   "region",
+   "zona",
+   "area",
+   "territory",
+   "ciudad",
+   "city"
+  ],
+  "inventory": [
+   "inventario",
+   "inventory",
+   "stock",
+   "existencias",
+   "disponible",
+   "on_hand"
+  ],
+  "lead_time": [
+   "lead_time",
+   "leadtime",
+   "tiempo_entrega",
+   "reposicion",
+   "lt",
+   "plazo"
+  ],
+  "price": [
+   "precio",
+   "price",
+   "precio_venta",
+   "pvp",
+   "selling_price"
+  ],
+  "cost": [
+   "costo",
+   "cost",
+   "precio_costo",
+   "cog",
+   "unit_cost"
+  ],
+  "regular_price": [
+   "precio_regular",
+   "regular_price",
+   "precio_base",
+   "precio_lista",
+   "list_price"
+  ],
+  "promo_price": [
+   "precio_promo",
+   "promo_price",
+   "precio_promocional",
+   "promotional_price"
+  ],
+  "promo": [
+   "promocion",
+   "promo",
+   "oferta",
+   "promotion",
+   "is_promo",
+   "en_promo"
+  ],
+  "promo_type": [
+   "tipo_promo",
+   "promo_type",
+   "tipo_oferta",
+   "tipo_promocion",
+   "promotion_type"
+  ],
+  "discount": [
+   "descuento",
+   "discount",
+   "pct_descuento",
+   "descuento_pct",
+   "disc_pct"
+  ]
+ },
+ "targets": {
+  "stock_import": {
+   "sku": [
+    [
+     "items",
+     "item_code"
+    ],
+    [
+     "item_suppliers",
+     "item_code"
+    ],
+    [
+     "item_location_policy",
+     "item_code"
+    ],
+    [
+     "inventory",
+     "item_code"
+    ]
+   ],
+   "barcode": [
+    [
+     "items",
+     "barcode"
+    ]
+   ],
+   "display_name": [
+    [
+     "items",
+     "item_name"
+    ]
+   ],
+   "current_stock": [
+    [
+     "inventory",
+     "on_hand_qty"
+    ]
+   ],
+   "min_stock": [
+    [
+     "item_location_policy",
+     "min_qty"
+    ]
+   ],
+   "lead_time_days": [
+    [
+     "item_location_policy",
+     "lead_time_days"
+    ],
+    [
+     "item_suppliers",
+     "lead_time_days"
+    ]
+   ],
+   "unit_cost": [
+    [
+     "items",
+     "standard_cost"
+    ],
+    [
+     "item_suppliers",
+     "unit_cost"
+    ]
+   ],
+   "sale_price": [
+    [
+     "items",
+     "list_price"
+    ]
+   ],
+   "moq": [
+    [
+     "item_suppliers",
+     "moq"
+    ],
+    [
+     "item_location_policy",
+     "moq"
+    ]
+   ],
+   "case_pack": [
+    [
+     "items",
+     "case_qty"
+    ],
+    [
+     "item_suppliers",
+     "pack_size"
+    ]
+   ],
+   "shelf_life_days": [
+    [
+     "items",
+     "shelf_life_days"
+    ]
+   ],
+   "unit_volume_m3": [
+    [
+     "items",
+     "unit_volume_m3"
+    ]
+   ],
+   "unit_weight_kg": [
+    [
+     "items",
+     "unit_weight_kg"
+    ]
+   ],
+   "supplier": [
+    [
+     "item_suppliers",
+     "supplier_code"
+    ]
+   ],
+   "category": [
+    [
+     "items",
+     "category"
+    ]
+   ],
+   "brand": [
+    [
+     "items",
+     "brand"
+    ]
+   ],
+   "unit_of_measure": [
+    [
+     "items",
+     "stock_uom"
+    ]
+   ],
+   "warehouse": [
+    [
+     "inventory",
+     "location_code"
+    ],
+    [
+     "item_location_policy",
+     "location_code"
+    ]
+   ],
+   "notes": []
+  },
+  "supplier": {
+   "name": [
+    [
+     "suppliers",
+     "supplier_name"
+    ]
+   ],
+   "email": [
+    [
+     "suppliers",
+     "email"
+    ]
+   ],
+   "whatsapp": [
+    [
+     "suppliers",
+     "whatsapp"
+    ]
+   ],
+   "phone": [
+    [
+     "suppliers",
+     "phone"
+    ]
+   ],
+   "lead_time_days": [
+    [
+     "suppliers",
+     "lead_time_days"
+    ]
+   ],
+   "lead_time_std": [
+    [
+     "suppliers",
+     "lead_time_std_days"
+    ]
+   ],
+   "review_period_days": [
+    [
+     "suppliers",
+     "review_period_days"
+    ]
+   ],
+   "payment_terms_days": [
+    [
+     "suppliers",
+     "payment_terms_days"
+    ]
+   ],
+   "payment_terms": [
+    [
+     "suppliers",
+     "payment_terms"
+    ]
+   ],
+   "notes": [
+    [
+     "suppliers",
+     "notes"
+    ]
+   ],
+   "min_order_value": [
+    [
+     "suppliers",
+     "min_order_value"
+    ]
+   ],
+   "min_order_units": [
+    [
+     "suppliers",
+     "min_order_units"
+    ]
+   ],
+   "shipment_capacity_m3": [
+    [
+     "suppliers",
+     "shipment_capacity_m3"
+    ]
+   ],
+   "shipment_capacity_kg": [
+    [
+     "suppliers",
+     "shipment_capacity_kg"
+    ]
+   ],
+   "shipment_cost": [
+    [
+     "suppliers",
+     "shipment_cost"
+    ]
+   ]
+  },
+  "po": {
+   "order_ref": [
+    [
+     "supply_orders",
+     "order_ref"
+    ]
+   ],
+   "supplier": [
+    [
+     "supply_orders",
+     "supplier_code"
+    ]
+   ],
+   "sku": [
+    [
+     "supply_orders",
+     "item_code"
+    ]
+   ],
+   "qty": [
+    [
+     "supply_orders",
+     "ordered_qty"
+    ]
+   ],
+   "unit_cost": [
+    [
+     "supply_orders",
+     "unit_cost"
+    ]
+   ],
+   "warehouse": [
+    [
+     "supply_orders",
+     "location_code"
+    ]
+   ]
+  },
+  "profiler": {
+   "sku": [
+    [
+     "sales",
+     "item_code"
+    ]
+   ],
+   "date": [
+    [
+     "sales",
+     "date"
+    ]
+   ],
+   "demand": [
+    [
+     "sales",
+     "quantity"
+    ]
+   ],
+   "store": [
+    [
+     "sales",
+     "location_code"
+    ]
+   ],
+   "region": [
+    [
+     "locations",
+     "region"
+    ]
+   ],
+   "inventory": [
+    [
+     "sales",
+     "on_hand_qty"
+    ]
+   ],
+   "lead_time": [
+    [
+     "item_location_policy",
+     "lead_time_days"
+    ]
+   ],
+   "price": [
+    [
+     "sales",
+     "unit_price"
+    ]
+   ],
+   "cost": [
+    [
+     "sales",
+     "unit_cost"
+    ]
+   ],
+   "regular_price": [
+    [
+     "sales",
+     "regular_price"
+    ]
+   ],
+   "promo_price": [
+    [
+     "promotions",
+     "promo_price"
+    ]
+   ],
+   "promo": [
+    [
+     "sales",
+     "promo_flag"
+    ]
+   ],
+   "promo_type": [
+    [
+     "sales",
+     "promo_code"
+    ]
+   ],
+   "discount": [
+    [
+     "promotions",
+     "discount_pct"
+    ]
+   ]
+  }
+ },
+ "exceptions": {
+  "profiler": {
+   "store": {
+    "canal": [
+     "sales",
+     "channel"
+    ]
+   },
+   "region": {
+    "ciudad": [
+     "locations",
+     "city"
+    ],
+    "city": [
+     "locations",
+     "city"
+    ]
+   }
+  }
+ },
+ "parsers": {
+  "parse_number": [
+   {
+    "raw": "120",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 120.0
+   },
+   {
+    "raw": "120",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 120.0
+   },
+   {
+    "raw": "₡ 1.234,56",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1234.56
+   },
+   {
+    "raw": "₡ 1.234,56",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 1234.56
+   },
+   {
+    "raw": "$1,234.56",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1234.56
+   },
+   {
+    "raw": "$1,234.56",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1234.56
+   },
+   {
+    "raw": "1 234",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1234.0
+   },
+   {
+    "raw": "1 234",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1234.0
+   },
+   {
+    "raw": "(50)",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": -50.0
+   },
+   {
+    "raw": "(50)",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": -50.0
+   },
+   {
+    "raw": "50-",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": -50.0
+   },
+   {
+    "raw": "50-",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": -50.0
+   },
+   {
+    "raw": "12,5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 12.5
+   },
+   {
+    "raw": "12,5",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 12.5
+   },
+   {
+    "raw": "1,250",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1250.0
+   },
+   {
+    "raw": "1,250",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1250.0
+   },
+   {
+    "raw": "1.250",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1.25
+   },
+   {
+    "raw": "1.250",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1.25
+   },
+   {
+    "raw": "1.250",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1250.0
+   },
+   {
+    "raw": "1.250.000",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1250000.0
+   },
+   {
+    "raw": "1.250.000",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1250000.0
+   },
+   {
+    "raw": "1.250.000",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1250000.0
+   },
+   {
+    "raw": "12abc",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "12abc",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "  ",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "  ",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "abc",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "abc",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "S/ 45",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 45.0
+   },
+   {
+    "raw": "S/ 45",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 45.0
+   },
+   {
+    "raw": "12,50 USD",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 12.5
+   },
+   {
+    "raw": "12,50 USD",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 12.5
+   },
+   {
+    "raw": "-5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": -5.0
+   },
+   {
+    "raw": "-5",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": -5.0
+   },
+   {
+    "raw": "1 234 567",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1234567.0
+   },
+   {
+    "raw": "1 234 567",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1234567.0
+   },
+   {
+    "raw": "0.125",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 0.125
+   },
+   {
+    "raw": "0.125",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 0.125
+   },
+   {
+    "raw": "0.125",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 125.0
+   },
+   {
+    "raw": "1234,567",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1234567.0
+   },
+   {
+    "raw": "1234,567",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1234567.0
+   },
+   {
+    "raw": "3.50",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 3.5
+   },
+   {
+    "raw": "3.50",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 3.5
+   },
+   {
+    "raw": "1,2,3",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "1,2,3",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "1.234,5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1234.5
+   },
+   {
+    "raw": "1.234,5",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 1234.5
+   },
+   {
+    "raw": "€ 99",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 99.0
+   },
+   {
+    "raw": "€ 99",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 99.0
+   },
+   {
+    "raw": "1e3",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "1e3",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "50 0",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "50 0",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "0,5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 0.5
+   },
+   {
+    "raw": "0,5",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 0.5
+   },
+   {
+    "raw": "1.5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1.5
+   },
+   {
+    "raw": "1.5",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1.5
+   },
+   {
+    "raw": "1,234,567",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1234567.0
+   },
+   {
+    "raw": "1,234,567",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1234567.0
+   },
+   {
+    "raw": "7",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 7.0
+   },
+   {
+    "raw": "7",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 7.0
+   },
+   {
+    "raw": "12%",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 12.0
+   },
+   {
+    "raw": "12%",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 12.0
+   },
+   {
+    "raw": "99€",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 99.0
+   },
+   {
+    "raw": "99€",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 99.0
+   },
+   {
+    "raw": "$ 1.234",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1.234
+   },
+   {
+    "raw": "$ 1.234",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1.234
+   },
+   {
+    "raw": "$ 1.234",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1234.0
+   },
+   {
+    "raw": "-1.250",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": -1.25
+   },
+   {
+    "raw": "-1.250",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": -1.25
+   },
+   {
+    "raw": "-1.250",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": -1250.0
+   },
+   {
+    "raw": "1.250,5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1250.5
+   },
+   {
+    "raw": "1.250,5",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 1250.5
+   },
+   {
+    "raw": "0,125",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 125.0
+   },
+   {
+    "raw": "0,125",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 125.0
+   },
+   {
+    "raw": "100.000",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 100.0
+   },
+   {
+    "raw": "100.000",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 100.0
+   },
+   {
+    "raw": "100.000",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 100000.0
+   },
+   {
+    "raw": "2.5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 2.5
+   },
+   {
+    "raw": "2.5",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 2.5
+   },
+   {
+    "raw": null,
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": null,
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": true,
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": true,
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": 7,
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 7.0
+   },
+   {
+    "raw": 7,
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 7.0
+   },
+   {
+    "raw": 3.5,
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 3.5
+   },
+   {
+    "raw": 3.5,
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 3.5
+   },
+   {
+    "raw": "1.250",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 1250.0
+   },
+   {
+    "raw": "1,250",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1250.0
+   },
+   {
+    "raw": "1.250",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1250.0
+   },
+   {
+    "raw": "1.250.000",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1250000.0
+   },
+   {
+    "raw": "1,5",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 15.0
+   },
+   {
+    "raw": "1,5",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 1.5
+   },
+   {
+    "raw": "1,5",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1.5
+   },
+   {
+    "raw": "1,5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1.5
+   },
+   {
+    "raw": "10,00",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1000.0
+   },
+   {
+    "raw": "10,00",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 10.0
+   },
+   {
+    "raw": "10,00",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 10.0
+   },
+   {
+    "raw": "10,00",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 10.0
+   },
+   {
+    "raw": "1,250",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 1.25
+   },
+   {
+    "raw": "1,250",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1250.0
+   },
+   {
+    "raw": "0,125",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 0.125
+   },
+   {
+    "raw": "0,125",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 125.0
+   },
+   {
+    "raw": "1234,567",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 1234.567
+   },
+   {
+    "raw": "1234,567",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1234567.0
+   },
+   {
+    "raw": "12,5",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 125.0
+   },
+   {
+    "raw": "12,5",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 12.5
+   },
+   {
+    "raw": "1,2,3",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 123.0
+   },
+   {
+    "raw": "1,2,3",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": null
+   },
+   {
+    "raw": "1.234",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 1.234
+   },
+   {
+    "raw": "1.234",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 1234.0
+   },
+   {
+    "raw": "1.234",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1234.0
+   },
+   {
+    "raw": "1.234",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 1.234
+   },
+   {
+    "raw": "0.125",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 125.0
+   },
+   {
+    "raw": "12.345.678",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 12345678.0
+   },
+   {
+    "raw": "12.345.678",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 12345678.0
+   },
+   {
+    "raw": "12.345.678",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 12345678.0
+   },
+   {
+    "raw": "12.345.678",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 12345678.0
+   },
+   {
+    "raw": "1,234,567",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "1,234,567",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 1234567.0
+   },
+   {
+    "raw": "3,50",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": 350.0
+   },
+   {
+    "raw": "3,50",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 3.5
+   },
+   {
+    "raw": "3,50",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 3.5
+   },
+   {
+    "raw": "3,50",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": 3.5
+   },
+   {
+    "raw": "1 234,5",
+    "decimal_comma": false,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "1 234,5",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "1 234,5",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": null
+   },
+   {
+    "raw": "1 234,5",
+    "decimal_comma": null,
+    "thousands_dot": null,
+    "out": null
+   },
+   {
+    "raw": "7",
+    "decimal_comma": true,
+    "thousands_dot": null,
+    "out": 7.0
+   },
+   {
+    "raw": "7",
+    "decimal_comma": null,
+    "thousands_dot": true,
+    "out": 7.0
+   }
+  ],
+  "dot_is_ambiguous": [
+   {
+    "samples": [
+     "1.250",
+     "980",
+     "12.500"
+    ],
+    "out": [
+     "1.250",
+     "12.500"
+    ]
+   },
+   {
+    "samples": [
+     "1,250",
+     "980"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "12,5",
+     "3"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "3.50",
+     "1.250"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "1.250.000"
+    ],
+    "out": [
+     "1.250.000"
+    ]
+   },
+   {
+    "samples": [
+     "1,234.56"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "1.234,56"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "7",
+     "8"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "",
+     "1.250"
+    ],
+    "out": [
+     "1.250"
+    ]
+   },
+   {
+    "samples": [
+     null,
+     "1.250"
+    ],
+    "out": [
+     "1.250"
+    ]
+   },
+   {
+    "samples": [
+     "1.2345"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "1,2345"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "1,5",
+     "3.50"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "1.250",
+     "1.500",
+     "2.000",
+     "3.000",
+     "4.000",
+     "5.000",
+     "6.000"
+    ],
+    "out": [
+     "1.250",
+     "1.500",
+     "2.000",
+     "3.000",
+     "4.000"
+    ]
+   },
+   {
+    "samples": [
+     "0,5"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "1 250"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "₡1.250"
+    ],
+    "out": [
+     "₡1.250"
+    ]
+   },
+   {
+    "samples": [],
+    "out": []
+   },
+   {
+    "samples": [
+     "0,125"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "1234,567"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "0.125"
+    ],
+    "out": [
+     "0.125"
+    ]
+   },
+   {
+    "samples": [
+     "12.345.678"
+    ],
+    "out": [
+     "12.345.678"
+    ]
+   },
+   {
+    "samples": [
+     "1,2,3"
+    ],
+    "out": []
+   },
+   {
+    "samples": [
+     "12.345.678",
+     "980"
+    ],
+    "out": [
+     "12.345.678"
+    ]
+   },
+   {
+    "samples": [
+     "0.125",
+     "1.250"
+    ],
+    "out": [
+     "0.125",
+     "1.250"
+    ]
+   }
+  ],
+  "has_decimal_comma": [
+   {
+    "samples": [
+     "1.250",
+     "980",
+     "12.500"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "1,250",
+     "980"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "12,5",
+     "3"
+    ],
+    "out": true
+   },
+   {
+    "samples": [
+     "3.50",
+     "1.250"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "1.250.000"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "1,234.56"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "1.234,56"
+    ],
+    "out": true
+   },
+   {
+    "samples": [
+     "7",
+     "8"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "",
+     "1.250"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     null,
+     "1.250"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "1.2345"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "1,2345"
+    ],
+    "out": true
+   },
+   {
+    "samples": [
+     "1,5",
+     "3.50"
+    ],
+    "out": true
+   },
+   {
+    "samples": [
+     "1.250",
+     "1.500",
+     "2.000",
+     "3.000",
+     "4.000",
+     "5.000",
+     "6.000"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "0,5"
+    ],
+    "out": true
+   },
+   {
+    "samples": [
+     "1 250"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "₡1.250"
+    ],
+    "out": false
+   },
+   {
+    "samples": [],
+    "out": false
+   },
+   {
+    "samples": [
+     "0,125"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "1234,567"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "0.125"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "12.345.678"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "1,2,3"
+    ],
+    "out": true
+   },
+   {
+    "samples": [
+     "12.345.678",
+     "980"
+    ],
+    "out": false
+   },
+   {
+    "samples": [
+     "0.125",
+     "1.250"
+    ],
+    "out": false
+   }
+  ]
+ }
+}

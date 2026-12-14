@@ -457,3 +457,22 @@ def parse_weekdays(raw: Any) -> int:
 def weekdays_from_mask(mask: int) -> list[int]:
     """ISO weekdays (Mon=1 ... Sun=7) present in the mask, ascending."""
     return [d for d in range(1, 8) if mask & (1 << (d - 1))]
+
+
+# ---------------------------------------------------------------- lists
+
+def parse_list(raw: Any) -> list[str]:
+    """A cell holding one value or several separated by comma, semicolon, pipe or slash
+    ("20; 40HC", "truck") -> the trimmed, de-duplicated values in order. Empty -> []."""
+    if raw is None:
+        return []
+    if isinstance(raw, (list, tuple, set)):
+        parts = [str(x) for x in raw]
+    else:
+        parts = re.split(r"[,;|/]", _clean(raw))
+    out: list[str] = []
+    for part in parts:
+        value = _clean(part)
+        if value and value not in out:
+            out.append(value)
+    return out
