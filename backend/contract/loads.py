@@ -184,15 +184,21 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
+def idempotency_key(tenant_id: str, source_id: str, entity: Optional[str], sha: Optional[str],
+                    revision: Optional[int]) -> str:
+    """The advisory-lock key two identical ingestions share (`hashtext` of it is the lock id)."""
+    return f"contract_load_idem:{tenant_id}:{source_id}:{entity}:{sha}:{revision}"
+
+
 def _previous_applied(tenant_id: str, source_id: str, entity: str, sha: str,
-                      revision: Optional[int]) -> Optional[dict]:
+                      revision: Optional[int], conn=None) -> Optional[dict]:
     return query_one(
         """SELECT id FROM data_loads
            WHERE tenant_id = %s AND source_id = %s AND entity = %s AND file_sha256 = %s
              AND recipe_revision IS NOT DISTINCT FROM %s
              AND status = 'applied' AND no_changes_of IS NULL
            ORDER BY applied_at DESC NULLS LAST LIMIT 1""",
-        (tenant_id, source_id, entity, sha, revision),
+        (tenant_id, source_id, entity, sha, revision), conn=conn,
     )
 
 
@@ -229,10 +235,15 @@ def create_load(tenant_id: str, user_id: Optional[str], *, source_id: str, entit
         if recipe is None and entity:
             recipe = recipes.current_recipe(tenant_id, source_id, entity)
         revision = recipe["revision"] if recipe else None
-        previous = (_previous_applied(tenant_id, source_id, entity, file_sha256, revision)
-                    if entity and file_sha256 else None)
-        status = "applied" if previous else "received"
         with transaction() as conn:
+            previous = None
+            if entity and file_sha256:
+                # One decision at a time per identical ingestion: the lookup of an applied twin and
+                # the insert below are the same transaction, under a lock on the idempotency key.
+                query_one("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                          (idempotency_key(tenant_id, source_id, entity, file_sha256, revision),), conn=conn)
+                previous = _previous_applied(tenant_id, source_id, entity, file_sha256, revision, conn=conn)
+            status = "applied" if previous else "received"
             row = query_one(
                 """INSERT INTO data_loads
                      (id, tenant_id, source_id, entity, contract_version, mode, scope, recipe_id, recipe_revision,

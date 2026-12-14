@@ -888,3 +888,32 @@ def test_json_push_is_refused_by_content_length_before_the_body_is_read(client, 
     resp = client.post(f"{BASE}/loads", headers=analyst_headers, json={"entity": "suppliers", "rows": ROWS * 20})
     assert resp.status_code == 413 and resp.json()["error_code"] == "file_too_large"
     assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (test_tenant["id"],))["n"] == 0
+
+
+def test_the_idempotency_check_runs_under_the_keys_lock(test_tenant, monkeypatch):
+    """Two identical files arriving together must be decided one after the other: the lookup of an
+    already-applied twin and the insert share a transaction that holds an advisory lock on the key."""
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    one = _make(tid, ROWS)
+    _ready(tid, one["id"])
+    _apply(tid, one["id"])
+    row = query_one("SELECT file_sha256, recipe_revision FROM data_loads WHERE id = %s", (one["id"],))
+    key = loads.idempotency_key(tid, "src", "suppliers", row["file_sha256"], row["recipe_revision"])
+    real, seen = loads._previous_applied, {}
+
+    def spy(*args, **kwargs):
+        other = psycopg2.connect(os.environ["DATABASE_URL"])
+        try:
+            with other.cursor() as cur:
+                cur.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s))", (key,))
+                seen["free"] = cur.fetchone()[0]
+        finally:
+            other.rollback()
+            other.close()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(loads, "_previous_applied", spy)
+    again = _make(tid, ROWS)
+    assert again["status"] == "applied" and again["no_changes_of"] == one["id"]
+    assert seen == {"free": False}
