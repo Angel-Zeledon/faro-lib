@@ -1776,6 +1776,20 @@ def _measured_safety_stock(
     return max(0.0, offset)
 
 
+def _ceil_to_multiple(value: float, step: float = 1.0) -> float:
+    """Round `value` UP to a whole multiple of `step` (1 = whole units).
+
+    The value is rounded to 6 decimals BEFORE the ceil: a need that is a whole
+    number of boxes up to float noise (0.1 * 3 * 160 = 48.00000000000001) must
+    not cost a whole extra box (72 instead of 48). One helper for the MOQ floor,
+    the case rounding and `/optimize`, so the three can never disagree.
+    """
+    step = float(step)
+    if step <= 0:
+        return float(round(value, 6))
+    return float(math.ceil(round(float(value), 6) / step - 1e-9) * step)
+
+
 def _calc_recommended(
     current_stock: float,
     avg_daily: float,
@@ -1866,7 +1880,7 @@ def _calc_recommended(
         # The ceil to whole units is kept — you cannot buy 96.15 units, and the
         # old expression rounded there as a side effect of the MOQ arithmetic.
         # Dropping it here would have started emitting fractional order lines.
-        raw = max(float(math.ceil(raw)), float(moq))
+        raw = max(_ceil_to_multiple(raw), float(moq))
     if case_pack and case_pack > 0 and raw > 0:
         # Distributors buy in the supplier's boxes and sell in units (business
         # audit 2026-12-07). The box size has been a product field
@@ -1874,8 +1888,8 @@ def _calc_recommended(
         # read it: the main recommendation said "37" for a product that comes
         # 24 to a box, and every line had to be fixed by hand before it could
         # be sent. Round UP to whole boxes, after the MOQ floor — the order
-        # still has to cover the need. The 1e-9 keeps 48.0000001 at 2 boxes.
-        raw = math.ceil(raw / float(case_pack) - 1e-9) * float(case_pack)
+        # still has to cover the need. `_ceil_to_multiple` absorbs float noise.
+        raw = _ceil_to_multiple(raw, float(case_pack))
     return float(round(raw, 2))
 
 
@@ -2440,6 +2454,14 @@ def _aggregate_stock_rows_by_sku(
         if representative.get("shelf_life_days") is None:
             representative["shelf_life_days"] = next(
                 (r["shelf_life_days"] for r in rows_sorted[1:] if r.get("shelf_life_days")), None)
+        # Same rule for the box size: a catalogue attribute typed on whichever
+        # row the buyer edited. Without it the panel said 37 where the
+        # constrained plan (`purchase_plan_service._product_attributes`, which
+        # searches every row) said 48 for the same SKU.
+        if not (representative.get("case_pack") or 0) > 0:
+            representative["case_pack"] = next(
+                (r["case_pack"] for r in rows_sorted[1:]
+                 if (r.get("case_pack") or 0) > 0), representative.get("case_pack"))
         result[sku] = representative
     return result
 

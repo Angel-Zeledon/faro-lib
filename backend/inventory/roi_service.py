@@ -487,8 +487,58 @@ def log_po_generation(
     # came back empty) is gone with it: a header that was not written is not an
     # order, and handing one back is what let the caller log a PO that does not
     # exist.
-    return _write_po_atomically(_insert, tenant_id, norm, destination_warehouse,
-                                idempotency_key=idempotency_key, fingerprint=fingerprint)
+    record = _write_po_atomically(_insert, tenant_id, norm, destination_warehouse,
+                                  idempotency_key=idempotency_key, fingerprint=fingerprint)
+    # After the write, on purpose: the check can say something about the order,
+    # never stop it.
+    if not record.get("replayed"):
+        record["warnings"] = po_rule_warnings(tenant_id, ordered)
+    return record
+
+
+_QTY_TOLERANCE = 1e-6
+
+
+def po_rule_warnings(tenant_id: str, ordered: list[dict]) -> list[dict]:
+    """Non-blocking notes on ordered lines that break their SKU's purchase rules.
+
+    The buyer may edit a quantity freely (that is what `modified` is for), and
+    the order is theirs to place: this only says, per line, when the final
+    quantity is under the SKU's minimum (`below_moq`) or is not a whole number
+    of the supplier's boxes (`not_case_multiple`) — the same MOQ and box the
+    panel rounded with (`optimizer_service.resolve_planning_inputs`, one
+    resolution path), so the warning and the recommendation cannot disagree.
+
+    A SKU with no stock row has no rules to break. If the rules cannot be read
+    the order stands and the failure goes to the log — a missing warning must
+    not look like a clean order, so it is logged, never swallowed quietly.
+    """
+    skus = sorted({str(i["sku"]) for i in ordered if i.get("sku")})
+    if not skus:
+        return []
+    try:
+        from backend.inventory.optimizer_service import resolve_planning_inputs
+        rows = query("SELECT * FROM inventory_stock WHERE tenant_id = %s AND sku = ANY(%s)",
+                     (tenant_id, skus))
+        rules = resolve_planning_inputs(tenant_id, rows, learned_lead_times={})
+    except Exception:
+        log.warning("PO purchase-rule check failed tenant=%s", tenant_id, exc_info=True)
+        return []
+
+    out: list[dict] = []
+    for item in ordered:
+        rule = rules.get(str(item.get("sku")))
+        qty = _ordered_qty(item)
+        if not rule or qty <= 0:
+            continue
+        base = {"sku": item.get("sku"), "qty": qty}
+        moq = float(rule.get("moq") or 0)
+        case_pack = float(rule.get("case_pack") or 0)
+        if moq > 0 and qty < moq - _QTY_TOLERANCE:
+            out.append({**base, "code": "below_moq", "moq": moq})
+        if case_pack > 0 and abs(qty / case_pack - round(qty / case_pack)) > _QTY_TOLERANCE:
+            out.append({**base, "code": "not_case_multiple", "case_pack": case_pack})
+    return out
 
 
 def create_manual_po(

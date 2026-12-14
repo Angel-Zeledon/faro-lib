@@ -94,6 +94,11 @@ _ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("case_pack", (
         "case pack", "units per case", "pack size", "unidades por caja",
         "unidades por empaque", "unidades por bulto",
+        "caja master", "caja maestra", "empaque master", "multiplo",
+        "multiplo de compra", "unidades por fardo", "inner pack",
+        # "empaque" alone is deliberately NOT here: it already means the
+        # presentation text ("bolsa", "caja") under `unit_of_measure`, and
+        # claiming it would turn every such cell into a row error.
     )),
     ("shelf_life_days", (
         "shelf life days", "shelf life", "shelf-life", "vida util", "vida util dias",

@@ -2895,10 +2895,20 @@ export interface ExchangeRateList {
   supported: string[]
 }
 
+export interface POLineWarning {
+  sku:         string
+  qty:         number
+  code:        'below_moq' | 'not_case_multiple'
+  moq?:        number
+  case_pack?:  number
+}
+
 export interface POLogEntry {
   id:                string
   /** Budgets this order pushed past what they had left (soft warnings). */
   budget_warnings?:  BudgetExceeded[]
+  /** Lines whose final quantity breaks the SKU's purchase rules. Never blocks the order. */
+  warnings?:         POLineWarning[]
   po_number?:        number | null
   /** The number another system (the buyer's ERP) gave an imported order. */
   external_ref?:     string | null

@@ -31,6 +31,7 @@ from backend.inventory.series import for_store, rollup_by_sku, stores_in
 from backend.inventory.service import (
     _aggregate_stock_rows_by_sku,
     _avg_forecast_curve,
+    _ceil_to_multiple,
     _days_per_period,
     _resolve_review_period_days,
     get_learned_lead_times,
@@ -316,7 +317,7 @@ def resolve_planning_inputs(
     """Per-SKU lead time and MOQ — the SAME numbers the semáforo plans on.
 
     `{sku: {"supplier", "lead_time_days", "lead_time_source", "moq",
-    "review_period_days"}}`.
+    "case_pack", "review_period_days"}}` (`case_pack` is None when unset).
 
     `review_period_days` is the supplier's declared order cadence, read the
     way the semáforo reads it (`service._resolve_review_period_days`): it is
@@ -390,6 +391,9 @@ def resolve_planning_inputs(
             "lead_time_days": max(1, int(lead_time)),
             "lead_time_source": lead_time_source,
             "moq": moq if moq > 0 else 1.0,
+            # The supplier's box, from the same representative row `/hoy`
+            # rounds with (None when nobody typed one).
+            "case_pack": float(stock["case_pack"]) if (stock.get("case_pack") or 0) > 0 else None,
             "review_period_days": _resolve_review_period_days(supplier, review_period_map),
         }
     return resolved
@@ -871,6 +875,19 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
         if planned > 0 and moq > planned:
             biggest = sorted(lines, key=lambda line: (-qty_by_line[line], line[1]))[0]
             qty_by_line[biggest] += moq - planned
+        # Then the box, exactly as `/hoy` does it (after the MOQ floor): the
+        # SKU's whole planned quantity is one order, so it is rounded up once
+        # and the remainder goes to the same largest line. The MILP has the box
+        # constraint in ForecastingCore (`purchase_constraints`), but this
+        # endpoint's model does not, and it used to hand out 37 for a SKU that
+        # ships 24 to a box while the panel said 48.
+        case_pack = float((planning or {}).get(sku, {}).get("case_pack") or 0)
+        planned = sum(qty_by_line[line] for line in lines)
+        if planned > 0 and case_pack > 0:
+            boxed = int(_ceil_to_multiple(planned, case_pack))
+            if boxed > planned:
+                biggest = sorted(lines, key=lambda line: (-qty_by_line[line], line[1]))[0]
+                qty_by_line[biggest] += boxed - planned
 
     stockout_basis: dict[str, str] = getattr(inp, "stockout_cost_basis", None) or {}
     orders = []
