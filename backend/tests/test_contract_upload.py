@@ -318,7 +318,7 @@ def test_two_workers_lease_different_loads(test_tenant):
     with ThreadPoolExecutor(4) as pool:
         got = list(pool.map(lease, range(4)))
     assert sorted(g["id"] for g in got) == sorted(ids)
-    assert {g["lease_owner"] for g in got} == {"w0", "w1", "w2", "w3"}
+    assert {g["lease_owner"].split(":")[0] for g in got} == {"w0", "w1", "w2", "w3"}
     assert jobs.lease_next_load("w9") is None
     assert all(g["lease_until"] is not None for g in got)
 
@@ -336,9 +336,9 @@ def test_expired_lease_is_released(test_tenant):
     assert first["id"] == load_id and jobs.lease_next_load("w2") is None      # a live lease is respected
     execute("UPDATE data_loads SET lease_until = NOW() - interval '1 second' WHERE id = %s", (load_id,))
     again = jobs.lease_next_load("w2")
-    assert again["id"] == load_id and again["lease_owner"] == "w2"
-    assert jobs.renew_lease(load_id, "w1") is False                             # the old owner has lost it
-    assert jobs.renew_lease(load_id, "w2") is True
+    assert again["id"] == load_id and again["lease_owner"].startswith("w2:")
+    assert jobs.renew_lease(load_id, first["lease_owner"]) is False             # the old owner has lost it
+    assert jobs.renew_lease(load_id, again["lease_owner"]) is True
 
 
 def test_terminal_and_waiting_statuses_are_not_leased(test_tenant):
@@ -403,7 +403,7 @@ def test_an_apply_that_finds_the_entity_lock_taken_is_retried_later(test_tenant)
             cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (f"contract_apply:{tid}:suppliers",))
         assert jobs.run_once("w1") is True
         row = query_one("SELECT status, lease_owner, lease_until > NOW() AS held FROM data_loads WHERE id = %s", (load_id,))
-        assert (row["status"], row["lease_owner"], row["held"]) == ("applying", "w1", True)
+        assert (row["status"], row["lease_owner"].split(":")[0], row["held"]) == ("applying", "w1", True)
     finally:
         other.close()
 
@@ -631,15 +631,6 @@ def test_an_apply_waiting_for_the_entity_lock_does_not_use_up_its_attempts(test_
         other.close()
 
 
-def test_a_restarted_worker_reclaims_its_own_stale_leases(test_tenant):
-    (load_id,) = _pending(test_tenant["id"], 1)
-    assert jobs.lease_next_load("same-id")["id"] == load_id
-    assert jobs.lease_next_load("other") is None
-    assert jobs.reclaim_own_leases("other") == 0
-    assert jobs.reclaim_own_leases("same-id") == 1
-    assert jobs.lease_next_load("other")["id"] == load_id
-
-
 def test_the_lease_query_has_its_index():
     defs = " ".join(r["indexdef"] for r in query("SELECT indexdef FROM pg_indexes WHERE tablename = 'data_loads'"))
     assert "(status, lease_until, created_at)" in defs
@@ -668,7 +659,7 @@ def test_a_worker_that_lost_its_lease_stops_writing(test_tenant, tmp_path, monke
     assert leased["id"] == load["id"]
     jobs.run_leased(leased, "w1")
     row = query_one("SELECT status, lease_owner, manifest FROM data_loads WHERE id = %s", (load["id"],))
-    assert (row["status"], row["lease_owner"]) == ("staging", "w2") and "sniff" not in row["manifest"]
+    assert row["status"] == "staging" and row["lease_owner"].startswith("w2:") and "sniff" not in row["manifest"]
     assert query("SELECT 1 FROM data_load_issues WHERE load_id = %s", (load["id"],)) == []
     monkeypatch.undo()
     jobs.run_leased(stolen["by"], "w2")                                   # the owner finishes the job
@@ -684,19 +675,19 @@ def test_only_the_lease_owner_publishes_staging_parts(test_tenant, tmp_path):
     tid = test_tenant["id"]
     path = _csv(tmp_path / "in.csv", "codigo\nA\n")
     load = _file_load(tid, path, entity="suppliers")
-    jobs.lease_next_load("w1")
-    stale_dir = jobs.staging_workdir(load, "w1")
+    w1 = jobs.lease_next_load("w1")["lease_owner"]
+    stale_dir = jobs.staging_workdir(load, w1)
     (stale_dir / "part-0001.parquet").write_bytes(b"stale")
     _expire(load["id"])
-    jobs.lease_next_load("w2")
+    w2 = jobs.lease_next_load("w2")["lease_owner"]
     with pytest.raises(AppError) as exc:
-        jobs.publish_staging(load, "w1", stale_dir)
+        jobs.publish_staging(load, w1, stale_dir)
     assert exc.value.code == "contract_lease_lost"
     final = paths.load_staging_dir(tid, load["id"])
     assert not final.exists() and not stale_dir.exists()
-    fresh_dir = jobs.staging_workdir(load, "w2")
+    fresh_dir = jobs.staging_workdir(load, w2)
     (fresh_dir / "part-0001.parquet").write_bytes(b"fresh")
-    jobs.publish_staging(load, "w2", fresh_dir)
+    jobs.publish_staging(load, w2, fresh_dir)
     assert [p.read_bytes() for p in final.glob("part-*.parquet")] == [b"fresh"] and not fresh_dir.exists()
     assert stale_dir != fresh_dir
 
@@ -706,14 +697,14 @@ def test_fenced_writes_refuse_a_foreign_owner(test_tenant):
     from forecasting_core.contract.issues import Issue
     tid = test_tenant["id"]
     (load_id,) = _pending(tid, 1)
-    jobs.lease_next_load("w1")
+    token = jobs.lease_next_load("w1")["lease_owner"]
     with pytest.raises(AppError) as exc:
-        loads.transition(tid, load_id, "staging", fence="w2")
+        loads.transition(tid, load_id, "staging", fence="w1:not-the-token")
     assert exc.value.code == "contract_lease_lost" and _status(load_id) == "received"
     with pytest.raises(AppError):
-        loads.add_issues(load_id, [Issue("contract.test.note", "info")], owner="w2")
-    loads.add_issues(load_id, [Issue("contract.test.note", "info")], owner="w1")
-    assert loads.transition(tid, load_id, "staging", fence="w1")["status"] == "staging"
+        loads.add_issues(load_id, [Issue("contract.test.note", "info")], owner="w1:not-the-token")
+    loads.add_issues(load_id, [Issue("contract.test.note", "info")], owner=token)
+    assert loads.transition(tid, load_id, "staging", fence=token)["status"] == "staging"
 
 
 # ── Fix round 1: text sniff limits, and a file load that was never staged ───
@@ -908,3 +899,218 @@ def test_the_matched_twin_is_share_locked_while_the_no_changes_load_is_written(t
     monkeypatch.setattr(loads, "_previous_applied", spy)
     again = loads.create_load(tid, None, source_id="src", entity="suppliers", manifest={}, rows=ROWS)
     assert again["no_changes_of"] == one["id"] and seen == {"blocked": True}
+
+
+# ── Fix round 2 ──────────────────────────────────────────────────────────────
+
+def test_each_lease_has_its_own_token_and_an_old_one_is_fenced_out(test_tenant):
+    from backend.errors import AppError
+    tid = test_tenant["id"]
+    (load_id,) = _pending(tid, 1)
+    first = jobs.lease_next_load("w1")
+    _expire(load_id)
+    second = jobs.lease_next_load("w1")                                   # the very same worker id
+    old, new = first["lease_owner"], second["lease_owner"]
+    assert old != new and old.startswith("w1:") and new.startswith("w1:")
+    assert jobs.renew_lease(load_id, old) is False and jobs.renew_lease(load_id, new) is True
+    with pytest.raises(AppError) as exc:
+        loads.transition(tid, load_id, "staging", fence=old)
+    assert exc.value.code == "contract_lease_lost"
+    assert not hasattr(jobs, "reclaim_own_leases")                        # nothing is ever reclaimed by a name
+
+
+def test_publishing_staging_moves_the_old_parts_aside_atomically(test_tenant, tmp_path, monkeypatch):
+    import sys
+    from backend.errors import AppError
+    from backend.storage import paths
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "codigo\nA\n")
+    load = _file_load(tid, path, entity="suppliers")
+    token = jobs.lease_next_load("w1")["lease_owner"]
+    final = paths.load_staging_dir(tid, load["id"])
+    first = jobs.staging_workdir(load, token)
+    (first / "part-0001.parquet").write_bytes(b"old")
+    jobs.publish_staging(load, token, first)
+    held = open(final / "part-0001.parquet", "rb")                         # something still has the old part open
+    monkeypatch.setattr(jobs, "_PUBLISH_RETRY_SECONDS", 0.01)
+    second = jobs.staging_workdir(load, token)
+    (second / "part-0001.parquet").write_bytes(b"new")
+    try:
+        if sys.platform == "win32":
+            with pytest.raises(AppError) as exc:                           # a directory with an open file cannot be renamed
+                jobs.publish_staging(load, token, second)
+            assert exc.value.code == "contract_staging_busy"
+            assert (final / "part-0001.parquet").read_bytes() == b"old" and not second.exists()
+        else:
+            jobs.publish_staging(load, token, second)
+            assert (final / "part-0001.parquet").read_bytes() == b"new"
+    finally:
+        held.close()
+    if sys.platform == "win32":
+        third = jobs.staging_workdir(load, token)
+        (third / "part-0001.parquet").write_bytes(b"new")
+        jobs.publish_staging(load, token, third)
+        assert [p.read_bytes() for p in final.glob("part-*")] == [b"new"]
+    assert not list(final.parent.glob("staging.old-*")) and not list(final.parent.glob("staging.tmp-*"))
+
+
+def test_orphaned_scratch_and_aside_folders_are_swept_at_start(test_tenant, tmp_path):
+    import os
+    from backend.storage import paths
+    tid = test_tenant["id"]
+    base = paths.load_dir(tid, "load_sweep")
+    stale = [base / "staging.tmp-w1-0", base / "staging.old-abc"]
+    fresh = base / "staging.tmp-w2-0"
+    keep = base / "staging"
+    for folder in (*stale, fresh, keep):
+        folder.mkdir(parents=True)
+        (folder / "part-0001.parquet").write_bytes(b"x")
+    old = time.time() - jobs.LEASE_SECONDS - 60
+    for folder in stale:
+        os.utime(folder, (old, old))
+    assert jobs.sweep_orphan_staging() == 2
+    assert [f.exists() for f in stale] == [False, False] and fresh.exists() and keep.exists()
+
+
+def _sst_workbook(path: Path, n_strings: int, referenced: list[int]) -> Path:
+    import zipfile
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    cells = "".join(f'<c r="{"ABCDEFGH"[i]}1" t="s"><v>{ix}</v></c>' for i, ix in enumerate(referenced))
+    row2 = "".join(f'<c r="{"ABCDEFGH"[i]}2" t="s"><v>{ix}</v></c>' for i, ix in enumerate(referenced))
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("xl/workbook.xml", f'<workbook xmlns="{main}" xmlns:r="{rel}"><sheets><sheet name="datos" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        zf.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="x" Target="worksheets/s.xml"/></Relationships>')
+        zf.writestr("xl/worksheets/s.xml", f'<worksheet xmlns="{main}"><sheetData><row r="1">{cells}</row><row r="2">{row2}</row></sheetData></worksheet>')
+        with zf.open("xl/sharedStrings.xml", "w") as out:
+            out.write(f'<?xml version="1.0"?><sst xmlns="{main}">'.encode())
+            for start in range(0, n_strings, 10_000):
+                out.write("".join(f"<si><t>string-{i}-padding-padding</t></si>" for i in range(start, min(start + 10_000, n_strings))).encode())
+            out.write(b"</sst>")
+    return path
+
+
+def test_resolving_a_late_shared_string_keeps_memory_flat(tmp_path):
+    path = _sst_workbook(tmp_path / "late.xlsx", 400_000, [0, 399_999])
+    tracemalloc.start()
+    try:
+        result = contract_stage.sniff(path)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert result.headers == ["string-0-padding-padding", "string-399999-padding-padding"]
+    assert result.rows_previewed == 1
+    assert peak < 64 * MB
+
+
+def test_blank_rows_are_not_scanned_without_bound(tmp_path, monkeypatch):
+    import zipfile
+    path = _prefixed_xlsx(tmp_path / "x.xlsx", [["codigo"], ["A"]])
+    with zipfile.ZipFile(path) as zf:
+        parts = {n: zf.read(n) for n in zf.namelist()}
+    blanks = "".join(f'<x:row r="{i}"/>' for i in range(1, 101))
+    sheet = parts["xl/worksheets/s1.xml"].decode().replace("<x:sheetData>", f"<x:sheetData>{blanks}")
+    parts["xl/worksheets/s1.xml"] = sheet.encode()
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in parts.items():
+            zf.writestr(name, data)
+    monkeypatch.setattr(contract_stage, "_MAX_SCANNED_ROWS", 10)
+    assert contract_stage.sniff(path).headers == []                       # the budget ran out inside the blank rows
+    monkeypatch.setattr(contract_stage, "_MAX_SCANNED_ROWS", 1000)
+    assert contract_stage.sniff(path).headers == ["codigo"]
+
+
+def test_workbook_xml_and_its_rels_are_capped(tmp_path, monkeypatch):
+    path = _prefixed_xlsx(tmp_path / "x.xlsx", [["codigo"], ["A"]])
+    monkeypatch.setattr(contract_stage, "_SMALL_PART_BYTES", 10)
+    with pytest.raises(contract_stage.FileOverLimit):
+        contract_stage.sniff(path)
+
+
+def test_the_oversized_file_cleanup_is_fenced(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "a;b\n1;2\n")
+    load = _file_load(tid, path, entity="suppliers")
+    kept = Path(query_one("SELECT file_path FROM data_loads WHERE id = %s", (load["id"],))["file_path"])
+    token = jobs.lease_next_load("w1")["lease_owner"]
+    assert jobs._discard_file(loads.get_load(tid, load["id"]), "someone-else") is False
+    assert kept.exists() and query_one("SELECT file_path FROM data_loads WHERE id = %s", (load["id"],))["file_path"]
+    assert jobs._discard_file(loads.get_load(tid, load["id"]), token) is True
+    assert not kept.exists() and query_one("SELECT file_path FROM data_loads WHERE id = %s", (load["id"],))["file_path"] is None
+
+
+def test_an_apply_stuck_behind_a_lock_for_hours_is_eventually_given_up(test_tenant):
+    import os
+    import psycopg2
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    (load_id,) = _pending(tid, 1)
+    _ready(tid, load_id)
+    appliers.request_apply(tid, load_id, None)
+    execute("UPDATE data_loads SET updated_at = NOW() - interval '3 hours' WHERE id = %s", (load_id,))
+    other = psycopg2.connect(os.environ["DATABASE_URL"])
+    try:
+        with other.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (f"contract_apply:{tid}:suppliers",))
+        for _ in range(6):
+            jobs.run_once("w1")
+            _expire(load_id)
+    finally:
+        other.close()
+    row = query_one("SELECT status, error FROM data_loads WHERE id = %s", (load_id,))
+    assert (row["status"], row["error"]) == ("failed", "contract_load_retried")
+
+
+def _push_headers(analyst_headers, **extra):
+    return {**analyst_headers, **extra}
+
+
+def test_a_large_push_must_carry_its_envelope_in_the_query(client, analyst_headers, test_tenant, monkeypatch):
+    from backend.api.v1 import data_contract
+    tid = test_tenant["id"]
+    monkeypatch.setattr(data_contract, "_PUSH_INLINE_BYTES", 50)
+    body = {"entity": "suppliers", "rows": ROWS}
+    for query_string in ("", "?entity=suppliers", "?source_id=erp"):
+        resp = client.post(f"{BASE}/loads{query_string}", headers=analyst_headers, json=body)
+        assert resp.status_code == 422 and resp.json()["error_code"] == "contract.push.envelope_in_query"
+    bad = client.post(f"{BASE}/loads?entity=nope&source_id=erp", headers=analyst_headers, json=body)
+    assert bad.status_code == 422 and bad.json()["error_code"] == "contract_entity_unknown"
+    v3 = client.post(f"{BASE}/loads?entity=suppliers&source_id=erp", json=body,
+                     headers={**analyst_headers, "X-Contract-Manifest": json.dumps({"contract_version": "3.0"})})
+    assert v3.status_code == 422 and v3.json()["error_code"] == "contract_manifest_invalid"
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (tid,))["n"] == 0
+    ok = client.post(f"{BASE}/loads?entity=suppliers&source_id=erp", json=body, headers={
+        **analyst_headers, "X-Contract-Manifest": json.dumps({"mode": "master_upsert", "scope": {"locations": ["A"]}})})
+    assert ok.status_code == 202, ok.text
+    row = query_one("SELECT mode, scope, entity, source_id FROM data_loads WHERE id = %s", (ok.json()["data"]["load_id"],))
+    assert row == {"mode": "master_upsert", "scope": {"locations": ["A"]}, "entity": "suppliers", "source_id": "erp"}
+
+
+def test_a_large_push_and_a_small_one_of_the_same_rows_are_the_same_load(client, analyst_headers, test_tenant, monkeypatch):
+    from backend.api.v1 import data_contract
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    small = client.post(f"{BASE}/loads?source_id=erp", headers=analyst_headers, json={"entity": "suppliers", "rows": ROWS})
+    first = small.json()["data"]["load_id"]
+    assert small.status_code == 202
+    jobs.run_once("w1")
+    _ready(tid, first)
+    appliers.request_apply(tid, first, None)
+    jobs.run_once("w1")
+    assert _status(first) == "applied"
+    monkeypatch.setattr(data_contract, "_PUSH_INLINE_BYTES", 50)
+    reordered = [dict(reversed(list(r.items()))) for r in ROWS]
+    big = client.post(f"{BASE}/loads?entity=suppliers&source_id=erp", headers=analyst_headers, json={"rows": reordered})
+    assert big.status_code == 202, big.text
+    second = big.json()["data"]["load_id"]
+    assert jobs.run_once("w1") is True
+    row = query_one("SELECT status, no_changes_of, file_sha256 FROM data_loads WHERE id = %s", (second,))
+    assert (row["status"], row["no_changes_of"]) == ("applied", first)
+    assert row["file_sha256"] == query_one("SELECT file_sha256 FROM data_loads WHERE id = %s", (first,))["file_sha256"]
+    assert [i["code"] for i in query("SELECT code FROM data_load_issues WHERE load_id = %s", (second,))] == ["contract.load.no_changes"]
+
+
+def test_the_envelope_error_is_in_every_language():
+    text = (Path(__file__).resolve().parents[2] / "Frontend" / "src" / "i18n" / "translations.ts").read_text(encoding="utf-8")
+    for code in ("contract.push.envelope_in_query", "contract_staging_busy"):
+        assert len(__import__("re").findall(rf"['\"]errors\.{code}['\"]:", text)) == 3

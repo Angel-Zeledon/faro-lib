@@ -28,7 +28,9 @@ import importlib
 import logging
 import os
 import shutil
+import re
 import threading
+import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
@@ -59,7 +61,10 @@ _LEASABLE = ("received", "answered", "staging", "applying", "undoing")
 
 def lease_next_load(worker_id: str, lease_seconds: int = LEASE_SECONDS) -> Optional[dict]:
     """Claim the oldest load that needs work and has no live lease. One statement, `SKIP LOCKED`, so
-    workers never wait for each other and never take the same load."""
+    workers never wait for each other and never take the same load. The lease is held under a token
+    unique to this lease (`<worker id>:<uuid>`, in `lease_owner`): heartbeats and fenced writes
+    compare the whole token, so an earlier lease of the very same worker id is fenced out too."""
+    token = f"{worker_id}:{uuid.uuid4()}"
     row = query_one(
         """UPDATE data_loads SET lease_owner = %s, lease_until = NOW() + make_interval(secs => %s),
                                  attempts = COALESCE(attempts, 0) + 1
@@ -68,7 +73,7 @@ def lease_next_load(worker_id: str, lease_seconds: int = LEASE_SECONDS) -> Optio
                        ORDER BY created_at, id
                        FOR UPDATE SKIP LOCKED LIMIT 1)
            RETURNING *""",
-        (worker_id, lease_seconds, list(_LEASABLE)))
+        (token, lease_seconds, list(_LEASABLE)))
     return loads._clean(row)
 
 
@@ -93,15 +98,6 @@ def _release(load: dict, worker_id: str) -> None:
                                ELSE attempts END
            WHERE id = %s AND lease_owner = %s""",
         (BUSY_RETRY_SECONDS, load["id"], worker_id))
-
-
-def reclaim_own_leases(worker_id: str) -> int:
-    """At worker start: leases held under this worker's own id belong to a previous run of the same
-    process (nothing else uses the id), so they are free now instead of after the lease runs out."""
-    rows = query(
-        """UPDATE data_loads SET lease_owner = NULL, lease_until = NULL
-           WHERE lease_owner = %s AND status = ANY(%s) RETURNING id""", (worker_id, list(_LEASABLE)))
-    return len(rows)
 
 
 # ── Running one load ─────────────────────────────────────────────────────────
@@ -144,7 +140,8 @@ def staging_workdir(load: dict, owner: str) -> Path:
     """A scratch folder for one attempt at staging a load. Parts are written here and only
     `publish_staging` (the lease owner) moves them into `staging/`, so a worker that lost its lease
     can leave nothing in the load's real folder."""
-    folder = paths.load_dir(load["tenant_id"], load["id"]) / f"staging.tmp-{owner}-{(load.get('attempts') or 0)}"
+    tag = re.sub(r"[^A-Za-z0-9_-]", "_", owner.split(":", 1)[-1])[:16]
+    folder = paths.load_dir(load["tenant_id"], load["id"]) / f"staging.tmp-{tag}-{(load.get('attempts') or 0)}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     return folder
@@ -347,22 +344,24 @@ def run_load(load_id: str, worker_id: Optional[str] = None) -> Optional[dict]:
     return load
 
 
-def run_leased(load: dict, worker_id: str) -> Optional[dict]:
-    """Run a load this worker has leased, renewing the lease every `HEARTBEAT_SECONDS` meanwhile."""
+def run_leased(load: dict, worker_id: Optional[str] = None) -> Optional[dict]:
+    """Run a load this worker has leased, renewing the lease every `HEARTBEAT_SECONDS` meanwhile.
+    The lease token is the one `lease_next_load` stored on the load (`worker_id` is only for logs)."""
+    token = load["lease_owner"]
     stop = threading.Event()
 
     def beat() -> None:
         while not stop.wait(HEARTBEAT_SECONDS):
             try:
-                if not renew_lease(load["id"], worker_id):
-                    log.warning("load %s: the lease is no longer %s's", load["id"], worker_id)
+                if not renew_lease(load["id"], token):
+                    log.warning("load %s: the lease %s is no longer held", load["id"], token)
             except Exception:  # noqa: BLE001 - a missed beat is retried at the next one
                 log.exception("load %s: lease renewal failed", load["id"])
 
     heart = threading.Thread(target=beat, daemon=True, name=f"lease-{load['id']}")
     heart.start()
     try:
-        return run_load(load["id"], worker_id)
+        return run_load(load["id"], token)
     except Exception:  # noqa: BLE001 - the lease runs out and the load is looked at again
         log.exception("load %s: the run raised", load["id"])
         return None
@@ -370,7 +369,7 @@ def run_leased(load: dict, worker_id: str) -> Optional[dict]:
         stop.set()
         heart.join(timeout=5)
         try:
-            _release(load, worker_id)
+            _release(load, token)
         except Exception:  # noqa: BLE001
             log.exception("load %s: could not release its lease", load["id"])
 
@@ -392,12 +391,6 @@ def loop(stop: Optional[threading.Event] = None, worker_id: Optional[str] = None
     wid = worker_id or default_worker_id()
     slots = max(1, concurrency or settings.max_concurrent_jobs)
     running: set[Future] = set()
-    try:
-        freed = reclaim_own_leases(wid)
-        if freed:
-            log.warning("Contract load loop: freed %d lease(s) left by an earlier run of %s", freed, wid)
-    except Exception:  # noqa: BLE001 - the leases simply run out
-        log.exception("could not reclaim this worker's own leases")
     log.info("Contract load loop started (id=%s, concurrency=%d)", wid, slots)
     with ThreadPoolExecutor(max_workers=slots, thread_name_prefix="contract-load") as pool:
         while not stop.is_set():
