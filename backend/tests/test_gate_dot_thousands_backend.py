@@ -66,3 +66,18 @@ def test_runner_reads_the_dot_as_thousands_when_told(tmp_path):
     assert sorted(out["cantidad"].unique()) == [980, 1250, 12500]
     same = runner._apply_dot_thousands(df, "cantidad", str(p), "separator_dot_is_decimal")
     assert sorted(same["cantidad"].unique()) == [1.25, 12.5, 980.0]
+
+
+def test_runner_touches_only_dot_thousands_cells_and_refuses_a_mixed_column(tmp_path):
+    p = tmp_path / "mixed.csv"
+    p.write_text("sku,fecha,cantidad\nA,2025-01-01,3.50\nA,2025-01-02,1.250\n", encoding="utf-8")
+    df = pd.read_csv(p)
+    notes = []
+    out = runner._apply_dot_thousands(df, "cantidad", str(p), "separator_dot_is_thousands", notes)
+    assert sorted(out["cantidad"]) == sorted(df["cantidad"])          # refused: 3.50 is a decimal
+    assert any(n["error_id"] == "PREP_NUMBER_FORMAT_DOT_THOUSANDS_REFUSED" for n in notes)
+    q = tmp_path / "plain.csv"
+    q.write_text("sku,fecha,cantidad\nA,2025-01-01,980\nA,2025-01-02,1.250\n", encoding="utf-8")
+    d2 = pd.read_csv(q)
+    o2 = runner._apply_dot_thousands(d2, "cantidad", str(q), "separator_dot_is_thousands")
+    assert sorted(o2["cantidad"]) == [980, 1250]

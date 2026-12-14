@@ -375,6 +375,24 @@ def sales_key_columns(tenant_id: str, dataset_id: str, columns: list[str]) -> tu
     )
 
 
+def sales_fold_columns(tenant_id: str, dataset_id: str, columns: list[str]) -> tuple[list[str], list[str]]:
+    """(price columns, promotion flag columns) of this dataset's newest confirmed
+    mapping that exist in the file: what repeated lines of one day fold by
+    (quantity-weighted mean, any-of). Empty when nothing was mapped."""
+    from backend.sessions.data_gate import resolve_columns
+    rows = query(
+        "SELECT sc.columns_cfg FROM session_configs sc "
+        "JOIN sessions s ON s.id = sc.session_id AND s.tenant_id = sc.tenant_id "
+        "WHERE s.tenant_id = %s AND s.dataset_id = %s AND sc.columns_cfg IS NOT NULL "
+        "ORDER BY sc.updated_at DESC LIMIT 5", (tenant_id, dataset_id))
+    for row in rows:
+        cmap = resolve_columns(row["columns_cfg"]).get("canonical_mapping") or {}
+        price, promo = cmap.get("price"), cmap.get("promo")
+        if price or promo:
+            return ([price] if price in columns else [], [promo] if promo in columns else [])
+    return [], []
+
+
 async def append_file_source(
     tenant_id: str,
     user_id: str,
@@ -406,10 +424,15 @@ async def append_file_source(
 
     columns = [str(c) for c in dataset_preview(existing["file_path"], 1)["columns"]]
     date_col, key_cols, qty_col = sales_key_columns(tenant_id, source_id, columns)
+    from backend.datasets.service import get_dataset, stored_format_answers
+    dot_is_thousands = (stored_format_answers(get_dataset(tenant_id, source_id))
+                        .get("ambiguous_dot_thousands") == "separator_dot_is_thousands")
+    price_cols, flag_cols = sales_fold_columns(tenant_id, source_id, columns)
     try:
         merged, stats = await asyncio.to_thread(
             merge_sales, existing["file_path"], content, suffix,
             date_col=date_col, key_cols=key_cols, qty_col=qty_col,
+            dot_is_thousands=dot_is_thousands, price_cols=price_cols, flag_cols=flag_cols,
         )
     except SalesMergeError as e:
         raise AppError(e.code, str(e), status_code=_REJECTED, params=e.params) from e

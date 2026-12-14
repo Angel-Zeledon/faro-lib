@@ -42,7 +42,7 @@ def test_incoming_range_replaces_the_block_of_that_product_only(tmp_path):
     assert a1["2026-01-03"] == "30" and a1["2026-01-05"] == "50" and "2026-01-04" not in a1
     assert a1["2026-01-02"] == "2" and a1["2026-01-06"] == "6"       # outside the range: kept
     assert sum(1 for r in rows if r["sku"] == "B1") == 5             # other product untouched
-    assert stats["replaced"] == 3 and stats["added"] == 0
+    assert stats["replaced"] == 2 and stats["removed"] == 1 and stats["added"] == 0
 
 
 def test_stats_never_negative_and_same_file_twice_is_stable(tmp_path):
@@ -73,3 +73,30 @@ def test_store_is_part_of_the_key(tmp_path):
     rows = list(csv.DictReader(io.StringIO(out.decode())))
     assert sorted((r["tienda"], r["fecha"], r["cantidad"]) for r in rows) == [
         ("N", "2026-01-01", "1"), ("N", "2026-01-02", "5"), ("S", "2026-01-01", "2")]
+
+
+# ── Fix round 1 ──────────────────────────────────────────────────────────────
+
+def test_removed_days_are_counted_apart_from_replaced(tmp_path):
+    rows, stats = _merge(tmp_path, "sku,fecha,cantidad\nA1,2026-01-03,30\nA1,2026-01-06,60\n")
+    # stored 03,04,05,06 sit in the range: 03 and 06 are replaced, 04 and 05 are removed
+    assert stats["replaced"] == 2 and stats["removed"] == 2
+
+
+def test_folded_quantities_follow_the_datasets_dot_thousands_answer(tmp_path):
+    p = tmp_path / "h.csv"
+    p.write_text(HISTORY, encoding="utf-8")
+    out, _ = merge_sales(str(p), b"sku,fecha,cantidad\nA1,2026-01-11,1.250\nA1,2026-01-11,2.000\n", ".csv",
+                         date_col="fecha", key_cols=["sku"], qty_col="cantidad", dot_is_thousands=True)
+    got = [r["cantidad"] for r in csv.DictReader(io.StringIO(out.decode())) if r["fecha"] == "2026-01-11"]
+    assert got == ["3250"]
+
+
+def test_folded_promo_is_any_of_and_price_is_quantity_weighted(tmp_path):
+    p = tmp_path / "h.csv"
+    p.write_text("sku,fecha,cantidad,precio,promo\nA1,2026-01-01,1,10,0\n", encoding="utf-8")
+    out, _ = merge_sales(str(p), b"sku,fecha,cantidad,precio,promo\nA1,2026-01-02,1,10,0\nA1,2026-01-02,3,20,1\n",
+                         ".csv", date_col="fecha", key_cols=["sku"], qty_col="cantidad",
+                         price_cols=["precio"], flag_cols=["promo"])
+    row = [r for r in csv.DictReader(io.StringIO(out.decode())) if r["fecha"] == "2026-01-02"][0]
+    assert row["cantidad"] == "4" and row["promo"] == "1" and row["precio"] == "17.5"

@@ -1665,7 +1665,7 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  finally { setDeletingId(false) }
  }
 
- // Add (the default: never removes a row) or replace the whole file.
+ // Add (the default: sums repeated lines, replaces the days the file covers) or replace the whole file.
  const [updateMode, setUpdateMode] = useState<'append' | 'replace'>('append')
  const [appendNote, setAppendNote] = useState<string | null>(null)
  const replaceFile = async (file: File) => {
@@ -1676,9 +1676,9 @@ function SourceDetail({ source, onUpdated, onDeleted, onBack, onDatasetCreated }
  const r = await appendFileSource(source.id, fd)
  const a = r.append
  setAppendNote(t('data.append_done', {
- added: a.added.toLocaleString(), replaced: a.replaced.toLocaleString(),
+ added: a.added.toLocaleString(), replaced: a.replaced.toLocaleString(), removed: (a.removed ?? 0).toLocaleString(),
  total: a.total_rows.toLocaleString(), products: a.products_new.toLocaleString(),
- }) + (a.skipped_unreadable_date ? ' ' + t('data.append_skipped', { n: a.skipped_unreadable_date.toLocaleString() }) : ''))
+ }) + (a.aggregated ? ' ' + t('data.append_folded', { n: a.aggregated.toLocaleString() }) : '') + (a.skipped_unreadable_date ? ' ' + t('data.append_skipped', { n: a.skipped_unreadable_date.toLocaleString() }) : ''))
  } else {
  await replaceFileSource(source.id, fd)
  }

@@ -1243,27 +1243,39 @@ def _apply_dot_thousands(df, target_col: str, path: str, choice: "str | None",
 
     A CSV reaches the engine with "1.250" already read as 1.25 (the decimal
     reading is the loader's), so only "thousands" needs work: the column is read
-    again as written and its dots dropped. "decimal" is what the loader did."""
+    again as written and ONLY the cells shaped like a thousands group
+    (`1.250`, `12.500.000`) lose their dots. The answer is remembered on the
+    dataset and meets every later file, so a column that also holds a cell that
+    can only be a decimal ("3.50", "0.125") is left alone and said so: those
+    cells must not be scaled by an answer given about another file."""
     if choice == "separator_dot_is_decimal":
         return df          # the loader's own reading
     if choice != "separator_dot_is_thousands" or target_col not in df.columns:
         return df
     import pandas as pd
     from backend.dataframes.io import read_column_as_text
+    from forecasting_core.data.gate import _ANY_COMMA_DECIMAL, _DOT_DECIMAL, _DOT_THEN_THREE
     raw = read_column_as_text(path, target_col)
     if raw is None or not df.index.isin(raw.index).all():
         log.warning("dot-thousands answer not applied to %r: the file could not be re-read", target_col)
         return df
-    raw = raw.reindex(df.index)
-    text = raw.dropna().astype(str).str.strip().str.replace(".", "", regex=False)
-    numeric = pd.to_numeric(text, errors="coerce")
+    text = raw.reindex(df.index).dropna().astype(str).str.strip()
+    if text.str.contains(_DOT_DECIMAL).any() or text.str.contains(_ANY_COMMA_DECIMAL).any():
+        log.warning("dot-thousands answer not applied to %r: the column also holds decimals", target_col)
+        _note(notes, "PREP_NUMBER_FORMAT_DOT_THOUSANDS_REFUSED", "warning", column=target_col)
+        return df
+    hit = text.str.match(_DOT_THEN_THREE)
+    if not hit.any():
+        return df
+    numeric = pd.to_numeric(text[hit].str.replace(".", "", regex=False), errors="coerce")
     if numeric.isna().any():
-        log.warning("dot-thousands answer not applied to %r: some cells are not numbers", target_col)
         return df
     out = df.copy()
-    out[target_col] = numeric.reindex(df.index)
+    col = out[target_col].astype(float)
+    col.loc[numeric.index] = numeric
+    out[target_col] = col
     _note(notes, "PREP_NUMBER_FORMAT_DOT_THOUSANDS", "warning",
-          n_rows=int(numeric.notna().sum()), column=target_col)
+          n_rows=int(hit.sum()), column=target_col)
     return out
 
 
