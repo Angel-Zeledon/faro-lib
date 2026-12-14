@@ -74,12 +74,17 @@ async def _spool_body(request: Request, cap: int) -> tempfile.SpooledTemporaryFi
     return spool
 
 
-def _envelope(raw: Any, request: Request) -> tuple[dict, Optional[str], Optional[str], Optional[str]]:
-    manifest = parse_manifest(raw.get("manifest") if isinstance(raw, dict) else request.query_params.get("manifest"))
-    source = request.query_params
-    get = (lambda k: raw.get(k)) if isinstance(raw, dict) else (lambda k: source.get(k))
-    entity = get("entity") or manifest.get("entity")
-    return manifest, entity, get("source_id") or manifest.get("source_id"), get("recipe_id") or manifest.get("recipe_id")
+def _envelope(body: dict, request: Request) -> tuple[dict, Optional[str], Optional[str], Optional[str]]:
+    """entity, source_id, recipe_id and manifest of a small push: from the body, else from the query
+    (the same places a large push must use)."""
+    query = request.query_params
+    manifest = parse_manifest(body.get("manifest") or request.headers.get("x-contract-manifest")
+                              or query.get("manifest"))
+
+    def pick(key: str) -> Optional[str]:
+        return body.get(key) or query.get(key) or manifest.get(key)
+
+    return manifest, pick("entity"), pick("source_id"), pick("recipe_id")
 
 
 @router.post("/loads", status_code=202)
@@ -108,10 +113,22 @@ async def create_load(request: Request, user: CurrentUser = Depends(require_anal
         size = spool.seek(0, 2)
         spool.seek(0)
         if size > _PUSH_INLINE_BYTES or size > cap:
-            manifest = parse_manifest(request.query_params.get("manifest"))
-            entity = request.query_params.get("entity") or manifest.get("entity")
-            source_id = request.query_params.get("source_id") or manifest.get("source_id")
-            recipe_id = request.query_params.get("recipe_id") or manifest.get("recipe_id")
+            # The body is not read here, so what the load needs to be created comes with the request:
+            # entity and source_id in the query; recipe_id in the query; the rest of the manifest
+            # (mode, scope, contract_version, ...) in the query's `manifest` or an X-Contract-Manifest header.
+            query = request.query_params
+            entity, source_id = query.get("entity"), query.get("source_id")
+            if not entity or not source_id:
+                spool.close()
+                raise AppError("contract.push.envelope_in_query",
+                               "A push larger than a preview needs entity and source_id in the URL.",
+                               status_code=422, params={"limit_bytes": _PUSH_INLINE_BYTES})
+            try:
+                manifest = parse_manifest(request.headers.get("x-contract-manifest") or query.get("manifest"))
+            except BaseException:
+                spool.close()
+                raise
+            recipe_id = query.get("recipe_id") or manifest.get("recipe_id")
             file = UploadFile(file=spool, filename="push.json")
         else:
             try:
@@ -127,10 +144,10 @@ async def create_load(request: Request, user: CurrentUser = Depends(require_anal
                 raise AppError("contract_rows_invalid", "`rows` must be a non-empty list of objects.",
                                status_code=422)
             manifest, entity, source_id, recipe_id = _envelope(body, request)
-    _check_entity(entity)
-    if entity:
-        manifest = {**manifest, "entity": entity}
     try:
+        _check_entity(entity)
+        if entity:
+            manifest = {**manifest, "entity": entity}
         load = await run_in_threadpool(
             lambda: loads.create_load(
                 user.tenant_id, user.user_id, source_id=source_id or f"ui:{user.user_id}", entity=entity,

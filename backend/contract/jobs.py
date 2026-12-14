@@ -223,10 +223,12 @@ def _jsonl_headers(path: Path) -> tuple[list[str], int]:
     return first, count
 
 
-def _materialise_push(load: dict, path: Path, owner: Optional[str]) -> dict:
+def _materialise_push(load: dict, path: Path, owner: Optional[str]) -> tuple[dict, Optional[dict]]:
     """A large JSON push is stored as sent (`raw.json`); the rows are read here, not in the API, and
-    written as the normalised `raw.jsonl` every later step reads. The body's `entity`, when the push
-    did not name one in its query, is taken from it."""
+    written as the normalised `raw.jsonl` every later step reads. The load's `file_sha256` becomes the
+    hash of those normalised rows, so the same rows pushed small (normalised in the API) or large are
+    one load: when an applied twin exists, the load ends `applied` as no-changes. Returns the load and,
+    in that case, the finished row."""
     import json
     unreadable = _Block(Issue("contract.file.unreadable", "block", {"name": path.name}))
     try:
@@ -238,15 +240,28 @@ def _materialise_push(load: dict, path: Path, owner: Optional[str]) -> dict:
     if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
         raise unreadable
     raw = paths.load_raw_jsonl(load["tenant_id"], load["id"])
-    loads._write_jsonl(raw, rows)
-    entity = body.get("entity") if isinstance(body.get("entity"), str) else None
+    sha = loads._write_jsonl(raw, rows)
+    named = body.get("entity") if isinstance(body.get("entity"), str) else None
     row = query_one(
-        """UPDATE data_loads SET file_path = %s, entity = COALESCE(entity, %s), updated_at = NOW()
+        """UPDATE data_loads SET file_path = %s, file_sha256 = %s, entity = COALESCE(entity, %s), updated_at = NOW()
            WHERE id = %s AND (%s::text IS NULL OR lease_owner = %s) RETURNING *""",
-        (str(raw), entity, load["id"], owner, owner))
+        (str(raw), sha, named, load["id"], owner, owner))
     if row is None:
         raise loads.lease_lost(load["id"])
-    return loads._clean(row)
+    load = loads._clean(row)
+    if load["entity"] and owner is not None:
+        with transaction() as conn:
+            query_one("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                      (loads.idempotency_key(load["tenant_id"], load["source_id"], load["entity"], sha,
+                                             load["recipe_revision"]),), conn=conn)
+            twin = loads._previous_applied(load["tenant_id"], load["source_id"], load["entity"], sha,
+                                           load["recipe_revision"], conn=conn)
+            if twin:
+                done = loads.mark_no_changes(load["tenant_id"], load["id"], twin["id"], owner=owner, conn=conn)
+                if done is None:
+                    raise loads.lease_lost(load["id"])
+                return load, done
+    return load, None
 
 
 def _resolve_entity(load: dict, headers: list[str]) -> Optional[str]:
@@ -294,7 +309,9 @@ def _stage(load: dict, owner: Optional[str]) -> dict:
         raise _Block(Issue("contract.file.unreadable", "block", {"name": _file_name(load)}))
     _check_size(load, path)
     if path.suffix.lower() == ".json":
-        load = _materialise_push(load, path, owner)
+        load, finished = _materialise_push(load, path, owner)
+        if finished is not None:
+            return finished
         path = Path(load["file_path"])
     if not _version_supported((load.get("manifest") or {}).get("contract_version")):
         raise _Block(Issue("contract.file.version_unsupported", "block",

@@ -824,7 +824,7 @@ def test_multipart_content_length_is_checked_before_the_form_is_parsed(client, a
 def test_a_chunked_json_push_past_the_cap_is_a_failed_load(client, analyst_headers, test_tenant, monkeypatch):
     monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 300)
     body = json.dumps({"entity": "suppliers", "rows": ROWS * 20}).encode()
-    resp = client.post(f"{BASE}/loads", headers={**analyst_headers, "content-type": "application/json"},
+    resp = client.post(f"{BASE}/loads?entity=suppliers&source_id=erp", headers={**analyst_headers, "content-type": "application/json"},
                        content=(body[i:i + 100] for i in range(0, len(body), 100)))
     assert resp.status_code == 202 and resp.json()["data"]["status"] == "failed"
     row = query_one("SELECT error, file_path FROM data_loads WHERE id = %s", (resp.json()["data"]["load_id"],))
@@ -837,7 +837,7 @@ def test_a_large_json_push_is_stored_raw_and_materialised_by_the_worker(client, 
     register_applier(SupplierApplier())
     monkeypatch.setattr(data_contract, "_PUSH_INLINE_BYTES", 50)
     body = {"entity": "suppliers", "rows": ROWS}
-    resp = client.post(f"{BASE}/loads?source_id=erp", headers=analyst_headers, json=body)
+    resp = client.post(f"{BASE}/loads?entity=suppliers&source_id=erp", headers=analyst_headers, json=body)
     assert resp.status_code == 202, resp.text
     load_id = resp.json()["data"]["load_id"]
     row = query_one("SELECT * FROM data_loads WHERE id = %s", (load_id,))
@@ -1097,7 +1097,7 @@ def test_a_large_push_and_a_small_one_of_the_same_rows_are_the_same_load(client,
     first = small.json()["data"]["load_id"]
     assert small.status_code == 202
     jobs.run_once("w1")
-    _ready(tid, first)
+    loads.transition(tid, first, "ready")
     appliers.request_apply(tid, first, None)
     jobs.run_once("w1")
     assert _status(first) == "applied"

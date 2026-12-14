@@ -217,6 +217,22 @@ def _previous_applied(tenant_id: str, source_id: str, entity: str, sha: str,
     )
 
 
+def mark_no_changes(tenant_id: str, load_id: str, twin_id: str, *, owner: str, conn) -> Optional[dict]:
+    """A load being staged turned out to repeat an applied one: end it `applied` with `no_changes_of`
+    and its `no_changes` issue, the way `create_load` does for a file it recognises at once. The one
+    edge into `applied` that does not come from `applying`, so it is a compare-and-set on the status
+    (`staging`) and the lease token. None when the load was no longer this worker's."""
+    row = query_one(
+        """UPDATE data_loads SET status = 'applied', no_changes_of = %s, applied_at = NOW(), updated_at = NOW(),
+                  attempts = 0, lease_owner = NULL, lease_until = NULL, error = NULL
+           WHERE tenant_id = %s AND id = %s AND status = 'staging' AND lease_owner = %s RETURNING *""",
+        (twin_id, tenant_id, load_id, owner), conn=conn)
+    if row is None:
+        return None
+    add_issues(load_id, [Issue(NO_CHANGES_CODE, "info", {"previous_load_id": twin_id})], conn=conn)
+    return _clean(row)
+
+
 def create_load(tenant_id: str, user_id: Optional[str], *, source_id: str, entity: Optional[str],
                 manifest: dict, file_path: Optional[str] = None, file_sha256: Optional[str] = None,
                 rows: Optional[list[dict]] = None, recipe_id: Optional[str] = None,
