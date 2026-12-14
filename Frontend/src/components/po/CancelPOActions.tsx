@@ -7,10 +7,14 @@
  * while nothing was received and the order is not marked paid; the server
  * refuses both cases too, and its refusal is shown as it comes back.
  * Reopening is the undo and restores everything exactly.
+ *
+ * A part-received order offers "Cerrar saldo" instead: what arrived is all
+ * that will arrive, so the rest stops counting as on its way and the
+ * supplier's lead time is learned from the receptions. "Reabrir saldo" undoes it.
  */
 import { useState } from 'react'
-import { Ban, RotateCcw } from 'lucide-react'
-import { cancelPO, uncancelPO } from '@/lib/api'
+import { Ban, CircleSlash, RotateCcw } from 'lucide-react'
+import { cancelPO, closePOBalance, reopenPOBalance, uncancelPO } from '@/lib/api'
 import { useErrorDetail } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -44,11 +48,12 @@ export function CancelledBadge({ cancelledAt }: { cancelledAt?: string | null })
   )
 }
 
-export function CancelPOActions({ poLogId, receptionStatus, paidAt, cancelledAt, onChanged }: {
+export function CancelPOActions({ poLogId, receptionStatus, paidAt, cancelledAt, balanceClosedAt, onChanged }: {
   poLogId: string
   receptionStatus?: string | null
   paidAt?: string | null
   cancelledAt?: string | null
+  balanceClosedAt?: string | null
   onChanged?: () => void
 }) {
   const { t } = useLanguage()
@@ -62,7 +67,10 @@ export function CancelPOActions({ poLogId, receptionStatus, paidAt, cancelledAt,
   const status = receptionStatus || 'pending'
   // Nothing received and not paid — the server's own two refusals.
   const canCancel = !cancelled && !paidAt && (status === 'pending' || status === 'not_received')
-  if (!cancelled && !canCancel) return null
+  // Part received: the rest can be closed (the server refuses any other state).
+  const canCloseBalance = !cancelled && !balanceClosedAt && status === 'partial'
+  const canReopenBalance = !cancelled && Boolean(balanceClosedAt)
+  if (!cancelled && !canCancel && !canCloseBalance && !canReopenBalance) return null
 
   async function run(action: () => Promise<unknown>, titleKey: string,
                      messageKey: string, actionKey: string, danger: boolean) {
@@ -90,6 +98,22 @@ export function CancelPOActions({ poLogId, receptionStatus, paidAt, cancelledAt,
                                    'po.cancel_confirm_message', 'po.cancel_confirm_action', true)}
                 style={{ ...BTN, cursor: busy ? 'not-allowed' : 'pointer' }}>
           <Ban size={11} aria-hidden="true" /> {t('po.cancel_btn')}
+        </button>
+      )}
+      {canCloseBalance && (
+        <button disabled={busy}
+                onClick={() => run(() => closePOBalance(poLogId), 'po.close_balance_confirm_title',
+                                   'po.close_balance_confirm_message', 'po.close_balance_confirm_action', true)}
+                style={{ ...BTN, cursor: busy ? 'not-allowed' : 'pointer' }}>
+          <CircleSlash size={11} aria-hidden="true" /> {t('po.close_balance_btn')}
+        </button>
+      )}
+      {canReopenBalance && (
+        <button disabled={busy}
+                onClick={() => run(() => reopenPOBalance(poLogId), 'po.reopen_balance_confirm_title',
+                                   'po.reopen_balance_confirm_message', 'po.reopen_balance_confirm_action', false)}
+                style={{ ...BTN, cursor: busy ? 'not-allowed' : 'pointer' }}>
+          <RotateCcw size={11} aria-hidden="true" /> {t('po.reopen_balance_btn')}
         </button>
       )}
       {cancelled && (

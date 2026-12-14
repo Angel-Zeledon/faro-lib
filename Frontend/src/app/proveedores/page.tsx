@@ -151,6 +151,7 @@ interface SupplierForm {
   lead_time_days: string
   lead_time_std:  string
   review_period_days: string
+  over_delivery_tolerance_pct: string
   payment_terms:  string
   erp_code:       string
   notes:          string
@@ -185,7 +186,7 @@ const planNumber = (text: string) => {
  * chose it.
  */
 function blankForm(name = ''): SupplierForm {
-  return { name, email: '', phone: '', whatsapp: '', lead_time_days: '', lead_time_std: '', review_period_days: '', payment_terms: '', erp_code: '', notes: '',
+  return { name, email: '', phone: '', whatsapp: '', lead_time_days: '', lead_time_std: '', review_period_days: '', over_delivery_tolerance_pct: '', payment_terms: '', erp_code: '', notes: '',
     min_order_value: '', min_order_units: '', shipment_capacity_m3: '', shipment_capacity_kg: '', shipment_cost: '' }
 }
 
@@ -202,6 +203,9 @@ function supplierToForm(s: Supplier): SupplierForm {
     // supplier's declared spread (supply-chain audit 2026-12-13).
     lead_time_std:  s.lead_time_std != null ? String(s.lead_time_std) : '',
     review_period_days: s.review_period_days ? String(s.review_period_days) : '',
+    // Empty when nobody declared it: receptions then allow 0 %, labelled as
+    // StockAI's default rather than the supplier's agreement.
+    over_delivery_tolerance_pct: s.over_delivery_tolerance_pct != null ? String(s.over_delivery_tolerance_pct) : '',
     payment_terms:  s.payment_terms ?? '',
     erp_code:       s.erp_code ?? '',
     notes:          s.notes ?? '',
@@ -354,6 +358,24 @@ function SupplierFormPanel({
                  placeholder={t('suppliers.form_review_period_placeholder')}
                  value={form.review_period_days} onChange={set('review_period_days')}
                  aria-label={t('suppliers.form_review_period_label')} />
+        </Field>
+
+        {/* How much more than ordered a reception may book for this supplier.
+            Empty = not declared: receptions refuse any excess, exactly as
+            before, and the refusal says the 0 % is StockAI's default. */}
+        <Field
+          label={
+            <Tooltip text={t('suppliers.form_over_delivery_tip')}>
+              <span>{t('suppliers.form_over_delivery_label')}</span>
+              <Info size={9} color={C.dim} style={{ opacity: 0.5 }} aria-hidden="true" />
+            </Tooltip>
+          }
+          labelStyle={FORM_LABEL_STYLE}
+        >
+          <Input name="supplier_over_delivery_tolerance_pct" type="number" min={0} max={100} step="any"
+                 placeholder={t('suppliers.form_over_delivery_placeholder')}
+                 value={form.over_delivery_tolerance_pct} onChange={set('over_delivery_tolerance_pct')}
+                 aria-label={t('suppliers.form_over_delivery_label')} />
         </Field>
       </div>
 
@@ -524,6 +546,9 @@ function SupplierSheet({ supplier, onClose, onEdit, onDelete, missingContact, sl
             <div><div style={factLabel}>{t('suppliers.table_variability')}</div><div style={factValue}>{s.lead_time_std != null ? `±${s.lead_time_std}d` : '—'}</div></div>
             <div><div style={factLabel}>{t('suppliers.table_payment_terms')}</div><div style={factValue}>{s.payment_terms || '—'}</div></div>
             <div><div style={factLabel}>{t('suppliers.form_review_period_label')}</div><div style={factValue}>{s.review_period_days ? `${s.review_period_days}d` : '—'}</div></div>
+            <div><div style={factLabel}>{t('suppliers.form_over_delivery_label')}</div><div style={factValue}>{s.over_delivery_tolerance_pct != null
+              ? `${s.over_delivery_tolerance_pct}%`
+              : t('suppliers.over_delivery_default', { pct: 0 })}</div></div>
             <div><div style={factLabel}>{t('suppliers.form_min_order_value_label')}</div><div style={factValue}>{s.min_order_value ? formatMoney(s.min_order_value) : '—'}</div></div>
             <div><div style={factLabel}>{t('suppliers.form_capacity_m3_label')}</div><div style={factValue}>{s.shipment_capacity_m3 ? `${s.shipment_capacity_m3} m³` : '—'}</div></div>
           </div>
@@ -843,6 +868,9 @@ function SuppliersPageInner() {
       // 0 means "no declared cadence" and reproduces the old arithmetic
       // exactly, so an empty box must send 0 rather than nothing.
       review_period_days: readNumber(form.review_period_days) ?? 0,
+      // Empty = not declared (null): the reception uses 0 %, labelled default.
+      over_delivery_tolerance_pct: form.over_delivery_tolerance_pct.trim() === ''
+        ? null : readNumber(form.over_delivery_tolerance_pct),
       payment_terms:  form.payment_terms || null,
       // An empty box clears the code (the server stores it as none).
       erp_code:       form.erp_code.trim(),
