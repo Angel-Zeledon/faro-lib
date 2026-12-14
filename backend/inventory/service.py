@@ -5559,6 +5559,35 @@ def _weekly_cycle_measurable(n_points: int) -> bool:
     return n_points - 1 >= 2 * _SPIKE_CYCLE_LAG
 
 
+_SPIKE_REPEAT_CORR = 0.8        # week 2 vs week 1, on a curve too short for (c)
+_SPIKE_REPEAT_TOLERANCE = 0.25  # ...and no day pair apart by more than this x level
+
+
+def _second_week_repeats_the_first(values: list[float]) -> bool:
+    """On a curve too short for `_is_weekly_cycle` (< 15 points) but holding
+    two weeks: True when the 7 day pairs (day i, day i + 7) correlate >= 0.8
+    AND no pair differs by more than a quarter of the curve's level (its mean
+    over the two weeks). Weekly batching repeats its week; a step does not:
+    one of its weeks is flat (no correlation), or the pairs differ by the step.
+    False when there are not two weeks, or a week is flat (undefined)."""
+    lag = _SPIKE_CYCLE_LAG
+    if len(values) < 2 * lag:
+        return False
+    first, second = values[:lag], values[lag:2 * lag]
+    level = sum(first + second) / (2 * lag)
+    if level <= 0:
+        return False
+    if max(abs(a - b) for a, b in zip(first, second)) > _SPIKE_REPEAT_TOLERANCE * level:
+        return False
+    m1, m2 = sum(first) / lag, sum(second) / lag
+    d1 = [a - m1 for a in first]
+    d2 = [b - m2 for b in second]
+    den = math.sqrt(sum(a * a for a in d1) * sum(b * b for b in d2))
+    if den <= 0:
+        return False
+    return sum(a * b for a, b in zip(d1, d2)) / den >= _SPIKE_REPEAT_CORR
+
+
 def _is_weekly_cycle(values: list[float]) -> bool:
     """True when the curve repeats every 7 days (weekly batches, weekday
     pattern). Measured on the day-to-day CHANGES, not the levels: a real
@@ -5618,11 +5647,12 @@ def get_demand_spikes(
     the week in question.
 
     (c) needs two full weeks of day-to-day changes, i.e. a daily curve of at
-    least 15 points; a 14-day horizon has 14. On such a curve the cycle cannot
-    be measured, so the baseline spans at least one full week instead of the
-    lead time alone (`_SPIKE_WINDOW_DAYS` points): a weekly pattern is then
-    averaged on both sides of (a), and a lead time shorter than a week can no
-    longer compare a batch week against batch-free days (Wave A polish).
+    least 15 points; a 14-day horizon has 14. On such a curve the baseline
+    stays the lead-time mean, and the alert is skipped only when week 2
+    repeats week 1 (`_second_week_repeats_the_first`: the 7 day pairs
+    correlate >= 0.8 and none differs by more than a quarter of the curve's
+    level), which is what weekly batching looks like; a real step does not
+    repeat its first week (Wave A polish, fix round 1 ruling).
     """
     from datetime import date as _date
 
@@ -5662,15 +5692,9 @@ def get_demand_spikes(
         lead = int(item.get("lead_time_days") or DEFAULT_LEAD_TIME_DAYS)
         days_per_step = _days_per_period(period)
         lt_steps = _steps_for_lead_time(lead, period)
-        # (c) can only run on a daily curve long enough to measure a weekly
-        # cycle; without it the baseline covers at least one full week (see
-        # the docstring).
-        cycle_measurable = days_per_step == 1 and _weekly_cycle_measurable(len(curve))
-        base_steps = (lt_steps if days_per_step != 1 or cycle_measurable
-                      else max(lt_steps, _SPIKE_WINDOW_DAYS))
         # The lead-time mean of the SAME curve the window is read from, so both
         # sides of the comparison are one model in one unit.
-        lt_points = curve[:base_steps]
+        lt_points = curve[:lt_steps]
         baseline = sum(c["value"] for c in lt_points) / len(lt_points)
         if not baseline or baseline <= 0:
             continue
@@ -5689,8 +5713,13 @@ def get_demand_spikes(
         if sigma > 0 and excess <= _SPIKE_SIGMA_MULTIPLE * sigma:
             continue
         # (c) a weekly cycle (sell-in batches, weekday pattern) is not a spike.
-        if cycle_measurable and _is_weekly_cycle([c["value"] for c in curve]):
-            continue
+        # Too short to measure it (< 15 daily points): a second week that
+        # repeats the first is the same evidence, read directly.
+        if days_per_step == 1:
+            values = [c["value"] for c in curve]
+            if (_is_weekly_cycle(values) if _weekly_cycle_measurable(len(values))
+                    else _second_week_repeats_the_first(values)):
+                continue
 
         peak_date: Optional[object] = None
         days_until = peak["step"] + 1

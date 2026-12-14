@@ -160,10 +160,10 @@ def test_the_response_shape_is_unchanged():
 
 # -- A curve too short for the weekly-cycle test (Wave A polish, Task 4 minor) --
 # Rule (c) needs two full weeks of day-to-day changes (15 points). A 14-day
-# horizon has 14: the cycle cannot be measured, and a lead time shorter than a
-# week could compare a batch week against batch-free days. On such a curve the
-# baseline spans at least one full week, so a weekly pattern is averaged on
-# both sides of the comparison.
+# horizon has 14. Ruling (fix round 1): the baseline stays the lead-time mean;
+# on such a curve the alert is skipped only when week 2 repeats week 1 (the
+# 7 day pairs correlate >= 0.8 AND no pair differs by more than a quarter of
+# the curve's level), which is what weekly batching looks like.
 
 @pytest.mark.parametrize("offset", range(7))
 @pytest.mark.parametrize("lead", [1, 3, 5])
@@ -173,9 +173,31 @@ def test_a_14_day_curve_of_weekly_batches_is_not_a_spike(offset, lead):
     assert _spikes(values, lead) == [], f"offset={offset} lead={lead}"
 
 
+@pytest.mark.parametrize("offset", range(7))
+def test_a_14_day_weekly_pattern_with_noise_is_not_a_spike(offset):
+    rng = random.Random(offset)
+    week = [5.0 + (70.0 if (i + offset) % 7 == 0 else 0.0) for i in range(7)]
+    values = week + [v + rng.uniform(-1.0, 1.0) for v in week]
+    assert _spikes(values, 1) == []
+
+
 def test_a_real_step_on_a_14_day_curve_is_still_a_spike():
     values = [10.0] * 7 + [30.0] * 7
     (a,) = _spikes(values, 3)
-    # Baseline over the first full week (10), the higher week (30): +200 %.
+    # Lead-time baseline (10), the higher week (30): +200 %.
     assert a["baseline_diaria"] == 10.0 and a["peak_value"] == 30.0
     assert a["uplift_pct"] == 200
+
+
+def test_a_50pct_step_from_day_1_on_a_14_day_curve_is_a_spike():
+    values = [10.0] + [15.0] * 13
+    (a,) = _spikes(values, 1)
+    assert a["baseline_diaria"] == 10.0 and a["peak_value"] == 15.0
+    assert a["uplift_pct"] == 50
+
+
+@pytest.mark.parametrize("lead", [1, 2, 3])
+def test_a_tripling_from_day_3_on_a_14_day_curve_is_a_spike(lead):
+    values = [10.0] * 3 + [30.0] * 11
+    (a,) = _spikes(values, lead)
+    assert a["baseline_diaria"] == 10.0 and a["peak_value"] == 30.0
