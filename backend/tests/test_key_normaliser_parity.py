@@ -21,8 +21,9 @@ def _pre_contract_supplier_key(name):
     return " ".join(bare.split()).casefold()
 
 
-def test_corpus_has_200_names():
-    assert len(CORPUS) == 200 and len(set(CORPUS)) == 200
+def test_corpus_has_200_names_plus_3_invisible_character_names():
+    assert len(CORPUS) == 203 and len(set(CORPUS)) == 203
+    assert {"Ñu", "", "   "} <= set(CORPUS)
 
 
 def _invisible(n):

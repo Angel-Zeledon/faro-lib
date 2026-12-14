@@ -217,3 +217,15 @@ def test_trailing_junk_after_a_date_is_rejected():
     for bad in ("30/11/2026 hola", "2026-11-30xyz", "30/11/2026 25"):
         with pytest.raises(FormatError):
             parse_date(bad)
+
+
+@pytest.mark.parametrize("raw", ["30/11/2026 10:30 pm", "30/11/2026 10:30 p. m.", "30/11/2026 10:30 a.m.",
+                                 "30/11/2026 10:30:15 PM", "30/11/2026 10:30p.m.", "2026-11-30 10:30 AM"])
+def test_twelve_hour_times_keep_the_date(raw):
+    assert parse_date(raw) == date(2026, 11, 30)
+
+
+def test_other_trailing_junk_still_rejected_after_am_pm():
+    for bad in ("30/11/2026 10:30 pmx", "30/11/2026 10:30 xm", "30/11/2026 pm"):
+        with pytest.raises(FormatError):
+            parse_date(bad)
