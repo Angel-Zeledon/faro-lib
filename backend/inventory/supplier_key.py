@@ -49,3 +49,12 @@ def by_supplier_key(mapping: Mapping[str, V]) -> dict[str, V]:
         if key and key not in out:
             out[key] = mapping[name]
     return out
+
+
+def display_spelling(current: Optional[str], other: Optional[str]) -> str:
+    """The spelling shown for a supplier seen under several: the alphabetically
+    first, so every screen (scorecard, drift alerts) names it the same way
+    whatever order its rows arrive in."""
+    if not current:
+        return other or ""
+    return min(current, other) if other else current

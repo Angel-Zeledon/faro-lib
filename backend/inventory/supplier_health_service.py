@@ -23,7 +23,7 @@ import statistics
 from typing import Optional
 
 from backend.db.connection import query
-from backend.inventory.supplier_key import supplier_key
+from backend.inventory.supplier_key import display_spelling, supplier_key
 
 log = logging.getLogger(__name__)
 
@@ -277,7 +277,7 @@ def get_lead_time_deviations(tenant_id: str) -> list[dict]:
     for r in rows:
         key = supplier_key(r["supplier"])
         by_supplier.setdefault(key, []).append(r)
-        display_name.setdefault(key, r["supplier"])
+        display_name[key] = display_spelling(display_name.get(key), r["supplier"])
 
     out: list[dict] = []
     for key, obs in by_supplier.items():

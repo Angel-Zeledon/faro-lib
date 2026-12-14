@@ -19,7 +19,7 @@ from typing import Any, Optional
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
 from backend.inventory.lead_time_stats import supplier_lead_time_stats
-from backend.inventory.supplier_key import supplier_key
+from backend.inventory.supplier_key import display_spelling, supplier_key
 from backend.inventory.value_completeness import is_value_complete, unconverted_line_sql
 from backend.inventory.defaults import (
     DEFAULT_LEAD_TIME_DAYS,
@@ -916,7 +916,7 @@ def _scorecard_lead_rows(tenant_id: str) -> list[dict]:
         if not key or o.get("lead_time_days") is None:
             continue
         g = groups.setdefault(key, {"name": o["supplier"], "days": [], "last": None})
-        g["name"] = min(g["name"], o["supplier"])
+        g["name"] = display_spelling(g["name"], o["supplier"])
         g["days"].append(float(o["lead_time_days"]))
         if o.get("observed_at") is not None and (g["last"] is None or o["observed_at"] > g["last"]):
             g["last"] = o["observed_at"]
@@ -952,7 +952,7 @@ def _merge_spellings_per_order(rows: list[dict]) -> list[dict]:
         if m is None:
             merged[(key, r["po_log_id"])] = {**r, "supplier_key": key}
             continue
-        m["supplier"] = min(m["supplier"], r["supplier"])
+        m["supplier"] = display_spelling(m["supplier"], r["supplier"])
         for f in ("total_received", "order_total", "n_lines", "n_lines_costed", "n_lines_unconverted"):
             m[f] = (m.get(f) or 0) + (r.get(f) or 0)
         if r.get("purchased_value") is not None:

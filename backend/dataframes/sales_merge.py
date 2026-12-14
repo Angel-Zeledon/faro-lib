@@ -155,9 +155,14 @@ def merge_sales(existing_path: str, incoming: bytes, incoming_suffix: str, *,
         price_pos = [cols.index(c) for c in (price_cols or []) if c in cols]
         flag_pos = [cols.index(c) for c in (flag_cols or []) if c in cols]
         drop_rows: list = []
-        for g in repeated_groups:
-            rows = new[gid.to_numpy() == g]
+        # One pass over the repeated rows only (never a scan of the whole file
+        # per group).
+        rep_mask = gid.isin(repeated_groups).to_numpy()
+        rep = new[rep_mask]
+        rep_gid = gid.to_numpy()[rep_mask]
+        for g, rows in rep.groupby(rep_gid, sort=False):
             first = rows.index[0]
+            pos_first = new.index.get_loc(first)
             try:
                 qtys = [_to_number(v, dot_is_thousands) for v in rows[qty_col]]
             except ValueError:
@@ -172,14 +177,14 @@ def merge_sales(existing_path: str, incoming: bytes, incoming_suffix: str, *,
                     continue            # an unreadable price keeps the first line's
                 weight = sum(abs(q) for q in qtys)
                 if weight:
-                    new.iat[new.index.get_loc(first), pos] = _number_text(
+                    new.iat[pos_first, pos] = _number_text(
                         sum(p * abs(q) for p, q in zip(prices, qtys)) / weight)
             for pos in flag_pos:
                 flags = [str(v).strip().lower() for v in rows.iloc[:, pos]]
                 on = [f for f in flags if f in ("1", "true", "si", "sí", "yes", "x")]
                 if on:
-                    new.iat[new.index.get_loc(first), pos] = on[0]
-            new.iat[new.index.get_loc(first), qty_pos] = _number_text(total)
+                    new.iat[pos_first, pos] = on[0]
+            new.iat[pos_first, qty_pos] = _number_text(total)
             drop_rows.extend(rows.index[1:])
         keep = ~new.index.isin(drop_rows)
         new, new_keys = new[keep], new_keys[keep]

@@ -557,3 +557,13 @@ def test_preview_counts_absent_rows_in_the_chosen_warehouse(client, auth_headers
                             files={"file": ("s.csv", f"sku,current_stock\n{a},3\n".encode(), "text/csv")},
                             data={"warehouse": "Bodega Inexistente"}))
     assert prev2["import_options"]["absent_skus"]["affected_rows"] == 0
+
+
+def test_absent_zero_does_nothing_when_the_sync_ownership_list_is_truncated(client, auth_headers, monkeypatch):
+    from backend.inventory_sync import ownership
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    monkeypatch.setattr(ownership, "owned_keys", lambda tenant_id, skus=None, warehouse_visible=None: {
+        "items": [], "profiles": [], "truncated": True})
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},11\n".encode(), absent_skus="zero"))
+    assert _stock_of(b) == 20.0 and data["absent_zeroed"] == 0 and data["absent_skipped_synced"] >= 1

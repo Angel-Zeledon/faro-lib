@@ -1153,7 +1153,8 @@ function QuickStartPageContent() {
 
  // The person picked a column in the advanced view: judge THEIR mapping.
  useEffect(() => {
-  if (step !== 2 || !sessionId || !mappingTouchedRef.current) return
+  // After "continue without the guided view" nothing may bring the guide back.
+  if (step !== 2 || !sessionId || !mappingTouchedRef.current || guidedOffRef.current) return
   let cancelled = false
   const timer = setTimeout(async () => {
    try {

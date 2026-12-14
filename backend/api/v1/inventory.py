@@ -617,8 +617,12 @@ def _absent_plan(user, existing_keys: set, rows: list[dict], default_wh: str, in
     gone = stock_import.absent_pairs(existing_keys, rows, default_wh, in_scope, named_skus)
     if not gone:
         return [], []
-    owned = {(i["sku"], i["warehouse"]) for i in
-             ownership.owned_keys(user.tenant_id, skus=sorted({s for s, _ in gone}))["items"]}
+    found = ownership.owned_keys(user.tenant_id, skus=sorted({s for s, _ in gone}))
+    if found.get("truncated"):
+        # The ownership list is incomplete: zeroing could hit a synced row, so
+        # nothing is zeroed and every pair is reported as left alone.
+        return [], list(gone)
+    owned = {(i["sku"], i["warehouse"]) for i in found["items"]}
     return [g for g in gone if g not in owned], [g for g in gone if g in owned]
 
 

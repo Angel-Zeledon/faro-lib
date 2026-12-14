@@ -125,3 +125,9 @@ def test_inventory_status_does_not_decode_forecasts_for_the_unmatched_stores(
     r = client.get(f"/api/v1/inventory/status?session_id={sid}", headers=auth_headers)
     assert r.status_code == 200 and "stores_without_warehouse" in r.json()["data"]
     assert calls["n"] == 0
+
+
+def test_display_spelling_is_one_rule_for_drift_and_scorecard():
+    from backend.inventory.supplier_key import display_spelling
+    assert display_spelling("ACME SA", "Acme S.A.") == display_spelling("Acme S.A.", "ACME SA") == "ACME SA"
+    assert display_spelling(None, "x") == "x"
