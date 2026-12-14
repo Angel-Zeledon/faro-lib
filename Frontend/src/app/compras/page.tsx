@@ -2145,7 +2145,23 @@ export default function HoyPage() {
               {supplier || t('hoy.generate_send_no_supplier')}
              </span>
              <span style={{ color: 'var(--dim)' }}>
-              {lines.map(l => `${l.name} (${fmtNum(l.qty)} ${t('hoy.generate_send_units_abbrev')})`).join(' · ')}
+              {lines.map((l, idx) => {
+               // Non-blocking: the order is saved; this only names the rule the
+               // quantity breaks (below the minimum / not whole boxes).
+               const notes = (generatedPO.warnings ?? []).filter(w => w.sku === l.sku)
+               return (
+                <span key={`${l.sku}-${idx}`}>
+                 {idx > 0 && ' · '}
+                 {`${l.name} (${fmtNum(l.qty)} ${t('hoy.generate_send_units_abbrev')})`}
+                 {notes.map(w => (
+                  <span key={w.code} style={{ color: C.amber, marginLeft: 6, whiteSpace: 'nowrap' }}>
+                   {t(`hoy.po_warning_${w.code}`, { moq: fmtNum(w.moq ?? 0), case_pack: fmtNum(w.case_pack ?? 0) })}
+                   <HelpTip text={t('hoy.po_warning_help')} />
+                  </span>
+                 ))}
+                </span>
+               )
+              })}
              </span>
             </div>
            ))}
