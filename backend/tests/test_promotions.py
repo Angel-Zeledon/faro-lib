@@ -18,6 +18,13 @@ from backend.inventory import promotion_service as svc
 from backend.inventory import service as inv_svc
 from backend.sessions.service import create_session
 
+# The quantities below are worked by hand over the lead time alone with no
+# cushion (`10/day x 20 days - 50 on hand`): the subject here is the uplift,
+# not the order cadence (assumed weekly since 2026-12-07) nor the assumed
+# lead-time spread (0.2 x L since 2026-12-13), which have their own tests in
+# test_supplier_review_period.py and test_inventory_position_signal.py.
+pytestmark = pytest.mark.usefixtures("no_review_period", "no_lead_time_spread")
+
 H0 = date(2025, 1, 1)
 PROMO_WINDOWS = [(60, 5), (140, 5), (220, 5), (300, 5)]   # (offset, days)
 

@@ -148,9 +148,14 @@ class TestStatusRow:
         inv_svc.upsert_stock(tid, ref, {"current_stock": 50.0, "lead_time_days": 20, "moq": 1.0})
         sid = _session(tid, {ref: _forecast(10.0)})
         row = _row(tid, sid, ref)
-        # 10/day * 20 days - 50 on hand = 150, plus the safety stock this fixture's
-        # q90 band (1.2x) yields: ceil(150 + 1.645 * sqrt(20) * 2/1.2816) = 162.
-        assert row["recommended_qty"] == 162.0
+        # No supplier: protection interval P = 20 lead + 7 assumed weekly review
+        # = 27 days, and an assumed lead-time spread sigma_L = 0.2 x 20 = 4 days.
+        #   sigma per day (q90 band 1.2x)  = (12 - 10) / 1.2816   = 1.5605
+        #   demand term  1.645 x 1.5605 x sqrt(27)                = 13.339
+        #   spread term  1.645 x 10 x 4                           = 65.800
+        #   safety       sqrt(13.339^2 + 65.800^2)                = 67.138
+        #   qty          10 x 27 + 67.138 - 50 on hand = 287.14 -> 288
+        assert row["recommended_qty"] == 288.0
         assert row["forecast_source"] == "trained" and row["low_confidence"] is False
         assert row["analogy_applied"] == [] and row["analogy_retired"] is None
 

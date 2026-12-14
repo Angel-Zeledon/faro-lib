@@ -354,31 +354,45 @@ class TestLearnedLeadTimeStdThreshold:
         tid = test_tenant["id"]
         prov = f"Std-{uuid.uuid4().hex[:6]}"
 
-        # Two observations (below MIN_LEAD_TIME_OBSERVATIONS = 3): 2 and 4 days.
-        for days in (2.0, 4.0):
+        # Two observations (below MIN_LEAD_TIME_OBSERVATIONS = 3): 2 and 4 days,
+        # received 3 and 2 days ago (explicit dates: the spread is weighted
+        # toward the newest reception, so the order must not depend on how
+        # fast two INSERTs run).
+        for days, ago in ((2.0, 3), (4.0, 2)):
             po = self._seed_po(client, auth_headers, prov)
             execute(
                 "INSERT INTO supplier_lead_time_obs "
-                "(tenant_id, supplier, po_log_id, lead_time_days) VALUES (%s, %s, %s, %s)",
-                (tid, prov, po, days),
+                "(tenant_id, supplier, po_log_id, lead_time_days, observed_at) "
+                "VALUES (%s, %s, %s, %s, NOW() - %s * INTERVAL '1 day')",
+                (tid, prov, po, days, ago),
             )
         assert prov.lower() not in get_learned_lead_time_stds(tid), (
             "below MIN_LEAD_TIME_OBSERVATIONS the learned spread must not exist yet"
         )
 
-        # A third observation (6 days) clears the threshold:
-        # stdev_samp([2, 4, 6]) = 2.0 exactly.
+        # A third observation (6 days, yesterday) clears the threshold.
         po3 = self._seed_po(client, auth_headers, prov)
         execute(
             "INSERT INTO supplier_lead_time_obs "
-            "(tenant_id, supplier, po_log_id, lead_time_days) VALUES (%s, %s, %s, %s)",
+            "(tenant_id, supplier, po_log_id, lead_time_days, observed_at) "
+            "VALUES (%s, %s, %s, %s, NOW() - INTERVAL '1 day')",
             (tid, prov, po3, 6.0),
         )
         stds = get_learned_lead_time_stds(tid)
         assert prov.lower() in stds, (
             f"at n={MIN_LEAD_TIME_OBSERVATIONS} the learned spread must exist"
         )
-        assert stds[prov.lower()] == pytest.approx(2.0, rel=1e-6)
+        # Not the plain stdev_samp([2, 4, 6]) = 2.0: since 2026-12-07 the
+        # spread is weighted toward recent receptions (lead_time_stats, weight
+        # halves every 3 receptions: d = 0.5^(1/3) = 0.79370), with Kish's
+        # effective sample size. Newest first [6, 4, 2], weights [1, d, d^2]:
+        #   sum w      = 1 + 0.79370 + 0.62996           = 2.42366
+        #   mean       = (6 + 4d + 2d^2) / 2.42366       = 4.30536
+        #   biased var = sum w (v - mean)^2 / sum w      = 2.59685
+        #   n_eff      = (sum w)^2 / sum w^2 = 5.87406 / 2.02681 = 2.89821
+        #   var        = 2.59685 x n_eff / (n_eff - 1)   = 3.96490
+        #   std        = sqrt(3.96490)                   = 1.99120
+        assert stds[prov.lower()] == pytest.approx(1.99120, abs=1e-5)
 
 
 class TestConfiguredLeadTimeStdMap:
@@ -434,9 +448,12 @@ def _make_po(client, auth_headers, *, sku: str, supplier: str, qty: float = 1.0)
     return resp.json()["data"]["id"]
 
 
+@pytest.mark.usefixtures("no_review_period")
 class TestLeadTimeStdEndToEnd:
+    """Every cushion here is worked over the lead time alone: the subject is
+    the lead-time spread, not the order cadence (assumed weekly since
+    2026-12-07, pinned in test_supplier_review_period.py)."""
 
-    @pytest.mark.usefixtures("no_review_period")
     def test_sku_with_no_supplier_gets_the_assumed_spread(self, client, auth_headers, test_tenant):
         """No supplier at all -> sigma_L = DEFAULT_LEAD_TIME_CV x L, labelled
         `default` (supply-chain audit 2026-12-13; it used to be 0, a cushion
@@ -567,15 +584,21 @@ class TestLeadTimeStdEndToEnd:
         assert item_before["calc_explanation"]["safety_stock"] == pytest.approx(
             _expected(configured_std), abs=0.1)
 
-        # Two receptions of 4 and 10 days -- below MIN_LEAD_TIME_OBSERVATIONS.
-        # Their mean (7) and spread must NOT move anything yet.
-        for days in (4.0, 10.0):
+        def _receive(days: float, ago: int) -> None:
+            # Explicit reception dates: the learned figures weight the newest
+            # receptions most, so their order must be fixed by the test.
             po = _make_po(client, auth_headers, sku=f"LSSEED-{uuid.uuid4().hex[:6]}", supplier=prov)
             execute(
                 "INSERT INTO supplier_lead_time_obs "
-                "(tenant_id, supplier, po_log_id, lead_time_days) VALUES (%s, %s, %s, %s)",
-                (tid, prov, po, days),
+                "(tenant_id, supplier, po_log_id, lead_time_days, observed_at) "
+                "VALUES (%s, %s, %s, %s, NOW() - %s * INTERVAL '1 day')",
+                (tid, prov, po, days, ago),
             )
+
+        # Two receptions of 16 and 10 days -- below MIN_LEAD_TIME_OBSERVATIONS.
+        # Their mean and spread must NOT move anything yet.
+        _receive(16.0, 4)
+        _receive(10.0, 3)
         item_thin = _get_item()
         assert item_thin["calc_explanation"]["safety_stock"] == pytest.approx(
             _expected(configured_std), abs=0.1), (
@@ -583,19 +606,25 @@ class TestLeadTimeStdEndToEnd:
             "the configured spread"
         )
 
-        # A third reception of 16 days: mean(4, 10, 16) = 10 (matches the
-        # already-configured lead_time_days, so the DEMAND term does not move
-        # too and this isolates the lead-time-VARIANCE term specifically).
-        # stdev_samp([4, 10, 16]) = 6.0 exactly.
-        po3 = _make_po(client, auth_headers, sku=f"LSSEED-{uuid.uuid4().hex[:6]}", supplier=prov)
-        execute(
-            "INSERT INTO supplier_lead_time_obs "
-            "(tenant_id, supplier, po_log_id, lead_time_days) VALUES (%s, %s, %s, %s)",
-            (tid, prov, po3, 16.0),
-        )
-        learned_std = 6.0
+        # Two more receptions, 10 and then 7 days. The learned figures weight
+        # receptions toward the newest (weight halves every 3: d = 0.5^(1/3),
+        # and d^3 = 0.5 exactly). Newest first [7, 10, 10, 16] with weights
+        # [1, d, d^2, 0.5]: the weighted mean is
+        #   (7 + 10d + 10d^2 + 16 x 0.5) / (1 + d + d^2 + 0.5)
+        #   = (10 x sum w - 3 + 0.5 x 6) / sum w = 10 exactly,
+        # equal to the configured lead_time_days, so the DEMAND term does not
+        # move and this isolates the lead-time-VARIANCE term specifically.
+        # The weighted spread (Kish effective sample size):
+        #   sum w      = 1 + 0.79370 + 0.62996 + 0.5      = 2.92366
+        #   biased var = (1 x 9 + 0.5 x 36) / 2.92366      = 9.23499
+        #   n_eff      = 2.92366^2 / (1 + 0.62996 + 0.39685 + 0.25) = 3.75428
+        #   var        = 9.23499 x 3.75428 / 2.75428       = 12.58795
+        #   std        = 3.54795
+        _receive(10.0, 2)
+        _receive(7.0, 1)
+        learned_std = 3.54795
         item_after = _get_item()
-        assert item_after["lead_time_days"] == lead_time_days, (
+        assert item_after["lead_time_days"] == pytest.approx(lead_time_days), (
             "the learned MEAN was chosen to equal the configured value on "
             "purpose, so only the spread term is under test here"
         )

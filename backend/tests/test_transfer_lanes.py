@@ -328,7 +328,13 @@ class TestTransferVsBuyDecision:
         assert needy["recommended_action"] == "transfer"
         ts = needy["transfer_suggestion"]
         assert ts["from_warehouse"] == "principal"
-        assert ts["donor_coverage_days_after"] == 55.5  # the pre-feature value
+        # Same number as the network pass with no lane at all
+        # (test_status_by_warehouse.TestNetworkPassPeriodAware): Norte needs
+        # 10/day x (5 lead + 7 assumed review) = 120, plus the assumed-spread
+        # cushion 1.645 x 10 x (0.2 x 5) = 16.45, minus 5 on hand -> 132;
+        # the donor keeps 600 - 132 = 468 units = 46.8 days.
+        assert ts["qty"] == 132
+        assert ts["donor_coverage_days_after"] == 46.8
         assert ts["lane_days"] == lane_svc.DEFAULT_LANE_LEAD_TIME_DAYS
         assert needy["transfer_rejected_reason"] is None
 
