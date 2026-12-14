@@ -249,7 +249,22 @@ _EXPORT_SPECS: list[tuple[str, str, str]] = [
     ("billing_customers", "billing_customers", "*"),
     ("billing_subscriptions", "billing_subscriptions", "*"),
     ("billing_events", "billing_events", "*"),
+    # Data contract v2 (backend/contract/): every load with its findings, before-images and
+    # recipes. The server-side file path and the worker lease are internal and stay out; the
+    # uploaded files themselves travel under loads/<id>/ (see build_export_zip).
+    ("data_loads", "data_loads",
+     "id, tenant_id, source_id, entity, contract_version, mode, scope, recipe_id, recipe_revision, "
+     "answers, manifest, status, counts, file_sha256, no_changes_of, created_by, created_at, "
+     "updated_at, applied_at, undone_at, error"),
+    ("data_load_issues", "data_load_issues", "*"),
+    ("data_load_changes", "data_load_changes", "*"),
+    ("load_recipes", "load_recipes", "*"),
 ]
+
+# Load files bigger than this (or past the total) are listed in the manifest, not archived: the
+# archive is built in memory.
+_LOAD_FILE_MAX_BYTES = 25 * 1024 * 1024
+_LOAD_FILES_TOTAL_MAX_BYTES = 200 * 1024 * 1024
 
 # Deliberately NOT exported: pure security/credential artifacts, not "the
 # tenant's data" in the Ley 8968 / GDPR sense — refresh_tokens and
@@ -326,6 +341,25 @@ def build_export_zip(tenant_id: str) -> bytes:
             except (OSError, ValueError) as exc:
                 log.warning("export: skipped a feedback screenshot: %s", exc)
         manifest["feedback_screenshots"] = shots
+
+        # The files behind the loads (uploads and pushed rows). One that is too big for an
+        # in-memory archive is named in the manifest instead of silently dropped.
+        from backend.storage import paths
+        sent, skipped, total = 0, [], 0
+        for row in query("SELECT id, file_path FROM data_loads WHERE tenant_id = %s AND file_path IS NOT NULL "
+                         "ORDER BY created_at", (tenant_id,)):
+            folder = paths.load_dir(tenant_id, row["id"]).resolve()
+            f = Path(row["file_path"]).resolve()
+            if folder not in f.parents or not f.is_file():
+                continue
+            size = f.stat().st_size
+            if size > _LOAD_FILE_MAX_BYTES or total + size > _LOAD_FILES_TOTAL_MAX_BYTES:
+                skipped.append(row["id"])
+                continue
+            zf.write(f, f"loads/{row['id']}/{f.name}")
+            sent, total = sent + 1, total + size
+        manifest["load_files"] = sent
+        manifest["load_files_skipped"] = skipped
 
         zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
 
@@ -527,6 +561,10 @@ _DELETE_ORDER: list[str] = [
     # Before `users`: both reference it.
     "oauth_codes",
     "oauth_grants",
+    "data_load_changes",
+    "data_load_issues",
+    "data_loads",
+    "load_recipes",
     "documents",
     "feedback_reports",
     "learning_attempts",
@@ -578,6 +616,25 @@ def _delete_storage_files(tenant_id: str) -> list[str]:
     return removed
 
 
+def _delete_load_storage(tenant_id: str) -> list[str]:
+    """storage/<tenant_id>/loads (every load's raw file and staging parts, and the `_incoming`
+    uploads not yet attached to a load), then the tenant folder itself once it is empty."""
+    removed: list[str] = []
+    tenant_root = Path(settings.storage_path) / tenant_id
+    loads_dir = tenant_root / "loads"
+    if loads_dir.exists():
+        try:
+            shutil.rmtree(loads_dir)
+            removed.append(str(loads_dir))
+        except OSError as exc:
+            log.warning("Could not remove load files %s: %s", loads_dir, exc)
+    try:
+        tenant_root.rmdir()
+    except OSError:
+        pass  # absent, or something else still lives in it
+    return removed
+
+
 def delete_tenant(tenant_id: str) -> dict:
     """
     Cascade-deletes a tenant and ALL of its data in a single transaction, then
@@ -597,5 +654,5 @@ def delete_tenant(tenant_id: str) -> dict:
                 cur.execute(f"DELETE FROM {table} WHERE tenant_id = %s", (tenant_id,))
             cur.execute("DELETE FROM tenants WHERE id = %s", (tenant_id,))
 
-    removed_dirs = _delete_storage_files(tenant_id)
+    removed_dirs = _delete_storage_files(tenant_id) + _delete_load_storage(tenant_id)
     return {"tenant_id": tenant_id, "removed_storage_dirs": removed_dirs}
