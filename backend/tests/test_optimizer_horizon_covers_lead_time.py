@@ -86,7 +86,12 @@ class TestEffectiveHorizonRule:
 class TestEqualsThePanel:
 
     def test_the_audit_case(self, test_tenant, test_session):
-        """10/day, lead time 15, horizon 14, nothing on hand: the MILP planned 0."""
+        """10/day, lead time 15, horizon 14, nothing on hand: the MILP planned 0.
+
+        No supplier, so no cadence is declared or learned: the semáforo plans
+        on the assumed weekly review (DEFAULT_REVIEW_PERIOD_DAYS = 7, since
+        2026-12-07), and the line protects lead time + review = 15 + 7 = 22
+        days — the Panel's own protection interval."""
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=0, lead_time_days=15)
         _forecast(tid, sid, [sku])
@@ -98,7 +103,7 @@ class TestEqualsThePanel:
         assert sku not in inp.skus, "the MILP must not plan it a second time"
         line = next(o for o in out["orders"] if o["sku"] == sku)
         assert line["sized_like_panel"] is True
-        assert line["effective_horizon_days"] == 15
+        assert line["effective_horizon_days"] == 22   # 15 lead + 7 assumed cadence
         assert out["extended_lines"] == 1
         assert result.status == "optimal", "no SKU left for the solver is not a fallback"
 
@@ -165,7 +170,12 @@ class TestEqualsThePanel:
         assert line["amount"] == pytest.approx(_panel_qty(tid, sid, sku) * 10.0)
 
 
+@pytest.mark.usefixtures("no_review_period")
 class TestWhatTheHorizonReachesIsUnchanged:
+    """The audit's control, worked before the assumed weekly cadence existed:
+    with no review period, lead 10 + 1 bucket = 11 <= 14 and the MILP plans
+    it. Under the assumed cadence the same SKU needs 10 + 7 = 17 > 14 and is
+    sized like the Panel instead — pinned in TestNeverDroppedSilently."""
 
     def test_golden_lead_10_horizon_14(self, test_tenant, test_session):
         """The audit's own control: lead 10, horizon 14 ordered 40 (buckets
@@ -197,6 +207,45 @@ class TestWhatTheHorizonReachesIsUnchanged:
         assert inp.skus == [short]
         assert _qty(together, short) == _qty(alone, short) == 40
         assert _qty(together, long_) == _panel_qty(tid, sid, long_)
+
+
+class TestNeverDroppedSilently:
+    """Owner ruling (Wave A polish): a SKU whose lead time + review period
+    passes the horizon is never silently left out of the plan — it is sized
+    like the Panel and the line says so."""
+
+    def test_the_assumed_weekly_cadence_moves_a_lead_10_sku_to_the_panel(
+        self, test_tenant, test_session,
+    ):
+        # 10/day, lead 10, no supplier -> assumed review 7: reach 17 > 14.
+        tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
+        _stock(tid, sku, current_stock=0, lead_time_days=10)
+        _forecast(tid, sid, [sku])
+
+        inp, _r, out = _plan(tid, sid, 14)
+        assert sku not in inp.skus
+        line = next(o for o in out["orders"] if o["sku"] == sku)
+        assert line["sized_like_panel"] is True
+        assert line["effective_horizon_days"] == 17   # 10 lead + 7 assumed cadence
+        # The Panel's quantity, by hand: lower = upper = value, so the demand
+        # term of the cushion is 0; the assumed spread sigma_L = 0.2 x 10 = 2
+        # days gives z x d x sigma_L = 1.645 x 10 x 2 = 32.9. Need over the
+        # protection interval 10 x 17 = 170, nothing on hand:
+        # 170 + 32.9 = 202.9 -> 203 whole units.
+        panel = _panel_qty(tid, sid, sku)
+        assert panel == 203
+        assert line["qty"] == panel
+        assert out["extended_lines"] == 1
+
+    def test_a_short_lead_sku_still_goes_to_the_milp(self, test_tenant, test_session):
+        # lead 5 + assumed review 7 = 12 <= 14: the horizon reaches it.
+        tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
+        _stock(tid, sku, current_stock=0, lead_time_days=5)
+        _forecast(tid, sid, [sku])
+        inp, _r, out = _plan(tid, sid, 14)
+        assert inp.skus == [sku]
+        assert _qty(out, sku) > 0
+        assert out["extended_lines"] == 0
 
 
 class TestTheEndpointSaysWhichLinesAreThePanels:

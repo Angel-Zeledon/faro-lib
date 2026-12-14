@@ -228,7 +228,11 @@ class TestBuildOptimizationInput:
         forecast = {"lightgbm": {"forecast": [{"date": "2026-01-01", "value": 9.0}] * 7}}
         session_store.set_forecasts(tid, sid, {counted: forecast, uncounted: forecast})
 
-        inp = build_optimization_input(tid, sid, horizon_days=7)
+        # 30 days, like the rest of this class: lead 5 + the assumed weekly
+        # review (7) = 12 buckets would not fit a 7-day horizon, and the
+        # counted SKU would be sized like the Panel instead of reaching the
+        # MILP (math audit O1) — a different subject from this test's.
+        inp = build_optimization_input(tid, sid, horizon_days=30)
 
         assert inp is not None
         assert counted in inp.skus, "a counted SKU must still be optimized"
