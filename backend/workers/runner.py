@@ -158,7 +158,7 @@ def build_engine_config(tenant_id: str, session_id: str) -> dict:
         "_outlier_config": columns_cfg.get("outlier_config", {}),
         # The answers the user gave at the pre-training gate,
         # {issue_type: option_code} — see forecasting_core.data.gate.
-        "_remediations": columns_cfg.get("remediations") or {},
+        "_remediations": _effective_remediations(columns_cfg, dataset_id, tenant_id),
         # Stash schema_version + canonical_mapping so run_training_job can apply defaults
         "_schema_version": schema_version,
         "_canonical_mapping": cmap,
@@ -1228,6 +1228,45 @@ _OUTLIER_STRATEGY_BY_OPTION = {
 }
 
 
+def _effective_remediations(columns_cfg: dict, dataset_id: "str | None", tenant_id: str) -> dict:
+    """The gate answers the run obeys: what is remembered on the dataset about
+    how its file is written, then the session's own choices (which win)."""
+    from backend.datasets.service import stored_format_answers
+    own = columns_cfg.get("remediations") or {}
+    ds = get_dataset(tenant_id, dataset_id) if dataset_id else None
+    return {**stored_format_answers(ds), **(own if isinstance(own, dict) else {})}
+
+
+def _apply_dot_thousands(df, target_col: str, path: str, choice: "str | None",
+                         notes: "list | None" = None):
+    """Apply the answer to "is the dot in `1.250` thousands or decimal?".
+
+    A CSV reaches the engine with "1.250" already read as 1.25 (the decimal
+    reading is the loader's), so only "thousands" needs work: the column is read
+    again as written and its dots dropped. "decimal" is what the loader did."""
+    if choice == "separator_dot_is_decimal":
+        return df          # the loader's own reading
+    if choice != "separator_dot_is_thousands" or target_col not in df.columns:
+        return df
+    import pandas as pd
+    from backend.dataframes.io import read_column_as_text
+    raw = read_column_as_text(path, target_col)
+    if raw is None or not df.index.isin(raw.index).all():
+        log.warning("dot-thousands answer not applied to %r: the file could not be re-read", target_col)
+        return df
+    raw = raw.reindex(df.index)
+    text = raw.dropna().astype(str).str.strip().str.replace(".", "", regex=False)
+    numeric = pd.to_numeric(text, errors="coerce")
+    if numeric.isna().any():
+        log.warning("dot-thousands answer not applied to %r: some cells are not numbers", target_col)
+        return df
+    out = df.copy()
+    out[target_col] = numeric.reindex(df.index)
+    _note(notes, "PREP_NUMBER_FORMAT_DOT_THOUSANDS", "warning",
+          n_rows=int(numeric.notna().sum()), column=target_col)
+    return out
+
+
 def _remediation_choices(columns_cfg: dict) -> dict:
     """The user's answers at the gate: {issue_type: option_code}."""
     chosen = columns_cfg.get("remediations") or {}
@@ -1993,6 +2032,9 @@ def run_training_job(tenant_id: str, session_id: str, job_id: str) -> None:
             # 4 — how to read `1,234`. BEFORE the infinity guard: that one calls
             # pd.to_numeric and would turn every "10,5" into NaN, so the
             # quantities would be silently emptied rather than read.
+            engine._df = _apply_dot_thousands(
+                engine._df, target_col, config["data"]["path"],
+                remediations.get("ambiguous_dot_thousands"), notes=prep_notes)
             engine._df = _coerce_decimal_comma(
                 engine._df, target_col=target_col, notes=prep_notes,
                 convention={
