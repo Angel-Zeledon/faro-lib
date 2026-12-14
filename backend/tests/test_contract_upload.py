@@ -714,3 +714,34 @@ def test_fenced_writes_refuse_a_foreign_owner(test_tenant):
         loads.add_issues(load_id, [Issue("contract.test.note", "info")], owner="w2")
     loads.add_issues(load_id, [Issue("contract.test.note", "info")], owner="w1")
     assert loads.transition(tid, load_id, "staging", fence="w1")["status"] == "staging"
+
+
+# ── Fix round 1: text sniff limits, and a file load that was never staged ───
+
+def test_a_csv_field_over_the_reader_limit_is_unreadable_not_a_crash(tmp_path):
+    path = _csv(tmp_path / "in.csv", 'codigo,nota\nA,"' + "x" * 200_000 + '"\n')
+    with pytest.raises(contract_stage.UnreadableFile):
+        contract_stage.sniff(path)
+
+
+def test_one_giant_line_is_refused_without_reading_it_whole(tmp_path):
+    path = tmp_path / "one-line.csv"
+    with open(path, "wb") as fh:
+        fh.write(b"a," * (15 * MB))                                        # 30 MB with no newline
+    tracemalloc.start()
+    try:
+        with pytest.raises(contract_stage.UnreadableFile):
+            contract_stage.sniff(path)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 8 * MB
+
+
+def test_preview_cells_and_columns_are_bounded(tmp_path):
+    header = ",".join(f"c{i}" for i in range(300))
+    row = ",".join(["y" * 1000] + ["1"] * 299)
+    path = _csv(tmp_path / "wide.csv", header + "\n" + row + "\n")
+    result = contract_stage.sniff(path)
+    assert len(result.headers) == 200 and len(result.preview[0]) == 200
+    assert len(result.preview[0]["c0"]) == 256

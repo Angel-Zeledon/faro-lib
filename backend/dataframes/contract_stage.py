@@ -31,6 +31,7 @@ _ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")
 _SEPARATORS = (",", ";", "\t", "|")
 _SAMPLE_BYTES = 1 << 20
 _SEPARATOR_LINES = 40
+_SEPARATOR_SAMPLE_BYTES = 256 * 1024
 _HEADER_SCAN_ROWS = 50
 _TEXT_SUFFIXES = {".csv", ".tsv", ".txt"}
 _NO_SEPARATOR = "\x1f"          # a one-column file: a delimiter that never occurs
@@ -64,7 +65,7 @@ def _plain(value: Any) -> Any:
     if value is None:
         return None
     if isinstance(value, str):
-        text = value.strip()
+        text = value.strip()[:_MAX_CELL_CHARS]
         return text or None
     if isinstance(value, bool):
         return value
@@ -139,7 +140,7 @@ def _scan(rows: Iterator[tuple[int, list]], *, encoding: str, separator: Optiona
     if not head:
         return SniffResult(encoding, separator, sheet, 1, [], [], 0, sheets, contract_version)
     header_cells = head[idx][1]
-    headers = [str(_plain(c) or "") for c in header_cells[:_last_filled(header_cells)]]
+    headers = [str(_plain(c) or "") for c in header_cells[:min(_last_filled(header_cells), _MAX_COLUMNS)]]
     keys = _unique_keys(headers)
     norm = [h.casefold() for h in headers]
     preview: list[dict] = []
@@ -169,15 +170,37 @@ def detect_encoding(path: Path) -> str:
     return _ENCODINGS[-1]
 
 
+_MAX_LINE_CHARS = 1 << 20
+
+
+def _bounded_lines(fh: Any) -> Iterator[str]:
+    """The lines of a text file, none longer than `_MAX_LINE_CHARS`: a longer one is not a table."""
+    while True:
+        line = fh.readline(_MAX_LINE_CHARS + 1)
+        if not line:
+            return
+        if len(line) > _MAX_LINE_CHARS:
+            raise UnreadableFile("a line is longer than 1 MiB")
+        yield line
+
+
 def detect_separator(path: Path, encoding: str) -> Optional[str]:
     """The candidate that splits most of the first lines into the same number of fields (more than
-    one). None for a one-column file. Title rows above the header do not decide it."""
-    with open(path, encoding=encoding, errors="replace", newline="") as fh:
-        lines = [line for line in itertools.islice(fh, _SEPARATOR_LINES * 3) if line.strip()][:_SEPARATOR_LINES]
+    one). None for a one-column file. Title rows above the header do not decide it. Only the first
+    bytes of the file are looked at, so a file without line breaks costs nothing here."""
+    with open(path, "rb") as fh:
+        sample = fh.read(_SEPARATOR_SAMPLE_BYTES)
+    text = sample.decode(encoding, errors="replace")
+    lines = [line for line in text.splitlines()[:-1 if len(sample) == _SEPARATOR_SAMPLE_BYTES else None] if line.strip()]
+    lines = lines[:_SEPARATOR_LINES]
     best: Optional[tuple[int, int, str]] = None
     for sep in _SEPARATORS:
         counts: dict[int, int] = {}
-        for fields in csv.reader(lines, delimiter=sep):
+        try:
+            parsed = list(csv.reader(lines, delimiter=sep))
+        except csv.Error:
+            continue
+        for fields in parsed:
             if len(fields) > 1:
                 counts[len(fields)] = counts.get(len(fields), 0) + 1
         if not counts:
@@ -191,7 +214,10 @@ def detect_separator(path: Path, encoding: str) -> Optional[str]:
 
 def iter_text_rows(path: Path, encoding: str, separator: Optional[str]) -> Iterator[list[str]]:
     with open(path, encoding=encoding, errors="replace", newline="") as fh:
-        yield from csv.reader(fh, delimiter=separator or _NO_SEPARATOR)
+        try:
+            yield from csv.reader(_bounded_lines(fh), delimiter=separator or _NO_SEPARATOR)
+        except csv.Error as exc:
+            raise UnreadableFile(str(exc)) from exc
 
 
 def _sniff_text(path: Path) -> SniffResult:
