@@ -118,9 +118,17 @@ class WalkForwardSplitter:
         if remaining < self.n_splits:
             return []
         fold_size = remaining // (self.n_splits + 1)
+        # Folds are anchored at the END of history: the last one ends at the
+        # last observation. Anchored at the start, the most recent ~fold of
+        # data (plus the division remainder) was never validated — and the
+        # most recent weeks are exactly where a regime change, a forward-buy
+        # burst or a lost customer shows up first (supply-chain audit
+        # 2026-12-13). Same fold count and width as before, so a score keeps
+        # meaning the same thing; every training window only grows.
+        offset = n - min_train - self.n_splits * fold_size
         splits = []
         for i in range(1, self.n_splits + 1):
-            te = min_train + (i - 1) * fold_size
+            te = min_train + offset + (i - 1) * fold_size
             te_end = te + fold_size
             if te_end > n:
                 break
