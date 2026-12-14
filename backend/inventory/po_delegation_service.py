@@ -171,10 +171,8 @@ def candidates_for(tenant_id: str, user_id: str) -> list[dict]:
 
 
 def _is_current_approver(tenant_id: str, user_id: str) -> bool:
-    return query_one(
-        """SELECT id FROM users
-            WHERE id = %s AND tenant_id = %s AND can_approve_po AND status = 'active'
-              AND role IN ('admin', 'analyst')""", (user_id, tenant_id)) is not None
+    from backend.inventory import po_approver
+    return po_approver.is_approver(tenant_id, user_id)
 
 
 def list_for(tenant_id: str, user_id: str, *, everyone: bool) -> dict:

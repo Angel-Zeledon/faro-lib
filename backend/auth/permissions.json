@@ -203,6 +203,7 @@
     ["GET", "/users/me", "open"],
     ["GET", "/users", "view_users"],
     ["POST", "/roles", "manage_roles"],
+    ["POST", "/roles/templates/{key}/install", "manage_roles"],
     ["DELETE", "/roles/{role_id}", "manage_roles"],
     ["GET", "/roles", "view_users"],
     ["GET", "/roles/me", "open"],

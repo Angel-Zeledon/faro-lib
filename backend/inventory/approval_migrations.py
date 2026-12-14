@@ -99,4 +99,36 @@ MIGRATIONS = [
     ("create_forecast_adjustments_idx",
      "CREATE INDEX IF NOT EXISTS forecast_adjustments_tenant_idx "
      "ON forecast_adjustments (tenant_id, session_id, sku)"),
+    # ── Relative rules (B4-05) ───────────────────────────────────────────────
+    # A rule is either an absolute `threshold` or a `threshold_multiplier` of the
+    # value the order was SUGGESTED at (sum of recommended_qty x unit value).
+    ("add_po_approval_rules_multiplier",
+     "ALTER TABLE po_approval_rules ADD COLUMN IF NOT EXISTS threshold_multiplier NUMERIC "
+     "CHECK (threshold_multiplier > 0)"),
+    ("add_po_approval_rules_basis",
+     "ALTER TABLE po_approval_rules ADD COLUMN IF NOT EXISTS threshold_basis TEXT "
+     "CHECK (threshold_basis IN ('suggested_value'))"),
+    ("relax_po_approval_rules_threshold",
+     """DO $$ BEGIN
+            ALTER TABLE po_approval_rules DROP CONSTRAINT IF EXISTS po_approval_rules_threshold_check;
+            ALTER TABLE po_approval_rules ALTER COLUMN threshold DROP NOT NULL;
+            ALTER TABLE po_approval_rules DROP CONSTRAINT IF EXISTS po_approval_rules_basis_check;
+            ALTER TABLE po_approval_rules ADD CONSTRAINT po_approval_rules_basis_check CHECK (
+                (threshold IS NOT NULL AND threshold > 0 AND threshold_multiplier IS NULL)
+                OR (threshold IS NULL AND threshold_multiplier IS NOT NULL
+                    AND threshold_basis IS NOT NULL));
+        END $$"""),
+    # Where a custom role came from (backend/profiles/role_templates.py) and the
+    # warehouse ids it confines the people who are given it to.
+    # Which template made a rule, so installing it again finds it whatever its
+    # multiplier or threshold became since.
+    ("add_po_approval_rules_template_key",
+     "ALTER TABLE po_approval_rules ADD COLUMN IF NOT EXISTS template_key TEXT"),
+    ("po_approval_rules_template_unique",
+     "CREATE UNIQUE INDEX IF NOT EXISTS po_approval_rules_template_idx "
+     "ON po_approval_rules (tenant_id, lower(warehouse), template_key) WHERE template_key IS NOT NULL"),
+    ("add_custom_roles_template_key",
+     "ALTER TABLE custom_roles ADD COLUMN IF NOT EXISTS template_key TEXT"),
+    ("add_custom_roles_template_scope",
+     "ALTER TABLE custom_roles ADD COLUMN IF NOT EXISTS template_scope JSONB"),
 ]

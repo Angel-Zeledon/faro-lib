@@ -39,6 +39,8 @@ class RuleBody(BaseModel):
 
 class RulePatch(BaseModel):
     threshold: Optional[float] = Field(default=None, gt=0, le=_MAX_MONEY)
+    # Edits a relative rule (a multiple of the suggested value); replaces any absolute threshold.
+    threshold_multiplier: Optional[float] = Field(default=None, gt=0, le=1000)
     warehouse: Optional[str] = Field(default=None, max_length=120)
     supplier_id: Optional[str] = Field(default=None, max_length=64)
     self_approve_below: Optional[float] = Field(default=None, gt=0, le=_MAX_MONEY)
@@ -72,6 +74,10 @@ def get_settings(user: CurrentUser = Depends(get_current_user)):
     read it (the PO screen needs to know whether the workflow is on); only an
     admin can change it."""
     rules = svc.list_rules(user.tenant_id)
+    has_approver = bool(svc.list_approvers(user.tenant_id))
+    # A paused rule nobody can decide for says why (`needs_approver`), so the
+    # settings screen can tell its admin what to do instead of showing a bare switch.
+    rules = [{**r, "needs_approver": (not r["active"]) and not has_approver} for r in rules]
     shown = rules
     if wscope.is_scoped(user):
         # A rule narrowed to a warehouse outside the scope would name it; rules
