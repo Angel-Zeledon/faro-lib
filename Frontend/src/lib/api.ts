@@ -2489,7 +2489,7 @@ export const createPOApprovalRule = (body: {
   threshold: number; warehouse?: string | null; supplier_id?: string | null; self_approve_below?: number | null
 }) => request<import('./types').POApprovalRule>('POST', '/inventory/po-approval/rules', body)
 export const updatePOApprovalRule = (id: string, body: Partial<{
-  threshold: number; warehouse: string | null; supplier_id: string | null
+  threshold: number; threshold_multiplier: number; warehouse: string | null; supplier_id: string | null
   self_approve_below: number | null; active: boolean
 }>) => request<import('./types').POApprovalRule>('PATCH', `/inventory/po-approval/rules/${id}`, body)
 export const deletePOApprovalRule = (id: string) =>

@@ -44,6 +44,7 @@ export default function ApprovalsSettingsPage() {
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState({ threshold: '', self: '', warehouse: '', supplier: '' })
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState<{ id: string; value: string } | null>(null)
 
   const load = useCallback(() => {
     getPOApprovalSettings({ silent: true }).then(setSettings).catch(e => setError(errorDetail(e)))
@@ -116,13 +117,43 @@ export default function ApprovalsSettingsPage() {
                 opacity: r.active ? 1 : 0.6,
               }}>
                 <div style={{ fontSize: 13, fontWeight: 600 }}>
-                  {t('po_approval.rule_line', { amount: formatMoney(r.threshold) })}
+                  {r.threshold_multiplier != null
+                    ? t('po_approval.rule_line_relative', { multiplier: r.threshold_multiplier })
+                    : t('po_approval.rule_line', { amount: formatMoney(r.threshold ?? 0) })}
                 </div>
+                {r.threshold_multiplier != null && (
+                  <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{t('po_approval.rule_relative_note')}</div>
+                )}
+                {!r.active && r.needs_approver && (
+                  <div role="status" style={{ fontSize: 12, color: C.red, marginTop: 4 }}>{t('po_approval.rule_needs_approver')}</div>
+                )}
                 <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
                   {scopeText(r)}
                   {r.self_approve_below != null && ` · ${t('po_approval.rule_self', { amount: formatMoney(r.self_approve_below) })}`}
                 </div>
+                {r.threshold_multiplier != null && editing?.id === r.id && (
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                    <Field label={t('po_approval.field_multiplier')}>
+                      <Input type="number" min={0} step="0.1" inputMode="decimal" value={editing.value}
+                             onChange={e => setEditing({ id: r.id, value: e.target.value })} />
+                    </Field>
+                    <button type="button" style={{ ...btn, opacity: Number(editing.value) > 0 && !busy ? 1 : 0.5 }}
+                            disabled={!(Number(editing.value) > 0) || busy}
+                            onClick={() => run(async () => {
+                              await updatePOApprovalRule(r.id, { threshold_multiplier: Number(editing.value) })
+                              setEditing(null)
+                            })}>
+                      {t('common.save')}
+                    </button>
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  {r.threshold_multiplier != null && editing?.id !== r.id && (
+                    <button type="button" style={btn} disabled={busy}
+                            onClick={() => setEditing({ id: r.id, value: String(r.threshold_multiplier) })}>
+                      {t('po_approval.rule_multiplier_edit')}
+                    </button>
+                  )}
                   <button type="button" style={btn} disabled={busy}
                           onClick={() => run(() => updatePOApprovalRule(r.id, { active: !r.active }))}>
                     {r.active ? t('po_approval.rule_pause') : t('po_approval.rule_resume')}

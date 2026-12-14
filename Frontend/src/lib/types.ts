@@ -3103,7 +3103,13 @@ export interface POApproval extends POApprovalBadge {
 }
 export interface POApprovalRule {
   id: string
-  threshold: number
+  /** Absolute value; null for a relative rule (see threshold_multiplier). */
+  threshold: number | null
+  /** A relative rule bites above this multiple of the order's suggested value. */
+  threshold_multiplier?: number | null
+  threshold_basis?: 'suggested_value' | null
+  /** Paused because nobody can approve yet (a rule nobody can decide would freeze orders). */
+  needs_approver?: boolean
   warehouse: string | null
   supplier_id: string | null
   supplier_name: string | null
