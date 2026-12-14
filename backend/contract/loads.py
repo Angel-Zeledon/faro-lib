@@ -21,7 +21,7 @@ from typing import Any, Iterable, Optional
 
 from forecasting_core.contract.issues import Issue
 
-from backend.contract import recipes
+from backend.contract import recipes, upload as uploads
 from backend.db.connection import _json, execute, query, query_one, transaction
 from backend.errors import AppError
 from backend.storage import paths
@@ -204,11 +204,14 @@ def _previous_applied(tenant_id: str, source_id: str, entity: str, sha: str,
 
 def create_load(tenant_id: str, user_id: Optional[str], *, source_id: str, entity: Optional[str],
                 manifest: dict, file_path: Optional[str] = None, file_sha256: Optional[str] = None,
-                rows: Optional[list[dict]] = None, recipe_id: Optional[str] = None) -> dict:
+                rows: Optional[list[dict]] = None, recipe_id: Optional[str] = None,
+                upload: Any = None) -> dict:
     """Register an ingestion. Pushed `rows` are written to `<load dir>/raw.jsonl` and their sha
     is the file's, so a repeated push is recognised like a repeated file. An uploaded `file_path`
-    is moved into the load's folder as `raw.<ext>`. The row and its `no_changes` issue are one
-    transaction; if anything fails the load's folder is removed again."""
+    is moved into the load's folder as `raw.<ext>`; an `upload` (a file object with `.file` and
+    `.filename`) is streamed there in 1 MiB blocks, and past the size ceiling the load is created
+    `failed` with the block issue `contract.file.too_large` and nothing kept on disk. The row and its
+    `no_changes` issue are one transaction; if anything fails the load's folder is removed again."""
     recipe = None
     if recipe_id:
         recipe = recipes.get_recipe(tenant_id, recipe_id)
@@ -218,7 +221,15 @@ def create_load(tenant_id: str, user_id: Optional[str], *, source_id: str, entit
         entity = entity or recipe["entity"]
     load_id = generate_id("load")
     folder = paths.load_dir(tenant_id, load_id)
+    refusal: Optional[Issue] = None
     try:
+        if upload is not None:
+            try:
+                streamed, file_sha256, _ = uploads.stream_upload(tenant_id, load_id, upload)
+                file_path = str(streamed)
+            except uploads.FileTooLarge as too_large:
+                refusal = Issue("contract.file.too_large", "block", too_large.params)
+                file_path = file_sha256 = None
         if rows is not None:
             raw = paths.load_raw_jsonl(tenant_id, load_id)
             file_sha256 = _write_jsonl(raw, rows)
@@ -257,6 +268,9 @@ def create_load(tenant_id: str, user_id: Optional[str], *, source_id: str, entit
                  previous["id"] if previous else None, user_id, status), conn=conn)
             if previous:
                 add_issues(load_id, [Issue(NO_CHANGES_CODE, "info", {"previous_load_id": previous["id"]})], conn=conn)
+            if refusal:
+                add_issues(load_id, [refusal], conn=conn)
+                row = transition(tenant_id, load_id, "failed", conn=conn, error=refusal.code)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise

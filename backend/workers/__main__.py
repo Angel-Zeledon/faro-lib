@@ -52,9 +52,11 @@ def _wait_for_db() -> None:
     for attempt in range(1, _DB_WAIT_MAX_ATTEMPTS + 1):
         try:
             if not pool_is_initialized():
-                # Same sizing as the API: the training loop runs several
-                # threads and each holds a connection while it writes.
-                init_pool(settings.database_url, min_conn=5, max_conn=20)
+                # The training loop runs several threads and each holds a
+                # connection while it writes; each contract load run holds up to
+                # three (see worker.worker_pool_size).
+                from backend.workers.worker import worker_pool_size
+                init_pool(settings.database_url, min_conn=5, max_conn=worker_pool_size())
             query_one("SELECT 1 AS ok")
             log.info("Database reachable")
             return

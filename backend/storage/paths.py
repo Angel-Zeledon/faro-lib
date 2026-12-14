@@ -155,3 +155,7 @@ def load_dir(tenant_id: str, load_id: str) -> Path:
 
 def load_raw_jsonl(tenant_id: str, load_id: str) -> Path:
     return load_dir(tenant_id, load_id) / "raw.jsonl"
+
+def load_staging_dir(tenant_id: str, load_id: str) -> Path:
+    """Typed parquet parts of a staged load: `part-NNNN.parquet`, each row carrying its file line."""
+    return load_dir(tenant_id, load_id) / "staging"

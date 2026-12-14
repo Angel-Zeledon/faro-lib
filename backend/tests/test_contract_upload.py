@@ -1,0 +1,459 @@
+"""Streamed uploads, the sniff, and the worker's lease loop for data contract v2 loads."""
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+import time
+import tracemalloc
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+from starlette.datastructures import UploadFile
+
+from backend.contract import appliers, jobs, loads, upload
+from backend.contract.appliers import register_applier
+from backend.dataframes import contract_stage
+from backend.db.connection import execute, query, query_one
+from backend.tests.test_contract_loads import BASE, ROWS, SupplierApplier, _ready, _status, _suppliers
+
+MB = 1024 * 1024
+
+
+@pytest.fixture(autouse=True)
+def isolated(client, monkeypatch, tmp_path):
+    """Files land in a temp folder, only the applier a test registers exists, and loads left over by
+    other tests (other tenants) are put out of the worker's reach for the duration."""
+    from backend.config import settings
+    monkeypatch.setattr(settings, "storage_path", tmp_path)
+    monkeypatch.setattr(appliers, "_APPLIERS", {})
+    monkeypatch.setattr(appliers, "_discovered", True)
+    SupplierApplier.previews = SupplierApplier.applies = 0
+    execute("""UPDATE data_loads SET lease_owner = 'quarantine', lease_until = NOW() + interval '1 hour'
+               WHERE lease_until IS NULL AND status IN ('received', 'answered', 'staging', 'applying', 'undoing')""")
+    yield
+    execute("UPDATE data_loads SET lease_owner = NULL, lease_until = NULL WHERE lease_owner = 'quarantine'")
+
+
+def _csv(path: Path, text: str, encoding: str = "utf-8") -> Path:
+    path.write_bytes(text.encode(encoding))
+    return path
+
+
+def _xlsx(path: Path, sheets: dict[str, list[list]], contract: str | None = None) -> Path:
+    from openpyxl import Workbook
+    from openpyxl.packaging.custom import StringProperty
+    wb = Workbook(write_only=True)
+    for name, rows in sheets.items():
+        ws = wb.create_sheet(name)
+        for row in rows:
+            ws.append(row)
+    if contract is not None:
+        wb.custom_doc_props.append(StringProperty(name="_contract", value=contract))
+    wb.save(path)
+    return path
+
+
+def _upload_file(path: Path) -> UploadFile:
+    return UploadFile(file=open(path, "rb"), filename=path.name)
+
+
+def _item_headers(n: int = 6) -> list[str]:
+    from forecasting_core.contract.entities import get_entity
+    return [c.id for c in get_entity("items").columns[:n]]
+
+
+# ── Streaming ────────────────────────────────────────────────────────────────
+
+def test_upload_streams_without_loading_file(test_tenant, tmp_path):
+    source = tmp_path / "big.csv"
+    line = b"SKU-000001;Producto de prueba con descripcion larga;12,50;UN;ALMACEN-1\n"
+    with open(source, "wb") as fh:
+        fh.write(b"codigo;descripcion;precio;unidad;ubicacion\n")
+        for _ in range((20 * MB) // len(line)):
+            fh.write(line)
+    assert source.stat().st_size >= 20 * MB
+    with open(source, "rb") as fh:
+        expected = hashlib.sha256(fh.read()).hexdigest()
+    up = _upload_file(source)
+    tracemalloc.start()
+    try:
+        dest, sha, size = upload.stream_upload(test_tenant["id"], "load_streamed", up, cap_bytes=100 * MB)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+        up.file.close()
+    assert peak < 8 * MB
+    assert sha == expected and size == source.stat().st_size
+    assert dest.name == "raw.csv" and dest.parent.name == "load_streamed" and dest.stat().st_size == size
+
+
+def test_too_large_blocks_and_removes_file(test_tenant, tmp_path, monkeypatch):
+    tid = test_tenant["id"]
+    source = _csv(tmp_path / "huge.csv", "a;b\n" + "1;2\n" * 400_000)        # about 1.5 MB
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 1 * MB)
+    up = _upload_file(source)
+    try:
+        refused = loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, upload=up)
+    finally:
+        up.file.close()
+    row = query_one("SELECT * FROM data_loads WHERE id = %s", (refused["id"],))
+    assert (row["status"], row["error"], row["file_path"], row["file_sha256"]) == (
+        "failed", "contract.file.too_large", None, None)
+    issue = query_one("SELECT code, severity, params FROM data_load_issues WHERE load_id = %s", (refused["id"],))
+    assert (issue["code"], issue["severity"]) == ("contract.file.too_large", "block")
+    assert issue["params"] == {"size_mb": 1.5, "limit_mb": 1}
+    assert not list((tmp_path / tid / "loads" / refused["id"]).glob("raw*"))
+
+
+def test_the_worker_blocks_a_file_past_the_ceiling_and_removes_it(test_tenant, tmp_path, monkeypatch):
+    tid = test_tenant["id"]
+    source = _csv(tmp_path / "in.csv", "a;b\n" + "1;2\n" * 400_000)
+    load = loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, file_path=str(source))
+    kept = Path(query_one("SELECT file_path FROM data_loads WHERE id = %s", (load["id"],))["file_path"])
+    assert kept.exists()
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 1 * MB)
+    assert jobs.run_once("w1") is True
+    row = query_one("SELECT * FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["error"], row["file_path"]) == ("failed", "contract.file.too_large", None)
+    assert not kept.exists()
+    issue = query_one("SELECT params FROM data_load_issues WHERE load_id = %s", (load["id"],))
+    assert issue["params"]["limit_mb"] == 1 and issue["params"]["size_mb"] == 1.5
+
+
+# ── Sniff: text ──────────────────────────────────────────────────────────────
+
+def test_sniff_cp1252_accents(tmp_path):
+    path = _csv(tmp_path / "in.csv", "código;descripción;precio\nA1;Árbol de Navidad;1,5\nA2;Piña colada;2,25\n", "cp1252")
+    result = contract_stage.sniff(path)
+    assert (result.encoding, result.separator, result.header_row) == ("cp1252", ";", 1)
+    assert result.headers == ["código", "descripción", "precio"]
+    assert result.preview[0] == {"código": "A1", "descripción": "Árbol de Navidad", "precio": "1,5"}
+    assert result.rows_previewed == 2
+
+
+def test_sniff_utf8_with_bom_and_pipes(tmp_path):
+    path = _csv(tmp_path / "in.txt", "\ufeffcodigo|nombre\nA|Ñandú\n", "utf-8")
+    result = contract_stage.sniff(path)
+    assert (result.encoding, result.separator, result.headers) == ("utf-8-sig", "|", ["codigo", "nombre"])
+
+
+def test_sniff_header_after_two_title_rows(tmp_path):
+    path = _csv(tmp_path / "in.csv", "Reporte de ventas\nTienda Centro\ncodigo,descripcion,cantidad\nA1,Pan,3\nA2,Leche,4\n")
+    result = contract_stage.sniff(path)
+    assert result.header_row == 3 and result.separator == ","
+    assert result.headers == ["codigo", "descripcion", "cantidad"]
+    assert [r["codigo"] for r in result.preview] == ["A1", "A2"]
+
+
+def test_sniff_previews_at_most_2000_rows(tmp_path):
+    path = tmp_path / "million.csv"
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write("codigo,descripcion,cantidad\n")
+        fh.writelines(f"SKU{i},Producto {i},{i % 50}\n" for i in range(1_000_000))
+    started = time.perf_counter()
+    result = contract_stage.sniff(path)
+    elapsed = time.perf_counter() - started
+    assert result.rows_previewed == 2000 == len(result.preview)
+    assert result.preview[1999]["codigo"] == "SKU1999"
+    assert elapsed < 2.0
+
+
+# ── Sniff: workbooks ─────────────────────────────────────────────────────────
+
+def test_sniff_reads_datos_sheet(tmp_path):
+    path = _xlsx(tmp_path / "in.xlsx", {
+        "Instrucciones": [["Llene la hoja datos"]],
+        "datos": [["codigo", "descripcion"], ["A1", "Pan"], ["A2", "Leche"]]})
+    result = contract_stage.sniff(path)
+    assert result.sheet == "datos" and result.sheets == ["datos"]
+    assert result.headers == ["codigo", "descripcion"] and result.rows_previewed == 2
+
+
+def test_sniff_takes_the_first_sheet_when_none_is_named_datos(tmp_path):
+    path = _xlsx(tmp_path / "in.xlsx", {"Hoja1": [["codigo", "cantidad"], ["A1", 3]], "Otra": [["x"], [1]]})
+    result = contract_stage.sniff(path)
+    assert result.sheet == "Hoja1" and result.preview == [{"codigo": "A1", "cantidad": 3}]
+
+
+def test_two_datos_sheets_are_one_stream(tmp_path):
+    path = _xlsx(tmp_path / "in.xlsx", {
+        "datos": [["codigo", "cantidad"], ["A1", 1], ["A2", 2]],
+        "notas": [["no leer"]],
+        "Datos 2": [["codigo", "cantidad"], ["A3", 3]]})
+    result = contract_stage.sniff(path)
+    assert result.sheets == ["datos", "Datos 2"]
+    assert [r["codigo"] for r in result.preview] == ["A1", "A2", "A3"]
+
+
+def test_large_xlsx_sniffs_streaming(tmp_path):
+    rows = [["codigo", "descripcion", "cantidad", "precio"]]
+    rows += [[f"SKU{i}", f"Producto {i % 500}", i % 40, i % 97 + 0.5] for i in range(200_000)]
+    path = _xlsx(tmp_path / "big.xlsx", {"datos": rows})
+    del rows
+    started = time.perf_counter()
+    result = contract_stage.sniff(path)
+    elapsed = time.perf_counter() - started
+    assert result.rows_previewed == 2000 and result.headers[0] == "codigo"
+    assert elapsed < 2.0
+    tracemalloc.start()                      # memory is measured on a second pass: tracing slows the first
+    try:
+        contract_stage.sniff(path)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 64 * MB
+
+
+def test_workbook_contract_property_is_read(tmp_path):
+    path = _xlsx(tmp_path / "in.xlsx", {"datos": [["codigo"], ["A"]]}, contract="3.0")
+    assert contract_stage.sniff(path).contract_version == "3.0"
+
+
+def test_an_unknown_format_is_unreadable(tmp_path):
+    path = tmp_path / "in.xlsx"
+    path.write_bytes(b"not a workbook")
+    with pytest.raises(contract_stage.UnreadableFile):
+        contract_stage.sniff(path)
+
+
+# ── Worker: staging ──────────────────────────────────────────────────────────
+
+def _file_load(tid, path, *, entity=None, manifest=None):
+    return loads.create_load(tid, None, source_id="s", entity=entity, manifest=manifest or {}, file_path=str(path))
+
+
+def test_version_3_manifest_blocks(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "codigo,nombre\nA,B\n")
+    by_manifest = _file_load(tid, path, entity="suppliers", manifest={"contract_version": "3.0"})
+    path2 = _xlsx(tmp_path / "v3.xlsx", {"datos": [["codigo"], ["A"]]}, contract="3.0")
+    by_property = _file_load(tid, path2, entity="suppliers")
+    while jobs.run_once("w1"):
+        pass
+    for load in (by_manifest, by_property):
+        row = query_one("SELECT status, error FROM data_loads WHERE id = %s", (load["id"],))
+        assert (row["status"], row["error"]) == ("failed", "contract.file.version_unsupported")
+        issue = query_one("SELECT severity, params FROM data_load_issues WHERE load_id = %s", (load["id"],))
+        assert issue["severity"] == "block" and issue["params"]["version"] == "3.0"
+
+
+def test_a_file_that_cannot_be_read_fails_with_its_name(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    path = tmp_path / "ventas.xlsx"
+    path.write_bytes(b"garbage")
+    load = _file_load(tid, path, entity="suppliers")
+    assert jobs.run_once("w1") is True
+    row = query_one("SELECT status, error FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["error"]) == ("failed", "contract.file.unreadable")
+    assert query_one("SELECT params FROM data_load_issues WHERE load_id = %s", (load["id"],))["params"] == {"name": "raw.xlsx"}
+
+
+def test_entity_is_detected_from_the_headers_and_the_sniff_is_stored(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    headers = _item_headers()
+    path = _csv(tmp_path / "in.csv", ";".join(headers) + "\n" + ";".join(f"v{i}" for i in range(len(headers))) + "\n")
+    load = _file_load(tid, path)
+    assert jobs.run_once("w1") is True
+    row = query_one("SELECT * FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["entity"]) == ("validated", "items")
+    assert row["counts"] == {"rows_in": 1}
+    sniffed = row["manifest"]["sniff"]
+    assert sniffed["headers"] == headers and sniffed["separator"] == ";" and len(sniffed["preview"]) == 1
+    assert row["lease_owner"] is None and row["lease_until"] is None
+
+
+def test_an_unrecognised_file_asks_for_the_entity_then_continues(client, analyst_headers, test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "foo,bar\n1,2\n")
+    load = _file_load(tid, path)
+    jobs.run_once("w1")
+    row = query_one("SELECT status, entity FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["entity"]) == ("awaiting_answers", None)
+    issue = query_one("SELECT code, severity FROM data_load_issues WHERE load_id = %s", (load["id"],))
+    assert (issue["code"], issue["severity"]) == ("contract.file.entity_unknown", "ask")
+    body = client.post(f"{BASE}/loads/{load['id']}/answers", headers=analyst_headers, json={"answers": {"entity": "suppliers"}})
+    assert body.status_code == 200
+    jobs.run_once("w1")
+    row = query_one("SELECT status, entity FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["entity"]) == ("validated", "suppliers")
+
+
+def test_a_given_entity_is_never_overridden_by_detection(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    headers = _item_headers()
+    path = _csv(tmp_path / "in.csv", ";".join(headers) + "\n" + ";".join("x" for _ in headers) + "\n")
+    load = _file_load(tid, path, entity="suppliers")
+    jobs.run_once("w1")
+    assert query_one("SELECT entity, status FROM data_loads WHERE id = %s", (load["id"],)) == {
+        "entity": "suppliers", "status": "validated"}
+
+
+def test_a_crashed_staging_is_run_again_after_its_lease_expires(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "codigo,nombre\nA,B\n")
+    load = _file_load(tid, path, entity="suppliers")
+    loads.transition(tid, load["id"], "staging")
+    execute("UPDATE data_loads SET lease_owner = 'dead', lease_until = NOW() - interval '1 second' WHERE id = %s", (load["id"],))
+    assert jobs.run_once("w2") is True
+    assert _status(load["id"]) == "validated"
+
+
+# ── Worker: leases ───────────────────────────────────────────────────────────
+
+def _pending(tid, n):
+    return [loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, rows=[{"name": f"L{i}"}])["id"]
+            for i in range(n)]
+
+
+def test_two_workers_lease_different_loads(test_tenant):
+    ids = _pending(test_tenant["id"], 4)
+    barrier = threading.Barrier(4)
+
+    def lease(n):
+        barrier.wait()
+        return jobs.lease_next_load(f"w{n}")
+
+    with ThreadPoolExecutor(4) as pool:
+        got = list(pool.map(lease, range(4)))
+    assert sorted(g["id"] for g in got) == sorted(ids)
+    assert {g["lease_owner"] for g in got} == {"w0", "w1", "w2", "w3"}
+    assert jobs.lease_next_load("w9") is None
+    assert all(g["lease_until"] is not None for g in got)
+
+
+def test_leases_go_oldest_first(test_tenant):
+    ids = _pending(test_tenant["id"], 2)
+    assert jobs.lease_next_load("w1")["id"] == ids[0]
+    assert jobs.lease_next_load("w2")["id"] == ids[1]
+
+
+def test_expired_lease_is_released(test_tenant):
+    tid = test_tenant["id"]
+    (load_id,) = _pending(tid, 1)
+    first = jobs.lease_next_load("w1", lease_seconds=300)
+    assert first["id"] == load_id and jobs.lease_next_load("w2") is None      # a live lease is respected
+    execute("UPDATE data_loads SET lease_until = NOW() - interval '1 second' WHERE id = %s", (load_id,))
+    again = jobs.lease_next_load("w2")
+    assert again["id"] == load_id and again["lease_owner"] == "w2"
+    assert jobs.renew_lease(load_id, "w1") is False                             # the old owner has lost it
+    assert jobs.renew_lease(load_id, "w2") is True
+
+
+def test_terminal_and_waiting_statuses_are_not_leased(test_tenant):
+    tid = test_tenant["id"]
+    (load_id,) = _pending(tid, 1)
+    for status in ("staging", "validated", "ready"):
+        loads.transition(tid, load_id, status)
+    execute("UPDATE data_loads SET status = 'awaiting_answers' WHERE id = %s", (load_id,))
+    assert jobs.lease_next_load("w1") is None
+
+
+def test_the_lease_is_renewed_while_a_load_runs(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    (load_id,) = _pending(tid, 1)
+    monkeypatch.setattr(jobs, "HEARTBEAT_SECONDS", 0.1)
+    leased = jobs.lease_next_load("w1", lease_seconds=5)
+    seen = {}
+
+    def slow(_load_id):
+        time.sleep(0.7)
+        seen["until"] = query_one("SELECT lease_until FROM data_loads WHERE id = %s", (load_id,))["lease_until"]
+        return None
+
+    monkeypatch.setattr(jobs, "run_load", slow)
+    jobs.run_leased(leased, "w1")
+    assert seen["until"].isoformat() > leased["lease_until"]
+    row = query_one("SELECT lease_owner, lease_until FROM data_loads WHERE id = %s", (load_id,))
+    assert row["lease_owner"] is None and row["lease_until"] is None             # released at the end
+
+
+def test_worker_runs_enqueued_apply_and_undo(client, analyst_headers, test_tenant):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    created = client.post(f"{BASE}/loads", headers=analyst_headers, json={"entity": "suppliers", "rows": ROWS})
+    load_id = created.json()["data"]["load_id"]
+    assert jobs.run_once("w1") is True                                            # received -> validated
+    assert _status(load_id) == "validated"
+    for status in ("ready",):
+        loads.transition(tid, load_id, status)
+    assert client.post(f"{BASE}/loads/{load_id}/apply", headers=analyst_headers).status_code == 202
+    assert _status(load_id) == "applying" and _suppliers(tid) == {}
+    assert jobs.run_once("w1") is True
+    assert _status(load_id) == "applied" and len(_suppliers(tid)) == 5
+    assert query_one("SELECT lease_owner FROM data_loads WHERE id = %s", (load_id,))["lease_owner"] is None
+    assert client.post(f"{BASE}/loads/{load_id}/undo", headers=analyst_headers).status_code == 202
+    assert jobs.run_once("w1") is True
+    assert _status(load_id) == "undone" and _suppliers(tid) == {}
+    assert jobs.run_once("w1") is False
+
+
+def test_an_apply_that_finds_the_entity_lock_taken_is_retried_later(test_tenant):
+    import os
+    import psycopg2
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    (load_id,) = _pending(tid, 1)
+    _ready(tid, load_id)
+    appliers.request_apply(tid, load_id, None)
+    other = psycopg2.connect(os.environ["DATABASE_URL"])
+    try:
+        with other.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (f"contract_apply:{tid}:suppliers",))
+        assert jobs.run_once("w1") is True
+        row = query_one("SELECT status, lease_owner, lease_until > NOW() AS held FROM data_loads WHERE id = %s", (load_id,))
+        assert (row["status"], row["lease_owner"], row["held"]) == ("applying", "w1", True)
+    finally:
+        other.close()
+
+
+def test_the_loop_runs_loads_until_stopped(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "codigo,nombre\nA,B\n")
+    load = _file_load(tid, path, entity="suppliers")
+    stop = threading.Event()
+    thread = threading.Thread(target=jobs.loop, kwargs={"stop": stop, "worker_id": "loop-w", "concurrency": 2}, daemon=True)
+    thread.start()
+    try:
+        deadline = time.time() + 15
+        while time.time() < deadline and _status(load["id"]) != "validated":
+            time.sleep(0.1)
+    finally:
+        stop.set()
+        thread.join(timeout=10)
+    assert _status(load["id"]) == "validated" and not thread.is_alive()
+
+
+# ── Staged rows ──────────────────────────────────────────────────────────────
+
+def test_appliers_read_staged_parquet_parts_with_their_original_lines(test_tenant):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from backend.storage import paths
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, rows=[{"name": "raw"}])
+    staging = paths.load_staging_dir(tid, load["id"])
+    staging.mkdir(parents=True)
+    pq.write_table(pa.table({"_line": [2, 3], "name": ["P1", "P2"], "lead_time_days": [7, None]}), staging / "part-0001.parquet")
+    pq.write_table(pa.table({"_line": [9], "name": ["P3"], "lead_time_days": [9]}), staging / "part-0002.parquet")
+    rows = list(appliers._row_source(loads.get_load(tid, load["id"]))())
+    assert [(r.line, r.values) for r in rows] == [
+        (2, {"name": "P1", "lead_time_days": 7}), (3, {"name": "P2", "lead_time_days": None}),
+        (9, {"name": "P3", "lead_time_days": 9})]
+
+
+def test_pushed_rows_are_still_read_from_raw_jsonl(test_tenant):
+    load = loads.create_load(test_tenant["id"], None, source_id="s", entity="suppliers", manifest={}, rows=ROWS)
+    rows = list(appliers._row_source(load)())
+    assert [r.line for r in rows] == [1, 2, 3, 4, 5] and rows[0].values == {"lead_time_days": 11, "name": "S1"}
+
+
+def test_the_worker_pool_covers_three_connections_per_contract_run(monkeypatch):
+    from backend.config import settings
+    from backend.workers import worker
+    monkeypatch.setattr(settings, "max_concurrent_jobs", 2)
+    assert worker.worker_pool_size() == 20
+    monkeypatch.setattr(settings, "max_concurrent_jobs", 6)
+    assert worker.worker_pool_size() >= 6 * (1 + jobs.CONNECTIONS_PER_RUN) + 8

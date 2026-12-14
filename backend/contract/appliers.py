@@ -43,6 +43,7 @@ import backend.contract as _pkg
 from backend.contract import loads
 from backend.db.connection import _json, dedicated_conn, execute, get_conn, query, query_one, transaction
 from backend.errors import AppError
+from backend.storage import paths
 
 log = logging.getLogger(__name__)
 
@@ -324,8 +325,19 @@ def _jsonl_rows(path: str) -> Iterator[StagedRow]:
                 yield StagedRow(line=n, values=json.loads(line))
 
 
+def _staged_rows(staging_dir: Path) -> Iterator[StagedRow]:
+    from backend.dataframes.contract_stage import iter_staged_rows
+    for line, values in iter_staged_rows(staging_dir):
+        yield StagedRow(line=line, values=values)
+
+
 def _row_source(load: dict) -> Callable[[], Iterator[StagedRow]]:
-    """Pushed rows are read back from `raw.jsonl`. Staged files (Task 6) replace this reader."""
+    """The rows an applier reads: the staged parquet parts of a file load, else the `raw.jsonl` of a
+    pushed one. Each call of the returned function starts a fresh pass."""
+    from backend.dataframes.contract_stage import staged_parts
+    staging = paths.load_staging_dir(load["tenant_id"], load["id"])
+    if staged_parts(staging):
+        return lambda: _staged_rows(staging)
     path = load.get("file_path")
     if path and str(path).endswith(".jsonl") and Path(path).exists():
         return lambda: _jsonl_rows(path)

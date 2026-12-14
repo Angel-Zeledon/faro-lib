@@ -1075,6 +1075,22 @@ LIMITS = Service(
             default="200", example="200",
         ),
         ConfigField(
+            key="contract_max_rows_per_load", env="CONTRACT_MAX_ROWS_PER_LOAD",
+            kind="int", editable=False,
+            doc="Rows one data-contract load may hold. Past it the load is refused "
+                "with a stated reason, never truncated. Counted by the worker "
+                "while it stages the file.",
+            default="50000000", example="50000000",
+        ),
+        ConfigField(
+            key="contract_max_uncompressed_mb", env="CONTRACT_MAX_UNCOMPRESSED_MB",
+            kind="int", editable=False,
+            doc="Uncompressed size one data-contract load may have (an .xlsx or "
+                ".zip is measured after decompression). Past it the load is "
+                "refused, never truncated.",
+            default="4096", example="4096",
+        ),
+        ConfigField(
             key="dataset_editor_max_rows", env="DATASET_EDITOR_MAX_ROWS",
             kind="int", editable=False,
             doc="Rows the in-app dataset editor will open. Checked from stored "

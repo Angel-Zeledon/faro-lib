@@ -426,6 +426,8 @@ These are infrastructure ceilings and are NOT the commercial tier limits. Per-te
 | Variable | Default | Notes | What it does |
 |---|---|---|---|
 | `MAX_UPLOAD_SIZE_MB` | `200` | environment only | Hard ceiling on an uploaded file, above the tier's own limit. |
+| `CONTRACT_MAX_ROWS_PER_LOAD` | `50000000` | environment only | Rows one data-contract load may hold. Past it the load is refused with a stated reason, never truncated. Counted by the worker while it stages the file. |
+| `CONTRACT_MAX_UNCOMPRESSED_MB` | `4096` | environment only | Uncompressed size one data-contract load may have (an .xlsx or .zip is measured after decompression). Past it the load is refused, never truncated. |
 | `DATASET_EDITOR_MAX_ROWS` | `50000` | environment only | Rows the in-app dataset editor will open. Checked from stored row_count BEFORE reading the file, so a huge file is never loaded into memory to find out it is too big. |
 | `DATASET_EDITOR_MAX_MB` | `10` | environment only | Same guard, by file size. |
 | `SQL_MATERIALIZE_MAX_ROWS` | `500000` | environment only | Row ceiling when snapshotting a SQL data source into a CSV dataset. Exceeding it is a refusal, never a truncation. |

@@ -1,0 +1,292 @@
+"""The worker side of a load: lease one, run it, keep the lease alive (contract spec 4.7, steps 1-4).
+
+`data_loads` is its own queue. A worker claims the oldest load that needs work with a lease
+(`lease_owner`, `lease_until`); a worker that dies simply stops renewing and the load becomes
+claimable again once the lease runs out. What "needs work" means follows the status:
+
+    received | answered   sniff the file, find the entity, stage it   (-> validated | awaiting_answers | failed)
+    staging              the same, after a worker died mid-way
+    applying             `appliers.run_apply`
+    undoing              `appliers.run_undo`
+
+Database connections. A run uses up to three at once: the entity lock's dedicated connection and the
+applier's connection (both only during apply/undo) and a short-lived pooled one for the lease
+heartbeat and status writes. `worker.worker_pool_size` sizes the worker's pool from that.
+"""
+from __future__ import annotations
+
+import importlib
+import logging
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+from typing import Optional
+
+from forecasting_core.contract.aliases import V2_DETECTION_THRESHOLD, detect_entity
+from forecasting_core.contract.entities import all_entities
+from forecasting_core.contract.issues import Issue
+
+from backend.config import settings
+from backend.contract import appliers, loads, upload
+from backend.dataframes import contract_stage
+from backend.db.connection import _json, execute, query_one
+from backend.errors import AppError
+
+log = logging.getLogger(__name__)
+
+LEASE_SECONDS = 300
+HEARTBEAT_SECONDS = 60
+POLL_SECONDS = 2.0
+BUSY_RETRY_SECONDS = 30            # an apply that found the entity lock taken waits this long to be retried
+CONNECTIONS_PER_RUN = 3
+_LEASABLE = ("received", "answered", "staging", "applying", "undoing")
+
+
+# ── Leases ───────────────────────────────────────────────────────────────────
+
+def lease_next_load(worker_id: str, lease_seconds: int = LEASE_SECONDS) -> Optional[dict]:
+    """Claim the oldest load that needs work and has no live lease. One statement, `SKIP LOCKED`, so
+    workers never wait for each other and never take the same load."""
+    row = query_one(
+        """UPDATE data_loads SET lease_owner = %s, lease_until = NOW() + make_interval(secs => %s)
+           WHERE id = (SELECT id FROM data_loads
+                       WHERE status = ANY(%s) AND (lease_until IS NULL OR lease_until < NOW())
+                       ORDER BY created_at, id
+                       FOR UPDATE SKIP LOCKED LIMIT 1)
+           RETURNING *""",
+        (worker_id, lease_seconds, list(_LEASABLE)))
+    return loads._clean(row)
+
+
+def renew_lease(load_id: str, worker_id: str, lease_seconds: int = LEASE_SECONDS) -> bool:
+    """Push the lease out again. False when the load is no longer this worker's."""
+    row = query_one(
+        """UPDATE data_loads SET lease_until = NOW() + make_interval(secs => %s)
+           WHERE id = %s AND lease_owner = %s RETURNING id""",
+        (lease_seconds, load_id, worker_id))
+    return row is not None
+
+
+def _release(load: dict, worker_id: str) -> None:
+    """Give the lease up. A load still waiting to be applied or undone (the entity lock was taken)
+    keeps it for a while, so the same worker does not spin on it ahead of everything else."""
+    row = query_one("SELECT status FROM data_loads WHERE id = %s", (load["id"],))
+    waiting = row is not None and row["status"] in ("applying", "undoing")
+    execute(
+        """UPDATE data_loads SET lease_until = CASE WHEN %s THEN NOW() + make_interval(secs => %s) END,
+                                 lease_owner = CASE WHEN %s THEN lease_owner END
+           WHERE id = %s AND lease_owner = %s""",
+        (waiting, BUSY_RETRY_SECONDS, waiting, load["id"], worker_id))
+
+
+# ── Running one load ─────────────────────────────────────────────────────────
+
+class _Block(Exception):
+    """The file cannot be loaded; `issue` says why."""
+
+    def __init__(self, issue: Issue):
+        self.issue = issue
+        super().__init__(issue.code)
+
+
+def _get(load_id: str) -> Optional[dict]:
+    return loads._clean(query_one("SELECT * FROM data_loads WHERE id = %s", (load_id,)))
+
+
+def _version_supported(version: object) -> bool:
+    return version is None or str(version).split(".")[0] == "2"
+
+
+def _file_name(load: dict) -> str:
+    return Path(load["file_path"]).name if load.get("file_path") else ""
+
+
+def _save(load: dict, entity: Optional[str], sniffed: Optional[contract_stage.SniffResult]) -> dict:
+    manifest = dict(load.get("manifest") or {})
+    if sniffed is not None:
+        manifest["sniff"] = sniffed.as_dict()
+    execute("UPDATE data_loads SET entity = %s, manifest = %s, updated_at = NOW() WHERE id = %s",
+            (entity, _json(manifest), load["id"]))
+    return {**load, "entity": entity, "manifest": manifest}
+
+
+def _jsonl_headers(path: Path) -> tuple[list[str], int]:
+    """Column names (of the first row) and the row count of a pushed `raw.jsonl`."""
+    import json
+    first: list[str] = []
+    count = 0
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                if not first:
+                    first = list(json.loads(line))
+                count += 1
+    return first, count
+
+
+def _resolve_entity(load: dict, headers: list[str]) -> Optional[str]:
+    """The entity named on the load, else the one answered on screen, else the one whose headers the
+    file matches at least 80 %."""
+    if load.get("entity"):
+        return load["entity"]
+    registry = all_entities()
+    answered = (load.get("answers") or {}).get("entity")
+    if answered in registry:
+        return answered
+    detected, share = detect_entity(headers)
+    return detected if detected and share >= V2_DETECTION_THRESHOLD else None
+
+
+def _check_size(load: dict, path: Path) -> None:
+    cap = upload.size_cap_bytes(load["tenant_id"])
+    size = path.stat().st_size
+    if size > cap:
+        raise _Block(Issue("contract.file.too_large", "block", upload.FileTooLarge(size, cap).params))
+    unpacked, ceiling = upload.uncompressed_bytes(path), settings.contract_max_uncompressed_mb * upload.MB
+    if unpacked > ceiling:
+        raise _Block(Issue("contract.file.too_large", "block", upload.FileTooLarge(unpacked, ceiling).params))
+
+
+def _stage_with(load: dict, sniffed: Optional[contract_stage.SniffResult], rows_in: int) -> dict:
+    """Task 7's `staging.run_staging` when it exists; until then everything the sniff saw is taken as valid."""
+    try:
+        staging = importlib.import_module("backend.contract.staging")
+    except ModuleNotFoundError:
+        staging = None
+    if staging is not None and hasattr(staging, "run_staging"):
+        return staging.run_staging(load, sniffed)
+    return loads.transition(load["tenant_id"], load["id"], "validated", counts={"rows_in": rows_in})
+
+
+def _stage(load: dict) -> dict:
+    tenant_id, load_id = load["tenant_id"], load["id"]
+    path = Path(load["file_path"]) if load.get("file_path") else None
+    if path is None or not path.exists():
+        raise _Block(Issue("contract.file.unreadable", "block", {"name": _file_name(load)}))
+    _check_size(load, path)
+    if not _version_supported((load.get("manifest") or {}).get("contract_version")):
+        raise _Block(Issue("contract.file.version_unsupported", "block",
+                           {"version": str(load["manifest"]["contract_version"])}))
+    sniffed: Optional[contract_stage.SniffResult] = None
+    if path.suffix.lower() == ".jsonl":
+        headers, rows_in = _jsonl_headers(path)
+    else:
+        try:
+            sniffed = contract_stage.sniff(path)
+        except contract_stage.UnreadableFile as exc:
+            log.info("load %s: unreadable file: %s", load_id, exc)
+            raise _Block(Issue("contract.file.unreadable", "block", {"name": _file_name(load)})) from exc
+        if not _version_supported(sniffed.contract_version):
+            raise _Block(Issue("contract.file.version_unsupported", "block", {"version": sniffed.contract_version}))
+        headers, rows_in = sniffed.headers, sniffed.rows_previewed
+    entity = _resolve_entity(load, headers)
+    load = _save(load, entity, sniffed)
+    if entity is None:
+        loads.add_issues(load_id, [Issue("contract.file.entity_unknown", "ask",
+                                         {"choices": [e.id for e in sorted(all_entities().values(), key=lambda e: e.number)]})])
+        return loads.transition(tenant_id, load_id, "awaiting_answers")
+    return _stage_with(load, sniffed, rows_in)
+
+
+def _fail_staging(load: dict, code: str) -> dict:
+    return loads.transition(load["tenant_id"], load["id"], "failed", error=code, lease_owner=None, lease_until=None)
+
+
+def _stage_load(load: dict) -> dict:
+    if load["status"] != "staging":
+        load = loads.transition(load["tenant_id"], load["id"], "staging")
+    try:
+        return _stage(load)
+    except _Block as block:
+        if block.issue.code == "contract.file.too_large" and load.get("file_path"):
+            Path(load["file_path"]).unlink(missing_ok=True)       # the oversized copy is not kept
+            execute("UPDATE data_loads SET file_path = NULL WHERE id = %s", (load["id"],))
+        loads.add_issues(load["id"], [block.issue])
+        return _fail_staging(load, block.issue.code)
+    except Exception as exc:  # noqa: BLE001 - a load must never be left in `staging`
+        log.error("load %s failed while staging: %s", load["id"], exc, exc_info=exc)
+        return _fail_staging(load, exc.code if isinstance(exc, AppError) else "internal_error")
+
+
+def run_load(load_id: str) -> Optional[dict]:
+    """Do whatever the load's status asks for, once. Never raises for a failed load: it ends `failed`
+    (or `applied` again after a failed undo) with its error code."""
+    load = _get(load_id)
+    if load is None:
+        return None
+    status = load["status"]
+    if status in ("received", "answered", "staging"):
+        try:
+            return _stage_load(load)
+        except AppError as exc:                # lost a race for the status: another worker has it
+            if exc.code == "contract_bad_transition":
+                return _get(load_id)
+            raise
+    if status == "applying":
+        return appliers.run_apply(load["tenant_id"], load_id, load.get("created_by"))
+    if status == "undoing":
+        return appliers.run_undo(load["tenant_id"], load_id, load.get("created_by"))
+    return load
+
+
+def run_leased(load: dict, worker_id: str) -> Optional[dict]:
+    """Run a load this worker has leased, renewing the lease every `HEARTBEAT_SECONDS` meanwhile."""
+    stop = threading.Event()
+
+    def beat() -> None:
+        while not stop.wait(HEARTBEAT_SECONDS):
+            try:
+                if not renew_lease(load["id"], worker_id):
+                    log.warning("load %s: the lease is no longer %s's", load["id"], worker_id)
+            except Exception:  # noqa: BLE001 - a missed beat is retried at the next one
+                log.exception("load %s: lease renewal failed", load["id"])
+
+    heart = threading.Thread(target=beat, daemon=True, name=f"lease-{load['id']}")
+    heart.start()
+    try:
+        return run_load(load["id"])
+    except Exception:  # noqa: BLE001 - the lease runs out and the load is looked at again
+        log.exception("load %s: the run raised", load["id"])
+        return None
+    finally:
+        stop.set()
+        heart.join(timeout=5)
+        try:
+            _release(load, worker_id)
+        except Exception:  # noqa: BLE001
+            log.exception("load %s: could not release its lease", load["id"])
+
+
+def run_once(worker_id: str) -> bool:
+    """Lease and run one load. False when nothing was waiting."""
+    load = lease_next_load(worker_id)
+    if load is None:
+        return False
+    run_leased(load, worker_id)
+    return True
+
+
+def loop(stop: Optional[threading.Event] = None, worker_id: Optional[str] = None,
+         concurrency: Optional[int] = None) -> None:
+    """The worker's load loop: keep up to `concurrency` loads running (`max_concurrent_jobs` by default)."""
+    from backend.workers.worker import worker_id as default_worker_id
+    stop = stop or threading.Event()
+    wid = worker_id or default_worker_id()
+    slots = max(1, concurrency or settings.max_concurrent_jobs)
+    running: set[Future] = set()
+    log.info("Contract load loop started (id=%s, concurrency=%d)", wid, slots)
+    with ThreadPoolExecutor(max_workers=slots, thread_name_prefix="contract-load") as pool:
+        while not stop.is_set():
+            running = {f for f in running if not f.done()}
+            claimed = False
+            try:
+                while len(running) < slots:
+                    load = lease_next_load(wid)
+                    if load is None:
+                        break
+                    running.add(pool.submit(run_leased, load, wid))
+                    claimed = True
+            except Exception:  # noqa: BLE001 - the database may be restarting; try again shortly
+                log.exception("contract load loop: could not lease a load")
+            if not claimed:
+                stop.wait(POLL_SECONDS)
