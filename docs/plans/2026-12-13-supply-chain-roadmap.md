@@ -143,3 +143,15 @@ regression test extended); `docs/competitive-analysis-2026-11.md` refreshed (Sli
 builder and agents, Teamcore, Datup, Celes, Lantern/Anchr/Plato; features StockAI already has that it omits);
 browser walks of every new screen per CLAUDE.md; assistant tools for production, imports and store plans so it
 never answers without data.
+
+## Closing stages after each integration (owner, 2026-12-13)
+
+After the work of a wave is integrated, and again at the end of the program, run in order:
+1. **Verification research.** Independent agents re-check every change against the domain (literature, competitor practice) and
+   the code (re-run the audit scenarios, recompute numbers by hand, look for silent failures). Findings become tasks.
+2. **UI distribution analysis.** Where each capability lives in the app for the user's ease: navigation, screen grouping per
+   profile and role, progressive disclosure, empty states, the implementation checklist journey. Output: an information
+   architecture proposal with before/after, then tasks.
+3. **Build** whatever stages 1–2 logically require (same SDD loop: implementer, review, merge).
+4. **Test phase to the maximum in the browser:** every screen touched, every profile, Spanish/English/Portuguese, desktop and
+   mobile widths, the audit scenarios end to end with real uploads, console and network clean, plus the automated suites.
