@@ -80,7 +80,7 @@ const es: SiteMetaCopy = {
   ogCard: {
     headline: ['Predicción de ventas', 'con IA, producto', 'por producto.'],
     lead: 'Modelos que compiten sobre tu historial. Con ese pronóstico, sabes qué pedir.',
-    pill: '9 modelos compiten por cada producto',
+    pill: '6 modelos compiten por cada producto',
     chartTitle: 'Pronóstico por producto',
     chartRange: 'Rango probable',
     history: 'Historial',
@@ -143,7 +143,7 @@ const en: SiteMetaCopy = {
   ogCard: {
     headline: ['AI sales', 'forecasting, product', 'by product.'],
     lead: 'Models that compete on your history. With that forecast, you know what to order.',
-    pill: '9 models compete for every product',
+    pill: '6 models compete for every product',
     chartTitle: 'Forecast per product',
     chartRange: 'Likely range',
     history: 'History',

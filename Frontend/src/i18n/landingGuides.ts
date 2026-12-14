@@ -101,7 +101,7 @@ const es: GuidesCopy = {
           p: ['El recorrido completo está en [cómo funciona StockAI](/como-funciona); este es el resumen:'],
           list: [
             'Subes tus ventas en CSV o Excel, o conectas una base de datos Postgres o MySQL. Antes de entrenar nada, la herramienta revisa el archivo y te avisa de fechas que faltan o historiales demasiado cortos.',
-            'Para cada producto compiten hasta nueve modelos de pronóstico sobre tu propio historial, y se queda el que menos cuesta equivocarse. El detalle está en [cómo se calcula](/como-se-calcula).',
+            'Para cada producto compiten hasta seis modelos de pronóstico sobre tu propio historial, y se queda el que menos cuesta equivocarse. El detalle está en [cómo se calcula](/como-se-calcula).',
             'El pronóstico se cruza con tus existencias, con lo que viene en camino y con el plazo del proveedor. De ahí salen el punto de reorden, el semáforo (PEDIR YA, PEDIR PRONTO, OK o SOBRESTOCK) y la cantidad sugerida.',
             'Generas la orden de compra, la revisas, la ajustas y la envías tú. Cuando llega la mercadería registras la recepción, y StockAI va aprendiendo cuánto tarda de verdad cada proveedor.',
           ],
@@ -242,7 +242,7 @@ const es: GuidesCopy = {
         {
           h: 'Cómo lo aplica StockAI',
           p: [
-            'StockAI calcula el punto de reorden de cada producto con la demanda que pronostica, no con el promedio histórico plano, y con el plazo real del proveedor: el que escribes en la ficha al principio y, desde la tercera recepción registrada, el promedio de lo que de verdad tardó. Si pides cada cierto tiempo (por ejemplo, un pedido semanal), ese intervalo también se suma al plazo que hay que cubrir.',
+            'StockAI calcula el punto de reorden de cada producto con la demanda que pronostica, no con el promedio histórico plano, y con el plazo real del proveedor: el que escribes en la ficha al principio y, desde la tercera recepción registrada, el promedio de lo que de verdad tardó. El intervalo entre pedidos también se suma al plazo que hay que cubrir: el que declares, el que aprenda de tus órdenes o 7 días si no hay ninguno. El ejemplo de arriba lo deja en cero para que la cuenta a mano sea simple; con 7 días el punto de reorden sería 20 × 16 + 30 = 350.',
             'El semáforo usa ese punto como frontera. En el ejemplo anterior, 7,5 días de cobertura es más que la mitad del plazo (4,5 días), así que no es PEDIR YA, pero está por debajo de 10,5 días: es PEDIR PRONTO. PEDIR YA aparece cuando la cobertura baja de medio plazo de entrega. Cerca del otro extremo, SOBRESTOCK empieza desde el mayor entre tres plazos de cobertura y dos veces el punto de reorden. Estos umbrales son los de fábrica y se pueden configurar por empresa, proveedor o categoría. Todo está en [cómo se calcula](/como-se-calcula).',
           ],
         },
@@ -363,7 +363,7 @@ const es: GuidesCopy = {
         {
           h: 'Por qué un solo método no alcanza',
           p: [
-            'No todos los productos se venden igual. Uno estable se pronostica bien con un modelo simple; uno estacional necesita un modelo que entienda el calendario; uno intermitente, con muchos periodos en cero, requiere modelos pensados para eso. Por eso StockAI clasifica cada producto por cómo se vende (estable, estacional, intermitente o volátil) y hace competir, producto por producto, hasta nueve modelos: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, una red neuronal LSTM y un modelo global que aprende de todo el catálogo.',
+            'No todos los productos se venden igual. Uno estable se pronostica bien con un modelo simple; uno estacional necesita un modelo que entienda el calendario; uno intermitente, con muchos periodos en cero, requiere modelos pensados para eso. Por eso StockAI clasifica cada producto por cómo se vende (estable, estacional, intermitente o volátil) y hace competir, producto por producto, hasta seis modelos: LightGBM, XGBoost, Prophet, Croston, ETS (en el modo «Más preciso») y un modelo global que aprende de todo el catálogo. ARIMA, SARIMAX, LSTM y TSB existen en el motor y se usan por la API.',
           ],
         },
         {
@@ -443,7 +443,7 @@ const en: GuidesCopy = {
           p: ['The full walkthrough is in [how StockAI works](/como-funciona); this is the summary:'],
           list: [
             'You upload your sales as CSV or Excel, or connect a Postgres or MySQL database. Before anything is trained, the tool checks the file and warns you about missing dates or histories that are too short.',
-            'For each product, up to nine forecasting models compete on your own history, and the one whose mistakes cost least is kept. The detail is in [how it is calculated](/como-se-calcula).',
+            'For each product, up to six forecasting models compete on your own history, and the one whose mistakes cost least is kept. The detail is in [how it is calculated](/como-se-calcula).',
             'The forecast is crossed with your stock, what is on its way and the supplier’s lead time. Out come the reorder point, the stock signal (PEDIR YA, PEDIR PRONTO, OK or SOBRESTOCK) and the suggested quantity.',
             'You create the purchase order, review it, adjust it and send it yourself. When the goods arrive you log the reception, and StockAI learns how long each supplier really takes.',
           ],
@@ -582,7 +582,7 @@ const en: GuidesCopy = {
         {
           h: 'How StockAI applies it',
           p: [
-            'StockAI computes each product’s reorder point from the demand it forecasts, not a flat historical average, and with the supplier’s real lead time: the one you type on the card at first and, from the third logged reception, the average of how long it really took. If you order at a fixed interval (say, a weekly order), that interval is also added to the time that has to be covered.',
+            'StockAI computes each product’s reorder point from the demand it forecasts, not a flat historical average, and with the supplier’s real lead time: the one you type on the card at first and, from the third logged reception, the average of how long it really took. If you order at a fixed interval (say, a weekly order), that interval is also added to the time that has to be covered: the one you declare, the one learned from your orders, or 7 days if there is neither. The example above leaves it at zero to keep the hand calculation simple; with 7 days the reorder point would be 20 × 16 + 30 = 350.',
             'The stock signal uses that point as its boundary. In the example above, 7.5 days of cover is more than half the lead time (4.5 days), so it is not PEDIR YA, but it is below 10.5 days: it is PEDIR PRONTO. PEDIR YA appears when cover drops below half a lead time. At the other end, SOBRESTOCK starts from the larger of three lead times of cover and twice the reorder point. These are the factory thresholds and can be configured per company, supplier or category. Everything is in [how it is calculated](/como-se-calcula).',
           ],
         },
@@ -701,7 +701,7 @@ const en: GuidesCopy = {
         {
           h: 'Why one method is not enough',
           p: [
-            'Not every product sells the same way. A stable one forecasts well with a simple model; a seasonal one needs a model that understands the calendar; an intermittent one, with many zero periods, needs models built for that. That is why StockAI classifies each product by how it sells (stable, seasonal, intermittent or volatile) and makes up to nine models compete, product by product: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, an LSTM neural network and a global model that learns from the whole catalogue.',
+            'Not every product sells the same way. A stable one forecasts well with a simple model; a seasonal one needs a model that understands the calendar; an intermittent one, with many zero periods, needs models built for that. That is why StockAI classifies each product by how it sells (stable, seasonal, intermittent or volatile) and makes up to six models compete, product by product: LightGBM, XGBoost, Prophet, Croston, ETS (in the "More accurate" mode) and a global model that learns from the whole catalogue. ARIMA, SARIMAX, LSTM and TSB exist in the engine and are used through the API.',
           ],
         },
         {

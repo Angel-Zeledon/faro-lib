@@ -146,16 +146,17 @@ export default function LandingPage() {
      on real sessions the app shows its own users 75–89%. Advertising 94% while
      the screen says 75% is the one thing this product cannot afford to do —
      its whole argument is that it tells you the truth about your numbers.
-     What replaces them is countable: the nine models that can compete for a
-     product (eight in ForecastingCore's training/router.py ROUTING_TABLE plus
-     the global model, UNIVERSAL_MODELS), the four states every product lands
+     What replaces them is countable: the six models the app trains for a
+     product (global_lgbm, lightgbm, croston, prophet, xgboost and, in the
+     thorough mode, ets: backend/sessions/defaults.py; ARIMA, SARIMAX, LSTM
+     and TSB are API-only), the four states every product lands
      in, the deliveries it takes to learn a supplier's real lead time
      (MIN_LEAD_TIME_OBSERVATIONS = 3), and the catalogue size the product is
      exercised against.
      If a real average accuracy ever gets measured across customers, it belongs
      here — with the number the app actually shows. */}
  {[
- { value: '9', label: L.strip.models },
+ { value: '6', label: L.strip.models },
  { value: '4', label: L.strip.states },
  { value: '3', label: L.strip.deliveries },
  { value: '5K+', label: L.strip.skus },

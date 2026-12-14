@@ -72,8 +72,8 @@ export interface LandingCopy {
   // password, 24 hours) for a visitor who wants to look before signing up.
   // `trialNote` is the one line under the buttons that says what that means.
   hero: { eyebrow: string; title1: string; title2: string; lead: string; cta: string; ctaTrial: string; trialNote: string; frame: string }
-  // Every figure in the strip is countable in the code: 9 models
-  // (training/router.py + the global model), 4 signal states, 3 receptions to
+  // Every figure in the strip is countable in the code: 6 models
+  // (what the app trains, thorough mode included; ARIMA/SARIMAX/LSTM/TSB are API-only), 4 signal states, 3 receptions to
   // learn a lead time (MIN_LEAD_TIME_OBSERVATIONS), 5,000+ products exercised.
   strip: { models: string; states: string; deliveries: string; skus: string }
   problem: { tag: string; title: string; lead: string; items: Titled[] }
@@ -276,7 +276,7 @@ const es: LandingCopy = {
     eyebrow: 'Predicción de ventas con inteligencia artificial, producto por producto',
     title1: 'Tu propio equipo de científicos de datos,',
     title2: 'pronosticando cuánto vas a vender.',
-    // Nine models: router.py ROUTING_TABLE (8) + the global model (global_trainer.py).
+    // Models the app trains: five by default, six in the thorough mode.
     // Committed orders: backend/inventory/committed_demand_service.py.
     lead: 'StockAI pronostica la venta de cada uno de tus productos: de fábrica compiten cinco modelos de IA y estadística sobre tu propio historial (y hay más disponibles), se ponen a prueba con fechas que no vieron y se queda el que menos te cuesta equivocarse. Le sumas los pedidos que tus clientes ya comprometieron y pruebas escenarios antes de decidir. Y con ese pronóstico, cada mañana sabes qué se va a quebrar, cuánto pedir y a qué proveedor.',
     cta: 'Empieza con datos de ejemplo',
