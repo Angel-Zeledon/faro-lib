@@ -45,6 +45,7 @@ export default function StorageNotice({ suppress = false }: { suppress?: boolean
     const measure = () => {
       const vh = window.innerHeight
       let reach = 0
+      // `[data-sticky-actions]` is the marker the screen tasks put on their sticky action bars.
       document.querySelectorAll('[data-mobile-tabbar], [data-sticky-actions]').forEach(el => {
         const r = el.getBoundingClientRect()
         if (r.width === 0 || r.height === 0 || r.top < vh / 2 || r.top >= vh) return
@@ -75,8 +76,12 @@ export default function StorageNotice({ suppress = false }: { suppress?: boolean
       root.setAttribute('data-storage-notice', '')
     }
     apply()
+    // The bar's height changes with the language and when web fonts land.
+    const ro = typeof ResizeObserver !== 'undefined' && el ? new ResizeObserver(apply) : null
+    if (ro && el) ro.observe(el)
     window.addEventListener('resize', apply)
     return () => {
+      ro?.disconnect()
       window.removeEventListener('resize', apply)
       root.style.removeProperty('--storage-notice-h')
       root.removeAttribute('data-storage-notice')
@@ -129,15 +134,13 @@ const NOTICE_CSS = `
 }
 .storage-notice-ok:hover { border-color: var(--accent); color: var(--accent); }
 .storage-notice button:focus-visible, .storage-notice a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Touch widths: a compact bar (about 56px) with a 44px button. */
+/* Below 1280px (phone and tablet): a compact bar of about 56px across the page, with a 44px
+   button. The 400px card is for desktop only. */
 @media (width < 1280px) {
- .storage-notice-ok { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
-}
-@media (max-width: 760px) {
- .storage-notice { left: 12px; right: auto; width: calc(100vw - 24px); gap: 8px; padding: 4px 6px 4px 12px; border-radius: 12px; min-height: 56px; }
+ .storage-notice { left: 12px; right: 12px; width: auto; gap: 8px; padding: 4px 6px 4px 12px; border-radius: 12px; min-height: 56px; }
  .storage-notice p { font-size: 12px; line-height: 1.3; }
  .storage-notice a { white-space: normal; }
- .storage-notice-ok { padding: 0 10px; font-size: 13px; }
+ .storage-notice-ok { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); padding: 0 10px; font-size: 13px; }
 }
 @keyframes storage-notice-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .storage-notice { animation: none; } }
