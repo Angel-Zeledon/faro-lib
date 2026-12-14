@@ -102,6 +102,7 @@
     {"class": "write", "prefix": "/purchase-orders", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/file-drop", "permission": "manage_data_sources"},
     {"class": "write", "prefix": "/commerce", "permission": "manage_data_sources"},
+    {"class": "write", "prefix": "/accounting", "permission": "manage_data_sources"},
     {"class": "write", "prefix": "/quality", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/procurement", "permission": "manage_inventory"},
     {"class": "write", "prefix": "/pricing", "permission": "manage_inventory"},
@@ -167,6 +168,7 @@
     {"class": "read", "prefix": "/purchase-orders", "permission": "view_inventory"},
     {"class": "read", "prefix": "/file-drop", "permission": "view_data_sources"},
     {"class": "read", "prefix": "/commerce", "permission": "view_data_sources"},
+    {"class": "read", "prefix": "/accounting", "permission": "view_data_sources"},
     {"class": "read", "prefix": "/quality", "permission": "view_inventory"},
     {"class": "read", "prefix": "/procurement", "permission": "view_inventory"},
     {"class": "read", "prefix": "/pricing", "permission": "view_inventory"},
@@ -231,6 +233,9 @@
     ["POST", "/quality/datasets", "manage_inventory"],
     ["PUT", "/modules/{key}", "manage_settings"],
     ["POST", "/commerce/connections", "manage_data_sources"],
+    ["POST", "/accounting/oauth/start", "manage_data_sources"],
+    ["DELETE", "/accounting/connections/{connection_id}", "manage_data_sources"],
+    ["GET", "/accounting/connections", "view_data_sources"],
     ["GET", "/pricing/settings", "view_inventory"]
   ]
 }
