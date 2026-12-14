@@ -1142,6 +1142,15 @@ function QuickStartPageContent() {
   }
  }
 
+ // A file past the guide's row cap cannot be read by the guide at all: leave it
+ // and carry on with the advanced mapping, on the file exactly as uploaded.
+ const handleSkipGuide = () => {
+  guidedOffRef.current = true
+  setGuided(null)
+  setGuidedApplied(null)
+  setShowAdvanced(true)
+ }
+
  // The person picked a column in the advanced view: judge THEIR mapping.
  useEffect(() => {
   if (step !== 2 || !sessionId || !mappingTouchedRef.current) return
@@ -2103,6 +2112,7 @@ function QuickStartPageContent() {
    onAnswer={handleGuidedAnswer}
    onUndo={handleGuidedUndo}
    onPickAnother={handleStartOver}
+   onSkipGuide={handleSkipGuide}
    horizonMax={guided.summary
     ? spanText(Math.max(1, Math.floor(guided.summary.history_days / HISTORY_FRACTION)), t)
     : null}

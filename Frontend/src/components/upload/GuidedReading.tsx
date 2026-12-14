@@ -302,7 +302,9 @@ function QuestionCard({ q, busy, onAnswer }: {
 }
 
 // ── Unusable file: what to change, with an example and the template ──────────
-function UnusablePanel({ report, onPickAnother }: { report: GuidanceReport; onPickAnother: () => void }) {
+function UnusablePanel({ report, onPickAnother, onSkipGuide }: {
+  report: GuidanceReport; onPickAnother: () => void; onSkipGuide?: () => void
+}) {
   const { t } = useCopy()
   const blocks = report.findings.filter(f => f.severity === 'block')
   return (
@@ -332,6 +334,14 @@ function UnusablePanel({ report, onPickAnother }: { report: GuidanceReport; onPi
       </div>
       <p style={{ fontSize: 13, fontWeight: 600, margin: '16px 0 6px', color: 'var(--text)' }}>{t('guide.unusable.example')}</p>
       <UploadGuide kind="sales" defaultOpen />
+      {onSkipGuide && blocks.some(b => b.code === 'file_too_long_for_guide') && (
+        <button type="button" onClick={onSkipGuide} style={{
+          marginTop: 16, width: '100%', minHeight: 52, background: 'transparent', color: 'var(--accent)',
+          border: '1.5px solid var(--accent)', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+        }}>
+          {t('guide.unusable.skip')}
+        </button>
+      )}
       <button type="button" onClick={onPickAnother} style={{
         marginTop: 16, width: '100%', minHeight: 52, background: 'var(--accent)', color: '#fff',
         border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer',
@@ -405,7 +415,7 @@ export function SanitySummary({ report, horizonMax }: { report: GuidanceReport; 
 }
 
 export default function GuidedReading({
-  report, applied, busy, onAnswer, onUndo, onPickAnother, horizonMax,
+  report, applied, busy, onAnswer, onUndo, onPickAnother, onSkipGuide, horizonMax,
 }: {
   report: GuidanceReport
   applied: GuidedRecord | null
@@ -413,11 +423,13 @@ export default function GuidedReading({
   onAnswer: (decision: Record<string, unknown>) => void
   onUndo?: () => void
   onPickAnother: () => void
+  /** Leave the guided reading and carry on with the advanced mapping (file too long for the guide). */
+  onSkipGuide?: () => void
   horizonMax?: string | null
 }) {
   const { t } = useCopy()
   if (report.verdict === 'unusable') {
-    return <UnusablePanel report={report} onPickAnother={onPickAnother} />
+    return <UnusablePanel report={report} onPickAnother={onPickAnother} onSkipGuide={onSkipGuide} />
   }
   const q = report.next_question
   return (

@@ -1079,12 +1079,16 @@ export const suggestSalesQueries = (id: string) =>
   request<{ proposals: SalesProposal[]; tables_read: number; tables_total: number }>(
     'GET', `/data-sources/${id}/sales-suggest`)
 
-/** What adding rows did: new date+product rows added, existing ones updated. */
+/** What adding rows did: new date+product rows added, covered days replaced or removed, repeated lines summed. */
 export interface SalesAppendStats {
   previous_rows: number; incoming_rows: number; added: number; replaced: number
+  /** Stored days swept out of the incoming range because the file has no row for them. */
+  removed: number
+  /** Repeated lines of one day and product folded into another (summed). */
+  aggregated: number
   skipped_unreadable_date: number; total_rows: number; products_new: number
 }
-/** Add the file's sales to this source instead of replacing it (never removes a row). */
+/** Add the file's sales to this source instead of replacing it (see `SalesAppendStats`). */
 export const appendFileSource = (id: string, fd: FormData) =>
   request<DataSource & { append: SalesAppendStats }>('POST', `/data-sources/${id}/append`, fd)
 
@@ -3695,10 +3699,14 @@ export const previewStockImport = (
   file: File,
   mapping?: import('./stockSetupTypes').StockImportMapping,
   opts?: RequestOpts,
+  // Destination for rows that name no warehouse: the preview counts "absent"
+  // products inside it, so it must be the one the import will use.
+  warehouse?: string,
 ) => {
   const fd = new FormData()
   fd.append('file', file)
   if (mapping) fd.append('mapping', JSON.stringify(mapping))
+  if (warehouse) fd.append('warehouse', warehouse)
   return request<import('./stockSetupTypes').StockImportPreview>(
     'POST', '/inventory/bulk/preview', fd, opts,
   )

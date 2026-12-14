@@ -1,6 +1,7 @@
 """The column mapped to the product (and store) is read as text, whatever its header."""
 from __future__ import annotations
 
+import pandas as pd
 import pytest
 
 from forecasting_core.data.loader import DataLoader
@@ -37,17 +38,25 @@ def test_plain_integer_codes_mapped_are_text_too(tmp_path):
     assert list(df["Zorro"]) == ["7", "8"]
 
 
-def test_excel_mapped_column_keeps_zeros(tmp_path):
+def test_excel_numeric_cells_of_a_mapped_column_come_out_as_text(tmp_path):
+    """A code typed as a NUMBER in Excel (shown as 00123 by its cell format)
+    is stored as 123. Named by the caller as the product column it is text from
+    here on, so "123" and the CSV's "00123" never become one number-typed key
+    in one file and a string in the next."""
     openpyxl = pytest.importorskip("openpyxl")
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.append(["Zorro", "fecha", "cant"])
-    ws.append(["00123", "2025-01-06", 4])
-    ws.append(["00456", "2025-01-06", 1])
+    for code, day in ((123, "2025-01-06"), (456, "2025-01-07")):
+        ws.append([code, day, 4])
+        ws.cell(row=ws.max_row, column=1).number_format = "00000"
     path = tmp_path / "s.xlsx"
     wb.save(path)
+    plain = DataLoader().load(str(path))
+    assert pd.api.types.is_numeric_dtype(plain["Zorro"])          # what the old loader returned
     df = DataLoader().load(str(path), text_columns=["Zorro"])
-    assert list(df["Zorro"].astype(str)) == ["00123", "00456"]
+    assert all(isinstance(v, str) for v in df["Zorro"])
+    assert list(df["Zorro"]) == ["123", "456"]
 
 
 def test_engine_load_reads_the_mapped_columns_as_text(tmp_path):
