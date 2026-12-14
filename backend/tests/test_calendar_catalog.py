@@ -439,11 +439,10 @@ class TestCatalogToggle:
         self, client, analyst_headers, test_tenant
     ):
         """An event switched off must stop raising the dashboard alert."""
-        # Anchor on the DB's date, not Python's: get_upcoming_events filters on
-        # Postgres CURRENT_DATE (UTC in the test container), so date.today() from
-        # a UTC-6 machine drifts a day after ~18:00 local and the event created
-        # for "local today" falls outside end_date >= CURRENT_DATE.
-        today = query_one("SELECT CURRENT_DATE AS d")["d"]
+        # Anchor on the tenant's day: get_upcoming_events compares against
+        # `tenant_today` (the planning clock converted to the tenant's zone), the
+        # same clock the semaforo reads, not the database's CURRENT_DATE.
+        today = inv_svc.tenant_today(test_tenant["id"])
         ev = client.post(
             "/api/v1/inventory/events",
             json={
