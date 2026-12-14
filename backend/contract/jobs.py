@@ -29,7 +29,7 @@ from forecasting_core.contract.issues import Issue
 from backend.config import settings
 from backend.contract import appliers, loads, upload
 from backend.dataframes import contract_stage
-from backend.db.connection import _json, execute, query_one
+from backend.db.connection import _json, execute, query, query_one
 from backend.errors import AppError
 
 log = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ HEARTBEAT_SECONDS = 60
 POLL_SECONDS = 2.0
 BUSY_RETRY_SECONDS = 30            # an apply that found the entity lock taken waits this long to be retried
 CONNECTIONS_PER_RUN = 3
+MAX_LEASES_WITHOUT_PROGRESS = 3
 _LEASABLE = ("received", "answered", "staging", "applying", "undoing")
 
 
@@ -48,7 +49,8 @@ def lease_next_load(worker_id: str, lease_seconds: int = LEASE_SECONDS) -> Optio
     """Claim the oldest load that needs work and has no live lease. One statement, `SKIP LOCKED`, so
     workers never wait for each other and never take the same load."""
     row = query_one(
-        """UPDATE data_loads SET lease_owner = %s, lease_until = NOW() + make_interval(secs => %s)
+        """UPDATE data_loads SET lease_owner = %s, lease_until = NOW() + make_interval(secs => %s),
+                                 attempts = COALESCE(attempts, 0) + 1
            WHERE id = (SELECT id FROM data_loads
                        WHERE status = ANY(%s) AND (lease_until IS NULL OR lease_until < NOW())
                        ORDER BY created_at, id
@@ -68,15 +70,26 @@ def renew_lease(load_id: str, worker_id: str, lease_seconds: int = LEASE_SECONDS
 
 
 def _release(load: dict, worker_id: str) -> None:
-    """Give the lease up. A load still waiting to be applied or undone (the entity lock was taken)
-    keeps it for a while, so the same worker does not spin on it ahead of everything else."""
-    row = query_one("SELECT status FROM data_loads WHERE id = %s", (load["id"],))
-    waiting = row is not None and row["status"] in ("applying", "undoing")
+    """Give the lease up, in one statement. A load still waiting to be applied or undone (the entity
+    lock was taken) keeps it for a while, so the same worker does not spin on it ahead of everything
+    else, and the wait does not count as an attempt."""
     execute(
-        """UPDATE data_loads SET lease_until = CASE WHEN %s THEN NOW() + make_interval(secs => %s) END,
-                                 lease_owner = CASE WHEN %s THEN lease_owner END
+        """UPDATE data_loads SET
+               lease_until = CASE WHEN status IN ('applying', 'undoing') THEN NOW() + make_interval(secs => %s) END,
+               lease_owner = CASE WHEN status IN ('applying', 'undoing') THEN lease_owner END,
+               attempts = CASE WHEN status IN ('applying', 'undoing') THEN GREATEST(COALESCE(attempts, 0) - 1, 0)
+                               ELSE attempts END
            WHERE id = %s AND lease_owner = %s""",
-        (waiting, BUSY_RETRY_SECONDS, waiting, load["id"], worker_id))
+        (BUSY_RETRY_SECONDS, load["id"], worker_id))
+
+
+def reclaim_own_leases(worker_id: str) -> int:
+    """At worker start: leases held under this worker's own id belong to a previous run of the same
+    process (nothing else uses the id), so they are free now instead of after the lease runs out."""
+    rows = query(
+        """UPDATE data_loads SET lease_owner = NULL, lease_until = NULL
+           WHERE lease_owner = %s AND status = ANY(%s) RETURNING id""", (worker_id, list(_LEASABLE)))
+    return len(rows)
 
 
 # ── Running one load ─────────────────────────────────────────────────────────
@@ -213,6 +226,23 @@ def _stage_load(load: dict) -> dict:
         return _fail_staging(load, exc.code if isinstance(exc, AppError) else "internal_error")
 
 
+def _give_up(load: dict) -> dict:
+    """The load was leased more times than it can have needed without ever changing status: whatever
+    is in it keeps killing the worker. Stop offering it."""
+    tenant_id, load_id = load["tenant_id"], load["id"]
+    log.error("load %s was leased %s times without progress; giving up", load_id, load.get("attempts"))
+    if load["status"] in ("applying", "undoing"):
+        back = "applied" if load["status"] == "undoing" else "failed"
+        return appliers._fail(tenant_id, load_id, AppError("contract_load_retried", "The load kept failing."),
+                              from_status=load["status"], to_status=back, restore=load["status"] == "applying")
+    if load["status"] == "answered":                  # the machine has no answered -> failed edge
+        loads.transition(tenant_id, load_id, "staging")
+    loads.add_issues(load_id, [Issue("contract.file.unreadable", "block",
+                                     {"name": _file_name(load), "reason": "retried"})])
+    return loads.transition(tenant_id, load_id, "failed", error="contract_load_retried",
+                            lease_owner=None, lease_until=None)
+
+
 def run_load(load_id: str) -> Optional[dict]:
     """Do whatever the load's status asks for, once. Never raises for a failed load: it ends `failed`
     (or `applied` again after a failed undo) with its error code."""
@@ -220,6 +250,8 @@ def run_load(load_id: str) -> Optional[dict]:
     if load is None:
         return None
     status = load["status"]
+    if (load.get("attempts") or 0) > MAX_LEASES_WITHOUT_PROGRESS and status in _LEASABLE:
+        return _give_up(load)
     if status in ("received", "answered", "staging"):
         try:
             return _stage_load(load)
@@ -279,6 +311,12 @@ def loop(stop: Optional[threading.Event] = None, worker_id: Optional[str] = None
     wid = worker_id or default_worker_id()
     slots = max(1, concurrency or settings.max_concurrent_jobs)
     running: set[Future] = set()
+    try:
+        freed = reclaim_own_leases(wid)
+        if freed:
+            log.warning("Contract load loop: freed %d lease(s) left by an earlier run of %s", freed, wid)
+    except Exception:  # noqa: BLE001 - the leases simply run out
+        log.exception("could not reclaim this worker's own leases")
     log.info("Contract load loop started (id=%s, concurrency=%d)", wid, slots)
     with ThreadPoolExecutor(max_workers=slots, thread_name_prefix="contract-load") as pool:
         while not stop.is_set():

@@ -577,3 +577,69 @@ def test_contract_max_uncompressed_mb_blocks_a_big_workbook(test_tenant, tmp_pat
     jobs.run_once("w1")
     row = query_one("SELECT status, error FROM data_loads WHERE id = %s", (load["id"],))
     assert (row["status"], row["error"]) == ("failed", "contract.file.too_large")
+
+
+# ── Fix round 1: attempts, own stale leases, one-statement release ──────────
+
+def _expire(load_id):
+    execute("UPDATE data_loads SET lease_until = NOW() - interval '1 second' WHERE id = %s", (load_id,))
+
+
+def test_every_lease_counts_an_attempt_and_progress_resets_it(test_tenant):
+    tid = test_tenant["id"]
+    (load_id,) = _pending(tid, 1)
+    assert query_one("SELECT attempts FROM data_loads WHERE id = %s", (load_id,))["attempts"] in (None, 0)
+    assert jobs.lease_next_load("w1")["attempts"] == 1
+    _expire(load_id)
+    assert jobs.lease_next_load("w2")["attempts"] == 2
+    loads.transition(tid, load_id, "staging")                        # progress
+    assert query_one("SELECT attempts FROM data_loads WHERE id = %s", (load_id,))["attempts"] == 0
+
+
+def test_a_load_leased_three_times_without_progress_is_failed_as_retried(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "codigo,nombre\nA,B\n")
+    load = _file_load(tid, path, entity="suppliers")
+    for n in range(3):
+        assert jobs.lease_next_load(f"dead{n}")["attempts"] == n + 1     # three runs that never finished
+        _expire(load["id"])
+    assert jobs.run_once("w9") is True                                    # the fourth lease gives up
+    row = query_one("SELECT status, error FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["error"]) == ("failed", "contract_load_retried")
+    issue = query_one("SELECT code, severity, params FROM data_load_issues WHERE load_id = %s", (load["id"],))
+    assert (issue["code"], issue["severity"], issue["params"]) == ("contract.file.unreadable", "block", {"name": "raw.csv", "reason": "retried"})
+
+
+def test_an_apply_waiting_for_the_entity_lock_does_not_use_up_its_attempts(test_tenant):
+    import os
+    import psycopg2
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    (load_id,) = _pending(tid, 1)
+    _ready(tid, load_id)
+    appliers.request_apply(tid, load_id, None)
+    other = psycopg2.connect(os.environ["DATABASE_URL"])
+    try:
+        with other.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (f"contract_apply:{tid}:suppliers",))
+        for _ in range(5):
+            jobs.run_once("w1")
+            _expire(load_id)
+        assert _status(load_id) == "applying"
+        assert query_one("SELECT COALESCE(attempts, 0) AS n FROM data_loads WHERE id = %s", (load_id,))["n"] == 0
+    finally:
+        other.close()
+
+
+def test_a_restarted_worker_reclaims_its_own_stale_leases(test_tenant):
+    (load_id,) = _pending(test_tenant["id"], 1)
+    assert jobs.lease_next_load("same-id")["id"] == load_id
+    assert jobs.lease_next_load("other") is None
+    assert jobs.reclaim_own_leases("other") == 0
+    assert jobs.reclaim_own_leases("same-id") == 1
+    assert jobs.lease_next_load("other")["id"] == load_id
+
+
+def test_the_lease_query_has_its_index():
+    defs = " ".join(r["indexdef"] for r in query("SELECT indexdef FROM pg_indexes WHERE tablename = 'data_loads'"))
+    assert "(status, lease_until, created_at)" in defs

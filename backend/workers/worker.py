@@ -822,13 +822,13 @@ def _contract_load_loop() -> None:
 # `jobs.CONNECTIONS_PER_RUN` (the entity lock's connection, the applier's, a pooled one for the lease
 # heartbeat); each training job holds one. The rest is the scheduler and the other claim loops.
 _WORKER_POOL_BASE = 8
-_CONTRACT_CONNECTIONS_PER_RUN = 3
 
 
 def worker_pool_size() -> int:
     """`max_conn` of the worker process's pool: never below the API's 20."""
+    from backend.contract.jobs import CONNECTIONS_PER_RUN
     runs = settings.max_concurrent_jobs
-    return max(20, _WORKER_POOL_BASE + runs * (1 + _CONTRACT_CONNECTIONS_PER_RUN))
+    return max(20, _WORKER_POOL_BASE + runs * (1 + CONNECTIONS_PER_RUN))
 
 
 def enabled_components() -> list[str]:

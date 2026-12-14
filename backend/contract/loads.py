@@ -130,7 +130,7 @@ def transition(tenant_id: str, load_id: str, to_status: str, *, conn=None, **fie
     if unknown:
         raise TypeError(f"transition cannot set {sorted(unknown)}")
     sources = [s for s, targets in LOAD_TRANSITIONS.items() if to_status in targets]
-    sets, params = ["status = %s", "updated_at = NOW()"], [to_status]
+    sets, params = ["status = %s", "updated_at = NOW()", "attempts = 0"], [to_status]   # a move is progress
     if to_status == "applied":
         sets.append("applied_at = COALESCE(applied_at, NOW())")   # keeps the date when an undo failed
     if to_status == "staging":
