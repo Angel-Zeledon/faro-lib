@@ -231,6 +231,21 @@ def _risks(data: AccountData) -> list[Section]:
     return out
 
 
+def _overstock_value_text(data: AccountData, row: dict) -> str:
+    """An overstock row's value as the model must repeat it. Excess that comes
+    from an incoming order (`excess_from_incoming`) is the POSITION's value,
+    the one the briefing ranks it by; no cost on file is unknown, not zero."""
+    if row.get("excess_from_incoming"):
+        value = row.get("position_value")
+        suffix = " including what is on its way"
+    else:
+        value = row.get("inventory_value")
+        suffix = ""
+    if value is None:
+        return "value unknown (no unit cost on file)"
+    return f"value {data.money(value)}{suffix}"
+
+
 def _overstock(data: AccountData) -> Section | None:
     rows = data.briefing.get("overstocked") or []
     if not rows:
@@ -238,7 +253,7 @@ def _overstock(data: AccountData) -> Section | None:
     k = data.briefing.get("kpis") or {}
     lines = [
         f"- {i.get('display_name') or i.get('sku')} [{i.get('sku')}]: stock {_num(i.get('current_stock'))}, "
-        f"cover {_num(i.get('coverage_days'))} {data.coverage_unit}(s), value {data.money(i.get('inventory_value') or 0)}"
+        f"cover {_num(i.get('coverage_days'))} {data.coverage_unit}(s), {_overstock_value_text(data, i)}"
         + (f", supplier {i['supplier']}" if i.get("supplier") else "")
         for i in rows[:_OVERSTOCK_ROWS]
     ]
