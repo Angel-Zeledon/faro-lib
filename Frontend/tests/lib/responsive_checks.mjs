@@ -52,7 +52,9 @@ export function appliesAt(id, width) {
  */
 export function pageChecks(opts) {
   const { width, shell } = opts
-  const vw = window.innerWidth
+  // The device width, not `innerWidth`: on a phone a page wider than the screen makes the
+  // browser widen the layout viewport (innerWidth grows with the overflow), which would hide it.
+  const vw = width
   const de = document.documentElement
   const pc = document.querySelector('.page-content')
   const out = {}
@@ -77,8 +79,23 @@ export function pageChecks(opts) {
   {
     const docOv = de.scrollWidth - vw
     const pcOv = pc ? pc.scrollWidth - pc.clientWidth : 0
-    const ok = docOv <= 0 && pcOv <= 1
-    out.overflow = { ok, detail: ok ? '' : `document +${docOv}px, .page-content +${pcOv}px` }
+    // Pages without the shell can hide document overflow (`overflow-x: hidden` on html/body),
+    // so also take the widest box that is not inside a clipping or scrolling ancestor.
+    let widest = 0
+    if (!pc) {
+      for (const el of document.body.querySelectorAll('*')) {
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0 || r.width <= 1 || r.right <= vw) continue
+        if (el.closest('[aria-hidden="true"]')) continue
+        let clipped = false
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX !== 'visible') { clipped = true; break }
+        }
+        if (!clipped) widest = Math.max(widest, Math.round(r.right - vw))
+      }
+    }
+    const ok = docOv <= 0 && pcOv <= 1 && widest <= 1
+    out.overflow = { ok, detail: ok ? '' : `document +${docOv}px, .page-content +${pcOv}px${widest > 1 ? `, widest box +${widest}px` : ''}` }
   }
 
   // cut (AC2)
@@ -144,7 +161,7 @@ export function pageChecks(opts) {
       const fs = parseFloat(getComputedStyle(p).fontSize)
       if (fs < 12) small.push(`${fs}px "${n.textContent.trim().slice(0, 22)}"`)
     }
-    out.text = { ok: small.length === 0, detail: small.length ? `${small.length} elements under 12px: ${fmt(small, 3)}` : '' }
+    out.text = { count: small.length, ok: small.length === 0, detail: small.length ? `${small.length} elements under 12px: ${fmt(small, 3)}` : '' }
   }
 
   // input-zoom (AC6)
@@ -167,7 +184,8 @@ export function pageChecks(opts) {
   // notice (AC9)
   {
     const text = document.body.innerText || ''
-    const hit = /pensada para computadora|designed for a computer|pensada para computador/i.test(text)
+    // The whole sentence, not the fragment: `mobile.opens_desktop_screen` (voice) also says "pensada para computadora".
+    const hit = /Esta vista está pensada para computadora|This screen is designed for a computer|Esta tela foi pensada para computador/i.test(text)
     out.notice = { ok: !hit, detail: hit ? 'DesktopOnlyNotice is rendered' : '' }
   }
 
@@ -179,9 +197,10 @@ export function pageChecks(opts) {
     }
     const tabbar = box('[data-mobile-tabbar]')
     const rail = box('[data-nav-rail]')
-    // Sidebar = an <aside> that is on screen. The phone drawer is off-canvas (left < 0) or absent.
-    const sidebar = [...document.querySelectorAll('aside')].filter(visible).map((a) => a.getBoundingClientRect())
-      .find((r) => r.right > 0 && r.left >= -1 && r.height > 200) || null
+    // The desktop sidebar is the shell's own <aside> (`.app-shell > aside`, AppShell.tsx).
+    // Absent on the narrow shell; an off-canvas drawer (left < 0) does not count.
+    const sidebar = [...document.querySelectorAll('.app-shell > aside')].filter(visible).map((a) => a.getBoundingClientRect())
+      .find((r) => r.right > 0 && r.left >= -1) || null
     const problems = []
     if (width <= 500) {
       if (!tabbar) problems.push('no tab bar')
@@ -254,6 +273,8 @@ export async function coveredCheck() {
     const r = el.getBoundingClientRect()
     if (r.top >= vh || r.bottom <= 0 || r.width <= 1 || r.height <= 1) return false
     for (let a = el; a && a !== pc; a = a.parentElement) if (getComputedStyle(a).position === 'fixed') return false
+    // A control that lives IN a bar is the bar's own; only content the bar covers counts.
+    if (bars.some((b) => b.el.contains(el))) return false
     return true
   })
   if (!focusables.length) return { ok: true, detail: '' }
@@ -288,8 +309,8 @@ export function snapshotOverlays() {
  * Returns `{ found, dialog, cut, tapPrimary }` where each of the last three is
  * `{ ok, detail }`; `found` is how many new overlays appeared.
  */
-export function overlayChecks() {
-  const vw = innerWidth, vh = innerHeight
+export function overlayChecks(opts) {
+  const vw = (opts && opts.width) || innerWidth, vh = innerHeight
   const phone = vw <= 500
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' }
   const before = window.__respSeen || new Set()
@@ -326,14 +347,40 @@ export function overlayChecks() {
     if (r.left < -1 || r.right > vw + 1) cut.push(`${where} spans ${Math.round(r.left)}..${Math.round(r.right)} of ${vw}`)
     const isDialog = el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true'
     if (phone && isDialog && r.width < vw - 1) dlg.push(`${where} is ${Math.round(r.width)}px wide, not full width`)
-    // Content taller than the box needs something that scrolls.
-    let scrolls = false, taller = false
+    // Scroll container: the outermost element inside the overlay that scrolls vertically.
+    let scroller = null
     for (const d of [el, ...el.querySelectorAll('*')]) {
       const s = getComputedStyle(d)
-      if (d.scrollHeight > d.clientHeight + 2 && /(auto|scroll)/.test(s.overflowY)) scrolls = true
-      if (d.scrollHeight > d.clientHeight + 2 && /hidden|clip/.test(s.overflowY) && d.clientHeight > 0) taller = true
+      if (/(auto|scroll)/.test(s.overflowY) && d.scrollHeight > d.clientHeight + 2 && d.clientHeight > 0) { scroller = d; break }
     }
-    if (taller && !scrolls) dlg.push(`${where} clips its content with no scrolling`)
+    // Truncated text (line-clamp, ellipsis) is meant to be cut, not content that overflows.
+    const truncated = (d) => {
+      for (let a = d; a && a !== el.parentElement; a = a.parentElement) {
+        const s = getComputedStyle(a)
+        if (/-webkit-box/.test(s.display) || (s.webkitLineClamp && s.webkitLineClamp !== 'none') || s.textOverflow === 'ellipsis') return true
+      }
+      return false
+    }
+    if (scroller) {
+      const sr = scroller.getBoundingClientRect()
+      if (sr.bottom > vh + 1 || sr.top < -1) dlg.push(`${where} scroll area ${Math.round(sr.top)}..${Math.round(sr.bottom)} leaves the ${vh}px viewport`)
+    } else {
+      let maxBottom = r.bottom
+      for (const d of el.querySelectorAll('*')) {
+        if (!vis(d) || truncated(d)) continue
+        const dr = d.getBoundingClientRect()
+        if (dr.height > 0 && dr.width > 0) maxBottom = Math.max(maxBottom, dr.bottom)
+      }
+      const overflowY = getComputedStyle(el).overflowY
+      const spill = maxBottom - r.bottom
+      if (spill > 2) {
+        dlg.push(/hidden|clip/.test(overflowY)
+          ? `${where} clips ${Math.round(spill)}px of content and nothing scrolls`
+          : `${where} content runs ${Math.round(spill)}px past the box (overflow ${overflowY}), ends at ${Math.round(maxBottom)} of ${vh}`)
+      }
+      const natural = Math.max(el.scrollHeight, maxBottom - r.top)
+      if (natural > vh + 1) dlg.push(`${where} content is ${Math.round(natural)}px, taller than the ${vh}px viewport, and nothing scrolls`)
+    }
     for (const c of el.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=menuitem], [role=tab]')) {
       if (!vis(c) || c.disabled) continue
       const cr = c.getBoundingClientRect()
@@ -364,5 +411,5 @@ export function installClsObserver() {
 
 export function readCls() {
   const v = window.__cls || 0
-  return { ok: v < 0.1, detail: v < 0.1 ? '' : `CLS ${v.toFixed(3)}`, value: v }
+  return { ok: v < 0.1, detail: v < 0.1 ? '' : `CLS ${v.toFixed(3)}`, value: v, count: Math.round(v * 1000) }
 }
