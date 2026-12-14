@@ -1,17 +1,26 @@
-"""The worker side of a load: lease one, run it, keep the lease alive (contract spec 4.7, steps 1-4).
+"""The worker side of a load: lease one, run it, keep the lease alive (contract spec 4.7, steps 3-4).
 
 `data_loads` is its own queue. A worker claims the oldest load that needs work with a lease
-(`lease_owner`, `lease_until`); a worker that dies simply stops renewing and the load becomes
-claimable again once the lease runs out. What "needs work" means follows the status:
+(`lease_owner`, `lease_until`, one more `attempts`); a worker that dies simply stops renewing and the
+load is claimable again once the lease runs out. What "needs work" follows the status:
 
-    received | answered   sniff the file, find the entity, stage it   (-> validated | awaiting_answers | failed)
-    staging              the same, after a worker died mid-way
-    applying             `appliers.run_apply`
-    undoing              `appliers.run_undo`
+    received | answered | staging   sniff the file, find the entity, stage it
+                                    (-> validated | awaiting_answers | failed); `staging` is here for a
+                                    worker that died mid-way
+    applying                        `appliers.run_apply`
+    undoing                         `appliers.run_undo`
 
-Database connections. A run uses up to three at once: the entity lock's dedicated connection and the
-applier's connection (both only during apply/undo) and a short-lived pooled one for the lease
-heartbeat and status writes. `worker.worker_pool_size` sizes the worker's pool from that.
+Safety rules:
+- Fencing: every staging-side write (status moves, the manifest, issues, staged parts) is a
+  compare-and-set on `lease_owner`; a worker that lost its lease gets `contract_lease_lost` and stops.
+  Parts are written to a per-attempt scratch folder and only the owner publishes them.
+- Attempts: any status move resets `attempts`; a load leased more than `MAX_LEASES_WITHOUT_PROGRESS`
+  times without moving is failed (`contract_load_retried`) instead of killing workers forever.
+- Fairness is first-come across tenants (oldest `created_at`); per-tenant fairness is Task 61's.
+
+Database connections: a run uses up to `CONNECTIONS_PER_RUN` at once (the entity lock's dedicated
+connection, the applier's, and a pooled one for the lease heartbeat and status writes);
+`worker.worker_pool_size` sizes the worker's pool from that.
 """
 from __future__ import annotations
 
