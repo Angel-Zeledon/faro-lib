@@ -1,9 +1,7 @@
 """Per-tenant session and password policy: what Python enforces.
 
-The admin routes that WRITE the policy are Rust-only (`backend-rs/src/routes/
-session_policy.rs`, covered by its unit tests and the contract harness), so
-these tests insert the `tenant_session_policies` row directly and then drive the
-real Python endpoints: login, refresh, password reset, the JWT guard.
+These tests insert the `tenant_session_policies` row directly and then drive the
+real endpoints: login, refresh, password reset, the JWT guard.
 
 The rule every group below starts from: **no policy = unchanged**. The first
 class proves it in the database (no write, no new column touched), because a

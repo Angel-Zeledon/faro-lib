@@ -1,6 +1,6 @@
 """Organization hierarchy: links, grants and the consolidated read-only views.
 
-Ported from `backend-rs/src/routes/org.rs` and `org_consolidated.rs`. Its own
+Originally ported from the Rust API (retired 2026-11-30). Its own
 router and tag, INTERNAL in `api/public_surface.py`: subsidiary links and
 consolidated views belong to a signed-in person, an API key or MCP client never
 reaches beyond its own tenant.

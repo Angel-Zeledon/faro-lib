@@ -1,10 +1,9 @@
 """Refreshing the evidence the S&OP consensus accuracy report is graded on.
 
 The consensus routes themselves (settings, submissions, versions, sign-off and the
-accuracy report) are served by the Rust service, `backend-rs/src/routes/consensus.rs`.
-This one route stays in Python because it reads the dataset files, which Rust does
-not (`forecast_check/consensus_evidence.py`). Same tag as the Rust routes, INTERNAL
-in `api/public_surface.py`.
+accuracy report) are in `api/v1/consensus.py`. This route is kept apart because it
+reads the dataset files (`forecast_check/consensus_evidence.py`). Same tag as the
+consensus routes, INTERNAL in `api/public_surface.py`.
 """
 
 from typing import Optional

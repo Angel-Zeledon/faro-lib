@@ -1,9 +1,9 @@
-"""Python reference for the S&OP consensus math that backend-rs implements.
+"""Python reference for the S&OP consensus math (`backend/consensus/arithmetic.py`).
 
-The Rust service (`backend-rs/src/consensus/`) owns the arithmetic; this module is
-the spec it is held to. `gen_consensus_fixtures.py` runs the reference over random
-cases and the Rust unit test demands EXACT equality (integers for the consensus,
-f64-for-f64 for the accuracy figures), so neither can drift quietly.
+This module is the independent spec the product code is held to.
+`gen_consensus_fixtures.py` runs the reference over random cases and the tests
+demand EXACT equality (integers for the consensus, float-for-float for the
+accuracy figures), so neither can drift quietly.
 
 Design choices that make exact equality possible:
 
@@ -13,7 +13,7 @@ Design choices that make exact equality possible:
   built-in `sum()` to compensated summation, so the engine's own
   `forecast_value_added` can differ from a naive loop in the last bit; the test
   `test_consensus_reference.py` checks this reference against the engine within
-  1e-9 relative, and the Rust port against this reference exactly.
+  1e-9 relative, and the product code against this reference exactly.
 """
 
 from __future__ import annotations

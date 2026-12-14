@@ -1,5 +1,5 @@
 """The money-at-risk arithmetic: the plain-Python spec is held to the facts it
-claims, and the differential fixtures the Rust core replays must not go stale.
+claims, and the differential fixtures the product core replays must not go stale.
 No database, no conftest.
 """
 import random
@@ -8,8 +8,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "contract"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "reference"))
 import money_reference as ref  # noqa: E402
 
 
@@ -49,6 +48,6 @@ def test_the_reference_agrees_with_an_independent_decimal_formula():
 
 
 def test_the_differential_fixtures_are_current():
-    r = subprocess.run([sys.executable, str(ROOT / "tests" / "contract" / "gen_money_fixtures.py"),
+    r = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "reference" / "gen_money_fixtures.py"),
                         "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr

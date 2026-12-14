@@ -1,8 +1,8 @@
 """Schema for recurring delivery schedules (see `recurring_delivery_dates.py`
-for the date rules and `backend-rs/src/recurring/` for the service).
+for the date rules; routes in `api/v1/recurring_deliveries.py`).
 
-Python owns the schema; the schedules' routes and the materialiser that turns
-them into committed-demand rows are written in Rust.
+The schedules' routes and the materialiser that turns them into
+committed-demand rows write these tables.
 """
 
 MIGRATIONS: list[tuple[str, str]] = [

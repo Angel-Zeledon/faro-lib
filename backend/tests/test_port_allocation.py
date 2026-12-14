@@ -1,7 +1,7 @@
-"""Stock allocation among committed customers (`/api/v1/allocation/*`), ported from Rust.
+"""Stock allocation among committed customers (`/api/v1/allocation/*`), ported from the retired Rust API.
 
 The arithmetic is held to exact equality with the independent reference in
-`tests/contract/allocation_reference.py`; the routes are driven through the API
+`backend/tests/reference/allocation_reference.py`; the routes are driven through the API
 and every assertion on state reads the database. Allocation is ADVISORY: no test
 here may ever see `inventory_stock` move.
 """
@@ -19,8 +19,7 @@ from backend.db.connection import execute, query, query_one
 from backend.inventory import allocation_core as core
 from backend.inventory import service as inv_svc
 
-ROOT = Path(__file__).resolve().parents[2]
-CONTRACT = ROOT / "tests" / "contract"
+CONTRACT = Path(__file__).resolve().parent / "reference"
 
 
 def _load(name: str):
@@ -54,7 +53,7 @@ class TestArithmetic:
             fair += bool(case["fair_tiers"])
         assert contested > 100 and fair > 100     # a fixture where nothing is short passes anything
 
-    def test_the_generator_fixture_is_the_one_the_rust_core_was_held_to(self):
+    def test_the_generator_is_deterministic(self):
         gen = _load("gen_allocation_fixtures")
         rng = random.Random(gen.SEED)
         assert gen.make_case(rng)["expected"] == gen.make_case(random.Random(gen.SEED))["expected"]

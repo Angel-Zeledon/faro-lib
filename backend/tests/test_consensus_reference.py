@@ -1,7 +1,7 @@
 """The Python reference of the S&OP consensus math, and the evidence it is graded on.
 
-The Rust service is held to `tests/contract/consensus_reference.py` by exact
-equality (a unit test over `consensus_cases.json`). This file keeps that spec
+The product code is held to `backend/tests/reference/consensus_reference.py` by exact
+equality (a replay of `fixtures/vectors/consensus_cases.json`). This file keeps that spec
 honest: the fixture is current, the reference agrees with the engine's own
 `forecast_value_added` (within float noise, except the one case it deliberately
 reads differently), and the consensus rule behaves as documented. It also pins the
@@ -17,8 +17,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-CONTRACT = ROOT / "tests" / "contract"
+CONTRACT = Path(__file__).resolve().parent / "reference"
 sys.path.insert(0, str(CONTRACT))
 
 import consensus_reference as ref  # noqa: E402
@@ -38,13 +37,13 @@ def _sub(i, f, a, b, bp, sku="X"):
 
 class TestFixtureIsCurrent:
 
-    def test_the_rust_fixture_is_what_the_reference_answers_today(self):
+    def test_the_committed_fixture_is_what_the_reference_answers_today(self):
         done = subprocess.run([sys.executable, str(CONTRACT / "gen_consensus_fixtures.py"), "--check"],
                               capture_output=True, text=True)
         assert done.returncode == 0, done.stdout + done.stderr
 
     def test_the_fixture_exercises_real_cases(self):
-        doc = json.loads((ROOT / "backend-rs" / "src" / "consensus" / "consensus_cases.json").read_text("utf-8"))
+        doc = json.loads((CONTRACT.parent / "fixtures" / "vectors" / "consensus_cases.json").read_text("utf-8"))
         assert sum(len(c["lines"]) for c in doc["consensus"]) > 500
         assert {c["config"]["rule"] for c in doc["consensus"]} == {"priority", "weighted"}
         assert any(ln["inputs"] and any(i["capped"] for i in ln["inputs"])

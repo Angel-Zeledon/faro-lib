@@ -1,11 +1,7 @@
 """Date rules of a recurring delivery schedule: the PYTHON REFERENCE.
 
-The product code that materialises schedules is Rust
-(`backend-rs/src/recurring/dates.rs`). This module is the independent
-statement of the same rules, written the way the Python side would write them,
-and it is what the differential test compares the Rust port against
-(`tests/contract/gen_recurring_fixtures.py` writes its answers; a `cargo test`
-reads them). It is pure: no database, no clock.
+The date rules the schedule materialiser applies, as a pure module: no
+database, no clock. Originally also implemented in the retired Rust API.
 
 The rules
 ---------

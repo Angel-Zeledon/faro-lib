@@ -1,4 +1,4 @@
-"""Schema for the customer portal (the Rust routes in `backend-rs/src/routes/customer_portal.rs`).
+"""Schema for the customer portal (routes in `api/v1/customer_portal.py`).
 
 A corporate customer who ordered months ahead opens a private link and sees ONLY
 their own commitments, read-only. Three tables, all additive:

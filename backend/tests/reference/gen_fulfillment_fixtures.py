@@ -1,15 +1,15 @@
-"""Fixtures for the differential test of the Rust fulfillment core.
+"""Fixtures for the differential test of the fulfillment core.
 
-    python tests/contract/gen_fulfillment_fixtures.py            # (re)write
-    python tests/contract/gen_fulfillment_fixtures.py --check    # fail if stale
+    python backend/tests/reference/gen_fulfillment_fixtures.py            # (re)write
+    python backend/tests/reference/gen_fulfillment_fixtures.py --check    # fail if stale
 
-Writes `backend-rs/tests/fixtures/fulfillment_cases.json`: seeded random cases
+Writes `backend/tests/fixtures/vectors/fulfillment_cases.json`: seeded random cases
 and what `fulfillment_reference.py` (the plain-Python spec) answers for each.
-`cargo test` (backend-rs/src/fulfillment/core.rs, `differential_against_python`)
-replays every case through the Rust core and demands EXACT equality.
+`test_port_commitment_outlook.py` replays every case through the product core
+and demands EXACT equality.
 
 Floats are stored as strings (`repr`, shortest round-trip) so no JSON parser can
-move a last digit; the Rust side parses them with `str::parse::<f64>`.
+move a last digit.
 
 Pure computation, standard library only.
 """
@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fulfillment_reference as ref  # noqa: E402
 
-OUT = Path(__file__).resolve().parents[2] / "backend-rs" / "tests" / "fixtures" / "fulfillment_cases.json"
+OUT = Path(__file__).resolve().parents[1] / "fixtures" / "vectors" / "fulfillment_cases.json"
 SEED = 20261006
 TODAY0 = 739900  # an arbitrary day ordinal (late 2026), the cases move around it
 
@@ -189,7 +189,7 @@ def main() -> int:
     if "--check" in sys.argv:
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if current != text:
-            print(f"{OUT} is stale: run tests/contract/gen_fulfillment_fixtures.py")
+            print(f"{OUT} is stale: run backend/tests/reference/gen_fulfillment_fixtures.py")
             return 1
         print("fulfillment fixtures are current")
         return 0

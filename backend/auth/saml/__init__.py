@@ -22,10 +22,8 @@ admin of the tenant has signed in through it. What differs:
    (or the reverse) is refused: two enforcement rules for one domain have no
    good answer.
 5. **Where this code lives.** The configuration routes (`/auth/saml/config`,
-   `/auth/saml/sp-metadata`) are Rust (`backend-rs/src/routes/saml.rs`) and have
-   NO Python twin. The sign-in endpoints and the assertion validation are
-   Python because they end in session issuance and because XML-signature
-   verification could not be shown identical in two languages. Python is
-   also the owner of the schema and enforces "require SSO" on the password and
-   social login paths.
+   `/auth/saml/sp-metadata`) are `backend/api/v1/saml.py` (write side in
+   `config.py` and `store.py`). The sign-in endpoints and the assertion
+   validation end in session issuance. Python also owns the schema and enforces
+   "require SSO" on the password and social login paths.
 """

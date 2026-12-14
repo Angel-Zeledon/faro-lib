@@ -1,11 +1,11 @@
 """Two-step sign-in, the Python half: the login challenge and its verification.
 
-Enrollment, the recovery-code lifecycle and the tenant policy are Rust routes
-(`backend-rs/src/routes/mfa/`); these tests seed what those routes write
-straight into the shared tables, with the same primitives, and drive the
-Python login against it. The fixed vectors in `backend-rs/test-vectors/mfa.json`
-are read by the Rust unit tests too, which is what makes "Python and Rust agree
-bit for bit" a checked fact and not a comment.
+Enrollment, the recovery-code lifecycle and the tenant policy are
+`backend/api/v1/mfa.py` (covered by `test_port_mfa.py`); these tests seed what
+those routes write straight into the shared tables, with the same primitives, and
+drive the login against it. The fixed vectors in `fixtures/vectors/mfa.json` pin
+the TOTP and recovery-code algorithms (and so rows enrolled by the retired Rust
+service) bit for bit.
 """
 
 import hashlib
@@ -21,7 +21,7 @@ from backend.config import settings
 from backend.db.connection import execute, query, query_one
 
 VECTORS = json.loads(
-    (Path(__file__).resolve().parents[2] / "backend-rs" / "test-vectors" / "mfa.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parent / "fixtures" / "vectors" / "mfa.json").read_text(encoding="utf-8")
 )
 
 LOGIN = "/api/v1/auth/login"

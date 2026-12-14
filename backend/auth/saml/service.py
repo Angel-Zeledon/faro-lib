@@ -1,7 +1,7 @@
 """A tenant's SAML configuration (read side), the AuthnRequest, and the sign-in.
 
-The configuration is WRITTEN by the Rust routes (`backend-rs/src/routes/saml.rs`)
-and read here. See `backend/auth/saml/__init__.py` for the decisions.
+The configuration is WRITTEN by `config.py` / `store.py` (and, earlier, by the
+retired Rust service) and read here. See `backend/auth/saml/__init__.py` for the decisions.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def _frontend() -> str:
 
 def acs_url() -> str:
     """The Assertion Consumer Service URL the tenant's IdP administrator
-    registers. Byte for byte what the Rust configuration route shows."""
+    registers. Byte for byte what the configuration route shows."""
     return f"{_frontend()}/api/v1/auth/saml/acs"
 
 
@@ -71,7 +71,7 @@ def active_row_for_domain(domain: str | None) -> dict | None:
 
 def role_view(row: dict) -> dict:
     """The row in the shape `backend.auth.sso.service` role mapping reads."""
-    # The Rust route only ever stores analyst/viewer. A row edited by hand
+    # The configuration route only ever stores analyst/viewer. A row edited by hand
     # must still never mint an administrator, so the same limit is applied on
     # read: anything else becomes a viewer / is ignored.
     assignable = sso.ASSIGNABLE_ROLES
@@ -134,7 +134,7 @@ def begin(email: str) -> tuple[str, flow.StartedFlow]:
         raise SocialAuthError("sso_not_available", "No SAML sign-in for this e-mail domain")
     parsed = urlparse(row["sso_url"])
     if parsed.scheme != "https" or not parsed.netloc:
-        # The Rust route refuses to store anything else; a row edited by hand
+        # The configuration route refuses to store anything else; a row edited by hand
         # must not turn the login page into a redirect to somewhere else.
         raise SocialAuthError("saml_config_invalid", "stored sign-on URL is not https")
     tenant_id = row["tenant_id"]

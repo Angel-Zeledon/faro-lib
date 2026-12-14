@@ -1,10 +1,10 @@
 """The arithmetic of sharing scarce stock among committed customers.
 
-Ported from `backend-rs/src/allocation/{core,engine}.rs`. Pure integers, no I/O,
+Originally ported from the Rust API (retired 2026-11-30). Pure integers, no I/O,
 no clock: every amount is in micro-units (1e-6 of a unit) and every day is a
 plain day number, so the result is EXACT and the same inputs give the same
 answer on every machine. The independent reference
-(`tests/contract/allocation_reference.py`) is compared with this module for
+(`tests/reference/allocation_reference.py`) is compared with this module for
 exact equality in `test_port_allocation.py`.
 
 The model. One SKU, one supply timeline `S(t)`: the stock on hand plus every
@@ -291,8 +291,8 @@ def compute_sku(sku: str, commitments: list[OpenCommitment], supply: SkuSupply,
 
 
 def _opt(v: Optional[int]) -> str:
-    """Rust's `{:?}` of an `Option<i64>`, so a hash minted by either
-    implementation validates on the other."""
+    """The `Some(n)` / `None` text of an optional integer, the form hashes
+    already minted (by the retired Rust service too) were computed over."""
     return "None" if v is None else f"Some({v})"
 
 

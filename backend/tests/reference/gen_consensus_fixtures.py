@@ -1,12 +1,11 @@
-"""Cases for the differential test of the Rust consensus math.
+"""Cases for the differential test of the consensus math.
 
-    python tests/contract/gen_consensus_fixtures.py          # rewrite the fixture
-    python tests/contract/gen_consensus_fixtures.py --check  # fail if it is stale
+    python backend/tests/reference/gen_consensus_fixtures.py          # rewrite the fixture
+    python backend/tests/reference/gen_consensus_fixtures.py --check  # fail if it is stale
 
-Writes backend-rs/src/consensus/consensus_cases.json: random inputs with what the
-Python reference (`consensus_reference.py`) answers. The Rust unit test
-`consensus::math::tests::matches_the_python_reference` loads it and demands exact
-equality; `backend/tests/test_consensus_reference.py` demands the file is current.
+Writes backend/tests/fixtures/vectors/consensus_cases.json: random inputs with what the
+Python reference (`consensus_reference.py`) answers.
+`backend/tests/test_consensus_reference.py` demands the file is current and replays it.
 Deterministic (fixed seed) and stdlib only.
 """
 
@@ -19,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import consensus_reference as ref  # noqa: E402
 
-OUT = os.path.join(HERE, "..", "..", "backend-rs", "src", "consensus", "consensus_cases.json")
+OUT = os.path.join(HERE, "..", "fixtures", "vectors", "consensus_cases.json")
 SEED = 20261006
 CONSENSUS_CASES = 200
 FVA_CASES = 120
@@ -89,7 +88,7 @@ if __name__ == "__main__":
     if "--check" in sys.argv:
         current = open(path, encoding="utf-8", newline="").read() if os.path.exists(path) else ""
         if current.replace("\r\n", "\n") != text:
-            print(f"{path} is stale: run python tests/contract/gen_consensus_fixtures.py")
+            print(f"{path} is stale: run python backend/tests/reference/gen_consensus_fixtures.py")
             sys.exit(1)
         print("fixture is current")
     else:

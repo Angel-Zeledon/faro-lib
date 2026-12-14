@@ -1,7 +1,7 @@
 """The S&OP consensus and forecast-value-added arithmetic.
 
-Pure functions, no I/O. This is the production twin of the reference in
-`tests/contract/consensus_reference.py` (same rules; `test_port_consensus.py`
+Pure functions, no I/O. It is held to the reference in
+`tests/reference/consensus_reference.py` (same rules; `test_port_consensus.py`
 holds the two to exact equality).
 
 Percentages are integer basis points (1 bp = 0.01%), so the consensus never
@@ -112,7 +112,7 @@ def adjusted_value(base: float, pct_bp: int) -> float:
 
 def forecast_value_added(points: Sequence[dict]) -> dict:
     """The engine's `forecast_value_added` over {base, pct_bp, actual} points,
-    with sequential sums (the reason this twin exists). The verdict rules are the
+    with sequential sums (the reason this module exists). The verdict rules are the
     engine's, including "a perfect statistical forecast that an adjustment spoiled
     is worsened, not neutral" (ForecastingCore `evaluation/realized.py`)."""
     n = len(points)

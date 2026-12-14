@@ -1,8 +1,7 @@
 """The fixed catalogue a scheduled report is chosen from.
 
 Four sections, each built from data the product already has. The tuple is the
-CONTRACT with the Rust API (`backend-rs/src/routes/scheduled_reports.rs`
-re-declares it and a unit test reads this file), and with the frontend copy
+CONTRACT of `api/v1/scheduled_reports.py` and of the frontend copy
 (`scheduledReports.section.<code>`).
 """
 

@@ -1,7 +1,7 @@
 """Plain-Python reference for the stock allocation core
-(`backend-rs/src/allocation/core.rs`).
+(`backend/inventory/allocation_core.py`).
 
-Written independently of the Rust code on purpose: where Rust keeps running
+Written independently of the product code on purpose: where the core keeps running
 slack tables and integer cross-multiplication, this uses `fractions.Fraction`
 and re-evaluates every constraint from scratch, so a mistake in one is not
 copied into the other. Both work in integer micro-units and integer day

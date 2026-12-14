@@ -1,5 +1,5 @@
 """S&OP forecast consensus: the ledger behind `/consensus/*` and
-`/sessions/{id}/consensus/*` (ported from `backend-rs/src/routes/consensus.rs`).
+`/sessions/{id}/consensus/*` (originally ported from the Rust API, retired 2026-11-30).
 
 Each function (sales, finance, operations) submits an adjustment, in basis
 points, to the statistical forecast of a SKU for a period, with a reason. Every

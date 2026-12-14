@@ -1,7 +1,6 @@
 """Scheduled management reports: the Python half (worker pass, builder, mail).
 
-The routes are Rust (`backend-rs/src/routes/scheduled_reports.rs`, tested by
-`tests/contract/scheduled_reports_contract.py`); everything here reads its
+The routes are `api/v1/scheduled_reports.py`; everything here reads its
 claims back from the database. The only network seams are the mail transport
 (`email._send`, replaced) and the clock (`now` is an argument of the pass).
 """
@@ -32,8 +31,7 @@ def u(text: str) -> datetime:
 
 
 # ── Pure: when a report is due ───────────────────────────────────────────────
-# The same vectors are pinned in the Rust unit tests (routes/schedule next_run
-# for report schedules); a drift on either side turns one of them red.
+# Fixed vectors: a drift in the schedule maths turns these red.
 
 NEXT_RUN_VECTORS = [
     # (cron, zone, after, expected next firing, UTC)
@@ -98,7 +96,7 @@ class TestScheduleMath:
 class TestUnsubscribeToken:
     SECRET = "test-secret"
     RID = "11111111-2222-3333-4444-555555555555"
-    # Pinned: the Rust verifier tests the same string.
+    # Pinned vector.
     PINNED = RID + ".P6npnbIEQgFwI0JuS9STwjLzGFfrxpufdgYihtYiXfg"
 
     def test_pinned_vector(self):
@@ -126,7 +124,7 @@ class TestInternalRenderAuth:
         assert not internal_api._verified("k", "abc", sig, body, now=now)
 
     def test_the_signature_is_pinned_for_the_rust_client(self):
-        # The same string is asserted by backend-rs/.../pyclient.rs.
+        # Pinned: the signature format is part of the internal API contract.
         assert internal_api.sign("k", "1800000000.0", b'{"a":1}') == "263db5cf08e56b77b22456e01e8198f84221272de31275eb590d58838b5c34b4"
 
     def test_endpoint_is_closed_without_the_signature(self, client):

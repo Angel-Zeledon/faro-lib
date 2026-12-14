@@ -28,9 +28,8 @@ How it works
   read all answer 403 for a user who holds a custom role.
 * API keys are untouched: they keep their read / write scope.
 
-`permissions.json` is shared with the Rust API (`backend-rs/src/auth/
-permissions.json`, byte-identical; `test_permission_catalogue_parity.py` holds
-the two together and both languages run the same `probes` table).
+`permissions.json` is the permission catalogue and its `probes` table (the
+role routes, user routes and guards all read it).
 """
 
 from __future__ import annotations
@@ -153,7 +152,7 @@ def effective_for(tenant_id: str, user_id: str) -> Effective:
 
 
 def escalation(excess) -> AppError:
-    """The Rust role routes' `custom_role_escalation`, same text and params."""
+    """The role routes' `custom_role_escalation` error."""
     return AppError(
         "custom_role_escalation",
         "You cannot grant, change or remove permissions you do not hold yourself.",
@@ -165,7 +164,7 @@ def escalation(excess) -> AppError:
 def ensure_may_manage_user(tenant_id: str, caller_id: str, target_user_id: Optional[str]) -> None:
     """A restricted caller (one holding a custom role) may only create, change
     or remove a person whose powers lie inside the caller's own set: the rule
-    the Rust role routes apply, applied to the user routes too, so `manage_users`
+    the role routes apply, applied to the user routes too, so `manage_users`
     is not a back door to `manage_roles`.
 
     `target_user_id=None` is a NEW user, who starts with no custom role and so

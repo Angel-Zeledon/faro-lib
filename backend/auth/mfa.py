@@ -6,9 +6,9 @@ Scope, stated once because three things look alike and are not:
   sign-in; the MANAGE half (enrolling, confirming, disabling, regenerating
   recovery codes, the tenant policy) is ``backend/api/v1/mfa.py``, which uses
   the helpers at the bottom. Rows enrolled earlier by the retired Rust service
-  (``backend-rs/src/routes/mfa/``) use the same tables, TOTP algorithm,
+  use the same tables, TOTP algorithm,
   recovery-code hash and Fernet secret encryption, bit for bit;
-  ``backend-rs/test-vectors/mfa.json`` holds the fixed vectors the test suites
+  ``backend/tests/fixtures/vectors/mfa.json`` holds the fixed vectors the test suites
   read.
 * **Only the password door asks for a code.** Social and enterprise (OIDC /
   SCIM-provisioned) sign-ins are the identity provider's own proof of the

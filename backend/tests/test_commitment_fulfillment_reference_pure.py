@@ -1,7 +1,7 @@
 """The fulfillment outlook must not become a second authority on risk.
 
-`tests/contract/fulfillment_reference.py` is the plain-Python spec the Rust core
-(`backend-rs/src/fulfillment/core.rs`) is held to. These tests pin that spec to
+`backend/tests/reference/fulfillment_reference.py` is the plain-Python spec the core
+(`backend/fulfillment/core.py`) is held to. These tests pin that spec to
 the authority that already exists, `committed_demand_service.allocate_risk`,
 and keep the differential fixtures from going stale. No database, no conftest.
 """
@@ -13,8 +13,7 @@ from pathlib import Path
 
 from backend.inventory import committed_demand_service as svc
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "contract"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "reference"))
 import fulfillment_reference as ref  # noqa: E402
 
 
@@ -67,8 +66,8 @@ def test_missing_stock_is_insufficient_data_in_both():
 
 
 def test_the_differential_fixtures_are_current():
-    """A rule changed in the reference without regenerating would leave the Rust
+    """A rule changed in the reference without regenerating would leave the
     test replaying yesterday's spec."""
-    r = subprocess.run([sys.executable, str(ROOT / "tests" / "contract" / "gen_fulfillment_fixtures.py"),
+    r = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "reference" / "gen_fulfillment_fixtures.py"),
                         "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr

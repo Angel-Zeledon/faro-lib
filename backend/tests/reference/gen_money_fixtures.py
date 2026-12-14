@@ -1,12 +1,12 @@
-"""Fixtures for the differential test of the Rust money-at-risk core.
+"""Fixtures for the differential test of the money-at-risk core.
 
-    python tests/contract/gen_money_fixtures.py            # (re)write
-    python tests/contract/gen_money_fixtures.py --check    # fail if stale
+    python backend/tests/reference/gen_money_fixtures.py            # (re)write
+    python backend/tests/reference/gen_money_fixtures.py --check    # fail if stale
 
-Writes `backend-rs/tests/fixtures/money_cases.json`: seeded random cases and what
+Writes `backend/tests/fixtures/vectors/money_cases.json`: seeded random cases and what
 `money_reference.py` (exact `decimal` arithmetic, the spec) answers for each.
-`cargo test` (backend-rs/src/fulfillment/money.rs, `differential_against_python`)
-replays every case through the Rust core and demands EXACT equality.
+`test_port_commitment_outlook.py` replays every case through the product core
+and demands EXACT equality.
 
 Floats are stored as strings (`repr`, shortest round-trip) so no JSON parser can
 move a last digit. Pure computation, standard library only.
@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import money_reference as ref  # noqa: E402
 
-OUT = Path(__file__).resolve().parents[2] / "backend-rs" / "tests" / "fixtures" / "money_cases.json"
+OUT = Path(__file__).resolve().parents[1] / "fixtures" / "vectors" / "money_cases.json"
 SEED = 20261007
 
 VERDICTS = ["at_risk", "will_miss", "at_risk", "will_miss", "on_track", "insufficient_data"]
@@ -115,7 +115,7 @@ def main() -> int:
     if "--check" in sys.argv:
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if current != text:
-            print(f"{OUT} is stale: run tests/contract/gen_money_fixtures.py")
+            print(f"{OUT} is stale: run backend/tests/reference/gen_money_fixtures.py")
             return 1
         print("money fixtures are current")
         return 0

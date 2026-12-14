@@ -1,12 +1,10 @@
 """Contract renewal tracking: the pure rules (backend/inventory/contract_renewal.py)
-and the DIFFERENTIAL fixture shared with the Rust implementation.
+and the golden fixture of their answers.
 
-`tests/contract/renewal_diff_cases.json` holds randomly generated inputs and
-the outputs THIS (Python) reference gives for them. The Rust unit test
-`contract_renewal::tests::matches_the_python_reference` replays every case and
-demands the same numbers. `test_the_fixture_is_current` regenerates the cases
-and fails when the committed file differs, so a change to a rule here cannot
-leave the Rust side checking yesterday's answers. Regenerate with:
+`fixtures/vectors/renewal_diff_cases.json` holds randomly generated inputs and
+the outputs this reference gives for them. `test_the_fixture_is_current`
+regenerates the cases and fails when the committed file differs, so a change to
+a rule is always a visible, reviewed change to the fixture. Regenerate with:
 
     REGEN_RENEWAL_FIXTURE=1 python -m pytest backend/tests/test_contract_renewal_pure.py -k fixture
 """
@@ -28,7 +26,7 @@ from backend.inventory import supply_contract_service as svc
 # Pure maths, no database: runs even when Postgres is down.
 pytestmark = pytest.mark.offline
 
-FIXTURE = Path(__file__).resolve().parents[2] / "tests" / "contract" / "renewal_diff_cases.json"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "vectors" / "renewal_diff_cases.json"
 SEED = 20261006
 
 
@@ -355,9 +353,8 @@ def test_the_fixture_is_current():
     assert FIXTURE.exists(), "run with REGEN_RENEWAL_FIXTURE=1 to create the differential fixture"
     stored = FIXTURE.read_text(encoding="utf-8").replace("\r\n", "\n")
     assert stored == fresh, (
-        "tests/contract/renewal_diff_cases.json is stale: the Python reference changed. "
-        "Regenerate it (REGEN_RENEWAL_FIXTURE=1) and run `cargo test` so Rust is checked "
-        "against the new answers.")
+        "backend/tests/fixtures/vectors/renewal_diff_cases.json is stale: the Python reference "
+        "changed. Regenerate it with REGEN_RENEWAL_FIXTURE=1.")
 
 
 def test_the_fixture_exercises_every_branch():

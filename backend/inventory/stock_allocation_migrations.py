@@ -1,8 +1,6 @@
 """Schema for stock allocation among committed customers.
 
-The routes that read and write these tables are written in Rust
-(`backend-rs/src/routes/stock_allocation.rs`); Python owns the schema, like
-every other table.
+The routes that read and write these tables are `api/v1/allocation.py`.
 
 Everything here is ADVISORY DATA. No table below is an input of the semaforo
 (they are deliberately NOT in `STATUS_INPUT_TABLES`) and nothing writes

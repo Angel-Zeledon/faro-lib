@@ -1,8 +1,6 @@
 """Decision links for purchase-order approvals: the Python side.
 
-The public page and its decision endpoint are Rust (`backend-rs`, covered by its
-unit tests and `tests/contract/approval_links_contract.py`). What Python owns,
-and what this file pins with direct DB reads:
+What this file pins with direct DB reads:
 
 * with the switch off (default) a request is exactly what it was: no link row,
   no extra mail content, no WhatsApp row;

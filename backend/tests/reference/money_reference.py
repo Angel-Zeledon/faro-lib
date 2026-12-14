@@ -1,5 +1,5 @@
-"""The money-at-risk rules in the plainest Python: the spec the Rust core
-(`backend-rs/src/fulfillment/money.rs`) is held to, case by case, with exact equality.
+"""The money-at-risk rules in the plainest Python: the spec
+`backend/fulfillment/money.py` is held to, case by case, with exact equality.
 
 Pure arithmetic over exact decimals; standard library only; no database.
 

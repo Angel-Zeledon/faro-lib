@@ -1,10 +1,9 @@
-"""Generate `backend-rs/tests/fixtures/allocation_cases.json`: seeded random
-allocation cases solved by the Python reference. The Rust unit test
-`allocation::core::tests::matches_the_python_reference_exactly` replays every
-case against the Rust core and demands identical integers.
+"""Generate `backend/tests/fixtures/vectors/allocation_cases.json`: seeded random
+allocation cases solved by the Python reference. `test_allocation_reference.py`
+keeps the file current and replays it.
 
-    python tests/contract/gen_allocation_fixtures.py          # rewrite the file
-    python tests/contract/gen_allocation_fixtures.py --check  # fail if stale
+    python backend/tests/reference/gen_allocation_fixtures.py          # rewrite the file
+    python backend/tests/reference/gen_allocation_fixtures.py --check  # fail if stale
 
 Only integers cross the file (micro-units and day numbers), so there is no
 float round-trip to argue about.
@@ -22,8 +21,7 @@ from allocation_reference import MICRO, allocate  # noqa: E402
 
 SEED = 20261006
 N_CASES = 2600
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "backend-rs", "tests",
-                   "fixtures", "allocation_cases.json")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fixtures", "vectors", "allocation_cases.json")
 
 
 def make_case(rng: random.Random) -> dict:
@@ -68,7 +66,7 @@ def main() -> int:
         with open(OUT, encoding="utf-8", newline="") as f:
             current = f.read()
         if current != text:
-            print("allocation_cases.json is stale: run tests/contract/gen_allocation_fixtures.py")
+            print("allocation_cases.json is stale: run backend/tests/reference/gen_allocation_fixtures.py")
             return 1
         print("allocation_cases.json is current")
         return 0

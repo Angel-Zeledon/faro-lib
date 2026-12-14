@@ -1,10 +1,10 @@
 """Reference implementation of the commitment fulfillment outlook.
 
-The Rust module `backend-rs/src/fulfillment/core.rs` is the product code. This
-file is the SPEC it is tested against: the same rules written the plainest way
-possible, in Python, so that a differential test (`gen_fulfillment_fixtures.py`
--> `backend-rs/tests/fixtures/fulfillment_cases.json` -> `cargo test`) can
-demand EXACT equality over thousands of seeded cases.
+`backend/fulfillment/core.py` is the product code. This file is the SPEC it is
+tested against: the same rules written the plainest way possible, so that a
+differential test (`gen_fulfillment_fixtures.py` ->
+`backend/tests/fixtures/vectors/fulfillment_cases.json`) can demand EXACT
+equality over thousands of seeded cases.
 
 Question answered per open commitment: will it be met on its delivery date,
 given stock, the open purchase orders with their expected arrival dates and the
@@ -35,7 +35,7 @@ Rules (the order matters, it decides which reason a row gets):
   (`order_in_time`); else `will_miss` (`order_too_late`).
 
 Days are plain integers (`date.toordinal()`), floats are IEEE doubles and every
-sum is taken in the order written here, so the Rust port can match bit for bit.
+sum is taken in the order written here, so the product code can match bit for bit.
 """
 
 from __future__ import annotations

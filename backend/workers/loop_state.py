@@ -41,8 +41,8 @@ log = logging.getLogger(__name__)
 INVENTORY_ALERTS = "inventory_alerts"
 MONTHLY_OVERSTOCK = "monthly_overstock"
 OPERATOR_DIGEST = "operator_digest"
-# Written by the Rust service (backend-rs/src/recurring/materialiser.rs), which
-# owns recurring delivery schedules; Python only reports it.
+# Written by the recurring-delivery materialiser (inventory/), which owns
+# recurring delivery schedules.
 RECURRING_DELIVERIES = "recurring_deliveries"
 
 # Polled every minute (backend/scheduled_reports): `last_boundary` is the last
