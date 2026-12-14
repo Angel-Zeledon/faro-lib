@@ -49,3 +49,28 @@ def test_avg_weight_must_be_positive(bad):
         pieces_for_kg(100, bad)
     with pytest.raises(ValueError, match="avg_weight"):
         kg_for_pieces(5, bad)
+
+
+def test_pallet_rounding():
+    # factor 12, pallet_factor 10 cajas (=120 units). need 85 -> ceil(7.08)=8 cajas -> 10 cajas / 120 units
+    assert to_purchase_units(85, 12, pallet_factor=10) == (10, 120)
+    # need 125 -> ceil(10.42)=11 cajas -> 20 cajas / 240 units
+    assert to_purchase_units(125, 12, pallet_factor=10) == (20, 240)
+    # exactly one pallet stays one pallet
+    assert to_purchase_units(120, 12, pallet_factor=10) == (10, 120)
+
+
+@pytest.mark.parametrize("kw", [{"factor": 0}, {"factor": -1}, {"factor": 12, "pallet_factor": 0},
+                                {"factor": 12, "pallet_factor": -5}])
+def test_purchase_unit_guards(kw):
+    f = kw.pop("factor")
+    with pytest.raises(ValueError):
+        to_purchase_units(10, f, **kw)
+
+
+def test_fractional_pack_rejected():
+    with pytest.raises(ValueError, match="pack"):
+        pieces_for_kg(100, 4.62, pack=2.5)
+    with pytest.raises(ValueError, match="pack"):
+        pieces_for_kg(100, 4.62, pack=0)
+    assert pieces_for_kg(100, 4.62, pack=6.0) == 24   # whole-valued float is fine

@@ -31,10 +31,11 @@ def learned_average_weight(weights: Sequence[float], nominal: float, min_w: floa
 
 def pieces_for_kg(kg: float, avg_weight: float, pack: float = 1.0) -> int:
     _check_weight(avg_weight)
+    if pack is None or pack <= 0 or pack != int(pack):
+        raise ValueError(f"pack must be a positive whole number, got {pack!r}")
+    pack = int(pack)
     pieces = math.ceil(round(kg / avg_weight, 6))
-    if pack and pack > 1:
-        pieces = math.ceil(round(pieces / pack, 6)) * pack
-    return int(pieces)
+    return math.ceil(pieces / pack) * pack
 
 
 def kg_for_pieces(pieces: float, avg_weight: float) -> float:
@@ -45,9 +46,14 @@ def kg_for_pieces(pieces: float, avg_weight: float) -> float:
 def to_purchase_units(stock_qty: float, factor: float, *, pallet_factor: float | None = None) -> tuple[int, float]:
     """Return (purchase units, stock units actually bought).
 
-    With pallet_factor (stock units per pallet) the quantity is first rounded up to whole pallets.
+    `pallet_factor` is purchase units (cajas) per pallet: the purchase units are rounded up to a whole
+    number of pallets. None means no pallet rounding.
     """
-    if pallet_factor:
-        stock_qty = math.ceil(round(stock_qty / pallet_factor, 6)) * pallet_factor
+    if factor is None or factor <= 0:
+        raise ValueError(f"factor must be positive, got {factor!r}")
+    if pallet_factor is not None and pallet_factor <= 0:
+        raise ValueError(f"pallet_factor must be positive, got {pallet_factor!r}")
     units = math.ceil(round(stock_qty / factor, 6))
+    if pallet_factor is not None:
+        units = math.ceil(round(units / pallet_factor, 6)) * pallet_factor
     return units, units * factor
