@@ -1280,7 +1280,8 @@ input[type="password"]::-ms-clear { display: none; }
    size "sm" — fine for a mouse, under the 44px a thumb needs. On phones every
    one of them grows to 44px; the inline styles set no min-height, so this
    wins without touching desktop. */
-@media (max-width: 768px) {
+/* Tablet too: 44px controls up to 1279px (see Responsive: tokens). */
+@media (max-width: 1279px) {
   .btn { min-height: 44px; box-sizing: border-box; justify-content: center; }
   /* Same for the shared <Input>/<Select>/<Textarea> (`.form-input`): 44px,
      and 16px text — below 16px iOS zooms the whole page on focus. The
@@ -1598,3 +1599,49 @@ input[type="password"]::-ms-clear { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .voice-dot.is-live, .voice-highlight { animation: none; }
 }
+
+/* ── Responsive: tokens ──
+   Tiers (keep in step with lib/breakpoints.ts): phone <= 699, tablet 700-1279,
+   desktop >= 1280. Everything here is media-query driven, so the first paint
+   is already right. */
+:root {
+  --fs-caption: 11px;
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px;
+  --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
+  --tap-min: 44px;
+  --tap-primary: 48px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+@media (max-width: 1279px) {
+  :root {
+    --fs-caption: 12px;
+    --fs-small:   13px;
+    --fs-body:    15px;
+    --fs-section: 17px;
+    --fs-title:   20px;
+    --fs-kpi:     22px;
+  }
+  .tap { min-height: var(--tap-min); min-width: var(--tap-min); }
+  .text-min { font-size: max(12px, 1em); }
+  .hide-tablet-down, .only-desktop { display: none !important; }
+}
+
+.only-phone, .only-tablet { display: none !important; }
+@media (max-width: 699px) {
+  .only-phone { display: revert !important; }
+  .hide-phone { display: none !important; }
+  .stack-phone { display: flex; flex-direction: column; }
+}
+@media (min-width: 700px) and (max-width: 1279px) {
+  .only-tablet { display: revert !important; }
+}
+
+.grid-auto {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--min, 240px), 1fr));
+  gap: var(--gap, var(--sp-3));
+}
+.h-viewport { height: 100vh; height: 100dvh; }

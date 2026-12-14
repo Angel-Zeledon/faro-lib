@@ -152,7 +152,13 @@ Cleared on unmount.
 ### `useIsNarrow()`
 
 `false` on the server and first paint, the real answer one frame later
-(`hooks/useIsNarrow.ts`). Breakpoint `NARROW_BREAKPOINT_PX` = 768.
+(`hooks/useIsNarrow.ts`). Breakpoint `NARROW_BREAKPOINT_PX` = `PHONE_MAX` = 699.
+Deprecated in favour of `useBreakpoint() === 'phone'` (`hooks/useBreakpoint.ts`).
+
+**Decision (responsive wave):** the phone line moved from 768 to 699 px. Widths
+700 to 768 px now get the tablet shell, not the phone one. Tiers live in
+`lib/breakpoints.ts`; the CSS tokens and utilities are in the
+"Responsive: tokens" block of `globals.css`.
 
 ## Rules of thumb
 
