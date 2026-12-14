@@ -122,3 +122,51 @@ def test_promo_prices_never_enter_reference():
     f = promo_features(dates, promo, [10, 10, 8, 8, 10, 10])
     # idx4 ref = [10,10] only (8s excluded): median 10 -> 1.0, not a fake rise vs median(10,10,8,8)=9
     assert f["price_ratio"][4] == pytest.approx(1.0)
+
+
+def test_reference_is_median_not_mean():
+    # t=3: previous non-promo [10,12,20] -> median 12 (mean 14): 30/12 = 2.5
+    # t=2: previous [10,12] -> median 11: 20/11
+    f = promo_features(_days(D, 4), [], [10, 12, 20, 30])
+    assert f["price_ratio"] == pytest.approx([1, 1, 20 / 11, 2.5])
+
+
+def test_single_previous_price_falls_back_to_one():
+    # only 1 previous price < price_min_obs (2) -> 1.0, not 20/10
+    f = promo_features(_days(D, 2), [], [10, 20])
+    assert f["price_ratio"] == pytest.approx([1, 1])
+    f = promo_features(_days(D, 2), [], [10, 20], price_min_obs=1)
+    assert f["price_ratio"] == pytest.approx([1, 2.0])
+
+
+def test_old_price_outside_price_window_is_dropped():
+    # price_window=2 -> t=3 looks at positions 1,2 = [100,10], median 55 -> 20/55
+    # (an unbounded window would give median(100,100,10)=100 -> 0.2)
+    f = promo_features(_days(D, 4), [], [100, 100, 10, 20], price_window=2)
+    assert f["price_ratio"][3] == pytest.approx(20 / 55)
+    f = promo_features(_days(D, 4), [], [100, 100, 10, 20])
+    assert f["price_ratio"][3] == pytest.approx(0.2)
+
+
+def test_non_finite_prices_are_unknown():
+    f = promo_features(_days(D, 4), [], [10, float("nan"), 10, 20])
+    # nan is skipped as a reference and as a price: t=1 -> 1.0 ; t=3 ref [10,10] -> 2.0
+    assert f["price_ratio"] == pytest.approx([1, 1, 1, 2.0])
+    g = promo_features(_days(D, 4), [], [10, 10, float("inf"), float("-inf")])
+    assert g["price_ratio"] == pytest.approx([1, 1, 1, 1])
+
+
+def test_non_positive_reference_falls_through():
+    # reference median 0 -> no division ; outside a window -> 1.0
+    f = promo_features(_days(D, 3), [], [0, 0, 5])
+    assert f["price_ratio"] == pytest.approx([1, 1, 1])
+    # inside a window with depth 0.2 -> 1 - depth
+    promo = [PromoWindow(date(2026, 12, 12), date(2026, 12, 12), 0.2)]
+    g = promo_features(_days(D, 3), promo, [0, 0, 5])
+    assert g["price_ratio"] == pytest.approx([1, 1, 0.8])
+
+
+def test_prices_none_uses_one_minus_depth_inside_window():
+    promo = [PromoWindow(date(2026, 12, 11), date(2026, 12, 12), 0.3)]
+    f = promo_features(_days(D, 4), promo)
+    assert f["price_ratio"] == pytest.approx([1, 0.7, 0.7, 1])

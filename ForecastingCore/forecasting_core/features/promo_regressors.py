@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Sequence
 
+import math
+
 import numpy as np
 
 
@@ -67,15 +69,17 @@ def promo_features(
 
     ratio = np.ones(n)
     if prices is not None:
+        known = [None if (p is None or not math.isfinite(p)) else float(p) for p in prices]  # nan/inf = unknown
         for t in range(n):
             ref = [
-                float(prices[j])
+                known[j]
                 for j in range(max(0, t - price_window), t)
-                if prices[j] is not None and not flag[j]
+                if known[j] is not None and not flag[j]
             ]
-            p = prices[t]
-            if p is not None and len(ref) >= price_min_obs:
-                ratio[t] = float(p) / float(np.median(ref))
+            p = known[t]
+            med = float(np.median(ref)) if len(ref) >= price_min_obs else 0.0
+            if p is not None and med > 0:  # a reference median <= 0 falls through
+                ratio[t] = p / med
             elif flag[t] and depth[t] > 0:
                 ratio[t] = 1.0 - depth[t]
     else:
