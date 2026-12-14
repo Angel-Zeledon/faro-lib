@@ -4,8 +4,9 @@ import { usePathname } from 'next/navigation'
 import { getTenantCurrency } from '@/lib/api'
 import { setActiveCurrency } from '@/lib/currency'
 import Sidebar from './Sidebar'
+import NavRail from './NavRail'
 import TopBar from './TopBar'
-import SectionTabs, { SECTION_TABS_HEIGHT, useSectionTabs } from './SectionTabs'
+import SectionTabs, { sectionTabsHeight, useSectionTabs } from './SectionTabs'
 import AuthGuard from './AuthGuard'
 import SkuSearchOverlay from './SkuSearchOverlay'
 import { SidebarProvider } from '@/contexts/SidebarContext'
@@ -34,7 +35,7 @@ import MobileTabBar from '@/components/mobile/MobileTabBar'
 import { MobileHeaderProvider } from '@/components/mobile/MobileHeaderContext'
 import DesktopOnlyNotice from '@/components/mobile/DesktopOnlyNotice'
 import { TenantFactsProvider } from '@/hooks/useTenantFacts'
-import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { useBreakpoint } from '@/hooks/useBreakpoint'
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -86,20 +87,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The chrome itself, split out only so it can call `useIsNarrow()` — the hook
- * has to run *inside* `SidebarProvider`, since the drawer trigger it renders
- * reads that context.
+ * The chrome itself, split out so it can read the tier inside the providers
+ * its navigation uses (the rail's drawer reads SidebarContext).
  *
- * Narrow viewports (<700px) get the mobile shell instead of the desktop one:
- *   · no sidebar — a fixed bottom tab bar (components/mobile/MobileTabBar)
- *     carries the four daily screens, and its "Más" sheet everything else;
- *   · TopBar renders its compact mobile header (title, back, ⋯, bell);
- *   · `.app-shell-mobile` (globals.css) sizes the shell to the dynamic
- *     viewport and pads the scroll container by `--mobile-nav-h`, so the last
- *     row of any screen clears the tab bar;
- *   · `overflowX: hidden` on the scroll container, so one over-wide table
- *     cannot turn every vertical swipe into a fight with a sideways scroll.
- * Desktop renders exactly what it always has.
+ * One navigation per tier (lib/breakpoints.ts):
+ *   · phone (<700px): no sidebar. A fixed bottom tab bar
+ *     (components/mobile/MobileTabBar) carries the four daily screens, and its
+ *     "Más" sheet everything else; TopBar renders its compact header
+ *     (title, back, search, ⋯, bell); `--mobile-nav-h` pads the scroll
+ *     container so the last row of any screen clears the tab bar;
+ *   · tablet (700-1279px): a 72px rail (NavRail) and a full-width content
+ *     area; its "Más" opens the full sidebar as a drawer;
+ *   · desktop (1280px and up): the sidebar column, exactly what it always was.
+ *
+ * `.shell-phone`, `.shell-tablet` and `.shell-desktop` name the tier on the
+ * container. The tier comes from JavaScript one paint after mount, so the
+ * layout-critical rules (which navigation takes space, the tab bar's padding)
+ * are also written as media queries in globals.css ("Responsive: shell") and
+ * the first paint is already right.
  */
 /**
  * Loads the tenant's currency once, for the whole app.
@@ -122,23 +127,25 @@ function CurrencyBoot() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const narrow   = useIsNarrow()
+  const tier     = useBreakpoint()
+  const narrow   = tier === 'phone'
   const hasTabs  = useSectionTabs().length > 0
   const pathname = usePathname()
 
   return (
-    <div className={narrow ? 'app-shell app-shell-mobile' : 'app-shell'}>
+    <div className={`app-shell shell-${tier}${narrow ? ' app-shell-mobile' : ''}`}>
       <CurrencyBoot />
       <SoundBoot />
       <AppIntro />
       <PwaRegister />
-      {!narrow && <Sidebar />}
+      {tier === 'desktop' && <Sidebar />}
+      {tier === 'tablet' && <NavRail />}
       <div
         className="main-content"
         style={{
-          ...(narrow ? { minWidth: 0 } : {}),
+          ...(tier !== 'desktop' ? { minWidth: 0 } : {}),
           // A screen sized to the viewport subtracts the analysis tab strip.
-          ['--section-tabs-h' as string]: hasTabs ? `${SECTION_TABS_HEIGHT}px` : '0px',
+          ['--section-tabs-h' as string]: hasTabs ? `${sectionTabsHeight(tier)}px` : '0px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'stretch', flexShrink: 0, minWidth: 0 }}>

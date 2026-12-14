@@ -24,7 +24,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useIsNarrow } from '@/hooks/useIsNarrow'
+import { useBreakpoint } from '@/hooks/useBreakpoint'
 import {
   AlertTriangle, Bell, CalendarClock, CheckCircle2, ClipboardCheck, Clock, CreditCard, Database, Gauge,
   KeyRound, LineChart, PackageX, RefreshCw, ShoppingCart, TrendingUp, Truck, X,
@@ -430,8 +430,8 @@ export interface AlertBellProps {
 
 export default function AlertBell({ localNotices, onLocalRead, onClearLocal }: AlertBellProps) {
   const { t } = useLanguage()
-  // A thumb, not a pointer: 44px on a phone (it was 28x28). Desktop unchanged.
-  const narrow = useIsNarrow()
+  // A thumb, not a pointer: 44px on a phone and a tablet (it was 28x28). Desktop unchanged.
+  const narrow = useBreakpoint() !== 'desktop'
   const [open, setOpen] = useState(false)
   const [alerts, setAlerts] = useState<AlertEntry[]>([])
   const [serverUnread, setServerUnread] = useState(0)

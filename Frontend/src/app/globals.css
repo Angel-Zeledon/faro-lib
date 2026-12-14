@@ -1650,3 +1650,33 @@ input[type="password"]::-ms-clear { display: none; }
   gap: var(--gap, var(--sp-3));
 }
 .h-viewport { height: 100vh; height: 100dvh; }
+
+/* ── Responsive: shell ──
+   Navigation per tier (Task 3). AppShell renders one navigation by tier from
+   JavaScript (a paint after mount); these rules are the media-query half, so
+   the first paint already reserves the right space. Same tier numbers as
+   lib/breakpoints.ts: phone < 700, tablet 700-1279, desktop >= 1280. */
+.nav-rail { display: none; }
+.attention-dot { font-size: 10px; }
+@media (width < 700px) {
+  .app-shell { height: 100vh; height: 100dvh; }
+}
+@media (width >= 700px) {
+  /* The bottom tab bar is the phone's. */
+  .mobile-tabbar { display: none !important; }
+}
+@media (width >= 700px) and (width < 1280px) {
+  .nav-rail { display: flex; }
+}
+@media (width < 1280px) {
+  /* A count beside a nav entry is text too: 12px on touch tiers. */
+  .attention-dot { font-size: 12px; min-width: 18px !important; height: 18px !important; }
+  /* The drawer's controls are 44px targets. `all: unset` on some of them is inline, hence !important. */
+  .sidebar-drawer :is(a, button) { min-height: 44px !important; min-width: 44px !important; box-sizing: border-box; }
+}
+.sidebar-drawer { animation: drawer-in var(--dur-4) var(--ease-out) both; }
+@keyframes drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sidebar-drawer { animation: none; } }
+.rail-item { transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
+.rail-item:not(.rail-item-active):hover { background: rgba(255,255,255,0.06) !important; color: var(--sidebar-text-active) !important; }
+.rail-item:focus-visible { outline: 2px solid var(--sidebar-beam); outline-offset: -2px; }

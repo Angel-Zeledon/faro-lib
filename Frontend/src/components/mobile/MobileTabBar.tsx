@@ -57,9 +57,13 @@ export default function MobileTabBar() {
     flex: 1, minWidth: 0, height: 56,
     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
     color: active ? 'var(--accent)' : 'var(--dim)',
-    fontSize: 10.5, fontWeight: active ? 700 : 500, textDecoration: 'none',
+    fontSize: 12, fontWeight: active ? 700 : 500, textDecoration: 'none',
     position: 'relative',
   })
+
+  // What waits on this person on Pedidos: the orders they must approve first
+  // (an approver lands where approvals live), else the late deliveries.
+  const pedidosBadge = attention.approvals > 0 ? attention.approvals : attention.orders
 
   const label = (key: string) => (
     <span style={{ maxWidth: '100%', overflow: 'hidden', overflowWrap: 'anywhere', padding: '0 2px' }}>{t(key)}</span>
@@ -88,15 +92,17 @@ export default function MobileTabBar() {
               key={href}
               href={href}
               aria-current={active ? 'page' : undefined}
+              aria-label={href === '/pedidos' && attention.approvals > 0
+                ? `${t(labelKey)} · ${t('shell.approvals_aria', { n: attention.approvals })}` : undefined}
               className="tap-feedback"
               style={tabStyle(active)}
             >
               <TabIndicator active={active} />
               <Icon size={22} strokeWidth={active ? 2.3 : 1.8} aria-hidden="true" />
               {label(labelKey)}
-              {href === '/pedidos' && attention.orders > 0 && (
+              {href === '/pedidos' && pedidosBadge > 0 && (
                 <span style={{ position: 'absolute', top: 4, left: 'calc(50% + 6px)' }}>
-                  <AttentionDot count={attention.orders} />
+                  <AttentionDot count={pedidosBadge} />
                 </span>
               )}
             </Link>
@@ -118,9 +124,9 @@ export default function MobileTabBar() {
             {unread > 0 && (
               <span aria-hidden="true" style={{
                 position: 'absolute', top: -5, right: -10,
-                minWidth: 17, height: 17, borderRadius: 9, padding: '0 4px', boxSizing: 'border-box',
+                minWidth: 18, height: 18, borderRadius: 9, padding: '0 4px', boxSizing: 'border-box',
                 background: 'var(--accent)', color: '#fff', border: '2px solid var(--surface)',
-                fontSize: 9.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>{unread > 99 ? '99+' : unread}</span>
             )}
             {unread === 0 && attention.suppliers > 0 && (<span style={{ position: 'absolute', top: -3, right: -7 }}><AttentionDot count={attention.suppliers} /></span>)}
