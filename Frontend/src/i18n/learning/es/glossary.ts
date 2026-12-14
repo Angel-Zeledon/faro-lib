@@ -22,7 +22,7 @@ export const glossary: { term: string; def: string }[] = [
   { term: "Escala de precio", def: "Precio más bajo a partir de cierta cantidad. StockAI compara el ahorro con el costo de mantener las unidades extra antes de sugerir subirla." },
   { term: "Escenario", def: "Simulación de qué pasaría con otra demanda, un atraso o un colchón distinto. No cambia el stock, los pedidos ni el pronóstico guardado." },
   { term: "Estacionalidad", def: "Patrón de venta que se repite, por semana o por año. El modelo lo aprende de la historia; no se excluye como si fuera un caso raro." },
-  { term: "Evento", def: "Fecha en la que se espera vender más, como Semana Santa, con su multiplicador. Entra en la cantidad sugerida en proporción a los días que cae dentro del tiempo de entrega." },
+  { term: "Evento", def: "Fecha en la que se espera vender más, como Semana Santa, con su multiplicador. Entra en la cantidad sugerida solo por los días que cubre dentro del periodo que el pedido tiene que cubrir (tiempo de entrega más frecuencia de pedido)." },
   { term: "Frecuencia de pedido", def: "Cada cuántos días le compras a un proveedor. Se suma al tiempo de entrega en el punto de reorden, porque el pedido de hoy tiene que durar hasta el siguiente." },
   { term: "Granularidad", def: "La unidad con la que se calculan las compras: día, semana o mes. Solo un administrador puede cambiarla y aplica a toda la empresa." },
   { term: "Horizonte", def: "Hasta dónde mira hacia adelante el pronóstico. StockAI puede ampliarlo si el tiempo de entrega de un proveedor lo exige, y nunca lo acorta." },

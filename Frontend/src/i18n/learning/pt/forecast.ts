@@ -65,7 +65,7 @@ export const depth: LessonDepth = {
       title: "Ajustar a previsão à mão",
       body: [
         "Quando você sabe algo que o histórico não sabe, ajuste o produto. Isso é feito em **Estoque**, ao abrir uma linha (**Ver o cálculo**), em **Ajustes à previsão**. Você pode mudar um percentual ou somar unidades em um período. Quem faz são analistas e administradores, com motivo obrigatório. A mudança não pode ficar abaixo de -100% nem passar de +1.000%, e um ajuste cobre no máximo 400 dias.",
-        "O ajuste chega ao pedido na proporção dos dias que cobre dentro do prazo de entrega. Um +30% durante 6 de 15 dias aumenta a demanda dessa janela em 12%, não em 30%. O detalhamento diz quem ajustou, quanto e por quê. Um ajuste novo sobre as mesmas datas substitui o anterior, e um 0 apaga o efeito sem apagar o registro.",
+        "O ajuste chega ao pedido só nos dias que cobre, dentro de todo o período que o pedido precisa cobrir (prazo de entrega mais frequência de pedido). Um +30% durante 6 dias soma 30% do que se vende nesses 6 dias, não 30% do período inteiro. O detalhamento diz quem ajustou, quanto e por quê. Um ajuste novo sobre as mesmas datas substitui o anterior, e um 0 apaga o efeito sem apagar o registro.",
         "Quando as vendas chegam, o cartão **Valor dos seus ajustes à previsão** compara a previsão ajustada com a que o modelo fez sozinho, sobre as mesmas vendas. Uma melhora de mais de 2% diz que os seus ajustes ajudaram; uma piora de mais de 2%, que atrapalharam. Com menos de 5 pontos não opina.",
       ],
       steps: [
@@ -79,7 +79,7 @@ export const depth: LessonDepth = {
     {
       title: "Eventos, períodos atípicos, pedidos anunciados e produtos novos",
       body: [
-        "Um **evento** (Semana Santa, Black Friday) aumenta a demanda de todos os produtos, ou de uma categoria, família ou produto com **Ajustar por produto**. É registrado em **Estoque**, em **Eventos e temporadas**, com um multiplicador de ×1.2 a ×3.0. Também é distribuído pelos dias que cobre dentro do prazo de entrega. A aba **Calendário LatAm** traz datas conhecidas por país, e os multiplicadores dela são uma estimativa de partida.",
+        "Um **evento** (Semana Santa, Black Friday) aumenta a demanda de todos os produtos, ou de uma categoria, família ou produto com **Ajustar por produto**. É registrado em **Estoque**, em **Eventos e temporadas**, com um multiplicador de ×1.2 a ×3.0. Também conta só nos dias que cobre dentro do período que o pedido precisa cobrir (prazo de entrega mais frequência de pedido), mesmo que caiam depois da chegada do pedido. A aba **Calendário LatAm** traz datas conhecidas por país, e os multiplicadores dela são uma estimativa de partida.",
         "Um **período atípico** é o contrário: algo que aconteceu e não vai se repetir, como um pedido único enorme. É excluído em **Previsões**, abaixo do gráfico, e substituído pelo valor típico dos vizinhos no próximo treinamento. Um **compromisso** é um pedido futuro que um cliente já anunciou: em **Análise**, **Demanda comprometida**, conta a quantidade pela probabilidade se a entrega cai dentro do que o seu pedido precisa cobrir.",
         "Um produto **novo** não tem histórico. Com **Previsão por analogia** você diz com quais produtos ele vai se parecer (até 5) e com que fator (de 0,1 a 10). A faixa dele é 1,5 vez mais larga que a desses produtos, e o modelo próprio o substitui assim que existir. Um produto de venda **intermitente** (40% ou mais dos períodos em zero) tem modelos próprios para esse caso. Se o **Painel de compras** avisa que a margem dele não consegue garantir o nível escolhido, revise a quantidade antes de aprovar.",
       ],
@@ -139,14 +139,14 @@ export const depth: LessonDepth = {
       title: "Quanto move um ajuste de +30% por seis dias",
       situation: "Um produto vende 40 por dia segundo a previsão. O fornecedor leva 15 dias, não há frequência de pedido declarada (o app supõe 7 dias, então se cobrem 22) e o estoque de segurança é 90. Você tem 500 e nada está a caminho. Você ajusta +30% para os próximos 6 dias por causa de uma promoção.",
       steps: [
-        "Parte da janela que cobre: 6 ÷ 15 = 0,4.",
-        "Multiplicador da janela: 1 + 0,4 × 0,30 = 1,12.",
-        "Demanda com o ajuste: 40 × 1,12 = 44,8 por dia.",
+        "Os 6 dias de promoção caem dentro dos 22 que o pedido cobre (15 de entrega e 7 de frequência).",
+        "Unidades a mais nesses dias: 40 × 0,30 × 6 = 72.",
+        "Demanda nos 22 dias: 40 × 22 + 72 = 952.",
         "Ponto de pedido antes: 40 × 22 + 90 = 970. Pedido sugerido antes: 970 - 500 = 470.",
-        "Ponto de pedido com o ajuste: 44,8 × 22 + 90 = 1.075,6. Pedido sugerido com o ajuste: 1.075,6 - 500 = 575,6, arredondado para 576.",
-        "Conferência: a taxa sobe 4,8 por dia e é projetada sobre os 22 dias a cobrir: 4,8 × 22 = 105,6, e 576 - 470 = 106.",
+        "Ponto de pedido com o ajuste: 952 + 90 = 1.042. Pedido sugerido com o ajuste: 1.042 - 500 = 542.",
+        "Conferência: 542 - 470 = 72.",
       ],
-      result: "O ajuste acrescenta 106 unidades ao pedido. É menos que subir 30% os 22 dias inteiros (264), porque só 6 dos 15 dias de entrega são de promoção, mas é mais que as 72 unidades que se venderiam a mais nesses 6 dias: a taxa ajustada vale para todo o período a cobrir.",
+      result: "O ajuste acrescenta 72 unidades ao pedido, exatamente o que se vende a mais nesses 6 dias. O ajuste conta só nos dias que cobre: os outros 16 dias do período continuam vendendo 40.",
     },
     {
       title: "Um produto novo por analogia",
@@ -191,7 +191,7 @@ export const depth: LessonDepth = {
         "Clicam em **Simular** nesse evento para ver quais produtos não chegariam e antes de que data pedir.",
         "Abrem a linha dos cadernos e leem que um evento ativo afeta o cálculo.",
       ],
-      outcome: "O multiplicador da janela é 1 + 8 ÷ 20 × 1,5 = 1,6: a venda diária passa de 30 para 48. Como o app supõe 7 dias de frequência de pedido, se cobrem 27 dias: a demanda sobe de 810 para 1.296. A diferença, 486, é 30 × 0,6 × 27. A sugestão sobe 486 unidades sem mexer na previsão salva.",
+      outcome: "Os 8 dias de temporada caem dentro dos 27 que o pedido cobre (20 de entrega e os 7 dias de frequência de pedido que o app supõe). Nesses dias se vende 30 × 1,5 = 45 a mais por dia: 360 unidades a mais, e a demanda sobe de 810 para 1.170. A sugestão sobe 360 unidades sem mexer na previsão salva.",
     },
     {
       title: "Um lançamento sem histórico",
@@ -306,9 +306,9 @@ export const depth: LessonDepth = {
   ],
   questions: [
     {
-      q: "Seu fornecedor leva 20 dias. Você ajusta +20% a previsão de um produto só para 5 desses dias. Quanto sobe a demanda usada para calcular o pedido?",
+      q: "Seu fornecedor leva 13 dias e você pede a cada 7, então o pedido cobre 20 dias. Você ajusta +20% a previsão de um produto só para 5 desses dias. Quanto sobe a demanda usada para calcular o pedido?",
       options: ["5%", "20%", "4%", "25%"],
-      why: "O ajuste é distribuído pelos dias que cobre dentro do prazo de entrega: 5 ÷ 20 × 20% = 5%. Os outros 15 dias são normais.",
+      why: "O ajuste conta só nos dias que cobre, dentro dos 20 que o pedido cobre: 5 ÷ 20 × 20% = 5%. Os outros 15 dias são normais.",
       more: "/docs/tutorial-inventario/inventario",
     },
     {
@@ -363,7 +363,7 @@ export const depth: LessonDepth = {
         "Uma exclusão de período atípico com as datas da Semana Santa",
         "Uma versão do Plano de demanda aprovada antes do feriado",
       ],
-      why: "O evento entra na quantidade sugerida quando cai dentro do prazo de entrega. Cenários só simula, excluir é para algo que já aconteceu e o Plano de demanda é um registro.",
+      why: "O evento entra na quantidade sugerida quando cai dentro do período que o pedido cobre (prazo de entrega mais frequência de pedido). Cenários só simula, excluir é para algo que já aconteceu e o Plano de demanda é um registro.",
       more: "/docs/tutorial-datos-y-analisis/escenarios",
     },
   ],

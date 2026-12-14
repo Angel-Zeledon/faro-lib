@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.inventory import forecast_adjustment_service, lead_time_stats
+from backend.inventory import committed_demand_service, forecast_adjustment_service, lead_time_stats
 from backend.inventory import service as svc
 
 # Pure functions and text files: no database, so never skipped when it is down.
@@ -35,27 +35,41 @@ DEFAULT_TOL = FIXTURE["tolerance_default"]
 
 
 def _effective_demand(inp: dict) -> dict:
-    """The planning rate the semaforo plans against, `avg_daily_eff`: the
-    forecast rate times the blended multiplier of a forecast adjustment or a
-    declared event (both blend by the share of the LEAD TIME they cover, then
-    scale the rate over the whole protection interval), plus committed
-    customer units due inside L + R as an extra rate."""
+    """The planning rate the semaforo plans against, `avg_daily_eff`, built
+    with the real functions it calls: a forecast adjustment
+    (`demand_multiplier`) or a declared event (`_event_demand_multiplier`)
+    counts on the days it covers inside the protection period P = L + R and
+    scales the rate over all of P (so it adds exactly its own units), and
+    committed customer units due inside P (`committed_units` / `extra_rate`)
+    add an extra rate. The example's adjustment/event starts today."""
     d = inp["d"]
+    protection = float(inp["L"] + inp.get("R", 0.0))
+    today = date(2026, 1, 1)
     adj = inp.get("adjustment")
     if adj:
-        today = date(2026, 1, 1)
         mult, _ = forecast_adjustment_service.demand_multiplier(
             [{"id": "x", "pct": adj["pct"], "mode": "percent", "reason_code": "promo",
               "created_by": "t", "start_date": today,
               "end_date": today + timedelta(days=adj["days"] - 1)}],
-            today, float(inp["L"]),
+            today, protection,
         )
         d *= mult
     if "event_multiplier" in inp:
         e = inp["event_multiplier"]
-        d *= 1 + (e["days"] / float(inp["L"])) * (e["multiplier"] - 1)
+        mult, _ = svc._event_demand_multiplier(
+            {"sku": "S"}, today, protection,
+            [{"id": "e", "name": "Event", "multiplier": e["multiplier"], "start_date": today,
+              "end_date": today + timedelta(days=e["days"] - 1)}],
+            {},
+        )
+        d *= mult
     if inp.get("committed_units"):
-        d += inp["committed_units"] / float(inp["L"] + inp.get("R", 0.0))
+        units, _ = committed_demand_service.committed_units(
+            [{"id": "c", "delivery_date": today + timedelta(days=1),
+              "quantity": inp["committed_units"], "probability": 1.0}],
+            today, protection,
+        )
+        d += committed_demand_service.extra_rate(units, protection)
     return {**inp, "d": d}
 
 

@@ -20,7 +20,7 @@ export const glossary: { term: string; def: string }[] = [
   { term: "Depósito", def: "Lugar onde você guarda mercadoria. Cada um pode ter seu estoque, seu sinal e sua parte da venda." },
   { term: "Dinheiro parado", def: "Valor dos produtos cujo estoque não caiu há 90 dias ou mais, segundo o registro real. Fica no menu Análise de Estoque e pode incluir produtos em OK." },
   { term: "Estoque de segurança", def: "Margem para cobrir vendas maiores do que o esperado e atrasos do fornecedor. Cresce com o nível de serviço e com a variabilidade dos dois." },
-  { term: "Evento", def: "Data em que se espera vender mais, como a Semana Santa, com seu multiplicador. Entra na quantidade sugerida na proporção dos dias que caem dentro do prazo de entrega." },
+  { term: "Evento", def: "Data em que se espera vender mais, como a Semana Santa, com seu multiplicador. Entra na quantidade sugerida só pelos dias que cobre dentro do período que o pedido precisa cobrir (prazo de entrega mais frequência de pedido)." },
   { term: "Excesso de estoque", def: "Sinal de que a cobertura chega a 3 vezes o prazo de entrega ou a 2 vezes o ponto de pedido, o que for maior. Também o leva um produto com estoque e sem venda prevista." },
   { term: "Execução", def: "Cada vez que se treina com as suas vendas e se calcula uma previsão. Fica em Histórico e conta como uma previsão salva, mesmo com as visões diária, semanal e mensal." },
   { term: "Faixa de preço", def: "Preço menor a partir de certa quantidade. O StockAI compara a economia com o custo de manter as unidades extras antes de sugerir aumentar." },

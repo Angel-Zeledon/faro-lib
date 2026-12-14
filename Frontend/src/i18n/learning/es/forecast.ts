@@ -65,7 +65,7 @@ export const depth: LessonDepth = {
       title: "Ajustar el pronóstico a mano",
       body: [
         "Cuando sabes algo que la historia no sabe, ajusta el producto. Se hace en **Inventario**, al abrir una fila (**Ver el cálculo**), en **Ajustes al pronóstico**. Puedes cambiar un porcentaje o sumar unidades en un periodo. Lo hacen analistas y administradores, con motivo obligatorio. El cambio no puede bajar de -100 % ni pasar de +1.000 %, y un ajuste cubre como mucho 400 días.",
-        "El ajuste llega al pedido en proporción a los días que cubre dentro del tiempo de entrega. Un +30 % durante 6 de 15 días sube la demanda de esa ventana en 12 %, no en 30 %. El desglose nombra quién ajustó, cuánto y por qué. Un ajuste nuevo sobre las mismas fechas reemplaza al anterior, y un 0 borra el efecto sin borrar el registro.",
+        "El ajuste llega al pedido solo en los días que cubre, dentro de todo el periodo que el pedido tiene que cubrir (tiempo de entrega más frecuencia de pedido). Un +30 % durante 6 días suma 30 % de lo que se vende en esos 6 días, no 30 % de todo el periodo. El desglose nombra quién ajustó, cuánto y por qué. Un ajuste nuevo sobre las mismas fechas reemplaza al anterior, y un 0 borra el efecto sin borrar el registro.",
         "Cuando llegan las ventas, la tarjeta **Valor de tus ajustes al pronóstico** compara el pronóstico ajustado con el que el modelo hizo solo, sobre las mismas ventas. Una mejora de más de 2 % dice que tus ajustes ayudaron; un empeoramiento de más de 2 %, que estorbaron. Con menos de 5 puntos no opina.",
       ],
       steps: [
@@ -79,7 +79,7 @@ export const depth: LessonDepth = {
     {
       title: "Eventos, periodos atípicos, pedidos anunciados y productos nuevos",
       body: [
-        "Un **evento** (Semana Santa, Black Friday) sube la demanda de todos los productos, o de una categoría, familia o producto con **Ajustar por producto**. Se registra en **Inventario**, en **Eventos y temporadas**, con un multiplicador de ×1.2 a ×3.0. También se reparte por los días que cubre dentro del tiempo de entrega. La pestaña **Calendario LatAm** trae fechas conocidas por país, y sus multiplicadores son una estimación de partida.",
+        "Un **evento** (Semana Santa, Black Friday) sube la demanda de todos los productos, o de una categoría, familia o producto con **Ajustar por producto**. Se registra en **Inventario**, en **Eventos y temporadas**, con un multiplicador de ×1.2 a ×3.0. También cuenta solo en los días que cubre dentro del periodo que el pedido tiene que cubrir (tiempo de entrega más frecuencia de pedido), aunque caiga después de que llegue el pedido. La pestaña **Calendario LatAm** trae fechas conocidas por país, y sus multiplicadores son una estimación de partida.",
         "Un **periodo atípico** es lo contrario: algo que pasó y no se va a repetir, como un pedido único enorme. Se excluye en **Pronósticos**, debajo del gráfico, y se reemplaza por el valor típico de sus vecinos en el próximo entrenamiento. Un **compromiso** es un pedido futuro que un cliente ya anunció: en **Análisis**, **Demanda comprometida**, cuenta la cantidad por su probabilidad si la entrega cae dentro de lo que tu pedido tiene que cubrir.",
         "Un producto **nuevo** no tiene historia. Con **Pronóstico por analogía** dices a qué productos se parecerá (hasta 5) y con qué factor (de 0,1 a 10). Su rango es 1,5 veces más ancho que el de esos productos, y el modelo propio lo reemplaza en cuanto hay uno. Un producto de venta **intermitente** (40 % o más de los periodos en cero) tiene modelos propios para ese caso. Si el **Panel de compras** advierte que su colchón no puede garantizar el nivel elegido, revisa la cantidad antes de aprobar.",
       ],
@@ -139,14 +139,14 @@ export const depth: LessonDepth = {
       title: "Cuánto mueve un ajuste de +30 % por seis días",
       situation: "Un producto vende 40 por día según el pronóstico. El proveedor tarda 15 días, no hay frecuencia de pedido declarada (la app supone 7 días, así que se cubren 22) y el stock de seguridad es 90. Tienes 500 y no viene nada en camino. Ajustas +30 % para los próximos 6 días por una promoción.",
       steps: [
-        "Parte de la ventana que cubre: 6 ÷ 15 = 0,4.",
-        "Multiplicador de la ventana: 1 + 0,4 × 0,30 = 1,12.",
-        "Demanda con ajuste: 40 × 1,12 = 44,8 por día.",
+        "Los 6 días de promoción caen dentro de los 22 que cubre el pedido (15 de entrega y 7 de frecuencia).",
+        "Unidades de más en esos días: 40 × 0,30 × 6 = 72.",
+        "Demanda sobre los 22 días: 40 × 22 + 72 = 952.",
         "Punto de reorden antes: 40 × 22 + 90 = 970. Pedido sugerido antes: 970 - 500 = 470.",
-        "Punto de reorden con ajuste: 44,8 × 22 + 90 = 1.075,6. Pedido sugerido con ajuste: 1.075,6 - 500 = 575,6, que se redondea a 576.",
-        "Comprobación: la tasa sube 4,8 por día y se proyecta sobre los 22 días que hay que cubrir: 4,8 × 22 = 105,6, y 576 - 470 = 106.",
+        "Punto de reorden con ajuste: 952 + 90 = 1.042. Pedido sugerido con ajuste: 1.042 - 500 = 542.",
+        "Comprobación: 542 - 470 = 72.",
       ],
-      result: "El ajuste agrega 106 unidades al pedido. Es menos que subir 30 % los 22 días completos (264), porque solo 6 de los 15 días de entrega son de promoción, pero es más que las 72 unidades que se venderían de más en esos 6 días: la tasa ajustada se aplica a todo el periodo a cubrir.",
+      result: "El ajuste agrega 72 unidades al pedido, exactamente lo que se vende de más en esos 6 días. El ajuste cuenta solo en los días que cubre: los otros 16 días del periodo siguen vendiendo 40.",
     },
     {
       title: "Un producto nuevo por analogía",
@@ -191,7 +191,7 @@ export const depth: LessonDepth = {
         "Pulsan **Simular** en ese evento para ver qué productos no llegarían y antes de qué fecha pedir.",
         "Abren la fila de los cuadernos y leen que un evento activo afecta el cálculo.",
       ],
-      outcome: "El multiplicador de la ventana es 1 + 8 ÷ 20 × 1,5 = 1,6: la venta diaria pasa de 30 a 48. Como la app supone 7 días de frecuencia de pedido, se cubren 27 días: la demanda sube de 810 a 1.296. La diferencia, 486, es 30 × 0,6 × 27. La sugerencia sube en 486 unidades sin tocar el pronóstico guardado.",
+      outcome: "Los 8 días de temporada caen dentro de los 27 que cubre el pedido (20 de entrega y 7 de frecuencia, que la app supone). En esos días se vende 30 × 1,5 = 45 más por día: 360 unidades de más, y la demanda sube de 810 a 1.170. La sugerencia sube en 360 unidades sin tocar el pronóstico guardado.",
     },
     {
       title: "Un lanzamiento sin historia",
@@ -306,9 +306,9 @@ export const depth: LessonDepth = {
   ],
   questions: [
     {
-      q: "Tu proveedor tarda 20 días. Ajustas +20 % el pronóstico de un producto solo para 5 de esos días. ¿Cuánto sube la demanda con la que se calcula el pedido?",
+      q: "Tu proveedor tarda 13 días y pides cada 7, así que el pedido cubre 20 días. Ajustas +20 % el pronóstico de un producto solo para 5 de esos días. ¿Cuánto sube la demanda con la que se calcula el pedido?",
       options: ["5 %", "20 %", "4 %", "25 %"],
-      why: "El ajuste se reparte por los días que cubre dentro del tiempo de entrega: 5 ÷ 20 × 20 % = 5 %. Los otros 15 días son normales.",
+      why: "El ajuste cuenta solo en los días que cubre, dentro de los 20 que cubre el pedido: 5 ÷ 20 × 20 % = 5 %. Los otros 15 días son normales.",
       more: "/docs/tutorial-inventario/inventario",
     },
     {
@@ -363,7 +363,7 @@ export const depth: LessonDepth = {
         "Una exclusión de periodo atípico con las fechas de la Semana Santa",
         "Una versión del Plan de demanda aprobada antes del feriado",
       ],
-      why: "El evento entra en la cantidad sugerida cuando cae dentro del tiempo de entrega. Escenarios solo simula, excluir es para algo que ya pasó y el Plan de demanda es un registro.",
+      why: "El evento entra en la cantidad sugerida cuando cae dentro del periodo que cubre el pedido (tiempo de entrega más frecuencia de pedido). Escenarios solo simula, excluir es para algo que ya pasó y el Plan de demanda es un registro.",
       more: "/docs/tutorial-datos-y-analisis/escenarios",
     },
   ],

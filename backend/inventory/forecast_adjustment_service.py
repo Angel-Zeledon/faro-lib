@@ -326,80 +326,123 @@ def _day(value) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
 
 
-def stack_with_events(adjustments: Optional[list[dict]], today: date, lead_time_days: float,
-                      event_mult: float, events_applied: list[dict],
-                      events: Optional[list[dict]]) -> tuple[float, list[dict]]:
-    """The factor an SKU's demand carries from its declared events AND its
-    adjustments, and one entry per adjustment that touched the window.
+def window_weights(today: date, window_days: float) -> list[tuple[date, float]]:
+    """The days of the window starting `today` and how much of each counts: 1.0
+    for a whole day, the remainder for the last day of a fractional window (a
+    review period learned as 6.5 days). Empty when the window is."""
+    if window_days <= 0:
+        return []
+    return [(today + timedelta(days=i), min(1.0, window_days - i))
+            for i in range(int(math.ceil(window_days)))]
 
-    Normally the two compound (`event_mult * demand_multiplier(...)`): a new
-    customer on top of Semana Santa is two different facts. But an adjustment
-    whose reason is "promotion", on dates a declared promotion/event of this
-    SKU also covers, describes the same uplift twice — a +50% promotion typed
-    over a declared x1.3 Hot Sale planned for x1.95. Those take the LARGER of
-    the two, never the product (supply-chain audit 2026-12-13): every such
-    adjustment entry names the event (`overlaps_event`) and says whether its
-    own number is the one that counted (`counted`), so "Ver por qué" explains
-    why the order moved by less than both together.
+
+def stack_with_events(adjustments: Optional[list[dict]], today: date, window_days: float,
+                      event_mult: float, events_applied: list[dict],
+                      event_daily: dict[date, float],
+                      events: Optional[list[dict]]) -> tuple[float, list[dict]]:
+    """The factor an SKU's demand carries over the order window from its
+    declared events AND its adjustments, and one entry per adjustment that
+    touched the window.
+
+    The window is the whole protection period P = L + R the order is sized for,
+    and everything is worked DAY BY DAY: `event_daily` is the event factor of
+    each day (from `inventory.service._event_demand_multiplier_daily`), an
+    adjustment contributes its percentage on the days it covers, and the
+    returned factor is `1 + sum(day factor - 1) / window`, so that
+    `base_rate * window * (factor - 1)` is exactly the units the events and
+    adjustments add on the days they cover (Task 9, 2026-12-13).
+
+    On a day the event and an adjustment both cover, normally the two compound
+    (a new customer on top of Semana Santa is two different facts). But an
+    adjustment whose reason is "promotion", on a day a declared promotion/event
+    of this SKU also covers, describes the same uplift twice — a +50% promotion
+    typed over a declared x1.3 Hot Sale planned for x1.95. On such a day the
+    LARGER of the two applies, never the product (supply-chain audit
+    2026-12-13). Every such adjustment entry names the event (`overlaps_event`),
+    counts the days they share (`days_overlapping_event`) and the days its own
+    number was the larger (`days_counted`; `counted` is True when there was
+    any), so "Ver por qué" explains why the order moved by less than both
+    together.
 
     Only two UPLIFTS are one judgement twice: a negative "promotion"
     adjustment over a declared event is a person toning the event down, and
-    keeps compounding. Deliberately coarse: the comparison is between the
-    window's whole event factor and those adjustments' blended factor, and
-    since max(a, b) <= a * b for two uplifts it can only ever remove a double
-    count, never add demand.
+    keeps compounding. Since max(a, b) <= a * b for two uplifts the rule can
+    only ever remove a double count, never add demand.
     """
-    adj_mult, applied = demand_multiplier(adjustments, today, lead_time_days)
-    if not applied or not events_applied or event_mult <= 1.0:
-        return event_mult * adj_mult, applied
-    last_day = today + timedelta(days=max(0, math.ceil(lead_time_days) - 1))
+    adj_mult, applied = demand_multiplier(adjustments, today, window_days)
+    if not applied:
+        return event_mult, applied
     by_id = {ev.get("id"): ev for ev in (events or [])}
     touched = [by_id[e["event_id"]] for e in events_applied if e.get("event_id") in by_id]
-    overlapping: dict = {}
-    for adj in adjustments or []:
-        if adj.get("reason_code") != _EVENT_LIKE_REASON or float(adj.get("pct") or 0) <= 0:
-            continue
-        lo, hi = max(today, _day(adj["start_date"])), min(last_day, _day(adj["end_date"]))
-        names = [str(ev.get("name") or ev.get("id")) for ev in touched
-                 if max(lo, _day(ev["start_date"])) <= min(hi, _day(ev["end_date"]))]
-        if names:
-            overlapping[adj["id"]] = ", ".join(dict.fromkeys(names))
-    if not overlapping:
-        return event_mult * adj_mult, applied
-    same_mult, _ = demand_multiplier(
-        [a for a in adjustments if a["id"] in overlapping], today, lead_time_days)
-    other_mult, _ = demand_multiplier(
-        [a for a in adjustments if a["id"] not in overlapping], today, lead_time_days)
-    counted = same_mult > event_mult
+    overlap_days: dict = {}
+    counted_days: dict = {}
+    overlap_events: dict = {}
+    extra = 0.0
+    for day, weight in window_weights(today, window_days):
+        ef = event_daily.get(day, 1.0)
+        covering = [a for a in (adjustments or [])
+                    if _day(a["start_date"]) <= day <= _day(a["end_date"])]
+        event_names = [str(ev.get("name") or ev.get("id")) for ev in touched
+                       if _day(ev["start_date"]) <= day <= _day(ev["end_date"])]
+        same, other = 1.0, 1.0
+        same_ids = []
+        for a in covering:
+            f = 1.0 + float(a["pct"]) / 100.0
+            if (ef > 1.0 and event_names and a.get("reason_code") == _EVENT_LIKE_REASON
+                    and float(a.get("pct") or 0) > 0):
+                same *= f
+                same_ids.append(a["id"])
+            else:
+                other *= f
+        if same_ids:
+            for aid in same_ids:
+                overlap_days[aid] = overlap_days.get(aid, 0) + 1
+                overlap_events.setdefault(aid, []).extend(event_names)
+                if same > ef:
+                    counted_days[aid] = counted_days.get(aid, 0) + 1
+            day_factor = max(ef, same) * other
+        else:
+            day_factor = ef * other
+        extra += weight * (day_factor - 1.0)
     for entry in applied:
-        if entry["adjustment_id"] in overlapping:
-            entry["overlaps_event"] = overlapping[entry["adjustment_id"]]
-            entry["counted"] = counted
-    return max(event_mult, same_mult) * other_mult, applied
+        aid = entry["adjustment_id"]
+        if aid in overlap_days:
+            entry["overlaps_event"] = ", ".join(dict.fromkeys(overlap_events[aid]))
+            entry["days_overlapping_event"] = overlap_days[aid]
+            entry["days_counted"] = counted_days.get(aid, 0)
+            entry["counted"] = counted_days.get(aid, 0) > 0
+    return 1.0 + extra / float(window_days), applied
 
 
 def demand_multiplier(adjustments: Optional[list[dict]], today: date,
-                      lead_time_days: float) -> tuple[float, list[dict]]:
-    """The factor an SKU's demand carries for the lead-time window starting
-    today, and one entry per adjustment that touched it.
+                      window_days: float) -> tuple[float, list[dict]]:
+    """The factor an SKU's demand carries over the window starting today, and
+    one entry per adjustment that touched it.
 
-    Same blending as a declared event: an adjustment covering 4 of a 15-day
-    window moves that window's demand by 4/15 of its percentage, never all of it
-    (the other 11 days are ordinary days). Several adjustments compound.
+    The window is the order's protection period (L + R) and the factor is
+    worked per day: an adjustment covering 4 of a 15-day window moves that
+    window's demand by 4/15 of its percentage, never all of it (the other 11
+    days are ordinary days), so `rate * window * (factor - 1)` is exactly the
+    units the adjustment adds. Adjustments covering the same day compound.
     """
-    if not adjustments or lead_time_days <= 0:
+    if not adjustments or window_days <= 0:
         return 1.0, []
-    window_end = today + timedelta(days=lead_time_days)             # exclusive
-    combined, applied = 1.0, []
+    extra, applied = 0.0, []
+    for day, weight in window_weights(today, window_days):
+        factor = 1.0
+        for adj in adjustments:
+            if _day(adj["start_date"]) <= day <= _day(adj["end_date"]):
+                factor *= 1.0 + float(adj["pct"]) / 100.0
+        extra += weight * (factor - 1.0)
     for adj in adjustments:
-        lo = max(today, adj["start_date"])
-        hi = min(window_end, adj["end_date"] + timedelta(days=1))
+        lo = max(today, _day(adj["start_date"]))
+        hi = min(today + timedelta(days=int(math.ceil(window_days))),
+                 _day(adj["end_date"]) + timedelta(days=1))
         overlap = max(0, (hi - lo).days)
         if overlap <= 0:
             continue
-        fraction = min(1.0, overlap / float(lead_time_days))
+        fraction = min(1.0, overlap / float(window_days))
         blended = 1.0 + fraction * (float(adj["pct"]) / 100.0)
-        combined *= blended
         applied.append({
             "adjustment_id": adj["id"],
             "pct": round(float(adj["pct"]), 2),
@@ -409,8 +452,8 @@ def demand_multiplier(adjustments: Optional[list[dict]], today: date,
             "created_by": adj["created_by"],
             "created_by_name": adj.get("created_by_name"),
             "overlap_days": overlap,
-            "window_days": int(math.ceil(lead_time_days)),
+            "window_days": int(math.ceil(window_days)),
             "blended_multiplier": round(blended, 4),
             **({"replaces": adj["replaces"]} if adj.get("replaces") else {}),
         })
-    return combined, applied
+    return (1.0 + extra / float(window_days)) if applied else 1.0, applied
