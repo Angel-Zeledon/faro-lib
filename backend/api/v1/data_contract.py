@@ -6,8 +6,7 @@ and applying or undoing is asked for here and done by the worker (`contract.appl
 """
 from __future__ import annotations
 
-import dataclasses
-import math
+import json
 from pathlib import Path
 from typing import Any, Optional
 
@@ -49,20 +48,31 @@ def _check_entity(entity: Optional[str]) -> None:
                        status_code=422, params={"entity": entity})
 
 
-async def _store_upload(user: CurrentUser, file) -> Path:
-    """Stream the upload to a temporary file inside the tenant's folder, refusing past the plan's ceiling."""
-    from backend.datasets.service import _enforce_dataset_size
+def _size_cap(user: CurrentUser) -> int:
+    """The plan's ceiling per upload (`max_dataset_size_mb`), or the installation's when the plan has none."""
     from backend.entitlements.service import tenant_limits
     from backend.tenants.service import get_tenant
+    tenant = get_tenant(user.tenant_id)
+    plan_max_mb = tenant_limits(tenant)["max_dataset_size_mb"] if tenant else None
+    return int(plan_max_mb or settings.max_upload_size_mb) * 1024 * 1024
+
+
+def _refuse_size(user: CurrentUser, size: int, cap: int) -> None:
+    from backend.datasets.service import _enforce_dataset_size
     from backend.utils.uploads import too_large
+    if size > cap:
+        _enforce_dataset_size(user.tenant_id, size)      # the plan's own error when it is a plan ceiling
+        raise too_large(size, cap)
+
+
+async def _store_upload(user: CurrentUser, file) -> Path:
+    """Stream the upload to a temporary file inside the tenant's folder, refusing past the plan's ceiling."""
 
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in _UPLOAD_SUFFIXES:
         raise AppError("contract_file_type_unsupported", f"File type '{suffix}' is not supported.",
                        status_code=422, params={"suffix": suffix})
-    tenant = get_tenant(user.tenant_id)
-    plan_max_mb = tenant_limits(tenant)["max_dataset_size_mb"] if tenant else None
-    cap = int(plan_max_mb or settings.max_upload_size_mb) * 1024 * 1024
+    cap = _size_cap(user)
     incoming = paths.load_dir(user.tenant_id, "_incoming")
     incoming.mkdir(parents=True, exist_ok=True)
     dest = incoming / f"{generate_id('up')}{suffix}"
@@ -74,9 +84,7 @@ async def _store_upload(user: CurrentUser, file) -> Path:
                 if not block:
                     break
                 size += len(block)
-                if size > cap:
-                    _enforce_dataset_size(user.tenant_id, size)
-                    raise too_large(size, cap)
+                _refuse_size(user, size, cap)
                 fh.write(block)
     except BaseException:
         dest.unlink(missing_ok=True)
@@ -102,8 +110,10 @@ async def create_load(request: Request, user: CurrentUser = Depends(require_anal
         recipe_id = form.get("recipe_id") or manifest.get("recipe_id")
         stored = await _store_upload(user, upload)
     else:
+        raw_body = await request.body()
+        _refuse_size(user, len(raw_body), _size_cap(user))
         try:
-            body = await request.json()
+            body = json.loads(raw_body)
         except ValueError:
             raise AppError("contract_body_invalid", "Send a JSON object or a multipart file.", status_code=422)
         if not isinstance(body, dict):
@@ -139,28 +149,15 @@ def list_loads(
     """The company's loads, newest first."""
     items, total = loads.list_loads(user.tenant_id, limit=limit, offset=offset, entity=entity,
                                     status=status, source_id=source_id)
-    return ok({"items": items, "total": total, "limit": limit, "offset": offset})
-
-
-def _preview(user: CurrentUser, load: dict) -> Optional[dict]:
-    if load["status"] not in ("validated", "awaiting_answers", "ready"):
-        return None
-    diff = appliers.preview_load(user.tenant_id, load)
-    if diff is None:
-        return None
-    out = dataclasses.asdict(diff)
-    out["issues"] = [dataclasses.asdict(i) for i in diff.issues]
-    if out["money_delta"] is not None and not math.isfinite(out["money_delta"]):
-        out["money_delta"] = None
-    return out
+    return ok({"items": [loads.public_load(i) for i in items], "total": total, "limit": limit, "offset": offset})
 
 
 @router.get("/loads/{load_id}")
 def get_load(load_id: str, user: CurrentUser = Depends(get_current_user)):
     """The load's report: its row, counts, issues and, while it waits to be applied, a preview diff."""
     load = _load_or_404(user, load_id)
-    return ok({**load, "issues": loads.list_issues(user.tenant_id, load_id),
-               "preview": _preview(user, load)})
+    return ok({**loads.public_load(load), "issues": loads.list_issues(user.tenant_id, load_id),
+               "preview": appliers.stored_preview(user.tenant_id, load)})
 
 
 @router.post("/loads/{load_id}/answers")

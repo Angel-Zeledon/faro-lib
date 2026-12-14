@@ -22,7 +22,7 @@ from typing import Any, Iterable, Optional
 from forecasting_core.contract.issues import Issue
 
 from backend.contract import recipes
-from backend.db.connection import _json, execute, query, query_one
+from backend.db.connection import _json, execute, query, query_one, transaction
 from backend.errors import AppError
 from backend.storage import paths
 from backend.utils.ids import generate_id
@@ -40,13 +40,15 @@ LOAD_TRANSITIONS: dict[str, frozenset[str]] = {
     "ready": frozenset({"applying"}),
     "applying": frozenset({"applied", "failed"}),
     "applied": frozenset({"undoing"}),
-    "undoing": frozenset({"undone", "failed"}),
+    # Deviation from R31 (owner ruling, Wave B review): a failed undo goes back to `applied` with
+    # `error` set, because the data is still live; the undo can be asked for again.
+    "undoing": frozenset({"undone", "failed", "applied"}),
     "failed": frozenset(),
     "undone": frozenset(),
 }
 
 # Columns `transition` may set along with the status.
-_JSON_FIELDS = frozenset({"counts", "scope", "answers", "manifest"})
+_JSON_FIELDS = frozenset({"counts", "scope", "answers", "manifest", "preview"})
 _PLAIN_FIELDS = frozenset({
     "entity", "mode", "recipe_id", "recipe_revision", "error", "lease_owner", "lease_until",
     "file_path", "file_sha256", "no_changes_of", "contract_version",
@@ -62,6 +64,21 @@ def _clean(row: Optional[dict]) -> Optional[dict]:
     if row is None:
         return None
     return {k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in row.items()}
+
+
+_PRIVATE = frozenset({"file_path", "lease_owner", "lease_until", "error", "preview"})
+_FAILED_TEXT = "The load did not finish; nothing was left half written."
+_UNDO_FAILED_TEXT = "The undo did not finish; the data is as the load left it."
+
+
+def public_load(load: dict) -> dict:
+    """The load as the API shows it: no server paths, no worker lease, and the failure as a code plus
+    a safe sentence (the exception text stays in the log)."""
+    out = {k: v for k, v in load.items() if k not in _PRIVATE}
+    if load.get("error"):
+        out["error_code"] = load["error"]
+        out["error_message"] = _UNDO_FAILED_TEXT if load["status"] == "applied" else _FAILED_TEXT
+    return out
 
 
 def get_load(tenant_id: str, load_id: str) -> Optional[dict]:
@@ -115,7 +132,9 @@ def transition(tenant_id: str, load_id: str, to_status: str, *, conn=None, **fie
     sources = [s for s, targets in LOAD_TRANSITIONS.items() if to_status in targets]
     sets, params = ["status = %s", "updated_at = NOW()"], [to_status]
     if to_status == "applied":
-        sets.append("applied_at = NOW()")
+        sets.append("applied_at = COALESCE(applied_at, NOW())")   # keeps the date when an undo failed
+    if to_status == "staging":
+        sets.append("preview = NULL")
     if to_status == "undone":
         sets.append("undone_at = NOW()")
     for name, value in fields.items():
@@ -182,43 +201,52 @@ def create_load(tenant_id: str, user_id: Optional[str], *, source_id: str, entit
                 rows: Optional[list[dict]] = None, recipe_id: Optional[str] = None) -> dict:
     """Register an ingestion. Pushed `rows` are written to `<load dir>/raw.jsonl` and their sha
     is the file's, so a repeated push is recognised like a repeated file. An uploaded `file_path`
-    is moved into the load's folder as `raw.<ext>`."""
+    is moved into the load's folder as `raw.<ext>`. The row and its `no_changes` issue are one
+    transaction; if anything fails the load's folder is removed again."""
+    recipe = None
+    if recipe_id:
+        recipe = recipes.get_recipe(tenant_id, recipe_id)
+        if recipe is None or recipe["source_id"] != source_id or (entity and recipe["entity"] != entity):
+            raise AppError("contract_recipe_mismatch", "That recipe belongs to another source or kind of data.",
+                           status_code=422, params={"recipe_id": recipe_id})
+        entity = entity or recipe["entity"]
     load_id = generate_id("load")
     folder = paths.load_dir(tenant_id, load_id)
-    if rows is not None:
-        raw = paths.load_raw_jsonl(tenant_id, load_id)
-        file_sha256 = _write_jsonl(raw, rows)
-        file_path = str(raw)
-    elif file_path:
-        src = Path(file_path)
-        if folder not in src.parents:
-            folder.mkdir(parents=True, exist_ok=True)
-            dest = folder / f"raw{src.suffix.lower()}"
-            shutil.move(str(src), str(dest))
-            file_path = str(dest)
-        if not file_sha256:
-            file_sha256 = sha256_of(Path(file_path))
-
-    recipe = recipes.get_recipe(tenant_id, recipe_id) if recipe_id else None
-    if recipe is None and entity:
-        recipe = recipes.current_recipe(tenant_id, source_id, entity)
-    revision = recipe["revision"] if recipe else None
-
-    previous = (_previous_applied(tenant_id, source_id, entity, file_sha256, revision)
-                if entity and file_sha256 else None)
-    status = "applied" if previous else "received"
-    row = query_one(
-        """INSERT INTO data_loads
-             (id, tenant_id, source_id, entity, contract_version, mode, scope, recipe_id, recipe_revision,
-              manifest, status, file_sha256, file_path, no_changes_of, created_by, applied_at)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                   CASE WHEN %s = 'applied' THEN NOW() END)
-           RETURNING *""",
-        (load_id, tenant_id, source_id, entity, str(manifest.get("contract_version") or "2.0"),
-         manifest.get("mode"), _json(manifest["scope"]) if manifest.get("scope") is not None else None,
-         recipe["id"] if recipe else None, revision, _json(manifest), status, file_sha256, file_path,
-         previous["id"] if previous else None, user_id, status),
-    )
-    if previous:
-        add_issues(load_id, [Issue(NO_CHANGES_CODE, "info", {"previous_load_id": previous["id"]})])
+    try:
+        if rows is not None:
+            raw = paths.load_raw_jsonl(tenant_id, load_id)
+            file_sha256 = _write_jsonl(raw, rows)
+            file_path = str(raw)
+        elif file_path:
+            src = Path(file_path)
+            if folder not in src.parents:
+                folder.mkdir(parents=True, exist_ok=True)
+                dest = folder / f"raw{src.suffix.lower()}"
+                shutil.move(str(src), str(dest))
+                file_path = str(dest)
+            if not file_sha256:
+                file_sha256 = sha256_of(Path(file_path))
+        if recipe is None and entity:
+            recipe = recipes.current_recipe(tenant_id, source_id, entity)
+        revision = recipe["revision"] if recipe else None
+        previous = (_previous_applied(tenant_id, source_id, entity, file_sha256, revision)
+                    if entity and file_sha256 else None)
+        status = "applied" if previous else "received"
+        with transaction() as conn:
+            row = query_one(
+                """INSERT INTO data_loads
+                     (id, tenant_id, source_id, entity, contract_version, mode, scope, recipe_id, recipe_revision,
+                      manifest, status, file_sha256, file_path, no_changes_of, created_by, applied_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                           CASE WHEN %s = 'applied' THEN NOW() END)
+                   RETURNING *""",
+                (load_id, tenant_id, source_id, entity, str(manifest.get("contract_version") or "2.0"),
+                 manifest.get("mode"), _json(manifest["scope"]) if manifest.get("scope") is not None else None,
+                 recipe["id"] if recipe else None, revision, _json(manifest), status, file_sha256, file_path,
+                 previous["id"] if previous else None, user_id, status), conn=conn)
+            if previous:
+                add_issues(load_id, [Issue(NO_CHANGES_CODE, "info", {"previous_load_id": previous["id"]})], conn=conn)
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
     return _clean(row)

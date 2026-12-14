@@ -29,8 +29,11 @@ MIGRATIONS: list[tuple[str, str]] = [
          undone_at        TIMESTAMPTZ,
          lease_owner      TEXT,
          lease_until      TIMESTAMPTZ,
-         error            TEXT
+         error            TEXT,
+         preview          JSONB
      )"""),
+    ("add_data_loads_preview",
+     "ALTER TABLE data_loads ADD COLUMN IF NOT EXISTS preview JSONB"),
     ("create_data_loads_source_idx",
      "CREATE INDEX IF NOT EXISTS data_loads_source_idx "
      "ON data_loads (tenant_id, source_id, entity, created_at DESC)"),
@@ -62,8 +65,10 @@ MIGRATIONS: list[tuple[str, str]] = [
      )"""),
     ("create_data_load_changes_load_idx",
      "CREATE INDEX IF NOT EXISTS data_load_changes_load_idx ON data_load_changes (load_id, id)"),
-    ("create_data_load_changes_key_idx",
-     "CREATE INDEX IF NOT EXISTS data_load_changes_key_idx ON data_load_changes (tenant_id, table_name)"),
+    # Undo asks "did a later load touch the same (table, row)?": the key must be indexed whole.
+    ("drop_data_load_changes_key_idx", "DROP INDEX IF EXISTS data_load_changes_key_idx"),
+    ("create_data_load_changes_rowkey_idx",
+     "CREATE INDEX IF NOT EXISTS data_load_changes_rowkey_idx ON data_load_changes (tenant_id, table_name, row_key)"),
     # A recipe is the reusable answer to "how does this source's file map to the entity".
     ("create_load_recipes",
      """CREATE TABLE IF NOT EXISTS load_recipes (

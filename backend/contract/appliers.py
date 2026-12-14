@@ -12,14 +12,25 @@ between them. Every row it changes is recorded with `record_change(s)` (before a
 the same connection, so a chunk and its before-images commit together. If anything raises, the
 chunks already committed are put back from their before-images, in reverse order, and the load
 becomes `failed`: nothing stays half applied.
+
+Locking: `run_apply` / `run_undo` hold one session-level advisory lock per (tenant, entity) on a
+dedicated connection for their whole duration (chunk commits do not release it), and release it
+in `finally`. `request_apply` / `request_undo` take the same key as a short transaction lock, so
+they refuse (409 `contract_load_busy`) while a worker is writing.
+
+Performance note (Tasks 6/7): restoring before-images is row by row. Batch it per table before
+multi-million-row masters go through undo.
 """
 from __future__ import annotations
 
 import importlib
 import json
 import logging
+import math
 import pkgutil
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional, Protocol
 
@@ -30,7 +41,7 @@ from forecasting_core.contract.issues import Issue
 
 import backend.contract as _pkg
 from backend.contract import loads
-from backend.db.connection import _json, get_conn, query, query_one, transaction
+from backend.db.connection import _json, execute, get_conn, query, query_one, transaction
 from backend.errors import AppError
 
 log = logging.getLogger(__name__)
@@ -55,16 +66,13 @@ class ApplyContext:
     answers: dict
     profiles: tuple[str, ...]
     conn: Any
-    lock_key: str = ""
     chunk: int = 0
 
     def commit_chunk(self) -> None:
         """End the current chunk: commit it with its before-images and start the next one.
-        The entity lock is a transaction lock, so it is taken again for the new transaction."""
+        The entity lock is a session lock held by `run_apply`, so it is not touched here."""
         self.conn.commit()
         self.chunk += 1
-        if self.lock_key and not _try_lock(self.conn, self.lock_key):
-            raise _busy(self.load.get("entity"))
 
 
 @dataclass
@@ -161,12 +169,48 @@ def _try_lock(conn, key: str) -> bool:
     return bool(row and row["ok"])
 
 
+@contextmanager
+def _entity_lock(key: str):
+    """Hold the entity's advisory lock on a dedicated connection until the block ends.
+    Yields False (and holds nothing) when somebody else has it."""
+    with get_conn() as conn:
+        got = bool(query_one("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (key,), conn=conn)["ok"])
+        conn.commit()
+        try:
+            yield got
+        finally:
+            if got:
+                try:
+                    query_one("SELECT pg_advisory_unlock(hashtext(%s))", (key,), conn=conn)
+                    conn.commit()
+                except Exception:  # noqa: BLE001 - never hand a connection that may hold the lock back to the pool
+                    log.exception("could not release the entity lock %s; closing its connection", key)
+                    conn.close()
+
+
 def _busy(entity: Optional[str]) -> AppError:
     return AppError("contract_load_busy", "Another load of this data is being written. Try again in a moment.",
                     status_code=409, params={"entity": entity})
 
 
 # ── Before-images ────────────────────────────────────────────────────────────
+
+@lru_cache(maxsize=256)
+def _columns_cached(table: str) -> tuple[tuple[str, bool, bool], ...]:
+    rows = query(
+        """SELECT column_name, is_generated, identity_generation FROM information_schema.columns
+           WHERE table_schema = current_schema() AND table_name = %s ORDER BY ordinal_position""", (table,))
+    return tuple((r["column_name"], r["is_generated"] == "ALWAYS", r["identity_generation"] == "ALWAYS")
+                 for r in rows)
+
+
+def _table_columns(table: str) -> tuple[tuple[str, bool, bool], ...]:
+    """(name, generated, identity-always) of each column. Empty (and not cached) for an unknown table."""
+    cols = _columns_cached(table)
+    if not cols:
+        _columns_cached.cache_clear()
+    return cols
+
 
 def fetch_row(conn, table: str, row_key: dict) -> Optional[dict]:
     """The current row of `table` identified by `row_key`, as a JSON-able dict (None if absent).
@@ -181,14 +225,19 @@ def fetch_row(conn, table: str, row_key: dict) -> Optional[dict]:
 
 
 def record_change(ctx: ApplyContext, table: str, row_key: dict, before: Optional[dict], after: Optional[dict]) -> None:
-    """Remember one row's before and after image. `row_key` must identify the row on its own
-    (include `tenant_id` when the table has one); `before=None` means the load inserted it."""
+    """Remember one row's before and after image. `row_key` must identify the row on its own and,
+    when the table has a `tenant_id` column, must carry the load's tenant; `before=None` means the
+    load inserted the row."""
     record_changes(ctx, [(table, row_key, before, after)])
 
 
 def record_changes(ctx: ApplyContext, items: list[tuple[str, dict, Optional[dict], Optional[dict]]]) -> None:
     if not items:
         return
+    for table, row_key, _, _ in items:
+        if any(name == "tenant_id" for name, _g, _i in _table_columns(table)) \
+                and row_key.get("tenant_id") != ctx.tenant_id:
+            raise ValueError(f"the row_key for {table} must carry this load's tenant_id")
     with ctx.conn.cursor() as cur:
         psycopg2.extras.execute_values(
             cur,
@@ -199,43 +248,63 @@ def record_changes(ctx: ApplyContext, items: list[tuple[str, dict, Optional[dict
         )
 
 
-def _key_match(table: str, row_key: dict) -> sql.Composable:
+def _key_match(row_key: dict) -> sql.Composable:
     return sql.SQL(" AND ").join(
-        sql.SQL("t.{c} = r.{c}").format(c=sql.Identifier(k)) for k in row_key)
+        sql.SQL("t.{c} = k.{c}").format(c=sql.Identifier(k)) for k in row_key)
 
 
 def _restore_one(conn, table: str, row_key: dict, before: Optional[dict]) -> None:
+    """Put one row back. The row is found by `row_key`; generated columns are never written and
+    GENERATED ALWAYS identity values only when the row has to be inserted again."""
     ident = sql.Identifier(table)
+    key_json = json.dumps(row_key)
     with conn.cursor() as cur:
         if before is None:
             cur.execute(
-                sql.SQL("DELETE FROM {} t USING jsonb_populate_record(NULL::{}, %s::jsonb) r WHERE ").format(ident, ident)
-                + _key_match(table, row_key),
-                (json.dumps(row_key),))
+                sql.SQL("DELETE FROM {} t USING jsonb_populate_record(NULL::{}, %s::jsonb) k WHERE ").format(ident, ident)
+                + _key_match(row_key), (key_json,))
             return
-        assignments = sql.SQL(", ").join(sql.SQL("{c} = r.{c}").format(c=sql.Identifier(c)) for c in before)
-        cur.execute(
-            sql.SQL("UPDATE {} t SET ").format(ident) + assignments
-            + sql.SQL(" FROM jsonb_populate_record(NULL::{}, %s::jsonb) r WHERE ").format(ident)
-            + _key_match(table, row_key),
-            (json.dumps(before),))
-        if cur.rowcount == 0:
-            cur.execute(sql.SQL("INSERT INTO {} SELECT * FROM jsonb_populate_record(NULL::{}, %s::jsonb)")
-                        .format(ident, ident), (json.dumps(before),))
+        meta = {name: (generated, identity) for name, generated, identity in _table_columns(table)}
+        known = [c for c in before if not meta or c in meta]
+        updatable = [c for c in known if not (meta.get(c, (False, False))[0] or meta.get(c, (False, False))[1])]
+        insertable = [c for c in known if not meta.get(c, (False, False))[0]]
+        before_json = json.dumps(before)
+        if updatable:
+            assignments = sql.SQL(", ").join(sql.SQL("{c} = r.{c}").format(c=sql.Identifier(c)) for c in updatable)
+            cur.execute(
+                sql.SQL("UPDATE {} t SET ").format(ident) + assignments
+                + sql.SQL(" FROM jsonb_populate_record(NULL::{}, %s::jsonb) r, "
+                          "jsonb_populate_record(NULL::{}, %s::jsonb) k WHERE ").format(ident, ident)
+                + _key_match(row_key), (before_json, key_json))
+            found = cur.rowcount > 0
+        else:
+            cur.execute(sql.SQL("SELECT 1 FROM {} t, jsonb_populate_record(NULL::{}, %s::jsonb) k WHERE ")
+                        .format(ident, ident) + _key_match(row_key), (key_json,))
+            found = cur.fetchone() is not None
+        if not found:
+            cols = sql.SQL(", ").join(sql.Identifier(c) for c in insertable)
+            cur.execute(
+                sql.SQL("INSERT INTO {} ({}) OVERRIDING SYSTEM VALUE SELECT {} FROM jsonb_populate_record(NULL::{}, %s::jsonb)")
+                .format(ident, cols, cols, ident), (before_json,))
 
 
-def restore_load(conn, load_id: str) -> int:
-    """Put back every row the load changed, newest change first. Returns how many were restored."""
-    restored, cursor = 0, None
+def restore_load(conn, load_id: str, *, detect_drift: bool = False) -> tuple[int, int]:
+    """Put back every row the load changed, newest change first. Returns (restored, drifted): a
+    row has drifted when it no longer equals the image the load left (someone edited it since).
+    Drift is only counted with `detect_drift`, and never stops the restore."""
+    restored = drifted = 0
+    cursor = None
     while True:
         rows = query(
-            """SELECT id, table_name, row_key, before FROM data_load_changes
+            """SELECT id, table_name, row_key, before, after FROM data_load_changes
                WHERE load_id = %s AND (%s::bigint IS NULL OR id < %s)
                ORDER BY id DESC LIMIT %s""",
             (load_id, cursor, cursor, _RESTORE_BATCH), conn=conn)
         if not rows:
-            return restored
+            return restored, drifted
         for r in rows:
+            if detect_drift and fetch_row(conn, r["table_name"], r["row_key"]) != r["after"]:
+                drifted += 1
             _restore_one(conn, r["table_name"], r["row_key"], r["before"])
         restored += len(rows)
         cursor = rows[-1]["id"]
@@ -264,11 +333,11 @@ def _tenant_profiles(tenant_id: str) -> tuple[str, ...]:
     return tuple(profile) if isinstance(profile, (list, tuple)) else (str(profile),)
 
 
-def _context(load: dict, user_id: Optional[str], conn, lock_key: str = "") -> ApplyContext:
+def _context(load: dict, user_id: Optional[str], conn) -> ApplyContext:
     return ApplyContext(
         tenant_id=load["tenant_id"], user_id=user_id, load=load, rows=_row_source(load),
         answers=load.get("answers") or {}, profiles=_tenant_profiles(load["tenant_id"]),
-        conn=conn, lock_key=lock_key)
+        conn=conn)
 
 
 def preview_load(tenant_id: str, load: dict) -> Optional[DiffSummary]:
@@ -278,6 +347,24 @@ def preview_load(tenant_id: str, load: dict) -> Optional[DiffSummary]:
         return None
     with get_conn() as conn:
         return applier.preview(_context(load, None, conn))
+
+
+def stored_preview(tenant_id: str, load: dict) -> Optional[dict]:
+    """The load's preview diff, computed once and kept on the load (cleared when it is staged
+    again), so polling a load never re-runs the applier."""
+    if load["status"] not in ("validated", "awaiting_answers", "ready"):
+        return None
+    if load.get("preview") is not None:
+        return load["preview"]
+    diff = preview_load(tenant_id, load)
+    if diff is None:
+        return None
+    data = asdict(diff)
+    if data["money_delta"] is not None and not math.isfinite(data["money_delta"]):
+        data["money_delta"] = None
+    execute("UPDATE data_loads SET preview = %s WHERE tenant_id = %s AND id = %s",
+            (_json(data), tenant_id, load["id"]))
+    return data
 
 
 # ── Requesting ───────────────────────────────────────────────────────────────
@@ -291,7 +378,8 @@ def _must_exist(tenant_id: str, load_id: str) -> dict:
 
 def _claim(tenant_id: str, load: dict, to_status: str) -> dict:
     """Move `load` to applying / undoing unless another load of the same entity is being written
-    or holds the entity lock. State is untouched when it refuses."""
+    or holds the entity lock. For an undo, the eligibility check runs here, under the lock, in
+    the same transaction as the move. State is untouched when it refuses."""
     entity = load.get("entity")
     with transaction() as conn:
         if not _try_lock(conn, _lock_key(tenant_id, entity)):
@@ -302,7 +390,13 @@ def _claim(tenant_id: str, load: dict, to_status: str) -> dict:
             (tenant_id, entity, load["id"]), conn=conn)
         if other:
             raise _busy(entity)
-        return loads.transition(tenant_id, load["id"], to_status, conn=conn, lease_owner=None, lease_until=None)
+        if to_status == "undoing":
+            fresh = loads._clean(query_one("SELECT * FROM data_loads WHERE tenant_id = %s AND id = %s",
+                                           (tenant_id, load["id"]), conn=conn))
+            if fresh and fresh["status"] == "applied":
+                _check_undoable(tenant_id, fresh, conn)
+        return loads.transition(tenant_id, load["id"], to_status, conn=conn,
+                                lease_owner=None, lease_until=None, error=None)
 
 
 def request_apply(tenant_id: str, load_id: str, user_id: Optional[str]) -> dict:
@@ -320,39 +414,38 @@ def request_undo(tenant_id: str, load_id: str, user_id: Optional[str]) -> dict:
     if load["status"] != "applied":
         raise AppError("contract_bad_transition", f"A load that is {load['status']} cannot become undoing.",
                        status_code=409, params={"from": load["status"], "to": "undoing", "load_id": load_id})
-    _check_undoable(tenant_id, load)
     return _claim(tenant_id, load, "undoing")
 
 
-def _check_undoable(tenant_id: str, load: dict) -> None:
+def _check_undoable(tenant_id: str, load: dict, conn=None) -> None:
     later = query_one(
         """SELECT l2.id FROM data_loads l2
            WHERE l2.tenant_id = %s AND l2.entity = %s AND l2.status = 'applied' AND l2.id <> %s
              AND l2.applied_at > (SELECT applied_at FROM data_loads WHERE id = %s)
              AND EXISTS (SELECT 1 FROM data_load_changes c2 JOIN data_load_changes c1
-                           ON c1.table_name = c2.table_name AND c1.row_key = c2.row_key
+                           ON c1.tenant_id = c2.tenant_id AND c1.table_name = c2.table_name AND c1.row_key = c2.row_key
                          WHERE c2.load_id = l2.id AND c1.load_id = %s)
            ORDER BY l2.applied_at LIMIT 1""",
-        (tenant_id, load["entity"], load["id"], load["id"], load["id"]))
+        (tenant_id, load["entity"], load["id"], load["id"], load["id"]), conn=conn)
     if later:
         raise AppError("contract_undo_superseded", "A later load changed the same rows.",
                        status_code=409, params={"load_id": load["id"], "later_load_id": later["id"]})
     if load.get("no_changes_of"):
-        raise AppError("contract_undo_not_last", "This load changed nothing, so there is nothing to undo.",
-                       status_code=409, params={"load_id": load["id"], "later_load_id": None})
+        raise AppError("contract_undo_no_changes", "This load changed nothing, so there is nothing to undo.",
+                       status_code=409, params={"load_id": load["id"], "previous_load_id": load["no_changes_of"]})
     newer = query_one(
         """SELECT id FROM data_loads
            WHERE tenant_id = %s AND source_id = %s AND entity = %s AND status = 'applied'
              AND no_changes_of IS NULL AND id <> %s
              AND applied_at > (SELECT applied_at FROM data_loads WHERE id = %s)
            ORDER BY applied_at DESC LIMIT 1""",
-        (tenant_id, load["source_id"], load["entity"], load["id"], load["id"]))
+        (tenant_id, load["source_id"], load["entity"], load["id"], load["id"]), conn=conn)
     if newer:
         raise AppError("contract_undo_not_last", "Only the last load of this source can be undone.",
                        status_code=409, params={"load_id": load["id"], "later_load_id": newer["id"]})
     old = query_one(
         "SELECT 1 AS old FROM data_loads WHERE id = %s AND applied_at < NOW() - make_interval(days => %s)",
-        (load["id"], UNDO_WINDOW_DAYS))
+        (load["id"], UNDO_WINDOW_DAYS), conn=conn)
     if old:
         raise AppError("contract_undo_expired", f"Loads can be undone for {UNDO_WINDOW_DAYS} days.",
                        status_code=409, params={"load_id": load["id"], "days": UNDO_WINDOW_DAYS})
@@ -360,10 +453,10 @@ def _check_undoable(tenant_id: str, load: dict) -> None:
 
 # ── Running (worker) ─────────────────────────────────────────────────────────
 
-def _failure_text(exc: BaseException) -> str:
-    if isinstance(exc, AppError):
-        return f"{exc.code}: {exc.message}"[:2000]
-    return f"{type(exc).__name__}: {exc}"[:2000]
+def _error_code(exc: BaseException) -> str:
+    """The only thing about a failure that is stored on the load (and so reaches the API): a code.
+    The exception text and traceback go to the log."""
+    return exc.code if isinstance(exc, AppError) else "internal_error"
 
 
 def _record(tenant_id: str, user_id: Optional[str], action: str, load: dict, rows: Optional[int]) -> None:
@@ -372,60 +465,85 @@ def _record(tenant_id: str, user_id: Optional[str], action: str, load: dict, row
                  details={"entity": load.get("entity"), "rows": rows})
 
 
-def _fail(tenant_id: str, load_id: str, exc: BaseException, *, restore: bool) -> dict:
+def _fail(tenant_id: str, load_id: str, exc: BaseException, *, from_status: str = "applying",
+          to_status: str = "failed", restore: bool = False) -> dict:
+    """End a run that raised. The status moves first, compare-and-set from `from_status`; before-images
+    are put back in that same transaction, and only if this call is the one that moved it, so a run that
+    lost a race can never undo a load another worker applied."""
     log.error("load %s failed: %s", load_id, exc, exc_info=exc)
-    error = _failure_text(exc)
-    if restore:
-        try:
-            with transaction() as conn:
+
+    def move(conn, error: str) -> Optional[dict]:
+        return query_one(
+            """UPDATE data_loads SET status = %s, error = %s, updated_at = NOW()
+               WHERE tenant_id = %s AND id = %s AND status = %s RETURNING *""",
+            (to_status, error, tenant_id, load_id, from_status), conn=conn)
+
+    try:
+        with transaction() as conn:
+            row = move(conn, _error_code(exc))
+            if row is None:
+                return loads.get_load(tenant_id, load_id)
+            if restore:
                 restore_load(conn, load_id)
-        except Exception as restore_exc:  # noqa: BLE001 - the load must still end as failed
-            log.exception("load %s: restoring its before-images failed", load_id)
-            error = f"{error} | restore_failed: {_failure_text(restore_exc)}"[:2000]
-    return loads.transition(tenant_id, load_id, "failed", error=error)
+            return loads._clean(row)
+    except Exception:  # noqa: BLE001 - the load must still leave `applying`
+        log.exception("load %s: restoring its before-images failed", load_id)
+        with transaction() as conn:
+            row = move(conn, "contract_restore_failed")
+        return loads._clean(row) if row else loads.get_load(tenant_id, load_id)
+
+
+def _lock_row(conn, tenant_id: str, load_id: str) -> Optional[dict]:
+    return loads._clean(query_one(
+        "SELECT * FROM data_loads WHERE tenant_id = %s AND id = %s FOR UPDATE", (tenant_id, load_id), conn=conn))
 
 
 def run_apply(tenant_id: str, load_id: str, user_id: Optional[str]) -> dict:
     """Write an `applying` load. If the entity lock is not free the load stays `applying` for the
-    next lease. Any failure puts back what was written and ends as `failed`."""
+    next lease. Once the lock is held the status is read again under a row lock: a load some other
+    worker already finished is returned untouched. Any failure puts back what was written and ends
+    as `failed`."""
     load = _must_exist(tenant_id, load_id)
     if load["status"] != "applying":
-        raise AppError("contract_bad_transition", f"A load that is {load['status']} cannot be applied.",
-                       status_code=409, params={"from": load["status"], "to": "applied", "load_id": load_id})
-    applier = get_applier(load.get("entity"))
-    if applier is None:
-        return _fail(tenant_id, load_id, AppError("contract_entity_not_supported", "No applier.",
-                                                  status_code=422, params={"entity": load.get("entity")}),
-                     restore=False)
-    key = _lock_key(tenant_id, load["entity"])
-    try:
-        with get_conn() as conn:
-            if not _try_lock(conn, key):
-                return load
-            ctx = _context(load, user_id, conn, key)
-            counts = applier.apply(ctx)
-            counts.check_invariant()
-            done = loads.transition(tenant_id, load_id, "applied", conn=conn, counts=asdict(counts))
-    except Exception as exc:  # noqa: BLE001
-        return _fail(tenant_id, load_id, exc, restore=True)
+        return load
+    with _entity_lock(_lock_key(tenant_id, load["entity"])) as got:
+        if not got:
+            return load
+        try:
+            with get_conn() as conn:
+                row = _lock_row(conn, tenant_id, load_id)
+                if row is None or row["status"] != "applying":
+                    return row or load
+                applier = require_applier(row.get("entity"))
+                counts = applier.apply(_context(row, user_id, conn))
+                counts.check_invariant()
+                done = loads.transition(tenant_id, load_id, "applied", conn=conn, counts=asdict(counts))
+        except Exception as exc:  # noqa: BLE001
+            return _fail(tenant_id, load_id, exc, restore=True)
     _record(tenant_id, user_id, "data_load.applied", done, counts.rows_applied + counts.rows_merged)
     return done
 
 
 def run_undo(tenant_id: str, load_id: str, user_id: Optional[str]) -> dict:
-    """Put back every row an `undoing` load changed, all or nothing."""
+    """Put back every row an `undoing` load changed, all or nothing, after checking again, under the
+    lock, that it can still be undone. A failure returns the load to `applied` (its data is still
+    live) with the error code set, and the undo can be asked for again."""
     load = _must_exist(tenant_id, load_id)
     if load["status"] != "undoing":
-        raise AppError("contract_bad_transition", f"A load that is {load['status']} cannot be undone.",
-                       status_code=409, params={"from": load["status"], "to": "undone", "load_id": load_id})
-    key = _lock_key(tenant_id, load["entity"])
-    try:
-        with get_conn() as conn:
-            if not _try_lock(conn, key):
-                return load
-            restored = restore_load(conn, load_id)
-            done = loads.transition(tenant_id, load_id, "undone", conn=conn)
-    except Exception as exc:  # noqa: BLE001
-        return _fail(tenant_id, load_id, exc, restore=False)
+        return load
+    with _entity_lock(_lock_key(tenant_id, load["entity"])) as got:
+        if not got:
+            return load
+        try:
+            with get_conn() as conn:
+                row = _lock_row(conn, tenant_id, load_id)
+                if row is None or row["status"] != "undoing":
+                    return row or load
+                _check_undoable(tenant_id, row, conn)
+                restored, drifted = restore_load(conn, load_id, detect_drift=True)
+                counts = {**(row.get("counts") or {}), "undo": {"restored": restored, "drifted": drifted}}
+                done = loads.transition(tenant_id, load_id, "undone", conn=conn, counts=counts)
+        except Exception as exc:  # noqa: BLE001
+            return _fail(tenant_id, load_id, exc, from_status="undoing", to_status="applied")
     _record(tenant_id, user_id, "data_load.undone", done, restored)
     return done

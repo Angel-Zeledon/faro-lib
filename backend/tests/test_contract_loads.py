@@ -29,10 +29,15 @@ class SupplierApplier:
     def __init__(self, chunk: int = 2, fail_on_chunk: int | None = None, miscount: bool = False):
         self.chunk, self.fail_on_chunk, self.miscount = chunk, fail_on_chunk, miscount
 
+    previews = 0
+    applies = 0
+
     def preview(self, ctx: ApplyContext) -> DiffSummary:
+        type(self).previews += 1
         return DiffSummary(new=sum(1 for _ in ctx.rows()))
 
     def apply(self, ctx: ApplyContext) -> ApplyCounts:
+        type(self).applies += 1
         counts, batch = ApplyCounts(), []
         for staged in ctx.rows():
             counts.rows_in += 1
@@ -57,15 +62,20 @@ class SupplierApplier:
                 execute("INSERT INTO suppliers (tenant_id, name, lead_time_days) VALUES (%s, %s, %s)",
                         (ctx.tenant_id, name, days), conn=ctx.conn)
             after = fetch_row(ctx.conn, "suppliers", by_name)
-            record_change(ctx, "suppliers", {"id": after["id"]}, before, after)
+            record_change(ctx, "suppliers", {"id": after["id"], "tenant_id": ctx.tenant_id}, before, after)
             counts.rows_applied += 1
         if ctx.chunk == self.fail_on_chunk:
             raise RuntimeError("boom")
+        self.between_chunks(ctx)
         ctx.commit_chunk()
+
+    def between_chunks(self, ctx):
+        pass
 
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
+    SupplierApplier.previews = SupplierApplier.applies = 0
     """Only the applier a test registers exists, and files land in a temp folder."""
     from backend.config import settings
     monkeypatch.setattr(settings, "storage_path", tmp_path)
@@ -293,7 +303,7 @@ def test_failure_mid_apply_restores_before_images(test_tenant):
     load = _make(tid, ROWS)
     _ready(tid, load["id"])
     result = _apply(tid, load["id"])
-    assert result["status"] == "failed" and "boom" in result["error"]
+    assert result["status"] == "failed" and result["error"] == "internal_error"
     assert _suppliers(tid) == before == {"S1": 15}
     assert query_one("SELECT COUNT(*) AS n FROM suppliers WHERE tenant_id = %s", (tid,))["n"] == 1
 
@@ -309,7 +319,7 @@ def test_rows_invariant_enforced(test_tenant):
     load = _make(tid, ROWS)
     _ready(tid, load["id"])
     result = _apply(tid, load["id"])
-    assert result["status"] == "failed" and "contract_counts_invariant" in result["error"]
+    assert result["status"] == "failed" and result["error"] == "contract_counts_invariant"
     assert _suppliers(tid) == {}
 
 
@@ -428,3 +438,310 @@ def test_recipe_revisions_and_header_signature(test_tenant):
     assert recipes.current_recipe(tid, "s", "suppliers")["id"] == two["id"]
     assert recipes.header_signature(["Código ", "Nombre"], "Hoja1") == recipes.header_signature(["codigo", "NOMBRE"], "hoja1")
     assert recipes.header_signature(["a", "b"], None) != recipes.header_signature(["b", "a"], None)
+
+
+# ── Fix round 1 ──────────────────────────────────────────────────────────────
+
+def _later_overlapping(tid, name="S1", days=77):
+    other = _make(tid, [{"name": name, "lead_time_days": days}], source_id="later")
+    _ready(tid, other["id"])
+    return other
+
+
+def test_tenant_erasure_removes_load_files_and_export_includes_them(test_tenant, tmp_path):
+    import zipfile, io
+    from backend.storage import paths
+    from backend.tenants.data_export import build_export_zip, delete_tenant
+    tid = test_tenant["id"]
+    pushed = _make(tid, ROWS)
+    up = paths.load_dir(tid, "_incoming") / "a.csv"
+    up.parent.mkdir(parents=True)
+    up.write_bytes(b"name\nA\n")
+    uploaded = loads.create_load(tid, None, source_id="f", entity="suppliers", manifest={}, file_path=str(up))
+    (paths.load_dir(tid, "_incoming") / "left-over.csv").write_bytes(b"x")
+    archive = zipfile.ZipFile(io.BytesIO(build_export_zip(tid)))
+    names = archive.namelist()
+    assert "data_loads.json" in names and "data_load_issues.json" in names and "load_recipes.json" in names
+    assert f"loads/{pushed['id']}/raw.jsonl" in names and f"loads/{uploaded['id']}/raw.csv" in names
+    exported = json.loads(archive.read("data_loads.json"))
+    assert exported and all("file_path" not in r and "lease_owner" not in r for r in exported)
+    assert (tmp_path / tid / "loads").exists()
+    delete_tenant(tid)
+    assert not (tmp_path / tid).exists()
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (tid,))["n"] == 0
+
+
+def test_the_entity_lock_is_held_across_chunks(test_tenant):
+    tid = test_tenant["id"]
+    seen = {}
+
+    class Gap(SupplierApplier):
+        def between_chunks(self, ctx):
+            if ctx.chunk == 0:
+                ctx.conn.commit()          # the moment between two chunk transactions
+                other = psycopg2.connect(os.environ["DATABASE_URL"])
+                try:
+                    with other.cursor() as cur:
+                        cur.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s))", (f"contract_apply:{tid}:suppliers",))
+                        seen["lock_free_between_chunks"] = cur.fetchone()[0]
+                finally:
+                    other.rollback()
+                    other.close()
+
+    register_applier(Gap())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    done = _apply(tid, load["id"])
+    assert done["status"] == "applied" and len(_suppliers(tid)) == 5
+    assert seen == {"lock_free_between_chunks": False}
+    # and it is released afterwards
+    other = psycopg2.connect(os.environ["DATABASE_URL"])
+    try:
+        with other.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s))", (f"contract_apply:{tid}:suppliers",))
+            assert cur.fetchone()[0] is True
+    finally:
+        other.rollback()
+        other.close()
+
+
+def test_undo_check_is_atomic_with_the_claim(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    a = _make(tid, [{"name": "S1", "lead_time_days": 40}], source_id="a")
+    _ready(tid, a["id"])
+    _apply(tid, a["id"])
+    b = _later_overlapping(tid)
+    real, state = appliers._try_lock, {"raced": False}
+
+    def racing(conn, key):
+        if not state["raced"]:
+            state["raced"] = True
+            _apply(tid, b["id"])           # a later load commits just before the claim takes the lock
+        return real(conn, key)
+
+    monkeypatch.setattr(appliers, "_try_lock", racing)
+    with pytest.raises(AppError) as exc:
+        appliers.request_undo(tid, a["id"], None)
+    assert exc.value.code == "contract_undo_superseded"
+    assert _status(a["id"]) == "applied" and _suppliers(tid) == {"S1": 77}
+
+
+def test_run_undo_rechecks_under_the_lock(test_tenant):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    a = _make(tid, [{"name": "S1", "lead_time_days": 40}], source_id="a")
+    _ready(tid, a["id"])
+    _apply(tid, a["id"])
+    b = _later_overlapping(tid)
+    _apply(tid, b["id"])
+    execute("UPDATE data_loads SET status = 'undoing' WHERE id = %s", (a["id"],))
+    result = appliers.run_undo(tid, a["id"], None)
+    assert result["status"] == "applied" and result["error"] == "contract_undo_superseded"
+    assert _suppliers(tid) == {"S1": 77}
+
+
+def test_a_stale_second_run_apply_applies_once(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    appliers.request_apply(tid, load["id"], None)
+    stale = loads.get_load(tid, load["id"])
+    first = appliers.run_apply(tid, load["id"], None)
+    assert first["status"] == "applied"
+    monkeypatch.setattr(appliers, "_must_exist", lambda t, l: stale)    # a worker that read the row before
+    again = appliers.run_apply(tid, load["id"], None)
+    assert again["status"] == "applied" and SupplierApplier.applies == 1
+    assert _status(load["id"]) == "applied" and len(_suppliers(tid)) == 5
+    assert query_one("SELECT COUNT(*) AS n FROM data_load_changes WHERE load_id = %s", (load["id"],))["n"] == 5
+    monkeypatch.undo()
+    assert appliers.run_apply(tid, load["id"], None)["status"] == "applied" and SupplierApplier.applies == 1
+
+
+def test_a_failed_undo_returns_the_load_to_applied_and_can_be_retried(test_tenant, monkeypatch):
+    tid = test_tenant["id"]
+    assert "applied" in loads.LOAD_TRANSITIONS["undoing"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    _apply(tid, load["id"])
+    appliers.request_undo(tid, load["id"], None)
+    real = appliers.restore_load
+    monkeypatch.setattr(appliers, "restore_load", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("disk")))
+    result = appliers.run_undo(tid, load["id"], None)
+    assert result["status"] == "applied" and result["error"] == "internal_error"
+    assert len(_suppliers(tid)) == 5
+    monkeypatch.setattr(appliers, "restore_load", real)
+    appliers.request_undo(tid, load["id"], None)
+    assert query_one("SELECT error FROM data_loads WHERE id = %s", (load["id"],))["error"] is None
+    assert appliers.run_undo(tid, load["id"], None)["status"] == "undone" and _suppliers(tid) == {}
+
+
+def test_api_hides_paths_leases_and_raw_errors(client, analyst_headers, test_tenant):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier(fail_on_chunk=0))
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    _apply(tid, load["id"])
+    for body in (client.get(f"{BASE}/loads/{load['id']}", headers=analyst_headers),
+                 client.get(f"{BASE}/loads", headers=analyst_headers)):
+        text = body.text
+        assert "file_path" not in text and "lease_owner" not in text and "lease_until" not in text
+        assert "boom" not in text and "RuntimeError" not in text
+    one = client.get(f"{BASE}/loads/{load['id']}", headers=analyst_headers).json()["data"]
+    assert one["error_code"] == "internal_error" and one["error_message"] and "error" not in one
+
+
+def test_restore_skips_generated_columns_and_matches_on_row_key(test_tenant):
+    from backend.db.connection import get_conn
+    execute("DROP TABLE IF EXISTS zz_restore_probe")
+    execute("CREATE TABLE zz_restore_probe (id TEXT PRIMARY KEY, n INT, doubled INT GENERATED ALWAYS AS (n * 2) STORED)")
+    try:
+        execute("INSERT INTO zz_restore_probe (id, n) VALUES ('a', 1), ('b', 2)")
+        with get_conn() as conn:
+            before = fetch_row(conn, "zz_restore_probe", {"id": "a"})
+            execute("UPDATE zz_restore_probe SET n = 5 WHERE id = 'a'", conn=conn)
+            appliers._restore_one(conn, "zz_restore_probe", {"id": "a"}, before)
+            execute("DELETE FROM zz_restore_probe WHERE id = 'a'", conn=conn)
+            appliers._restore_one(conn, "zz_restore_probe", {"id": "a"}, before)
+        rows = {r["id"]: (r["n"], r["doubled"]) for r in query("SELECT * FROM zz_restore_probe")}
+        assert rows == {"a": (1, 2), "b": (2, 4)}
+    finally:
+        execute("DROP TABLE IF EXISTS zz_restore_probe")
+
+
+def test_record_change_requires_the_tenant_in_the_row_key(test_tenant):
+    from backend.db.connection import get_conn
+    tid = test_tenant["id"]
+    load = _make(tid, ROWS)
+    with get_conn() as conn:
+        ctx = ApplyContext(tid, None, load, lambda: iter(()), {}, (), conn)
+        with pytest.raises(ValueError):
+            record_change(ctx, "suppliers", {"id": "x"}, None, {"id": "x"})
+        with pytest.raises(ValueError):
+            record_change(ctx, "suppliers", {"id": "x", "tenant_id": "someone-else"}, None, {"id": "x"})
+        record_change(ctx, "suppliers", {"id": "x", "tenant_id": tid}, None, {"id": "x"})
+
+
+def test_undo_of_a_no_changes_load_has_its_own_code(test_tenant):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    one = _make(tid, ROWS)
+    _ready(tid, one["id"])
+    _apply(tid, one["id"])
+    two = _make(tid, ROWS)
+    assert two["no_changes_of"] == one["id"]
+    with pytest.raises(AppError) as exc:
+        appliers.request_undo(tid, two["id"], None)
+    assert exc.value.code == "contract_undo_no_changes"
+
+
+def test_json_push_and_upload_share_the_size_ceiling(client, analyst_headers, test_tenant, monkeypatch):
+    from backend.api.v1 import data_contract
+    monkeypatch.setattr(data_contract, "_size_cap", lambda user: 200, raising=False)
+    pushed = client.post(f"{BASE}/loads", headers=analyst_headers, json={"entity": "suppliers", "rows": ROWS * 20})
+    assert pushed.status_code == 413 and pushed.json()["error_code"] == "file_too_large"
+    big = client.post(f"{BASE}/loads", headers=analyst_headers,
+                      files={"file": ("p.csv", b"name\n" + b"A\n" * 500, "text/csv")}, data={"entity": "suppliers"})
+    assert big.status_code == 413
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (test_tenant["id"],))["n"] == 0
+
+
+def test_recipe_must_match_the_loads_source_and_entity(test_tenant):
+    tid = test_tenant["id"]
+    recipe = recipes.save_revision(tid, "s1", "suppliers", None, mapping={})
+    for source, entity in (("s2", "suppliers"), ("s1", "items")):
+        with pytest.raises(AppError) as exc:
+            loads.create_load(tid, None, source_id=source, entity=entity, manifest={}, rows=ROWS, recipe_id=recipe["id"])
+        assert exc.value.code == "contract_recipe_mismatch"
+    with pytest.raises(AppError):
+        loads.create_load(tid, None, source_id="s1", entity="suppliers", manifest={}, rows=ROWS, recipe_id="rcp_nope")
+    ok = loads.create_load(tid, None, source_id="s1", entity="suppliers", manifest={}, rows=ROWS, recipe_id=recipe["id"])
+    assert ok["recipe_id"] == recipe["id"] and ok["recipe_revision"] == 1
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (tid,))["n"] == 1
+
+
+def test_create_load_is_atomic(test_tenant, tmp_path, monkeypatch):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    one = _make(tid, ROWS)
+    _ready(tid, one["id"])
+    _apply(tid, one["id"])
+
+    def boom(*a, **k):
+        raise RuntimeError("issue insert failed")
+
+    monkeypatch.setattr(loads, "add_issues", boom)
+    with pytest.raises(RuntimeError):
+        _make(tid, ROWS)                                  # would be a no_changes load
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (tid,))["n"] == 1
+    assert [p.name for p in (tmp_path / tid / "loads").iterdir()] == [one["id"]]
+
+
+def test_changes_key_index_covers_the_row_key():
+    idx = query("SELECT indexdef FROM pg_indexes WHERE tablename = 'data_load_changes'")
+    defs = " ".join(i["indexdef"] for i in idx)
+    assert "(tenant_id, table_name, row_key)" in defs and "(tenant_id, table_name)" not in defs
+
+
+def test_get_load_serves_a_stored_preview(client, analyst_headers, test_tenant):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    for _ in range(3):
+        body = client.get(f"{BASE}/loads/{load['id']}", headers=analyst_headers).json()["data"]
+        assert body["preview"]["new"] == 5
+    assert SupplierApplier.previews == 1
+    assert query_one("SELECT preview FROM data_loads WHERE id = %s", (load["id"],))["preview"]["new"] == 5
+
+
+def test_undo_reports_drift_without_blocking(test_tenant):
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, [{"name": "S1", "lead_time_days": 40}, {"name": "S2", "lead_time_days": 7}])
+    _ready(tid, load["id"])
+    _apply(tid, load["id"])
+    execute("UPDATE suppliers SET lead_time_days = 99 WHERE tenant_id = %s AND name = 'S1'", (tid,))
+    appliers.request_undo(tid, load["id"], None)
+    done = appliers.run_undo(tid, load["id"], None)
+    assert done["status"] == "undone" and _suppliers(tid) == {}
+    assert done["counts"]["undo"] == {"restored": 2, "drifted": 1}
+
+
+def test_concurrent_undo_of_one_load_succeeds_once(test_tenant):
+    import threading
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    load = _make(tid, ROWS)
+    _ready(tid, load["id"])
+    _apply(tid, load["id"])
+    results = []
+
+    def go():
+        try:
+            results.append(appliers.request_undo(tid, load["id"], None)["status"])
+        except AppError as exc:
+            results.append(exc.code)
+
+    threads = [threading.Thread(target=go) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(results)[1] == "undoing" and sorted(results)[0] in ("contract_bad_transition", "contract_load_busy")
+
+
+def test_apply_and_undo_never_cross_tenants(client, analyst_headers, test_tenant):
+    from backend.tenants.service import create_tenant
+    other = create_tenant("pytest-x-" + os.urandom(3).hex())
+    try:
+        register_applier(SupplierApplier())
+        theirs = _make(other["id"], ROWS)
+        _ready(other["id"], theirs["id"])
+        assert client.post(f"{BASE}/loads/{theirs['id']}/apply", headers=analyst_headers).status_code == 404
+        _apply(other["id"], theirs["id"])
+        assert client.post(f"{BASE}/loads/{theirs['id']}/undo", headers=analyst_headers).status_code == 404
+        assert _status(theirs["id"]) == "applied"
+    finally:
+        execute("DELETE FROM suppliers WHERE tenant_id = %s", (other["id"],))
+        execute("DELETE FROM tenants WHERE id = %s", (other["id"],))
