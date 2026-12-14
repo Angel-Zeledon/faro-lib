@@ -34,6 +34,11 @@ export interface ExplanationParams {
   /** lead time + review period: how long the order actually has to last,
    *  which is what the reorder point is built from once a cadence exists. */
   protection_interval_days?: number
+  /** Units on the shelf that expire before they can sell (FEFO). Present only
+   *  when some do: the sentence then says "of which N expire before they
+   *  sell", and `coverage_days` is what the rest (`usable_stock`) lasts. */
+  expiring_before_sale?: number
+  usable_stock?: number
   signal?: string
 }
 
@@ -97,8 +102,10 @@ export function renderExplanation(
     ? t('explain.coverage_lasts', { days: days(t, params.coverage_days) })
     : t('explain.coverage_beyond_horizon')
 
-  const base = t('explain.base', {
+  const expiring = params.expiring_before_sale ?? 0
+  const base = t(expiring > 0 ? 'explain.base_expiring' : 'explain.base', {
     stock: (params.current_stock ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 }),
+    expiring: expiring.toLocaleString(undefined, { maximumFractionDigits: 0 }),
     demand: (params.daily_demand ?? 0).toLocaleString(undefined, {
       minimumFractionDigits: 1, maximumFractionDigits: 1,
     }),

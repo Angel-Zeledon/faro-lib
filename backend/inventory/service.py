@@ -2373,6 +2373,25 @@ _LEAD_TIME_CLAUSE_EN = {
 }
 
 
+def usable_on_hand_for(lots: Optional[list], current_stock: float, daily_demand: float,
+                       unit_cost: Optional[float], today: date) -> tuple[float, float, Optional[dict]]:
+    """`(usable on hand, units expiring before they sell, expiry summary|None)`
+    for one product (or one product in one warehouse): on hand minus what FEFO
+    says expires before it can sell at `daily_demand` units a DAY (supply-chain
+    program, task 8).
+
+    The ONE place that reading is made: the aggregated semáforo, the
+    per-warehouse semáforo and the optimizer's opening balance all call it,
+    so /hoy and /planning cannot judge the same shelf two ways. Without lots
+    the shelf is all usable and the summary is None.
+    """
+    if not lots:
+        return float(current_stock), 0.0, None
+    from backend.inventory import shelf_life_math as _shelf
+    at_risk, info = _shelf.expiry_assessment(lots, current_stock, daily_demand, unit_cost, today)
+    return _shelf.usable_on_hand(current_stock, at_risk), at_risk, info
+
+
 def build_explanation(
     current_stock: float,
     daily_demand: float,
@@ -2385,6 +2404,7 @@ def build_explanation(
     review_period_days: float = 0.0,
     period: str = "daily",
     review_period_source: str = SOURCE_USER,
+    expiring_before_sale: float = 0.0,
 ) -> dict:
     """
     The reasoning behind a recommendation, as a STRUCTURED value:
@@ -2446,6 +2466,10 @@ def build_explanation(
             ),
         }
 
+    # Units on the shelf that expire before they can sell (task 8). Named only
+    # when there are some: "Te quedan 300 unidades, de las cuales 200 vencen
+    # antes de venderse" — the coverage below is what the other 100 last.
+    expiring = round(float(expiring_before_sale or 0.0), 2)
     params = {
         "current_stock": round(float(current_stock), 2),
         "daily_demand": round(float(daily_demand), 2),
@@ -2461,6 +2485,9 @@ def build_explanation(
         "reorder_point": round(float(reorder_point), 2),
         "signal": signal,
     }
+    if expiring > 0:
+        params["expiring_before_sale"] = expiring
+        params["usable_stock"] = round(float(current_stock) - expiring, 2)
 
     coverage_en = (
         f"it lasts you {_english_days(coverage_days)}"
@@ -2470,8 +2497,9 @@ def build_explanation(
     lead_en = _LEAD_TIME_CLAUSE_EN.get(
         lead_time_source, _LEAD_TIME_CLAUSE_EN[SOURCE_DEFAULT]
     ).format(days=_english_days(lead_time), scope=scope)
+    of_which = (f", {expiring:,.0f} of which expire before they sell," if expiring > 0 else "")
     base = (
-        f"You have {current_stock:,.0f} units and sell {daily_demand:,.1f} per day, "
+        f"You have {current_stock:,.0f} units{of_which} and sell {daily_demand:,.1f} per day, "
         f"so {coverage_en}. Since {lead_en}, you should reorder when stock drops to "
         f"{reorder_point:,.0f} units"
     )
@@ -3008,13 +3036,10 @@ def _compute_inventory_status(
             # shelf, drives coverage, the position, the signal and the
             # quantity — 300 on hand with 200 about to expire is 100 that will
             # sell. Equal to the shelf for a product without lots.
-            at_risk_units, expiry_info = (
-                _shelf.expiry_assessment(
-                    lots_by_sku[sku], current_stock, avg_daily_eff / _days_per_period(period),
-                    float(stock["unit_cost"]) if stock.get("unit_cost") is not None else None,
-                    today)
-                if lots_by_sku.get(sku) else (0.0, None))
-            usable_stock = _shelf.usable_on_hand(current_stock, at_risk_units)
+            usable_stock, at_risk_units, expiry_info = usable_on_hand_for(
+                lots_by_sku.get(sku), current_stock, avg_daily_eff / _days_per_period(period),
+                float(stock["unit_cost"]) if stock.get("unit_cost") is not None else None,
+                today)
             coverage_days = usable_stock / avg_daily_eff if avg_daily_eff > 0 else 9999.0
             # The measured band belongs to ONE model's forecast. Pairing it with
             # a different model's point forecast would mix a global model's
@@ -3218,9 +3243,11 @@ def _compute_inventory_status(
             # plus the safety cushion). Computed earlier now, ahead of the
             # signal — see the comment above `_demand_lt`.
             explanation_obj = build_explanation(
-                # The usable stock (task 8): the one `coverage_days` was
-                # computed from, so the sentence's arithmetic holds.
-                current_stock=usable_stock,
+                # The SHELF, as the buyer counts it; the units that expire
+                # before they sell are named in their own clause, and the
+                # coverage (computed on what is left) still adds up.
+                current_stock=current_stock,
+                expiring_before_sale=current_stock - usable_stock,
                 # The effective (event-adjusted) rate: `coverage_days` and
                 # `reorder_point` below were both computed from it, and the
                 # sentence's own arithmetic (current_stock / daily_demand ==
@@ -3840,15 +3867,12 @@ def get_inventory_status_by_warehouse(
                 protection_interval = lt_periods + review_periods
                 # Usable stock (task 8), with THIS warehouse's own lots: the
                 # same reading as the aggregated row (see there).
-                wh_lots = lots_by_pair.get((sku, wh))
-                at_risk_units, expiry_info = (
-                    _shelf.expiry_assessment(
-                        wh_lots, current_stock, avg_daily_eff / _days_per_period(period),
-                        (float(stock["unit_cost"])
-                         if stock and stock.get("unit_cost") is not None else None),
-                        today)
-                    if wh_lots else (0.0, None))
-                usable_stock = _shelf.usable_on_hand(current_stock, at_risk_units)
+                usable_stock, at_risk_units, expiry_info = usable_on_hand_for(
+                    lots_by_pair.get((sku, wh)), current_stock,
+                    avg_daily_eff / _days_per_period(period),
+                    (float(stock["unit_cost"])
+                     if stock and stock.get("unit_cost") is not None else None),
+                    today)
                 coverage_days = usable_stock / avg_daily_eff if avg_daily_eff > 0 else 9999.0
                 # Reorder point ahead of the signal (stability.md 17c): the
                 # signal's ordering boundary IS the reorder point.

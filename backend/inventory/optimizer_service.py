@@ -618,6 +618,14 @@ def build_optimization_input(
     # read for the whole tenant, and only when something is committed.
     _wh_ids = ({w["name"]: str(w["id"]) for w in wh_svc.list_warehouses(tenant_id)}
                if committed_by_sku else {})
+    # Lots per (sku, warehouse), one read (empty for a company without lots):
+    # the opening balance is the usable stock, like the semáforo's.
+    from backend.inventory import lot_service as _lots
+    from backend.inventory.service import usable_on_hand_for
+    lots_by_pair: dict[tuple[str, str], list[dict]] = {}
+    for _sku, _sku_lots in _lots.status_lots(tenant_id).items():
+        for _lot in _sku_lots:
+            lots_by_pair.setdefault((_sku, _lot.get("warehouse") or ""), []).append(_lot)
     for sku in milp_skus:
         sku_rows = rows_by_sku.get(sku, {})
 
@@ -628,18 +636,6 @@ def build_optimization_input(
         # derived from these numbers: a location with no share of the demand
         # gets no order regardless of what its opening balance says. A SKU
         # counted NOWHERE never reaches this loop (see skus_missing_stock).
-        for w in warehouses:
-            stock0[(sku, w)] = float(sku_rows[w]["current_stock"] or 0) if w in sku_rows else 0.0
-            # The INVENTORY POSITION, not the shelf: what is already on its way
-            # (sent POs, transfers in transit) — the same netting `/hoy`
-            # applies in `service._calc_recommended`. Without it the plan
-            # bought again, on the same screen, every unit the buyer had
-            # ordered last week and the semáforo had already netted out: stock
-            # 40 with 200 on order planned a 200-unit purchase (math audit
-            # 2026-10-01). Counted as available from the first bucket, which is
-            # exactly the inventory-position convention the semáforo uses.
-            stock0[(sku, w)] += max(0.0, float(incoming.get((sku, w), 0.0)))
-
         if per_wh_forecasts:
             for w in warehouses:
                 demand[(sku, w)] = _bucketed(per_wh_forecasts.get(w, {}).get(sku, {}))
@@ -663,6 +659,29 @@ def build_optimization_input(
                 _wh_ids)
             for w, series in extra.items():
                 demand[(sku, w)] = [a + b for a, b in zip(demand[(sku, w)], series)]
+
+        for w in warehouses:
+            on_hand = float(sku_rows[w]["current_stock"] or 0) if w in sku_rows else 0.0
+            # USABLE on hand (task 8): the shelf minus what FEFO says expires
+            # before it sells, read by the SAME helper the semáforo uses
+            # (`service.usable_on_hand_for`) on this warehouse's own lots and
+            # its daily demand. On the raw shelf, 300 units with 200 about to
+            # expire planned nothing here while /hoy said PEDIR_PRONTO.
+            daily = (sum(demand[(sku, w)]) / (len(demand[(sku, w)]) * days_per_period)
+                     if demand[(sku, w)] else 0.0)
+            stock0[(sku, w)] = usable_on_hand_for(
+                lots_by_pair.get((sku, w)), on_hand, daily,
+                _usable_unit_cost(sku_rows[w].get("unit_cost")) if w in sku_rows else None,
+                date.today())[0]
+            # The INVENTORY POSITION, not the shelf: what is already on its way
+            # (sent POs, transfers in transit) — the same netting `/hoy`
+            # applies in `service._calc_recommended`. Without it the plan
+            # bought again, on the same screen, every unit the buyer had
+            # ordered last week and the semáforo had already netted out: stock
+            # 40 with 200 on order planned a 200-unit purchase (math audit
+            # 2026-10-01). Counted as available from the first bucket, which is
+            # exactly the inventory-position convention the semáforo uses.
+            stock0[(sku, w)] += max(0.0, float(incoming.get((sku, w), 0.0)))
 
         costs = [c for c in (_usable_unit_cost(row.get("unit_cost"))
                              for row in sku_rows.values()) if c is not None]

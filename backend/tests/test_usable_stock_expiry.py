@@ -112,3 +112,58 @@ def test_a_lot_that_sells_in_time_changes_nothing(expiring):
     for key in ("signal", "recommended_qty", "coverage_days", "position_qty", "reorder_point"):
         assert row[key] == base[key], key
     assert row["expiring_before_sale_qty"] == 0.0 and row["usable_stock"] == 300.0
+
+
+# ── Fix round 1: the optimizer and the sentence read the same usable stock ──
+
+def test_the_optimizer_opens_on_the_semaforos_usable_stock(expiring, client, auth_headers):
+    """/planning used to open the MILP on the shelf (300) and planned nothing
+    while /hoy said PEDIR_PRONTO 59. Both now read the same usable stock (one
+    helper, same lots, same daily demand)."""
+    from backend.inventory import optimizer_service as opt_svc
+    lots.create_lot(expiring["tid"], expiring["sku"], "principal", "L1",
+                    date.today() + timedelta(days=5), 250, "usr_test")
+    wh = _wh_row(expiring)
+    inp = opt_svc.build_optimization_input(expiring["tid"], expiring["sid"], horizon_days=30)
+    assert inp.stock0[(expiring["sku"], "principal")] == wh["usable_stock"] == 100.0
+
+    # Same opening balance, so the plan buys what the usable stock cannot
+    # cover over its 30 days: 300 of demand - 100 usable = 200 (it planned 0
+    # on the shelf's 300). The MILP has no safety-stock term, so this is
+    # the horizon's shortfall rather than the semáforo's 59.
+    plan = client.get(f"/api/v1/inventory/optimize?session_id={expiring['sid']}&horizon_days=30",
+                      headers=auth_headers)
+    assert plan.status_code == 200, plan.text
+    qty = sum(o["qty"] for o in plan.json()["data"]["orders"] if o["sku"] == expiring["sku"])
+    assert qty == 200
+
+
+def test_a_short_horizon_plans_exactly_the_semaforos_59(expiring, client, auth_headers):
+    """A horizon shorter than lead time + review period hands the SKU to the
+    Panel's own quantity: the same 59 /hoy shows."""
+    lots.create_lot(expiring["tid"], expiring["sku"], "principal", "L1",
+                    date.today() + timedelta(days=5), 250, "usr_test")
+    assert _row(expiring)["recommended_qty"] == 59.0
+    plan = client.get(f"/api/v1/inventory/optimize?session_id={expiring['sid']}&horizon_days=7",
+                      headers=auth_headers)
+    assert plan.status_code == 200, plan.text
+    qty = sum(o["qty"] for o in plan.json()["data"]["orders"] if o["sku"] == expiring["sku"])
+    assert qty == 59
+
+
+def test_the_sentence_counts_the_shelf_and_names_what_expires(expiring):
+    lots.create_lot(expiring["tid"], expiring["sku"], "principal", "L1",
+                    date.today() + timedelta(days=5), 250, "usr_test")
+    p = _row(expiring)["explanation_params"]
+    # "Te quedan 300 unidades, de las cuales 200 vencen antes de venderse, y
+    # vendes 10 al día, así que te alcanza para 10 días".
+    assert p["current_stock"] == 300.0
+    assert p["expiring_before_sale"] == 200.0
+    assert p["usable_stock"] == 100.0
+    assert p["coverage_days"] == 10.0
+
+
+def test_without_expiring_units_the_sentence_has_no_such_clause(expiring):
+    p = _row(expiring)["explanation_params"]
+    assert p["current_stock"] == 300.0
+    assert "expiring_before_sale" not in p and "usable_stock" not in p
