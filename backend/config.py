@@ -152,6 +152,8 @@ class Settings(BaseSettings):
     # Data contract v2 safety ceilings per load (worker path). Refusals, never truncation.
     contract_max_rows_per_load: int = 50_000_000
     contract_max_uncompressed_mb: int = 4096
+    contract_max_shared_strings_mb: int = 256
+    contract_max_xls_mb: int = 64
 
     # In-app dataset editor size guard — checked from stored row_count/size_bytes
     # BEFORE reading the file, so a huge file is never loaded into memory.

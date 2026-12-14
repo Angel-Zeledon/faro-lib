@@ -142,6 +142,9 @@ def _check_size(load: dict, path: Path) -> None:
     size = path.stat().st_size
     if size > cap:
         raise _Block(Issue("contract.file.too_large", "block", upload.FileTooLarge(size, cap).params))
+    if path.suffix.lower() == ".xls" and size > settings.contract_max_xls_mb * upload.MB:
+        raise _Block(Issue("contract.file.too_large", "block",
+                           upload.FileTooLarge(size, settings.contract_max_xls_mb * upload.MB).params))
     unpacked, ceiling = upload.uncompressed_bytes(path), settings.contract_max_uncompressed_mb * upload.MB
     if unpacked > ceiling:
         raise _Block(Issue("contract.file.too_large", "block", upload.FileTooLarge(unpacked, ceiling).params))
@@ -173,6 +176,8 @@ def _stage(load: dict) -> dict:
     else:
         try:
             sniffed = contract_stage.sniff(path)
+        except contract_stage.FileOverLimit as exc:
+            raise _Block(Issue("contract.file.too_large", "block", exc.params)) from exc
         except contract_stage.UnreadableFile as exc:
             log.info("load %s: unreadable file: %s", load_id, exc)
             raise _Block(Issue("contract.file.unreadable", "block", {"name": _file_name(load)})) from exc

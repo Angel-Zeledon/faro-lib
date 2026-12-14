@@ -11,14 +11,20 @@ import codecs
 import csv
 import itertools
 import math
+import re
+import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
+from defusedxml import DefusedXmlException
+from defusedxml.ElementTree import iterparse as safe_iterparse
 from forecasting_core.contract.formats import parse_date, parse_number
 from forecasting_core.contract.issues import FormatError
+
+from backend.config import settings
 
 PREVIEW_ROWS = 2_000
 _ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")
@@ -203,60 +209,249 @@ def _data_sheets(names: list[str]) -> list[str]:
     return datos or names[:1]
 
 
-def _contract_property(wb: Any) -> Optional[str]:
-    try:
-        for prop in wb.custom_doc_props.props:
-            if prop.name == "_contract":
-                return str(prop.value)
-    except Exception:  # noqa: BLE001 - a workbook without custom properties is the normal case
-        return None
+MB = 1024 * 1024
+_MAX_CELL_CHARS = 256
+_MAX_COLUMNS = 200
+_BUILTIN_DATE_FORMATS = frozenset(range(14, 23)) | {27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58}
+
+
+class FileOverLimit(UnreadableFile):
+    """The file (or a part of it) declares more than the installation allows. `params` feed the
+    `contract.file.too_large` block issue."""
+
+    def __init__(self, size_bytes: int, limit_bytes: int):
+        self.params = {"size_mb": round(size_bytes / MB, 1), "limit_mb": round(limit_bytes / MB)}
+        super().__init__(f"{size_bytes} bytes exceeds {limit_bytes}")
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _attr(element: Any, name: str) -> Optional[str]:
+    """An attribute by local name, whatever its namespace prefix."""
+    for key, value in element.attrib.items():
+        if key.rsplit("}", 1)[-1] == name:
+            return value
     return None
 
 
-def _skip_missing_dimension_scan() -> None:
-    """openpyxl's read-only sheet looks for the sheet's `<dimension>` when it is opened and, when the
-    file has none (streaming writers such as openpyxl's own write-only mode and many ERP exports omit
-    it), reads the WHOLE sheet to find out: a 200,000-row workbook then takes 20 s just to open. The
-    element is always at the top of the sheet XML, so when it is not in the first 8 KB there is none."""
-    from openpyxl.worksheet import _read_only as ro
-    if getattr(ro.ReadOnlyWorksheet, "_dimension_scan_bounded", False):
-        return
-    scan = ro.ReadOnlyWorksheet._get_size
+def _entry_size(zf: Any, name: str, limit_bytes: int) -> int:
+    info = zf.getinfo(name)
+    if info.file_size > limit_bytes:
+        raise FileOverLimit(info.file_size, limit_bytes)
+    return info.file_size
 
-    def _get_size(self):
-        src = self._get_source()
-        try:
-            head = src.read(8192)
-        finally:
-            src.close()
-        if b"<dimension" in head:
-            scan(self)
 
-    ro.ReadOnlyWorksheet._get_size = _get_size
-    ro.ReadOnlyWorksheet._dimension_scan_bounded = True
+def _column_index(ref: Optional[str], fallback: int) -> int:
+    if not ref:
+        return fallback
+    n = 0
+    for ch in ref:
+        if not ch.isalpha():
+            break
+        n = n * 26 + (ord(ch.upper()) - 64)
+    return n - 1 if n else fallback
+
+
+class _SharedStrings:
+    """The workbook's shared strings, streamed: a string is read only when a cell points at it, and
+    reading stops at the highest index asked for."""
+
+    def __init__(self, zf: Any, name: Optional[str]):
+        self._values: list[str] = []
+        self._events = None
+        if name:
+            _entry_size(zf, name, settings.contract_max_shared_strings_mb * MB)
+            self._handle = zf.open(name)
+            self._events = self._parse()
+
+    def _parse(self) -> Iterator[str]:
+        parts: list[str] = []
+        in_phonetic = 0
+        in_item = False
+        for event, el in safe_iterparse(self._handle, events=("start", "end")):
+            tag = _local(el.tag)
+            if event == "start":
+                if tag == "si":
+                    in_item, parts = True, []
+                elif tag == "rPh":
+                    in_phonetic += 1
+            else:
+                if tag == "t" and in_item and not in_phonetic:
+                    parts.append(el.text or "")
+                elif tag == "rPh":
+                    in_phonetic -= 1
+                elif tag == "si":
+                    in_item = False
+                    yield "".join(parts)[:_MAX_CELL_CHARS]
+                    el.clear()
+
+    def _advance(self, upto: int) -> None:
+        while self._events is not None and len(self._values) <= upto:
+            try:
+                self._values.append(next(self._events))
+            except StopIteration:
+                self._events = None
+
+    def get(self, index: int) -> Optional[str]:
+        self._advance(index)
+        return self._values[index] if 0 <= index < len(self._values) else None
+
+    def close(self) -> None:
+        if self._events is not None:
+            self._events.close()
+            self._handle.close()
+
+
+def _date_styles(zf: Any) -> set[int]:
+    """Indexes (`s=` of a cell) of the cell formats that are dates or times."""
+    if "xl/styles.xml" not in zf.namelist():
+        return set()
+    _entry_size(zf, "xl/styles.xml", 16 * MB)
+    custom: dict[int, str] = {}
+    xfs: list[int] = []
+    in_xfs = False
+    with zf.open("xl/styles.xml") as fh:
+        for event, el in safe_iterparse(fh, events=("start", "end")):
+            tag = _local(el.tag)
+            if event == "start" and tag == "cellXfs":
+                in_xfs = True
+            elif event == "end":
+                if tag == "numFmt":
+                    custom[int(_attr(el, "numFmtId") or -1)] = _attr(el, "formatCode") or ""
+                elif tag == "xf" and in_xfs:
+                    xfs.append(int(_attr(el, "numFmtId") or 0))
+                elif tag == "cellXfs":
+                    in_xfs = False
+    def is_date(fmt: int) -> bool:
+        if fmt in custom:
+            code = re.sub(r'"[^"]*"|\\.|\[[^\]]*\]', "", custom[fmt]).lower()
+            return any(token in code for token in ("d", "m", "y", "h", "s")) and "0.0" not in code and "#" not in code
+        return fmt in _BUILTIN_DATE_FORMATS
+    return {i for i, fmt in enumerate(xfs) if is_date(fmt)}
+
+
+def _sheet_paths(zf: Any) -> dict[str, str]:
+    """Sheet name -> path inside the archive, in workbook order."""
+    with zf.open("xl/workbook.xml") as fh:
+        sheets = [(_attr(el, "name") or "", _attr(el, "id")) for _e, el in safe_iterparse(fh, events=("end",))
+                  if _local(el.tag) == "sheet"]
+    targets: dict[str, str] = {}
+    with zf.open("xl/_rels/workbook.xml.rels") as fh:
+        for _e, el in safe_iterparse(fh, events=("end",)):
+            if _local(el.tag) == "Relationship":
+                target = el.get("Target") or ""
+                targets[el.get("Id") or ""] = target.lstrip("/") if target.startswith("/") else "xl/" + target
+    return {name: targets[rid] for name, rid in sheets if rid in targets}
+
+
+def _xlsx_rows(zf: Any, path: str, strings: _SharedStrings, date_styles: set[int]) -> Iterator[list]:
+    """Rows of one sheet, streamed from its XML; columns past `_MAX_COLUMNS` are dropped."""
+    from openpyxl.utils.datetime import from_excel
+    with zf.open(path) as fh:
+        row: list = []
+        cell_type = cell_ref = style = value = None
+        inline: list[str] = []
+        in_inline = False
+        position = 0
+        for event, el in safe_iterparse(fh, events=("start", "end")):
+            tag = _local(el.tag)
+            if event == "start":
+                if tag == "c":
+                    cell_type, cell_ref, style = el.get("t"), el.get("r"), el.get("s")
+                    value, inline = None, []
+                elif tag == "is":
+                    in_inline = True
+                elif tag == "row":
+                    row, position = [], 0
+                continue
+            if tag == "v":
+                value = el.text
+            elif tag == "t" and in_inline:
+                inline.append(el.text or "")
+            elif tag == "is":
+                in_inline = False
+            elif tag == "c":
+                col = _column_index(cell_ref, position)
+                position = col + 1
+                if col < _MAX_COLUMNS:
+                    cell: Any = None
+                    if cell_type == "inlineStr":
+                        cell = "".join(inline)[:_MAX_CELL_CHARS]
+                    elif value is not None:
+                        if cell_type == "s":
+                            cell = strings.get(int(value))
+                        elif cell_type in ("str", "d"):
+                            cell = value[:_MAX_CELL_CHARS]
+                        elif cell_type == "b":
+                            cell = value == "1"
+                        elif cell_type == "e":
+                            cell = None
+                        else:
+                            try:
+                                number = float(value)
+                                cell = int(number) if number.is_integer() and "." not in value and "e" not in value.lower() else number
+                                if style is not None and style.isdigit() and int(style) in date_styles:
+                                    cell = from_excel(number)
+                            except (ValueError, OverflowError):
+                                cell = value[:_MAX_CELL_CHARS]
+                    row.extend([None] * (col - len(row)))
+                    row.append(cell)
+                el.clear()
+            elif tag == "row":
+                yield row
+                el.clear()
 
 
 def _sniff_xlsx(path: Path) -> SniffResult:
-    from openpyxl import load_workbook
-    _skip_missing_dimension_scan()
+    import zipfile
     try:
-        wb = load_workbook(path, read_only=True, data_only=True)
-    except Exception as exc:  # noqa: BLE001
+        zf = zipfile.ZipFile(path)
+    except (zipfile.BadZipFile, OSError) as exc:
         raise UnreadableFile(str(exc)) from exc
-    try:
-        sheets = _data_sheets(list(wb.sheetnames))
-        if not sheets:
-            raise UnreadableFile("the workbook has no sheets")
+    with zf:
+        try:
+            sheet_paths = _sheet_paths(zf)
+            names = _data_sheets(list(sheet_paths))
+            if not names:
+                raise UnreadableFile("the workbook has no sheets")
+            sheet_limit = settings.contract_max_uncompressed_mb * MB
+            for name in names:
+                _entry_size(zf, sheet_paths[name], sheet_limit)
+            shared = "xl/sharedStrings.xml" if "xl/sharedStrings.xml" in zf.namelist() else None
+            strings = _SharedStrings(zf, shared)
+            styles = _date_styles(zf)
+            version = _contract_property(zf)
 
-        def stream() -> Iterator[tuple[int, list]]:
-            for n, name in enumerate(sheets):
-                for row in wb[name].iter_rows(values_only=True):
-                    yield n, list(row)
+            def stream() -> Iterator[tuple[int, list]]:
+                for n, name in enumerate(names):
+                    for row in _xlsx_rows(zf, sheet_paths[name], strings, styles):
+                        yield n, row
 
-        return _scan(stream(), encoding="utf-8", separator=None, sheet=sheets[0], sheets=sheets,
-                     contract_version=_contract_property(wb))
-    finally:
-        wb.close()
+            try:
+                return _scan(stream(), encoding="utf-8", separator=None, sheet=names[0], sheets=names,
+                             contract_version=version)
+            finally:
+                strings.close()
+        except UnreadableFile:
+            raise
+        except (KeyError, ValueError, ET.ParseError, DefusedXmlException, zipfile.BadZipFile) as exc:
+            raise UnreadableFile(str(exc)) from exc
+
+
+def _contract_property(zf: Any) -> Optional[str]:
+    """The `_contract` custom document property (the v2 template's mark), if the workbook has one."""
+    name = "docProps/custom.xml"
+    if name not in zf.namelist():
+        return None
+    _entry_size(zf, name, 4 * MB)
+    with zf.open(name) as fh:
+        props = [el for _e, el in safe_iterparse(fh, events=("end",)) if _local(el.tag) == "property"]
+    for prop in props:
+        if prop.get("name") == "_contract":
+            return "".join(child.text or "" for child in prop).strip() or None
+    return None
 
 
 def _sniff_xls(path: Path) -> SniffResult:

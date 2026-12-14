@@ -457,3 +457,123 @@ def test_the_worker_pool_covers_three_connections_per_contract_run(monkeypatch):
     assert worker.worker_pool_size() == 20
     monkeypatch.setattr(settings, "max_concurrent_jobs", 6)
     assert worker.worker_pool_size() >= 6 * (1 + jobs.CONNECTIONS_PER_RUN) + 8
+
+
+# ── Fix round 1: the bounded workbook reader and hostile files ───────────────
+
+def _prefixed_xlsx(path: Path, rows: list[list], *, sheet: str = "datos") -> Path:
+    """A workbook written by hand with every element in an `x:` prefix, one inline string, and no
+    `<dimension>` and no styles part: the shapes openpyxl's own reader trips over."""
+    import zipfile
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    strings: list[str] = []
+
+    def cell(ref: str, value) -> str:
+        if isinstance(value, str) and value.startswith("inline:"):
+            return f'<x:c r="{ref}" t="inlineStr"><x:is><x:t>{value[7:]}</x:t></x:is></x:c>'
+        if isinstance(value, str):
+            strings.append(value)
+            return f'<x:c r="{ref}" t="s"><x:v>{len(strings) - 1}</x:v></x:c>'
+        return f'<x:c r="{ref}"><x:v>{value}</x:v></x:c>'
+
+    body = "".join(
+        f'<x:row r="{i}">' + "".join(cell(f"{'ABCDEFG'[j]}{i}", v) for j, v in enumerate(row)) + "</x:row>"
+        for i, row in enumerate(rows, start=1))
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+        zf.writestr("_rels/.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>')
+        zf.writestr("xl/workbook.xml", f'<?xml version="1.0"?><x:workbook xmlns:x="{main}" xmlns:r="{rel}"><x:sheets>'
+                    f'<x:sheet name="{sheet}" sheetId="1" r:id="rId7"/></x:sheets></x:workbook>')
+        zf.writestr("xl/_rels/workbook.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/s1.xml"/></Relationships>')
+        zf.writestr("xl/worksheets/s1.xml", f'<?xml version="1.0"?><x:worksheet xmlns:x="{main}"><x:sheetData>{body}</x:sheetData></x:worksheet>')
+        zf.writestr("xl/sharedStrings.xml", f'<?xml version="1.0"?><x:sst xmlns:x="{main}">'
+                    + "".join(f"<x:si><x:t>{s}</x:t></x:si>" for s in strings) + "</x:sst>")
+    return path
+
+
+def test_a_namespace_prefixed_workbook_sniffs_and_openpyxl_is_left_alone(tmp_path):
+    from openpyxl import Workbook, load_workbook
+    from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+    plain = tmp_path / "plain.xlsx"
+    wb = Workbook()
+    for i in range(7):
+        wb.active.append([i])
+    wb.save(plain)
+
+    def max_row():
+        book = load_workbook(plain, read_only=True)
+        try:
+            return book.active.max_row
+        finally:
+            book.close()
+
+    before_get_size, before_rows = ReadOnlyWorksheet._get_size, max_row()
+    path = _prefixed_xlsx(tmp_path / "x.xlsx", [["codigo", "cantidad", "nota"], ["A1", 3, "inline:hola"], ["A2", 4.5, "x"]])
+    result = contract_stage.sniff(path)
+    assert result.sheet == "datos" and result.headers == ["codigo", "cantidad", "nota"]
+    assert result.preview == [{"codigo": "A1", "cantidad": 3, "nota": "hola"}, {"codigo": "A2", "cantidad": 4.5, "nota": "x"}]
+    assert ReadOnlyWorksheet._get_size is before_get_size
+    assert not hasattr(ReadOnlyWorksheet, "_dimension_scan_bounded")
+    assert max_row() == before_rows == 7
+
+
+def test_workbook_dates_come_back_as_iso_text(tmp_path):
+    import datetime
+    path = _xlsx(tmp_path / "d.xlsx", {"datos": [["fecha", "cantidad"], [datetime.date(2026, 3, 5), 2], [datetime.datetime(2026, 3, 6, 10, 30), 3]]})
+    result = contract_stage.sniff(path)
+    assert result.header_row == 1
+    assert [r["fecha"] for r in result.preview] == ["2026-03-05T00:00:00", "2026-03-06T10:30:00"]
+
+
+def test_the_sniff_reads_only_the_shared_strings_it_needs(tmp_path, monkeypatch):
+    path = _xlsx(tmp_path / "s.xlsx", {"datos": [["codigo"]] + [[f"unique-{i}"] for i in range(30_000)]})
+    seen = {"strings": 0}
+    real = contract_stage._SharedStrings._advance
+
+    def counting(self, *a, **k):
+        seen["strings"] = len(self._values) + 1
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(contract_stage._SharedStrings, "_advance", counting)
+    result = contract_stage.sniff(path)
+    assert result.rows_previewed == 2000
+    assert seen["strings"] < 5_000
+
+
+def test_hostile_workbooks_are_refused_by_declared_size(test_tenant, tmp_path, monkeypatch):
+    from backend.config import settings
+    path = _prefixed_xlsx(tmp_path / "w.xlsx", [["codigo"], ["A"]])
+    monkeypatch.setattr(settings, "contract_max_shared_strings_mb", 0)
+    with pytest.raises(contract_stage.FileOverLimit) as exc:
+        contract_stage.sniff(path)
+    assert exc.value.params["limit_mb"] == 0
+    monkeypatch.undo()
+    monkeypatch.setattr(settings, "contract_max_uncompressed_mb", 0)        # each sheet is held to the same ceiling
+    with pytest.raises(contract_stage.FileOverLimit):
+        contract_stage.sniff(path)
+
+
+def test_the_worker_turns_an_oversized_xls_or_sheet_into_too_large(test_tenant, tmp_path, monkeypatch):
+    from backend.config import settings
+    tid = test_tenant["id"]
+    xls = tmp_path / "old.xls"
+    xls.write_bytes(b"\xd0\xcf\x11\xe0" + b"0" * 4096)
+    load = loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, file_path=str(xls))
+    monkeypatch.setattr(settings, "contract_max_xls_mb", 0)
+    assert jobs.run_once("w1") is True
+    row = query_one("SELECT status, error FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["error"]) == ("failed", "contract.file.too_large")
+    assert query_one("SELECT severity FROM data_load_issues WHERE load_id = %s", (load["id"],))["severity"] == "block"
+
+
+def test_contract_max_uncompressed_mb_blocks_a_big_workbook(test_tenant, tmp_path, monkeypatch):
+    from backend.config import settings
+    tid = test_tenant["id"]
+    path = _xlsx(tmp_path / "w.xlsx", {"datos": [["codigo"], ["A"]]})
+    load = loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, file_path=str(path))
+    monkeypatch.setattr(settings, "contract_max_uncompressed_mb", 0)
+    jobs.run_once("w1")
+    row = query_one("SELECT status, error FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["error"]) == ("failed", "contract.file.too_large")
