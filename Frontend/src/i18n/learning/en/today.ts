@@ -22,7 +22,7 @@ export const depth: LessonDepth = {
     {
       title: "The five signals and their exact limits",
       body: [
-        "It all starts from three numbers. Coverage is how many days your stock lasts: stock divided by forecasted daily sales. Lead time is how many days the supplier takes from the moment you order. The reorder point (the card calls it **When to order**) is the number of units at which you already have to order: what sells while the order travels plus a safety cushion.",
+        "It all starts from three numbers. Coverage is how many days your stock lasts: your position (stock plus what is on the way and arrives in time) divided by forecasted daily sales. Lead time is how many days the supplier takes from the moment you order. The reorder point (the card calls it **When to order**) is the number of units at which you already have to order: what sells while the order travels and until the next one arrives, plus a safety cushion.",
         "**Order NOW**: coverage is less than half of the lead time. **Order soon**: not urgent, but stock is at the reorder point or below. **OK**: above the reorder point and below the overstock limit. **Overstock**: coverage reaches 3 times the lead time or twice the reorder point measured in days, whichever is greater. **No data**: stock or forecast is missing.",
         "Two special cases: a product with no forecasted demand and with stock is **Overstock**; with no demand and no stock it is **OK**, because there is nothing to order.",
       ],
@@ -32,8 +32,8 @@ export const depth: LessonDepth = {
       title: "The quantity, step by step",
       body: [
         "The suggested quantity is what is missing to get back to the reorder point. It only appears on Order NOW and Order soon; on the other signals it is 0. The safety cushion comes from how wrong the forecast has been and from the safety level you asked for (95% unless you chose another). If the supplier's deliveries are irregular, the cushion grows.",
-        "If you recorded how often you order from that supplier under **Order frequency (days)**, the days to cover are the lead time plus that frequency: the order must last until the next one arrives. The Order NOW limit still looks only at the lead time.",
-        "Units on the way (orders and transfers that have not arrived) are subtracted from the quantity, but they do not change the signal: the signal looks at what is in the warehouse. That is why there can be an urgent card with quantity 0.",
+        "The days to cover are the lead time plus the order frequency: the order must last until the next one arrives. The frequency is the one you recorded under **Order frequency (days)**, or the one the app learned from your orders, or 7 days if there is neither (the card flags it as an assumption). The Order NOW limit still looks only at the lead time.",
+        "Units on the way (orders and transfers that have not arrived) are subtracted from the quantity and also count in the signal, as long as they arrive within the lead time plus the order frequency: the signal looks at your position, not just the shelf. What arrives after that window changes nothing. That is why a product whose truck lands in time is not painted urgent just because the shelf is empty.",
       ],
       steps: [
         "Daily sales times the days to cover: what is going to sell.",
@@ -111,15 +111,15 @@ export const depth: LessonDepth = {
   examples: [
     {
       title: "A whole card, from coverage to money at risk",
-      situation: "A product sells 12 units a day, the supplier takes 10 days, the safety cushion is 30, 45 units are left, nothing is on the way, the minimum order is 1 and it sells at $9.",
+      situation: "A product sells 12 units a day, the supplier takes 10 days, no order frequency is recorded (the app assumes 7), the safety cushion is 30, 45 units are left, nothing is on the way, the minimum order is 1 and it sells at $9.",
       steps: [
         "Coverage: 45 divided by 12 is 3.75 days.",
         "Order NOW limit: half of 10 is 5 days. 3.75 is less than 5, the signal is **Order NOW**.",
-        "Sales while it travels: 12 times 10 is 120. Reorder point: 120 + 30 = 150.",
-        "Quantity: 150 minus 45 is 105. It is a whole number and above the minimum, so 105 is suggested.",
+        "Days to cover: 10 of lead time plus 7 assumed is 17. Sales in those days: 12 times 17 is 204. Reorder point: 204 + 30 = 234.",
+        "Quantity: 234 minus 45 is 189. It is a whole number and above the minimum, so 189 is suggested.",
         "Money at risk: the uncovered days are 10 minus 3.75, that is 6.25. 12 times 6.25 times $9 is $675.",
       ],
-      result: "The card says Order NOW, 105 units, and $675 at risk at sale price.",
+      result: "The card says Order NOW, 189 units, and $675 at risk at sale price.",
     },
     {
       title: "The same product with six stock levels",
@@ -146,24 +146,24 @@ export const depth: LessonDepth = {
     },
     {
       title: "Minimum, whole units and what is already coming",
-      situation: "It sells 8.5 a day, the supplier takes 12 days, the cushion is 25.4 and there are 40 in the warehouse. Coverage: 40 divided by 8.5 is 4.7 days, less than 6: Order NOW in every case.",
+      situation: "It sells 8.5 a day, the supplier takes 12 days, the order frequency is the assumed 7, the cushion is 25.4 and there are 40 in the warehouse. What is on the way arrives inside the 19-day window and counts as part of the position.",
       table: {
         head: ["On the way", "Minimum", "Before rounding", "Suggested quantity"],
         rows: [
-          ["60", "1", "27.4", "28"],
-          ["60", "24", "27.4", "28"],
-          ["60", "50", "27.4", "50"],
-          ["100", "50", "0", "0"],
+          ["60", "1", "86.9", "87"],
+          ["60", "24", "86.9", "87"],
+          ["60", "100", "86.9", "100"],
+          ["150", "100", "0", "0"],
         ],
       },
       steps: [
-        "Sales while it travels: 8.5 times 12 is 102. Reorder point: 102 + 25.4 = 127.4.",
-        "With 60 on the way: 127.4 minus 40 minus 60 is 27.4. It rounds up to 28.",
-        "With minimum 24: 28 is already above 24. It does not go up to 48, because the minimum is not a multiple.",
-        "With minimum 50: 28 does not reach it, it goes up to 50.",
-        "With 100 on the way: 127.4 minus 40 minus 100 is negative. There is nothing to order.",
+        "Days to cover: 12 plus 7 is 19. Sales in those days: 8.5 times 19 is 161.5. Reorder point: 161.5 + 25.4 = 186.9.",
+        "With 60 on the way: 186.9 minus 40 minus 60 is 86.9. It rounds up to 87. The position is 100, which is 11.8 days: below the reorder point (22 days), so it is **Order soon**.",
+        "With minimum 24: 87 is already above 24. It does not go up to 96, because the minimum is not a multiple.",
+        "With minimum 100: 87 does not reach it, it goes up to 100.",
+        "With 150 on the way: the position is 190, 22.4 days. 186.9 minus 190 is negative: there is nothing to order and the signal is **OK**.",
       ],
-      result: "28, 28, 50 and 0. In the last case the card stays in Order NOW, but says it is covered by what is already on the way.",
+      result: "87, 87, 100 and 0. In the last case what is already on the way covers the reorder point and the card does not even show as pending.",
     },
     {
       title: "$2,000 of budget is left and $2,600 is needed",
@@ -217,12 +217,12 @@ export const depth: LessonDepth = {
       business: "Veterinary distributor",
       situation: "Its vaccine supplier takes 10 days, but it only orders from them every 14. Between orders it ran out even though it followed the suggestion.",
       steps: [
-        "They record 14 under **Order frequency (days)** for the supplier. The app now covers 24 days.",
+        "They record 14 under **Order frequency (days)** for the supplier. The app now covers 24 days instead of the 17 it assumed.",
         "A vaccine sells 6 a day, with a cushion of 20: the reorder point is 6 times 24 plus 20, 164 units.",
         "With 90 in the warehouse that is 15 days, more than 5: it is not Order NOW, but it is below 164 and comes out under **This week**.",
         "The quantity is 164 minus 90, 74 units. They approve and send it.",
       ],
-      outcome: "Without the frequency, the reorder point was 6 times 10 plus a cushion of 20 at most, no more than 80 units, and with 90 the vaccine showed as OK. Now they order in time to reach the next cycle.",
+      outcome: "Without the frequency recorded, the app assumed 7 days: reorder point 6 times 17 plus 20, 122 units, and it suggested 32. With the real 14 days it asks for 74, what is truly needed to reach the next cycle.",
     },
     {
       title: "Cosmetics with a hard-capped budget",
@@ -280,7 +280,7 @@ export const depth: LessonDepth = {
     },
   ],
   faq: [
-    { q: "Why does an urgent card suggest 0 units?", a: "Because an order or a transfer on the way already covers what is missing. The signal looks at what is in the warehouse; the quantity discounts what is coming." },
+    { q: "Why does an urgent card suggest 0 units?", a: "Because an order or a transfer on the way already covers what is missing. The signal looks at your position (what you have plus what arrives within the lead time plus the order frequency) and the quantity discounts the same. If what is coming covers the reorder point, the card shows OK with 0." },
     { q: "Why does coverage say weeks and not days?", a: "Because your purchases are calculated by week, for example if your file is weekly. The lead time is always shown in days." },
     { q: "Does the app send orders by itself?", a: "No. It saves the order when you generate it and sends it when you ask. With approvals configured, it also waits for someone to approve." },
     { q: "What does the safety against running out percentage do?", a: "The higher it is, the bigger the cushion and the earlier it orders. Raising it on products that cannot run out is better than raising the quantity by hand every week." },

@@ -282,7 +282,7 @@ export const depth: LessonDepth = {
   faq: [
     {
       q: "Why is my product still in Order NOW if I already placed the order?",
-      a: "The signal compares the stock you have today with the lead time. What is on the way is subtracted from the quantity, not from the signal. That is why it can say **Order NOW** and suggest no units.",
+      a: "The signal looks at your position: stock plus what is on the way and arrives within the lead time plus the order frequency. If the order is late for that window, or too small to lift the position over the half-lead-time limit, the card stays in **Order NOW**. Once it counts, the card drops to Order soon or OK.",
     },
     {
       q: "Does 95% mean the forecast is right 95% of the time?",

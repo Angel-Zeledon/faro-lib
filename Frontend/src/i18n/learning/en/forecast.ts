@@ -137,16 +137,16 @@ export const depth: LessonDepth = {
     },
     {
       title: "How much a +30% adjustment for six days moves",
-      situation: "A product sells 40 per day according to the forecast. The supplier takes 15 days, no order frequency is declared and the safety stock is 90. You have 500 and nothing is on the way. You adjust +30% for the next 6 days because of a promotion.",
+      situation: "A product sells 40 per day according to the forecast. The supplier takes 15 days, no order frequency is declared (the app assumes 7 days, so 22 are covered) and the safety stock is 90. You have 500 and nothing is on the way. You adjust +30% for the next 6 days because of a promotion.",
       steps: [
         "Share of the window it covers: 6 ÷ 15 = 0.4.",
         "Window multiplier: 1 + 0.4 × 0.30 = 1.12.",
         "Demand with the adjustment: 40 × 1.12 = 44.8 per day.",
-        "Reorder point before: 40 × 15 + 90 = 690. Suggested order before: 690 - 500 = 190.",
-        "Reorder point with the adjustment: 44.8 × 15 + 90 = 762. Suggested order with the adjustment: 762 - 500 = 262.",
-        "Check: 40 per day × 6 days × 30% = 72 extra units, and 262 - 190 = 72.",
+        "Reorder point before: 40 × 22 + 90 = 970. Suggested order before: 970 - 500 = 470.",
+        "Reorder point with the adjustment: 44.8 × 22 + 90 = 1,075.6. Suggested order with the adjustment: 1,075.6 - 500 = 575.6, rounded up to 576.",
+        "Check: the rate rises 4.8 per day and is projected over the 22 days to cover: 4.8 × 22 = 105.6, and 576 - 470 = 106.",
       ],
-      result: "The adjustment adds 72 units to the order, exactly those of the promotion. It does not raise the full 15 days, because the other 9 are ordinary days.",
+      result: "The adjustment adds 106 units to the order. That is less than raising all 22 days by 30% (264), because only 6 of the 15 lead-time days are promotion days, but more than the 72 extra units that would sell in those 6 days: the adjusted rate applies to the whole period to cover.",
     },
     {
       title: "A new product by analogy",
@@ -191,7 +191,7 @@ export const depth: LessonDepth = {
         "They press **Simulate** on that event to see which products would not make it and by what date to order.",
         "They open the notebooks row and read that an active event affects the calculation.",
       ],
-      outcome: "The window multiplier is 1 + 8 ÷ 20 × 1.5 = 1.6: demand goes from 600 to 960 over the 20 days. The difference, 360, is 30 × 8 × 1.5. The suggestion goes up by 360 units without touching the saved forecast.",
+      outcome: "The window multiplier is 1 + 8 ÷ 20 × 1.5 = 1.6: daily sales go from 30 to 48. Since the app assumes 7 days of order frequency, 27 days are covered: demand goes from 810 to 1,296. The difference, 486, is 30 × 0.6 × 27. The suggestion goes up by 486 units without touching the saved forecast.",
     },
     {
       title: "A launch with no history",
@@ -208,14 +208,14 @@ export const depth: LessonDepth = {
     {
       title: "The fleet that bought ahead",
       business: "Heavy vehicle parts",
-      situation: "A filter sells 6 units in the 15 days the supplier takes, with many days at zero. A transport company announces 40 units for 10 days from now and the probability that it buys is 75%. There are 10 in stock, the cushion is 5 and nothing is on the way.",
+      situation: "A filter sells 6 units in the 15 days the supplier takes, with many days at zero. A transport company announces 40 units for 10 days from now and the probability that it buys is 75%. There are 10 in stock, the cushion is 5, nothing is on the way and the app assumes 7 days of order frequency (22 are covered).",
       steps: [
         "In **Inventory**, **Analysis**, **Committed demand**, they press **Add commitment**: product, date, 40 units, customer and 75%.",
         "They open the filter's row and see the commitment named in the breakdown.",
         "If the **Purchasing Panel** warns that the product is intermittent, they review the quantity with the account's salesperson before approving.",
         "When the customer picks up, they press **Mark fulfilled** on the commitment.",
       ],
-      outcome: "The commitment adds 40 × 0.75 = 30 units. The need goes from 6 + 5 - 10 = 1 to 6 + 30 + 5 - 10 = 31. Without the commitment, the forecast had no way of knowing.",
+      outcome: "The commitment adds 40 × 0.75 = 30 units. Normal sales over the 22 days are 6 ÷ 15 × 22 = 8.8. The need goes from 8.8 + 5 - 10 = 3.8 (4 are ordered) to 8.8 + 30 + 5 - 10 = 33.8 (34 are ordered), and the signal goes from Order soon to Order NOW. Without the commitment, the forecast had no way of knowing.",
     },
     {
       title: "Do we believe it or not?",

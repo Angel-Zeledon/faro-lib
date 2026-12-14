@@ -125,45 +125,45 @@ export const depth: LessonDepth = {
     {
       title: "The transfer that wins",
       situation:
-        "Sur needs oil: it sells 10 per day, the supplier takes 15 days, the buffer is 40 and 40 units are left. The minimum order is 100 and the cost is $8. Norte has 900, sells 12 per day and its reorder point is 228. The lane from Norte to Sur takes 2 days, costs $0.50 per unit and $20 fixed.",
+        "Sur needs oil: it sells 10 per day, the supplier takes 15 days, the order frequency is the assumed 7, the buffer is 40 and 40 units are left. The minimum order is 100 and the cost is $8. Norte has 900, sells 12 per day and its reorder point is 228. The lane from Norte to Sur takes 2 days, costs $0.50 per unit and $20 fixed.",
       table: {
         head: ["Check", "Math", "Result"],
         rows: [
-          ["How much is missing in Sur", "10 × 15 + 40 − 40", "150"],
+          ["How much is missing in Sur", "10 × (15 + 7) + 40 − 40", "220"],
           ["Norte keeps its reorder point", "900 − 228", "Can lend 672"],
           ["Norte keeps 30 days", "900 − 12 × 30", "Can lend 540"],
-          ["Covers 80% of what is missing", "150 of 150", "Yes"],
+          ["Covers 80% of what is missing", "220 of 220", "Yes"],
           ["Arrives before the supplier", "2 days against 15", "Yes"],
-          ["Costs less than buying", "150 × 0.50 + 20 = $95 against 150 × 8 = $1200", "Yes"],
+          ["Costs less than buying", "220 × 0.50 + 20 = $130 against 220 × 8 = $1760", "Yes"],
         ],
       },
       steps: [
         "Sur has 40 ÷ 10 = 4 days of coverage, below 7.5 (half of 15): Order NOW.",
-        "Norte lends the smallest of the three numbers: what is missing (150), 672 and 540. It lends 150.",
-        "Norte is left with 750 units: 750 ÷ 12 = 62.5 days of coverage.",
+        "Norte lends the smallest of the three numbers: what is missing (220), 672 and 540. It lends 220.",
+        "Norte is left with 680 units: 680 ÷ 12 = 56.7 days of coverage.",
       ],
-      result: "The Sur tab says **Transfer 150 from Norte**. Moving costs $95 and avoids a $1200 purchase that would arrive 13 days later.",
+      result: "The Sur tab says **Transfer 220 from Norte**. Moving costs $130 and avoids a $1760 purchase that would arrive 13 days later.",
     },
     {
       title: "Moving part and buying the rest",
       situation:
-        "Sur sells 9 per day, the supplier takes 20 days, the buffer is 34 and it has 40 units. The minimum order is 50. Norte has 400, sells 10 per day and its reorder point is 260.",
+        "Sur sells 9 per day, the supplier takes 20 days, the order frequency is the assumed 7, the buffer is 34 and it has 40 units. The minimum order is 50. Norte has 400, sells 10 per day and its reorder point is 260.",
       table: {
         head: ["Step", "Math", "Result"],
         rows: [
-          ["Missing in Sur", "9 × 20 + 34 − 40", "174"],
+          ["Missing in Sur", "9 × (20 + 7) + 34 − 40", "237"],
           ["Norte by reorder point", "400 − 260", "140"],
           ["Norte by 30 days", "400 − 10 × 30", "100"],
-          ["80% of what is missing", "0.8 × 174", "139.2"],
+          ["80% of what is missing", "0.8 × 237", "189.6"],
         ],
       },
       steps: [
-        "Norte can lend 100, the smallest of 174, 140 and 100.",
-        "100 is less than 139.2: the transfer alone does not close the gap, so the recommendation is still to buy 174.",
-        "Since the lane is worth it, **Move 100 from Norte and buy the other 74** also appears.",
-        "When you accept it, the 100 count as on their way: 214 − 40 − 100 = 74, which is above the minimum of 50.",
+        "Norte can lend 100, the smallest of 237, 140 and 100.",
+        "100 is less than 189.6: the transfer alone does not close the gap, so the recommendation is still to buy 237.",
+        "Since the lane is worth it, **Move 100 from Norte and buy the other 137** also appears.",
+        "When you accept it, the 100 count as on their way: 277 − 40 − 100 = 137, which is above the minimum of 50.",
       ],
-      result: "100 are moved and the purchase drops by itself from 174 to 74. Norte is left with 300 units, exactly 30 days.",
+      result: "100 are moved and the purchase drops by itself from 237 to 137. Norte is left with 300 units, exactly 30 days.",
     },
     {
       title: "A transfer that arrives in parts and loses 12",

@@ -282,7 +282,7 @@ export const depth: LessonDepth = {
   faq: [
     {
       q: "Por que meu produto continua em Pedir JÁ se já fiz o pedido?",
-      a: "O sinal compara o estoque que você tem hoje com o prazo de entrega. O que está a caminho é descontado da quantidade, não do sinal. Por isso pode dizer **Pedir JÁ** e não sugerir unidades.",
+      a: "O sinal olha a sua posição: o estoque mais o que está a caminho e chega dentro do prazo de entrega mais a frequência de pedido. Se o pedido chega depois dessa janela, ou é pequeno demais para levar a posição acima da metade do prazo de entrega, o cartão continua em **Pedir JÁ**. Quando conta, o cartão desce para Pedir em breve ou OK.",
     },
     {
       q: "Os 95% querem dizer que a previsão acerta 95% das vezes?",

@@ -437,7 +437,7 @@ export const labs: RawLabs = {
           ask: ['Encuentra el motivo por el que la cantidad por pedir es 0.', 'Find the reason why the quantity to order is 0.', 'Encontre o motivo pelo qual a quantidade a pedir é 0.'],
           at: at([77.5, 91.3, 21.0, 4.9], [77.9, 91.3, 20.2, 4.9]),
           hint: ['Está en cursiva, abajo a la derecha, junto al 0.', 'It is in italics, bottom right, next to the 0.', 'Está em itálico, embaixo à direita, junto ao 0.'],
-          done: ['Está cubierto por lo que ya viene en camino: la señal mira la bodega, pero la cantidad descuenta lo que viene.', 'It is covered by what is already on the way: the signal looks at the warehouse, but the quantity subtracts what is coming.', 'Está coberto pelo que já está a caminho: o sinal olha o depósito, mas a quantidade desconta o que vem.'],
+          done: ['Está cubierto por lo que ya viene en camino: la cantidad descuenta lo que viene.', 'It is covered by what is already on the way: the quantity subtracts what is coming.', 'Está coberto pelo que já está a caminho: a quantidade desconta o que vem.'],
         },
         {
           img: 'panel-de-compras-02-por-que',
@@ -541,9 +541,9 @@ export const labs: RawLabs = {
         ['No mueve ninguna cuenta', 'Moves no sum', 'Não move nenhuma conta'],
       ],
       items: [
-        { text: ['Actualizar el stock con un conteo nuevo', 'Updating the stock with a new count', 'Atualizar o estoque com uma contagem nova'], bucket: 0, why: ['La señal mira lo que hay en la bodega.', 'The signal looks at what is in the warehouse.', 'O sinal olha o que há no depósito.'] },
+        { text: ['Actualizar el stock con un conteo nuevo', 'Updating the stock with a new count', 'Atualizar o estoque com uma contagem nova'], bucket: 0, why: ['El stock es la base de la posición que mira la señal.', 'Stock is the base of the position the signal looks at.', 'O estoque é a base da posição que o sinal olha.'] },
         { text: ['Corregir el tiempo de entrega de 15 a 4 días', 'Fixing the lead time from 15 to 4 days', 'Corrigir o prazo de entrega de 15 para 4 dias'], bucket: 0, why: ['Mueve el límite de Pedir YA y también la cantidad.', 'It moves the Order NOW limit and also the quantity.', 'Move o limite de Pedir YA e também a quantidade.'] },
-        { text: ['Un pedido en camino de 100 unidades', 'An order of 100 units on the way', 'Um pedido de 100 unidades a caminho'], bucket: 1, why: ['Se resta de la cantidad, pero la señal sigue mirando la bodega.', 'It is subtracted from the quantity, but the signal still looks at the warehouse.', 'É subtraído da quantidade, mas o sinal continua olhando o depósito.'] },
+        { text: ['Un pedido en camino de 100 unidades', 'An order of 100 units on the way', 'Um pedido de 100 unidades a caminho'], bucket: 0, why: ['Cuenta en la posición si llega a tiempo: se resta de la cantidad y puede bajar la urgencia.', 'It counts in the position if it arrives in time: it is subtracted from the quantity and can lower the urgency.', 'Conta na posição se chegar a tempo: é subtraído da quantidade e pode baixar a urgência.'] },
         { text: ['Un mínimo por pedido de 50', 'A minimum per order of 50', 'Um mínimo por pedido de 50'], bucket: 1, why: ['Sube la cantidad si la cuenta da menos; la señal no cambia.', 'It raises the quantity if the sum gives less; the signal does not change.', 'Sobe a quantidade se a conta der menos; o sinal não muda.'] },
         { text: ['Cambiar el proveedor en la tarjeta', 'Changing the supplier on the card', 'Mudar o fornecedor no cartão'], bucket: 2, why: ['Solo cambia a quién va la línea.', 'It only changes who the line goes to.', 'Só muda a quem vai a linha.'] },
         { text: ['Activar un presupuesto sin tope duro', 'Turning on a budget without a hard cap', 'Ativar um orçamento sem teto rígido'], bucket: 2, why: ['Es solo una guía: no cambia cantidades.', 'It is only a guide: it does not change quantities.', 'É só um guia: não muda quantidades.'] },

@@ -22,7 +22,7 @@ export const depth: LessonDepth = {
     {
       title: "Os cinco sinais e seus limites exatos",
       body: [
-        "Tudo parte de três números. A cobertura é para quantos dias o seu estoque dá: estoque dividido pela venda diária prevista. O prazo de entrega é quantos dias o fornecedor demora desde que você pede. O ponto de pedido (o cartão o chama de **Quando pedir**) são as unidades com as quais já é preciso pedir: o que se vende enquanto o pedido chega mais um colchão de segurança.",
+        "Tudo parte de três números. A cobertura é para quantos dias o seu estoque dá: sua posição (estoque mais o que está a caminho e chega a tempo) dividida pela venda diária prevista. O prazo de entrega é quantos dias o fornecedor demora desde que você pede. O ponto de pedido (o cartão o chama de **Quando pedir**) são as unidades com as quais já é preciso pedir: o que se vende enquanto o pedido chega e até chegar o próximo, mais um colchão de segurança.",
         "**Pedir JÁ**: a cobertura é menor que a metade do prazo de entrega. **Pedir em breve**: não é urgente, mas o estoque está no ponto de pedido ou abaixo. **OK**: acima do ponto de pedido e abaixo do limite de excesso. **Excesso de estoque**: a cobertura chega a 3 vezes o prazo de entrega ou ao dobro do ponto de pedido medido em dias, o que for maior. **Sem dados**: falta o estoque ou a previsão.",
         "Dois casos especiais: um produto sem demanda prevista e com estoque é **Excesso de estoque**; sem demanda e sem estoque é **OK**, porque não há nada a pedir.",
       ],
@@ -32,8 +32,8 @@ export const depth: LessonDepth = {
       title: "A conta da quantidade, passo a passo",
       body: [
         "A quantidade sugerida é o que falta para voltar ao ponto de pedido. Só aparece em Pedir JÁ e Pedir em breve; nos outros sinais é 0. O colchão de segurança vem de quanto a previsão tem errado e do nível de segurança que você pediu (95% se não escolheu outro). Se o fornecedor é irregular nas entregas, o colchão cresce.",
-        "Se você registrou de quanto em quanto tempo pede a esse fornecedor em **Frequência de pedido (dias)**, os dias a cobrir são o prazo de entrega mais essa frequência: o pedido precisa durar até chegar o próximo. O limite de Pedir JÁ continua olhando só o prazo de entrega.",
-        "As unidades a caminho (pedidos e transferências que ainda não chegaram) são descontadas da quantidade, mas não mudam o sinal: o sinal olha o que há no depósito. Por isso pode haver um cartão urgente com quantidade 0.",
+        "Os dias a cobrir são o prazo de entrega mais a frequência de pedido: o pedido precisa durar até chegar o próximo. A frequência é a que você registrou em **Frequência de pedido (dias)**, ou a que o app aprendeu dos seus pedidos, ou 7 dias se não houver nenhuma das duas (o cartão marca como suposição). O limite de Pedir JÁ continua olhando só o prazo de entrega.",
+        "As unidades a caminho (pedidos e transferências que ainda não chegaram) são descontadas da quantidade e também contam no sinal, desde que cheguem dentro do prazo de entrega mais a frequência de pedido: o sinal olha a sua posição, não só a prateleira. O que chega depois dessa janela não muda nada. Por isso um produto com o caminhão chegando a tempo não fica urgente só porque a prateleira está vazia.",
       ],
       steps: [
         "Venda diária vezes os dias a cobrir: o que vai ser vendido.",
@@ -111,15 +111,15 @@ export const depth: LessonDepth = {
   examples: [
     {
       title: "Um cartão completo, da cobertura ao dinheiro em risco",
-      situation: "Um produto vende 12 unidades por dia, o fornecedor demora 10 dias, o colchão de segurança é 30, restam 45 unidades, não há nada a caminho, o mínimo de compra é 1 e é vendido a R$ 9.",
+      situation: "Um produto vende 12 unidades por dia, o fornecedor demora 10 dias, não há frequência de pedido registrada (o app supõe 7), o colchão de segurança é 30, restam 45 unidades, não há nada a caminho, o mínimo de compra é 1 e é vendido a R$ 9.",
       steps: [
         "Cobertura: 45 dividido por 12 são 3,75 dias.",
         "Limite de Pedir JÁ: a metade de 10 são 5 dias. 3,75 é menos que 5, o sinal é **Pedir JÁ**.",
-        "Venda enquanto chega: 12 vezes 10 são 120. Ponto de pedido: 120 + 30 = 150.",
-        "Quantidade: 150 menos 45 são 105. É inteiro e passa do mínimo, sugere-se 105.",
+        "Dias a cobrir: 10 de entrega mais 7 supostos são 17. Venda nesses dias: 12 vezes 17 são 204. Ponto de pedido: 204 + 30 = 234.",
+        "Quantidade: 234 menos 45 são 189. É inteiro e passa do mínimo, sugere-se 189.",
         "Dinheiro em risco: os dias sem cobrir são 10 menos 3,75, ou seja, 6,25. 12 vezes 6,25 vezes R$ 9 são R$ 675.",
       ],
-      result: "O cartão diz Pedir JÁ, 105 unidades, e R$ 675 em risco ao preço de venda.",
+      result: "O cartão diz Pedir JÁ, 189 unidades, e R$ 675 em risco ao preço de venda.",
     },
     {
       title: "O mesmo produto com seis níveis de estoque",
@@ -146,24 +146,24 @@ export const depth: LessonDepth = {
     },
     {
       title: "Mínimo, unidades inteiras e o que já vem",
-      situation: "Vende 8,5 por dia, o fornecedor demora 12 dias, o colchão é 25,4 e há 40 no depósito. Cobertura: 40 dividido por 8,5 são 4,7 dias, menos que 6: Pedir JÁ em todos os casos.",
+      situation: "Vende 8,5 por dia, o fornecedor demora 12 dias, a frequência de pedido é a suposta de 7, o colchão é 25,4 e há 40 no depósito. O que está a caminho chega dentro da janela de 19 dias e conta como parte da posição.",
       table: {
         head: ["A caminho", "Mínimo", "Antes de arredondar", "Quantidade sugerida"],
         rows: [
-          ["60", "1", "27,4", "28"],
-          ["60", "24", "27,4", "28"],
-          ["60", "50", "27,4", "50"],
-          ["100", "50", "0", "0"],
+          ["60", "1", "86,9", "87"],
+          ["60", "24", "86,9", "87"],
+          ["60", "100", "86,9", "100"],
+          ["150", "100", "0", "0"],
         ],
       },
       steps: [
-        "Venda enquanto chega: 8,5 vezes 12 são 102. Ponto de pedido: 102 + 25,4 = 127,4.",
-        "Com 60 a caminho: 127,4 menos 40 menos 60 são 27,4. Arredonda para 28.",
-        "Com mínimo 24: 28 já passa de 24. Não sobe para 48, porque o mínimo não é um múltiplo.",
-        "Com mínimo 50: 28 não chega, sobe para 50.",
-        "Com 100 a caminho: 127,4 menos 40 menos 100 é negativo. Não há nada a pedir.",
+        "Dias a cobrir: 12 mais 7 são 19. Venda nesses dias: 8,5 vezes 19 são 161,5. Ponto de pedido: 161,5 + 25,4 = 186,9.",
+        "Com 60 a caminho: 186,9 menos 40 menos 60 são 86,9. Arredonda para 87. A posição é 100, que são 11,8 dias: abaixo do ponto de pedido (22 dias), então é **Pedir em breve**.",
+        "Com mínimo 24: 87 já passa de 24. Não sobe para 96, porque o mínimo não é um múltiplo.",
+        "Com mínimo 100: 87 não chega, sobe para 100.",
+        "Com 150 a caminho: a posição é 190, 22,4 dias. 186,9 menos 190 é negativo: não há nada a pedir e o sinal é **OK**.",
       ],
-      result: "28, 28, 50 e 0. No último caso o cartão continua em Pedir JÁ, mas diz que está coberto pelo que já está a caminho.",
+      result: "87, 87, 100 e 0. No último caso o que já está a caminho cobre o ponto de pedido e o cartão nem aparece como pendente.",
     },
     {
       title: "Restam R$ 2.000 de orçamento e são necessários R$ 2.600",
@@ -217,12 +217,12 @@ export const depth: LessonDepth = {
       business: "Distribuidora veterinária",
       situation: "O fornecedor de vacinas demora 10 dias, mas ela só pede a cada 14. Entre um pedido e outro ficava sem produto mesmo seguindo a sugestão.",
       steps: [
-        "Registra 14 em **Frequência de pedido (dias)** do fornecedor. O app agora cobre 24 dias.",
+        "Registra 14 em **Frequência de pedido (dias)** do fornecedor. O app agora cobre 24 dias em vez dos 17 que supunha.",
         "Uma vacina vende 6 por dia, com um colchão de 20: o ponto de pedido é 6 vezes 24 mais 20, 164 unidades.",
         "Com 90 no depósito são 15 dias, mais que 5: não é Pedir JÁ, mas está abaixo de 164 e sai em **Esta semana**.",
         "A quantidade é 164 menos 90, 74 unidades. Aprova e envia.",
       ],
-      outcome: "Sem a frequência, o ponto de pedido era 6 vezes 10 mais um colchão de 20 no máximo, não mais de 80 unidades, e com 90 a vacina aparecia em OK. Agora pede a tempo de chegar ao próximo ciclo.",
+      outcome: "Sem registrar a frequência, o app supunha 7 dias: ponto de pedido 6 vezes 17 mais 20, 122 unidades, e sugeria 32. Com os 14 dias reais pede 74, o que de fato falta para chegar ao próximo ciclo.",
     },
     {
       title: "Cosméticos com orçamento de teto rígido",
@@ -280,7 +280,7 @@ export const depth: LessonDepth = {
     },
   ],
   faq: [
-    { q: "Por que um cartão urgente sugere 0 unidades?", a: "Porque há um pedido ou uma transferência a caminho que já cobre o que falta. O sinal olha o que há no depósito; a quantidade desconta o que vem." },
+    { q: "Por que um cartão urgente sugere 0 unidades?", a: "Porque há um pedido ou uma transferência a caminho que já cobre o que falta. O sinal olha a sua posição (o que há mais o que chega dentro do prazo de entrega mais a frequência de pedido) e a quantidade desconta o mesmo. Se o que vem cobre o ponto de pedido, o cartão aparece em OK com 0." },
     { q: "Por que a cobertura diz semanas e não dias?", a: "Porque as suas compras são calculadas por semana, por exemplo se o seu arquivo é semanal. O prazo de entrega sempre aparece em dias." },
     { q: "O app envia pedidos sozinho?", a: "Não. Ele salva o pedido quando você o gera e envia quando você pede. Com aprovações configuradas, além disso espera que alguém aprove." },
     { q: "O que faz a porcentagem de segurança para não ficar sem produto?", a: "Quanto mais alta, maior o colchão e mais cedo se pede. Subi-la nos produtos que não podem faltar é melhor que subir a quantidade à mão toda semana." },

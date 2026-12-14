@@ -125,45 +125,45 @@ export const depth: LessonDepth = {
     {
       title: 'El traslado que gana',
       situation:
-        'Sur necesita aceite: vende 10 por día, el proveedor tarda 15 días, el colchón es 40 y quedan 40 unidades. La compra mínima es 100 y el costo es $8. Norte tiene 900, vende 12 por día y su punto de pedido es 228. La ruta de Norte a Sur tarda 2 días, cuesta $0,50 por unidad y $20 fijos.',
+        'Sur necesita aceite: vende 10 por día, el proveedor tarda 15 días, la frecuencia de pedido es la supuesta de 7, el colchón es 40 y quedan 40 unidades. La compra mínima es 100 y el costo es $8. Norte tiene 900, vende 12 por día y su punto de pedido es 228. La ruta de Norte a Sur tarda 2 días, cuesta $0,50 por unidad y $20 fijos.',
       table: {
         head: ['Revisión', 'Cuenta', 'Resultado'],
         rows: [
-          ['Cuánto falta en Sur', '10 × 15 + 40 − 40', '150'],
+          ['Cuánto falta en Sur', '10 × (15 + 7) + 40 − 40', '220'],
           ['Norte conserva su punto de pedido', '900 − 228', 'Puede prestar 672'],
           ['Norte conserva 30 días', '900 − 12 × 30', 'Puede prestar 540'],
-          ['Cubre el 80 % de lo que falta', '150 de 150', 'Sí'],
+          ['Cubre el 80 % de lo que falta', '220 de 220', 'Sí'],
           ['Llega antes que el proveedor', '2 días contra 15', 'Sí'],
-          ['Cuesta menos que comprar', '150 × 0,50 + 20 = $95 contra 150 × 8 = $1200', 'Sí'],
+          ['Cuesta menos que comprar', '220 × 0,50 + 20 = $130 contra 220 × 8 = $1760', 'Sí'],
         ],
       },
       steps: [
         'Sur tiene 40 ÷ 10 = 4 días de cobertura, menos de 7,5 (la mitad de 15): Pedir YA.',
-        'Norte presta el menor de los tres números: lo que falta (150), 672 y 540. Presta 150.',
-        'Norte queda con 750 unidades: 750 ÷ 12 = 62,5 días de cobertura.',
+        'Norte presta el menor de los tres números: lo que falta (220), 672 y 540. Presta 220.',
+        'Norte queda con 680 unidades: 680 ÷ 12 = 56,7 días de cobertura.',
       ],
-      result: 'La pestaña de Sur dice **Transferir 150 desde Norte**. Mover cuesta $95 y evita una compra de $1200 que llegaría 13 días después.',
+      result: 'La pestaña de Sur dice **Transferir 220 desde Norte**. Mover cuesta $130 y evita una compra de $1760 que llegaría 13 días después.',
     },
     {
       title: 'Mover una parte y comprar el resto',
       situation:
-        'Sur vende 9 por día, el proveedor tarda 20 días, el colchón es 34 y tiene 40 unidades. La compra mínima es 50. Norte tiene 400, vende 10 por día y su punto de pedido es 260.',
+        'Sur vende 9 por día, el proveedor tarda 20 días, la frecuencia de pedido es la supuesta de 7, el colchón es 34 y tiene 40 unidades. La compra mínima es 50. Norte tiene 400, vende 10 por día y su punto de pedido es 260.',
       table: {
         head: ['Paso', 'Cuenta', 'Resultado'],
         rows: [
-          ['Falta en Sur', '9 × 20 + 34 − 40', '174'],
+          ['Falta en Sur', '9 × (20 + 7) + 34 − 40', '237'],
           ['Norte por punto de pedido', '400 − 260', '140'],
           ['Norte por 30 días', '400 − 10 × 30', '100'],
-          ['80 % de lo que falta', '0,8 × 174', '139,2'],
+          ['80 % de lo que falta', '0,8 × 237', '189,6'],
         ],
       },
       steps: [
-        'Norte puede prestar 100, el menor de 174, 140 y 100.',
-        '100 es menos que 139,2: el traslado solo no resuelve el faltante, así que la recomendación sigue siendo comprar 174.',
-        'Como la ruta conviene, aparece además **Mover 100 desde Norte y comprar las otras 74**.',
-        'Al aceptarlo, las 100 cuentan como en camino: 214 − 40 − 100 = 74, que está sobre la compra mínima de 50.',
+        'Norte puede prestar 100, el menor de 237, 140 y 100.',
+        '100 es menos que 189,6: el traslado solo no resuelve el faltante, así que la recomendación sigue siendo comprar 237.',
+        'Como la ruta conviene, aparece además **Mover 100 desde Norte y comprar las otras 137**.',
+        'Al aceptarlo, las 100 cuentan como en camino: 277 − 40 − 100 = 137, que está sobre la compra mínima de 50.',
       ],
-      result: 'Se mueven 100 y la compra baja sola de 174 a 74. Norte queda con 300 unidades, justo 30 días.',
+      result: 'Se mueven 100 y la compra baja sola de 237 a 137. Norte queda con 300 unidades, justo 30 días.',
     },
     {
       title: 'Una transferencia que llega en partes y pierde 12',

@@ -133,9 +133,9 @@ export const labs: RawLabs = {
             at: { es: [54.5, 64.8, 8.5, 19.5], en: [51.0, 65.0, 8.5, 21.5], pt: [52.4, 64.5, 5.5, 22.5] },
             label: ['Cobertura (D)', 'Coverage (D)', 'Cobertura (D)'],
             text: [
-              'Stock actual dividido entre la venta esperada por día. Un 2 d significa que el stock dura dos días.',
-              'Current stock divided by expected sales per day. A 2 d means the stock lasts two days.',
-              'Estoque atual dividido pela venda esperada por dia. Um 1 d significa que o estoque dura um dia.',
+              'Tu posición (stock más lo que llega a tiempo en camino) dividida entre la venta esperada por día. Un 2 d significa que dura dos días.',
+              'Your position (stock plus what is on the way and arrives in time) divided by expected sales per day. A 2 d means it lasts two days.',
+              'Sua posição (estoque mais o que está a caminho e chega a tempo) dividida pela venda esperada por dia. Um 1 d significa que dura um dia.',
             ],
           },
           {

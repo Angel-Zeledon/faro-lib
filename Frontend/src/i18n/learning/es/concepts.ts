@@ -282,7 +282,7 @@ export const depth: LessonDepth = {
   faq: [
     {
       q: "¿Por qué mi producto sigue en Pedir YA si ya hice el pedido?",
-      a: "La señal compara el stock que tienes hoy con el tiempo de entrega. Lo que viene en camino se descuenta de la cantidad, no de la señal. Por eso puede decir **Pedir YA** y no sugerir unidades.",
+      a: "La señal mira tu posición: el stock más lo que viene en camino y llega dentro del tiempo de entrega más la frecuencia de pedido. Si el pedido llega después de esa ventana, o es demasiado chico para subir la posición sobre la mitad del tiempo de entrega, la tarjeta sigue en **Pedir YA**. Cuando cuenta, la tarjeta baja a Pedir pronto u OK.",
     },
     {
       q: "¿El 95 % quiere decir que el pronóstico acierta el 95 % de las veces?",
