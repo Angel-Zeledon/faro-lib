@@ -833,7 +833,10 @@ def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
     company when the order was placed, whatever is still on the road.
     """
     now = datetime.now(timezone.utc)
-    lead_times: dict[str, float] = {}
+    # Every supplier's lead time in one batch, not one lookup per supplier.
+    _batch = effective_lead_times(tenant_id, {row["supplier"] for row in rows})
+    lead_times: dict[str, float] = {
+        row["supplier_key"]: _batch[(row["supplier"] or "").strip().lower()][0] for row in rows}
     out: dict[str, dict] = {}
 
     for row in rows:
@@ -857,8 +860,6 @@ def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
         acc["n_lines_costed"] += int(row["n_lines_costed"] or 0)
         acc["n_lines_unconverted"] += int(row.get("n_lines_unconverted") or 0)
 
-        if key not in lead_times:
-            lead_times[key] = _effective_lead_time(tenant_id, row["supplier"])[0]
         if _still_in_transit(row, lead_times[key], now):
             acc["orders_in_transit"] += 1
             continue
@@ -1113,8 +1114,18 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
 
 
 def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
+    """One supplier's `effective_lead_times` (see there for the rule).
     """
-    The "already-learned" lead time for a supplier, preferring real observed
+    return effective_lead_times(tenant_id, [supplier])[supplier.strip().lower()]
+
+
+def effective_lead_times(tenant_id: str, suppliers) -> dict[str, tuple[float, str]]:
+    """`{supplier.strip().lower(): (lead_time_days, source)}` for every name in
+    `suppliers`, in ONE read of the receptions and ONE read of the supplier
+    cards however many suppliers there are (supply-chain program, task 8: the
+    status load and the scorecard used to ask once per supplier).
+
+    The rule, per supplier: the "already-learned" lead time, preferring real observed
     receptions over the declared value on the supplier's card, and falling
     back to a sane default when neither exists yet.
 
@@ -1127,11 +1138,33 @@ def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
     deliveries) and 'declared' is 'supplier_rule' (a value carried by the
     supplier's card, not by the SKU).
     """
+    keys = sorted({(name or "").strip().lower() for name in suppliers})
+    if not keys:
+        return {}
     # Weighted toward recent receptions, like every planning read
-    # (`lead_time_stats`).
+    # (`lead_time_stats`). One supplier keeps the filtered query.
     from backend.inventory.lead_time_stats import supplier_lead_time_stats
-    _stats = supplier_lead_time_stats(tenant_id, supplier).get(supplier.strip().lower())
-    obs = {"avg_days": _stats[0], "n": _stats[2]} if _stats else None
+    stats = supplier_lead_time_stats(tenant_id, keys[0] if len(keys) == 1 else None)
+    # `lead_time_set_by` must be set: the column is NOT NULL DEFAULT 15, so
+    # "the supplier card says 15" and "nobody filled the supplier card" were the
+    # same row, and this screen reported our assumption as a declared value.
+    # Active cards only, like `supplier_service.get_supplier_by_name`.
+    cards = {
+        r["name_key"]: r for r in query(
+            """SELECT DISTINCT ON (LOWER(name)) LOWER(name) AS name_key,
+                      lead_time_days, lead_time_set_by
+                 FROM suppliers
+                WHERE tenant_id = %s AND active = TRUE AND LOWER(name) = ANY(%s)
+                ORDER BY LOWER(name), id""",
+            (tenant_id, keys))
+    }
+    return {key: _lead_time_from(stats.get(key), cards.get(key)) for key in keys}
+
+
+def _lead_time_from(stats: Optional[tuple], card: Optional[dict]) -> tuple[float, str]:
+    """The rule `effective_lead_times` applies to one supplier's receptions
+    (`stats`: weighted mean, std, n) and card."""
+    obs = {"avg_days": stats[0], "n": stats[2]} if stats else None
     # Require enough receptions before trusting the observed average: a single
     # freak delivery must not rewrite the supplier's lead time and move the
     # "overdue" verdict because of an accident. Same threshold the semaphore
@@ -1156,15 +1189,10 @@ def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
     ):
         return float(obs["avg_days"]), SOURCE_LEARNED
 
-    from backend.inventory import supplier_service as sup_svc
-    supplier = sup_svc.get_supplier_by_name(tenant_id, supplier)
-    # `lead_time_set_by` must be set: the column is NOT NULL DEFAULT 15, so
-    # "the supplier card says 15" and "nobody filled the supplier card" were the
-    # same row, and this screen reported our assumption as a declared value.
-    if (supplier
-            and supplier.get("lead_time_days") is not None
-            and supplier.get("lead_time_set_by")):
-        return float(supplier["lead_time_days"]), SOURCE_SUPPLIER_RULE
+    if (card
+            and card.get("lead_time_days") is not None
+            and card.get("lead_time_set_by")):
+        return float(card["lead_time_days"]), SOURCE_SUPPLIER_RULE
 
     return _DEFAULT_LEAD_TIME_DAYS, SOURCE_DEFAULT
 
@@ -1196,6 +1224,21 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
     from backend.inventory import po_confirmation_core as confirm_core
     from backend.inventory import po_confirmation_service as confirm_svc
     accepted = confirm_svc.accepted_promises(tenant_id, [p["id"] for p in pos])
+    # Every open order's lines in one query, and every supplier's lead time in
+    # one batch (task 8) — this list used to ask once per order and once per
+    # supplier of each order.
+    items_by_po: dict[str, list[dict]] = {}
+    for item in query(
+        """SELECT id, po_log_id, supplier, status FROM inventory_po_items
+            WHERE tenant_id = %s AND po_log_id = ANY(%s) AND status IN %s
+            ORDER BY supplier NULLS LAST, sku""",
+        (tenant_id, [p["id"] for p in pos], _ORDERED),
+    ):
+        items_by_po.setdefault(item["po_log_id"], []).append(item)
+    lead_times = effective_lead_times(tenant_id, {
+        (i.get("supplier") or "").strip()
+        for lines in items_by_po.values() for i in lines
+        if (i.get("supplier") or "").strip()})
     for po in pos:
         po_log_id = po["id"]
         generated_at = po["generated_at"]
@@ -1210,8 +1253,7 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
         # The supplier's clock starts when they got the order (`order_clock`).
         started = order_clock(po) or generated_at
 
-        items = get_po_items(tenant_id, po_log_id)
-        ordered = [i for i in items if i["status"] in _ORDERED]
+        ordered = items_by_po.get(po_log_id, [])
         suppliers = sorted({
             (i.get("supplier") or "").strip()
             for i in ordered
@@ -1221,7 +1263,7 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
             continue
 
         for prov in suppliers:
-            lead_time, source = _effective_lead_time(tenant_id, prov)
+            lead_time, source = lead_times[prov.lower()]
             expected_arrival = started + timedelta(days=lead_time)
             arrival_source = confirm_core.SOURCE_MODEL
             promises = accepted.get((po_log_id, prov))

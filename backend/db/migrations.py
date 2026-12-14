@@ -3065,6 +3065,10 @@ _SUPPLY_CHAIN_QW = [
     ("suppliers_lead_time_std_nullable_numeric", lead_time_std_to_numeric_sql()),
 ]
 _MIGRATIONS += _SUPPLY_CHAIN_QW
+# Purchase-order lifecycle (supply-chain program, task 8): short-close,
+# over-delivery tolerance and the indexes of the open-order reads.
+from backend.inventory.po_lifecycle_migrations import MIGRATIONS as _PO_LIFECYCLE  # noqa: E402
+_MIGRATIONS += _PO_LIFECYCLE
 
 
 # Postgres SQLSTATE codes that mean "this object is already there", which is the

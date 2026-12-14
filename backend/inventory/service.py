@@ -637,7 +637,7 @@ def incoming_split(
     """
     from backend.inventory import po_confirmation_service as confirm_svc
     from backend.inventory.reception_service import (
-        RECEIVABLE_STATES, _effective_lead_time, order_clock)
+        RECEIVABLE_STATES, effective_lead_times, order_clock)
     from backend.inventory.roi_service import format_po_number
     from backend.inventory.warehouse_service import DEFAULT_WAREHOUSE
 
@@ -680,7 +680,12 @@ def incoming_split(
     lines = [r for r in lines if float(r["qty"] or 0) > 0]
     accepted = (confirm_svc.accepted_promises(
         tenant_id, sorted({r["po_log_id"] for r in lines})) if lines else {})
-    lead_by_supplier: dict[str, float] = {}
+    # Every supplier's effective lead time in one batch (task 8), not one
+    # lookup per supplier inside the loop.
+    lead_by_supplier = {
+        key: float(days) for key, (days, _src) in effective_lead_times(
+            tenant_id, {(r.get("supplier") or "").strip() for r in lines
+                        if (r.get("supplier") or "").strip()}).items()}
 
     # One row per (PO, sku, warehouse), as before; insertion order keeps the
     # PO-number order of the query.
@@ -704,10 +709,7 @@ def incoming_split(
         }
         stale = None
         if supplier and started is not None:
-            lk = supplier_key(supplier)
-            if lk not in lead_by_supplier:
-                lead_by_supplier[lk] = float(_effective_lead_time(tenant_id, supplier)[0])
-            lead_time = lead_by_supplier[lk]
+            lead_time = lead_by_supplier[supplier.lower()]
             expected = started + timedelta(days=lead_time)
             if promised is not None:
                 expected = datetime.combine(promised, datetime.min.time(), tzinfo=timezone.utc)
