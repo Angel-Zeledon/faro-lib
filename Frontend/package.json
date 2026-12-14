@@ -14,7 +14,8 @@
     "check:docs-links": "node scripts/check-docs-links.mjs",
     "check:docs-images": "node scripts/check-docs-images.mjs",
     "test:auth": "node --test scripts/test-auth-multitab.mjs",
-    "test:sound": "node --test scripts/test-sound.mjs"
+    "test:sound": "node --test scripts/test-sound.mjs",
+    "test:responsive": "node tests/responsive.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
