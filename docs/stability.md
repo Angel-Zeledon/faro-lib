@@ -5360,6 +5360,19 @@ both the company row and the warehouse row call this one helper):
    The losing event is named: `days_applied: 0`, `superseded_by: "Navidad"`.
    Promotions are a separate channel, unchanged: their blend multiplies the
    calendar factor.
+   Update 2026-12-13 (supply-chain Task 9): the window is the protection
+   period P = L + R (callers pass `lead_time + review period`), not the lead
+   time alone, and everything is worked per day: the helper returns each
+   covered day's factor (`_event_demand_multiplier_daily`), the factor is
+   `1 + sum(day factor - 1) / P`, and a promotion and a calendar event on the
+   same day compound only on that day. A manual "promotion" adjustment over a
+   declared event takes the larger of the two day by day
+   (`forecast_adjustment_service.stack_with_events`). So
+   `rate * P * (factor - 1)` is exactly the units events and adjustments add on
+   the days they cover (+30 % on 6 days at 40/day adds 72, not 106); an event
+   in the review period counts, one past P does not. "Ver por qué" shows
+   `base_demand_over_protection`, `event_units`, `adjustment_units` and
+   `committed_units` apart.
 2. **Only the part the forecast does not already carry is applied.**
    `model_lift` = mean of the SKU's own planning forecast (the winning model,
    the same `_avg_forecast_curve` selection as `avg_daily`) on the event's days in

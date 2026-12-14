@@ -203,7 +203,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['Calendario LatAm', "Eventos comerciales que StockAI ya conoce. Elige el **País:**, pulsa **«Cargar calendario»** y activa o desactiva cada evento. **«Actualizar calendario (agregar el próximo año)»** suma el año siguiente."],
         ] },
         { t: 'img', src: 'inventario-22-eventos', size: [2880, 2000], alt: "Panel Eventos y temporadas abierto con las pestañas Mis eventos y Calendario LatAm", caption: "«Eventos y temporadas»." },
-        { t: 'p', text: "Cuando un evento cae dentro del tiempo de entrega, la cantidad sugerida ya lo toma en cuenta, en proporción a los días que cubre." },
+        { t: 'p', text: "Cuando un evento cae dentro del periodo que el pedido tiene que cubrir (tiempo de entrega más frecuencia de pedido), la cantidad sugerida ya lo toma en cuenta, solo por los días que cubre." },
 
         { t: 'h2', id: 'legend', text: 'Qué significa cada estado' },
         { t: 'p', text: "Debajo de todo, **«Qué significa cada estado»** abre la leyenda del semáforo con las reglas de tu empresa (por ejemplo «menos de 0,5 veces lo que tarda el proveedor») y el enlace **«Ajustar reglas del semáforo»**, que lleva a [Configurar inventario](/docs/tutorial-inventario/configurar-inventario#signal-rules)." },
@@ -697,7 +697,7 @@ export const TUTORIAL_INVENTARIO: DocSectionContent<DocPageIdOf<'tutorial-invent
           ['LatAm calendar', "Commercial events StockAI already knows. Pick the **Country:**, press **“Load calendar”** and switch each event on or off. **“Refresh calendar (add next year)”** adds the following year."],
         ] },
         { t: 'img', src: 'inventario-22-eventos', size: [2880, 2000], alt: "Events and seasons panel open with the My events and LatAm calendar tabs", caption: "“Events and seasons”." },
-        { t: 'p', text: "When an event falls inside the delivery time, the suggested quantity already accounts for it, in proportion to the days it covers." },
+        { t: 'p', text: "When an event falls inside the period the order has to cover (delivery time plus order frequency), the suggested quantity already accounts for it, only for the days it covers." },
 
         { t: 'h2', id: 'legend', text: 'What each status means' },
         { t: 'p', text: "At the very bottom, **“What each status means”** opens the signal legend with your company's rules (for example “less than 0.5 times the supplier's lead time”) and the **“Adjust the stock signal rules”** link, which takes you to [Set up inventory](/docs/tutorial-inventario/configurar-inventario#signal-rules)." },

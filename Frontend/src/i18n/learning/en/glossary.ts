@@ -13,7 +13,7 @@ export const glossary: { term: string; def: string }[] = [
   { term: "Demand plan", def: "A frozen version of the forecast plus adjustments and commitments, for somebody to approve. It is a record and a measurement: it does not change purchases." },
   { term: "Economic order quantity (EOQ)", def: "A textbook formula that balances the cost of ordering with the cost of holding. StockAI does not use it: it orders what it takes to get back to the reorder point and evaluates discounts separately." },
   { term: "Error cost", def: "The measure used to pick each product's model: each unit short counts as three and each unit left over, as one." },
-  { term: "Event", def: "A date when more sales are expected, such as Easter, with its multiplier. It enters the suggested quantity in proportion to the days that fall inside the lead time." },
+  { term: "Event", def: "A date when more sales are expected, such as Easter, with its multiplier. It enters the suggested quantity only for the days it covers inside the period the order has to cover (lead time plus order frequency)." },
   { term: "Forecast", def: "What is expected to sell of a product in each period, calculated from your own history. Coverage, the reorder point and the quantity to order come from it." },
   { term: "Forecast adjustment", def: "A change a person makes to a product's forecast on some dates, with a reason. StockAI applies it to the suggested order in proportion to the days it covers and then measures whether it helped." },
   { term: "Granularity", def: "The unit purchases are calculated in: day, week or month. Only an administrator can change it and it applies to the whole company." },

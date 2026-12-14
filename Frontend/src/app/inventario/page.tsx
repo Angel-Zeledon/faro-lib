@@ -646,6 +646,8 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
  const boxBinds = pack > 1 && finalQty > Math.max(Math.ceil(before - 1e-6), moq)
  const moqBinds = !boxBinds && moq > 1 && finalQty > Math.ceil(before - 1e-6)
  const wholeUnitsOnly = !boxBinds && !moqBinds && Math.round(finalQty) !== Math.round(before)
+ const extraDemand = exp.base_demand_over_protection != null
+   && ((exp.event_units ?? 0) !== 0 || (exp.adjustment_units ?? 0) !== 0 || (exp.committed_units ?? 0) !== 0)
  const steps = [
  { label: t('inventory.calc_step_avg_daily_sales'), value: `${exp.daily_demand!.toFixed(1)} ${t('inventory.calc_unit_per_day')}`, op: null },
  // The days the demand is multiplied by: the lead time, plus the supplier's
@@ -657,7 +659,17 @@ function CalcExplainer({ exp, moq, serviceLevel }: { exp: InventoryCalcExplanati
  { label: `× ${reviewDays > 0
      ? t('inventory.calc_step_cover_days', { lead: Math.round(exp.lead_time_days!), review: reviewDays })
      : t('inventory.calc_step_lead_days')} (${coverDays}d${leadOrigin ? ` · ${leadOrigin}` : ''})`,
-   value: `= ${exp.lead_time_demand!.toFixed(0)} ${unitWord}`, op: '×' },
+   value: `= ${(extraDemand ? exp.base_demand_over_protection! : exp.lead_time_demand!).toFixed(0)} ${unitWord}`, op: '×' },
+ // Events, adjustments and committed orders, each over exactly the days it
+ // covers: shown as units next to the base demand, never folded into a rate.
+ ...(extraDemand
+  ? [
+    ...((exp.event_units ?? 0) !== 0 ? [{ label: `+ ${t('inventory.calc_step_events_units')}`, value: `${exp.event_units! > 0 ? '+' : '−'} ${Math.abs(exp.event_units!).toFixed(0)} ${unitWord}`, op: '+' }] : []),
+    ...((exp.adjustment_units ?? 0) !== 0 ? [{ label: `+ ${t('inventory.calc_step_adjustment_units')}`, value: `${exp.adjustment_units! > 0 ? '+' : '−'} ${Math.abs(exp.adjustment_units!).toFixed(0)} ${unitWord}`, op: '+' }] : []),
+    ...((exp.committed_units ?? 0) !== 0 ? [{ label: `+ ${t('inventory.calc_step_committed_units')}`, value: `+ ${exp.committed_units!.toFixed(0)} ${unitWord}`, op: '+' }] : []),
+    { label: `= ${t('inventory.calc_step_demand_total')}`, value: `= ${exp.lead_time_demand!.toFixed(0)} ${unitWord}`, op: '=' },
+  ]
+  : []),
  { label: `+ ${t('inventory.calc_step_safety_stock')}`, value: `+ ${exp.safety_stock!.toFixed(0)} ${unitWord}`, op: '+' },
  { label: `− ${t('inventory.calc_step_current_stock')}`, value: `− ${exp.current_stock!.toFixed(0)} ${unitWord}`, op: '−' },
  ...((exp.incoming ?? 0) > 0

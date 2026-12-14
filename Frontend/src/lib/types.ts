@@ -1243,6 +1243,13 @@ export interface InventoryCalcExplanation {
   lead_time_std_days?:   number
   lead_time_std_source?: ValueSource
   lead_time_demand?: number
+  // `lead_time_demand` split in units over the protection interval: the plain
+  // forecast, what declared events add on the days they cover, what manual
+  // adjustments add on theirs, and committed customer orders. They sum to it.
+  base_demand_over_protection?: number
+  event_units?:      number
+  adjustment_units?: number
+  committed_units?:  number
   safety_stock?:      number
   // What set the safety stock: 'normal' (z-score formula) or the engine's
   // measured band — 'lead_time_sums' is the empirical rule for intermittent SKUs.

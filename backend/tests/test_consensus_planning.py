@@ -162,9 +162,11 @@ class TestStandingInForManualAdjustments:
         _manual(test_tenant, sid, sku, 0, 29, 100, uid)                         # +100% for 30 days
         _publish(test_tenant, sid, uid, [_line(sku, 0, 9, 5000)])               # consensus: days 0-9 only
         row = _row(test_tenant, sid, sku)
-        # lead-time window = days 0-19. Consensus covers 10 of them (+50%): x1.25.
-        # The manual adjustment keeps days 10-29, of which 10 are in the window (+100%): x1.5.
-        assert row["recommended_qty"] == pytest.approx(10 * 1.25 * 1.5 * 20 - 50)
+        # window = days 0-19. Consensus covers days 0-9 (+50%: 5 units a day); the
+        # manual adjustment keeps days 10-29, of which 10 are in the window
+        # (+100%: 10 a day). Day by day they never meet, so they add:
+        # 20 * 10 + 10 * 5 + 10 * 10 = 350.
+        assert row["recommended_qty"] == pytest.approx(20 * 10 + 10 * 5 + 10 * 10 - 50)
         assert sorted(a["reason_code"] for a in row["adjustments_applied"]) == ["consensus", "promotion"]
 
     def test_an_agreed_no_change_beats_a_manual_adjustment_on_its_dates(self, test_tenant, registered_user):

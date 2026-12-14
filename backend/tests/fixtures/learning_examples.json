@@ -643,7 +643,7 @@
     {
       "id": "learning-forecast-adjustment-30pct",
       "backs": [
-        "learning/{es,en,pt}/forecast.ts: example 'Cuanto mueve un ajuste de +30 % por seis dias'; the blended window multiplier (6 of 15 lead-time days) scales the rate over the whole L + R"
+        "learning/{es,en,pt}/forecast.ts: example 'Cuanto mueve un ajuste de +30 % por seis dias'; the adjustment adds 40 x 0.30 x 6 = 72 units, only on the 6 days it covers inside the protection period L + R = 22 (Task 9)"
       ],
       "inputs": {
         "d": 40,
@@ -657,29 +657,29 @@
       },
       "published": {
         "safety_stock": 90,
-        "reorder_point": 1075.6
+        "reorder_point": 1042
       },
       "scenarios": [
         {
           "stock": 500,
           "signal": "PEDIR_PRONTO",
-          "quantity": 576
+          "quantity": 542
         }
       ],
       "texts": {
         "Frontend/src/i18n/learning/es/forecast.ts": [
-          "1.075,6",
+          "1.042",
           "40 × 22 + 90 = 970",
-          "576"
+          "542"
         ],
         "Frontend/src/i18n/learning/en/forecast.ts": [
-          "1,075.6",
+          "1,042",
           "40 × 22 + 90 = 970",
-          "576"
+          "542"
         ],
         "Frontend/src/i18n/learning/pt/forecast.ts": [
-          "1.075,6",
-          "576"
+          "1.042",
+          "542"
         ]
       }
     },
@@ -708,7 +708,7 @@
     {
       "id": "learning-forecast-school-season",
       "backs": [
-        "learning/{es,en,pt}/forecast.ts: case 'La temporada escolar ya tiene fecha': x2.5 over 8 of 20 lead-time days -> 1.6, rate 30 -> 48, over L + R = 27"
+        "learning/{es,en,pt}/forecast.ts: case 'La temporada escolar ya tiene fecha': x2.5 on 8 days inside L + R = 27 adds 30 x 1.5 x 8 = 360 units (810 -> 1170), Task 9"
       ],
       "inputs": {
         "d": 30,
@@ -720,27 +720,27 @@
         }
       },
       "published": {
-        "reorder_point": 1296
+        "reorder_point": 1170
       },
       "scenarios": [
         {
           "stock": 0,
           "signal": "PEDIR_YA",
-          "quantity": 1296
+          "quantity": 1170
         }
       ],
       "texts": {
         "Frontend/src/i18n/learning/es/forecast.ts": [
-          "810 a 1.296",
-          "486"
+          "810 a 1.170",
+          "360"
         ],
         "Frontend/src/i18n/learning/en/forecast.ts": [
-          "810 to 1,296",
-          "486"
+          "810 to 1,170",
+          "360"
         ],
         "Frontend/src/i18n/learning/pt/forecast.ts": [
-          "810 para 1.296",
-          "486"
+          "810 para 1.170",
+          "360"
         ]
       }
     },
