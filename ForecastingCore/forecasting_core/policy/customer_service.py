@@ -8,6 +8,7 @@ the line-based rates and contributes 0 to the unit rate.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from datetime import date, timedelta
 from typing import Iterable, Mapping
 
@@ -30,9 +31,11 @@ def _target(line: OrderLine) -> date:
 
 
 def _evaluable(lines: Iterable[OrderLine], today: date, grace_days: int = 0) -> list[OrderLine]:
+    # a ship_date after today is a plan, not a fact: the line is not evaluable yet
     return [
         ln for ln in lines
         if ln.ordered_qty > 0
+        and (ln.ship_date is None or ln.ship_date <= today)
         and (ln.ship_date is not None or _target(ln) + timedelta(days=grace_days) < today)
     ]
 
@@ -100,6 +103,8 @@ def credit_factor(credit_status: str | None, over_limit: bool, *, hold: float = 
 def attribute_excess(excess_by_customer: Mapping[str, float]) -> list[tuple[str, float]]:
     """(customer, share) by share desc, ties by name. Negative excess is clipped to 0;
     customers with zero clipped excess are omitted; an all-zero input returns []."""
+    if not all(math.isfinite(v) for v in excess_by_customer.values()):
+        raise ValueError("excess values must be finite")
     clipped = {c: max(0.0, v) for c, v in excess_by_customer.items()}
     total = sum(clipped.values())
     if total <= 0:

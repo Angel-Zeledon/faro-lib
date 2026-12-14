@@ -136,3 +136,31 @@ def test_shipped_above_ordered_is_capped():
     short = _line("S", 10, 0, date(2026, 12, 1))
     # (10 + 0) / (10 + 10) = 0.5 (not 14/20)
     assert unit_fill_rate([over, short], TODAY) == pytest.approx(0.5)
+
+
+def test_line_due_exactly_today_unshipped_is_excluded():
+    due_today = _line("T", 10, 0, TODAY)
+    assert line_fill_rate([due_today], TODAY) is None
+    assert unit_fill_rate([due_today], TODAY) is None
+    assert otif([due_today], TODAY) is None
+    # the day after it is past due and unshipped -> a failure
+    assert line_fill_rate([due_today], date(2026, 12, 15)) == 0.0
+    # grace_days=1 pushes the evaluable date out by one day
+    assert otif([due_today], date(2026, 12, 15), grace_days=1) is None
+    assert otif([due_today], date(2026, 12, 16), grace_days=1) == 0.0
+
+
+def test_future_ship_date_is_not_evaluable():
+    scheduled = _line("F", 10, 10, date(2026, 12, 1), ship=date(2026, 12, 20))
+    assert line_fill_rate([scheduled], TODAY) is None
+    assert unit_fill_rate([scheduled], TODAY) is None
+    assert otif([scheduled], TODAY) is None
+    # alongside a real line it changes nothing
+    assert line_fill_rate(_lines() + [scheduled], TODAY) == pytest.approx(0.5)
+    assert line_fill_rate([scheduled], date(2026, 12, 20)) == 1.0
+
+
+def test_attribute_excess_rejects_non_finite():
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            attribute_excess({"A": 5.0, "B": bad})
