@@ -587,6 +587,45 @@ def accepted_promises(tenant_id: str, po_log_ids: list[str]) -> dict[tuple[str, 
     return out
 
 
+def supplier_line_caps(tenant_id: str, po_log_ids: list[str]) -> dict[str, float]:
+    """{line id: the most units the supplier will send} for the lines whose
+    LATEST answer limits the order (supply-chain program, task 8):
+
+    * declined -> 0. The supplier said it will not ship the line; counting it
+      as on its way hid a real need until the line went overdue.
+    * a change to FEWER units that a person accepted -> `confirmed_qty`. Same
+      rule as the promised date: what the supplier proposes moves planning
+      only once the buyer accepts it. A change to more units never raises
+      what counts (the order is still what was ordered).
+
+    Empty when no order has such an answer — today's behaviour exactly."""
+    if not po_log_ids:
+        return {}
+    rows = query(
+        """SELECT c.po_item_id, c.status, c.confirmed_qty,
+                  (a.confirmation_id IS NOT NULL) AS accepted
+             FROM po_line_confirmations c
+             LEFT JOIN po_confirmation_acceptances a ON a.confirmation_id = c.id
+            WHERE c.tenant_id = %s
+              AND c.po_log_id = ANY(%s)
+              AND c.status IN ('declined', 'changed')
+              AND c.revision = (SELECT MAX(c2.revision) FROM po_line_confirmations c2
+                                 WHERE c2.request_id = c.request_id
+                                   AND c2.po_item_id = c.po_item_id)""",
+        (tenant_id, list(po_log_ids)),
+    )
+    out: dict[str, float] = {}
+    for r in rows:
+        if r["status"] == core.DECLINED:
+            cap = 0.0
+        elif r["accepted"] and r["confirmed_qty"] is not None:
+            cap = float(r["confirmed_qty"])
+        else:
+            continue
+        out[r["po_item_id"]] = min(cap, out.get(r["po_item_id"], cap))
+    return out
+
+
 def promise_stats(tenant_id: str) -> dict[str, dict]:
     """{LOWER(supplier): {n, kept, avg_slip_days}}: accepted promised dates vs
     the day the order was really received (only fully received orders)."""

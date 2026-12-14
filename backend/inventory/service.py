@@ -630,20 +630,38 @@ def incoming_split(
     out: list[dict] = []
     excluded: list[dict] = []
 
+    # A PO whose approval was REJECTED is not on its way (task 8): rejecting
+    # does not cancel the order (`po_approval_service`), and it cannot be sent
+    # (`assert_sendable`), so its units used to hold the next order down for
+    # nothing. Pending or approved approvals still count — the buyer committed.
     lines = query(
         """SELECT poi.id AS item_id, poi.sku, poi.warehouse, poi.supplier,
                   pol.id AS po_log_id, pol.po_number, pol.generated_at, pol.sent_at,
-                  GREATEST(poi.final_qty - COALESCE(poi.received_qty, 0), 0) AS qty
+                  COALESCE(poi.final_qty, 0) AS final_qty,
+                  COALESCE(poi.received_qty, 0) AS received_qty
              FROM inventory_po_items poi
              JOIN inventory_po_log pol ON pol.id = poi.po_log_id
             WHERE poi.tenant_id = %s
               AND pol.tenant_id = %s
               AND pol.reception_status IN %s
               AND pol.cancelled_at IS NULL
+              AND COALESCE(pol.approval_status, '') <> 'rejected'
               AND poi.status IN ('approved', 'modified')
+              AND poi.final_qty > COALESCE(poi.received_qty, 0)
             ORDER BY pol.po_number NULLS LAST, pol.id, poi.sku, poi.id""",
         (tenant_id, tenant_id, tuple(RECEIVABLE_STATES)),
     )
+    po_ids = sorted({r["po_log_id"] for r in lines})
+    # What the supplier said it will really send, once the answer binds: a
+    # declined line is 0, an accepted change to fewer units is that quantity
+    # (`po_confirmation_service.supplier_line_caps`). Pending = that, never
+    # more than ordered, minus what already arrived.
+    caps = confirm_svc.supplier_line_caps(tenant_id, po_ids) if lines else {}
+    for r in lines:
+        ordered = float(r["final_qty"])
+        if r["item_id"] in caps:
+            ordered = min(ordered, caps[r["item_id"]])
+        r["qty"] = max(0.0, ordered - float(r["received_qty"]))
     lines = [r for r in lines if float(r["qty"] or 0) > 0]
     accepted = (confirm_svc.accepted_promises(
         tenant_id, sorted({r["po_log_id"] for r in lines})) if lines else {})
