@@ -10,9 +10,13 @@ ALL of these hold, and any doubt means "recompute" — never "serve it anyway":
   1. no row of any table the computation reads has been written for this tenant
      since the snapshot was taken (`status_input_bumps`, appended to by
      statement-level triggers — see backend/db/migrations.py);
-  2. it was computed today (the computation reads `date.today()`: declared
-     events, the 14-day sparkline);
-  3. it is younger than `MAX_AGE` (the sparkline window slides with the clock);
+  2. it was computed today, the TENANT's calendar day (`service.tenant_today`, read
+     through the planning clock `backend/planning/clock.py`: declared events, the
+     14-day sparkline) and under the same clock: a snapshot computed under
+     `clock.frozen(as_of)` carries that `as_of` and is only served to a run frozen
+     at the same day, a live one (`as_of IS NULL`) only to live runs;
+  3. it is younger than `MAX_AGE` and not from the future (`0 <= age < MAX_AGE`; the
+     sparkline window slides with the clock);
   4. the code that computes it has not changed (`code_hash`, a digest of the
      source files that define the numbers — a deploy invalidates everything);
   5. it was computed for the same (session, period, service_level).
@@ -43,6 +47,7 @@ from typing import Any, Optional
 import psycopg2.extras
 
 from backend.db.connection import _sanitize, get_conn, query, query_one
+from backend.planning import clock
 
 log = logging.getLogger(__name__)
 
@@ -127,12 +132,17 @@ def _meta(tenant_id: str, session_id: str, period: str, service_level: float,
 def is_fresh(meta: Optional[dict], version: int, *, now: Optional[datetime] = None) -> bool:
     if not meta:
         return False
-    now = now or datetime.now(timezone.utc)
+    from backend.inventory.service import tenant_today
+    now = now or clock.now()
     return (
         int(meta["inputs_version"]) == int(version)
         and meta["code_hash"] == code_hash()
-        and meta["computed_on"] == date.today()
-        and now - meta["computed_at"] < MAX_AGE
+        # The tenant's calendar day (what the semaforo reads), under the planning clock.
+        and meta["computed_on"] == tenant_today(meta["tenant_id"], now=now)
+        # Computed under the same clock: a frozen snapshot is never served live, nor the reverse.
+        and meta.get("as_of") == clock.frozen_as_of()
+        # Not from the future either (a clock that moved back, a frozen run's leftovers).
+        and timedelta(0) <= now - meta["computed_at"] < MAX_AGE
     )
 
 
@@ -158,6 +168,18 @@ def _search_text(item: dict) -> str:
     return " ".join(
         str(item.get(k) or "") for k in ("sku", "display_name", "category", "supplier")
     ).lower()
+
+
+def _trim_bump_ledger(cur: Any, tenant_id: str) -> None:
+    """The ledger only ever needs its newest row per tenant. Housekeeping on
+    rows stamped by the real clock (`at DEFAULT NOW()`), so it keeps the real
+    clock, not the planning one."""
+    cur.execute(
+        """DELETE FROM status_input_bumps
+            WHERE tenant_id = %s AND at < NOW() - INTERVAL '1 day'
+              AND id < (SELECT MAX(id) FROM status_input_bumps WHERE tenant_id = %s)""",
+        (tenant_id, tenant_id),
+    )
 
 
 def refresh(tenant_id: str, session_id: str, service_level: float, period: str) -> dict:
@@ -190,7 +212,7 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
         # the generation, so serving a request never decodes the forecasts.
         unmatched = svc.stores_without_warehouse(tenant_id, session_id)
         generation = (int(meta["generation"]) + 1) if meta else 1
-        computed_at = datetime.now(timezone.utc)
+        computed_at = clock.now()
         rows = [
             (
                 tenant_id, session_id, period, sl, generation, it["sku"], pos,
@@ -217,8 +239,8 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
                 """INSERT INTO inventory_status_snapshot_meta
                      (tenant_id, session_id, period, service_level, generation,
                       inputs_version, code_hash, computed_on, computed_at, n_rows,
-                      stores_unmatched)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                      stores_unmatched, as_of)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                    ON CONFLICT (tenant_id, session_id, period, service_level)
                    DO UPDATE SET generation = EXCLUDED.generation,
                                  inputs_version = EXCLUDED.inputs_version,
@@ -226,9 +248,11 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
                                  computed_on = EXCLUDED.computed_on,
                                  computed_at = EXCLUDED.computed_at,
                                  n_rows = EXCLUDED.n_rows,
-                                 stores_unmatched = EXCLUDED.stores_unmatched""",
+                                 stores_unmatched = EXCLUDED.stores_unmatched,
+                                 as_of = EXCLUDED.as_of""",
                 (tenant_id, session_id, period, sl, generation, version, code_hash(),
-                 date.today(), computed_at, len(rows), psycopg2.extras.Json(unmatched)),
+                 svc.tenant_today(tenant_id), computed_at, len(rows),
+                 psycopg2.extras.Json(unmatched), clock.frozen_as_of()),
             )
             # Keep the previous generation for readers that picked it a moment
             # ago; drop everything older.
@@ -254,13 +278,7 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
                          AND m.period = s.period AND m.service_level = s.service_level)""",
                 (tenant_id,),
             )
-            # The ledger only ever needs its newest row per tenant.
-            cur.execute(
-                """DELETE FROM status_input_bumps
-                    WHERE tenant_id = %s AND at < NOW() - INTERVAL '1 day'
-                      AND id < (SELECT MAX(id) FROM status_input_bumps WHERE tenant_id = %s)""",
-                (tenant_id, tenant_id),
-            )
+            _trim_bump_ledger(cur, tenant_id)
         return _meta(tenant_id, session_id, period, sl, conn=conn) or {}
 
 

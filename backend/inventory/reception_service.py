@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.planning import clock
 from backend.inventory.lead_time_stats import supplier_lead_time_stats
 from backend.inventory.supplier_key import display_spelling, supplier_key
 from backend.inventory.value_completeness import is_value_complete, unconverted_line_sql
@@ -873,7 +874,7 @@ def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
     zero in bold green. It is also NOT filtered by the window: money left the
     company when the order was placed, whatever is still on the road.
     """
-    now = datetime.now(timezone.utc)
+    now = clock.now()
     # Every supplier's lead time in one batch, not one lookup per supplier.
     # Keyed by `supplier_key`, the key the rows carry (`_merge_spellings_per_order`).
     _batch = effective_lead_times(tenant_id, {row["supplier"] for row in rows})
@@ -1325,7 +1326,7 @@ def get_overdue_receptions(tenant_id: str) -> list[dict]:
     if not pos:
         return []
 
-    now = datetime.now(timezone.utc)
+    now = clock.now()
     out: list[dict] = []
     # Dates a supplier promised AND a person accepted (po_confirmation_service).
     # Empty unless somebody accepted one, so nothing changes until then.

@@ -457,7 +457,8 @@ def committed_demand(user: CurrentUser, params: dict, page: int, limit: int):
              LIMIT %s OFFSET %s""",
         (*args, limit, info["offset"]),
     )
-    today = datetime.now(timezone.utc).date()
+    from backend.inventory.service import tenant_today
+    today = tenant_today(user.tenant_id)
     items = [cd._fmt(r, today) for r in rows]
     if not scoped:
         # The verdict is a company-wide check (stock summed over every

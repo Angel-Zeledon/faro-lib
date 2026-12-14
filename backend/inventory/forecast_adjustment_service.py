@@ -196,7 +196,9 @@ def list_for_session(tenant_id: str, session_id: str, sku: Optional[str] = None,
 def active_by_sku(tenant_id: str, session_id: str, today: Optional[date] = None) -> dict[str, list[dict]]:
     """Current (not superseded) adjustments whose period has not fully passed,
     keyed by SKU. One query for the whole tenant, never per SKU."""
-    today = today or date.today()
+    if today is None:
+        from backend.inventory.service import tenant_today
+        today = tenant_today(tenant_id)
     rows = query(
         f"""SELECT {_COLS} FROM forecast_adjustments a
               LEFT JOIN users u ON u.id = a.created_by

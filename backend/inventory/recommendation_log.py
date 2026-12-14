@@ -26,6 +26,7 @@ from datetime import date, datetime, timezone
 from typing import Optional
 
 from backend.db.connection import execute, query, query_one
+from backend.planning import clock
 
 log = logging.getLogger(__name__)
 
@@ -37,8 +38,10 @@ _DAYS_PER_PERIOD = {"daily": 1, "weekly": 7, "monthly": 30}
 def _as_of(as_of: Optional[date]) -> date:
     """The day to file today's rows under, UTC — matches the convention
     already used for other daily inventory bookkeeping
-    (`inventory.cash_service.today`)."""
-    return as_of or datetime.now(timezone.utc).date()
+    (`inventory.cash_service.today`). It is the PLANNING date: under
+    `clock.frozen(as_of)` (tests, golden capture) history rows are filed under `as_of`,
+    not the real day."""
+    return as_of or clock.now().date()
 
 
 def record_recommendations(

@@ -272,7 +272,7 @@ def plan(user, session_id: Optional[str] = None, window_days: Optional[int] = No
     from backend.sessions import planning_service
 
     tenant_id = user.tenant_id
-    today = today or date.today()
+    today = today or svc.tenant_today(tenant_id)
     period = planning_service.get_planning(tenant_id).get("period", "daily")
     if not session_id:
         session_id = planning_service.resolve_active_session(tenant_id)

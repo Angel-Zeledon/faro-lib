@@ -16,6 +16,7 @@ from backend.activity.events import record_event
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
 from backend.inventory import shelf_life_math as math_
+from backend.planning import clock
 
 log = logging.getLogger(__name__)
 
@@ -161,7 +162,8 @@ def get_expiry_risk(tenant_id: str, status_rows: list[dict], today: Optional[dat
     `status_rows` are the Panel's rows (one per product), the same ones every
     other screen reads, so a product's demand here is the demand its
     recommendation uses."""
-    today = today or date.today()
+    from backend.inventory.service import tenant_today
+    today = today or tenant_today(tenant_id)
     lots = status_lots(tenant_id)
     if not lots:
         return {"items": [], "summary": math_.risk_summary([]), "tracked_skus": 0}
@@ -219,14 +221,14 @@ def alert_expiring_lots(tenant_id: Optional[str] = None, today: Optional[date] =
     """Raise `inventory.lot_expiring` for every lot with stock left that is
     within an alert threshold of its expiry date. Idempotent: the event row is
     the record that a threshold was raised for a lot."""
-    today = today or datetime.now(timezone.utc).date()
+    today = today or clock.now().date()
     horizon = max(ALERT_LEAD_DAYS)
-    clause, params = "", [horizon]
+    clause, params = "", [today, horizon]
     if tenant_id:
-        clause, params = "AND tenant_id = %s", [horizon, tenant_id]
+        clause, params = "AND tenant_id = %s", [today, horizon, tenant_id]
     tenants = [r["tenant_id"] for r in query(
         f"""SELECT DISTINCT tenant_id FROM inventory_lots
-             WHERE expiry_date <= CURRENT_DATE + %s::int {clause}""", tuple(params))]
+             WHERE expiry_date <= %s::date + %s::int {clause}""", tuple(params))]
     summary = {"tenants": len(tenants), "alerted": 0, "failed": 0}
     for tid in tenants:
         try:

@@ -35,6 +35,7 @@ from backend.inventory.service import (
     _days_per_period,
     _resolve_review_period_days,
     get_learned_lead_times,
+    tenant_today,
     list_stock,
     resolve_lead_time,
 )
@@ -534,6 +535,9 @@ def build_optimization_input(
     this function and `serialize_optimization_result`, so the plan is BUILT and
     REPORTED on one set of numbers. Omit it and it is resolved here.
     """
+    # The tenant's calendar day, read once: the SAME clock the semaforo's `usable_on_hand`
+    # and committed demand use, so the plan and `/hoy` agree at the day boundary.
+    today = tenant_today(tenant_id)
     raw_forecasts: dict = session_store.get_forecasts(tenant_id, session_id) or {}
     # A session trained on sales history with a store column is keyed
     # "sku│store", not "sku". Read raw, those keys match no stock row, so every
@@ -774,7 +778,7 @@ def build_optimization_input(
             if _default_wh not in warehouses:
                 _default_wh = sorted(warehouses, key=wh_svc.name_precedence_key)[0]
             extra = _cd_svc.demand_buckets_by_warehouse(
-                committed_by_sku[sku], date.today(), horizon_buckets * days_per_period,
+                committed_by_sku[sku], today, horizon_buckets * days_per_period,
                 days_per_period,
                 horizon_buckets, warehouses, None if per_wh_forecasts else shares,
                 _default_wh,
@@ -794,7 +798,7 @@ def build_optimization_input(
             stock0[(sku, w)] = usable_on_hand_for(
                 lots_by_pair.get((sku, w)), on_hand, daily,
                 _usable_unit_cost(sku_rows[w].get("unit_cost")) if w in sku_rows else None,
-                date.today())[0]
+                today)[0]
             # The INVENTORY POSITION, not the shelf: what is already on its way
             # (sent POs, transfers in transit) — the same netting `/hoy`
             # applies in `service._calc_recommended`. Without it the plan

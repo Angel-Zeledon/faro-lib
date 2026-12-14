@@ -523,10 +523,13 @@ class TestConsolidated:
 
     def test_stock_signals_counts_only_a_fresh_consistent_snapshot(self, client, org):
         # Parent: fresh, one row. Child: no snapshot at all.
+        from backend.inventory import service as inv_svc, status_snapshot
+        # Fresh by the ONE rule (`status_snapshot.is_fresh`): this code's hash, the tenant's day.
         execute("""INSERT INTO inventory_status_snapshot_meta
                        (tenant_id, session_id, period, service_level, generation, inputs_version, code_hash,
                         computed_on, computed_at, n_rows)
-                   VALUES (%s, 's1', 'weekly', 0.95, 1, 0, 'h', CURRENT_DATE, NOW(), 2)""", (org["parent"],))
+                   VALUES (%s, 's1', 'weekly', 0.95, 1, 0, %s, %s, NOW(), 2)""",
+                (org["parent"], status_snapshot.code_hash(), inv_svc.tenant_today(org["parent"])))
         for sku, signal, value in (("A", "PEDIR_YA", 100.0), ("B", "OK", None)):
             execute("""INSERT INTO inventory_status_snapshot
                            (tenant_id, session_id, period, service_level, generation, sku, urgency_pos, signal,
@@ -546,11 +549,38 @@ class TestConsolidated:
         execute("UPDATE inventory_status_snapshot_meta SET n_rows = 3 WHERE tenant_id = %s", (org["parent"],))
         d = client.get("/api/v1/org/consolidated/stock-signals", headers=org["p_analyst_h"]).json()["data"]
         assert {e["reason"] for e in d["excluded"]} == {"inconsistent", "missing"}
-        execute("UPDATE inventory_status_snapshot_meta SET n_rows = 2, computed_on = CURRENT_DATE - 1 "
+        execute("UPDATE inventory_status_snapshot_meta SET n_rows = 2, computed_on = computed_on - 1 "
                 "WHERE tenant_id = %s", (org["parent"],))
         d = client.get("/api/v1/org/consolidated/stock-signals", headers=org["p_analyst_h"]).json()["data"]
         assert {e["tenant_id"]: e["reason"] for e in d["excluded"]}[org["parent"]] == "stale"
         assert d["totals"]["skus"] == 0
+
+    def test_stock_signals_freshness_is_the_tenants_day_not_the_databases(self, client, org, monkeypatch):
+        """A UTC-6 tenant at 19:00 local: UTC is already tomorrow, the tenant's day is not.
+        Its fresh snapshot (computed on the tenant's day, this instant) is counted."""
+        from datetime import datetime, time, timezone
+        from zoneinfo import ZoneInfo
+        from backend.inventory import service as inv_svc, status_snapshot
+        from backend.planning import clock
+        tenant_day = date.today() + timedelta(days=3)
+        instant = datetime.combine(tenant_day + timedelta(days=1), time(1, 0), tzinfo=timezone.utc)
+        monkeypatch.setattr(clock, "now", lambda: instant)
+        monkeypatch.setattr(inv_svc, "_tenant_zone", lambda _t: ZoneInfo("America/Costa_Rica"))
+        assert inv_svc.tenant_today(org["parent"]) == tenant_day
+        execute("""INSERT INTO inventory_status_snapshot_meta
+                       (tenant_id, session_id, period, service_level, generation, inputs_version, code_hash,
+                        computed_on, computed_at, n_rows)
+                   VALUES (%s, 's1', 'weekly', 0.95, 1, 0, %s, %s, %s, 1)""",
+                (org["parent"], status_snapshot.code_hash(), tenant_day, instant))
+        execute("""INSERT INTO inventory_status_snapshot
+                       (tenant_id, session_id, period, service_level, generation, sku, urgency_pos, signal,
+                        supplier_lc, search_text, has_stock, has_forecast, inventory_value, sort_keys, item,
+                        computed_at)
+                   VALUES (%s, 's1', 'weekly', 0.95, 1, 'A', 1, 'OK', '', '', TRUE, TRUE, 10, '{}', '{}', %s)""",
+                (org["parent"], instant))
+        d = client.get("/api/v1/org/consolidated/stock-signals", headers=org["p_analyst_h"]).json()["data"]
+        assert {t["tenant_id"]: t["state"] for t in d["tenants"]}[org["parent"]] == "counted"
+        assert d["totals"]["tenants_counted"] == 1
 
     def test_purchase_orders_window_and_validation(self, client, org):
         for tid, qty, cancelled in ((org["parent"], 100.0, False), (org["parent"], 50.0, True),

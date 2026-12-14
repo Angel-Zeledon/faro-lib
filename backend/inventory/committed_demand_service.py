@@ -37,6 +37,7 @@ from typing import Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.planning import clock
 
 log = logging.getLogger(__name__)
 
@@ -67,8 +68,9 @@ def _as_date(value, field: str) -> date:
 
 def _clean(*, sku, delivery_date, quantity, customer, probability, warehouse_id,
            on_top_of_base, note, today: Optional[date] = None) -> dict:
-    """Validate one commitment's fields and return them normalised."""
-    today = today or date.today()
+    """Validate one commitment's fields and return them normalised. `today` is the
+    tenant's day (`tenant_today`); callers that know the tenant pass it."""
+    today = today or clock.today()
     sku = (sku or "").strip()
     if not sku:
         raise AppError("committed_demand_sku_required", "Choose a product")
@@ -118,10 +120,18 @@ _COLS = """c.id, c.sku, c.warehouse_id, c.delivery_date, c.quantity, c.customer,
 CONTRACT_LOCKED_FIELDS = ("sku", "warehouse_id", "customer", "probability", "on_top_of_base")
 
 
+def _tenant_day(tenant_id: str) -> date:
+    """The tenant's calendar day, the semaforo's clock (lazy: `service` imports this module)."""
+    from backend.inventory.service import tenant_today
+    return tenant_today(tenant_id)
+
+
 def _fmt(row: dict, today: Optional[date] = None) -> dict:
+    """`today` is the TENANT's day (`tenant_today`): every caller that knows the tenant
+    passes it. Only a caller with no tenant falls back to the planning clock's date."""
     d = dict(row)
     delivery = d.get("delivery_date")
-    today = today or date.today()
+    today = today or clock.today()
     d["overdue"] = bool(d.get("status") == "open" and delivery is not None and delivery < today)
     for k in ("delivery_date", "created_at", "updated_at", "status_changed_at",
               "contract_release_date", "contract_withdrawn_at"):
@@ -158,7 +168,7 @@ def create(tenant_id: str, user_id: str, *, sku, delivery_date, quantity,
            on_top_of_base=True, note=None) -> dict:
     c = _clean(sku=sku, delivery_date=delivery_date, quantity=quantity, customer=customer,
                probability=probability, warehouse_id=warehouse_id,
-               on_top_of_base=on_top_of_base, note=note)
+               on_top_of_base=on_top_of_base, note=note, today=_tenant_day(tenant_id))
     _check_warehouse(tenant_id, c["warehouse_id"])
     with transaction() as conn:
         new_id = _insert(conn, tenant_id, user_id, c)
@@ -176,13 +186,15 @@ def create_many(tenant_id: str, user_id: str, rows: list[dict]) -> dict:
                        "Import at most 1,000 rows at a time",
                        params={"max": MAX_BULK_ROWS, "rows": len(rows)})
     cleaned, errors = [], []
+    today = _tenant_day(tenant_id)
     for i, raw in enumerate(rows, start=1):
         try:
             cleaned.append(_clean(
                 sku=raw.get("sku"), delivery_date=raw.get("delivery_date"),
                 quantity=raw.get("quantity"), customer=raw.get("customer"),
                 probability=raw.get("probability"), warehouse_id=raw.get("warehouse_id"),
-                on_top_of_base=raw.get("on_top_of_base"), note=raw.get("note")))
+                on_top_of_base=raw.get("on_top_of_base"), note=raw.get("note"),
+                today=today))
         except AppError as e:
             errors.append({"row": i, "code": e.code, "params": e.params or {}})
     if errors:
@@ -201,7 +213,7 @@ def get(tenant_id: str, commitment_id: str) -> dict:
                     (commitment_id, tenant_id))
     if not row:
         raise AppError("committed_demand_not_found", "Commitment not found", status_code=404)
-    return _fmt(row)
+    return _fmt(row, _tenant_day(tenant_id))
 
 
 def list_for_tenant(tenant_id: str, *, sku: Optional[str] = None,
@@ -230,7 +242,7 @@ def list_for_tenant(tenant_id: str, *, sku: Optional[str] = None,
              WHERE {' AND '.join(clauses)}
              ORDER BY c.delivery_date, c.created_at LIMIT %s""",
         tuple(params + [max(1, min(int(limit), 2000))]))
-    today = date.today()
+    today = _tenant_day(tenant_id)
     return [_fmt(r, today) for r in rows]
 
 
@@ -255,7 +267,7 @@ def update(tenant_id: str, commitment_id: str, user_id: str, **fields) -> dict:
         "on_top_of_base": current["on_top_of_base"], "note": current["note"],
     }
     merged.update({k: v for k, v in fields.items() if k in merged})
-    c = _clean(**merged)
+    c = _clean(**merged, today=_tenant_day(tenant_id))
     _check_warehouse(tenant_id, c["warehouse_id"])
     execute(
         """UPDATE committed_demand
@@ -590,7 +602,7 @@ def annotate_risk(tenant_id: str, items: list[dict],
     from backend.inventory.optimizer_service import resolve_planning_inputs
     from backend.inventory.service import get_incoming_detail, list_stock
 
-    today = date.today()
+    today = _tenant_day(tenant_id)
     stock_rows = list_stock(tenant_id)
     allowed = None if warehouse_names is None else {_fold(n) for n in warehouse_names}
     if allowed is not None:
