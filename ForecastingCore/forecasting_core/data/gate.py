@@ -922,6 +922,34 @@ def detect_censored_demand(canonical_mapping: Optional[dict],
     )]
 
 
+def detect_customer_columns_not_key(df: pd.DataFrame,
+                                    series_keys: Optional[list] = None) -> list:
+    """A customer column is kept as an attribute and never identifies a product.
+
+    The profiler never proposes it as the series key, so a distributor who sells
+    the same product to several customers gets ONE series per product, the
+    customers' rows added together. Say so: the person may have expected the
+    forecast per customer, and nothing else on screen mentions the column.
+    Silent when the person put the column in the key themselves.
+    """
+    from forecasting_core.data.guidance import classify_name
+
+    keys = {k for k in (series_keys or []) if k}
+    cols = [str(c) for c in df.columns if c not in keys and "customer" in classify_name(c)]
+    if not cols:
+        return []
+    return [_issue(
+        "customer_column_not_key", "info",
+        f"{', '.join(repr(c) for c in cols)} looks like a customer, not a product. It is kept "
+        f"in the file as an attribute and is not used to identify products: the sales of one "
+        f"product to different customers are added into a single series.",
+        ADVISORY,
+        params={"columns": cols},
+        remediable=False,
+        column_names=", ".join(cols),
+    )]
+
+
 def detect_structural_faults(df: pd.DataFrame, date_col: Optional[str],
                              target_col: Optional[str]) -> list:
     """The file cannot be a sales history at all. Nothing here has a fix.
@@ -998,7 +1026,8 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
              group_col: Optional[str], data_quality: Optional[dict] = None,
              canonical_mapping: Optional[dict] = None,
              series_col: Optional[str] = None,
-             stock_history: bool = False) -> dict:
+             stock_history: bool = False,
+             series_keys: Optional[list] = None) -> dict:
     """Run the whole gate over one file and return the enriched data_quality dict.
 
     `data_quality` carries whatever DataProfiler's own checks already found; the
@@ -1037,6 +1066,7 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
     found += detect_cumulative_demand(df, date_col, target_col, series_col)
     found += detect_dataset_wide_gap(df, date_col, series_col)
     found += detect_censored_demand(canonical_mapping, stock_history=stock_history)
+    found += detect_customer_columns_not_key(df, series_keys or [series_col, group_col])
 
     existing_types = {i.get("type") for i in data_quality["issues"]}
     data_quality["issues"].extend(i for i in found if i["type"] not in existing_types)
