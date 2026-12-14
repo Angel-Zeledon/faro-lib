@@ -140,16 +140,38 @@ def test_snapshot_computed_in_the_future_is_never_fresh():
 
 
 def test_frozen_and_live_snapshots_never_serve_each_other_on_the_same_day():
-    """Same calendar day, same version/code: only the `as_of` marker tells them apart."""
+    """Isolates the `as_of` clause: both metas carry the SAME computed_at (noon UTC on the
+    frozen day) and the same computed_on, and the live direction is judged at that very
+    instant (`now=`), so version, code, day and age all match; only `as_of` can say no."""
     from backend.inventory import status_snapshot as snap
-    today = date.today()
-    live = _fresh_meta(snap)                       # computed live: as_of NULL
-    assert live["as_of"] is None and snap.is_fresh(live, 3)
-    with clock.frozen(today):                      # a frozen run must not accept it
+    noon = datetime.combine(FROZEN, time(12, 0), tzinfo=timezone.utc)
+    base = {"tenant_id": "ten_x", "inputs_version": 3, "code_hash": snap.code_hash(),
+            "computed_on": FROZEN, "computed_at": noon}
+    live = {**base, "as_of": None}                 # computed on the real clock
+    frozen_meta = {**base, "as_of": FROZEN}        # computed under frozen(FROZEN)
+    # Live run, judged at the same instant: takes its own kind, refuses the frozen one.
+    assert snap.is_fresh(live, 3, now=noon)
+    assert not snap.is_fresh(frozen_meta, 3, now=noon)
+    # Frozen run (now() is that instant): takes its own kind, refuses the live one.
+    with clock.frozen(FROZEN):
+        assert snap.is_fresh(frozen_meta, 3)
         assert not snap.is_fresh(live, 3)
-        frozen_meta = _fresh_meta(snap)            # computed frozen: as_of = today
-        assert frozen_meta["as_of"] == today and snap.is_fresh(frozen_meta, 3)
-    assert not snap.is_fresh(frozen_meta, 3)       # and a live run must not accept it
+
+
+def test_is_fresh_judges_the_day_of_the_instant_it_is_given():
+    """`now=` reaches the tenant-day conversion: 23:30 local in UTC-6 is the NEXT UTC day."""
+    from backend.inventory import status_snapshot as snap
+    day = FROZEN
+    late = datetime.combine(day + timedelta(days=1), time(5, 30), tzinfo=timezone.utc)
+    meta = {"tenant_id": "ten_x", "inputs_version": 1, "code_hash": snap.code_hash(),
+            "computed_on": day, "computed_at": late, "as_of": None}
+    inv_svc_zone = inv_svc._tenant_zone
+    try:
+        inv_svc._tenant_zone = lambda _t: UTC_MINUS_6
+        assert snap.is_fresh(meta, 1, now=late)
+        assert not snap.is_fresh({**meta, "computed_on": day + timedelta(days=1)}, 1, now=late)
+    finally:
+        inv_svc._tenant_zone = inv_svc_zone
 
 
 def test_snapshot_meta_stores_the_frozen_marker_column():
@@ -194,6 +216,49 @@ def test_morning_briefing_date_is_the_tenants_day(test_tenant, monkeypatch):
     _local_evening(monkeypatch, tenant_day)
     out = inv_svc.get_morning_briefing(test_tenant["id"], "sess_none")
     assert out["date"] == tenant_day.isoformat()
+
+
+def test_optimizer_and_semaforo_read_the_same_day_at_the_boundary(test_tenant, monkeypatch):
+    from backend.db import session_store
+    from backend.inventory import optimizer_service as opt_svc
+    from backend.sessions.service import create_session
+    from tests.fixtures.planning_sessions import mark_completed
+    tid = test_tenant["id"]
+    tenant_day = date.today() + timedelta(days=3)
+    sku = f"OPT-{uuid4().hex[:6]}"
+    sid = mark_completed(create_session(tid, "usr_test", f"clk-{uuid4().hex[:6]}")["id"])
+    inv_svc.upsert_stock(tid, sku, {"current_stock": 100.0, "lead_time_days": 7, "moq": 1.0})
+    lot_service.create_lot(tid, sku, "principal", "L1",
+                           (tenant_day + timedelta(days=30)).isoformat(), 60, None)
+    session_store.set_forecasts(tid, sid, {sku: {"lightgbm": {"forecast": [
+        {"date": (date.today() + timedelta(days=i)).isoformat(), "value": 5.0} for i in range(80)]}}})
+
+    seen: dict[str, set] = {"semaforo": set(), "optimizer": set()}
+    who = {"now": "semaforo"}
+    real = inv_svc.usable_on_hand_for
+
+    def spy(lots, current_stock, daily_demand, unit_cost, today):
+        seen[who["now"]].add(today)
+        return real(lots, current_stock, daily_demand, unit_cost, today)
+
+    monkeypatch.setattr(inv_svc, "usable_on_hand_for", spy)
+    _local_evening(monkeypatch, tenant_day)
+    inv_svc.get_inventory_status(tid, sid)
+    who["now"] = "optimizer"
+    opt_svc.build_optimization_input(tid, sid, horizon_days=14)
+    assert seen == {"semaforo": {tenant_day}, "optimizer": {tenant_day}}
+
+
+def test_marking_an_analogy_superseded_uses_the_planning_clock(test_tenant):
+    from backend.inventory import analogy_service
+    tid = test_tenant["id"]
+    aid = f"an_{uuid4().hex[:8]}"
+    execute("INSERT INTO sku_analogies (id, tenant_id, new_sku, reference_skus, created_by) "
+            "VALUES (%s, %s, 'NEW-1', '[]'::jsonb, 'usr_test')", (aid, tid))
+    with clock.frozen(FROZEN):
+        analogy_service.mark_superseded(tid, [aid], "sess_x")
+    row = query("SELECT superseded_at FROM sku_analogies WHERE id = %s", (aid,))[0]
+    assert row["superseded_at"] == datetime.combine(FROZEN, time(12, 0), tzinfo=timezone.utc)
 
 
 # ── the guard: no raw clock anywhere on the status path (opt-OUT) ──────────
@@ -293,18 +358,49 @@ MIXED = {
     },
     "inventory/analogy_service.py": {
         "revert": "write: reverted_at = NOW()",
-        "mark_superseded": "write: superseded_at = NOW()",
     },
     "inventory/stock_defaults_service.py": {
         "set_stock_default": "write: updated_at = NOW()",
     },
     "inventory/warehouse_service.py": {},
+    "inventory/promotion_service.py": {
+        "learn": "promotion learning job, not read by the status computation (wall-clock run stamp)",
+        "sibling_effects": "promotion post-mortem read, not on the status path",
+        "evaluate": "promotion post-mortem (measures what already happened), not on the status path",
+        "evaluate_due": "promotion post-mortem scheduler, not on the status path",
+        "_save_snapshot": "write: updated_at = NOW()",
+        "update": "write: updated_at = NOW()",
+    },
+    "inventory/po_confirmation_service.py": {
+        "_now": "supplier-link/token lifecycle runs on the wall clock (expiry of a secret), not a planning number",
+        "issue_link": "write: token_issued_at = NOW()",
+        "mark_delivered": "write: delivered_at = NOW()",
+        "portal_view": "write: last_viewed_at = NOW()",
+        "submit": "write: submitted_at = NOW()",
+        "reopen": "write: reopened_at = NOW()",
+        "revoke": "write: revoked_at = NOW()",
+    },
+    "inventory/purchase_budget_service.py": {
+        "order_lock": "PO-write budget gate on the day the order is written, not read by the status computation",
+        "assert_fits_hard_budgets": "PO-write budget gate on the day the order is written, not read by the status computation",
+        "revise": "write: superseded_at = NOW()",
+    },
+    "inventory/signal_thresholds.py": {
+        "set_signal_thresholds": "write: updated_at = NOW()",
+        "clear_signal_thresholds": "write: updated_at = NOW()",
+    },
+    "inventory/service_target.py": {
+        "set_service_target": "write: updated_at = NOW()",
+    },
+    "inventory/what_if_service.py": {
+        "compute_what_if": "report stamps (computed_at / parameters_as_of) of a what-if, not an input of the status numbers",
+    },
 }
 # Modules with no clock at all, status-path roots included (`build_optimization_input`,
 # `evaluate_cart`, `plan`).
 CLEAN = ["inventory/lead_time_stats.py", "inventory/shelf_life_math.py",
          "inventory/price_break_service.py", "inventory/purchase_plan_service.py",
-         "inventory/optimizer_service.py"]
+         "inventory/optimizer_service.py", "inventory/transfer_lane_service.py"]
 
 # The status roots must exist where the guard says they do (a rename must not silently
 # drop one out of the scan) and, in service.py, must not be exempt.
