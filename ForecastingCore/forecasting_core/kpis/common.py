@@ -1,7 +1,7 @@
 """Shared KPI formulas (pure maths, no I/O).
 
 Every function returns ``float | None``: ``None`` when the denominator is 0 (or an input series is empty) so a
-caller never shows a made-up number; nothing here raises on empty input. Ratios are fractions (0.94, not 94).
+caller never shows a made-up number; nothing here raises on empty input. Ratios are fractions, not percent (0.94, not 94), whatever the function name says.
 """
 from __future__ import annotations
 

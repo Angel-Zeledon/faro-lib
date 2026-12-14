@@ -79,3 +79,10 @@ def test_production_waste_and_stage_split():
     assert s["fg_share"] == pytest.approx(0.5, abs=1e-9)
     z = p.inventory_by_stage(0, 0, 0)
     assert z["rm_share"] == z["wip_share"] == z["fg_share"] == 0.0
+
+
+def test_wape_and_bias_reject_mismatched_lengths():
+    with pytest.raises(ValueError):
+        c.wape([1, 2], [1])
+    with pytest.raises(ValueError):
+        c.forecast_bias_pct([1, 2], [1])
