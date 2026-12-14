@@ -143,10 +143,12 @@ def demo_quickstart(
     existing_keys = inv_svc.list_stock_keys(user.tenant_id)
     new_pairs = {(sku, "principal") for sku in _DEMO_STOCK} - existing_keys
     if new_pairs:
-        enforce_limit(
-            user.tenant_id, "max_skus", inv_svc.count_stock(user.tenant_id),
-            adding=len(new_pairs),
-        )
+        adding = inv_svc.new_skus(existing_keys, new_pairs)
+        if adding:
+            enforce_limit(
+                user.tenant_id, "max_skus", inv_svc.count_stock(user.tenant_id),
+                adding=len(adding),
+            )
         new_warehouses = {"principal"} - wh_svc.list_warehouse_names(user.tenant_id)
         if new_warehouses:
             enforce_limit(

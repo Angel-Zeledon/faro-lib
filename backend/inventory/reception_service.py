@@ -339,15 +339,17 @@ def receive_po(
                           adding=len(new_wh_names), conn=conn)
 
         existing_stock_keys = inv_svc.list_stock_keys(tenant_id, conn=conn)
-        new_sku_warehouse_pairs = {
+        # `max_skus` counts distinct SKUs: a known SKU landing in a new
+        # warehouse adds nothing, only a SKU stocked nowhere yet does.
+        new_skus = inv_svc.new_skus(existing_stock_keys, {
             (i["sku"], _line_warehouse(i, po))
             for i in ordered
             if received_by_item[i["id"]] > 0
-        } - existing_stock_keys
-        if new_sku_warehouse_pairs:
+        })
+        if new_skus:
             enforce_limit(
                 tenant_id, "max_skus", inv_svc.count_stock(tenant_id, conn=conn),
-                adding=len(new_sku_warehouse_pairs), conn=conn,
+                adding=len(new_skus), conn=conn,
             )
 
         # 0b. Tenant-wide stock of every SKU this event brings, BEFORE it lands

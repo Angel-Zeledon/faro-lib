@@ -335,7 +335,9 @@ def upsert_stock(
     # this per-row check staying on its own connection is redundant-but-safe,
     # not a bypass.
     is_new_row = not get_stock(tenant_id, sku, warehouse=safe["warehouse"], conn=conn)
-    if is_new_row:
+    # Only a SKU the tenant stocks nowhere yet adds to `max_skus` (distinct
+    # SKUs, see `count_stock`); the same SKU in another warehouse does not.
+    if is_new_row and not get_stock(tenant_id, sku, conn=conn):
         # On `conn` when there is one: under a limit_guard, the count, the check
         # and the INSERT below are one transaction holding one lock, which is
         # the only arrangement in which this ceiling actually holds. Without a
@@ -424,15 +426,28 @@ def _ensure_warehouse(tenant_id: str, name: str, conn: Optional[Any] = None) -> 
 
 
 def count_stock(tenant_id: str, conn: Optional[Any] = None) -> int:
-    """`conn` matters when this count is about to be enforced as a ceiling: it
+    """How many distinct SKUs the tenant stocks — what the `max_skus` ceiling
+    counts. Distinct SKUs, not (sku, warehouse) rows (supply-chain program,
+    task 8): 5,000 products in 40 stores are 5,000 SKUs, not 200,000.
+
+    `conn` matters when this count is about to be enforced as a ceiling: it
     has to be read on the same connection that holds the tenant's limit_guard
     lock and will perform the write, or the count and the write are two
     different moments again."""
     row = query_one(
-        "SELECT COUNT(*) AS c FROM inventory_stock WHERE tenant_id = %s",
+        "SELECT COUNT(DISTINCT sku) AS c FROM inventory_stock WHERE tenant_id = %s",
         (tenant_id,), conn=conn,
     )
     return row["c"] if row else 0
+
+
+def new_skus(existing_keys: set, candidate_keys) -> set:
+    """The SKUs among `candidate_keys` ((sku, warehouse) pairs about to be
+    written) that the tenant does not stock in ANY warehouse yet — what a
+    write adds to the `max_skus` count. A known SKU in a new warehouse adds
+    nothing (see `count_stock`)."""
+    known = {sku for sku, _ in existing_keys}
+    return {sku for sku, _ in candidate_keys} - known
 
 
 def list_stock_keys(tenant_id: str, conn: Optional[Any] = None) -> set:
@@ -1015,9 +1030,9 @@ def sync_stock_from_dataset(
     if not entries:
         return 0
 
-    new_keys = {(sku, "principal") for sku, _ in entries} - existing_keys
+    adding = new_skus(existing_keys, {(sku, "principal") for sku, _ in entries})
     from backend.entitlements.service import enforce_limit
-    enforce_limit(tenant_id, "max_skus", count_stock(tenant_id), adding=len(new_keys))
+    enforce_limit(tenant_id, "max_skus", count_stock(tenant_id), adding=len(adding))
 
     count = 0
     for sku, data in entries:

@@ -298,7 +298,9 @@ def upsert_stock(
     # of them counted before any of them had committed. See
     # entitlements.service.limit_guard.
     with limit_guard(user.tenant_id) as conn:
-        if not svc.get_stock(user.tenant_id, sku, warehouse=warehouse, conn=conn):
+        # A SKU the tenant stocks nowhere yet is what `max_skus` counts
+        # (distinct SKUs); the same SKU in another warehouse adds nothing.
+        if not svc.get_stock(user.tenant_id, sku, conn=conn):
             enforce_limit(user.tenant_id, "max_skus",
                           svc.count_stock(user.tenant_id, conn=conn), conn=conn)
         # A new warehouse name would otherwise be auto-created for free by
@@ -868,9 +870,9 @@ async def bulk_import(
             else:
                 kept.append(r)
         rows[:] = kept
-        new_keys = {(r["sku"], r["warehouse"]) for r in rows} - existing_keys
+        adding = svc.new_skus(existing_keys, {(r["sku"], r["warehouse"]) for r in rows})
         enforce_limit(user.tenant_id, "max_skus", svc.count_stock(user.tenant_id, conn=conn),
-                      adding=len(new_keys), conn=conn)
+                      adding=len(adding), conn=conn)
 
         # Same bypass risk as PUT /stock: a CSV with N distinct new warehouse
         # names would otherwise create all N for free via
