@@ -28,6 +28,12 @@ def today() -> date:
     return frozen_on if frozen_on is not None else date.today()
 
 
+def frozen_as_of() -> Optional[date]:
+    """The frozen day, or None on the real clock. Stored with anything computed
+    under a freeze so a frozen result is never mistaken for a live one."""
+    return _FROZEN.get()
+
+
 def now() -> datetime:
     """The planning instant, tz-aware UTC: `as_of` at 12:00 UTC while frozen,
     else `datetime.now(timezone.utc)`."""

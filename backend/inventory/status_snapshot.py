@@ -10,9 +10,13 @@ ALL of these hold, and any doubt means "recompute" — never "serve it anyway":
   1. no row of any table the computation reads has been written for this tenant
      since the snapshot was taken (`status_input_bumps`, appended to by
      statement-level triggers — see backend/db/migrations.py);
-  2. it was computed today (the computation reads `date.today()`: declared
-     events, the 14-day sparkline);
-  3. it is younger than `MAX_AGE` (the sparkline window slides with the clock);
+  2. it was computed today, the TENANT's calendar day (`service.tenant_today`, read
+     through the planning clock `backend/planning/clock.py`: declared events, the
+     14-day sparkline) and under the same clock: a snapshot computed under
+     `clock.frozen(as_of)` carries that `as_of` and is only served to a run frozen
+     at the same day, a live one (`as_of IS NULL`) only to live runs;
+  3. it is younger than `MAX_AGE` and not from the future (`0 <= age < MAX_AGE`; the
+     sparkline window slides with the clock);
   4. the code that computes it has not changed (`code_hash`, a digest of the
      source files that define the numbers — a deploy invalidates everything);
   5. it was computed for the same (session, period, service_level).
@@ -128,12 +132,17 @@ def _meta(tenant_id: str, session_id: str, period: str, service_level: float,
 def is_fresh(meta: Optional[dict], version: int, *, now: Optional[datetime] = None) -> bool:
     if not meta:
         return False
+    from backend.inventory.service import tenant_today
     now = now or clock.now()
     return (
         int(meta["inputs_version"]) == int(version)
         and meta["code_hash"] == code_hash()
-        and meta["computed_on"] == clock.today()
-        and now - meta["computed_at"] < MAX_AGE
+        # The tenant's calendar day (what the semaforo reads), under the planning clock.
+        and meta["computed_on"] == tenant_today(meta["tenant_id"])
+        # Computed under the same clock: a frozen snapshot is never served live, nor the reverse.
+        and meta.get("as_of") == clock.frozen_as_of()
+        # Not from the future either (a clock that moved back, a frozen run's leftovers).
+        and timedelta(0) <= now - meta["computed_at"] < MAX_AGE
     )
 
 
@@ -230,8 +239,8 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
                 """INSERT INTO inventory_status_snapshot_meta
                      (tenant_id, session_id, period, service_level, generation,
                       inputs_version, code_hash, computed_on, computed_at, n_rows,
-                      stores_unmatched)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                      stores_unmatched, as_of)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                    ON CONFLICT (tenant_id, session_id, period, service_level)
                    DO UPDATE SET generation = EXCLUDED.generation,
                                  inputs_version = EXCLUDED.inputs_version,
@@ -239,9 +248,11 @@ def refresh(tenant_id: str, session_id: str, service_level: float, period: str) 
                                  computed_on = EXCLUDED.computed_on,
                                  computed_at = EXCLUDED.computed_at,
                                  n_rows = EXCLUDED.n_rows,
-                                 stores_unmatched = EXCLUDED.stores_unmatched""",
+                                 stores_unmatched = EXCLUDED.stores_unmatched,
+                                 as_of = EXCLUDED.as_of""",
                 (tenant_id, session_id, period, sl, generation, version, code_hash(),
-                 clock.today(), computed_at, len(rows), psycopg2.extras.Json(unmatched)),
+                 svc.tenant_today(tenant_id), computed_at, len(rows),
+                 psycopg2.extras.Json(unmatched), clock.frozen_as_of()),
             )
             # Keep the previous generation for readers that picked it a moment
             # ago; drop everything older.
