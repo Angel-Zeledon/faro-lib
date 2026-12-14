@@ -465,10 +465,14 @@ def build_optimization_input(
     lanes: Optional[dict] = None,
     planning: Optional[dict[str, dict]] = None,
     incoming: Optional[dict] = None,
+    safety_stock: Optional[dict[tuple[str, str], float]] = None,
 ) -> Optional[OptimizationInput]:
     """
     `incoming`: preloaded `service.get_incoming_qty` ({(sku, warehouse): qty});
     fetched here when omitted.
+
+    `safety_stock`: preloaded floors in units ({(sku, warehouse): SS}); read
+    from the per-warehouse semáforo rows when omitted (see `_safety_floors`).
 
     `horizon_days` is in CALENDAR DAYS, whatever the active period is — it is
     the caller's natural unit and the endpoint's query parameter. The MILP's
@@ -642,11 +646,24 @@ def build_optimization_input(
     n_fixed_lanes = sum(1 for c in transfer_fixed_cost_by_lane.values() if c > 0)
     n_pairs = len(warehouses) * (len(warehouses) - 1)
 
+    # The safety stock the plan must keep, per (sku, warehouse): the Panel's
+    # own figure, not a second derivation (fix round 2).
+    if safety_stock is None:
+        safety_stock = _safety_floors(tenant_id, session_id, period, raw_forecasts,
+                                      stock_rows, lanes)
+    floors = {(sku, w): float(v) for (sku, w), v in safety_stock.items()
+              if sku in set(skus) and w in warehouses and v is not None and float(v) > 0}
+    floored_skus = {sku for sku, _w in floors}
+
     def _n_vars(h: int, plan_skus: list[str]) -> int:
         # The engine's VariableIndex: order, inv and short per (sku, warehouse,
-        # bucket), a transfer per (sku, ordered pair, bucket), and one shipment
-        # binary per fixed-cost lane and bucket.
-        return h * (len(plan_skus) * (3 * len(warehouses) + n_pairs) + n_fixed_lanes)
+        # bucket), a transfer per (sku, ordered pair, bucket), one shipment
+        # binary per fixed-cost lane and bucket, and — when any planned SKU
+        # carries a safety stock — one `below` per (sku, warehouse, bucket).
+        per_sku = 3 * len(warehouses) + n_pairs
+        if floored_skus.intersection(plan_skus):
+            per_sku += len(warehouses)
+        return h * (len(plan_skus) * per_sku + n_fixed_lanes)
 
     # How far the forecast reaches, in buckets: the shortest curve among the
     # SKUs that have one (a commitments-only SKU has none and caps nothing).
@@ -817,6 +834,7 @@ def build_optimization_input(
         transfer_cost_by_lane=transfer_cost_by_lane,
         transfer_lead_buckets=transfer_lead_buckets,
         transfer_fixed_cost_by_lane=transfer_fixed_cost_by_lane,
+        safety_stock={pair: v for pair, v in floors.items() if pair[0] in set(milp_skus)},
     )
     # The lines sized like the Panel ride along to serialize_optimization_result.
     # Not engine input: the engine never sees these SKUs.
@@ -824,6 +842,27 @@ def build_optimization_input(
     inp.days_per_period = days_per_period
     inp.stockout_cost_basis = stockout_cost_basis
     return inp
+
+
+def _safety_floors(
+    tenant_id: str, session_id: str, period: str, raw_forecasts: dict,
+    stock_rows: list[dict], lanes: Optional[dict],
+) -> dict[tuple[str, str], float]:
+    """The Panel's safety stock per (sku, warehouse), in units.
+
+    Read off the per-warehouse semáforo rows
+    (`service.get_inventory_status_by_warehouse`, the `safety_stock` it builds
+    its reorder point on) on the same preloaded data, rather than derived a
+    second time here: the same demand split, lead-time spread, review period,
+    service level, events and minimum-stock floor. A row with no signal (no
+    stock figure, no demand) has no cushion and gets no floor.
+    """
+    from backend.inventory.service import get_inventory_status_by_warehouse
+    rows = get_inventory_status_by_warehouse(
+        tenant_id, session_id, 0.95, period,
+        forecasts=raw_forecasts, stock_rows=stock_rows, lanes=lanes)
+    return {(r["sku"], r["warehouse"]): float(r["safety_stock"])
+            for r in rows if r.get("safety_stock") is not None}
 
 
 def _panel_lines(
@@ -879,6 +918,15 @@ def _panel_lines(
             "protection_days": int(_math.ceil(float(protection))),
         })
     return lines
+
+
+def _floor_fields(floor: Optional[float], gap: float) -> dict:
+    if floor is None or floor <= 0:
+        return {"safety_stock": None, "safety_stock_shortfall": None,
+                "safety_stock_met": None}
+    gap = round(gap, 2)
+    return {"safety_stock": round(float(floor), 2), "safety_stock_shortfall": gap,
+            "safety_stock_met": gap <= 0}
 
 
 def serialize_optimization_result(inp, result, stock_rows: list[dict],
@@ -963,6 +1011,10 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
                 qty_by_line[biggest] += boxed - planned
 
     stockout_basis: dict[str, str] = getattr(inp, "stockout_cost_basis", None) or {}
+    floors: dict = getattr(inp, "safety_stock", None) or {}
+    floor_gaps: dict[tuple[str, str], float] = {}
+    for (sku, w, _t), gap in (getattr(result, "floor_shortfalls", None) or {}).items():
+        floor_gaps[(sku, w)] = max(floor_gaps.get((sku, w), 0.0), float(gap))
     orders = []
     for (sku, w) in sorted(order_totals):
         row = row_by_sku_warehouse.get((sku, w), {})
@@ -1002,6 +1054,12 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             "stockout_cost_basis": stockout_basis.get(sku),
             "sized_like_panel": False,
             "horizon_extended": False,
+            # The Panel's safety stock this warehouse is held at (units), and
+            # whether the plan keeps it: `safety_stock_shortfall` is the most
+            # the projected stock ends a bucket under it — including the days
+            # before this order can land, which no purchase can lift. None
+            # when the SKU has no cushion here.
+            **_floor_fields(floors.get((sku, w)), floor_gaps.get((sku, w), 0.0)),
         })
 
     # SKUs whose next order lands past the horizon carry the Panel's own
@@ -1020,6 +1078,9 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
             "sized_like_panel": True,
             "horizon_extended": True,
             "effective_horizon_days": line["protection_days"],
+            # The Panel's quantity already carries its safety stock; there is
+            # no projected path to check it against.
+            **_floor_fields(None, 0.0),
         })
 
     transfers = _net_transfer_moves(transfer_totals)
@@ -1035,6 +1096,9 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
         # How many lines carry the Panel's quantity because their supplier's
         # next order lands past the horizon — said once, above the list.
         "extended_lines": sum(1 for o in orders if o["sized_like_panel"]),
+        # Lines whose projected stock dips under the safety stock.
+        "lines_below_safety_stock": sum(
+            1 for o in orders if o["safety_stock_met"] is False),
         "orders": orders,
         "transfers": transfers,
     }

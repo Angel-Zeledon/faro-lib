@@ -2517,6 +2517,13 @@ export interface OptimizationOrder {
   sized_like_panel?:       boolean
   horizon_extended?:       boolean
   effective_horizon_days?: number
+  // The Panel's safety stock for this warehouse (units) and whether the plan
+  // keeps the projected stock at or above it. `safety_stock_shortfall` is the
+  // most it ends a day under it — typically before the order can land. null
+  // for a line sized like the Panel or a warehouse with no cushion.
+  safety_stock?:           number | null
+  safety_stock_shortfall?: number | null
+  safety_stock_met?:       boolean | null
 }
 
 export interface OptimizationTransfer {
@@ -2537,6 +2544,8 @@ export interface OptimizationResponse {
   transfers:     OptimizationTransfer[]
   // Lines whose plan reaches past `horizon_days` (see OptimizationOrder).
   extended_lines?: number
+  // Lines whose projected stock dips under the safety stock.
+  lines_below_safety_stock?: number
   // SKUs left out of the optimization because nobody has told us what is on the
   // shelf. How much to buy depends on how much is left, so there is no honest
   // quantity to show — the screen names them instead of printing a number.

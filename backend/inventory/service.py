@@ -3982,14 +3982,18 @@ def get_inventory_status_by_warehouse(
                 coverage_days = usable_stock / avg_daily_eff if avg_daily_eff > 0 else 9999.0
                 # Reorder point ahead of the signal (stability.md 17c): the
                 # signal's ordering boundary IS the reorder point.
-                reorder_point = round(
-                    avg_daily_eff * protection_interval
-                    + max(_safety_stock(avg_std, protection_interval, sku_service_level,
-                                        sku_risk, share,
-                                        avg_daily=avg_daily_eff, lead_time_std=lt_std_periods,
-                                        review_period=review_periods,
-                                        service_target=service_target),
-                          _min_stock_floor(stock)), 2)
+                # The cushion inside it (model safety stock, or the buyer's own
+                # minimum when that is larger), carried on the row: the
+                # optimizer holds this warehouse's projected stock at or above
+                # it (`optimizer_service.build_optimization_input`).
+                wh_safety = round(max(
+                    _safety_stock(avg_std, protection_interval, sku_service_level,
+                                  sku_risk, share,
+                                  avg_daily=avg_daily_eff, lead_time_std=lt_std_periods,
+                                  review_period=review_periods,
+                                  service_target=service_target),
+                    _min_stock_floor(stock)), 2)
+                reorder_point = round(avg_daily_eff * protection_interval + wh_safety, 2)
                 reorder_point_days = reorder_point / avg_daily_eff if avg_daily_eff > 0 else 9999.0
                 # `lt_periods` (plain lead time), not the protection interval —
                 # see the identical comment at the aggregated call site. The
@@ -4040,6 +4044,7 @@ def get_inventory_status_by_warehouse(
                 signal = "SIN_DATOS"
                 recommended = None
                 reorder_point = None
+                wh_safety = None
                 events_applied = []
                 adjustments_applied = []
                 committed_applied = []
@@ -4088,6 +4093,8 @@ def get_inventory_status_by_warehouse(
                                        if lt_std_days is not None else None),
                 "lead_time_std_source": lt_std_source,
                 "reorder_point": reorder_point,
+                # Units, the cushion `reorder_point` carries (None without a signal).
+                "safety_stock": wh_safety,
                 "signal": signal,
                 "signal_thresholds": sku_thresholds,
                 # Why this row has no signal, when the reason is something the

@@ -470,7 +470,11 @@ class TestSerializeOptimizationResult:
              # Built by hand, not by build_optimization_input: no basis recorded.
              "stockout_cost_basis": None,
              # Solved by the MILP, not sized like the Panel (math audit O1).
-             "sized_like_panel": False, "horizon_extended": False},
+             "sized_like_panel": False, "horizon_extended": False,
+             # Built by hand with no safety stock: no floor to report
+             # (fix round 2).
+             "safety_stock": None, "safety_stock_shortfall": None,
+             "safety_stock_met": None},
         ]
         assert out["extended_lines"] == 0
         assert out["transfers"] == [

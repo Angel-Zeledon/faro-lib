@@ -2360,6 +2360,14 @@ export default function HoyPage() {
                 {t('hoy.optimizer_line_extended', { days: order.effective_horizon_days })}
                </span>
               )}
+              {order.safety_stock_met === false && order.safety_stock != null && (
+               <span style={{ display: 'block', fontSize: 11.5, color: 'var(--warning)', marginTop: 2 }}>
+                {t('hoy.optimizer_line_below_safety', {
+                 units: order.safety_stock_shortfall ?? 0,
+                 safety: order.safety_stock,
+                })}
+               </span>
+              )}
              </span>
              {/* Writes a PO in one click, so it is refused for a viewer — and
                  it has no catch of its own: the failure surfaced only as the

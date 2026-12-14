@@ -128,21 +128,25 @@ def test_the_optimizer_opens_on_the_semaforos_usable_stock(expiring, client, aut
     assert inp.stock0[(expiring["sku"], "principal")] == wh["usable_stock"] == 100.0
 
     # Same opening balance, so the plan buys what the usable stock cannot
-    # cover over its 30 days: 300 of demand - 100 usable = 200 (it planned 0
-    # on the shelf's 300). The MILP has no safety-stock term, so this is
-    # the horizon's shortfall rather than the semáforo's 59.
+    # cover over its 30 days plus the safety stock it must still hold at the
+    # end (fix round 2): 300 of demand + 18.1 - 100 usable = 218.1 -> 219
+    # (the floor is held in whole units, ceil(18.1) = 19). It planned 0 on
+    # the shelf's 300, and 200 before the floor existed.
     plan = client.get(f"/api/v1/inventory/optimize?session_id={expiring['sid']}&horizon_days=30",
                       headers=auth_headers)
     assert plan.status_code == 200, plan.text
     qty = sum(o["qty"] for o in plan.json()["data"]["orders"] if o["sku"] == expiring["sku"])
-    assert qty == 200
+    assert qty == 219
 
 
 def test_a_short_horizon_is_extended_to_lead_time_plus_review(expiring, client, auth_headers):
     """Fix round 1 ruling (optimizer horizon): a 7-day request is extended to
     the SKU's reach, L + R = 7 + 7 = 14 days, because the forecast holds 80.
-    The MILP then opens on the same usable stock and buys the shortfall over
-    those 14 days: 10 x 14 - 100 = 40 (no safety-stock term in the MILP)."""
+    Fix round 2: the MILP holds the Panel's safety stock (18.1, the per-
+    warehouse row's own figure) from the first day an order can land, so it
+    buys the Panel's quantity: 10 x 14 + 18.1 - 100 = 58.1 -> 59 (MOQ 1, no
+    case pack; the floor is held in whole units, 19, and 140 + 19 - 100 = 59).
+    It bought 40 before the floor existed."""
     lots.create_lot(expiring["tid"], expiring["sku"], "principal", "L1",
                     date.today() + timedelta(days=5), 250, "usr_test")
     plan = client.get(f"/api/v1/inventory/optimize?session_id={expiring['sid']}&horizon_days=7",
@@ -151,7 +155,36 @@ def test_a_short_horizon_is_extended_to_lead_time_plus_review(expiring, client, 
     data = plan.json()["data"]
     assert data["effective_horizon_days"] == 14
     line = next(o for o in data["orders"] if o["sku"] == expiring["sku"])
-    assert line["sized_like_panel"] is False and line["qty"] == 40
+    assert line["sized_like_panel"] is False and line["qty"] == 59
+    assert line["qty"] == _row(expiring)["recommended_qty"]
+    # Day 7 ends at 100 - 70 = 30 >= 18.1 before anything lands; every later
+    # day is held at the floor, so it is met.
+    assert line["safety_stock"] == _wh_row(expiring)["safety_stock"] == 18.1
+    assert line["safety_stock_met"] is True and line["safety_stock_shortfall"] == 0.0
+
+
+def test_a_floor_the_lead_time_cannot_reach_is_flagged_on_the_line(
+        expiring, client, auth_headers):
+    """Fix round 2: the line says when the plan leaves stock under the safety
+    stock. With 50 on hand (no lots) and 10 a day the shelf ends day 4 at 10
+    (8.1 under 18.1) and days 5..7 at 0, and nothing bought can land before
+    day 8 — the supplier's lead time is the cap. Flag: not met, 18.1 under at
+    worst.
+
+    Quantity: days 6 and 7 are lost sales in the model (no backorders), so
+    from day 8 it buys 7 x 10 + the floor in whole units, 19 = 89."""
+    supplier = _row(expiring)["supplier"]
+    inv_svc.upsert_stock(expiring["tid"], expiring["sku"], {
+        "current_stock": 50.0, "lead_time_days": 7, "moq": 1.0, "unit_cost": 2.0,
+        "supplier": supplier})
+    plan = client.get(f"/api/v1/inventory/optimize?session_id={expiring['sid']}&horizon_days=7",
+                      headers=auth_headers)
+    assert plan.status_code == 200, plan.text
+    line = next(o for o in plan.json()["data"]["orders"] if o["sku"] == expiring["sku"])
+    assert line["sized_like_panel"] is False and line["qty"] == 89
+    assert line["safety_stock"] == 18.1
+    assert line["safety_stock_met"] is False
+    assert line["safety_stock_shortfall"] == 18.1
 
 
 def test_a_reach_past_the_forecast_plans_exactly_the_semaforos_59(

@@ -187,7 +187,14 @@ class TestWhatTheHorizonReachesIsUnchanged:
 
     def test_golden_lead_10_horizon_14(self, test_tenant, test_session):
         """The audit's own control: lead 10, horizon 14 ordered 40 (buckets
-        11-14). Same plan, by the MILP."""
+        11-14). Same plan, by the MILP — plus, since fix round 2, the Panel's
+        safety stock held from the first bucket an order can land in.
+
+        By hand: lower = upper = value, so sigma_d = 0; the assumed lead-time
+        spread is sigma_L = 0.2 x 10 = 2 days; P = L = 10 (no review period
+        here). SS = 1.645 x sqrt(10 x 0 + 10^2 x 2^2) = 1.645 x 20 = 32.9,
+        held in whole units, 33. Nothing on hand, arrivals from bucket 11:
+        4 x 10 + 33 = 73."""
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=0, lead_time_days=10)
         _forecast(tid, sid, [sku])
@@ -195,8 +202,12 @@ class TestWhatTheHorizonReachesIsUnchanged:
         inp, _r, out = _plan(tid, sid, 14)
         assert inp.skus == [sku]
         assert inp.horizon == 14
-        assert _qty(out, sku) == 40
+        assert _qty(out, sku) == 73
         assert out["orders"][0]["sized_like_panel"] is False
+        assert out["orders"][0]["safety_stock"] == 32.9
+        # Buckets 1-10 end at 0, 32.9 under the floor: no order can land yet.
+        assert out["orders"][0]["safety_stock_met"] is False
+        assert out["orders"][0]["safety_stock_shortfall"] == 32.9
         assert out["extended_lines"] == 0
 
     def test_a_milp_sku_is_planned_the_same_beside_a_panel_sku(
@@ -220,7 +231,8 @@ class TestWhatTheHorizonReachesIsUnchanged:
         inp, _r, together = _plan(tid, sid, 14)
 
         assert inp.skus == [short]
-        assert _qty(together, short) == _qty(alone, short) == 40
+        # 73: see test_golden_lead_10_horizon_14.
+        assert _qty(together, short) == _qty(alone, short) == 73
         assert _qty(together, long_) == _panel_qty(tid, sid, long_)
 
 
@@ -301,8 +313,11 @@ class TestTheHorizonIsExtended:
         line = next(o for o in out["orders"] if o["sku"] == sku)
         assert line["sized_like_panel"] is False
         # Arrivals are admitted from bucket 16 (t > lead time): buckets 16-22,
-        # 7 x 10 = 70 units, nothing on hand.
-        assert line["qty"] == 70
+        # 7 x 10 = 70 units, nothing on hand — plus the Panel's safety stock
+        # (fix round 2): sigma_d = 0, sigma_L = 0.2 x 15 = 3 days, so
+        # SS = 1.645 x 10 x 3 = 49.35, held in whole units, 50. 70 + 50 = 120.
+        assert line["qty"] == 120
+        assert line["safety_stock"] == 49.35
         assert out["horizon_days"] == 14
         assert out["effective_horizon_days"] == 22
         assert out["extended_lines"] == 0
@@ -322,11 +337,12 @@ class TestTheHorizonIsExtended:
         assert next(o for o in data["orders"] if o["sku"] == sku)["sized_like_panel"] is False
 
     def test_the_variable_budget_is_respected(self, test_tenant, test_session, monkeypatch):
-        """One SKU, one warehouse: 3 variables per bucket (order, inv, short).
-        14 buckets = 42 fit a budget of 50; 22 buckets = 66 do not, so the
-        horizon stays 14 and the SKU is sized like the Panel."""
+        """One SKU, one warehouse: 4 variables per bucket (order, inv, short,
+        and `below`, the safety-stock floor of fix round 2). 14 buckets = 56
+        fit a budget of 60; 22 buckets = 88 do not, so the horizon stays 14
+        and the SKU is sized like the Panel."""
         from forecasting_core.business import optimizer as engine
-        monkeypatch.setattr(engine, "MAX_VARS_BEFORE_FALLBACK", 50)
+        monkeypatch.setattr(engine, "MAX_VARS_BEFORE_FALLBACK", 60)
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=0, lead_time_days=15)
         _forecast(tid, sid, [sku])
