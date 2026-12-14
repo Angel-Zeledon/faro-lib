@@ -102,16 +102,32 @@ def test_folded_promo_is_any_of_and_price_is_quantity_weighted(tmp_path):
     assert row["cantidad"] == "4" and row["promo"] == "1" and row["precio"] == "17.5"
 
 
-def test_fold_is_linear_in_the_number_of_repeated_groups(tmp_path):
-    import time
-    n_groups = 50_000
+def test_fold_never_masks_the_whole_frame_per_group(tmp_path, monkeypatch):
+    """Machine-independent: folding G repeated groups must not index the full
+    frame with a boolean mask once per group (O(groups x rows)). The number of
+    full-length boolean selections stays constant however many groups repeat."""
+    import numpy as np
+    import pandas as pd
+
+    n_groups = 300
     hist = tmp_path / "big.csv"
     hist.write_text("sku,fecha,cantidad\nZ0,2025-01-01,1\n", encoding="utf-8")
     lines = ["sku,fecha,cantidad"]
     for g in range(n_groups):
         d = f"2026-{1 + g % 12:02d}-{1 + g % 28:02d}"
-        lines += [f"S{g},{d},1", f"S{g},{d},2", f"S{g},{d},3", f"S{g},{d},4"]
-    t0 = time.time()
-    out, stats = merge_sales(str(hist), "\n".join(lines).encode(), ".csv",
-                             date_col="fecha", key_cols=["sku"], qty_col="cantidad")
-    assert stats["aggregated"] == 3 * n_groups and time.time() - t0 < 30
+        lines += [f"S{g},{d},{q}" for q in (1, 2, 3, 4)]
+    big = 4 * n_groups
+    masks = {"n": 0}
+    real = pd.DataFrame.__getitem__
+
+    def spy(self, key):
+        arr = key if isinstance(key, (np.ndarray, pd.Series)) else None
+        if arr is not None and arr.dtype == bool and len(self) >= big and len(arr) == len(self):
+            masks["n"] += 1
+        return real(self, key)
+
+    monkeypatch.setattr(pd.DataFrame, "__getitem__", spy)
+    _, stats = merge_sales(str(hist), "\n".join(lines).encode(), ".csv",
+                           date_col="fecha", key_cols=["sku"], qty_col="cantidad")
+    assert stats["aggregated"] == 3 * n_groups
+    assert masks["n"] < 20, masks["n"]

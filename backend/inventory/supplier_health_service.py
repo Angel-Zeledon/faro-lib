@@ -270,8 +270,8 @@ def get_lead_time_deviations(tenant_id: str) -> list[dict]:
     # email fired: a supplier whose history was SPLIT looked exactly like a
     # supplier with too little history.
     #
-    # The display name is the first spelling seen in the (already ordered)
-    # rows, so the alert is keyed the same way the scorecard keys its row.
+    # The display name is `display_spelling` (the alphabetically first
+    # spelling), the same rule the scorecard names its row with.
     by_supplier: dict[str, list[dict]] = {}
     display_name: dict[str, str] = {}
     for r in rows:
