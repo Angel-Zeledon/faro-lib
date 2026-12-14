@@ -13,6 +13,10 @@ def promo_daily_demand(base_per_day: float, *, start: date, end: date, uplift_pc
     With ``horizon_end=None`` the map covers ``start .. end + dip_days``; otherwise it covers
     ``start .. horizon_end`` (clipped, or padded with base demand).
     """
+    if end < start:
+        raise ValueError(f"promo end {end} is before start {start}")
+    if dip_pct > 100:
+        raise ValueError(f"dip_pct must be at most 100, got {dip_pct}")
     last = horizon_end if horizon_end is not None else end + timedelta(days=dip_days)
     out: dict[date, float] = {}
     d = start
@@ -46,5 +50,7 @@ class Leftover:
 
 def projected_leftover(stock_at_start: float, demand: Mapping[date, float]) -> Leftover:
     """Stock minus total demand through the last modelled day, floored at 0 with the shortfall reported."""
+    if not demand:
+        raise ValueError("demand is empty: the horizon has no days to project over")
     balance = stock_at_start - sum(demand.values())
     return Leftover(leftover=max(0.0, balance), shortfall=max(0.0, -balance), on=max(demand))

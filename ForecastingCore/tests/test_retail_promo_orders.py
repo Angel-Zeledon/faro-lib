@@ -49,3 +49,15 @@ def test_leftover():
     assert r.leftover == pytest.approx(88.5) and r.shortfall == 0.0 and r.on == date(2027, 3, 21)
     r = projected_leftover(300, _demand())
     assert r.leftover == 0.0 and r.shortfall == pytest.approx(11.5)
+
+
+def test_input_validation():
+    with pytest.raises(ValueError, match="empty"):
+        projected_leftover(100, {})
+    with pytest.raises(ValueError, match="end"):
+        promo_daily_demand(10.0, start=END, end=START, uplift_pct=80)
+    with pytest.raises(ValueError, match="dip_pct"):
+        promo_daily_demand(10.0, start=START, end=END, uplift_pct=80, dip_days=3, dip_pct=101)
+    # a 100 % dip is allowed (zero demand)
+    d = promo_daily_demand(10.0, start=START, end=END, uplift_pct=80, dip_days=1, dip_pct=100)
+    assert d[date(2027, 3, 15)] == 0.0
