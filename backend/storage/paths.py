@@ -153,6 +153,11 @@ def training_log_file(tenant_id: str, session_id: str, job_id: str) -> Path:
 def load_dir(tenant_id: str, load_id: str) -> Path:
     return _base() / tenant_id / "loads" / load_id
 
+def all_load_dirs():
+    """Every load folder of every tenant (for the worker's housekeeping)."""
+    return sorted(_base().glob("*/loads/*"))
+
+
 def load_raw_jsonl(tenant_id: str, load_id: str) -> Path:
     return load_dir(tenant_id, load_id) / "raw.jsonl"
 

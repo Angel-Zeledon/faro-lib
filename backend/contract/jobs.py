@@ -30,6 +30,7 @@ import os
 import shutil
 import re
 import threading
+import time
 import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
@@ -147,19 +148,65 @@ def staging_workdir(load: dict, owner: str) -> Path:
     return folder
 
 
+_PUBLISH_RETRY_SECONDS = 0.2
+_PUBLISH_RETRIES = 5
+
+
+def _rename_aside(final: Path, aside: Path) -> None:
+    """Move `staging/` out of the way. On Windows the rename fails while anything holds a file in it
+    open (a scanner, a reader), so it is retried a few times before the attempt is given up."""
+    for attempt in range(_PUBLISH_RETRIES):
+        try:
+            os.replace(final, aside)
+            return
+        except PermissionError:
+            if attempt == _PUBLISH_RETRIES - 1:
+                raise
+            time.sleep(_PUBLISH_RETRY_SECONDS)
+
+
 def publish_staging(load: dict, owner: str, workdir: Path) -> Path:
-    """Move a finished attempt's parts to `staging/`, replacing earlier ones, while `owner` holds the
-    lease: the check and the rename sit under a row share lock, which a takeover has to wait for."""
+    """Make a finished attempt's parts the load's `staging/`, while `owner` holds the lease (checked
+    under a row share lock a takeover has to wait for). The old parts are renamed aside first, the
+    new folder renamed into place, and the old ones deleted best-effort: there is no moment with a
+    half-replaced `staging/`. When the old ones cannot be moved the attempt fails cleanly with
+    `contract_staging_busy` and nothing of it is left behind."""
     final = paths.load_staging_dir(load["tenant_id"], load["id"])
-    with transaction() as conn:
-        held = query_one("SELECT id FROM data_loads WHERE id = %s AND lease_owner = %s FOR SHARE",
-                         (load["id"], owner), conn=conn)
-        if held is None:
-            shutil.rmtree(workdir, ignore_errors=True)
-            raise loads.lease_lost(load["id"])
-        shutil.rmtree(final, ignore_errors=True)
-        os.replace(workdir, final)
+    aside = final.with_name(f"staging.old-{uuid.uuid4().hex[:8]}")
+    try:
+        with transaction() as conn:
+            held = query_one("SELECT id FROM data_loads WHERE id = %s AND lease_owner = %s FOR SHARE",
+                             (load["id"], owner), conn=conn)
+            if held is None:
+                raise loads.lease_lost(load["id"])
+            if final.exists():
+                try:
+                    _rename_aside(final, aside)
+                except PermissionError as exc:
+                    raise AppError("contract_staging_busy", "The previous staged rows are in use.",
+                                   status_code=409, params={"load_id": load["id"]}) from exc
+            os.replace(workdir, final)
+    except BaseException:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise
+    shutil.rmtree(aside, ignore_errors=True)
     return final
+
+
+def sweep_orphan_staging(max_age_seconds: float = LEASE_SECONDS) -> int:
+    """At worker start: delete scratch (`staging.tmp-*`) and moved-aside (`staging.old-*`) folders
+    older than a lease, left by an attempt that died. Returns how many were removed."""
+    cutoff = time.time() - max_age_seconds
+    removed = 0
+    for folder in paths.all_load_dirs():
+        for orphan in (*folder.glob("staging.tmp-*"), *folder.glob("staging.old-*")):
+            try:
+                if orphan.is_dir() and orphan.stat().st_mtime < cutoff:
+                    shutil.rmtree(orphan)
+                    removed += 1
+            except OSError:
+                log.warning("could not remove orphaned staging folder %s", orphan)
+    return removed
 
 
 def _jsonl_headers(path: Path) -> tuple[list[str], int]:
@@ -391,6 +438,12 @@ def loop(stop: Optional[threading.Event] = None, worker_id: Optional[str] = None
     wid = worker_id or default_worker_id()
     slots = max(1, concurrency or settings.max_concurrent_jobs)
     running: set[Future] = set()
+    try:
+        swept = sweep_orphan_staging()
+        if swept:
+            log.info("Contract load loop: removed %d orphaned staging folder(s)", swept)
+    except Exception:  # noqa: BLE001 - housekeeping must not stop the loop
+        log.exception("could not sweep orphaned staging folders")
     log.info("Contract load loop started (id=%s, concurrency=%d)", wid, slots)
     with ThreadPoolExecutor(max_workers=slots, thread_name_prefix="contract-load") as pool:
         while not stop.is_set():
