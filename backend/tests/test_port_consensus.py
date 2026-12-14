@@ -135,7 +135,8 @@ class TestSettings:
         d = client.get("/api/v1/consensus/settings", headers=auth_headers).json()["data"]
         assert d["configured"] is False and d["updated"] is None
         assert d["functions"] == ["sales", "finance", "operations"]
-        assert d["settings"]["rule"] == "priority" and d["settings"]["cap_up_bp"] == 100000
+        assert d["settings"]["rule"] == "priority"
+        assert (d["settings"]["cap_down_bp"], d["settings"]["cap_up_bp"]) == (-5000, 5000)
         assert len(d["reasons"]) == 11 and d["reasons"][0] == "promotion"
         assert d["can_approve"] is True and d["approver_count"] == 1
         assert isinstance(d["candidates"], list) and len(d["candidates"]) == 2
@@ -364,6 +365,33 @@ class TestPreview:
                           headers=auth_headers).json()["data"]["lines"]["items"][0]
         assert line["pct_bp"] == 2000 and line["source"] == "sales"
         assert line["inputs"][0]["pct_bp"] == 9000 and line["inputs"][0]["capped"] is True
+
+    def test_the_starting_rule_caps_at_50_pct_both_ways(self, client, auth_headers, env):
+        """Bullwhip guard (supply-chain audit 2026-12-13): the rule a company is
+        offered caps any function at +/-50%, so an +80% "override" saved with the
+        starting point reaches planning as +50%, marked capped."""
+        d = client.get("/api/v1/consensus/settings", headers=auth_headers).json()["data"]
+        start = d["settings"]
+        assert (start["cap_down_bp"], start["cap_up_bp"]) == (-5000, 5000)
+        _settings(client, auth_headers, rule=start["rule"], priority=start["priority"],
+                  weights=start["weights"], cap_down_bp=start["cap_down_bp"], cap_up_bp=start["cap_up_bp"])
+        r = _submit(client, auth_headers, env["sid"], bp=8000)
+        assert r.status_code in (200, 201), r.text
+        line = client.get(f"/api/v1/sessions/{env['sid']}/consensus/preview",
+                          headers=auth_headers).json()["data"]["lines"]["items"][0]
+        assert line["pct_bp"] == 5000
+        assert line["inputs"][0]["pct_bp"] == 8000 and line["inputs"][0]["capped"] is True
+        row = query_one("SELECT cap_down_bp, cap_up_bp FROM consensus_settings WHERE tenant_id = %s",
+                        (env["tid"],))
+        assert (row["cap_down_bp"], row["cap_up_bp"]) == (-5000, 5000)
+
+    def test_a_company_may_still_widen_the_caps(self, client, auth_headers, env):
+        r = _settings(client, auth_headers, cap_down_bp=-10000, cap_up_bp=100000)
+        assert r.status_code == 200, r.text
+        _submit(client, auth_headers, env["sid"], bp=8000)
+        line = client.get(f"/api/v1/sessions/{env['sid']}/consensus/preview",
+                          headers=auth_headers).json()["data"]["lines"]["items"][0]
+        assert line["pct_bp"] == 8000 and line["inputs"][0]["capped"] is False
 
     def test_preview_pages_and_filters_by_sku(self, client, auth_headers, env):
         _settings(client, auth_headers)

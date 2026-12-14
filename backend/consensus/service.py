@@ -36,8 +36,15 @@ REASONS = ("promotion", "price_change", "new_customer", "lost_customer", "season
            "market_news", "data_error", "budget_target", "capacity_constraint", "other")
 MAX_NOTE_LENGTH = 300
 MAX_SPAN_DAYS = 400
+# The widest a submission or a company's caps may go: demand cannot fall below
+# zero nor claim a tenfold jump. A company's admin sets its own caps inside it.
 MIN_BP = -10_000
 MAX_BP = 100_000
+# The caps a company starts from: +/-50% (supply-chain audit 2026-12-13). A
+# +200% "override" agreed in a meeting is the bullwhip's favourite door; a
+# company that needs more widens its own caps, up to MIN_BP..MAX_BP.
+DEFAULT_CAP_DOWN_BP = -5_000
+DEFAULT_CAP_UP_BP = 5_000
 # Current submissions one forecast may hold, lines one version may freeze, and
 # versions one company keeps.
 MAX_CURRENT_SUBMISSIONS = 20_000
@@ -154,7 +161,8 @@ def settings_response(user: CurrentUser) -> dict:
     else:
         # Shown as a starting point in the form; `configured: false` says nobody chose it.
         rule = rule_json({"rule": "priority", "priority": list(FUNCTIONS),
-                          "weights": {f: 1 for f in FUNCTIONS}, "cap_down_bp": MIN_BP, "cap_up_bp": MAX_BP})
+                          "weights": {f: 1 for f in FUNCTIONS},
+                          "cap_down_bp": DEFAULT_CAP_DOWN_BP, "cap_up_bp": DEFAULT_CAP_UP_BP})
         updated = None
     candidates: Any = None
     if user.role == "admin":
