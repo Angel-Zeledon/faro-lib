@@ -170,6 +170,32 @@ def _jsonl_headers(path: Path) -> tuple[list[str], int]:
     return first, count
 
 
+def _materialise_push(load: dict, path: Path, owner: Optional[str]) -> dict:
+    """A large JSON push is stored as sent (`raw.json`); the rows are read here, not in the API, and
+    written as the normalised `raw.jsonl` every later step reads. The body's `entity`, when the push
+    did not name one in its query, is taken from it."""
+    import json
+    unreadable = _Block(Issue("contract.file.unreadable", "block", {"name": path.name}))
+    try:
+        with open(path, "rb") as fh:
+            body = json.load(fh)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise unreadable from exc
+    rows = body.get("rows") if isinstance(body, dict) else None
+    if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
+        raise unreadable
+    raw = paths.load_raw_jsonl(load["tenant_id"], load["id"])
+    loads._write_jsonl(raw, rows)
+    entity = body.get("entity") if isinstance(body.get("entity"), str) else None
+    row = query_one(
+        """UPDATE data_loads SET file_path = %s, entity = COALESCE(entity, %s), updated_at = NOW()
+           WHERE id = %s AND (%s::text IS NULL OR lease_owner = %s) RETURNING *""",
+        (str(raw), entity, load["id"], owner, owner))
+    if row is None:
+        raise loads.lease_lost(load["id"])
+    return loads._clean(row)
+
+
 def _resolve_entity(load: dict, headers: list[str]) -> Optional[str]:
     """The entity named on the load, else the one answered on screen, else the one whose headers the
     file matches at least 80 %."""
@@ -214,6 +240,9 @@ def _stage(load: dict, owner: Optional[str]) -> dict:
     if path is None or not path.exists():
         raise _Block(Issue("contract.file.unreadable", "block", {"name": _file_name(load)}))
     _check_size(load, path)
+    if path.suffix.lower() == ".json":
+        load = _materialise_push(load, path, owner)
+        path = Path(load["file_path"])
     if not _version_supported((load.get("manifest") or {}).get("contract_version")):
         raise _Block(Issue("contract.file.version_unsupported", "block",
                            {"version": str(load["manifest"]["contract_version"])}))

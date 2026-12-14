@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from backend.config import settings
+from backend.errors import AppError
 from backend.storage import paths
 
 BLOCK = 1 << 20
@@ -31,14 +32,18 @@ class FileTooLarge(Exception):
         return {"size_mb": round(self.size_bytes / MB, 1), "limit_mb": round(self.limit_bytes / MB)}
 
 
+ALLOWED_SUFFIXES = frozenset({".csv", ".tsv", ".txt", ".xlsx", ".xls", ".json", ".parquet", ".zip"})
+
+
 def size_cap_bytes(tenant_id: str) -> int:
-    """The plan's ceiling per upload (`max_dataset_size_mb`), or the installation's
-    (`MAX_UPLOAD_SIZE_MB`) when the plan has none. The same rule as the HTTP route's."""
+    """The ceiling per upload: the smaller of the plan's `max_dataset_size_mb` and the installation's
+    `MAX_UPLOAD_SIZE_MB`. The installation ceiling always applies; plan numbers are unchanged."""
     from backend.entitlements.service import tenant_limits
     from backend.tenants.service import get_tenant
     tenant = get_tenant(tenant_id)
     plan_max_mb = tenant_limits(tenant)["max_dataset_size_mb"] if tenant else None
-    return int(plan_max_mb or settings.max_upload_size_mb) * MB
+    limits = [int(mb) for mb in (plan_max_mb, settings.max_upload_size_mb) if mb]
+    return min(limits) * MB
 
 
 def uncompressed_bytes(path: Path) -> int:
@@ -71,6 +76,9 @@ def stream_upload(tenant_id: str, load_id: str, upload: Any, *,
     Raises `FileTooLarge` past the ceiling (the plan's, unless `cap_bytes` is given) with nothing left on disk."""
     cap = size_cap_bytes(tenant_id) if cap_bytes is None else cap_bytes
     suffix = Path(upload.filename or "").suffix.lower()
+    if suffix not in ALLOWED_SUFFIXES:       # also keeps NTFS stream names ("a.csv:x") out of the path
+        raise AppError("contract_file_type_unsupported", f"File type '{suffix}' is not supported.",
+                       status_code=422, params={"suffix": suffix})
     folder = paths.load_dir(tenant_id, load_id)
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / f"raw{suffix}"

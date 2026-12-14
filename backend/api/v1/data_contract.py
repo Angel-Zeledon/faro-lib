@@ -7,24 +7,22 @@ and applying or undoing is asked for here and done by the worker (`contract.appl
 from __future__ import annotations
 
 import json
-from pathlib import Path
+import tempfile
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 
 from backend.auth.guards import CurrentUser, get_current_user, require_analyst_or_above
-from backend.config import settings
-from backend.contract import appliers, loads
+from backend.contract import appliers, loads, upload as uploads
 from backend.contract.manifest import parse_manifest
 from backend.errors import AppError
 from backend.schemas.common import ok
-from backend.storage import paths
-from backend.utils.ids import generate_id
 
 router = APIRouter(prefix="/contract/v2", tags=["data-contract"])
 
-_UPLOAD_SUFFIXES = {".csv", ".tsv", ".txt", ".xlsx", ".xls", ".json", ".parquet", ".zip"}
 _REJECTED_FORMATS = {"csv", "xlsx"}
 
 
@@ -48,15 +46,6 @@ def _check_entity(entity: Optional[str]) -> None:
                        status_code=422, params={"entity": entity})
 
 
-def _size_cap(user: CurrentUser) -> int:
-    """The plan's ceiling per upload (`max_dataset_size_mb`), or the installation's when the plan has none."""
-    from backend.entitlements.service import tenant_limits
-    from backend.tenants.service import get_tenant
-    tenant = get_tenant(user.tenant_id)
-    plan_max_mb = tenant_limits(tenant)["max_dataset_size_mb"] if tenant else None
-    return int(plan_max_mb or settings.max_upload_size_mb) * 1024 * 1024
-
-
 def _refuse_size(user: CurrentUser, size: int, cap: int) -> None:
     from backend.datasets.service import _enforce_dataset_size
     from backend.utils.uploads import too_large
@@ -65,82 +54,90 @@ def _refuse_size(user: CurrentUser, size: int, cap: int) -> None:
         raise too_large(size, cap)
 
 
-async def _store_upload(user: CurrentUser, file) -> Path:
-    """Stream the upload to a temporary file inside the tenant's folder, refusing past the plan's ceiling."""
+# A JSON push up to this size is read here (it is no bigger than a preview) and keeps the early
+# checks and the normalised-rows idempotency. A bigger one is stored as sent, in `raw.json`, and the
+# worker reads the rows: the API process never parses a large body.
+_PUSH_INLINE_BYTES = 2 * 1024 * 1024
 
-    suffix = Path(file.filename or "").suffix.lower()
-    if suffix not in _UPLOAD_SUFFIXES:
-        raise AppError("contract_file_type_unsupported", f"File type '{suffix}' is not supported.",
-                       status_code=422, params={"suffix": suffix})
-    cap = _size_cap(user)
-    incoming = paths.load_dir(user.tenant_id, "_incoming")
-    incoming.mkdir(parents=True, exist_ok=True)
-    dest = incoming / f"{generate_id('up')}{suffix}"
-    size = 0
-    try:
-        with open(dest, "wb") as fh:
-            while True:
-                block = await file.read(1 << 20)
-                if not block:
-                    break
-                size += len(block)
-                _refuse_size(user, size, cap)
-                fh.write(block)
-    except BaseException:
-        dest.unlink(missing_ok=True)
-        raise
-    return dest
+
+async def _spool_body(request: Request, cap: int) -> tempfile.SpooledTemporaryFile:
+    """The request body in a spooled temp file, stopping one byte past `cap` (an over-the-cap body
+    is then refused by the upload path with the size it was caught at)."""
+    spool = tempfile.SpooledTemporaryFile(max_size=1 << 20)
+    total = 0
+    async for block in request.stream():
+        total += len(block)
+        spool.write(block)
+        if total > cap:
+            break
+    spool.seek(0)
+    return spool
+
+
+def _envelope(raw: Any, request: Request) -> tuple[dict, Optional[str], Optional[str], Optional[str]]:
+    manifest = parse_manifest(raw.get("manifest") if isinstance(raw, dict) else request.query_params.get("manifest"))
+    source = request.query_params
+    get = (lambda k: raw.get(k)) if isinstance(raw, dict) else (lambda k: source.get(k))
+    entity = get("entity") or manifest.get("entity")
+    return manifest, entity, get("source_id") or manifest.get("source_id"), get("recipe_id") or manifest.get("recipe_id")
 
 
 @router.post("/loads", status_code=202)
 async def create_load(request: Request, user: CurrentUser = Depends(require_analyst_or_above)):
     """Register a load: a multipart `file` (with optional `entity`, `source_id`, `manifest`) or JSON
-    `{entity, rows, source_id, recipe_id?}` pushed by an integration. Answers 202 at once."""
+    `{entity, rows, source_id, recipe_id?}` pushed by an integration. Answers 202 at once. Files and
+    large pushes are streamed to disk; the worker reads them."""
+    cap = uploads.size_cap_bytes(user.tenant_id)
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit():
+        _refuse_size(user, int(declared), cap)     # refused before a byte of the body is read
     content_type = (request.headers.get("content-type") or "").lower()
-    stored: Optional[Path] = None
     rows = None
+    file = None
     if content_type.startswith("multipart/form-data"):
         form = await request.form()
-        upload = form.get("file")
-        if upload is None or not hasattr(upload, "read"):
+        file = form.get("file")
+        if file is None or not hasattr(file, "read"):
             raise AppError("contract_file_missing", "Send the file in the 'file' field.", status_code=422)
         manifest = parse_manifest(form.get("manifest"))
         entity = form.get("entity") or manifest.get("entity")
         source_id = form.get("source_id") or manifest.get("source_id")
         recipe_id = form.get("recipe_id") or manifest.get("recipe_id")
-        stored = await _store_upload(user, upload)
     else:
-        cap = _size_cap(user)
-        declared = request.headers.get("content-length", "")
-        if declared.isdigit():
-            _refuse_size(user, int(declared), cap)     # refused before a byte of the body is read
-        raw_body = await request.body()
-        _refuse_size(user, len(raw_body), cap)         # a sender that did not declare its length
-        try:
-            body = json.loads(raw_body)
-        except ValueError:
-            raise AppError("contract_body_invalid", "Send a JSON object or a multipart file.", status_code=422)
-        if not isinstance(body, dict):
-            raise AppError("contract_body_invalid", "Send a JSON object or a multipart file.", status_code=422)
-        rows = body.get("rows")
-        if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
-            raise AppError("contract_rows_invalid", "`rows` must be a non-empty list of objects.",
-                           status_code=422)
-        manifest = parse_manifest(body.get("manifest"))
-        entity = body.get("entity") or manifest.get("entity")
-        source_id = body.get("source_id") or manifest.get("source_id")
-        recipe_id = body.get("recipe_id") or manifest.get("recipe_id")
+        spool = await _spool_body(request, cap)
+        size = spool.seek(0, 2)
+        spool.seek(0)
+        if size > _PUSH_INLINE_BYTES or size > cap:
+            manifest = parse_manifest(request.query_params.get("manifest"))
+            entity = request.query_params.get("entity") or manifest.get("entity")
+            source_id = request.query_params.get("source_id") or manifest.get("source_id")
+            recipe_id = request.query_params.get("recipe_id") or manifest.get("recipe_id")
+            file = UploadFile(file=spool, filename="push.json")
+        else:
+            try:
+                body = json.loads(spool.read())
+            except ValueError:
+                raise AppError("contract_body_invalid", "Send a JSON object or a multipart file.", status_code=422)
+            finally:
+                spool.close()
+            if not isinstance(body, dict):
+                raise AppError("contract_body_invalid", "Send a JSON object or a multipart file.", status_code=422)
+            rows = body.get("rows")
+            if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
+                raise AppError("contract_rows_invalid", "`rows` must be a non-empty list of objects.",
+                               status_code=422)
+            manifest, entity, source_id, recipe_id = _envelope(body, request)
+    _check_entity(entity)
+    if entity:
+        manifest = {**manifest, "entity": entity}
     try:
-        _check_entity(entity)
-        if entity:
-            manifest = {**manifest, "entity": entity}
-        load = loads.create_load(
-            user.tenant_id, user.user_id, source_id=source_id or f"ui:{user.user_id}", entity=entity,
-            manifest=manifest, file_path=str(stored) if stored else None, rows=rows, recipe_id=recipe_id)
-    except BaseException:
-        if stored is not None:
-            stored.unlink(missing_ok=True)
-        raise
+        load = await run_in_threadpool(
+            lambda: loads.create_load(
+                user.tenant_id, user.user_id, source_id=source_id or f"ui:{user.user_id}", entity=entity,
+                manifest=manifest, rows=rows, recipe_id=recipe_id, upload=file))
+    finally:
+        if file is not None:
+            file.file.close()
     return ok({"load_id": load["id"], "status": load["status"], "no_changes_of": load["no_changes_of"]})
 
 

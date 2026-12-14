@@ -3678,7 +3678,7 @@
      "tag": "data-contract",
      "scope": "write",
      "summary": "Create Load",
-     "description": "Register a load: a multipart `file` (with optional `entity`, `source_id`, `manifest`) or JSON `{entity, rows, source_id, recipe_id?}` pushed by an integration. Answers 202 at once.",
+     "description": "Register a load: a multipart `file` (with optional `entity`, `source_id`, `manifest`) or JSON `{entity, rows, source_id, recipe_id?}` pushed by an integration. Answers 202 at once. Files and large pushes are streamed to disk; the worker reads them.",
      "parameters": [],
      "request_body": null,
      "success_status": 202,

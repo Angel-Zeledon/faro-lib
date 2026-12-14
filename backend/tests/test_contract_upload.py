@@ -767,3 +767,144 @@ def test_the_not_staged_error_is_in_every_language():
     text = (Path(__file__).resolve().parents[2] / "Frontend" / "src" / "i18n" / "translations.ts").read_text(encoding="utf-8")
     for code in ("contract_load_not_staged", "contract_load_retried"):
         assert len(__import__("re").findall(rf"['\"]errors\.{code}['\"]:", text)) == 3
+
+
+# ── Fix round 1: one upload path ─────────────────────────────────────────────
+
+def _chunked_multipart(filename: str, content: bytes, fields: dict | None = None):
+    boundary = "stockai-test-boundary"
+    parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in (fields or {}).items()]
+    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+                 f"Content-Type: application/octet-stream\r\n\r\n".encode())
+    parts.append(content)
+    parts.append(f"\r\n--{boundary}--\r\n".encode())
+    return {"content-type": f"multipart/form-data; boundary={boundary}"}, (p for p in parts)   # a generator: no Content-Length
+
+
+def test_the_cap_is_the_smaller_of_the_plan_and_the_installation(test_tenant, monkeypatch):
+    import backend.entitlements.service as entitlements
+    from backend.config import settings
+    tid = test_tenant["id"]
+    monkeypatch.setattr(settings, "max_upload_size_mb", 200)
+    monkeypatch.setattr(entitlements, "tenant_limits", lambda tenant: {"max_dataset_size_mb": 5})
+    assert upload.size_cap_bytes(tid) == 5 * MB
+    monkeypatch.setattr(settings, "max_upload_size_mb", 3)
+    assert upload.size_cap_bytes(tid) == 3 * MB                         # the installation ceiling always applies
+    monkeypatch.setattr(entitlements, "tenant_limits", lambda tenant: {"max_dataset_size_mb": None})
+    assert upload.size_cap_bytes(tid) == 3 * MB
+
+
+def test_the_route_has_one_upload_path():
+    from backend.api.v1 import data_contract
+    assert not hasattr(data_contract, "_store_upload") and not hasattr(data_contract, "_size_cap")
+
+
+def test_a_chunked_multipart_past_the_cap_is_a_failed_load_with_no_file(client, analyst_headers, test_tenant, tmp_path, monkeypatch):
+    tid = test_tenant["id"]
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 1000)
+    headers, body = _chunked_multipart("big.csv", b"a,b\n" + b"1,2\n" * 2000, {"entity": "suppliers"})
+    resp = client.post(f"{BASE}/loads", headers={**analyst_headers, **headers}, content=body)
+    assert resp.status_code == 202, resp.text
+    data = resp.json()["data"]
+    assert data["status"] == "failed"
+    row = query_one("SELECT status, error, file_path FROM data_loads WHERE id = %s", (data["load_id"],))
+    assert (row["status"], row["error"], row["file_path"]) == ("failed", "contract.file.too_large", None)
+    assert query_one("SELECT severity FROM data_load_issues WHERE load_id = %s", (data["load_id"],))["severity"] == "block"
+    assert not list((tmp_path / tid / "loads" / data["load_id"]).glob("raw*"))
+
+
+def test_multipart_content_length_is_checked_before_the_form_is_parsed(client, analyst_headers, test_tenant, monkeypatch):
+    from starlette.requests import Request
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 200)
+
+    async def never(self, *a, **k):
+        raise AssertionError("the form was parsed")
+
+    monkeypatch.setattr(Request, "form", never)
+    resp = client.post(f"{BASE}/loads", headers=analyst_headers,
+                       files={"file": ("p.csv", b"name\n" + b"A\n" * 500, "text/csv")}, data={"entity": "suppliers"})
+    assert resp.status_code == 413 and resp.json()["error_code"] == "file_too_large"
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (test_tenant["id"],))["n"] == 0
+
+
+def test_a_chunked_json_push_past_the_cap_is_a_failed_load(client, analyst_headers, test_tenant, monkeypatch):
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 300)
+    body = json.dumps({"entity": "suppliers", "rows": ROWS * 20}).encode()
+    resp = client.post(f"{BASE}/loads", headers={**analyst_headers, "content-type": "application/json"},
+                       content=(body[i:i + 100] for i in range(0, len(body), 100)))
+    assert resp.status_code == 202 and resp.json()["data"]["status"] == "failed"
+    row = query_one("SELECT error, file_path FROM data_loads WHERE id = %s", (resp.json()["data"]["load_id"],))
+    assert (row["error"], row["file_path"]) == ("contract.file.too_large", None)
+
+
+def test_a_large_json_push_is_stored_raw_and_materialised_by_the_worker(client, analyst_headers, test_tenant, monkeypatch):
+    from backend.api.v1 import data_contract
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    monkeypatch.setattr(data_contract, "_PUSH_INLINE_BYTES", 50)
+    body = {"entity": "suppliers", "rows": ROWS}
+    resp = client.post(f"{BASE}/loads?source_id=erp", headers=analyst_headers, json=body)
+    assert resp.status_code == 202, resp.text
+    load_id = resp.json()["data"]["load_id"]
+    row = query_one("SELECT * FROM data_loads WHERE id = %s", (load_id,))
+    assert Path(row["file_path"]).name == "raw.json" and row["status"] == "received" and row["source_id"] == "erp"
+    assert json.loads(Path(row["file_path"]).read_bytes()) == body
+    assert jobs.run_once("w1") is True
+    row = query_one("SELECT * FROM data_loads WHERE id = %s", (load_id,))
+    assert (row["status"], row["entity"], row["counts"]) == ("validated", "suppliers", {"rows_in": 5})
+    assert Path(row["file_path"]).name == "raw.jsonl"
+    assert len(Path(row["file_path"]).read_text(encoding="utf-8").splitlines()) == 5
+
+
+def test_a_push_that_is_not_rows_is_unreadable(test_tenant, tmp_path):
+    tid = test_tenant["id"]
+    path = tmp_path / "raw.json"
+    path.write_text(json.dumps({"entity": "suppliers", "rows": "nope"}))
+    load = loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, file_path=str(path))
+    jobs.run_once("w1")
+    row = query_one("SELECT status, error FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["error"]) == ("failed", "contract.file.unreadable")
+
+
+def test_only_listed_file_types_are_stored(client, analyst_headers, test_tenant):
+    tid = test_tenant["id"]
+    for name in ("evil.exe", "data.csv:stream", "noext"):
+        up = UploadFile(file=__import__("io").BytesIO(b"a\n1\n"), filename=name)
+        with pytest.raises(Exception) as exc:
+            upload.stream_upload(tid, "load_x", up, cap_bytes=MB)
+        assert getattr(exc.value, "code", "") == "contract_file_type_unsupported"
+    resp = client.post(f"{BASE}/loads", headers=analyst_headers, files={"file": ("evil.exe", b"MZ", "application/octet-stream")})
+    assert resp.status_code == 422 and resp.json()["error_code"] == "contract_file_type_unsupported"
+    assert query_one("SELECT COUNT(*) AS n FROM data_loads WHERE tenant_id = %s", (tid,))["n"] == 0
+
+
+def test_the_matched_twin_is_share_locked_while_the_no_changes_load_is_written(test_tenant, monkeypatch):
+    import os
+    import psycopg2
+    tid = test_tenant["id"]
+    register_applier(SupplierApplier())
+    one = loads.create_load(tid, None, source_id="src", entity="suppliers", manifest={}, rows=ROWS)
+    _ready(tid, one["id"])
+    appliers.request_apply(tid, one["id"], None)
+    appliers.run_apply(tid, one["id"], None)
+    real, seen = loads._previous_applied, {}
+
+    def spy(*args, **kwargs):
+        found = real(*args, **kwargs)
+        other = psycopg2.connect(os.environ["DATABASE_URL"])
+        try:
+            with other.cursor() as cur:
+                cur.execute("SET lock_timeout = '300ms'")
+                try:
+                    cur.execute("SELECT id FROM data_loads WHERE id = %s FOR UPDATE", (found["id"],))
+                    seen["blocked"] = False
+                except psycopg2.errors.LockNotAvailable:
+                    seen["blocked"] = True
+        finally:
+            other.rollback()
+            other.close()
+        return found
+
+    monkeypatch.setattr(loads, "_previous_applied", spy)
+    again = loads.create_load(tid, None, source_id="src", entity="suppliers", manifest={}, rows=ROWS)
+    assert again["no_changes_of"] == one["id"] and seen == {"blocked": True}

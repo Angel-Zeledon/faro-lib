@@ -12,7 +12,7 @@ from pathlib import Path
 import psycopg2
 import pytest
 
-from backend.contract import appliers, loads, recipes
+from backend.contract import appliers, loads, recipes, upload
 from backend.contract.appliers import (
     ApplyContext, ApplyCounts, DiffSummary, fetch_row, record_change, register_applier,
 )
@@ -90,6 +90,19 @@ def _make(tenant_id, rows, *, source_id="src", entity="suppliers", user_id=None)
 def _ready(tenant_id, load_id):
     for status in ("staging", "validated", "ready"):
         loads.transition(tenant_id, load_id, status)
+
+
+def _stage_parts(tenant_id, load_id, rows):
+    """What staging leaves for a file load: one typed parquet part, each row with its file line."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from backend.storage import paths
+    folder = paths.load_staging_dir(tenant_id, load_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    columns = {"_line": list(range(2, len(rows) + 2))}
+    for key in rows[0]:
+        columns[key] = [r[key] for r in rows]
+    pq.write_table(pa.table(columns), folder / "part-0001.parquet")
 
 
 def _apply(tenant_id, load_id):
@@ -180,6 +193,7 @@ def test_same_file_twice_is_no_changes(test_tenant, tmp_path):
     file.write_bytes(b"name\nA\n")
     one = loads.create_load(tid, None, source_id="s", entity="suppliers", manifest={}, file_path=str(file))
     assert one["status"] == "received" and one["no_changes_of"] is None
+    _stage_parts(tid, one["id"], [{"name": "A"}])
     _ready(tid, one["id"])
     _apply(tid, one["id"])
     file2 = tmp_path / "again.csv"
@@ -639,7 +653,7 @@ def test_undo_of_a_no_changes_load_has_its_own_code(test_tenant):
 
 def test_json_push_and_upload_share_the_size_ceiling(client, analyst_headers, test_tenant, monkeypatch):
     from backend.api.v1 import data_contract
-    monkeypatch.setattr(data_contract, "_size_cap", lambda user: 200, raising=False)
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 200)
     pushed = client.post(f"{BASE}/loads", headers=analyst_headers, json={"entity": "suppliers", "rows": ROWS * 20})
     assert pushed.status_code == 413 and pushed.json()["error_code"] == "file_too_large"
     big = client.post(f"{BASE}/loads", headers=analyst_headers,
@@ -879,7 +893,7 @@ def test_a_failure_that_attempted_no_restore_keeps_its_own_code(test_tenant, mon
 def test_json_push_is_refused_by_content_length_before_the_body_is_read(client, analyst_headers, test_tenant, monkeypatch):
     from starlette.requests import Request
     from backend.api.v1 import data_contract
-    monkeypatch.setattr(data_contract, "_size_cap", lambda user: 200, raising=False)
+    monkeypatch.setattr(upload, "size_cap_bytes", lambda tenant_id: 200)
 
     async def never(self):
         raise AssertionError("the body was read")
