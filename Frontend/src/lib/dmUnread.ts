@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { getDmUnreadCount } from '@/lib/api'
+import { playSound } from '@/lib/sound'
 
 /**
  * Unread direct-message count, shared by every indicator that shows it.
@@ -16,12 +17,18 @@ import { getDmUnreadCount } from '@/lib/api'
 const POLL_MS = 30000
 
 let unread = 0
+// False until a poll has answered: messages already waiting when the app
+// opened are a number on the badge, not a sound.
+let primed = false
 let timer: ReturnType<typeof setInterval> | null = null
 const subscribers = new Set<(n: number) => void>()
 
 function poll() {
   getDmUnreadCount()
     .then(d => {
+      // A new direct message arrived: the brand's `notify` sound (lib/sound).
+      if (primed && d.unread > unread) playSound('notify')
+      primed = true
       unread = d.unread
       subscribers.forEach(fn => fn(unread))
     })
@@ -42,6 +49,7 @@ export function useDmUnread(): number {
       if (subscribers.size === 0 && timer) {
         clearInterval(timer)
         timer = null
+        primed = false
       }
     }
   }, [])

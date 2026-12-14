@@ -28,6 +28,7 @@ import VerifyEmailBanner from './VerifyEmailBanner'
 import IdentitySync from './IdentitySync'
 import TrialBanner from './TrialBanner'
 import AppIntro from './AppIntro'
+import SoundBoot from './SoundBoot'
 import { PwaRegister } from './PwaRegister'
 import MobileTabBar from '@/components/mobile/MobileTabBar'
 import { MobileHeaderProvider } from '@/components/mobile/MobileHeaderContext'
@@ -128,6 +129,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className={narrow ? 'app-shell app-shell-mobile' : 'app-shell'}>
       <CurrencyBoot />
+      <SoundBoot />
       <AppIntro />
       <PwaRegister />
       {!narrow && <Sidebar />}
