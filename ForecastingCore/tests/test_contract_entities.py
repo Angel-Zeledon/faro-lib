@@ -293,3 +293,47 @@ def test_v1_alias_table_keeps_listed_order_then_adds_contract_names():
     assert table["lead_time_std"][-2:] == ("lead time std days", "variabilidad entrega dias")
     assert len(set(table["name"])) == len(table["name"])
     assert list(dict(v1_alias_table("suppliers", {"name": "supplier_name", "email": "email"}))) == ["name", "email"]
+
+
+# ---------------------------------------------------------------- fix round 1
+
+def test_supplier_container_types_is_the_list_column_the_db_has():
+    cols = {c.id: c for c in get_entity("suppliers").columns}
+    assert "container_type" not in cols
+    assert cols["container_types"].type == "list"
+    from forecasting_core.contract.formats import parse_list
+    assert parse_list("20; 40HC") == ["20", "40HC"]
+    assert parse_list("truck") == ["truck"]
+    assert parse_list("40, 40,20|truck") == ["40", "20", "truck"]
+    assert parse_list(None) == [] and parse_list("  ") == []
+    assert resolve_headers(["Tipo contenedor"], get_entity("suppliers")).mapping == {0: "container_types"}
+
+
+def test_lot_sizing_rule_values():
+    col = get_entity("item_location_policy").column("lot_sizing_rule")
+    assert col.enum == ("lot_for_lot", "fixed_batch", "poq")
+    assert resolve_enum(col, "lote fijo") == "fixed_batch"
+    assert get_entity("item_location_policy").column("safety_stock_days").type == "number"
+
+
+def test_percent_columns_stored_as_fractions_declare_the_conversion():
+    for entity_id in ("item_location_policy", "customers"):
+        assert get_entity(entity_id).column("service_level").storage_scale == 0.01
+    # every other pct column is stored as shown
+    for entity in all_entities().values():
+        for col in entity.columns:
+            if col.id != "service_level":
+                assert col.storage_scale is None, (entity.id, col.id)
+
+
+def test_strictly_positive_columns_have_an_exclusive_minimum():
+    factor = get_entity("item_uoms").column("factor")
+    assert (factor.minimum, factor.min_exclusive) == (0, True)
+    assert get_entity("items").column("case_qty").min_exclusive
+    assert not get_entity("items").column("standard_cost").min_exclusive
+
+
+def test_price_list_validity_start_is_part_of_the_key():
+    e = get_entity("price_lists")
+    assert e.key == ("price_list_code", "item_code", "valid_from")
+    assert e.column("valid_from").levels == {"D": "K", "R": "K", "M": "K"}

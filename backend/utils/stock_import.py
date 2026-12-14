@@ -378,17 +378,19 @@ def parse_number(raw, decimal_comma: Optional[bool] = None,
     if not text or re.search(r"[^\d.,]", text):
         return None
 
-    # A decimal-comma file (or the answer "dots are thousands") reads a lone dot
-    # before three digits as thousands; a cell that mark cannot read ("3.5") falls
-    # back to the contract's per-cell reading instead of failing.
-    marks = ("comma", "auto") if (decimal_comma or thousands_dot) else ("auto",)
-    for mark in marks:
-        try:
-            value = formats.parse_number(text, decimal=mark)
-        except FormatError:
-            continue
-        break
+    # Explicit answers are honoured as given: decimal_comma=False means every comma is a
+    # thousands separator (dropped here, as v1 did: "1,5" is 15), decimal_comma=True /
+    # thousands_dot=True mean the comma is the decimal mark, and with neither the contract
+    # reads the cell by its own shape.
+    if decimal_comma is False and not thousands_dot:
+        text, mark = text.replace(",", ""), "auto"
+    elif decimal_comma or thousands_dot:
+        mark = "comma"
     else:
+        mark = "auto"
+    try:
+        value = formats.parse_number(text, decimal=mark)
+    except FormatError:
         return None
     if value is None:
         return None

@@ -54,6 +54,10 @@ class ColumnSpec:
     minimum: Optional[float] = None
     maximum: Optional[float] = None
     default_source: Optional[str] = None
+    # the bound `minimum` is exclusive ("> 0" rather than ">= 0")
+    min_exclusive: bool = False
+    # stored value = displayed value x storage_scale (a pct shown as 95 and stored as 0.95 has 0.01)
+    storage_scale: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -83,11 +87,13 @@ def _levels(text: str) -> dict[str, str]:
 def _c(id: str, es: str, type: str, levels: str, *, aliases: Sequence[str] = (), feeds: Sequence[str] = (),
        enum: Sequence[str] = (), enum_aliases: Optional[Mapping[str, str]] = None,
        minimum: Optional[float] = None, maximum: Optional[float] = None,
-       default: Optional[str] = None) -> ColumnSpec:
+       default: Optional[str] = None, min_exclusive: bool = False,
+       storage_scale: Optional[float] = None) -> ColumnSpec:
     return ColumnSpec(
         id=id, es=es, type=type, levels=_levels(levels), aliases=tuple(aliases), feeds=tuple(feeds),
         enum=tuple(enum), enum_aliases=MappingProxyType(dict(enum_aliases or {})),
-        minimum=minimum, maximum=maximum, default_source=default,
+        minimum=minimum, maximum=maximum, default_source=default, min_exclusive=min_exclusive,
+        storage_scale=storage_scale,
     )
 
 
@@ -221,9 +227,10 @@ _E01 = _entity("items", 1, "productos", ("item_code",), "master_upsert", (
        default="derived"),
     _c("stock_uom", "unidad_inventario", "code", "RRR", aliases=_UOM, default="default"),
     _c("barcode", "codigo_barras", "code", "oro", aliases=_BARCODE),
-    _c("case_qty", "unidades_por_caja", "number", "rro", aliases=_CASE_PACK, feeds=("QTY",), default="default"),
-    _c("unit_volume_m3", "volumen_m3", "number", "ooo", aliases=_UNIT_VOLUME, minimum=0),
-    _c("unit_weight_kg", "peso_kg", "number", "ooo", aliases=_UNIT_WEIGHT, minimum=0),
+    _c("case_qty", "unidades_por_caja", "number", "rro", aliases=_CASE_PACK, feeds=("QTY",), minimum=0, min_exclusive=True,
+       default="default"),
+    _c("unit_volume_m3", "volumen_m3", "number", "ooo", aliases=_UNIT_VOLUME, minimum=0, min_exclusive=True),
+    _c("unit_weight_kg", "peso_kg", "number", "ooo", aliases=_UNIT_WEIGHT, minimum=0, min_exclusive=True),
     _c("shelf_life_days", "vida_util_dias", "int", "rrr", aliases=_SHELF_LIFE, feeds=("POS", "QTY"),
        minimum=1, maximum=3650, default="default"),
     _c("standard_cost", "costo_estandar", "money", "rrR", aliases=_UNIT_COST, feeds=("VAL",), minimum=0,
@@ -259,7 +266,7 @@ _E02 = _entity("item_uoms", 2, "unidades", ("item_code", "uom"), "master_upsert"
     _c("item_code", "codigo_producto", "code", "KKK", aliases=_SKU),
     _c("uom", "unidad", "code", "KKK", aliases=("unit of measure", "unidad de medida", "um", "presentacion", "medida")),
     _c("factor", "factor_a_unidad_inventario", "number", "KKK", aliases=("conversion", "equivalencia"),
-       feeds=("ALL",), minimum=0),
+       feeds=("ALL",), minimum=0, min_exclusive=True),
     _c("use", "uso", "enum_set", "rrr", enum=("purchase", "sales", "transfer", "production"),
        enum_aliases={"compra": "purchase", "compras": "purchase", "venta": "sales", "ventas": "sales",
                      "traslado": "transfer", "produccion": "production"}, default="default"),
@@ -339,8 +346,6 @@ _E05 = _entity("suppliers", 5, "proveedores", ("supplier_code",), "master_upsert
        minimum=0),
     _c("shipment_capacity_m3", "capacidad_envio_m3", "number", "ooo", aliases=_S_CAP_M3, minimum=0),
     _c("shipment_capacity_kg", "capacidad_envio_kg", "number", "ooo", aliases=_S_CAP_KG, minimum=0),
-    _c("container_type", "tipo_contenedor", "enum", "o-o", enum=("20", "40", "40HC", "truck"),
-       enum_aliases={"camion": "truck"}),
     _c("shipment_cost", "costo_flete", "money", "ooo", aliases=_S_SHIP_COST, minimum=0),
     _c("payment_terms_days", "dias_credito", "int", "ooo", aliases=_S_PAY_DAYS),
     _c("payment_terms", "condiciones_pago", "text", "ooo", aliases=_S_PAY_TERMS),
@@ -354,7 +359,8 @@ _E05 = _entity("suppliers", 5, "proveedores", ("supplier_code",), "master_upsert
     _c("rtv_allowed", "permite_devolucion", "bool", "roo"),
     _c("rtv_window_days", "dias_devolucion", "int", "roo", minimum=0),
     _c("rtv_restocking_fee_pct", "cargo_reposicion_pct", "pct", "roo", minimum=0, maximum=100),
-    _c("container_types", "tipos_contenedor", "list", "ooo"),
+    _c("container_types", "tipos_contenedor", "list", "o-o",
+       aliases=("container type", "container types", "tipo contenedor", "contenedor", "contenedores")),
 ))
 
 _E06 = _entity("item_suppliers", 6, "productos_proveedores", ("item_code", "supplier_code"), "master_upsert", (
@@ -369,7 +375,7 @@ _E06 = _entity("item_suppliers", 6, "productos_proveedores", ("item_code", "supp
     _c("currency", "moneda", "currency", "ror", aliases=("currency", "divisa"), feeds=("VAL",), default="derived"),
     _c("purchase_uom", "unidad_compra", "code", "rrr", aliases=("purchase uom", "uom compra"), default="default"),
     _c("pack_size", "multiplo_compra", "number", "rRr", aliases=_CASE_PACK, feeds=("QTY",), minimum=0,
-       default="derived"),
+       min_exclusive=True, default="derived"),
     _c("moq", "pedido_minimo", "number", "rrr", aliases=_MOQ, feeds=("QTY",), minimum=0, default="default"),
     _c("pallet_qty", "unidades_por_tarima", "number", "ooo", feeds=("QTY",), minimum=0),
     _c("layer_qty", "unidades_por_cama", "number", "ooo", feeds=("QTY",), minimum=0),
@@ -412,7 +418,7 @@ _E08 = _entity("item_location_policy", 8, "politicas", ("item_code", "location_c
        enum_aliases={"si": "plan", "planificar": "plan", "no reordenar": "do_not_reorder",
                      "no reponer": "do_not_reorder", "en retiro": "phase_out", "sin stock": "not_stocked",
                      "no almacenado": "not_stocked"}, default="default"),
-    _c("service_level", "nivel_servicio", "pct", "rRr", feeds=("SS",), minimum=50, maximum=99.9, default="default"),
+    _c("service_level", "nivel_servicio", "pct", "rRr", feeds=("SS",), minimum=50, maximum=99.9, default="default", storage_scale=0.01),
     _c("min_qty", "stock_minimo", "qty", "ooo", aliases=_MIN_STOCK, feeds=("ROP",), minimum=0),
     _c("display_min_qty", "minimo_exhibicion", "qty", "-R-", feeds=("ROP",), minimum=0, default="default"),
     _c("max_qty", "stock_maximo", "qty", "oro", aliases=("capacidad estante", "capacidad_estante"), feeds=("QTY",),
@@ -423,13 +429,14 @@ _E08 = _entity("item_location_policy", 8, "politicas", ("item_code", "location_c
        minimum=1, maximum=365, default="rule"),
     _c("moq", "pedido_minimo", "qty", "ooo", aliases=_MOQ, feeds=("QTY",), minimum=0, default="rule"),
     _c("safety_stock_qty", "stock_seguridad", "qty", "ooo", feeds=("SS",), minimum=0, default="derived"),
-    _c("safety_stock_days", "dias_seguridad", "int", "ooo", feeds=("SS",), minimum=0, default="derived"),
+    _c("safety_stock_days", "dias_seguridad", "number", "ooo", feeds=("SS",), minimum=0, default="derived"),
     # profiles spec 8.2
     _c("backroom_max_qty", "maximo_trastienda", "qty", "-r-", feeds=("QTY",), minimum=0),
     _c("inspection_days", "dias_inspeccion", "int", "ooo", minimum=0),
     _c("lot_sizing_rule", "regla_lote", "enum", "oor", feeds=("QTY",),
-       enum=("lot_for_lot", "fixed_qty", "poq", "eoq"),
-       enum_aliases={"lote por lote": "lot_for_lot", "cantidad fija": "fixed_qty", "cantidad economica": "eoq"}),
+       enum=("lot_for_lot", "fixed_batch", "poq"),
+       enum_aliases={"lote por lote": "lot_for_lot", "lote fijo": "fixed_batch", "cantidad fija": "fixed_batch",
+                     "periodo de pedido": "poq"}),
     _c("poq_periods", "periodos_poq", "int", "ooo", minimum=1),
     _c("batch_fixed_qty", "lote_fijo", "qty", "oor", feeds=("QTY",), minimum=0),
     _c("mto", "fabricar_bajo_pedido", "bool", "ooo"),
@@ -441,7 +448,7 @@ _E09 = _entity("customers", 9, "clientes", ("customer_code",), "master_upsert", 
     _c("customer_name", "nombre_cliente", "text", "RRR", aliases=("customer name", "client name", "razon social")),
     _c("segment", "segmento", "text", "roo", aliases=("segment",)),
     _c("priority_tier", "prioridad", "int", "ooo", feeds=("ALLOC",), minimum=1, maximum=9),
-    _c("service_level", "nivel_servicio_cliente", "pct", "ooo", feeds=("KPI",), minimum=50, maximum=99.9),
+    _c("service_level", "nivel_servicio_cliente", "pct", "ooo", feeds=("KPI",), minimum=50, maximum=99.9, storage_scale=0.01),
     _c("channel", "canal", "text", "ooo"),
     _c("ship_from_code", "despacha_desde", "code", "ooo"),
     _c("tax_id", "identificacion_fiscal", "text", "ooo", aliases=("tax id", "ruc", "nit", "rfc", "cuit", "rut")),
@@ -685,12 +692,12 @@ _E21 = _entity("supersessions", 21, "reemplazos", ("old_item_code", "new_item_co
        enum_aliases={"reemplazo": "replace", "intercambio": "interchange"}, default="default"),
 ))
 
-_E24 = _entity("price_lists", 24, "listas_precios", ("price_list_code", "item_code"), "set_replace", (
+_E24 = _entity("price_lists", 24, "listas_precios", ("price_list_code", "item_code", "valid_from"), "set_replace", (
     _c("price_list_code", "codigo_lista_precios", "code", "KKK", aliases=("price list", "price list code")),
     _c("item_code", "codigo_producto", "code", "KKK", aliases=_SKU),
     _c("price", "precio", "money", "KKK", feeds=("KPI",), minimum=0),
     _c("currency", "moneda", "currency", "rrr", aliases=("currency", "divisa")),
-    _c("valid_from", "vigente_desde", "date", "rrr", default="default"),
+    _c("valid_from", "vigente_desde", "date", "KKK"),
     _c("valid_to", "vigente_hasta", "date", "ooo"),
     _c("channel", "canal", "text", "ooo", aliases=("channel",)),
 ), parent_key=("price_list_code",))

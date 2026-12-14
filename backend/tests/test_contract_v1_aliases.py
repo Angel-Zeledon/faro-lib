@@ -118,16 +118,30 @@ def test_v2_template_headers_now_map_in_the_v1_importers():
 
 # ---------------------------------------------------------------- parsers
 
-# Where the contract's parser deliberately reads a cell differently from the v1 one (Task 3).
+# Where the contract's parser deliberately reads a cell differently from the v1 one (Task 3's
+# zero-head / four-digit-head / repeated-separator rules, and "the user said dot is thousands, so
+# the comma is the decimal mark"). One line of reason each.
 INTENTIONAL_NUMBER = {
-    ("1234,567", None, None): 1234.567,    # v1: 1234567; four-digit head, so a plain decimal
-    ("1234,567", False, None): 1234.567,
-    ("0,125", None, None): 0.125,          # v1: 125; a zero head is a decimal, never a thousands group
-    ("0,125", False, None): 0.125,
-    ("0.125", None, True): 0.125,          # v1: 125; a zero head is never a thousands group
+    ("1234,567", None, None): 1234.567,    # four-digit head: a plain decimal, not thousands
+    ("1234,567", None, True): 1234.567,    # same, comma is the decimal mark when dots are thousands
+    ("0,125", None, None): 0.125,          # a zero head is a decimal, never a thousands group
+    ("0,125", None, True): 0.125,
+    ("0.125", None, True): None,           # dots are thousands and 0.125 is not a thousands group
+    ("0.125", True, None): None,           # same, in a decimal-comma file
+    ("1,250", None, True): 1.25,           # dots are thousands, so the comma is the decimal mark
+    ("1,234,567", None, True): None,       # a repeated comma cannot be a decimal mark
+}
+INTENTIONAL_DECIMAL_COMMA = {
+    ("0,125",): True,                      # zero head: the comma is the decimal mark
+    ("1234,567",): True,                   # four-digit head: the comma is the decimal mark
+    ("1,2,3",): False,                     # repeated comma, not a decimal mark
 }
 INTENTIONAL_AMBIGUOUS = {
-    ("1.250.000",): [],                    # v1 asked about it; repeated dots can only be thousands
+    ("1.250.000",): [],                    # repeated dots can only be thousands: nothing to ask
+    ("0.125",): [],                        # a zero head can only be a decimal
+    ("12.345.678",): [],                   # repeated dots can only be thousands
+    ("12.345.678", "980"): [],
+    ("0.125", "1.250"): [],                # 0.125 proves the dot is the decimal mark
 }
 
 
@@ -146,16 +160,34 @@ def test_stock_import_parsers_unchanged():
             changed.append((case, got))
     assert not changed, changed
     for case in FIXTURE["parsers"]["has_decimal_comma"]:
-        assert stock_import.has_decimal_comma(case["samples"]) == case["out"], case
+        want = INTENTIONAL_DECIMAL_COMMA.get(tuple(case["samples"]), case["out"])
+        assert stock_import.has_decimal_comma(case["samples"]) == want, case
     for case in FIXTURE["parsers"]["dot_is_ambiguous"]:
         want = INTENTIONAL_AMBIGUOUS.get(tuple(case["samples"]), case["out"])
         assert stock_import.dot_is_ambiguous(case["samples"]) == want, case
 
 
 def test_intentional_differences_are_all_present_in_the_corpus():
-    keys = {_key(c) for c in FIXTURE["parsers"]["parse_number"]}
-    assert set(INTENTIONAL_NUMBER) - keys <= {("1234,567", False, None)}
-    assert any(tuple(c["samples"]) in INTENTIONAL_AMBIGUOUS for c in FIXTURE["parsers"]["dot_is_ambiguous"])
+    """Strict: every listed difference is a corpus cell whose v1 output really differs."""
+    numbers = {_key(c): c["out"] for c in FIXTURE["parsers"]["parse_number"]}
+    assert set(INTENTIONAL_NUMBER) == {k for k in INTENTIONAL_NUMBER if k in numbers}
+    for key, new in INTENTIONAL_NUMBER.items():
+        assert numbers[key] != new, key
+    for name, table in (("has_decimal_comma", INTENTIONAL_DECIMAL_COMMA), ("dot_is_ambiguous", INTENTIONAL_AMBIGUOUS)):
+        corpus = {tuple(c["samples"]): c["out"] for c in FIXTURE["parsers"][name]}
+        for key, new in table.items():
+            assert key in corpus, (name, key)
+            assert corpus[key] != new, (name, key)
+
+
+def test_explicit_decimal_comma_answers_are_honoured_as_v1_read_them():
+    # decimal_comma=False: commas are thousands ("1,5" is 15); True: the comma is the decimal mark
+    assert stock_import.parse_number("1,5", decimal_comma=False) == 15.0
+    assert stock_import.parse_number("10,00", decimal_comma=False) == 1000.0
+    assert stock_import.parse_number("12,5", decimal_comma=True) == 12.5
+    assert stock_import.parse_number("1.250", decimal_comma=True) == 1250.0
+    assert stock_import.parse_number("1.250", thousands_dot=True) == 1250.0
+    assert stock_import.parse_number("1.250") == 1.25
 
 
 def test_stock_import_parse_number_delegates_to_formats(monkeypatch):
@@ -204,7 +236,7 @@ _NUMERIC = {"number", "qty", "money", "pct"}
 _DB_TYPE = {
     "code": {"text"}, "text": {"text"}, "currency": {"text"}, "country": {"text"}, "enum": {"text"},
     "int": {"integer", "smallint"}, "enum_set": {"ARRAY"}, "list": {"ARRAY"}, "json": {"jsonb"}, "bool": {"boolean"}, "date": {"date"},
-    "number": {"double precision"}, "qty": {"double precision"}, "money": {"double precision"},
+    "number": {"double precision", "numeric"}, "weekdays": {"smallint"}, "time": {"time without time zone"}, "qty": {"double precision"}, "money": {"double precision"},
     "pct": {"double precision"},
 }
 
@@ -215,6 +247,13 @@ _DB_NAMES = {
     "customers": ("customers", {}),
     "price_lists": ("price_lists", {}),
     "calendars": ("location_calendars", {"date": "day"}),
+    "suppliers": ("suppliers", {"supplier_code": "code", "supplier_name": "name",
+                                "lead_time_std_days": "lead_time_std"}),
+    "item_suppliers": ("sku_suppliers", {"item_code": "sku", "supplier_code": None}),
+    "price_breaks": ("supplier_price_breaks", {"item_code": "sku", "supplier_code": None}),
+    "item_location_policy": ("inventory_stock", {"item_code": "sku", "location_code": "warehouse",
+                                                 "min_qty": "min_stock"}),
+    "lanes": ("transfer_lanes", {"from_code": "from_warehouse", "to_location_code": "to_warehouse"}),
     "locations": ("warehouses", {"location_code": "code", "location_name": "name", "legal_entity": "legal_entity",
                                  "demand_share_pct": "demand_share"}),
 }
