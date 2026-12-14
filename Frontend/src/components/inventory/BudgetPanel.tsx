@@ -162,7 +162,7 @@ export default function BudgetPanel({ sessionId, onNotes, reloadToken, onChanged
       if (l.scope === 'warehouses' && !b) setForm(f => ({ ...f, scope_type: 'warehouse' }))
     } catch { /* the form still works; the server decides */ }
     listSuppliers().then(setSuppliers).catch(() => {})
-    // Served by the Rust API: when it is down there are simply no centers to pick.
+    // Served by the Python API: when the request fails there are simply no centers to pick.
     listCostCenters({ silent: true }).then(r => setCostCenters(r.items.filter(c => c.active))).catch(() => {})
   }
 

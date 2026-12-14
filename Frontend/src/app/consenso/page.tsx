@@ -10,7 +10,7 @@
  * graded against the statistical forecast, so nobody claims credit without
  * evidence.
  *
- * The server does every number (the routes are served by the Rust API, the
+ * The server does every number (the routes are in backend/api/v1/consensus.py, the
  * grading by the same rules the engine uses); this page only renders, and says
  * plainly that nothing moves a purchase until a consensus is published. All
  * percentages travel as integer basis points (1 bp = 0.01%).

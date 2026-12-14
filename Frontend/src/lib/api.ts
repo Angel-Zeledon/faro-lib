@@ -440,7 +440,7 @@ export const authLogin = (email: string, password: string) =>
 export const authMfaVerify = (mfa_token: string, code: string) =>
   request<LoginSession>('POST', '/auth/mfa/verify', { mfa_token, code })
 
-// ── Two-step sign-in management (Rust: backend-rs/src/routes/mfa/) ────────────
+// ── Two-step sign-in management (backend/api/v1/mfa.py) ──────────────────────
 export interface MfaStatus {
   enrolled: boolean
   pending: boolean
@@ -1381,7 +1381,7 @@ export const deleteSsoConfig = () =>
   request<{ removed: boolean }>('DELETE', '/auth/sso/config')
 
 // ── Enterprise single sign-on over SAML 2.0 (configuration is served by the
-// Rust API; the sign-in endpoints are Python) ─────────────────────────────────
+// Python API; sign-in endpoints in the same service) ─────────────────────────────────
 export interface SamlCertificate {
   fingerprint_sha256: string | null
   not_after: string | null
@@ -1477,7 +1477,7 @@ export const updateScimToken = (manage_admins: boolean) =>
 export const revokeScimToken = () =>
   request<{ revoked: boolean }>('DELETE', '/auth/sso/scim/token')
 
-// ── IP allowlist (admin; served by the Rust API, no Python twin) ────────────
+// ── IP allowlist (admin; served by the Python API) ────────────
 export interface IpAllowlistEntry {
   id: string
   cidr: string
@@ -1506,7 +1506,7 @@ export const deleteIpAllowlistEntry = (id: string) =>
 
 export const setIpAllowlistEnabled = (enabled: boolean) =>
   request<IpAllowlistState>('PUT', '/ip-allowlist/policy', { enabled })
-// ── Session and password policy (Rust-only admin routes) ──────────────────────
+// ── Session and password policy (admin routes) ──────────────────────
 export interface SessionPolicySettings {
   max_session_hours: number | null
   idle_timeout_minutes: number | null
@@ -2007,7 +2007,7 @@ export const saveSchedule = (
 export const deleteSchedule = (sessionId: string) =>
   request<{ deleted: string }>('DELETE', `/sessions/${sessionId}/schedule`)
 
-// ── Custom roles (Rust-only routes; permissions enforced on every request) ────
+// ── Custom roles (permissions enforced on every request) ────
 export interface CustomRole {
   id: string
   name: string
@@ -2493,7 +2493,7 @@ export const deletePOApprovalRule = (id: string) =>
 export const setPOApprover = (userId: string, canApprove: boolean) =>
   request<{ user_id: string; can_approve: boolean }>(
     'PUT', `/inventory/po-approval/approvers/${userId}`, { can_approve: canApprove })
-// Delegation (a substitute approver for a date range). Served by the Rust API only.
+// Delegation (a substitute approver for a date range). Served by the Python API.
 export const listPOApprovalDelegations = (opts?: RequestOpts) =>
   request<{ items: import('./types').POApprovalDelegation[]; candidates: import('./types').POApprovalDelegationCandidate[] }>(
     'GET', '/inventory/po-approval/delegations', undefined, opts)
@@ -2503,8 +2503,8 @@ export const createPOApprovalDelegation = (body: {
 export const revokePOApprovalDelegation = (id: string) =>
   request<import('./types').POApprovalDelegation & { changed: boolean }>(
     'POST', `/inventory/po-approval/delegations/${id}/revoke`, {})
-// Cost centers and approval chains. Served by the Rust API only (no Python
-// route, no failover): with it down these answer 404 and the screen says so.
+// Cost centers and approval chains. Served by the Python API; if the
+// request fails these answer 404 and the screen says so.
 export const listCostCenters = (opts?: RequestOpts) =>
   request<{ items: import('./types').CostCenter[] }>('GET', '/cost-centers', undefined, opts)
 export const createCostCenter = (body: { code: string; name: string; parent_id?: string | null }) =>
@@ -2592,7 +2592,7 @@ export const updateCommittedDemand = (id: string, body: Partial<import('./types'
   request<import('./types').CommittedDemand>('PATCH', `/committed-demand/${encodeURIComponent(id)}`, body)
 export const setCommittedDemandStatus = (id: string, status: import('./types').CommittedDemandStatus) =>
   request<import('./types').CommittedDemand>('POST', `/committed-demand/${encodeURIComponent(id)}/status`, { status })
-// Fulfillment outlook: served by the Rust API only (no Python twin to fall back to).
+// Fulfillment outlook: served by the Python API.
 export const getCommitmentOutlook = (opts?: { verdict?: import('./types').OutlookVerdict; sku?: string; limit?: number }) => {
   const q = new URLSearchParams()
   if (opts?.verdict) q.set('verdict', opts.verdict)
@@ -2684,7 +2684,7 @@ export const setSupplyContractStatus = (rootId: string, status: 'active' | 'clos
   request<import('./types').SupplyContract>('POST', `/supply-contracts/${encodeURIComponent(rootId)}/status`,
     { status, expected_revision: expectedRevision })
 
-// ── Recurring delivery schedules (Rust service: no Python route behind them) ─
+// ── Recurring delivery schedules (served by the Python API) ─
 export const getRecurringDeliveries = () =>
   request<{ statuses: import('./types').RecurringDeliveryStatus[]; items: import('./types').RecurringDelivery[] }>(
     'GET', '/recurring-deliveries')
@@ -2700,7 +2700,7 @@ export const reviseRecurringDelivery = (id: string, terms: import('./types').Rec
 export const setRecurringDeliveryStatus = (id: string, status: import('./types').RecurringDeliveryStatus, expectedRevision: number) =>
   request<import('./types').RecurringDelivery>('POST', `/recurring-deliveries/${encodeURIComponent(id)}/status`,
     { status, expected_revision: expectedRevision })
-// Renewal tracking (served by the Rust API only; see docs/rust-migration.md).
+// Renewal tracking (served by the Python API).
 export const getContractRenewals = (withinDays = 90, bucket?: import('./types').ContractRenewalBucket) =>
   request<import('./types').ContractRenewalList>(
     'GET', `/supply-contracts/renewals?within_days=${withinDays}${bucket ? `&bucket=${bucket}` : ''}`)
@@ -2737,7 +2737,7 @@ export const decideDemandPlan = (id: string, action: 'submit' | 'approve' | 'rej
 export const commentDemandPlan = (id: string, comment: string) =>
   request<import('./types').DemandPlanVersion>('POST', `/demand-plans/${encodeURIComponent(id)}/comments`, { comment })
 
-// ── S&OP forecast consensus (served by the Rust API; percentages are basis points) ─
+// ── S&OP forecast consensus (served by the Python API; percentages are basis points) ─
 export const getConsensusSettings = () =>
   request<import('./types').ConsensusSettings>('GET', '/consensus/settings')
 export const saveConsensusSettings = (body: {
@@ -4360,7 +4360,7 @@ export const startReforecast = (sessionId: string, datasetId?: string | null) =>
     'POST', `/sessions/${sessionId}/reforecast`, datasetId ? { dataset_id: datasetId } : undefined,
   )
 
-// ── Organization hierarchy (Rust-only routes: /org/*) ───────────────────────
+// ── Organization hierarchy (routes: /org/*) ───────────────────────
 export const getOrgOverview = () =>
   request<import('./orgTypes').OrgOverview>('GET', '/org/overview', undefined, { silent: true })
 export const listOrgLinks = () =>
@@ -4385,7 +4385,7 @@ export const getOrgPurchaseOrders = (days: number) =>
   request<import('./orgTypes').OrgPurchaseOrders>('GET', `/org/consolidated/purchase-orders?days=${days}`, undefined, { silent: true })
 export const getOrgBudgets = () =>
   request<import('./orgTypes').OrgBudgets>('GET', '/org/consolidated/budgets', undefined, { silent: true })
-// ── Scheduled management reports (served by the Rust API: no Python route) ───
+// ── Scheduled management reports (served by the Python API) ───
 
 export type ReportSection = 'purchasing_summary' | 'budget_vs_spend' | 'committed_demand' | 'supplier_scorecard'
 export type ReportFrequency = 'weekly' | 'monthly'

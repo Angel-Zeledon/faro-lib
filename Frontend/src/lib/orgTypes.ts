@@ -1,5 +1,5 @@
 // Organization hierarchy (a holding and its subsidiaries). Shapes of the
-// Rust-only `/org/*` routes (backend-rs/src/routes/org*.rs).
+// `/org/*` routes (backend/api/v1/organization.py).
 
 export interface OrgTenant {
   tenant_id: string

@@ -217,8 +217,8 @@ async function aprobaciones(app, lang, t) {
   await app.go('/aprobaciones', { wait: 2500 })
   await dismissCookie(page, t)
   await settle(page, 1500)
-  // Clipped above the cost-centre card's error line when the Rust API is not
-  // running in this environment (it answers 404 there).
+  // Clipped above the cost-centre card's error line when the cost-centre routes
+  // fail in this environment.
   await step(`${lang} approvals top`, async () => {
     const errTop = await page.evaluate(() => {
       const el = [...document.querySelectorAll('p[role=alert]')][0]

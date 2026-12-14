@@ -527,7 +527,7 @@ export default function UsersPage() {
     return () => { alive = false }
   }, [])
 
-  // Custom roles (Rust-only routes). A failure leaves the list empty: the
+  // Custom roles (backend/api/v1/roles.py). A failure leaves the list empty: the
   // per-person selector then simply does not appear, nothing else changes.
   const [customRoles, setCustomRoles]   = useState<CustomRole[]>([])
   const loadRoles = useCallback(() => {

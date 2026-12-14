@@ -23,9 +23,8 @@
  *     suite re-issues it with the product's own `issue_link` (exactly what a
  *     re-send does) to open /proveedor/<token> as the supplier would.
  *
- * Not covered, on purpose: a DECISION on /aprobar/<token> (that page's API is
- * served only by the Rust backend and APPROVAL_LINKS_ENABLED is off locally; the
- * invalid-link page is checked), and search on /pedidos (the screen has none —
+ * Not covered, on purpose: a DECISION on /aprobar/<token> (APPROVAL_LINKS_ENABLED is off
+ * locally; the invalid-link page is checked), and search on /pedidos (the screen has none —
  * docs/stability.md O13).
  *
  * Run:   cd Frontend && node tests/purchase_orders.mjs

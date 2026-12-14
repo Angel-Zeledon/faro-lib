@@ -11,7 +11,7 @@
  * result.
  *
  * It is ADVISORY. Nothing here moves a stock row and the purchase
- * recommendation does not read it: the server (Rust) owns the arithmetic and
+ * recommendation does not read it: the server owns the arithmetic and
  * this panel only shows it. Reads are open to every signed-in user; the
  * controls that write are hidden for viewers (the server enforces it too).
  */
