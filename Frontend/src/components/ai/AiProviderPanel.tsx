@@ -166,7 +166,7 @@ export default function AiProviderPanel() {
     try {
       const r = await saveAiProvider(draft(), false, { silent: true })
       setCfg(r.config); setStatus(r.status); setApiKey(''); setShowKey(false)
-      addToast(t('aiProvider.saved'), '', 'success')
+      addToast(t('aiProvider.saved'), '', 'success', { quiet: true })
       void refreshCaps()
     } catch (e) {
       setFormErr(errorDetail(e) || t('aiProvider.action_failed'))
@@ -183,7 +183,7 @@ export default function AiProviderPanel() {
       await resetAiProvider({ silent: true })
       setProvider(''); setModel(''); setBaseUrl(''); setApiKey(''); setTest(null); setLiveModels(null)
       setOrg(''); setProject(''); setTemperature(''); setMaxTokens(''); setEnabled(true)
-      addToast(t('aiProvider.reset_done'), '', 'success')
+      addToast(t('aiProvider.reset_done'), '', 'success', { quiet: true })
       await load()
       void refreshCaps()
     } catch (e) {

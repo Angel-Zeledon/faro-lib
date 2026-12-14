@@ -251,7 +251,7 @@ function ServiceCard({
       const call = scope === 'tenant' ? saveTenantService : saveService
       await call(service.key, draft)
       setDraft({})
-      addToast(text?.name ?? service.key, ui.saved, 'success')
+      addToast(text?.name ?? service.key, ui.saved, 'success', { quiet: true })
       onChanged()
     } catch {
       // The API client already surfaced the reason — a refused secret, an

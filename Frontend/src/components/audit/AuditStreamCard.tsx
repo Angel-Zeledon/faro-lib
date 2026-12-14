@@ -98,13 +98,13 @@ export default function AuditStreamCard() {
     const s = await putAuditStream({ url: url.trim() })
     setState(s)
     if (s.configured && s.secret) setSecret(s.secret)
-    addToast(t('auditstream.connected'), '', 'success')
+    addToast(t('auditstream.connected'), '', 'success', { quiet: true })
     await load()
   }, t('auditstream.action_failed'))
 
   const saveUrl = () => run('save', async () => {
     setState(await putAuditStream({ url: url.trim() }))
-    addToast(t('auditstream.saved'), '', 'success')
+    addToast(t('auditstream.saved'), '', 'success', { quiet: true })
   }, t('auditstream.action_failed'))
 
   const toggle = (s: Configured) => run('toggle', async () => {
@@ -113,7 +113,7 @@ export default function AuditStreamCard() {
 
   const sendTest = () => run('test', async () => {
     await testAuditStream()
-    addToast(t('auditstream.test_queued'), t('auditstream.test_queued_body'), 'success')
+    addToast(t('auditstream.test_queued'), t('auditstream.test_queued_body'), 'success', { quiet: true })
     setTimeout(() => { void load() }, 4000)
   }, t('auditstream.action_failed'))
 
@@ -137,7 +137,7 @@ export default function AuditStreamCard() {
     }))) return
     await run('replay', async () => {
       const r = await replayAuditStream(body)
-      addToast(r.moved ? t('auditstream.replay_done') : t('auditstream.replay_nothing'), '', r.moved ? 'success' : 'info')
+      addToast(r.moved ? t('auditstream.replay_done') : t('auditstream.replay_nothing'), '', r.moved ? 'success' : 'info', { quiet: true })
       await load()
     }, t('auditstream.action_failed'))
   }
@@ -151,7 +151,7 @@ export default function AuditStreamCard() {
       await deleteAuditStream()
       setSecret(null)
       setUrl('')
-      addToast(t('auditstream.removed'), '', 'success')
+      addToast(t('auditstream.removed'), '', 'success', { quiet: true })
       await load()
     }, t('auditstream.action_failed'))
   }

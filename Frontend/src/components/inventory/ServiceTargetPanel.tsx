@@ -54,7 +54,7 @@ export default function ServiceTargetPanel() {
     setError(null)
     try {
       setState(await saveServiceTarget(value))
-      addToast(t('inventory.service_target_saved'), '', 'success')
+      addToast(t('inventory.service_target_saved'), '', 'success', { quiet: true })
     } catch (e) {
       setError(errorDetail(e))
     } finally {

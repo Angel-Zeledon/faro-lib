@@ -56,7 +56,7 @@ export default function TwoStepSignIn() {
     setBusy(true); setError(null)
     try {
       await mfaDisable(code)
-      addToast(t('mfa.disabled_ok'), '', 'success')
+      addToast(t('mfa.disabled_ok'), '', 'success', { quiet: true })
       closePanel(); load()
     } catch (e) {
       setError(errorDetail(e) || t('mfa.error_generic'))
@@ -136,7 +136,7 @@ export default function TwoStepSignIn() {
           <MfaEnrollFlow
             variant="app"
             onCancel={closePanel}
-            onEnrolled={() => { addToast(t('mfa.enabled_ok'), '', 'success'); closePanel(); load() }}
+            onEnrolled={() => { addToast(t('mfa.enabled_ok'), '', 'success', { quiet: true }); closePanel(); load() }}
           />
         </div>
       )}
@@ -174,7 +174,7 @@ export default function TwoStepSignIn() {
         <div style={{ marginTop: 14 }}>
           <RecoveryCodes
             codes={newCodes} variant="app"
-            onSaved={() => { addToast(t('mfa.codes_regenerated'), '', 'success'); setNewCodes([]); closePanel() }}
+            onSaved={() => { addToast(t('mfa.codes_regenerated'), '', 'success', { quiet: true }); setNewCodes([]); closePanel() }}
           />
         </div>
       )}
@@ -222,7 +222,7 @@ function PolicyBlock({ myEnrolled, onChanged }: { myEnrolled: boolean; onChanged
     setBusy(true); setError(null)
     try {
       await setMfaPolicy(next)
-      addToast(t(next ? 'mfa.policy_saved_on' : 'mfa.policy_saved_off'), '', 'success')
+      addToast(t(next ? 'mfa.policy_saved_on' : 'mfa.policy_saved_off'), '', 'success', { quiet: true })
       load(); onChanged()
     } catch (e) {
       setError(errorDetail(e) || t('mfa.error_generic'))
@@ -239,7 +239,7 @@ function PolicyBlock({ myEnrolled, onChanged }: { myEnrolled: boolean; onChanged
     if (!ok) return
     try {
       await resetUserMfa(u.id)
-      addToast(t('mfa.reset_ok', { email: u.email }), '', 'success')
+      addToast(t('mfa.reset_ok', { email: u.email }), '', 'success', { quiet: true })
       load()
     } catch (e) {
       addToast(errorDetail(e) || t('mfa.error_generic'), '', 'error')

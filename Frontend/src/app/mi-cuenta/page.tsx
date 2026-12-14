@@ -466,7 +466,7 @@ function PlanningSection({ t }: { t: (k: string, p?: Record<string, unknown>) =>
     setBusy(true)
     try {
       setState(await setPlanning(period, Math.max(1, Math.min(state.horizon, state.max_horizon))))
-      addToast(t('planning.saved'), '', 'success')
+      addToast(t('planning.saved'), '', 'success', { quiet: true })
     } catch (e) {
       addToast(t('planning.save_error'), isApiError(e) ? e.message : '', 'error')
     } finally {
@@ -1106,7 +1106,7 @@ function LinkedAccounts() {
     setBusy(provider)
     try {
       await unlinkIdentity(provider)
-      addToast(t('security.unlinked_ok'), '', 'success')
+      addToast(t('security.unlinked_ok'), '', 'success', { quiet: true })
       load()
     } catch (e: unknown) {
       addToast(errorDetail(e) || t('security.unlink'), '', 'error')
