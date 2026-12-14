@@ -48,6 +48,11 @@ MCP_PATH = "/mcp"
 # (method, path without /api/v1) -> why it is irreversible. Every DELETE is
 # destructive by rule and is not listed here.
 DESTRUCTIVE_WRITES: dict[tuple[str, str], str] = {
+    ("POST", "/contract/v2/loads/{load_id}/apply"):
+        "writes the load's rows into the company's data; it can be taken back with `undo` only while "
+        "it is the last load of its source and entity, within 30 days, and no later load touched the same rows",
+    ("POST", "/contract/v2/loads/{load_id}/undo"):
+        "puts back the rows the load changed; the load cannot be applied again, a new file has to be loaded",
     ("POST", "/promotions/{promotion_id}/evaluate"):
         "closes a finished promotion with its measured result; a measured promotion is "
         "history and can no longer be edited or deleted",

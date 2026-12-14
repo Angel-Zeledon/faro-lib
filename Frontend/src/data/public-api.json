@@ -2,9 +2,9 @@
  "generated_by": "backend/scripts/export_public_api.py",
  "base_path": "/api/v1",
  "counts": {
-  "total": 370,
-  "read": 208,
-  "write": 162
+  "total": 378,
+  "read": 212,
+  "write": 166
  },
  "limits": {
   "per_minute_per_key": 120,
@@ -3531,6 +3531,394 @@
      ],
      "request_body": null,
      "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "tag": "data-contract",
+   "endpoints": [
+    {
+     "id": "get-contract-v2-entities",
+     "method": "GET",
+     "path": "/contract/v2/entities",
+     "tag": "data-contract",
+     "scope": "read",
+     "summary": "List Entities",
+     "description": "The kinds of data that can be loaded now, with their Spanish name and number.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-contract-v2-loads",
+     "method": "GET",
+     "path": "/contract/v2/loads",
+     "tag": "data-contract",
+     "scope": "read",
+     "summary": "List Loads",
+     "description": "The company's loads, newest first.",
+     "parameters": [
+      {
+       "name": "limit",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200,
+        "default": 50
+       },
+       "example": 50
+      },
+      {
+       "name": "offset",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+       },
+       "example": 0
+      },
+      {
+       "name": "entity",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<entity>"
+      },
+      {
+       "name": "status",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<status>"
+      },
+      {
+       "name": "source_id",
+       "in": "query",
+       "required": false,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<source_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-contract-v2-loads",
+     "method": "POST",
+     "path": "/contract/v2/loads",
+     "tag": "data-contract",
+     "scope": "write",
+     "summary": "Create Load",
+     "description": "Register a load: a multipart `file` (with optional `entity`, `source_id`, `manifest`) or JSON `{entity, rows, source_id, recipe_id?}` pushed by an integration. Answers 202 at once.",
+     "parameters": [],
+     "request_body": null,
+     "success_status": 202,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-contract-v2-loads-load_id",
+     "method": "GET",
+     "path": "/contract/v2/loads/{load_id}",
+     "tag": "data-contract",
+     "scope": "read",
+     "summary": "Get Load",
+     "description": "The load's report: its row, counts, issues and, while it waits to be applied, a preview diff.",
+     "parameters": [
+      {
+       "name": "load_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<load_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-contract-v2-loads-load_id-answers",
+     "method": "POST",
+     "path": "/contract/v2/loads/{load_id}/answers",
+     "tag": "data-contract",
+     "scope": "write",
+     "summary": "Answer Load",
+     "description": "Give the answers a paused load asked for; a worker then stages it again.",
+     "parameters": [
+      {
+       "name": "load_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<load_id>"
+      }
+     ],
+     "request_body": {
+      "content_type": "application/json",
+      "required": true,
+      "schema": {
+       "type": "object",
+       "fields": [
+        {
+         "name": "answers",
+         "required": false,
+         "type": "object",
+         "free_form": true
+        }
+       ]
+      },
+      "example": {
+       "answers": {}
+      }
+     },
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-contract-v2-loads-load_id-apply",
+     "method": "POST",
+     "path": "/contract/v2/loads/{load_id}/apply",
+     "tag": "data-contract",
+     "scope": "write",
+     "summary": "Apply Load",
+     "description": "Ask for a validated load to be written. A worker does it; poll the load for `applied`.",
+     "parameters": [
+      {
+       "name": "load_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<load_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 202,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "get-contract-v2-loads-load_id-rejected.fmt",
+     "method": "GET",
+     "path": "/contract/v2/loads/{load_id}/rejected.{fmt}",
+     "tag": "data-contract",
+     "scope": "read",
+     "summary": "Rejected Rows",
+     "description": "The rows the load rejected, as a CSV or XLSX. Not available yet.",
+     "parameters": [
+      {
+       "name": "load_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<load_id>"
+      },
+      {
+       "name": "fmt",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<fmt>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 200,
+     "response_content_types": [
+      "application/json"
+     ],
+     "errors": [
+      {
+       "status": 401,
+       "description": "API key missing (`unauthenticated`), invalid, revoked or expired (`api_key_invalid`)."
+      },
+      {
+       "status": 403,
+       "description": "The key may not call this endpoint (`api_key_route_not_exposed`), is read-only on a write (`api_key_scope_insufficient`), or another permission check refused it."
+      },
+      {
+       "status": 422,
+       "description": "Validation Error"
+      },
+      {
+       "status": 429,
+       "description": "Per-minute rate limit or the plan's daily ceiling reached (`rate_limited`). Honour `Retry-After` (seconds)."
+      }
+     ]
+    },
+    {
+     "id": "post-contract-v2-loads-load_id-undo",
+     "method": "POST",
+     "path": "/contract/v2/loads/{load_id}/undo",
+     "tag": "data-contract",
+     "scope": "write",
+     "summary": "Undo Load",
+     "description": "Ask for the last applied load of its source and entity to be taken back (up to 30 days).",
+     "parameters": [
+      {
+       "name": "load_id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "example": "<load_id>"
+      }
+     ],
+     "request_body": null,
+     "success_status": 202,
      "response_content_types": [
       "application/json"
      ],

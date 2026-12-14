@@ -45,6 +45,8 @@ EXPOSED_TAGS: frozenset[str] = frozenset({
     "planning", "forecasts", "artifacts", "reports", "analyst",
     "documents", "webhooks", "schedule",
     "inventory", "inventory-promotions", "inventory-recommendation-log", "inventory-reversals",
+    # Data contract v2: every ingestion as a load with a report, apply and undo (backend/contract/).
+    "data-contract",
     # Optional module: procurement intelligence (backend/modules/procurement/).
     "procurement",
     # Purchase decisions scored against what happened (read-only report).
