@@ -19,10 +19,12 @@ yet, so moving your own stock between your own stores manufactured demand for
 340 units that were already sitting on a truck.
 
 The rule these tests pin: the recommendation is computed against the inventory
-POSITION (on hand + on its way), while the signal and coverage stay on physical
-stock — what is on the shelf is what you can sell today, and a truck arriving
-tomorrow does not change that. The rows carry `incoming_qty` so the UI can say
-why the quantity dropped.
+POSITION (on hand + on its way). Coverage stays on physical stock — what is on
+the shelf is what you can sell today. Since the supply-chain audit of
+2026-12-13 the signal reads the position too, counting only what is due within
+the protection interval (test_inventory_position_signal.py pins that cut): a
+SKU whose truck lands tomorrow no longer reads PEDIR_YA in the morning email.
+The rows carry `incoming_qty` so the UI can say why the quantity dropped.
 """
 from uuid import uuid4
 
@@ -275,10 +277,12 @@ class TestMovingYourOwnStockDoesNotCreateDemand:
 
 
 class TestWhatTheSignalStillMeans:
-    def test_coverage_and_signal_stay_on_physical_stock(self, scenario):
-        """A truck arriving tomorrow does not put units on today's shelf. The
-        colour describes what the shop can actually sell; only the quantity to
-        BUY accounts for what is coming."""
+    def test_coverage_stays_physical_and_the_signal_reads_the_position(self, scenario):
+        """A truck arriving tomorrow does not put units on today's shelf, so
+        coverage does not move. The signal reads the position: 40 on hand plus
+        5000 due is far past the overstock line, so the row is SOBRESTOCK —
+        flagged as excess that comes from the order on its way, which the
+        buyer can still reduce or cancel, not as stock on the shelf."""
         from backend.db.connection import execute, query_one
 
         before = _row(scenario)
@@ -293,6 +297,9 @@ class TestWhatTheSignalStillMeans:
             (po["id"], scenario["tid"], scenario["sku"]))
 
         after = _row(scenario)
+        assert before["signal"] in ("PEDIR_YA", "PEDIR_PRONTO")
         assert after["coverage_days"] == before["coverage_days"]
-        assert after["signal"] == before["signal"]
+        assert after["signal"] == "SOBRESTOCK"
+        assert after["excess_from_incoming"] is True
+        assert after["covered_by_incoming"] is False
         assert after["recommended_qty"] == 0

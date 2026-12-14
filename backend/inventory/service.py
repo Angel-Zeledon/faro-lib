@@ -14,14 +14,17 @@ from backend.db.connection import query, query_one, execute
 from backend.errors import AppError
 from backend.formatting import money, format_days as _format_days, format_coverage, format_coverage_en
 from backend.inventory.defaults import (
+    DEFAULT_LEAD_TIME_CV,
     DEFAULT_LEAD_TIME_DAYS,
     DEFAULT_MOQ,
     DEFAULT_REVIEW_PERIOD_DAYS,
     SOURCE_DEFAULT,
     SOURCE_FILE,
     SOURCE_LEARNED,
+    SOURCE_SUPPLIER_RULE,
     SOURCE_USER,
 )
+from backend.inventory.supplier_key import by_supplier_key, supplier_key
 from backend.inventory import abc_xyz as _abc_xyz
 from backend.inventory import signal_thresholds as _sig_th
 from backend.inventory import service_target as _svc_target
@@ -609,6 +612,13 @@ def incoming_split(
 
     Excluded rows: {sku, warehouse, qty, kind: 'po', reference, source_id,
     supplier, expected_arrival (ISO date), days_late, lead_time_days}.
+
+    Counted rows also carry what decides WHEN they land, for the semáforo's
+    inventory position (`incoming_due_within`): a PO row has `ordered_at`
+    (ISO date of `order_clock`) and `promised_arrival` (the accepted promise,
+    ISO date, or None) — lines of one PO with different promises are separate
+    rows; a transfer row has `expected_arrival` (ISO date, or None for one
+    sent before the lane froze it).
     """
     from backend.inventory import po_confirmation_service as confirm_svc
     from backend.inventory.reception_service import (
@@ -647,7 +657,11 @@ def incoming_split(
         qty = float(r["qty"])
         po_log_id = str(r["po_log_id"])
         warehouse = r["warehouse"] or DEFAULT_WAREHOUSE
-        key = (po_log_id, r["sku"], warehouse)
+        supplier = (r.get("supplier") or "").strip()
+        started = order_clock(r)
+        promised = ((accepted.get((r["po_log_id"], supplier)) or {}).get(r["item_id"])
+                    if supplier else None)
+        key = (po_log_id, r["sku"], warehouse, promised)
         base = {
             "sku": r["sku"],
             "warehouse": warehouse,
@@ -655,16 +669,13 @@ def incoming_split(
             "reference": format_po_number(r["po_number"], po_log_id),
             "source_id": po_log_id,
         }
-        supplier = (r.get("supplier") or "").strip()
-        started = order_clock(r)
         stale = None
         if supplier and started is not None:
-            lk = supplier.lower()
+            lk = supplier_key(supplier)
             if lk not in lead_by_supplier:
                 lead_by_supplier[lk] = float(_effective_lead_time(tenant_id, supplier)[0])
             lead_time = lead_by_supplier[lk]
             expected = started + timedelta(days=lead_time)
-            promised = (accepted.get((r["po_log_id"], supplier)) or {}).get(r["item_id"])
             if promised is not None:
                 expected = datetime.combine(promised, datetime.min.time(), tzinfo=timezone.utc)
             if now > expected + timedelta(days=lead_time):
@@ -675,7 +686,11 @@ def incoming_split(
                     "lead_time_days": round(lead_time, 1),
                 }
         if stale is None:
-            row = counted_rows.setdefault(key, {**base, "qty": 0.0})
+            row = counted_rows.setdefault(key, {
+                **base, "qty": 0.0,
+                "ordered_at": started.date().isoformat() if started is not None else None,
+                "promised_arrival": promised.isoformat() if promised is not None else None,
+            })
             row["qty"] += qty
         else:
             row = excluded_rows.setdefault(key, {**base, "qty": 0.0, **stale})
@@ -686,13 +701,14 @@ def incoming_split(
 
     for r in query(
         """SELECT tri.sku, trl.to_warehouse AS warehouse, trl.id AS transfer_id,
-                  trl.from_warehouse,
+                  trl.from_warehouse, trl.expected_arrival,
                   SUM(GREATEST(tri.qty_sent - COALESCE(tri.qty_received, 0), 0)) AS qty
              FROM inventory_transfer_items tri
              JOIN inventory_transfer_log trl ON trl.id = tri.transfer_id
             WHERE tri.tenant_id = %s
               AND trl.status IN ('in_transit', 'partial')
-            GROUP BY tri.sku, trl.to_warehouse, trl.id, trl.from_warehouse
+            GROUP BY tri.sku, trl.to_warehouse, trl.id, trl.from_warehouse,
+                     trl.expected_arrival
             ORDER BY trl.id""",
         (tenant_id,),
     ):
@@ -705,9 +721,50 @@ def incoming_split(
                 "kind": "transfer",
                 "reference": r["from_warehouse"],
                 "source_id": str(r["transfer_id"]),
+                "expected_arrival": (r["expected_arrival"].date().isoformat()
+                                     if r.get("expected_arrival") else None),
             })
 
     return out, excluded
+
+
+def incoming_due_within(
+    detail: list[dict], today: date, lead_time_days: float, protection_days: float,
+) -> float:
+    """Units of `detail` (counted `incoming_split` rows of ONE sku, or one
+    (sku, warehouse)) expected to land within `protection_days` of `today`:
+    the part of "already on its way" that belongs in the inventory position
+    the semáforo judges.
+
+    Expected arrival, per row: the accepted promise when there is one; else
+    the order date + `lead_time_days`, the lead time the semáforo uses for
+    this SKU; a transfer's frozen `expected_arrival`. A row with no date at
+    all (a transfer sent before the lane froze it) is in transit between the
+    company's own warehouses and counts. A late row that `incoming_split`
+    still counts is due now, so it counts too.
+
+    Why the cut. The position used to be the shelf alone, so a SKU with 50
+    units and 300 landing tomorrow read PEDIR_YA in the 8:00 email, the
+    morning briefing and the stockout webhook (supply-chain audit
+    2026-12-13, S3). Counting every open order instead would let an order
+    expected in two months silence an alert about next week: units that land
+    after the protection interval cannot protect it.
+    """
+    horizon = today + timedelta(days=max(0.0, float(protection_days)))
+    due = 0.0
+    for d in detail:
+        expected: Optional[date] = None
+        if d.get("kind") == "po":
+            if d.get("promised_arrival"):
+                expected = date.fromisoformat(d["promised_arrival"])
+            elif d.get("ordered_at"):
+                expected = (date.fromisoformat(d["ordered_at"])
+                            + timedelta(days=float(lead_time_days)))
+        elif d.get("expected_arrival"):
+            expected = date.fromisoformat(d["expected_arrival"])
+        if expected is None or expected <= horizon:
+            due += float(d["qty"])
+    return due
 
 
 def excluded_by_key(excluded: list[dict]) -> dict[tuple[str, str], list[dict]]:
@@ -1969,9 +2026,10 @@ def _safety_stock(
     which is algebraically `sqrt((z*avg_std*sqrt(L))^2 + (z*avg_daily*lead_time_std)^2)`
     — the classical term this function has always returned, plus a second
     term for a supplier who does not always take exactly `lead_time`.
-    `lead_time_std=0.0` (no supplier, or one with neither a learned nor a
-    configured spread — see `_resolve_lead_time_std`) zeroes that second term
-    and reproduces the old number exactly.
+    `lead_time_std=0.0` zeroes that second term and reproduces the old number
+    exactly; since 2026-12-13 it only happens when a spread of 0 is declared
+    or learned — otherwise `_resolve_lead_time_std` assumes
+    DEFAULT_LEAD_TIME_CV x L, labelled `default`.
 
     `_measured_safety_stock` replaces the DEMAND term only (it already covers
     demand uncertainty over the lead time, measured rather than assumed) —
@@ -2073,17 +2131,18 @@ def get_learned_lead_times(tenant_id: str) -> dict[str, float]:
     (`supplier_lead_time_obs`, written by reception_service.receive_po),
     weighted toward the recent ones (`lead_time_stats` — a plain all-time
     average kept planning a supplier that slowed down at its old speed).
-    Keys are lower-cased supplier names so callers can match case-insensitively.
+    Keys are `supplier_key` names (trim, spaces, case, accents) so a stock row
+    that spells the supplier differently still finds it.
     Suppliers with fewer than MIN_LEAD_TIME_OBSERVATIONS receptions are absent
     from the map — the caller then falls back to the lead time configured on the
     SKU, which is the honest answer while the evidence is still thin.
     """
     from backend.inventory.lead_time_stats import supplier_lead_time_stats
-    return {
+    return by_supplier_key({
         name: float(mean)
         for name, (mean, _std, n) in supplier_lead_time_stats(tenant_id).items()
         if n >= MIN_LEAD_TIME_OBSERVATIONS
-    }
+    })
 
 
 def get_learned_lead_time_stds(tenant_id: str) -> dict[str, float]:
@@ -2097,46 +2156,54 @@ def get_learned_lead_time_stds(tenant_id: str) -> dict[str, float]:
     lead-time-variance term of the combined-variance formula; the mean alone
     (what this function's sibling returns) only feeds `lead_time_days` demand.
 
-    Keys are lower-cased supplier names, like `get_learned_lead_times`. Absent
+    Keys are `supplier_key` names, like `get_learned_lead_times`. Absent
     here means "not enough evidence yet" — the caller falls back to the
     supplier's configured `lead_time_std`.
     """
     from backend.inventory.lead_time_stats import supplier_lead_time_stats
-    return {
+    return by_supplier_key({
         name: float(std)
         for name, (_mean, std, n) in supplier_lead_time_stats(tenant_id).items()
         if n >= MIN_LEAD_TIME_OBSERVATIONS and std is not None
-    }
+    })
 
 
 def _resolve_lead_time_std(
     supplier: Optional[str],
     learned_stds: dict[str, float],
     configured_stds: dict[str, float],
-) -> float:
-    """The lead-time standard deviation (DAYS) the safety-stock formula uses
-    for a SKU's supplier, in priority order:
+    lead_time_days: float,
+) -> tuple[float, str]:
+    """(DAYS, source): the lead-time standard deviation the safety-stock
+    formula uses for a SKU's supplier, in priority order:
 
-      (a) the standard deviation of that supplier's real receptions, once
-          MIN_LEAD_TIME_OBSERVATIONS of them exist (`learned_stds` — already
-          gated on that threshold by `get_learned_lead_time_stds`, exactly
-          like `learned_stds` gates the learned MEAN);
-      (b) the `lead_time_std` configured on the supplier record
-          (`configured_stds`, from `supplier_service.get_lead_time_std_map`);
-      (c) 0.0 when the SKU has no supplier at all, or the name matches
-          neither map — which collapses the combined-variance formula in
-          `_safety_stock` back to exactly today's `z * avg_std * sqrt(L)`.
+      (a) `learned` — the standard deviation of that supplier's real
+          receptions, once MIN_LEAD_TIME_OBSERVATIONS of them exist
+          (`learned_stds` — already gated on that threshold by
+          `get_learned_lead_time_stds`, exactly like the learned MEAN);
+      (b) `supplier_rule` — the `lead_time_std` declared on the supplier card
+          (`configured_stds`, from `supplier_service.get_lead_time_std_map`;
+          NULL there means not declared and is absent from the map);
+      (c) `default` — our assumption, `DEFAULT_LEAD_TIME_CV x lead_time_days`,
+          also for a SKU with no supplier at all.
+
+    (c) used to be 0, which sized the cushion as if every delivery landed on
+    the exact day, while the column's own DEFAULT 3 (and the form's pre-fill)
+    put a 3-day spread nobody declared on every supplier card — S2 of the
+    supply-chain audit 2026-12-13. Both read as data; neither was.
+
+    Names match through `supplier_key` (trim, spaces, case, accents), the key
+    both maps are built on.
     """
-    if not supplier:
-        return 0.0
-    key = supplier.strip().lower()
-    learned = learned_stds.get(key)
-    if learned is not None:
-        return max(0.0, learned)
-    configured = configured_stds.get(key)
-    if configured is not None:
-        return max(0.0, configured)
-    return 0.0
+    key = supplier_key(supplier)
+    if key:
+        learned = learned_stds.get(key)
+        if learned is not None:
+            return max(0.0, learned), SOURCE_LEARNED
+        configured = configured_stds.get(key)
+        if configured is not None:
+            return max(0.0, configured), SOURCE_SUPPLIER_RULE
+    return DEFAULT_LEAD_TIME_CV * max(0.0, float(lead_time_days)), SOURCE_DEFAULT
 
 
 def _resolve_review_period_days(
@@ -2157,7 +2224,7 @@ def _resolve_review_period_days(
     """
     if not supplier:
         return float(DEFAULT_REVIEW_PERIOD_DAYS)
-    value = review_period_map.get(supplier.strip().lower())
+    value = review_period_map.get(supplier_key(supplier))
     return float(value) if value and value > 0 else float(DEFAULT_REVIEW_PERIOD_DAYS)
 
 
@@ -2169,7 +2236,7 @@ def _resolve_review_period_source(
     the supplier card), `learned` (the order book) or `default`."""
     if not supplier:
         return SOURCE_DEFAULT
-    return review_period_sources.get(supplier.strip().lower(), SOURCE_DEFAULT)
+    return review_period_sources.get(supplier_key(supplier), SOURCE_DEFAULT)
 
 
 def get_supplier_observation_counts(tenant_id: str) -> dict[str, int]:
@@ -2183,9 +2250,10 @@ def get_supplier_observation_counts(tenant_id: str) -> dict[str, int]:
     still ignoring, otherwise "we will adjust the lead time on our own" is a
     promise with no visible progress bar.
 
-    Keyed on the lower-cased free-text supplier name from the PO lines, like
-    `supplier_lead_time_obs` itself — a supplier with no ficha in `suppliers`
-    still accumulates observations and still gets its lead time learned.
+    Keyed by `supplier_key` of the free-text supplier name on the PO lines
+    (spellings that differ only in spaces, case or accents add up) — a supplier
+    with no ficha in `suppliers` still accumulates observations and still gets
+    its lead time learned.
     """
     rows = query(
         """SELECT LOWER(supplier) AS supplier, COUNT(*)::int AS n
@@ -2194,7 +2262,12 @@ def get_supplier_observation_counts(tenant_id: str) -> dict[str, int]:
            GROUP BY LOWER(supplier)""",
         (tenant_id,),
     )
-    return {r["supplier"]: int(r["n"]) for r in rows if r.get("supplier")}
+    counts: dict[str, int] = {}
+    for r in rows:
+        key = supplier_key(r.get("supplier"))
+        if key:
+            counts[key] = counts.get(key, 0) + int(r["n"])
+    return counts
 
 
 def resolve_lead_time(
@@ -2224,7 +2297,7 @@ def resolve_lead_time(
     "configurado por ti" about a number we invented.
     """
     if supplier:
-        learned = learned_by_supplier.get(supplier.strip().lower())
+        learned = learned_by_supplier.get(supplier_key(supplier))
         if learned is not None and learned > 0:
             return max(1, int(round(learned))), SOURCE_LEARNED, round(learned, 1)
     return configured, configured_source, None
@@ -2529,17 +2602,17 @@ def _compute_inventory_status(
     forecasts: Optional[dict] = None,
     stock_rows: Optional[list] = None,
     learned_lead_times: Optional[dict] = None,
-    incoming_qty: Optional[dict] = None,
+    incoming_detail: Optional[list] = None,
     period: str = "daily",
     signal_threshold_patch: Optional[tuple] = None,
 ) -> list[dict]:
     """
     Implementation of get_inventory_status. The keyword-only args accept
     preloaded data (raw get_forecasts blob, list_stock rows,
-    get_learned_lead_times map) so run_daily_inventory_alerts can fetch each
-    ONCE per tenant and share them with get_inventory_status_by_warehouse
-    instead of double-fetching; None means fetch here as always. Inputs are
-    never mutated (rollup_by_sku copies).
+    get_learned_lead_times map, get_incoming_detail rows) so
+    run_daily_inventory_alerts can fetch each ONCE per tenant and share them
+    with get_inventory_status_by_warehouse instead of double-fetching; None
+    means fetch here as always. Inputs are never mutated (rollup_by_sku copies).
 
     `signal_threshold_patch` = (scope_type, scope_value, triple-or-None) is the
     settings preview asking "what would the semáforo say if these multipliers
@@ -2597,18 +2670,16 @@ def _compute_inventory_status(
 
     # What is already on its way: open purchase orders and transfers in
     # transit (see get_incoming_detail for the one rule). One query pair for
-    # the whole tenant, never inside the SKU loop. The per-order breakdown is
-    # only known when we load it here; a caller that preloaded the totals (the
-    # alert loop) prints no references and loses nothing it would show.
-    # Long-overdue PO lines are left out of the count (incoming_split) and
-    # named on the row instead, so "Ver por qué" says why they stopped counting.
-    incoming_sources: dict = {}
+    # the whole tenant, never inside the SKU loop. Long-overdue PO lines are
+    # left out of the count (incoming_split) and named on the row instead, so
+    # "Ver por qué" says why they stopped counting — only when loaded here; a
+    # caller that preloaded the detail (the alert loop) names none.
     incoming_excluded: dict = {}
-    if incoming_qty is None:
-        _incoming_detail, _incoming_stale = incoming_split(tenant_id)
-        incoming_qty = sum_incoming(_incoming_detail)
-        incoming_sources = incoming_sources_by_key(_incoming_detail)
+    if incoming_detail is None:
+        incoming_detail, _incoming_stale = incoming_split(tenant_id)
         incoming_excluded = excluded_by_key(_incoming_stale)
+    incoming_qty = sum_incoming(incoming_detail)
+    incoming_sources = incoming_sources_by_key(incoming_detail)
 
     # Scope strictly to the SKUs forecast in THIS session. inventory_stock is a
     # tenant-wide table (no session_id column) that accumulates rows from every
@@ -2747,6 +2818,10 @@ def _compute_inventory_status(
     incoming_excluded_by_sku: dict[str, list] = {}
     for (i_sku, _w), srcs in incoming_excluded.items():
         incoming_excluded_by_sku.setdefault(i_sku, []).extend(srcs)
+    # The same rows with their arrival dates, for the position the signal reads.
+    incoming_detail_by_sku: dict[str, list] = {}
+    for d in incoming_detail:
+        incoming_detail_by_sku.setdefault(d["sku"], []).append(d)
 
     # Sparkline history for every SKU that has stock: three queries for the
     # whole catalogue, not three per row.
@@ -2778,7 +2853,9 @@ def _compute_inventory_status(
 
         primary           = primary_suppliers.get(sku) or {}
         supplier          = (stock.get("supplier") if stock else None) or primary.get("supplier_name")
-        supplier_id       = primary.get("supplier_id") if supplier == primary.get("supplier_name") else None
+        supplier_id       = (primary.get("supplier_id")
+                             if supplier_key(supplier) == supplier_key(primary.get("supplier_name"))
+                             else None)
         category          = stock.get("category") if stock else None
         # SKU > supplier rule > category rule > global rule > system default,
         # reporting which level won. A stock row whose lead_time_days is 15
@@ -2902,8 +2979,8 @@ def _compute_inventory_status(
             # Lead-time variance term (stability.md 17a): DAYS, resolved per
             # supplier, then converted into the same period units as lt_periods
             # — the exact conversion `lead_time` itself already went through.
-            lt_std_days = _resolve_lead_time_std(
-                supplier, learned_lead_time_stds, configured_lead_time_stds,
+            lt_std_days, lt_std_source = _resolve_lead_time_std(
+                supplier, learned_lead_time_stds, configured_lead_time_stds, lead_time,
             )
             lt_std_periods = _lead_time_in_periods(lt_std_days, period)
             # Order cadence (stability.md 17/19.3): DAYS, resolved per
@@ -2934,7 +3011,16 @@ def _compute_inventory_status(
             # that invariant (reorder_point_days >= lead_time > 0.5*lead_time)
             # only strengthens once the reorder point also carries the review
             # period — see `_calc_signal`'s docstring.
-            signal = _calc_signal(coverage_days, lt_periods, reorder_point_days,
+            # The signal reads the INVENTORY POSITION (supply-chain audit
+            # 2026-12-13, S3): the shelf plus what is due within the protection
+            # interval (`incoming_due_within`). `coverage_days` stays the
+            # shelf alone, for display.
+            incoming_due = incoming_due_within(
+                incoming_detail_by_sku.get(sku, []), today, lead_time,
+                lead_time + review_period_days)
+            position_qty = current_stock + incoming_due
+            position_coverage = position_qty / avg_daily_eff if avg_daily_eff > 0 else 9999.0
+            signal = _calc_signal(position_coverage, lt_periods, reorder_point_days,
                                   sku_thresholds)
             # Math audit 2026-10-01: no stock and no forecast demand is an
             # empty shelf nobody is selling from, not overstock. The 9999
@@ -2942,9 +3028,26 @@ def _compute_inventory_status(
             # is nothing to order and nothing tied up, so the signal is OK.
             if avg_daily_eff <= 0 and current_stock <= 0:
                 signal = "OK"
+            # What the shelf alone would say, asked only when something is due
+            # (with nothing on its way the position IS the shelf: one
+            # `_calc_signal` call per row, as before).
+            # - covered_by_incoming: the shelf would order, what is on its way
+            #   brings the position to OK. /compras says so instead of listing it.
+            # - excess_from_incoming (R-1, 2026-12-13): the position is
+            #   SOBRESTOCK but the shelf is not. The excess is projected from an
+            #   order still on its way — reduce or cancel it — not stock on
+            #   the shelf, and screens must not call it shelf overstock.
+            shelf_signal = (
+                _calc_signal(coverage_days, lt_periods, reorder_point_days, sku_thresholds)
+                if position_qty > current_stock else signal)
+            covered_by_incoming = signal == "OK" and shelf_signal in _ORDERING_SIGNALS
+            excess_from_incoming = signal == "SOBRESTOCK" and shelf_signal != "SOBRESTOCK"
+            # R-2: the quantity subtracts the SAME incoming the position counts
+            # (due within the protection interval). An order landing after it
+            # cannot protect this interval, so it must not zero the order either.
             recommended = _calc_recommended(
                 current_stock, avg_daily_eff, avg_std, lt_periods, moq,
-                sku_service_level, risk=sku_risk, incoming=sku_incoming,
+                sku_service_level, risk=sku_risk, incoming=incoming_due,
                 lead_time_std=lt_std_periods, review_period=review_periods,
                 case_pack=(stock.get("case_pack") if stock else None),
                 min_stock=_min_floor, service_target=service_target,
@@ -2974,10 +3077,15 @@ def _compute_inventory_status(
             #   but missing from the steps, so "before rounding 150" was
             #   followed by an order of 50.
             _antes_moq   = round(max(0.0, _demand_lt + _safety - current_stock
-                                     - max(0.0, sku_incoming)), 2)
+                                     - max(0.0, incoming_due)), 2)
             calc_explanation = {
                 "daily_demand":    round(avg_daily_eff / _days_per_period(period), 2),
-                "incoming":        round(max(0.0, float(sku_incoming)), 2),
+                # The step of the sum: only what lands within the protection
+                # interval. The rest is still on its way (`incoming_qty` on the
+                # row) but cannot protect this interval, so it is named apart.
+                "incoming":        round(max(0.0, float(incoming_due)), 2),
+                "incoming_beyond_protection": round(
+                    max(0.0, float(sku_incoming) - float(incoming_due)), 2),
                 # Open PO lines NOT subtracted above: overdue by more than their
                 # own lead time, so no longer trusted to arrive (incoming_split).
                 # Empty when none.
@@ -2989,6 +3097,10 @@ def _compute_inventory_status(
                 # "configured".
                 "lead_time_source":  lead_time_source,
                 "lead_time_rule_scope": lead_time_rule_scope,
+                # The lead-time spread the cushion was sized with, in DAYS, and
+                # where it came from: learned | supplier_rule | default.
+                "lead_time_std_days": round(lt_std_days, 2),
+                "lead_time_std_source": lt_std_source,
                 "lead_time_demand": _demand_lt,
                 "safety_stock":      _safety,
                 # Which method set it (see `_safety_stock_method`).
@@ -3076,6 +3188,9 @@ def _compute_inventory_status(
         else:
             avg_daily = avg_std = None
             coverage_days = None
+            position_qty = position_coverage = None
+            covered_by_incoming = excess_from_incoming = False
+            lt_std_days = lt_std_source = None
             signal = "SIN_DATOS"
             recommended = None
             if lots_by_sku.get(sku) and has_stock:
@@ -3142,13 +3257,17 @@ def _compute_inventory_status(
             "lead_time_rule_scope": lead_time_rule_scope,
             "lead_time_configured": lead_time_config,
             "lead_time_learned":  lead_time_learned,
+            # The lead-time spread behind the cushion and its provenance
+            # (learned | supplier_rule | default); None without a forecast.
+            "lead_time_std_days":   round(lt_std_days, 2) if lt_std_days is not None else None,
+            "lead_time_std_source": lt_std_source,
             # State of the lead-time learning for THIS SKU's supplier: how many
             # of their deliveries we have recorded and how many we need before
             # the learned average replaces the configured value. Shipping the
             # threshold with the data keeps the UI from hardcoding a number that
             # could disagree with the one the planner actually applies.
             "lead_time_observations": observation_counts.get(
-                (supplier or "").strip().lower(), 0),
+                supplier_key(supplier), 0),
             "lead_time_observations_needed": MIN_LEAD_TIME_OBSERVATIONS,
             "reorder_point":        reorder_point,
             # English fallback sentence; the frontend renders Spanish from
@@ -3205,6 +3324,23 @@ def _compute_inventory_status(
             # monthly, and the CSV export inherited the wrong one.
             "lead_time_demand":  _demand_lt if avg_daily is not None else None,
             "coverage_days":     round(coverage_days, 1) if coverage_days is not None and coverage_days < 9990 else None,
+            # The inventory position the signal was judged on: the shelf plus
+            # what lands within the protection interval, and its cover.
+            "position_qty":      round(position_qty, 2) if position_qty is not None else None,
+            "position_coverage_days": (round(position_coverage, 1)
+                                       if position_coverage is not None and position_coverage < 9990
+                                       else None),
+            # True when the shelf alone would say PEDIR_* and the position does
+            # not: never critical/warning, shown as covered by what is coming.
+            "covered_by_incoming": covered_by_incoming,
+            # SOBRESTOCK on the position only: the excess is an order still on
+            # its way (reduce or cancel it), not stock on the shelf.
+            "excess_from_incoming": excess_from_incoming,
+            # What the position is worth at unit cost; None without a cost.
+            # The briefing ranks projected excess by it.
+            "position_value": (round(position_qty * float(stock["unit_cost"]), 2)
+                               if position_qty is not None and stock
+                               and stock.get("unit_cost") is not None else None),
             "signal":             signal,
             # The multipliers this signal was judged by, and which rule they
             # came from (default | global | supplier | category). Shipped with
@@ -3314,7 +3450,7 @@ def get_inventory_status_by_warehouse(
     stock_rows: Optional[list] = None,
     learned_lead_times: Optional[dict] = None,
     lanes: Optional[dict] = None,
-    incoming_qty: Optional[dict] = None,
+    incoming_detail: Optional[list] = None,
 ) -> list[dict]:
     """
     Per-(sku, warehouse) semaphore rows (feature 5.4).
@@ -3328,9 +3464,10 @@ def get_inventory_status_by_warehouse(
     status, then _network_transfer_pass() converts purchases into transfer
     suggestions where another warehouse can donate.
 
-    `forecasts` / `stock_rows` / `learned_lead_times` / `lanes`: optional
-    preloaded data (raw get_forecasts blob, list_stock rows,
-    get_learned_lead_times map, transfer_lane_service.lane_map).
+    `forecasts` / `stock_rows` / `learned_lead_times` / `lanes` /
+    `incoming_detail`: optional preloaded data (raw get_forecasts blob,
+    list_stock rows, get_learned_lead_times map, transfer_lane_service.lane_map,
+    get_incoming_detail rows).
     When provided, the corresponding fetch is skipped — the daily alert
     loop computes the aggregated AND per-warehouse status for the same
     tenant/session back-to-back, and without this the forecasts blob (can be
@@ -3406,13 +3543,16 @@ def get_inventory_status_by_warehouse(
     except Exception as e:
         log.debug("best_model lookup failed for session=%s: %s", session_id, e)
 
-    incoming_sources: dict = {}
     incoming_excluded: dict = {}
-    if incoming_qty is None:
-        _incoming_detail, _incoming_stale = incoming_split(tenant_id)
-        incoming_qty = sum_incoming(_incoming_detail)
-        incoming_sources = incoming_sources_by_key(_incoming_detail)
+    if incoming_detail is None:
+        incoming_detail, _incoming_stale = incoming_split(tenant_id)
         incoming_excluded = excluded_by_key(_incoming_stale)
+    incoming_qty = sum_incoming(incoming_detail)
+    incoming_sources = incoming_sources_by_key(incoming_detail)
+    # The same rows with their arrival dates, for the position the signal reads.
+    incoming_detail_by_pair: dict[tuple[str, str], list] = {}
+    for d in incoming_detail:
+        incoming_detail_by_pair.setdefault((d["sku"], d["warehouse"]), []).append(d)
 
     _wh_rows = wh_svc.list_warehouses(tenant_id)
     warehouses = [w["name"] for w in _wh_rows] or [wh_svc.DEFAULT_WAREHOUSE]
@@ -3630,8 +3770,8 @@ def get_inventory_status_by_warehouse(
                     sku_risk = None
                 # Same resolution as the aggregated view (stability.md 17a):
                 # DAYS, per supplier, then into this period's units.
-                lt_std_days = _resolve_lead_time_std(
-                    supplier, learned_lead_time_stds, configured_lead_time_stds,
+                lt_std_days, lt_std_source = _resolve_lead_time_std(
+                    supplier, learned_lead_time_stds, configured_lead_time_stds, lead_time,
                 )
                 lt_std_periods = _lead_time_in_periods(lt_std_days, period)
                 # Order cadence (stability.md 17/19.3): same resolution and
@@ -3652,17 +3792,32 @@ def get_inventory_status_by_warehouse(
                           _min_stock_floor(stock)), 2)
                 reorder_point_days = reorder_point / avg_daily_eff if avg_daily_eff > 0 else 9999.0
                 # `lt_periods` (plain lead time), not the protection interval —
-                # see the identical comment at the aggregated call site.
-                signal = _calc_signal(coverage_days, lt_periods, reorder_point_days,
+                # see the identical comment at the aggregated call site. The
+                # signal reads this warehouse's inventory position, exactly as
+                # the aggregated row reads the company's.
+                incoming_due = incoming_due_within(
+                    incoming_detail_by_pair.get((sku, wh), []), today, lead_time,
+                    lead_time + review_period_days)
+                position_qty = current_stock + incoming_due
+                position_coverage = (position_qty / avg_daily_eff
+                                     if avg_daily_eff > 0 else 9999.0)
+                signal = _calc_signal(position_coverage, lt_periods, reorder_point_days,
                                       sku_thresholds)
                 # Empty shelf with no demand: OK, not SOBRESTOCK (see the
                 # aggregated call site).
                 if avg_daily_eff <= 0 and current_stock <= 0:
                     signal = "OK"
+                # Same three readings as the aggregated row (see there).
+                shelf_signal = (
+                    _calc_signal(coverage_days, lt_periods, reorder_point_days, sku_thresholds)
+                    if position_qty > current_stock else signal)
+                covered_by_incoming = signal == "OK" and shelf_signal in _ORDERING_SIGNALS
+                excess_from_incoming = (signal == "SOBRESTOCK"
+                                        and shelf_signal != "SOBRESTOCK")
                 recommended = _calc_recommended(
                     current_stock, avg_daily_eff, avg_std, lt_periods, moq,
                     sku_service_level, risk=sku_risk, risk_scale=share,
-                    incoming=wh_incoming, lead_time_std=lt_std_periods,
+                    incoming=incoming_due, lead_time_std=lt_std_periods,
                     review_period=review_periods,
                     case_pack=(stock.get("case_pack") if stock else None),
                     min_stock=_min_stock_floor(stock), service_target=service_target)
@@ -3679,6 +3834,9 @@ def get_inventory_status_by_warehouse(
             else:
                 avg_daily = avg_std = None
                 coverage_days = None
+                position_qty = position_coverage = None
+                covered_by_incoming = excess_from_incoming = False
+                lt_std_days = lt_std_source = None
                 signal = "SIN_DATOS"
                 recommended = None
                 reorder_point = None
@@ -3716,6 +3874,19 @@ def get_inventory_status_by_warehouse(
                 "coverage_days": (round(coverage_days, 1)
                                   if coverage_days is not None and coverage_days < 9990
                                   else None),
+                # Same position fields as the aggregated row (see there).
+                "position_qty": round(position_qty, 2) if position_qty is not None else None,
+                "position_coverage_days": (round(position_coverage, 1)
+                                           if position_coverage is not None
+                                           and position_coverage < 9990 else None),
+                "covered_by_incoming": covered_by_incoming,
+                "excess_from_incoming": excess_from_incoming,
+                "position_value": (round(position_qty * float(stock["unit_cost"]), 2)
+                                   if position_qty is not None and stock
+                                   and stock.get("unit_cost") is not None else None),
+                "lead_time_std_days": (round(lt_std_days, 2)
+                                       if lt_std_days is not None else None),
+                "lead_time_std_source": lt_std_source,
                 "reorder_point": reorder_point,
                 "signal": signal,
                 "signal_thresholds": sku_thresholds,
@@ -5427,7 +5598,10 @@ def generate_recommendations(items: list[dict], period: str = "daily",
                     'signal': signal,
                 })
 
-        if signal == 'SOBRESTOCK' and abc in ('A', 'B') and days is not None and value:
+        # Shelf overstock only: "pausing the next order frees X" is about
+        # stock on the shelf. Projected excess is an order already placed.
+        if (signal == 'SOBRESTOCK' and not item.get('excess_from_incoming')
+                and abc in ('A', 'B') and days is not None and value):
             # `days` is coverage in the active period's unit; the "óptimo" ceiling
             # is the SKU's configured overstock factor (3 by default) times the
             # lead time expressed in that SAME unit, so the excess is a
@@ -5663,9 +5837,22 @@ def get_morning_briefing(tenant_id: str, session_id: str, service_level: float =
 
     risks      = _mar.sort_by_money_at_risk(i for i in items if i['signal'] == 'PEDIR_YA')
     warnings   = _mar.sort_by_money_at_risk(i for i in items if i['signal'] == 'PEDIR_PRONTO')
+    # The shelf alone would call for an order, what is already on its way
+    # covers it (supply-chain audit 2026-12-13, S3): not a risk, not a
+    # warning, but /compras still shows it so the buyer sees why it is quiet.
+    covered = [i for i in items if i.get('covered_by_incoming')]
+    # Overstock ranked by what each row ties up. Shelf overstock: the stock
+    # value. Projected excess (`excess_from_incoming`, R-1): the POSITION
+    # value — the shelf may hold almost nothing while the order on its way is
+    # the excess, and the action is to reduce or cancel that order.
+    def _overstock_value(i: dict) -> float:
+        if i.get('excess_from_incoming'):
+            return float(i.get('position_value') or 0)
+        return float(i.get('inventory_value') or 0)
+
     overstocked = sorted(
-        [i for i in items if i['signal'] == 'SOBRESTOCK' and i.get('inventory_value')],
-        key=lambda x: x.get('inventory_value') or 0,
+        [i for i in items if i['signal'] == 'SOBRESTOCK' and _overstock_value(i)],
+        key=_overstock_value,
         reverse=True,
     )
     demand_changes = [i for i in items if i.get('demand_trend_pct') is not None]
@@ -5718,7 +5905,9 @@ def get_morning_briefing(tenant_id: str, session_id: str, service_level: float =
         log.debug("session accuracy lookup failed session=%s: %s", session_id, e)
 
     total_value    = sum(i['inventory_value'] for i in items if i.get('inventory_value') or 0)
-    overstock_val  = sum(i['inventory_value'] for i in overstocked if i.get('inventory_value') or 0)
+    # Capital on the SHELF: projected excess is an order still on its way.
+    overstock_val  = sum(i['inventory_value'] for i in overstocked
+                         if (i.get('inventory_value') or 0) and not i.get('excess_from_incoming'))
     # How many products the value above could be computed from at all. Without
     # it, a catalogue where nobody recorded a unit cost reports "₡0 en bodega" —
     # which reads as "your stock is worth nothing" when the truth is that we
@@ -5748,6 +5937,7 @@ def get_morning_briefing(tenant_id: str, session_id: str, service_level: float =
         'coverage_unit':  _coverage_unit(period),
         'risks':        risks[:10],
         'warnings':     warnings[:10],
+        'covered_by_incoming': covered[:10],
         'overstocked':  overstocked[:10],
         'demand_changes': demand_changes[:8],
         'demand_spikes': demand_spikes,
@@ -6000,7 +6190,9 @@ def run_daily_inventory_alerts() -> None:
             forecasts = session_store.get_forecasts(tid, sid) or {}
             stock_rows = list_stock(tid)
             learned_lead_times = get_learned_lead_times(tid)
-            incoming_qty = get_incoming_qty(tid)
+            # The rows, not the totals: the signal needs WHEN each one lands
+            # (the inventory position counts only what is due in time).
+            incoming_detail = get_incoming_detail(tid)
 
             # The SAME period the screens use. `resolve_active_session` above
             # deliberately returns the session the app is showing — and this
@@ -6019,7 +6211,7 @@ def run_daily_inventory_alerts() -> None:
                 tid, sid,
                 forecasts=forecasts, stock_rows=stock_rows,
                 learned_lead_times=learned_lead_times,
-                incoming_qty=incoming_qty,
+                incoming_detail=incoming_detail,
                 period=period,
             )
             critical = [i for i in items if i["signal"] == "PEDIR_YA"]
@@ -6033,7 +6225,7 @@ def run_daily_inventory_alerts() -> None:
                 tid, items,
                 forecasts=forecasts, stock_rows=stock_rows,
                 learned_lead_times=learned_lead_times,
-                incoming_qty=incoming_qty, period=period, session_id=sid,
+                incoming_detail=incoming_detail, period=period, session_id=sid,
             )
 
             # Users limited to some warehouses get the digest of THEIR
@@ -6060,7 +6252,7 @@ def run_daily_inventory_alerts() -> None:
                         tid, sid,
                         forecasts=forecasts, stock_rows=stock_rows,
                         learned_lead_times=learned_lead_times,
-                        incoming_qty=incoming_qty,
+                        incoming_detail=incoming_detail,
                         period=period,
                     )
                 except Exception as e:
@@ -6073,7 +6265,7 @@ def run_daily_inventory_alerts() -> None:
                             tid, sid,
                             forecasts=forecasts, stock_rows=stock_rows,
                             learned_lead_times=learned_lead_times,
-                            incoming_qty=incoming_qty,
+                            incoming_detail=incoming_detail,
                             period=period,          # same reason as above
                         )
                     transfer_count = sum(
@@ -6198,7 +6390,8 @@ def _sum_overstock_value(items: list[dict]) -> float:
     return sum(
         (i.get("inventory_value") or 0)
         for i in items
-        if i.get("signal") == "SOBRESTOCK"
+        # Shelf overstock only: projected excess is an order still on its way.
+        if i.get("signal") == "SOBRESTOCK" and not i.get("excess_from_incoming")
     )
 
 

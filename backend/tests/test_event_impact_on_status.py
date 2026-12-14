@@ -31,8 +31,8 @@ Every forecast point below carries no `upper`/`q90` key, so `_point_sigma`
 (and with it `avg_std`, and the whole classical safety-stock term) is exactly
 0 — the tests isolate the event multiplier's effect on the DEMAND term
 without a variance term muddying the hand-computed expectations. No supplier
-name is set either, so the lead-time-variance term is 0 too (no learned or
-configured lead_time_std to resolve).
+name is set either, and the assumed spread is switched off
+(`no_lead_time_spread`), so the lead-time-variance term is 0 too.
 """
 from datetime import date, timedelta
 from uuid import uuid4
@@ -43,8 +43,9 @@ from backend.db import session_store
 from backend.inventory import service as inv_svc
 from backend.sessions.service import create_session
 
-# Hand-worked numbers over the lead time alone: see conftest.no_review_period.
-pytestmark = pytest.mark.usefixtures("no_review_period")
+# Hand-worked numbers over the lead time alone, with no assumed lead-time
+# spread: see conftest.no_review_period and conftest.no_lead_time_spread.
+pytestmark = pytest.mark.usefixtures("no_review_period", "no_lead_time_spread")
 
 
 

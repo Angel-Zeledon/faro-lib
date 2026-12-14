@@ -10,11 +10,13 @@ import { ACTION_SIGNAL, pct, fmtK } from './shared'
 
 // ── Inventory panel ───────────────────────────────────────────────────────────
 
-// Stock and coverage come from LIVE inventory_stock (`live`, from
-// /inventory/status) — the same source the /inventory page uses — so the tab
-// reflects post-reception stock, not the training-time snapshot. Forecast-derived
-// figures (reorder point, safety stock, stockout risk) stay from the training
-// recommendation `inv`, which does not change when stock moves.
+// Stock, coverage, reorder point and safety stock come from the LIVE semáforo
+// (`live`, a row of /inventory/status) — the same numbers /inventario and the
+// purchase plan act on. The reorder point and safety stock used to come from
+// the engine's training-time recommendation `inv` (z·σ·√L on an assumed 7-day
+// lead time): a second, different number for the same SKU on the same day
+// (supply-chain audit 2026-12-13). Without a live row they are not shown at
+// all rather than shown from another formula. Stockout risk stays from `inv`.
 export function InventoryPanel({ inv, live, coverageUnit, policy, risk }: {
   inv: InventoryRecommendation
   live?: InventoryStatusItem
@@ -43,8 +45,12 @@ export function InventoryPanel({ inv, live, coverageUnit, policy, risk }: {
       color: signalColor(signal),
     })
   }
-  cards.push({ label: t('skus.inv_reorder_point'), value: fmtNum(inv.reorder_point), color: 'var(--accent)' })
-  cards.push({ label: t('skus.inv_safety_stock'),  value: fmtNum(inv.safety_stock),  color: '#3E8E9B' })
+  if (live?.reorder_point != null) {
+    cards.push({ label: t('skus.inv_reorder_point'), value: fmtNum(live.reorder_point), color: 'var(--accent)' })
+  }
+  if (live?.calc_explanation?.safety_stock != null) {
+    cards.push({ label: t('skus.inv_safety_stock'), value: fmtNum(live.calc_explanation.safety_stock), color: '#3E8E9B' })
+  }
   cards.push({ label: t('skus.inv_stockout_risk'), value: pct(inv.stockout_risk),    color: (inv.stockout_risk ?? 0) > 0.2 ? '#C0504D' : '#2E8B62' })
   // There is no holding-cost card: the engine's recommendation carries no
   // holding cost (it has neither a unit cost nor a stock level to compute one
@@ -97,7 +103,9 @@ export function InventoryPanel({ inv, live, coverageUnit, policy, risk }: {
 
       {/* Where the cushion above actually comes from. Silent provenance is how
           a buyer ends up distrusting a number that was the more honest one. */}
-      {risk && (
+      {risk && live?.calc_explanation?.safety_stock != null
+        && live.calc_explanation.safety_stock_method != null
+        && live.calc_explanation.safety_stock_method !== 'normal' && (
         <div style={{ fontSize: 11, color: 'var(--dim)', lineHeight: 1.55 }}>
           {/* No model name (owner, 2026-11-03): "Modelo 2" means nothing to a buyer. */}
           {t('skus.risk_measured_caption')}

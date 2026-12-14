@@ -66,7 +66,7 @@ import { StaleLine, useTabFold } from './folds'
 import { BudgetChip, type BudgetNote } from '@/components/inventory/BudgetPanel'
 import {
   C, AllClear, StatusMark, SourceBadge, provenanceText, summarizeAssumptions,
-  tOr, type ActionItem, IncomingNote, MoneyAtRiskNote, OrderedNote,
+  tOr, type ActionItem, IncomingNote, MoneyAtRiskNote, OrderedNote, CoveredByIncomingList,
 } from './shared'
 import { localeFor } from '@/lib/numberLocale'
 import { readDecimal } from '@/lib/numberInput'
@@ -302,6 +302,9 @@ export default function HoyMobile(props: HoyMobileProps) {
           {(cart.length === 0 || cart.every(i => i.status === 'rejected')) && (
             <AllClear stale={semaphoreStale} unmeasured={nothingCounted} />
           )}
+
+          {/* Quiet because an order already covers them, not forgotten. */}
+          <CoveredByIncomingList compact items={briefing.covered_by_incoming} />
 
           {assumptionSummary && assumptionSummary.fields.length > 0 && cart.length > 0 && (
             <p style={{ fontSize: 12.5, color: C.dim, margin: '0 0 18px', lineHeight: 1.55 }}>
@@ -741,6 +744,15 @@ function LineDetailSheet({ item, briefing, onClose, canDecide, suppliers, onChan
           note={provenanceText(t, it.lead_time_source, it.lead_time_rule_scope)}
           first
         />
+        {it.lead_time_std_days != null && (
+          <WhyRow
+            label={tOr(t, 'inventory.planning_lead_time_std_label', 'Delivery variation')}
+            value={`±${fmtNum(it.lead_time_std_days, { maximumFractionDigits: 1 })} ${t('hoy.why_days')}`}
+            source={it.lead_time_std_source ?? undefined}
+            note={provenanceText(t, it.lead_time_std_source,
+              it.lead_time_std_source === 'supplier_rule' ? 'supplier' : null)}
+          />
+        )}
         {it.service_level != null && (
           <WhyRow
             label={tOr(t, 'hoy.why_service_level_label', 'Service level')}

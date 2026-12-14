@@ -1227,6 +1227,9 @@ export interface InventoryCalcExplanation {
    *  own lead time, so no longer trusted to arrive (backend
    *  `service.incoming_split`). Empty when none. */
   incoming_excluded?: IncomingExcluded[]
+  /** Still on its way but landing after the protection interval, so NOT
+   *  subtracted (it cannot protect this interval). */
+  incoming_beyond_protection?: number
   daily_demand?:    number
   lead_time_days?:    number
   // Where the lead time came from: user | file | supplier_rule | learned |
@@ -1236,6 +1239,9 @@ export interface InventoryCalcExplanation {
   lead_time_source?: ValueSource
   // supplier | category | global — set only when a stock_defaults rule won.
   lead_time_rule_scope?: RuleScope | null
+  // The lead-time spread the cushion was sized with (days) and its source.
+  lead_time_std_days?:   number
+  lead_time_std_source?: ValueSource
   lead_time_demand?: number
   safety_stock?:      number
   // What set the safety stock: 'normal' (z-score formula) or the engine's
@@ -1246,8 +1252,8 @@ export interface InventoryCalcExplanation {
   case_pack?:         number | null
   // Set when the buyer's own minimum stock, not the model, set the cushion.
   min_stock_floor?:   number | null
-  // Units already on their way (sent POs + transfers in transit), subtracted
-  // before `antes_moq`.
+  // Units already on their way (sent POs + transfers in transit) that land
+  // within the protection interval, subtracted before `antes_moq`.
   incoming?:          number
   moq?:               number
   final_qty?:    number
@@ -2151,6 +2157,14 @@ export interface WarehouseStatusItem {
   moq: number
   daily_demand: number | null
   coverage_days: number | null
+  /** The position the signal was judged on — see InventoryStatusItem. */
+  position_qty?: number | null
+  position_coverage_days?: number | null
+  covered_by_incoming?: boolean
+  excess_from_incoming?: boolean
+  position_value?: number | null
+  lead_time_std_days?: number | null
+  lead_time_std_source?: ValueSource | null
   reorder_point: number | null
   signal: InventorySignal
   /** Why this row has no signal, when the reason is something the buyer can
@@ -2239,7 +2253,23 @@ export interface InventoryStatusItem extends InventoryStock {
   supplier_id?:         string | null
   daily_demand:       number | null
   lead_time_demand:    number | null
+  /** Cover of the shelf alone, for display. The signal does NOT read it. */
   coverage_days:       number | null
+  /** The inventory position the signal was judged on: stock plus what is
+   *  already on its way and due within the protection interval (lead time +
+   *  review period). An order expected later does not count. Null without a
+   *  forecast. */
+  position_qty?:           number | null
+  position_coverage_days?: number | null
+  /** The shelf alone would say PEDIR_YA / PEDIR_PRONTO, what is on its way
+   *  brings the position to OK: never critical or warning, shown as covered. */
+  covered_by_incoming?:    boolean
+  /** SOBRESTOCK on the position only: the excess is an order still on its
+   *  way (reduce or cancel it), not stock on the shelf. Never label it as
+   *  shelf overstock. */
+  excess_from_incoming?:   boolean
+  /** position_qty at unit cost; null without a cost. */
+  position_value?:         number | null
   signal:               InventorySignal
   /** The lead-time multipliers this row's signal was judged by, and which
    *  rule they came from. Absent on a backend older than the feature. */
@@ -2293,6 +2323,11 @@ export interface InventoryStatusItem extends InventoryStock {
   lead_time_rule_scope?:  RuleScope | null
   lead_time_configured?: number
   lead_time_learned?:   number | null
+  /** How many days delivery varies (one standard deviation) in the cushion,
+   *  and who said so: learned (receptions), supplier_rule (declared on the
+   *  supplier card) or default (our assumption, a share of the lead time). */
+  lead_time_std_days?:   number | null
+  lead_time_std_source?: ValueSource | null
   // Provenance of the other planning values, same vocabulary.
   unit_cost_source?:      ValueSource
   moq_source?:            ValueSource
@@ -3790,7 +3825,9 @@ export interface Supplier {
   lead_time_days: number
   /** Who declared `lead_time_days`; null = it is StockAI's assumption. */
   lead_time_set_by?: string | null
-  lead_time_std:  number
+  /** How many days delivery varies. null = not declared: the cushion uses
+   *  StockAI's labelled assumption until receptions measure it. */
+  lead_time_std:  number | null
   /** How often the buyer orders from this supplier, in days. 0 means no
    *  declared cadence: the order then only has to cover the lead time,
    *  which is how every tenant behaved before the field existed. */
@@ -3890,6 +3927,9 @@ export interface MorningBriefing {
   has_data:         boolean
   risks:            InventoryStatusItem[]
   warnings:         InventoryStatusItem[]
+  /** Rows the shelf alone would flag but what is on its way covers. Absent on
+   *  a backend older than the inventory-position signal. */
+  covered_by_incoming?: InventoryStatusItem[]
   overstocked:      InventoryStatusItem[]
   demand_changes:   (InventoryStatusItem & { demand_trend_pct: number })[]
   demand_spikes?:   DemandSpike[]

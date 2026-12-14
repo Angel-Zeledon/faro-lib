@@ -60,13 +60,14 @@ SUPPLIER_FIELDS = (
     "min_order_value", "min_order_units", "shipment_capacity_m3",
     "shipment_capacity_kg", "shipment_cost",
 )
-# Numbers that may carry decimals (the purchase-plan constraints).
+# Numbers that may carry decimals (the purchase-plan constraints, and how many
+# days delivery varies: 1.5 is a real answer).
 SUPPLIER_FLOAT_FIELDS = (
-    "min_order_value", "min_order_units", "shipment_capacity_m3",
+    "lead_time_std", "min_order_value", "min_order_units", "shipment_capacity_m3",
     "shipment_capacity_kg", "shipment_cost",
 )
 SUPPLIER_INT_FIELDS = (
-    "lead_time_days", "lead_time_std", "review_period_days", "payment_terms_days",
+    "lead_time_days", "review_period_days", "payment_terms_days",
 )
 SUPPLIER_TEXT_FIELDS = ("name", "email", "phone", "whatsapp", "payment_terms", "notes")
 

@@ -594,7 +594,7 @@ def build_optimization_input(
         del lead_time_buckets[sku]
 
     panel_lines = _panel_lines(
-        tenant_id, session_id, like_panel, raw_forecasts, stock_rows, incoming,
+        tenant_id, session_id, like_panel, raw_forecasts, stock_rows,
         period, warehouses)
 
     if not milp_skus and not panel_lines:
@@ -756,7 +756,7 @@ def build_optimization_input(
 
 def _panel_lines(
     tenant_id: str, session_id: str, skus: list[str], raw_forecasts: dict,
-    stock_rows: list[dict], incoming: dict, period: str, warehouses: list[str],
+    stock_rows: list[dict], period: str, warehouses: list[str],
 ) -> list[dict]:
     """The Panel's own quantity for SKUs the MILP cannot plan (O1, "igual que
     el Panel").
@@ -777,10 +777,11 @@ def _panel_lines(
     if not skus:
         return []
     from backend.inventory.service import _compute_inventory_status
+    # The on-order rows are read by that function itself: its signal needs
+    # WHEN each one lands (the inventory position), which totals cannot say.
     rows = _compute_inventory_status(
         tenant_id, session_id, 0.95,
-        forecasts=raw_forecasts, stock_rows=stock_rows, incoming_qty=incoming,
-        period=period,
+        forecasts=raw_forecasts, stock_rows=stock_rows, period=period,
     )
     wanted = set(skus)
     default = wh_svc.get_default_warehouse_name(tenant_id)

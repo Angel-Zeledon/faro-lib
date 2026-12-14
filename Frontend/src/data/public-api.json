@@ -12850,10 +12850,10 @@
         {
          "name": "lead_time_std",
          "required": false,
-         "type": "integer",
+         "type": "number",
          "minimum": 0.0,
          "maximum": 60.0,
-         "default": 3
+         "nullable": true
         },
         {
          "name": "review_period_days",
@@ -13382,7 +13382,7 @@
         {
          "name": "lead_time_std",
          "required": false,
-         "type": "integer",
+         "type": "number",
          "minimum": 0.0,
          "maximum": 60.0,
          "nullable": true

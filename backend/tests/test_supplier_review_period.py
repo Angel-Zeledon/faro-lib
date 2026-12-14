@@ -417,6 +417,8 @@ class TestSupplierServiceReviewPeriod:
 # resolver, the real formula, on a real Postgres row.
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Hand-worked cushions (safety stock 0): no assumed lead-time spread either.
+@pytest.mark.usefixtures("no_lead_time_spread")
 class TestGetInventoryStatusReviewPeriod:
 
     def test_an_unknown_cadence_is_planned_weekly_and_says_so(self, test_tenant):
@@ -714,6 +716,7 @@ class TestLearnedReviewPeriod:
         days, sources = sup_svc.get_effective_review_periods(test_tenant["id"])
         assert days[name.lower()] == 30.0 and sources[name.lower()] == "user"
 
+    @pytest.mark.usefixtures("no_lead_time_spread")
     def test_the_learned_cadence_sizes_the_order_end_to_end(self, test_tenant):
         sku = _sku()
         session_id = _new_session(test_tenant)

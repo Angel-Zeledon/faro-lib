@@ -191,10 +191,13 @@ def resolve_signal_thresholds(
     `source` (default | global | supplier | category) and `scope_value`, so a
     screen can say WHICH rule a SKU was judged by.
     """
+    from backend.inventory.stock_defaults_service import index_key
     idx = rule_index or {}
+    # The index is keyed by `stock_defaults_service.index_key` (supplier names
+    # through `supplier_key`), so the lookup normalises the same way.
     candidates = (
-        ("supplier", (supplier or "").strip().lower()),
-        ("category", (category or "").strip().lower()),
+        ("supplier", index_key("supplier", supplier)),
+        ("category", index_key("category", category)),
         ("global", ""),
     )
     for scope, key in candidates:
@@ -215,7 +218,8 @@ def patch_rule_index(rule_index: dict, scope_type: str, scope_value: Optional[st
     patched = {k: dict(v) for k, v in (rule_index or {}).items()}
     for scope in ("supplier", "category", "global"):
         patched.setdefault(scope, {})
-    key = _normalize_scope_value(scope_type, scope_value)
+    from backend.inventory.stock_defaults_service import index_key
+    key = index_key(scope_type, scope_value)
     rule = dict(patched[scope_type].get(key) or {})
     for f in FACTOR_FIELDS:
         rule[f] = None if values is None else values[f]

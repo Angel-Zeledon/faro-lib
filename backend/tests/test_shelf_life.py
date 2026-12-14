@@ -22,8 +22,9 @@ from backend.inventory import shelf_life_math as m
 from backend.sessions.service import create_session
 from tests.fixtures.planning_sessions import mark_completed, tenant_of
 
-# Hand-worked numbers assume no order cadence (review period 0).
-pytestmark = pytest.mark.usefixtures("no_review_period")
+# Hand-worked numbers assume no order cadence (review period 0) and no
+# assumed lead-time spread (conftest.no_lead_time_spread).
+pytestmark = pytest.mark.usefixtures("no_review_period", "no_lead_time_spread")
 
 TODAY = date(2026, 11, 30)
 
