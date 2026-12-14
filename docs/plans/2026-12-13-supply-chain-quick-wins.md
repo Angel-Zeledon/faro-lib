@@ -286,3 +286,17 @@ Runs after Tasks 1, 3 and 4 merge (shared files: gate.py, loader paths, service.
 balance removes remainder and records a lead-time observation; over-delivery 105/100 with 10 % tolerance accepted, with 0 % rejected;
 5 SKUs × 3 warehouses count as 5.
 Runs after Task 1 merges (same `incoming_split`/signal code).
+
+## Task 9: Forecast adjustments and events cover the same window as the order
+
+**Finding (Task 5 implementer, from the lessons' worked example):** a forecast adjustment or event is blended into the daily
+rate over the lead time L only, and that blended rate is then applied over the protection period P = L + R. A +30 % adjustment
+on 6 of 15 days adds 106 units while the promotion itself sells 72 extra: the uplift is spread over days it does not cover.
+
+**Required behaviour:** the demand used for SS/ROP/recommended quantity over P is the sum of the daily (adjusted) forecast over
+exactly the days of P — adjustments and events count only on the days they cover, once (Task 4's no-double-count rule kept).
+The "Ver por qué" breakdown shows base demand over P and the adjustment/event units separately. Lessons, academy examples and
+`backend/tests/fixtures/learning_examples.json` updated to the corrected numbers.
+**Tests:** +30 % on 6 days of a 15-day P with base 40/day ⇒ extra = 72 exactly; an event outside P adds 0; adjustment and event
+on the same day apply once (max rule from Task 4).
+Runs after Tasks 1, 4 and 5 merge (same code and fixture).
