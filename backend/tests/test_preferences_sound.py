@@ -1,7 +1,8 @@
 """The brand-sound preference ("Sonidos de la app") on /me/preferences.
 
 Per user, stored next to language and theme so it follows the person to
-another device. On by default, style D, low volume.
+another device. On by default, low volume, and the brand style (E) until the
+person picks one: an untouched style is stored as NULL and follows the brand.
 """
 from backend.db.connection import execute, query_one
 
@@ -20,7 +21,7 @@ class TestSoundPreferences:
         assert resp.status_code == 200
         data = resp.json()["data"]
         assert data["sound_enabled"] is True
-        assert data["sound_variant"] == "D"
+        assert data["sound_variant"] == "E"
         assert data["sound_volume"] == "low"
 
     def test_roundtrip_is_stored_on_the_user(self, client, auth_headers, registered_user):
@@ -91,12 +92,41 @@ class TestSoundPreferences:
         }
         assert cols == {"sound_enabled", "sound_variant", "sound_volume"}
 
-    def test_a_retired_style_reads_as_the_default(self, client, auth_headers, registered_user):
+    def test_a_retired_style_reads_as_the_brand_sound(self, client, auth_headers, registered_user):
         # The first sketch stored A/B/C; the column may still hold one.
-        client.patch("/api/v1/me/preferences", json={"sound_variant": "E"}, headers=auth_headers)
+        client.patch("/api/v1/me/preferences", json={"sound_variant": "F"}, headers=auth_headers)
         execute(
             "UPDATE user_preferences SET sound_variant = 'B' WHERE user_id = %s",
             (registered_user["user"]["id"],),
         )
         got = client.get("/api/v1/me/preferences", headers=auth_headers).json()["data"]
+        assert got["sound_variant"] == "E"
+
+    def test_an_untouched_style_is_stored_as_null_and_follows_the_brand(
+        self, client, auth_headers, registered_user,
+    ):
+        # Changing something else must not freeze today's brand sound in.
+        client.patch("/api/v1/me/preferences", json={"theme": "light", "sound_enabled": False},
+                     headers=auth_headers)
+        row = _row(registered_user["user"]["id"])
+        assert row["sound_variant"] is None
+        got = client.get("/api/v1/me/preferences", headers=auth_headers).json()["data"]
+        assert got["sound_variant"] == "E"
+        assert got["sound_enabled"] is False
+
+    def test_an_explicit_choice_stays_through_other_changes(self, client, auth_headers, registered_user):
+        client.patch("/api/v1/me/preferences", json={"sound_variant": "D"}, headers=auth_headers)
+        client.patch("/api/v1/me/preferences", json={"theme": "light"}, headers=auth_headers)
+        assert _row(registered_user["user"]["id"])["sound_variant"] == "D"
+        got = client.get("/api/v1/me/preferences", headers=auth_headers).json()["data"]
         assert got["sound_variant"] == "D"
+
+    def test_the_column_follows_the_brand_by_default(self):
+        # On a database that ran the earlier sketches (NOT NULL DEFAULT 'D'),
+        # the one-shot migration made it nullable with no stored default.
+        col = query_one(
+            "SELECT is_nullable, column_default FROM information_schema.columns "
+            "WHERE table_name = 'user_preferences' AND column_name = 'sound_variant'",
+        )
+        assert col["is_nullable"] == "YES"
+        assert col["column_default"] is None

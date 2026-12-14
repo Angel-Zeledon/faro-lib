@@ -164,9 +164,12 @@ test('timbres are layered and chorused within 4–7 cents; nothing harsh', () =>
   assert.ok(m.TONE_LOWPASS_HZ >= 7000 && m.TONE_LOWPASS_HZ <= 9000)
 })
 
-test('an unknown variant (e.g. a stored A from the first sketch) falls back to D', () => {
+test('E is the brand sound: first in the picker, and what an unknown or retired style plays', () => {
   const m = load('motif')
-  assert.deepEqual(m.soundSpec('A', 'welcome').notes, m.soundSpec('D', 'welcome').notes)
+  assert.equal(m.BRAND_VARIANT, 'E')
+  assert.equal(m.SOUND_VARIANTS[0], 'E')
+  assert.deepEqual([...m.SOUND_VARIANTS].sort(), ['D', 'E', 'F'], 'D and F stay selectable')
+  assert.deepEqual(m.soundSpec('A', 'welcome').notes, m.soundSpec('E', 'welcome').notes)
 })
 
 test('the synthesized room is stereo, deterministic, decays to −60 dB and starts after a pre-delay', () => {
@@ -293,7 +296,7 @@ test('the room buffer is generated once per context and reused', () => {
 
 // ── Player rules ─────────────────────────────────────────────────────────────
 
-function setup({ prefs = { enabled: true, variant: 'D', volume: 'low' }, activation = true, ctxOpts = {}, createContext } = {}) {
+function setup({ prefs = { enabled: true, variant: 'E', volume: 'low' }, activation = true, ctxOpts = {}, createContext } = {}) {
   const p = load('player')
   const clock = { t: 100000 }
   const contexts = []
@@ -324,7 +327,7 @@ test('at most one sound per 1.5 s', () => {
   assert.equal(player.play('notify'), true)
   assert.equal(contexts.length, 1, 'the context is reused')
   const m = load('motif')
-  const count = s => m.soundSpec('D', s).notes.reduce((a, n) => a + m.DESIGNS.D.voice[n.layer].partials.length * 2, 0)
+  const count = s => m.soundSpec('E', s).notes.reduce((a, n) => a + m.DESIGNS.E.voice[n.layer].partials.length * 2, 0)
   assert.equal(oscs(contexts[0]).length, count('success') + count('notify'))
 })
 
@@ -437,13 +440,13 @@ function memoryStore(initial = {}) {
   return { data, getItem: k => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v) } }
 }
 
-test('defaults: on, style D, low volume — also with corrupt, retired or blocked storage', () => {
+test('defaults: on, brand style E, low volume — also with corrupt, retired or blocked storage', () => {
   const pr = load('prefs')
-  assert.deepEqual({ ...pr.SOUND_DEFAULTS }, { enabled: true, variant: 'D', volume: 'low' })
+  assert.deepEqual({ ...pr.SOUND_DEFAULTS }, { enabled: true, variant: 'E', volume: 'low' })
   pr._setSoundStore(() => memoryStore())
-  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: true, variant: 'D', volume: 'low' })
+  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: true, variant: 'E', volume: 'low' })
   pr._setSoundStore(() => memoryStore({ [pr.SOUND_STORAGE_KEY]: '{"enabled":false,"variant":"B","volume":"medium"}' }))
-  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: false, variant: 'D', volume: 'medium' }, 'a first-sketch style reads as D')
+  assert.deepEqual({ ...pr.readSoundPrefs() }, { enabled: false, variant: 'E', volume: 'medium' }, 'a first-sketch style reads as E')
   pr._setSoundStore(() => memoryStore({ [pr.SOUND_STORAGE_KEY]: '{not json' }))
   assert.deepEqual({ ...pr.readSoundPrefs() }, { ...pr.SOUND_DEFAULTS })
   pr._setSoundStore(() => { throw new Error('SecurityError') })
@@ -466,6 +469,18 @@ test('a write merges, persists and notifies; invalid values are refused', () => 
     { enabled: true, variant: 'F', volume: 'low' },
     { enabled: false, variant: 'F', volume: 'low' },
   ])
+})
+
+test('only what the person set is stored: toggling sounds does not freeze the style', () => {
+  const pr = load('prefs')
+  const store = memoryStore()
+  pr._setSoundStore(() => store)
+  pr.writeSoundPrefs({ enabled: false })
+  assert.deepEqual(JSON.parse(store.data[pr.SOUND_STORAGE_KEY]), { enabled: false })
+  assert.equal(pr.readSoundPrefs().variant, 'E', 'still follows the brand sound')
+  pr.writeSoundPrefs({ variant: 'D' })
+  pr.writeSoundPrefs({ volume: 'medium' })
+  assert.deepEqual(JSON.parse(store.data[pr.SOUND_STORAGE_KEY]), { enabled: false, variant: 'D', volume: 'medium' })
 })
 
 test('the account copy applies at boot unless the person changed it here meanwhile', () => {

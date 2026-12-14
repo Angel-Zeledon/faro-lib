@@ -1,18 +1,24 @@
 from backend.db.connection import query_one, execute
 
 # Brand sounds ("Sonidos de la app", Mi cuenta): on by default at the lowest
-# volume, style D. The frontend owns what they sound like; this only stores the
-# choice so it follows the person to another device.
+# volume. The frontend owns what they sound like; this only stores the choice
+# so it follows the person to another device.
+#
+# `sound_variant` is stored only when the person picks a style; NULL means
+# "the brand sound", which is SOUND_DEFAULT_VARIANT — E ("Calidez"), chosen by
+# the owner on 2026-12-13. Changing the brand sound later is this one constant:
+# everybody who never picked follows it, and an explicit choice stays.
 SOUND_VARIANTS = ("D", "E", "F")
-SOUND_DEFAULT_VARIANT = "D"
+SOUND_DEFAULT_VARIANT = "E"
 SOUND_VOLUMES = ("low", "medium")
 
 _DEFAULTS = {
     "language": "es", "theme": "dark", "dm_sms_enabled": False,
-    "sound_enabled": True, "sound_variant": SOUND_DEFAULT_VARIANT, "sound_volume": "low",
+    "sound_enabled": True, "sound_variant": None, "sound_volume": "low",
 }
 
-_COLUMNS = "language, theme, dm_sms_enabled, sound_enabled, sound_variant, sound_volume"
+_FIELDS = ("language", "theme", "dm_sms_enabled", "sound_enabled", "sound_variant", "sound_volume")
+_COLUMNS = ", ".join(_FIELDS)
 
 
 def ensure_table() -> None:
@@ -24,26 +30,32 @@ def ensure_table() -> None:
             theme          TEXT NOT NULL DEFAULT 'dark',
             dm_sms_enabled BOOLEAN NOT NULL DEFAULT FALSE,
             sound_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
-            sound_variant  TEXT NOT NULL DEFAULT 'D',
+            sound_variant  TEXT,
             sound_volume   TEXT NOT NULL DEFAULT 'low',
             updated_at     TIMESTAMPTZ DEFAULT NOW()
         )
     """)
 
 
-def get_preferences(tenant_id: str, user_id: str) -> dict:
+def _stored(tenant_id: str, user_id: str) -> dict:
+    """The row as stored: `sound_variant` may be NULL (follows the brand)."""
     row = query_one(
         f"SELECT {_COLUMNS} FROM user_preferences "
         "WHERE user_id = %s AND tenant_id = %s",
         (user_id, tenant_id),
     )
-    if not row:
-        return {**_DEFAULTS}
-    prefs = dict(row)
-    # A style from a retired set (the first A/B/C sketch) reads as the default.
+    return dict(row) if row else {**_DEFAULTS}
+
+
+def _resolved(stored: dict) -> dict:
+    prefs = dict(stored)
     if prefs.get("sound_variant") not in SOUND_VARIANTS:
         prefs["sound_variant"] = SOUND_DEFAULT_VARIANT
     return prefs
+
+
+def get_preferences(tenant_id: str, user_id: str) -> dict:
+    return _resolved(_stored(tenant_id, user_id))
 
 
 def update_preferences(
@@ -56,7 +68,9 @@ def update_preferences(
     sound_variant: str | None = None,
     sound_volume: str | None = None,
 ) -> dict:
-    current = get_preferences(tenant_id, user_id)
+    # Merge onto the STORED row, not the resolved one: changing the theme must
+    # not turn "follows the brand sound" into an explicit choice of today's.
+    current = _stored(tenant_id, user_id)
     patch = {
         "language": language, "theme": theme, "dm_sms_enabled": dm_sms_enabled,
         "sound_enabled": sound_enabled, "sound_variant": sound_variant,
@@ -73,7 +87,6 @@ def update_preferences(
                sound_variant = EXCLUDED.sound_variant,
                sound_volume = EXCLUDED.sound_volume,
                updated_at = NOW()""",
-        (user_id, tenant_id, new["language"], new["theme"], new["dm_sms_enabled"],
-         new["sound_enabled"], new["sound_variant"], new["sound_volume"]),
+        (user_id, tenant_id, *(new[f] for f in _FIELDS)),
     )
-    return new
+    return _resolved(new)

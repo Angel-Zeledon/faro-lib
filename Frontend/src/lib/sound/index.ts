@@ -66,7 +66,7 @@ export function installSoundUnlock(): () => void {
 }
 
 export type { SoundName, SoundVariant, SoundVolume } from './motif'
-export { SOUND_NAMES, SOUND_VARIANTS, SOUND_VOLUMES } from './motif'
+export { BRAND_VARIANT, SOUND_NAMES, SOUND_VARIANTS, SOUND_VOLUMES } from './motif'
 export {
   readSoundPrefs, writeSoundPrefs, subscribeSoundPrefs, soundPrefsVersion,
   applyServerSoundPrefs, toServerSoundPrefs, SOUND_DEFAULTS, type SoundPrefs,

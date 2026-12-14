@@ -4,15 +4,16 @@ import { Play, Volume2, VolumeX } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { persistPreference } from '@/lib/persistPreference'
 import {
-  SOUND_DEFAULTS, SOUND_NAMES, SOUND_VARIANTS, SOUND_VOLUMES,
+  BRAND_VARIANT, SOUND_DEFAULTS, SOUND_NAMES, SOUND_VARIANTS, SOUND_VOLUMES,
   previewSound, readSoundPrefs, subscribeSoundPrefs, toServerSoundPrefs, writeSoundPrefs,
   type SoundName, type SoundPrefs,
 } from '@/lib/sound'
 
 /**
  * "Sonidos de la app" — the rows under language and theme in Mi cuenta ›
- * Configuración de App: the on/off switch, the style (D/E/F, so the owner can
- * choose by ear), the volume (low/medium) and a "Probar" button per sound.
+ * Configuración de App: the on/off switch, the style (E, the brand sound,
+ * listed first and labelled; then D and F), the volume (low/medium) and a
+ * "Probar" button per sound.
  *
  * The change takes effect at once in this browser and is saved to the account
  * in the background (persistPreference), like the theme.
@@ -108,6 +109,9 @@ export default function SoundSettings({ tapStyle }: {
                 style={pill(prefs.variant === v)}
               >
                 {t(`sound.variant_${v}`)}
+                {v === BRAND_VARIANT && (
+                  <span style={{ fontWeight: 500, opacity: 0.8 }}> · {t('sound.brand_tag')}</span>
+                )}
               </button>
             ))}
           </div>

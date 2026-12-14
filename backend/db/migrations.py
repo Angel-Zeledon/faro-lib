@@ -1256,24 +1256,45 @@ _MIGRATIONS = _SPANISH_SWEEP + _BASE_SCHEMA + [
      "ALTER TABLE user_preferences "
      "ADD COLUMN IF NOT EXISTS dm_sms_enabled BOOLEAN NOT NULL DEFAULT FALSE"),
     # Brand sounds ("Sonidos de la app", Mi cuenta), per user: on by default
-    # at the lowest volume, motif A. Stored so the choice follows the person.
+    # at the lowest volume. Stored so the choice follows the person.
     ("add_user_preferences_sound_enabled",
      "ALTER TABLE user_preferences "
      "ADD COLUMN IF NOT EXISTS sound_enabled BOOLEAN NOT NULL DEFAULT TRUE"),
+    # sound_variant is NULL until the person picks a style in Mi cuenta: NULL
+    # means "the brand sound", resolved in preferences/service.py (E since the
+    # owner chose it, 2026-12-13). Storing the default would freeze it into
+    # every row and make the next change of brand sound a data migration.
     ("add_user_preferences_sound_variant",
      "ALTER TABLE user_preferences "
-     "ADD COLUMN IF NOT EXISTS sound_variant TEXT NOT NULL DEFAULT 'D'"),
+     "ADD COLUMN IF NOT EXISTS sound_variant TEXT"),
     ("add_user_preferences_sound_volume",
      "ALTER TABLE user_preferences "
      "ADD COLUMN IF NOT EXISTS sound_volume TEXT NOT NULL DEFAULT 'low'"),
-    # The first sketch of the sounds used styles A/B/C; the owner chose a new
-    # family (D/E/F). A database that ran the sketch keeps 'A' as the column
-    # default and in rows: move both to D.
-    ("user_preferences_sound_variant_default_d",
-     "ALTER TABLE user_preferences ALTER COLUMN sound_variant SET DEFAULT 'D'"),
-    ("user_preferences_sound_variant_retire_abc",
-     "UPDATE user_preferences SET sound_variant = 'D' "
-     "WHERE sound_variant NOT IN ('D', 'E', 'F')"),
+    # A database that ran the unreleased sketches of this feature has the
+    # column NOT NULL with a stored default ('A', then 'D') in every row, and
+    # nothing records which rows a person chose. While it is still NOT NULL
+    # (so: once), every value other than E/F is taken as the untouched default
+    # and cleared to follow the brand sound. Runs once by construction — the
+    # same block makes the column nullable — since this list re-runs on every
+    # start and must never clear a D somebody picks later.
+    ("user_preferences_sound_variant_follow_brand",
+     """DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'user_preferences'
+               AND column_name = 'sound_variant' AND is_nullable = 'NO'
+          ) THEN
+            ALTER TABLE user_preferences ALTER COLUMN sound_variant DROP NOT NULL;
+            ALTER TABLE user_preferences ALTER COLUMN sound_variant DROP DEFAULT;
+            UPDATE user_preferences SET sound_variant = NULL
+             WHERE sound_variant NOT IN ('E', 'F');
+          END IF;
+        END $$"""),
+    # Idempotent, every start: a retired style (A/B/C) follows the brand.
+    ("user_preferences_sound_variant_retire_legacy",
+     "UPDATE user_preferences SET sound_variant = NULL "
+     "WHERE sound_variant IS NOT NULL AND sound_variant NOT IN ('D', 'E', 'F')"),
 
     # A SQL data source has no uploaded file, so original_filename cannot be
     # NOT NULL — the constraint made create_sql_source fail on a fresh schema.

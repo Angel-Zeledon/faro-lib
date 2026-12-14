@@ -17,7 +17,9 @@
  *   success  a two-note rising chime with a sparkle (~0.85 s)
  *   notify   a soft glassy ping, single or double (~0.55 s)
  *
- * Three variants (D/E/F) ship so the owner can choose by ear; D is the default.
+ * Three variants ship (D/E/F). The owner chose E · Calidez as THE brand sound
+ * (2026-12-13): it is the default and comes first in the picker; D and F stay
+ * selectable.
  */
 
 export type SoundName = 'welcome' | 'success' | 'notify'
@@ -25,7 +27,11 @@ export type SoundVariant = 'D' | 'E' | 'F'
 export type SoundVolume = 'low' | 'medium'
 
 export const SOUND_NAMES: readonly SoundName[] = ['welcome', 'success', 'notify']
-export const SOUND_VARIANTS: readonly SoundVariant[] = ['D', 'E', 'F']
+/** The brand sound: what everybody hears until they pick another style. */
+export const BRAND_VARIANT: SoundVariant = 'E'
+
+/** Picker order: the brand sound first. */
+export const SOUND_VARIANTS: readonly SoundVariant[] = ['E', 'D', 'F']
 export const SOUND_VOLUMES: readonly SoundVolume[] = ['low', 'medium']
 
 /**
@@ -185,7 +191,8 @@ export const DESIGNS: Record<SoundVariant, Design> = {
     },
   },
 
-  // E — "Calidez": a warm electric-piano / marimba voice over a pad, G major 9.
+  // E — "Calidez": THE BRAND SOUND. A warm electric-piano / marimba voice over
+  // a pad, G major 9.
   // Welcome walks up G–B–D, pauses, and opens to A over Gmaj9.
   E: {
     voice: {
@@ -322,7 +329,7 @@ export function noteLength(note: NoteEvent, timbre: Timbre): number {
 }
 
 export function soundSpec(variant: SoundVariant, name: SoundName): SoundSpec {
-  const design = DESIGNS[variant] ?? DESIGNS.D
+  const design = DESIGNS[variant] ?? DESIGNS[BRAND_VARIANT]
   const { notes: list, reverbSeconds } = design.sounds[name]
   const dryEnd = Math.max(...list.map(n => n.start + noteLength(n, timbreOf(design.voice, n.layer))))
   return { notes: list, voice: design.voice, reverbSeconds, duration: dryEnd + reverbSeconds }

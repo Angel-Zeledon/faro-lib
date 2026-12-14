@@ -1,5 +1,5 @@
 import {
-  SOUND_VARIANTS, SOUND_VOLUMES, type SoundVariant, type SoundVolume,
+  BRAND_VARIANT, SOUND_VARIANTS, SOUND_VOLUMES, type SoundVariant, type SoundVolume,
 } from './motif'
 
 /**
@@ -15,8 +15,10 @@ import {
  * toggle the person just made. Unlike the theme there is no signed-out screen
  * where this can be changed, so the account copy is always the newer one.
  *
- * On by default, style D, at the lowest volume. A stored value from the
- * first sketch (styles A/B/C) is no longer valid and falls back to D.
+ * On by default, at the lowest volume, with the brand sound (E) until the
+ * person picks a style: only fields the person set are stored, so somebody who
+ * never picked keeps following the brand sound if it changes. A stored value
+ * from the earlier sketches (styles A/B/C) is no longer valid and reads as E.
  * Turning sounds off is one switch in Mi cuenta → Configuración de App.
  */
 export interface SoundPrefs {
@@ -35,7 +37,7 @@ export interface ServerSoundPrefs {
 /** What a server answer may carry — untrusted until parsed. */
 type ServerSoundInput = { sound_enabled?: unknown; sound_variant?: unknown; sound_volume?: unknown }
 
-export const SOUND_DEFAULTS: SoundPrefs = { enabled: true, variant: 'D', volume: 'low' }
+export const SOUND_DEFAULTS: SoundPrefs = { enabled: true, variant: BRAND_VARIANT, volume: 'low' }
 export const SOUND_STORAGE_KEY = 'stockai_sound'
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
@@ -69,26 +71,43 @@ export function parseSoundPrefs(raw: unknown): SoundPrefs {
   }
 }
 
-export function readSoundPrefs(): SoundPrefs {
+/** Only the valid fields this browser actually stored. */
+function readStored(): Partial<SoundPrefs> {
   try {
     const raw = store()?.getItem(SOUND_STORAGE_KEY)
-    return raw ? parseSoundPrefs(JSON.parse(raw)) : { ...SOUND_DEFAULTS }
+    const o = raw ? JSON.parse(raw) as Record<string, unknown> : {}
+    const full = parseSoundPrefs(o)
+    const out: Partial<SoundPrefs> = {}
+    if (typeof o.enabled === 'boolean') out.enabled = full.enabled
+    if (SOUND_VARIANTS.includes(o.variant as SoundVariant)) out.variant = full.variant
+    if (SOUND_VOLUMES.includes(o.volume as SoundVolume)) out.volume = full.volume
+    return out
   } catch {
-    return { ...SOUND_DEFAULTS }
+    return {}
   }
 }
 
-function save(next: SoundPrefs): SoundPrefs {
-  try { store()?.setItem(SOUND_STORAGE_KEY, JSON.stringify(next)) } catch { /* blocked: in-memory only */ }
+export function readSoundPrefs(): SoundPrefs {
+  return parseSoundPrefs(readStored())
+}
+
+function save(stored: Partial<SoundPrefs>): SoundPrefs {
+  try { store()?.setItem(SOUND_STORAGE_KEY, JSON.stringify(stored)) } catch { /* blocked: in-memory only */ }
+  const next = parseSoundPrefs(stored)
   listeners.forEach(fn => { try { fn(next) } catch { /* a listener never breaks a write */ } })
   return next
 }
 
 /** A change made on this device. Bumps the version, so a boot-time read of the
- *  account that is still in flight will not overwrite it. */
+ *  account that is still in flight will not overwrite it. Invalid values in
+ *  the patch are dropped; untouched fields stay unstored. */
 export function writeSoundPrefs(patch: Partial<SoundPrefs>): SoundPrefs {
   version++
-  return save(parseSoundPrefs({ ...readSoundPrefs(), ...patch }))
+  const valid: Partial<SoundPrefs> = {}
+  if (typeof patch.enabled === 'boolean') valid.enabled = patch.enabled
+  if (SOUND_VARIANTS.includes(patch.variant as SoundVariant)) valid.variant = patch.variant
+  if (SOUND_VOLUMES.includes(patch.volume as SoundVolume)) valid.volume = patch.volume
+  return save({ ...readStored(), ...valid })
 }
 
 export function soundPrefsVersion(): number {
@@ -123,6 +142,8 @@ export function applyServerSoundPrefs(server: ServerSoundInput | null | undefine
     volume: SOUND_VOLUMES.includes(server.sound_volume as SoundVolume) ? server.sound_volume : current.volume,
   })
   if (next.enabled === current.enabled && next.variant === current.variant && next.volume === current.volume) return false
+  // The account's answer is resolved (a person who never picked a style gets
+  // the brand sound), so it is stored as such here; the next boot refreshes it.
   save(next)
   return true
 }
