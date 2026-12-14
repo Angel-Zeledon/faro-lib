@@ -42,10 +42,19 @@ const CASES = [
   ['1280 is desktop', () => tierFor(1280) === 'desktop'],
   ['1440 is desktop', () => tierFor(1440) === 'desktop'],
   ['limits', () => PHONE_MAX === 699 && TABLET_MAX === 1279],
-  ['media queries', () => MEDIA.phone === '(max-width: 699px)'
-    && MEDIA.tablet === '(min-width: 700px) and (max-width: 1279px)'
-    && MEDIA.desktop === '(min-width: 1280px)'
+  ['media queries', () => MEDIA.phone === '(width < 700px)'
+    && MEDIA.tablet === '(width >= 700px) and (width < 1280px)'
+    && MEDIA.desktop === '(width >= 1280px)'
     && MEDIA.touch === '(hover: none) and (pointer: coarse)'],
+  // globals.css must use exactly the TS numbers: every tier query appears in
+  // the stylesheet and no media query still uses the old 768 / 699 / 1279 lines.
+  ['globals.css uses the TS tier queries', () => {
+    const css = readFileSync(resolve(here, '../src/app/globals.css'), 'utf8')
+    return css.includes(`@media ${MEDIA.phone}`) && css.includes(`@media ${MEDIA.tablet}`)
+      && !/@media[^{]*(max-width: ?(768|699|1279)px)/.test(css)
+  }],
+  ['mobileForms.css uses the phone query', () =>
+    readFileSync(resolve(here, '../src/components/mobile/mobileForms.css'), 'utf8').includes(`@media ${MEDIA.phone}`)],
 ]
 
 let passed = 0

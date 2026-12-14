@@ -16,15 +16,13 @@ export function useBreakpoint(): Tier {
     if (typeof window === 'undefined') return
     const apply = () => setTier(tierFor(window.innerWidth))
     apply()
-    const queries = [MEDIA.phone, MEDIA.tablet, MEDIA.desktop]
+    // Two change events cover every tier boundary; the resize listener the
+    // first version also had was redundant.
+    const queries = [MEDIA.phone, MEDIA.desktop]
       .map(q => window.matchMedia?.(q))
       .filter((m): m is MediaQueryList => !!m)
     for (const m of queries) m.addEventListener?.('change', apply)
-    window.addEventListener('resize', apply)
-    return () => {
-      for (const m of queries) m.removeEventListener?.('change', apply)
-      window.removeEventListener('resize', apply)
-    }
+    return () => { for (const m of queries) m.removeEventListener?.('change', apply) }
   }, [])
 
   return tier

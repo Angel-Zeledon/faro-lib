@@ -90,7 +90,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
  * has to run *inside* `SidebarProvider`, since the drawer trigger it renders
  * reads that context.
  *
- * Narrow viewports (≤768px) get the mobile shell instead of the desktop one:
+ * Narrow viewports (<700px) get the mobile shell instead of the desktop one:
  *   · no sidebar — a fixed bottom tab bar (components/mobile/MobileTabBar)
  *     carries the four daily screens, and its "Más" sheet everything else;
  *   · TopBar renders its compact mobile header (title, back, ⋯, bell);

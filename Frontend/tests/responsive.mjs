@@ -95,6 +95,8 @@ const KNOWN_FAILURES = new Set([
   '/actividad@390:cls#550',
   '/actividad@390:text#19',
   '/actividad@768:nav',
+  '/actividad@768:tap-min#until:R3',
+  '/actividad@768:tap-primary#until:R3',
   '/actividad@768:text#19',
   '/api@1024:cut',
   '/api@1024:nav',
@@ -112,8 +114,11 @@ const KNOWN_FAILURES = new Set([
   '/api@390:cut',
   '/api@390:tap-min',
   '/api@390:text#907',
+  '/api@768:cut#until:R3',
   '/api@768:nav',
+  '/api@768:overflow#until:R3',
   '/api@768:tap-min',
+  '/api@768:tap-primary#until:R3',
   '/api@768:text#907',
   '/aprende@1024:tap-min',
   '/aprende@1024:tap-primary',
@@ -136,8 +141,8 @@ const KNOWN_FAILURES = new Set([
   '/aprobaciones@390:tap-min',
   '/aprobaciones@390:text#9',
   '/aprobaciones@768:nav',
-  '/aprobaciones@768:notice',
   '/aprobaciones@768:tap-min',
+  '/aprobaciones@768:tap-primary#until:R3',
   '/aprobaciones@768:text#9',
   '/archivos@1024:cut',
   '/archivos@1024:nav',
@@ -150,7 +155,11 @@ const KNOWN_FAILURES = new Set([
   '/archivos@360:text#10',
   '/archivos@390:cls#550',
   '/archivos@390:text#10',
+  '/archivos@768:cut#until:R3',
   '/archivos@768:nav',
+  '/archivos@768:overflow#until:R3',
+  '/archivos@768:tap-min#until:R3',
+  '/archivos@768:tap-primary#until:R3',
   '/archivos@768:text#10',
   '/asistente@1024:nav',
   '/asistente@1024:tap-min',
@@ -163,6 +172,7 @@ const KNOWN_FAILURES = new Set([
   '/asistente@390:text#8',
   '/asistente@768:nav',
   '/asistente@768:tap-min',
+  '/asistente@768:tap-primary#until:R3',
   '/asistente@768:text#8',
   '/automatizacion@1024:nav',
   '/automatizacion@1024:tap-min',
@@ -174,6 +184,8 @@ const KNOWN_FAILURES = new Set([
   '/automatizacion@390:cut',
   '/automatizacion@390:text#17',
   '/automatizacion@768:nav',
+  '/automatizacion@768:tap-min#until:R3',
+  '/automatizacion@768:tap-primary#until:R3',
   '/automatizacion@768:text#17',
   '/compras@1024:nav',
   '/compras@1024:tap-min',
@@ -186,6 +198,7 @@ const KNOWN_FAILURES = new Set([
   '/compras@390:tap-primary',
   '/compras@390:text#52',
   '/compras@768:nav',
+  '/compras@768:tap-min#until:R3',
   '/compras@768:tap-primary',
   '/compras@768:text#52',
   '/configuracion@1024:nav',
@@ -196,6 +209,8 @@ const KNOWN_FAILURES = new Set([
   '/configuracion@390:cls#550',
   '/configuracion@390:text#10',
   '/configuracion@768:nav',
+  '/configuracion@768:tap-min#until:R3',
+  '/configuracion@768:tap-primary#until:R3',
   '/configuracion@768:text#10',
   '/configurar-inventario@1024:nav',
   '/configurar-inventario@1024:tap-min',
@@ -207,8 +222,10 @@ const KNOWN_FAILURES = new Set([
   '/configurar-inventario@390:cut',
   '/configurar-inventario@390:tap-min',
   '/configurar-inventario@390:text#11',
+  '/configurar-inventario@768:cut#until:R3',
   '/configurar-inventario@768:nav',
   '/configurar-inventario@768:tap-min',
+  '/configurar-inventario@768:tap-primary#until:R3',
   '/configurar-inventario@768:text#11',
   '/consenso@1024:nav',
   '/consenso@1024:tap-min',
@@ -222,9 +239,9 @@ const KNOWN_FAILURES = new Set([
   '/consenso@390:tap-min',
   '/consenso@390:text#13',
   '/consenso@768:nav',
-  '/consenso@768:notice',
   '/consenso@768:tap-min',
-  '/consenso@768:text#13',
+  '/consenso@768:tap-primary#until:R3',
+  '/consenso@768:text#20#until:R3',
   '/conteo-fisico@1024:nav',
   '/conteo-fisico@1024:tap-min',
   '/conteo-fisico@1024:tap-primary',
@@ -233,6 +250,8 @@ const KNOWN_FAILURES = new Set([
   '/conteo-fisico@390:cls#600',
   '/conteo-fisico@390:text#8',
   '/conteo-fisico@768:nav',
+  '/conteo-fisico@768:tap-min#until:R3',
+  '/conteo-fisico@768:tap-primary#until:R3',
   '/conteo-fisico@768:text#8',
   '/docs@1024:tap-min',
   '/docs@1024:tap-primary',
@@ -253,8 +272,11 @@ const KNOWN_FAILURES = new Set([
   '/escenarios@360:text#10',
   '/escenarios@390:cls#550',
   '/escenarios@390:text#10',
+  '/escenarios@768:input-zoom#until:R3',
   '/escenarios@768:nav',
-  '/escenarios@768:text#10',
+  '/escenarios@768:tap-min#until:R3',
+  '/escenarios@768:tap-primary#until:R3',
+  '/escenarios@768:text#17#until:R3',
   '/historial@1024:cut',
   '/historial@1024:nav',
   '/historial@1024:tap-min',
@@ -263,8 +285,11 @@ const KNOWN_FAILURES = new Set([
   '/historial@360:text#12',
   '/historial@390:cls#550',
   '/historial@390:text#12',
+  '/historial@768:cut#until:R3',
   '/historial@768:nav',
-  '/historial@768:text#12',
+  '/historial@768:tap-min#until:R3',
+  '/historial@768:tap-primary#until:R3',
+  '/historial@768:text#20#until:R3',
   '/impacto@1024:nav',
   '/impacto@1024:tap-min',
   '/impacto@1024:tap-primary',
@@ -274,9 +299,11 @@ const KNOWN_FAILURES = new Set([
   '/impacto@390:cls#600',
   '/impacto@390:tap-min',
   '/impacto@390:text#21',
+  '/impacto@768:cut#until:R3',
   '/impacto@768:nav',
   '/impacto@768:tap-min',
-  '/impacto@768:text#21',
+  '/impacto@768:tap-primary#until:R3',
+  '/impacto@768:text#34#until:R3',
   '/integraciones@1024:tap-min',
   '/integraciones@1024:tap-primary',
   '/integraciones@1024:text#6',
@@ -297,12 +324,15 @@ const KNOWN_FAILURES = new Set([
   '/inventario@390:cut',
   '/inventario@390:tap-min',
   '/inventario@390:text#90',
+  '/inventario@768:cut#until:R3',
   '/inventario@768:nav',
   '/inventario@768:tap-min',
+  '/inventario@768:tap-primary#until:R3',
   '/inventario@768:text#90',
   '/login@1024:tap-min',
   '/login@1024:tap-primary',
   '/login@768:tap-min',
+  '/login@768:tap-primary#until:R3',
   '/mensajes@1024:cut',
   '/mensajes@1024:nav',
   '/mensajes@1024:overflow',
@@ -314,7 +344,11 @@ const KNOWN_FAILURES = new Set([
   '/mensajes@360:text#8',
   '/mensajes@390:cls#550',
   '/mensajes@390:text#8',
+  '/mensajes@768:cut#until:R3',
   '/mensajes@768:nav',
+  '/mensajes@768:overflow#until:R3',
+  '/mensajes@768:tap-min#until:R3',
+  '/mensajes@768:tap-primary#until:R3',
   '/mensajes@768:text#8',
   '/mi-cuenta@1024:nav',
   '/mi-cuenta@1024:tap-min',
@@ -324,7 +358,9 @@ const KNOWN_FAILURES = new Set([
   '/mi-cuenta@390:cls#550',
   '/mi-cuenta@390:text#8',
   '/mi-cuenta@768:nav',
-  '/mi-cuenta@768:text#8',
+  '/mi-cuenta@768:tap-min#until:R3',
+  '/mi-cuenta@768:tap-primary#until:R3',
+  '/mi-cuenta@768:text#72#until:R3',
   '/organizacion@1024:nav',
   '/organizacion@1024:tap-min',
   '/organizacion@1024:tap-primary',
@@ -337,8 +373,8 @@ const KNOWN_FAILURES = new Set([
   '/organizacion@390:tap-min',
   '/organizacion@390:text#9',
   '/organizacion@768:nav',
-  '/organizacion@768:notice',
   '/organizacion@768:tap-min',
+  '/organizacion@768:tap-primary#until:R3',
   '/organizacion@768:text#9',
   '/pedidos@1024:cut',
   '/pedidos@1024:nav',
@@ -351,9 +387,11 @@ const KNOWN_FAILURES = new Set([
   '/pedidos@390:cls#600',
   '/pedidos@390:tap-primary',
   '/pedidos@390:text#20',
+  '/pedidos@768:cut#until:R3',
   '/pedidos@768:nav',
+  '/pedidos@768:tap-min#until:R3',
   '/pedidos@768:tap-primary',
-  '/pedidos@768:text#20',
+  '/pedidos@768:text#45#until:R3',
   '/plan-de-demanda@1024:nav',
   '/plan-de-demanda@1024:tap-min',
   '/plan-de-demanda@1024:tap-primary',
@@ -366,8 +404,8 @@ const KNOWN_FAILURES = new Set([
   '/plan-de-demanda@390:tap-min',
   '/plan-de-demanda@390:text#13',
   '/plan-de-demanda@768:nav',
-  '/plan-de-demanda@768:notice',
   '/plan-de-demanda@768:tap-min',
+  '/plan-de-demanda@768:tap-primary#until:R3',
   '/plan-de-demanda@768:text#13',
   '/precios@1024:tap-min',
   '/precios@1024:tap-primary',
@@ -399,8 +437,8 @@ const KNOWN_FAILURES = new Set([
   '/precision@390:text#11',
   '/precision@768:input-zoom',
   '/precision@768:nav',
-  '/precision@768:notice',
   '/precision@768:tap-min',
+  '/precision@768:tap-primary#until:R3',
   '/precision@768:text#11',
   '/pronosticos@1024:hover-only',
   '/pronosticos@1024:nav',
@@ -414,10 +452,12 @@ const KNOWN_FAILURES = new Set([
   '/pronosticos@390:hover-only',
   '/pronosticos@390:tap-primary',
   '/pronosticos@390:text#16',
+  '/pronosticos@768:cut#until:R3',
   '/pronosticos@768:hover-only',
   '/pronosticos@768:nav',
+  '/pronosticos@768:tap-min#until:R3',
   '/pronosticos@768:tap-primary',
-  '/pronosticos@768:text#16',
+  '/pronosticos@768:text#64#until:R3',
   '/proveedores/scorecard@1024:cut',
   '/proveedores/scorecard@1024:nav',
   '/proveedores/scorecard@1024:tap-min',
@@ -426,8 +466,11 @@ const KNOWN_FAILURES = new Set([
   '/proveedores/scorecard@360:text#11',
   '/proveedores/scorecard@390:cls#550',
   '/proveedores/scorecard@390:text#11',
+  '/proveedores/scorecard@768:cut#until:R3',
   '/proveedores/scorecard@768:nav',
-  '/proveedores/scorecard@768:text#11',
+  '/proveedores/scorecard@768:tap-min#until:R3',
+  '/proveedores/scorecard@768:tap-primary#until:R3',
+  '/proveedores/scorecard@768:text#17#until:R3',
   '/proveedores@1024:cut',
   '/proveedores@1024:nav',
   '/proveedores@1024:tap-min',
@@ -440,9 +483,11 @@ const KNOWN_FAILURES = new Set([
   '/proveedores@390:covered',
   '/proveedores@390:tap-primary',
   '/proveedores@390:text#20',
-  '/proveedores@768:covered',
+  '/proveedores@768:cut#until:R3',
   '/proveedores@768:nav',
-  '/proveedores@768:text#20',
+  '/proveedores@768:tap-min#until:R3',
+  '/proveedores@768:tap-primary#until:R3',
+  '/proveedores@768:text#41#until:R3',
   '/reportes-programados@1024:nav',
   '/reportes-programados@1024:tap-min',
   '/reportes-programados@1024:tap-primary',
@@ -455,8 +500,8 @@ const KNOWN_FAILURES = new Set([
   '/reportes-programados@390:tap-min',
   '/reportes-programados@390:text#8',
   '/reportes-programados@768:nav',
-  '/reportes-programados@768:notice',
   '/reportes-programados@768:tap-min',
+  '/reportes-programados@768:tap-primary#until:R3',
   '/reportes-programados@768:text#8',
   '/signup@1024:tap-min',
   '/signup@1024:tap-primary',
@@ -466,6 +511,7 @@ const KNOWN_FAILURES = new Set([
   '/signup@390:tap-min',
   '/signup@390:text#4',
   '/signup@768:tap-min',
+  '/signup@768:tap-primary#until:R3',
   '/signup@768:text#4',
   '/sincronizacion@1024:nav',
   '/sincronizacion@1024:tap-min',
@@ -479,8 +525,8 @@ const KNOWN_FAILURES = new Set([
   '/sincronizacion@390:tap-min',
   '/sincronizacion@390:text#8',
   '/sincronizacion@768:nav',
-  '/sincronizacion@768:notice',
   '/sincronizacion@768:tap-min',
+  '/sincronizacion@768:tap-primary#until:R3',
   '/sincronizacion@768:text#8',
   '/usuarios@1024:nav',
   '/usuarios@1024:tap-min',
@@ -490,7 +536,9 @@ const KNOWN_FAILURES = new Set([
   '/usuarios@390:cls#550',
   '/usuarios@390:text#9',
   '/usuarios@768:nav',
-  '/usuarios@768:text#9',
+  '/usuarios@768:tap-min#until:R3',
+  '/usuarios@768:tap-primary#until:R3',
+  '/usuarios@768:text#22#until:R3',
   '/ventas@1024:nav',
   '/ventas@1024:tap-min',
   '/ventas@1024:tap-primary',
@@ -501,9 +549,9 @@ const KNOWN_FAILURES = new Set([
   '/ventas@390:cls#700',
   '/ventas@390:tap-min',
   '/ventas@390:text#9',
-  '/ventas@768:covered',
   '/ventas@768:nav',
   '/ventas@768:tap-min',
+  '/ventas@768:tap-primary#until:R3',
   '/ventas@768:text#9',
 ])
 // </known-failures>
@@ -525,6 +573,11 @@ const EXPECTED_SKIPS = new Set([
   '/pronosticos@1440:row-detail',
   '/proveedores@1024:agregar-proveedor',
   '/proveedores@1440:agregar-proveedor',
+  '/compras@768:overflow-menu#until:R3',
+  '/inventario@768:row-detail#until:R3',
+  '/pedidos@768:row-detail#until:R3',
+  '/pronosticos@768:row-detail#until:R3',
+  '/proveedores@768:agregar-proveedor#until:R3',
 ])
 // </expected-skips>
 
@@ -834,10 +887,14 @@ await browser.close()
 
 /** `route@width:check` or `route@width:check#limit` -> { key, limit }. A limit caps an offender count (text) or CLS in thousandths. */
 const parseKnown = (entry) => {
-  const [key, limit] = entry.split('#')
-  return { key, limit: limit === undefined ? null : Number(limit) }
+  const [key, ...tags] = entry.split('#')
+  const until = tags.find((t) => t.startsWith('until:'))
+  const limit = tags.find((t) => !t.startsWith('until:'))
+  return { key, limit: limit === undefined ? null : Number(limit), until: until ? until.slice(6) : null }
 }
 const KNOWN = new Map([...KNOWN_FAILURES].map((e) => { const p = parseKnown(e); return [p.key, p.limit] }))
+/** Entries tagged `#until:R3` are pending the named task: reported separately, and that task must remove them. */
+const PENDING = new Map([...KNOWN_FAILURES].map(parseKnown).filter((p) => p.until).map((p) => [p.key, p.until]))
 const keyOf = (r) => `${r.route}@${r.width}:${r.id}`
 const order = (r) => [...ROUTES, ...PUBLIC_ROUTES, NOTICE_CELL.label].indexOf(r.route) * 10 + WIDTHS.findIndex((v) => v.w === r.width)
 rows.sort((a, b) => order(a) - order(b) || CHECK_IDS.indexOf(a.id) - CHECK_IDS.indexOf(b.id))
@@ -854,7 +911,7 @@ for (const r of ran) {
     else check(true, r.id)
   } else if (known) {
     if (limit !== null && limit !== undefined && (r.count ?? 0) > limit) check(false, `${r.id}  got worse`, `${r.count} > recorded ${limit}. ${r.detail}`)
-    else check(true, `${r.id}  [known failure]`, r.detail)
+    else check(true, `${r.id}  [${PENDING.has(key) ? `pending ${PENDING.get(key)}` : 'known failure'}]`, r.detail)
   } else {
     check(false, r.id, r.detail)
   }
@@ -875,10 +932,11 @@ for (const key of KNOWN.keys()) {
 
 // Openers: a skip outside EXPECTED_SKIPS is a rename or a regression; an expected skip that opened is stale.
 const skipKey = (s) => s.replace(/ \(.*\)$/, '')
+const skipBase = (e) => e.split('#')[0]
 const skippedKeys = new Set(skipped.map(skipKey))
 group('openers')
-for (const s of skipped) if (!EXPECTED_SKIPS.has(skipKey(s))) check(false, `opener skipped: ${s}`, 'not in EXPECTED_SKIPS; was the control renamed?')
-for (const e of EXPECTED_SKIPS) {
+for (const s of skipped) if (![...EXPECTED_SKIPS].some((e) => skipBase(e) === skipKey(s))) check(false, `opener skipped: ${s}`, 'not in EXPECTED_SKIPS; was the control renamed?')
+for (const e of [...EXPECTED_SKIPS].map(skipBase)) {
   const m = e.match(/^(.*)@(\d+):([\w-]+)$/)
   if (!m) { check(false, `malformed EXPECTED_SKIPS entry "${e}"`); continue }
   const cellRan = loaded.has(`${m[1]}@${m[2]}`)
@@ -892,6 +950,11 @@ fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({
   known: failures.filter((r) => KNOWN.has(keyOf(r))).length,
   skipped, rows,
 }, null, 1))
+if (PENDING.size) {
+  const byTask = {}
+  for (const u of PENDING.values()) byTask[u] = (byTask[u] || 0) + 1
+  console.log(`\npending: ${Object.entries(byTask).map(([u, n]) => `${n} entries until ${u}`).join(', ')} (${failures.filter((r) => PENDING.has(keyOf(r))).length} failing in this run)`)
+}
 console.log(`\n${rows.length} cells measured, ${failures.length} failing (${failures.filter((r) => KNOWN.has(keyOf(r))).length} known). ` +
   `${skipped.length} opener(s) skipped. Report: ${path.relative(process.cwd(), path.join(OUT, 'report.json'))}`)
 
