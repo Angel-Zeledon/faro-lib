@@ -36,10 +36,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
+
+if TYPE_CHECKING:
+    from forecasting_core.data.bursts import BurstReport
 
 log = logging.getLogger(__name__)
 
@@ -91,7 +94,7 @@ class CensoringReport:
     # pipeline.clean_history. Reported as its own notice, never merged in here.
     suspected: Optional["SuspectedStockoutReport"] = None
     # The forward-buy burst pass (data/bursts.py), set by the same caller.
-    bursts: Optional[object] = None
+    bursts: Optional["BurstReport"] = None
 
     def to_dict(self) -> dict:
         return {

@@ -154,6 +154,23 @@ def complete_history_calendar(df: pd.DataFrame, cfg,
     return complete_calendar(df, c.date, c.target, group_cols, carry, unknown=unknown)
 
 
+def carry_promo_price(df: pd.DataFrame, promo_col: str = "", price_col: str = ""):
+    """(frame, {column: agg}) to pass to `resample_to_frequency` so the promotion
+    flag (any day of the bucket) and the price (mean) survive an aggregation."""
+    from forecasting_core.validation.auto_correct import promotion_mask
+
+    carried = {}
+    if promo_col and promo_col in df.columns:
+        df = df.copy()
+        df[promo_col] = promotion_mask(df[promo_col]).astype(int)
+        carried[promo_col] = "max"
+    if price_col and price_col in df.columns:
+        df = df.copy()
+        df[price_col] = pd.to_numeric(df[price_col], errors="coerce")
+        carried[price_col] = "mean"
+    return df, carried
+
+
 def burst_corrections(censoring_report) -> list:
     """The run notices for forward-buy bursts: what was lowered, what was only
     flagged. Empty when the pass found nothing or the user kept the originals."""
@@ -210,16 +227,14 @@ def clean_history(df: pd.DataFrame, cfg):
         group_col=_primary_group(c),
         inventory_col=inventory_col,
     )
-    df, suspected_report = recover_suspected_stockouts(
-        df, date_col=c.date, target_col=c.target,
-        group_col=_primary_group(c),
-        inventory_col=inventory_col,
-    )
-    censoring_report.suspected = suspected_report
     cleaning = getattr(cfg, "cleaning", None)
-    # Forward buying / order batching: after the stockout passes (a valley that
-    # is really an empty shelf has been lifted by now, so it cannot vouch for a
-    # peak) and before the clip, so the clip judges what is left.
+    # Forward buying / order batching: after the stock-confirmed recovery but
+    # BEFORE the suspected-stockout pass. A forward buy's valley can be zeros,
+    # and that pass would lift them as an empty shelf (+130-165 units on the
+    # reviewer's case) and leave the peak unvouched; here the burst pass takes
+    # the valley (it lifts it by what the peak gave, no more). Stock-confirmed
+    # stockout days are already lifted and flagged, and are not touched again.
+    # Before the clip, so the clip judges what is left.
     if cleaning is None or cleaning.winsorise_bursts:
         from forecasting_core.data.bursts import winsorise_bursts
         df, censoring_report.bursts = winsorise_bursts(
@@ -229,6 +244,12 @@ def clean_history(df: pd.DataFrame, cfg):
             price_col=getattr(c, "price", "") or "",
             apply_pending=bool(cleaning and cleaning.winsorise_trailing_bursts),
         )
+    df, suspected_report = recover_suspected_stockouts(
+        df, date_col=c.date, target_col=c.target,
+        group_col=_primary_group(c),
+        inventory_col=inventory_col,
+    )
+    censoring_report.suspected = suspected_report
     if cleaning is None or cleaning.clip_outliers:
         # No NaN is left, so this pass only clips; its log holds the clip alone.
         df, clip_log = auto_correct_data(
@@ -300,9 +321,16 @@ class Pipeline:
         # week in which demand was truncated, and `last` would miss it whenever
         # the shelf was restocked before the week closed.
         inventory_col = getattr(c, "inventory", "") or ""
+        extra = {inventory_col: "min"} if inventory_col else {}
+        # The promotion flag and the price have to survive too, or the burst
+        # pass (and the clip) would read a promotion and the dip after it as
+        # an ordinary peak and valley. A bucket is a promotion when any of its
+        # days was; its price is the mean of its days.
+        df, carried = carry_promo_price(df, getattr(c, "promo", ""), getattr(c, "price", ""))
+        extra.update(carried)
         return resample_to_frequency(
             df, c.date, group_col, c.target, g.target_freq,
-            extra_cols={inventory_col: "min"} if inventory_col else None,
+            extra_cols=extra or None,
         )
 
     def _unknown_after_resample(self, unknown: Optional[pd.DataFrame]) -> Optional[pd.DataFrame]:

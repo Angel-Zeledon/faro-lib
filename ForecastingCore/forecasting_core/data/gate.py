@@ -44,10 +44,13 @@ Contract notes
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Optional
 
 import pandas as pd
+
+log = logging.getLogger(__name__)
 
 # ── Outcome classes ────────────────────────────────────────────────────────
 
@@ -873,9 +876,14 @@ def detect_sparse_calendar(df: pd.DataFrame, date_col: Optional[str],
     )]
 
 
+# Adjustments the gate question lists (the full list is on the run's notice).
+MAX_GATE_ADJUSTMENTS = 50
+
+
 def detect_forward_buy_bursts(df: pd.DataFrame, date_col: Optional[str],
                               target_col: Optional[str], series_col: Optional[str],
-                              promo_col: str = "", price_col: str = "") -> list:
+                              promo_col: str = "", price_col: str = "",
+                              target_freq: Optional[str] = None) -> list:
     """Peaks the customers bought ahead, each followed by a valley.
 
     Not a fault in the file — a pattern in the demand — and the engine's answer
@@ -885,6 +893,10 @@ def detect_forward_buy_bursts(df: pd.DataFrame, date_col: Optional[str],
     numbers the user sent, so the adjustments are LISTED here and the user can
     keep the original values. A peak that reaches the end of the history has no
     valley yet: it is listed, not lowered, and a third option applies it.
+
+    `target_freq`: the session's aggregation ("W", ...) when it aggregates, so
+    the preview judges the series the run will train on. A monthly series is not
+    judged (the run does not either).
     """
     if not date_col or not target_col or not series_col:
         return []
@@ -900,6 +912,13 @@ def detect_forward_buy_bursts(df: pd.DataFrame, date_col: Optional[str],
                                          dayfirst=dayfirst)
         frame[target_col] = pd.to_numeric(frame[target_col], errors="coerce")
         frame = frame.dropna(subset=[date_col])
+        if target_freq:
+            from forecasting_core.data.resampler import resample_to_frequency
+            from forecasting_core.pipelines.pipeline import carry_promo_price
+            frame = frame.dropna(subset=[target_col])
+            frame, carried = carry_promo_price(frame, promo_col, price_col)
+            frame = resample_to_frequency(frame, date_col, series_col, target_col,
+                                          target_freq, extra_cols=carried or None)
         # What the run will see: a sparse export is completed before cleaning.
         unknown = frame.loc[frame[target_col].isna(), [series_col, date_col]]
         frame, _ = complete_calendar(frame.dropna(subset=[target_col]), date_col,
@@ -907,6 +926,9 @@ def detect_forward_buy_bursts(df: pd.DataFrame, date_col: Optional[str],
         _, report = scan_bursts(frame, date_col, target_col, series_col,
                                 promo_col=promo_col, price_col=price_col, apply=False)
     except Exception:
+        # Said nowhere to the user (the gate must not fail on an advisory), but
+        # not silent: a detector that always fails would look like a clean file.
+        log.debug("forward-buy burst preview failed", exc_info=True)
         return []
     if not report.found_anything:
         return []
@@ -915,7 +937,7 @@ def detect_forward_buy_bursts(df: pd.DataFrame, date_col: Optional[str],
     units = round(sum(a["excess_units"] for a in report.adjustments
                       if a["state"] == "confirmed"), 1)
     params = {"n_runs": n_runs, "n_pending_runs": n_pending, "n_skus": n_skus,
-              "n_bursts": n_runs + n_pending}
+              "n_pending_skus": len(report.pending_skus), "n_bursts": n_runs + n_pending}
     remediations = []
     if n_runs:
         remediations.append(_opt(
@@ -950,13 +972,16 @@ def detect_forward_buy_bursts(df: pd.DataFrame, date_col: Optional[str],
         params={**params, "units": units},
         remediations=remediations,
         # What the user is asked about, one line each: the units the burst
-        # holds today and the units it would hold at the normal level.
+        # holds today and what it would hold at the normal level, and whether
+        # the default lowers it ("applied") or only flags it. Every product the
+        # pending option would touch is listed, not only the first few.
         adjustments=[
             {**{k: a[k] for k in ("sku", "start", "end", "kind", "state",
-                                  "original_units", "baseline")},
-             "applied_units": round(a["original_units"] - a["excess_units"], 2)}
-            for a in report.adjustments[:10]
+                                  "original_units", "would_be_units", "baseline")},
+             "applied": a["state"] == "confirmed"}
+            for a in report.adjustments[:MAX_GATE_ADJUSTMENTS]
         ],
+        pending_skus=report.pending_skus[:MAX_GATE_ADJUSTMENTS],
     )]
 
 
@@ -1183,7 +1208,8 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
              canonical_mapping: Optional[dict] = None,
              series_col: Optional[str] = None,
              stock_history: bool = False,
-             series_keys: Optional[list] = None) -> dict:
+             series_keys: Optional[list] = None,
+             target_freq: Optional[str] = None) -> dict:
     """Run the whole gate over one file and return the enriched data_quality dict.
 
     `data_quality` carries whatever DataProfiler's own checks already found; the
@@ -1225,7 +1251,8 @@ def evaluate(df: pd.DataFrame, date_col: Optional[str], target_col: Optional[str
     cmap = canonical_mapping or {}
     found += detect_forward_buy_bursts(
         df, date_col, target_col, series_col,
-        promo_col=cmap.get("promo") or "", price_col=cmap.get("price") or "")
+        promo_col=cmap.get("promo") or "", price_col=cmap.get("price") or "",
+        target_freq=target_freq)
     found += detect_censored_demand(canonical_mapping, stock_history=stock_history)
     found += detect_customer_columns_not_key(df, series_keys or [series_col, group_col])
 

@@ -94,7 +94,7 @@ VALLEY_MIN_DEPTH = 0.15
 # ...be statistically visible (z of the window mean)...
 VALLEY_MIN_Z = 2.0
 # ...and give back between this share and this multiple of the excess.
-COMPENSATION_MIN = 0.25
+COMPENSATION_MIN = 0.2
 COMPENSATION_MAX = 3.0
 # A valley window shorter than this is "not here yet".
 MIN_VALLEY_BUCKETS = 3
@@ -121,6 +121,11 @@ class Burst:
     baseline: float
     original_units: float
     excess_units: float
+    # What the run holds once every bucket is capped at the baseline.
+    capped_units: float = 0.0
+    # The valley window (positions, inclusive) when a valley vouched for it.
+    valley_start: Optional[int] = None
+    valley_end: Optional[int] = None
 
 
 @dataclass
@@ -133,6 +138,9 @@ class BurstReport:
     # Of those, what was actually lowered (0 when the user kept the originals).
     n_winsorised: int = 0
     units_removed: float = 0.0
+    # Units put back into the valleys of the lowered bursts (never more than
+    # the units taken out of the peaks).
+    units_restored: float = 0.0
     skus_affected: List[str] = field(default_factory=list)
     # Peaks with no valley yet: flagged, not touched unless confirmed.
     n_pending_runs: int = 0
@@ -142,7 +150,8 @@ class BurstReport:
     # Pending peaks that WERE lowered because the user confirmed them.
     pending_applied: bool = False
     # One entry per burst: {sku, start, end, kind, state, baseline,
-    # original_units, excess_units, applied_units, applied}. Sorted by units removed.
+    # original_units, excess_units, would_be_units, applied_units, applied,
+    # valley_start, valley_end, valley_units}. Sorted by units removed.
     adjustments: List[dict] = field(default_factory=list)
     skipped_reason: Optional[str] = None
 
@@ -156,11 +165,14 @@ class BurstReport:
                 f"Lowered {self.n_winsorised} day(s) in {self.n_runs} burst(s) of "
                 f"forward buying or order batching across {len(self.skus_affected)} "
                 f"SKU(s) to their normal level for training, removing "
-                f"{self.units_removed:.1f} unit(s). The original values are kept."
+                f"{self.units_removed:.1f} unit(s), and raised the quiet days after "
+                f"them back toward it ({self.units_restored:.1f} unit(s), never more "
+                f"than was removed). The original values are kept."
             ),
             "n_flagged": self.n_winsorised,
             "n_runs": self.n_runs,
             "units_removed": round(float(self.units_removed), 2),
+            "units_restored": round(float(self.units_restored), 2),
             "skus_affected": self.skus_affected[:20],
             "n_skus_affected": len(self.skus_affected),
             "adjustments": [a for a in self.adjustments if a["applied"]][:20],
@@ -177,9 +189,11 @@ class BurstReport:
                 f"they are. Confirm them at the data check to lower them to the "
                 f"normal level."
             ),
-            "n_flagged": self.n_pending_buckets,
-            "n_runs": self.n_pending_runs,
-            "units_removed": round(float(self.pending_excess_units), 2),
+            # Not the keys a rewrite carries (n_flagged, units_removed, ...):
+            # nothing was changed, and the notice must not rank as if it were.
+            "n_pending_days": self.n_pending_buckets,
+            "n_pending_runs": self.n_pending_runs,
+            "excess_units": round(float(self.pending_excess_units), 2),
             "skus_affected": self.pending_skus[:20],
             "n_skus_affected": len(self.pending_skus),
             "adjustments": [a for a in self.adjustments
@@ -354,10 +368,14 @@ def find_series_bursts(values: np.ndarray, dates: np.ndarray, *,
         lead = lead[np.isfinite(lead)]
         abrupt = bool(len(lead)) and float(lead.mean()) <= b + sg
         original = float(np.nansum(seg))
+        capped = float(np.nansum(np.minimum(seg, b)))
 
         state, kind = None, None
         # --- Evidence 1: a valley that roughly compensates the excess.
-        v_len = int(min(max(length, MIN_VALLEY_BUCKETS), window))
+        # Three quarters of the run's length: the run's edges are blurred by the
+        # smoothing, and a window as long as the run reaches into the return to
+        # normal and dilutes the valley it is looking for.
+        v_len = int(min(max(round(0.75 * length), MIN_VALLEY_BUCKETS), window))
         after = masked[e_ext + 1:e_ext + 1 + v_len]
         valid = after[np.isfinite(after)]
         if len(after) < MIN_VALLEY_BUCKETS or len(valid) < MIN_VALLEY_BUCKETS:
@@ -405,7 +423,10 @@ def find_series_bursts(values: np.ndarray, dates: np.ndarray, *,
             state, kind = STATE_PENDING, KIND_PEAK_VALLEY
         if state is None:
             continue
-        bursts.append(Burst(s_ext, e_ext, kind, state, b, original, excess))
+        v_span = ((e_ext + 1, e_ext + len(after))
+                  if valley and kind == KIND_PEAK_VALLEY else (None, None))
+        bursts.append(Burst(s_ext, e_ext, kind, state, b, original, excess, capped,
+                            v_span[0], v_span[1]))
     return bursts
 
 
@@ -456,6 +477,9 @@ def scan_bursts(
              if price_col and price_col in df.columns else None)
     dates, series = _frame_series(df, date_col, group_col)
     out = demand.copy()
+    from forecasting_core.data.censoring import CENSORED_FLAG
+    stock_days = (pd.to_numeric(df[CENSORED_FLAG], errors="coerce").fillna(0).to_numpy() > 0
+                  if CENSORED_FLAG in df.columns else None)
     touched = False
     affected: List[str] = []
     pending: List[str] = []
@@ -484,6 +508,33 @@ def scan_bursts(
                 applied_units = float(np.nansum(capped))
                 touched = touched or bool(np.any(capped != current))
             removed = burst.original_units - applied_units
+            # A valley that vouched for a lowered peak was the other half of the
+            # same pull-forward: raise it to the baseline too, never by more than
+            # was taken out of the peak (the units move, they are not invented),
+            # and never on a promotion day or a stock-confirmed stockout day.
+            valley_units, v_first, v_last = 0.0, None, None
+            if lowered and burst.valley_start is not None and removed > 0:
+                vrows = pos[burst.valley_start:burst.valley_end + 1]
+                cur = out[vrows]
+                blocked = ~np.isfinite(cur)
+                if promo is not None:
+                    blocked |= promo[vrows]
+                if stock_days is not None:
+                    blocked |= stock_days[vrows]
+                room = np.where(blocked, 0.0, np.maximum(burst.baseline - np.nan_to_num(cur), 0.0))
+                total = float(room.sum())
+                if total > 0:
+                    lift = room * min(1.0, removed / total)
+                    out[vrows] = np.where(blocked, cur, cur + lift)
+                    valley_units = float(lift.sum())
+                    touched = True
+                    report.units_restored += valley_units
+                v_first = str(pd.Timestamp(dates[vrows[0]]))[:10]
+                v_last = str(pd.Timestamp(dates[vrows[-1]]))[:10]
+            elif burst.valley_start is not None:
+                vrows = pos[burst.valley_start:burst.valley_end + 1]
+                v_first = str(pd.Timestamp(dates[vrows[0]]))[:10]
+                v_last = str(pd.Timestamp(dates[vrows[-1]]))[:10]
             n_buckets = int(burst.end - burst.start + 1)
             if confirmed:
                 report.n_runs += 1
@@ -513,13 +564,19 @@ def scan_bursts(
                 "baseline": round(burst.baseline, 2),
                 "original_units": round(burst.original_units, 2),
                 "excess_units": round(burst.excess_units, 2),
+                # What the run holds once capped at the baseline: the same
+                # number whether the burst is applied or only previewed.
+                "would_be_units": round(burst.capped_units, 2),
                 "applied_units": round(applied_units, 2),
                 "applied": bool(lowered),
+                "valley_start": v_first,
+                "valley_end": v_last,
+                "valley_units": round(valley_units, 2),
             })
 
     report.skus_affected = list(dict.fromkeys(affected))
     report.pending_skus = list(dict.fromkeys(pending))
-    adjustments.sort(key=lambda a: a["applied_units"] - a["original_units"])
+    adjustments.sort(key=lambda a: -a["excess_units"])
     report.adjustments = adjustments[:MAX_ADJUSTMENTS]
     if report.found_anything or report.n_winsorised:
         log.info(
