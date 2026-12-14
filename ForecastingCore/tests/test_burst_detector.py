@@ -627,3 +627,36 @@ class TestALiftedValleyIsNotUndone:
         assert out["demand"].iloc[10:14].tolist() == [10.0] * 4
         # Mass: 40 removed from the peak, 40 put back into the valley.
         assert out["demand"].sum() == pytest.approx(y.sum())
+        # Fix round 1: what the second run removed is measured on the series
+        # as it stood (the lifted valley, which it leaves alone): 0, not
+        # 6 - 26 = -20 against the original file.
+        assert report.units_removed == pytest.approx(40.0)
+        assert report.units_restored == pytest.approx(40.0)
+        by_start = {a["start"]: a for a in report.adjustments}
+        first_adj = by_start[str(_dates(40)[10].date())]
+        second_adj = by_start[str(_dates(40)[16].date())]
+        assert first_adj["applied_units"] == pytest.approx(40.0)
+        assert second_adj["applied_units"] == pytest.approx(round(3 * lifted, 2))
+
+    def test_two_overlapping_peaks_remove_each_unit_once(self, monkeypatch):
+        """Two runs over one 8-day peak (overlap on 2 days): the units above the
+        baseline are 8 x 10 = 80, removed once. Against the original file the
+        second run would claim its overlap again (100 removed) and lift its
+        valley by units nobody took out of a peak."""
+        from forecasting_core.data import bursts as b
+        y = np.full(40, 10.0)
+        y[10:18] = 20.0          # one peak, 80 units over the baseline
+        y[18:33] = 2.0           # valleys: A 18-22 (room 40), B 23-32 (room 80)
+        a_ = b.Burst(start=10, end=13, kind=b.KIND_PEAK_VALLEY, state=STATE_CONFIRMED,
+                     baseline=10.0, original_units=80.0, excess_units=40.0,
+                     capped_units=40.0, valley_start=18, valley_end=22)
+        b_ = b.Burst(start=12, end=17, kind=b.KIND_PEAK_VALLEY, state=STATE_CONFIRMED,
+                     baseline=10.0, original_units=120.0, excess_units=60.0,
+                     capped_units=60.0, valley_start=23, valley_end=32)
+        monkeypatch.setattr(b, "find_series_bursts", lambda *a, **k: [a_, b_])
+        out, report = winsorise_bursts(_frame(y), "date", "demand", "sku")
+        assert out["demand"].iloc[10:18].tolist() == [10.0] * 8
+        assert report.units_removed == pytest.approx(80.0)
+        assert report.units_restored == pytest.approx(80.0)
+        # Nothing invented: the series keeps its mass.
+        assert out["demand"].sum() == pytest.approx(y.sum())

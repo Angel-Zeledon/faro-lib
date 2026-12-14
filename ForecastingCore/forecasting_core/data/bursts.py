@@ -520,6 +520,12 @@ def scan_bursts(
             lowered = apply and (confirmed or apply_pending)
             rows = pos[burst.start:burst.end + 1]
             applied_units = burst.original_units
+            # Units this burst takes out, measured on the series as it stands
+            # (an earlier, overlapping burst may already have lowered part of
+            # the run, or a valley lift raised it): never against the original
+            # file, or overlapping runs count the same units twice and the
+            # valley lift below invents demand.
+            removed = 0.0
             if lowered:
                 keep = (promo[rows] if promo is not None else np.zeros(len(rows), bool))
                 keep = keep | lifted[rows]
@@ -530,8 +536,8 @@ def scan_bursts(
                                   np.minimum(current, burst.baseline), current)
                 out[rows] = capped
                 applied_units = float(np.nansum(capped))
+                removed = float(np.nansum(current)) - applied_units
                 touched = touched or bool(np.any(capped != current))
-            removed = burst.original_units - applied_units
             # A valley that vouched for a lowered peak was the other half of the
             # same pull-forward: raise it to the baseline too, never by more than
             # was taken out of the peak (the units move, they are not invented),
