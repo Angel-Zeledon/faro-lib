@@ -4511,6 +4511,8 @@ export const translations = {
 
     // -- Shared empty / loading / error states (feature 2.6) --
     'states.loading_generic':          'Cargando datos…',
+    'chart.view_table':                'Ver tabla',
+    'chart.view_chart':                'Ver gráfico',
     'states.retry':                    'Reintentar',
     'states.error_id':                 'ID del error',
     'states.dismiss':                  'Descartar',
@@ -16068,6 +16070,8 @@ export const translations = {
 
     // -- Shared empty / loading / error states (feature 2.6) --
     'states.loading_generic':          'Loading data…',
+    'chart.view_table':                'View table',
+    'chart.view_chart':                'View chart',
     'states.retry':                    'Retry',
     'states.error_id':                 'Error ID',
     'states.dismiss':                  'Dismiss',
@@ -23252,6 +23256,8 @@ export const translations = {
   // Brazilian Portuguese. Generated from es (with en for meaning) by
   // scripts/i18n-pt; edit here like any other block.
   pt: {
+    "chart.view_table": "Ver tabela",
+    "chart.view_chart": "Ver gráfico",
     "errors.po_autopilot_rule_invalid": "Revise a regra: falta o valor máximo do pedido ou um valor não é válido.",
     "errors.po_autopilot_approve_requires_admin": "Só um administrador pode deixar o piloto automático aprovar pedidos, ou alterar uma regra que já faz isso.",
     "errors.po_autopilot_run_in_progress": "O piloto automático já está rodando para a sua empresa. Aguarde terminar.",
