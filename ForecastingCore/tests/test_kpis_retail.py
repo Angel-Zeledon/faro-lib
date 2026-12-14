@@ -45,3 +45,20 @@ def test_gmroi_by_category():
     assert r["grocery"] == pytest.approx(2.0)
     assert r["empty"] is None
     assert gmroi_by_category(rows, periods_per_year=4)["grocery"] == pytest.approx(8.0)
+
+
+def test_negative_denominators_rejected():
+    with pytest.raises(ValueError, match="denominator"):
+        on_shelf_availability(1, -5)
+    with pytest.raises(ValueError, match="denominator"):
+        waste_pct(1, -1)
+    with pytest.raises(ValueError, match="denominator"):
+        shrink_breakdown({"expiry": 1}, -1)
+    with pytest.raises(ValueError, match="denominator"):
+        cedis_fill_rate(1, -1)
+
+
+def test_gmroi_duplicate_categories_are_summed():
+    # two rows of one category: margin (300-200)+(200-100) = 200 ; avg inventory (50+60)/2 + (30+40)/2 = 55+35 = 90
+    rows = [CategoryRow("dairy", 300, 200, 50, 60), CategoryRow("dairy", 200, 100, 30, 40)]
+    assert gmroi_by_category(rows)["dairy"] == pytest.approx(200 / 90)

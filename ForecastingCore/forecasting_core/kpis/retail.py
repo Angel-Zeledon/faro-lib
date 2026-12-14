@@ -9,6 +9,8 @@ from typing import Mapping, Sequence
 
 
 def _ratio(num: float, den: float) -> float | None:
+    if den < 0:
+        raise ValueError(f"denominator must not be negative, got {den}")
     return num / den if den else None
 
 
@@ -42,9 +44,15 @@ class CategoryRow:
 
 def gmroi_by_category(rows: Sequence[CategoryRow], *, periods_per_year: float = 1.0) -> dict[str, float | None]:
     """Gross margin over average inventory at cost, annualised by ``periods_per_year``."""
-    out: dict[str, float | None] = {}
+    # rows of the same category are summed, never overwritten
+    tot: dict[str, list[float]] = {}
     for r in rows:
-        avg = (r.opening_inventory + r.closing_inventory) / 2
-        g = _ratio(r.sales - r.cogs, avg)
-        out[r.category] = None if g is None else g * periods_per_year
+        t = tot.setdefault(r.category, [0.0, 0.0, 0.0])
+        t[0] += r.sales - r.cogs
+        t[1] += r.opening_inventory
+        t[2] += r.closing_inventory
+    out: dict[str, float | None] = {}
+    for cat, (margin, opening, closing) in tot.items():
+        g = _ratio(margin, (opening + closing) / 2)
+        out[cat] = None if g is None else g * periods_per_year
     return out
