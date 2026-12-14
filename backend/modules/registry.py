@@ -1,7 +1,9 @@
 """The optional modules that exist, derived from their manifests.
 
-A module is added by creating `backend/modules/<key>/manifest.py`; nothing here
-or elsewhere in core changes. `key` is stable (stored per company); `route` is
+A module is added by creating `backend/modules/<key>/manifest.py`; no core code
+changes. Two things still live outside the folder: its router tag must be
+classified in `backend/api/public_surface.py` (`EXPOSED_TAGS`/`INTERNAL_TAGS`),
+and its `modules.<key>.*` i18n keys go into the frontend translations. `key` is stable (stored per company); `route` is
 the screen it opens; the title and description are i18n keys the frontend
 renders (`modules.<key>.*`).
 """

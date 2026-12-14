@@ -1,5 +1,11 @@
 """What a module declares to the core. A module is one folder with a `manifest.py`
 exposing `MANIFEST`; core discovers it (`loader.py`) and never imports it by name.
+
+Deliberate amendment of the Task 45 interface: one extra defaulted field,
+`order`. Modules are sorted by `(order, key)`, so migration order, the module
+list and router mounting are deterministic and stay as they were before
+manifests (quality 10, procurement 20, pricing 30); equal `order` falls back to
+the key. A new module needs no `order` unless its migrations depend on another's.
 """
 from __future__ import annotations
 

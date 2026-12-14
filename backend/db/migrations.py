@@ -2208,6 +2208,7 @@ _MIGRATIONS += _MODULES
 from backend.modules.loader import load_manifests as _load_manifests  # noqa: E402
 for _manifest in _load_manifests():
     _MIGRATIONS += list(_manifest.migrations)
+del _manifest
 # S&OP forecast consensus: after demand plans, whose approvers it reuses.
 from backend.inventory.consensus_migrations import MIGRATIONS as _CONSENSUS  # noqa: E402
 _MIGRATIONS += _CONSENSUS
@@ -2321,7 +2322,7 @@ STATUS_INPUT_TABLES = (
 )
 STATUS_INPUT_TABLES = STATUS_INPUT_TABLES + (_WB_CONTRACT_TABLES + _WB_MASTERS_V2_TABLES + _WB_SNAPSHOTS_V2_TABLES + _WB_DOCUMENTS_V2_TABLES + _WB_RECEPTIONS_V2_TABLES + _WB_ORDERS_V2_TABLES + _WB_BOM_PROMO_V2_TABLES + _WB_PLANNING_TABLES + _WB_SHARES_TABLES + _WB_FORECAST_STORE_TABLES + _WB_COST_LEARNING_TABLES + _WB_MASTERS_BACKFILL_TABLES + _WB_LEDGER_TABLES)
 STATUS_INPUT_TABLES = STATUS_INPUT_TABLES + tuple(
-    t for _m in _load_manifests() for t in _m.status_input_tables if t not in STATUS_INPUT_TABLES)
+    t for m in _load_manifests() for t in m.status_input_tables if t not in STATUS_INPUT_TABLES)
 
 
 def _status_trigger_migrations() -> list[tuple[str, str]]:

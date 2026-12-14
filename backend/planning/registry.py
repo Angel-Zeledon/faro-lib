@@ -5,7 +5,12 @@ that module switched on; a source with no `module_key` (a core source) always is
 """
 from __future__ import annotations
 
+import logging
+import threading
+
 from backend.planning.protocols import DemandSource, SupplySource
+
+log = logging.getLogger(__name__)
 
 # (module_key | None, source), in registration order.
 _DEMAND: list[tuple[str | None, DemandSource]] = []
@@ -27,14 +32,26 @@ def register_supply_source(src: SupplySource, *, module_key: str | None = None) 
 
 
 _manifest_sources_loaded = False
+_load_lock = threading.Lock()
 
 
 def _ensure_manifest_sources() -> None:
+    """Register manifest sources once. The flag is set only after success, so a
+    failure is logged and re-raised (never leaves the registry silently empty)
+    and a concurrent caller waits for a complete list."""
     global _manifest_sources_loaded
-    if not _manifest_sources_loaded:
-        _manifest_sources_loaded = True
+    if _manifest_sources_loaded:
+        return
+    with _load_lock:
+        if _manifest_sources_loaded:
+            return
         from backend.modules import loader  # discovery, not a module
-        loader.register_sources()
+        try:
+            loader.register_sources()
+        except Exception:
+            log.exception("registering module sources failed")
+            raise
+        _manifest_sources_loaded = True
 
 
 def _for(store: list, tenant_id: str) -> list:

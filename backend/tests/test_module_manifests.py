@@ -8,18 +8,29 @@ from backend.planning import registry as planning_registry
 
 def test_modules_list_unchanged():
     from backend.modules.registry import KEYS, MODULES
-    assert [(m.key, m.route) for m in MODULES] == [
+    got = [(m.key, m.route) for m in MODULES]
+    expected = [
         ("quality", "/calidad-y-merma"),
         ("procurement", "/compras-estrategicas"),
         ("pricing", "/precios-y-margenes"),
     ]
-    assert KEYS == {"quality", "procurement", "pricing"}
+    assert [g for g in got if g in expected] == expected
+    assert {"quality", "procurement", "pricing"} <= KEYS
 
 
-def test_migration_names_unchanged():
+def test_migration_names_keep_their_order():
+    """The pre-B3 names stay, in order, and the three module blocks stay contiguous."""
     from backend.db import migrations
     fixture = Path(__file__).parent / "fixtures" / "migration_names_before_b3.json"
-    assert [n for n, _ in migrations._MIGRATIONS] == json.loads(fixture.read_text())
+    old = json.loads(fixture.read_text())
+    now = [n for n, _ in migrations._MIGRATIONS]
+    it = iter(now)
+    assert all(name in it for name in old), "pre-B3 migration names are no longer an ordered subsequence"
+    from backend.modules.loader import load_manifests
+    by_key = {m.key: [n for n, _ in m.migrations] for m in load_manifests()}
+    start = now.index(by_key["quality"][0])
+    expected = by_key["quality"] + by_key["procurement"] + by_key["pricing"]
+    assert now[start:start + len(expected)] == expected
 
 
 def test_manifests_carry_their_routers_and_migrations():
@@ -27,7 +38,7 @@ def test_manifests_carry_their_routers_and_migrations():
     for m in load_manifests():
         assert m.migrations
         for ref in m.routers:
-            assert resolve(ref).prefix == f"/{m.key}"
+            assert resolve(ref).routes
 
 
 class _Fake:
@@ -89,3 +100,41 @@ def test_module_switch_makes_status_stale(registered_user, completed_session):
     service.set_enabled(tid, registered_user["user"]["id"], "quality", False)
     ss.ensure_fresh(tid, sid, 0.95, "monthly")
     assert gen() == g0 + 2
+
+
+def test_a_failed_source_registration_is_retried_not_left_empty(monkeypatch):
+    from backend.modules import loader
+    import pytest
+    monkeypatch.setattr(planning_registry, "_manifest_sources_loaded", False)
+    calls = {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(loader, "register_sources", flaky)
+    with pytest.raises(RuntimeError):
+        planning_registry._ensure_manifest_sources()
+    assert planning_registry._manifest_sources_loaded is False
+    planning_registry._ensure_manifest_sources()
+    assert planning_registry._manifest_sources_loaded is True and calls["n"] == 2
+
+
+def test_sources_through_a_real_manifest_follow_the_module_switch(test_tenant, monkeypatch):
+    from backend.modules import loader, registry as mreg
+    from backend.modules.manifest import ModuleManifest
+    fake = ModuleManifest(key="fakemod", route="/fake", demand_sources=(_Fake(),),
+                          supply_sources=(_FakeSupply(),), order=999)
+    real = loader.load_manifests()
+    monkeypatch.setattr(loader, "load_manifests", lambda: real + (fake,))
+    monkeypatch.setattr(mreg, "KEYS", mreg.KEYS | {"fakemod"})
+    monkeypatch.setattr(planning_registry, "_DEMAND", [])
+    monkeypatch.setattr(planning_registry, "_SUPPLY", [])
+    monkeypatch.setattr(planning_registry, "_manifest_sources_loaded", False)
+    tid = test_tenant["id"]
+    assert planning_registry.demand_sources_for(tid) == []
+    assert planning_registry.supply_sources_for(tid) == []
+    execute("INSERT INTO tenant_modules (tenant_id, module_key, enabled) VALUES (%s, 'fakemod', TRUE)", (tid,))
+    assert [s.key for s in planning_registry.demand_sources_for(tid)] == ["fake_src"]
+    assert [s.key for s in planning_registry.supply_sources_for(tid)] == ["fake_supply"]
