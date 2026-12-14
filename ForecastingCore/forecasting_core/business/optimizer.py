@@ -40,7 +40,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
@@ -413,9 +413,15 @@ _SOLVE_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stockai-
 _SOLVE_WAIT_GRACE_S = 5.0
 
 
+# Past this many decision variables the MILP is not attempted and the greedy
+# fallback answers. Read at call time, so a caller sizing its horizon against
+# it (backend optimizer_service) and the solve agree on one number.
+MAX_VARS_BEFORE_FALLBACK = 5000
+
+
 def optimize(
     inp: OptimizationInput,
-    max_vars_before_fallback: int = 5000,
+    max_vars_before_fallback: Optional[int] = None,
     time_limit_s: float = _SOLVE_TIME_LIMIT_S,
 ) -> OptimizationResult:
     """
@@ -438,6 +444,8 @@ def optimize(
         # (e.g. non-list skus/warehouses) — fall back with an empty index.
         idx = VariableIndex([], [], 0)
 
+    if max_vars_before_fallback is None:
+        max_vars_before_fallback = MAX_VARS_BEFORE_FALLBACK
     if idx.n_vars > max_vars_before_fallback:
         return _fallback_recommend(inp, idx)
 

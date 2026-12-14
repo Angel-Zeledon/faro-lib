@@ -138,17 +138,39 @@ def test_the_optimizer_opens_on_the_semaforos_usable_stock(expiring, client, aut
     assert qty == 200
 
 
-def test_a_short_horizon_plans_exactly_the_semaforos_59(expiring, client, auth_headers):
-    """A horizon shorter than lead time + review period hands the SKU to the
-    Panel's own quantity: the same 59 /hoy shows."""
+def test_a_short_horizon_is_extended_to_lead_time_plus_review(expiring, client, auth_headers):
+    """Fix round 1 ruling (optimizer horizon): a 7-day request is extended to
+    the SKU's reach, L + R = 7 + 7 = 14 days, because the forecast holds 80.
+    The MILP then opens on the same usable stock and buys the shortfall over
+    those 14 days: 10 x 14 - 100 = 40 (no safety-stock term in the MILP)."""
+    lots.create_lot(expiring["tid"], expiring["sku"], "principal", "L1",
+                    date.today() + timedelta(days=5), 250, "usr_test")
+    plan = client.get(f"/api/v1/inventory/optimize?session_id={expiring['sid']}&horizon_days=7",
+                      headers=auth_headers)
+    assert plan.status_code == 200, plan.text
+    data = plan.json()["data"]
+    assert data["effective_horizon_days"] == 14
+    line = next(o for o in data["orders"] if o["sku"] == expiring["sku"])
+    assert line["sized_like_panel"] is False and line["qty"] == 40
+
+
+def test_a_reach_past_the_forecast_plans_exactly_the_semaforos_59(
+        expiring, client, auth_headers):
+    """When the forecast is shorter than lead time + review period the horizon
+    cannot reach, and the SKU gets the Panel's own quantity: the same 59 /hoy
+    shows."""
+    session_store.set_forecasts(expiring["tid"], expiring["sid"], {expiring["sku"]: {
+        "lightgbm": {"forecast": [
+            {"date": (date.today() + timedelta(days=i)).isoformat(), "value": 10.0}
+            for i in range(7)]}}})
     lots.create_lot(expiring["tid"], expiring["sku"], "principal", "L1",
                     date.today() + timedelta(days=5), 250, "usr_test")
     assert _row(expiring)["recommended_qty"] == 59.0
     plan = client.get(f"/api/v1/inventory/optimize?session_id={expiring['sid']}&horizon_days=7",
                       headers=auth_headers)
     assert plan.status_code == 200, plan.text
-    qty = sum(o["qty"] for o in plan.json()["data"]["orders"] if o["sku"] == expiring["sku"])
-    assert qty == 59
+    line = next(o for o in plan.json()["data"]["orders"] if o["sku"] == expiring["sku"])
+    assert line["sized_like_panel"] is True and line["qty"] == 59
 
 
 def test_the_sentence_counts_the_shelf_and_names_what_expires(expiring):

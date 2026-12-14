@@ -2530,6 +2530,9 @@ export interface OptimizationResponse {
   status:        'optimal' | 'fallback'
   total_cost:    number
   horizon_days:  number
+  // The horizon the plan actually solved, in days: the request, extended to
+  // the farthest lead time + review period the forecast allows.
+  effective_horizon_days?: number
   orders:        OptimizationOrder[]
   transfers:     OptimizationTransfer[]
   // Lines whose plan reaches past `horizon_days` (see OptimizationOrder).

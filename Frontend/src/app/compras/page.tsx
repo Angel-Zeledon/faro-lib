@@ -2296,7 +2296,7 @@ export default function HoyPage() {
          {(optimization.orders.length > 0 || optimization.transfers.length > 0) && (
           <>
          <p style={{ fontSize: 12, color: 'var(--dim)', marginBottom: 6 }}>
-          {t('hoy.optimizer_subtitle').replace('{horizon}', String(optimization.horizon_days))}
+          {t('hoy.optimizer_subtitle').replace('{horizon}', String(optimization.effective_horizon_days ?? optimization.horizon_days))}
          </p>
          {/* Why this panel's numbers are bigger than the semáforo's, said before
              the buyer has to wonder. The two answer different questions — "order
@@ -2304,7 +2304,7 @@ export default function HoyPage() {
              no explanation they read as a contradiction: measured on one tenant,
              the semáforo said SKU-002 needed nothing while this said buy 1966. */}
          <p style={{ fontSize: 11.5, color: 'var(--dim)', marginBottom: 14, lineHeight: 1.6 }}>
-          {t('hoy.optimizer_vs_semaforo').replace('{horizon}', String(optimization.horizon_days))}
+          {t('hoy.optimizer_vs_semaforo').replace('{horizon}', String(optimization.effective_horizon_days ?? optimization.horizon_days))}
          </p>
           </>
          )}
@@ -2315,7 +2315,8 @@ export default function HoyPage() {
          {(optimization.extended_lines ?? 0) > 0 && (
           <p style={{ fontSize: 11.5, color: 'var(--text)', marginBottom: 14, lineHeight: 1.6 }}>
            {t('hoy.optimizer_extended_note', {
-            count: optimization.extended_lines, horizon: optimization.horizon_days,
+            count: optimization.extended_lines,
+            horizon: optimization.effective_horizon_days ?? optimization.horizon_days,
            })}
           </p>
          )}
@@ -2669,8 +2670,8 @@ function HoyMobileExtras({ briefing, optimization, optimizationLoading, canEdit,
      <h2 style={sectionTitle}>{t('hoy.optimizer_title')}</h2>
      {(optimization.orders.length > 0 || optimization.transfers.length > 0) && (
       <>
-     <p style={sectionDesc}>{t('hoy.optimizer_subtitle').replace('{horizon}', String(optimization.horizon_days))}</p>
-     <p style={{ ...sectionDesc, fontSize: 12 }}>{t('hoy.optimizer_vs_semaforo').replace('{horizon}', String(optimization.horizon_days))}</p>
+     <p style={sectionDesc}>{t('hoy.optimizer_subtitle').replace('{horizon}', String(optimization.effective_horizon_days ?? optimization.horizon_days))}</p>
+     <p style={{ ...sectionDesc, fontSize: 12 }}>{t('hoy.optimizer_vs_semaforo').replace('{horizon}', String(optimization.effective_horizon_days ?? optimization.horizon_days))}</p>
       </>
      )}
      {optimization.status === 'fallback' && (

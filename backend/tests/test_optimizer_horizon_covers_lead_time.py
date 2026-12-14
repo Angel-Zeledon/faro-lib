@@ -2,6 +2,13 @@
 A SKU whose next order lands past the optimizer's horizon gets the Panel's
 quantity (math audit 2026-10-01, O1 — owner's decision "igual que el Panel").
 
+Fix round 1 of the Wave A polish (controller ruling): the MILP horizon is first
+EXTENDED to the farthest reach (lead time + review period) of the cart, capped
+by the forecast's length and the engine's variable budget; only a SKU that still
+cannot fit is sized like the Panel. The "equals the Panel" tests below therefore
+give the SKU a forecast SHORTER than its reach (`steps=14`), which is the case
+that still ends on the Panel; TestTheHorizonIsExtended pins the MILP side.
+
 Before: with the defaults (15-day lead time, 14-day horizon) every SKU nobody
 had configured was planned at 0 by the MILP — every arrival bucket was gated —
 while /compras showed a real number for the same SKU from the semáforo.
@@ -94,7 +101,7 @@ class TestEqualsThePanel:
         days — the Panel's own protection interval."""
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=0, lead_time_days=15)
-        _forecast(tid, sid, [sku])
+        _forecast(tid, sid, [sku], steps=14)   # shorter than its reach of 22
 
         inp, result, out = _plan(tid, sid, 14)
         panel = _panel_qty(tid, sid, sku)
@@ -115,7 +122,7 @@ class TestEqualsThePanel:
         execute("INSERT INTO suppliers (tenant_id, name, review_period_days) "
                 "VALUES (%s, %s, 7)", (tid, supplier))
         _stock(tid, sku, current_stock=60, lead_time_days=15, supplier=supplier)
-        _forecast(tid, sid, [sku])
+        _forecast(tid, sid, [sku], steps=14)
         monkeypatch.setattr(inv_svc, "get_incoming_qty",
                             lambda _tid: {(sku, "principal"): 40.0})
         monkeypatch.setattr(inv_svc, "incoming_split", lambda _tid: ([
@@ -139,17 +146,18 @@ class TestEqualsThePanel:
     def test_a_sku_the_panel_says_not_to_order_gets_no_line(self, test_tenant, test_session):
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=5000, lead_time_days=15)
-        _forecast(tid, sid, [sku])
+        _forecast(tid, sid, [sku], steps=14)
         _inp, _r, out = _plan(tid, sid, 14)
         assert _panel_qty(tid, sid, sku) == 0
         assert _qty(out, sku) == 0
         assert all(o["sku"] != sku for o in out["orders"])
 
     def test_weekly_tenant(self, test_tenant, test_session):
-        """Weekly: horizon 14 days = 2 buckets, lead 15 days = 3 buckets."""
+        """Weekly: horizon 14 days = 2 buckets, lead 15 days = 3 buckets, plus
+        the assumed review (1 bucket): reach 4, past a 2-bucket forecast."""
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=0, lead_time_days=15)
-        _forecast(tid, sid, [sku], per_period=70.0, steps=8)
+        _forecast(tid, sid, [sku], per_period=70.0, steps=2)
 
         _inp, _r, out = _plan(tid, sid, 14, period="weekly")
         panel = _panel_qty(tid, sid, sku, period="weekly")
@@ -161,7 +169,7 @@ class TestEqualsThePanel:
     ):
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=0, lead_time_days=15)
-        _forecast(tid, sid, [sku])
+        _forecast(tid, sid, [sku], steps=14)
         resp = client.post("/api/v1/inventory/cash-calendar/fit",
                            params={"session_id": sid, "horizon_days": 14},
                            json={"budget": 1_000_000}, headers=auth_headers)
@@ -201,7 +209,14 @@ class TestWhatTheHorizonReachesIsUnchanged:
         _inp, _r, alone = _plan(tid, sid, 14)
 
         _stock(tid, long_, current_stock=0, lead_time_days=20)
-        _forecast(tid, sid, [short, long_])
+        _forecast(tid, sid, [short])
+        # long_ reaches 21 buckets; its forecast holds 14, so it cannot extend
+        # the horizon and stays on the Panel.
+        session_store.set_forecasts(tid, sid, {
+            **session_store.get_forecasts(tid, sid),
+            long_: {"lightgbm": {"forecast": [
+                {"date": f"2026-01-{i + 1:02d}", "value": 10.0, "lower": 10.0, "upper": 10.0}
+                for i in range(14)]}}})
         inp, _r, together = _plan(tid, sid, 14)
 
         assert inp.skus == [short]
@@ -211,16 +226,18 @@ class TestWhatTheHorizonReachesIsUnchanged:
 
 class TestNeverDroppedSilently:
     """Owner ruling (Wave A polish): a SKU whose lead time + review period
-    passes the horizon is never silently left out of the plan — it is sized
-    like the Panel and the line says so."""
+    passes the horizon is never silently left out of the plan. The horizon is
+    extended when the forecast reaches that far; when it does not, the SKU is
+    sized like the Panel and the line says so."""
 
-    def test_the_assumed_weekly_cadence_moves_a_lead_10_sku_to_the_panel(
+    def test_a_sku_whose_reach_passes_the_forecast_gets_the_flagged_panel_line(
         self, test_tenant, test_session,
     ):
-        # 10/day, lead 10, no supplier -> assumed review 7: reach 17 > 14.
+        # 10/day, lead 10, no supplier -> assumed review 7: reach 17, past a
+        # 14-step forecast.
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=0, lead_time_days=10)
-        _forecast(tid, sid, [sku])
+        _forecast(tid, sid, [sku], steps=14)
 
         inp, _r, out = _plan(tid, sid, 14)
         assert sku not in inp.skus
@@ -253,7 +270,7 @@ class TestTheEndpointSaysWhichLinesAreThePanels:
     def test_optimize(self, client, auth_headers, test_tenant, test_session):
         tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
         _stock(tid, sku, current_stock=0, lead_time_days=15)
-        _forecast(tid, sid, [sku])
+        _forecast(tid, sid, [sku], steps=14)
         resp = client.get("/api/v1/inventory/optimize",
                           params={"session_id": sid, "horizon_days": 14},
                           headers=auth_headers)
@@ -264,3 +281,57 @@ class TestTheEndpointSaysWhichLinesAreThePanels:
         assert line["qty"] == _panel_qty(tid, sid, sku)
         assert line["sized_like_panel"] is True
         assert data["extended_lines"] == 1
+
+
+class TestTheHorizonIsExtended:
+    """Fix round 1 ruling: the MILP horizon is max(requested, the farthest
+    reach that fits the forecast and the variable budget)."""
+
+    def test_lead_15_and_the_assumed_cadence_is_solved_by_the_milp(
+        self, test_tenant, test_session,
+    ):
+        # Lead 15 + assumed review 7 = 22 buckets; the forecast holds 30.
+        tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
+        _stock(tid, sku, current_stock=0, lead_time_days=15)
+        _forecast(tid, sid, [sku])
+
+        inp, result, out = _plan(tid, sid, 14)
+        assert inp.skus == [sku] and inp.horizon == 22
+        assert result.status == "optimal"
+        line = next(o for o in out["orders"] if o["sku"] == sku)
+        assert line["sized_like_panel"] is False
+        # Arrivals are admitted from bucket 16 (t > lead time): buckets 16-22,
+        # 7 x 10 = 70 units, nothing on hand.
+        assert line["qty"] == 70
+        assert out["horizon_days"] == 14
+        assert out["effective_horizon_days"] == 22
+        assert out["extended_lines"] == 0
+
+    def test_the_endpoint_reports_the_effective_horizon(
+        self, client, auth_headers, test_tenant, test_session,
+    ):
+        tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
+        _stock(tid, sku, current_stock=0, lead_time_days=15)
+        _forecast(tid, sid, [sku])
+        resp = client.get("/api/v1/inventory/optimize",
+                          params={"session_id": sid, "horizon_days": 14},
+                          headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        data = resp.json()["data"]
+        assert data["horizon_days"] == 14 and data["effective_horizon_days"] == 22
+        assert next(o for o in data["orders"] if o["sku"] == sku)["sized_like_panel"] is False
+
+    def test_the_variable_budget_is_respected(self, test_tenant, test_session, monkeypatch):
+        """One SKU, one warehouse: 3 variables per bucket (order, inv, short).
+        14 buckets = 42 fit a budget of 50; 22 buckets = 66 do not, so the
+        horizon stays 14 and the SKU is sized like the Panel."""
+        from forecasting_core.business import optimizer as engine
+        monkeypatch.setattr(engine, "MAX_VARS_BEFORE_FALLBACK", 50)
+        tid, sid, sku = test_tenant["id"], test_session["id"], _sku()
+        _stock(tid, sku, current_stock=0, lead_time_days=15)
+        _forecast(tid, sid, [sku])
+        inp, _r, out = _plan(tid, sid, 14)
+        assert inp.horizon == 14 and sku not in inp.skus
+        line = next(o for o in out["orders"] if o["sku"] == sku)
+        assert line["sized_like_panel"] is True
+        assert out["effective_horizon_days"] == 14

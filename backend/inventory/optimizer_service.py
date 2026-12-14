@@ -422,6 +422,40 @@ def effective_horizon_buckets(
     return max(int(horizon_buckets), reach)
 
 
+def extended_horizon(
+    requested_buckets: int, reach_by_sku: dict[str, int],
+    forecast_buckets: Optional[int], n_vars_for,
+) -> tuple[int, list[str]]:
+    """The MILP horizon and the SKUs it can plan (Wave A polish, fix round 1).
+
+    Controller ruling: the horizon is extended to the farthest reach in the
+    cart (`effective_horizon_buckets`: lead time + review period), so a SKU
+    whose next order lands past the requested horizon is OPTIMIZED instead of
+    sized like the Panel. Two caps:
+
+    * the forecast's length (`forecast_buckets`, the shortest curve among the
+      SKUs that have one): past it there is no demand to plan on, and a SKU
+      with a shorter curve would be planned against zeros;
+    * the engine's variable budget (`n_vars_for(horizon, skus)` against
+      `MAX_VARS_BEFORE_FALLBACK`): a horizon that pushed the solve into the
+      greedy fallback would trade a labelled Panel line for an unlabelled
+      approximation of every line. The longest reaches are dropped first.
+
+    The requested horizon is never shortened. A SKU whose reach is still past
+    the horizon returned is sized like the Panel, flagged, never dropped.
+    Returns (horizon in buckets, SKUs the MILP plans).
+    """
+    from forecasting_core.business import optimizer as _engine
+    requested = max(1, int(requested_buckets))
+    cap = requested if forecast_buckets is None else max(requested, int(forecast_buckets))
+    fitting = {s: r for s, r in reach_by_sku.items() if r <= cap}
+    horizon = max([requested, *fitting.values()])
+    while horizon > requested and n_vars_for(horizon, list(fitting)) > _engine.MAX_VARS_BEFORE_FALLBACK:
+        fitting = {s: r for s, r in fitting.items() if r < horizon}
+        horizon = max([requested, *fitting.values()])
+    return horizon, [s for s in reach_by_sku if s in fitting]
+
+
 def build_optimization_input(
     tenant_id: str,
     session_id: str,
@@ -579,17 +613,49 @@ def build_optimization_input(
     #
     # A SKU whose next-order arrival lies past the horizon (O1) leaves the MILP
     # here and is sized like the Panel below.
-    like_panel: list[str] = []
+    reach_by_sku: dict[str, int] = {}
     for sku in skus:
         sku_planning = planning.get(sku) or {}
         raw_lead = int(sku_planning.get("lead_time_days") or _DEFAULT_LEAD_TIME_DAYS)
         lead_time_buckets[sku] = max(1, _math.ceil(raw_lead / days_per_period))
         review_days = float(sku_planning.get("review_period_days") or 0.0)
         review_buckets = _math.ceil(review_days / days_per_period) if review_days > 0 else 0
-        if effective_horizon_buckets(
-                horizon_buckets, lead_time_buckets[sku], review_buckets) > horizon_buckets:
-            like_panel.append(sku)
-    milp_skus = [sku for sku in skus if sku not in set(like_panel)]
+        reach_by_sku[sku] = effective_horizon_buckets(
+            horizon_buckets, lead_time_buckets[sku], review_buckets)
+
+    # Lanes first: a fixed-cost lane adds one variable per bucket, and the
+    # horizon below is sized against the engine's variable budget.
+    if lanes is None:
+        lanes = lane_svc.lane_map(tenant_id)
+    transfer_cost_by_lane: dict[tuple[str, str], float] = {}
+    transfer_lead_buckets: dict[tuple[str, str], int] = {}
+    transfer_fixed_cost_by_lane: dict[tuple[str, str], float] = {}
+    for a in warehouses:
+        for b in warehouses:
+            if a == b:
+                continue
+            lane = lane_svc.lane_for(lanes, a, b)
+            transfer_cost_by_lane[(a, b)] = float(lane["cost_per_unit"])
+            transfer_lead_buckets[(a, b)] = int(
+                _math.ceil(int(lane["lead_time_days"]) / days_per_period))
+            transfer_fixed_cost_by_lane[(a, b)] = float(lane["fixed_cost"])
+    n_fixed_lanes = sum(1 for c in transfer_fixed_cost_by_lane.values() if c > 0)
+    n_pairs = len(warehouses) * (len(warehouses) - 1)
+
+    def _n_vars(h: int, plan_skus: list[str]) -> int:
+        # The engine's VariableIndex: order, inv and short per (sku, warehouse,
+        # bucket), a transfer per (sku, ordered pair, bucket), and one shipment
+        # binary per fixed-cost lane and bucket.
+        return h * (len(plan_skus) * (3 * len(warehouses) + n_pairs) + n_fixed_lanes)
+
+    # How far the forecast reaches, in buckets: the shortest curve among the
+    # SKUs that have one (a commitments-only SKU has none and caps nothing).
+    curve_lengths = [len(_avg_forecast_curve(forecasts[sku], max_steps=100_000))
+                     for sku in skus if forecasts.get(sku)]
+    forecast_buckets = min(curve_lengths) if curve_lengths else None
+    horizon_buckets, milp_skus = extended_horizon(
+        horizon_buckets, reach_by_sku, forecast_buckets, _n_vars)
+    like_panel = [sku for sku in skus if sku not in set(milp_skus)]
     for sku in like_panel:
         del lead_time_buckets[sku]
 
@@ -653,7 +719,8 @@ def build_optimization_input(
             if _default_wh not in warehouses:
                 _default_wh = sorted(warehouses, key=wh_svc.name_precedence_key)[0]
             extra = _cd_svc.demand_buckets_by_warehouse(
-                committed_by_sku[sku], date.today(), horizon_days, days_per_period,
+                committed_by_sku[sku], date.today(), horizon_buckets * days_per_period,
+                days_per_period,
                 horizon_buckets, warehouses, None if per_wh_forecasts else shares,
                 _default_wh,
                 _wh_ids)
@@ -734,21 +801,7 @@ def build_optimization_input(
     # either. The engine turns each lane with a positive fixed_cost into a
     # binary per (lane, bucket); lanes left at the default 0 add no variable,
     # so a tenant that never configures a fixed cost solves exactly as before.
-    if lanes is None:
-        lanes = lane_svc.lane_map(tenant_id)
-    transfer_cost_by_lane: dict[tuple[str, str], float] = {}
-    transfer_lead_buckets: dict[tuple[str, str], int] = {}
-    transfer_fixed_cost_by_lane: dict[tuple[str, str], float] = {}
-    for a in warehouses:
-        for b in warehouses:
-            if a == b:
-                continue
-            lane = lane_svc.lane_for(lanes, a, b)
-            transfer_cost_by_lane[(a, b)] = float(lane["cost_per_unit"])
-            transfer_lead_buckets[(a, b)] = int(
-                _math.ceil(int(lane["lead_time_days"]) / days_per_period))
-            transfer_fixed_cost_by_lane[(a, b)] = float(lane["fixed_cost"])
-
+    # (The lanes were resolved above, before the horizon was sized.)
     inp = OptimizationInput(
         skus=milp_skus,
         warehouses=warehouses,
@@ -975,6 +1028,10 @@ def serialize_optimization_result(inp, result, stock_rows: list[dict],
         "status": result.status,
         "total_cost": round(result.total_cost, 2),
         "horizon_days": horizon_days if horizon_days is not None else inp.horizon,
+        # The horizon the MILP actually solved, in calendar days: the request,
+        # extended to the farthest lead time + review period the forecast and
+        # the variable budget allow (`extended_horizon`).
+        "effective_horizon_days": int(inp.horizon) * int(getattr(inp, "days_per_period", 1) or 1),
         # How many lines carry the Panel's quantity because their supplier's
         # next order lands past the horizon — said once, above the list.
         "extended_lines": sum(1 for o in orders if o["sized_like_panel"]),
