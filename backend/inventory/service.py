@@ -2542,7 +2542,8 @@ def _aggregate_stock_rows_by_sku(
 # ── Main status calculation ───────────────────────────────────────────────────
 
 def get_inventory_status(tenant_id: str, session_id: str, service_level: float = 0.95,
-                         period: str = "daily") -> list[dict]:
+                         period: str = "daily", *,
+                         forecasts: Optional[dict] = None) -> list[dict]:
     """
     Merges inventory_stock with session forecast.
     Includes ABC-XYZ classification, stock trend, and order recommendation.
@@ -2557,7 +2558,8 @@ def get_inventory_status(tenant_id: str, session_id: str, service_level: float =
     callers): the actual work, including preloaded-data reuse, lives in
     _compute_inventory_status below.
     """
-    return _compute_inventory_status(tenant_id, session_id, service_level, period=period)
+    return _compute_inventory_status(tenant_id, session_id, service_level, period=period,
+                                     forecasts=forecasts)
 
 
 def get_stock_only_status(tenant_id: str, service_level: float = 0.95, period: str = "daily",

@@ -142,7 +142,10 @@ def scope_warehouse_ids(user: CurrentUser) -> frozenset[str] | None:
 
 
 def _fold(name: str | None) -> str:
-    return (name or "").strip().casefold()
+    """The shared name normaliser, so a scope grants the warehouse the stock
+    join finds ("Sucursal Peña" and "sucursal pena" are the same place)."""
+    from backend.inventory.supplier_key import name_key
+    return name_key(name)
 
 
 def effective_name(name: str | None) -> str:

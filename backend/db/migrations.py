@@ -2313,6 +2313,9 @@ _STATUS_SNAPSHOT = [
          n_rows         INT NOT NULL,
          PRIMARY KEY (tenant_id, session_id, period, service_level)
      )"""),
+    ("add_snapshot_meta_stores_unmatched",
+     "ALTER TABLE inventory_status_snapshot_meta "
+     "ADD COLUMN IF NOT EXISTS stores_unmatched JSONB NOT NULL DEFAULT '[]'::jsonb"),
     ("create_inventory_status_snapshot",
      """CREATE TABLE IF NOT EXISTS inventory_status_snapshot (
          tenant_id       TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,

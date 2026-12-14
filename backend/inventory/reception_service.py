@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from backend.db.connection import execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.inventory.lead_time_stats import supplier_lead_time_stats
 from backend.inventory.supplier_key import supplier_key
 from backend.inventory.value_completeness import is_value_complete, unconverted_line_sql
 from backend.inventory.defaults import (
@@ -815,7 +816,7 @@ def _still_in_transit(row: dict, lead_time_days: float, now: datetime) -> bool:
     return now < due
 
 
-def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
+def _fill_counts_for(tenant_id: str, rows: list[dict], learned: Optional[dict] = None) -> dict[str, dict]:
     """Aggregate per-order fill rows into the per-supplier figures the scorecard
     reads, dropping the orders that are still inside their delivery window.
 
@@ -857,7 +858,7 @@ def _fill_counts_for(tenant_id: str, rows: list[dict]) -> dict[str, dict]:
         acc["n_lines_unconverted"] += int(row.get("n_lines_unconverted") or 0)
 
         if key not in lead_times:
-            lead_times[key] = _effective_lead_time(tenant_id, row["supplier"])[0]
+            lead_times[key] = _effective_lead_time(tenant_id, row["supplier"], learned)[0]
         if _still_in_transit(row, lead_times[key], now):
             acc["orders_in_transit"] += 1
             continue
@@ -880,6 +881,83 @@ def _purchased_value_complete(fill: Optional[dict]) -> bool:
         lines_unconverted=int(fill.get("n_lines_unconverted") or 0),
         ordered_lines=n_lines,
     )
+
+
+def _percentile_cont(sorted_values: list[float], p: float) -> Optional[float]:
+    """Linear-interpolated percentile of an ascending list (PERCENTILE_CONT)."""
+    if not sorted_values:
+        return None
+    rank = p * (len(sorted_values) - 1)
+    lo = int(rank)
+    hi = min(lo + 1, len(sorted_values) - 1)
+    return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (rank - lo)
+
+
+def _scorecard_lead_rows(tenant_id: str) -> list[dict]:
+    """One row per supplier of the lead-time observations, pooled by
+    `supplier_key` in Python so "Acme S.A." and "ACME SA" are one supplier here
+    exactly as they are in the planner (SQL LOWER() kept them apart).
+
+    The declared lead time comes from the supplier cards pooled the same way and
+    gated by `lead_time_set_by`: `suppliers.lead_time_days` is INT NOT NULL
+    DEFAULT 15, so "the card says 15" and "nobody filled the card" are the same
+    row; without the gate a CSV-imported supplier was graded on punctuality
+    against a promise they never made. NULL lets the UI say "no declarado"."""
+    declared: dict[str, int] = {}
+    for c in query("SELECT name, lead_time_days, lead_time_set_by FROM suppliers WHERE tenant_id = %s",
+                   (tenant_id,)):
+        if (c.get("lead_time_set_by") or "") != "" and c.get("lead_time_days") is not None:
+            k = supplier_key(c["name"])
+            declared[k] = min(declared.get(k, c["lead_time_days"]), c["lead_time_days"])
+    groups: dict[str, dict] = {}
+    for o in query("SELECT supplier, lead_time_days, observed_at FROM supplier_lead_time_obs "
+                   "WHERE tenant_id = %s", (tenant_id,)):
+        key = supplier_key(o["supplier"])
+        if not key or o.get("lead_time_days") is None:
+            continue
+        g = groups.setdefault(key, {"name": o["supplier"], "days": [], "last": None})
+        g["name"] = min(g["name"], o["supplier"])
+        g["days"].append(float(o["lead_time_days"]))
+        if o.get("observed_at") is not None and (g["last"] is None or o["observed_at"] > g["last"]):
+            g["last"] = o["observed_at"]
+    rows = []
+    for key, g in groups.items():
+        days = sorted(g["days"])
+        decl = declared.get(key)
+        rows.append({
+            "supplier_key": key,
+            "supplier": g["name"],
+            "n_receptions": len(days),
+            "lead_time_real_min": days[0],
+            "lead_time_real_max": days[-1],
+            "lead_time_real_avg": sum(days) / len(days),
+            "lead_time_p80_days": _percentile_cont(days, 0.8),
+            "lead_time_p95_days": _percentile_cont(days, 0.95),
+            "last_reception": g["last"],
+            "lead_time_declarado": decl,
+            "on_time_rate": (sum(1.0 for d in days if d <= decl) / len(days)) if decl is not None else None,
+        })
+    rows.sort(key=lambda r: (-r["n_receptions"], r["supplier"]))
+    return rows
+
+
+def _merge_spellings_per_order(rows: list[dict]) -> list[dict]:
+    """Fill rows are per (supplier spelling, order); one order that spells its
+    supplier two ways must count as ONE order of that supplier, so rows with the
+    same (supplier_key, order) are added together. Adds `supplier_key`."""
+    merged: dict[tuple, dict] = {}
+    for r in rows:
+        key = supplier_key(r["supplier"])
+        m = merged.get((key, r["po_log_id"]))
+        if m is None:
+            merged[(key, r["po_log_id"])] = {**r, "supplier_key": key}
+            continue
+        m["supplier"] = min(m["supplier"], r["supplier"])
+        for f in ("total_received", "order_total", "n_lines", "n_lines_costed", "n_lines_unconverted"):
+            m[f] = (m.get(f) or 0) + (r.get(f) or 0)
+        if r.get("purchased_value") is not None:
+            m["purchased_value"] = (m.get("purchased_value") or 0) + r["purchased_value"]
+    return list(merged.values())
 
 
 def get_supplier_scorecard(tenant_id: str) -> list[dict]:
@@ -909,34 +987,7 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     # assumption, scored as if it were theirs. NULL here lets the UI say "no
     # declarado" instead of inventing one, and takes on_time_rate and
     # deviation_days down with it.
-    lead_rows = query(
-        """SELECT LOWER(o.supplier)                 AS supplier_key,
-                  MIN(o.supplier)                   AS supplier,
-                  COUNT(*)::int                     AS n_receptions,
-                  MIN(o.lead_time_days)             AS lead_time_real_min,
-                  MAX(o.lead_time_days)             AS lead_time_real_max,
-                  AVG(o.lead_time_days)             AS lead_time_real_avg,
-                  PERCENTILE_CONT(0.8)  WITHIN GROUP (ORDER BY o.lead_time_days) AS lead_time_p80_days,
-                  PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY o.lead_time_days) AS lead_time_p95_days,
-                  MAX(o.observed_at)                AS last_reception,
-                  s.declared_lead_time              AS lead_time_declarado,
-                  AVG(CASE WHEN o.lead_time_days <= s.declared_lead_time THEN 1.0 ELSE 0.0 END)
-                      FILTER (WHERE s.declared_lead_time IS NOT NULL) AS on_time_rate
-           FROM supplier_lead_time_obs o
-           LEFT JOIN (
-               SELECT tenant_id,
-                      LOWER(name) AS name_key,
-                      MIN(CASE WHEN COALESCE(lead_time_set_by, '') <> ''
-                               THEN lead_time_days END) AS declared_lead_time
-                 FROM suppliers
-                WHERE tenant_id = %s
-                GROUP BY tenant_id, LOWER(name)
-           ) s ON s.tenant_id = o.tenant_id AND s.name_key = LOWER(o.supplier)
-           WHERE o.tenant_id = %s
-           GROUP BY LOWER(o.supplier), s.declared_lead_time
-           ORDER BY n_receptions DESC, supplier""",
-        (tenant_id, tenant_id),
-    )
+    lead_rows = _scorecard_lead_rows(tenant_id)
 
     # Same LOWER() grouping as above, so a supplier's fill data lands on their
     # one row. `n_orders` is not returned to the UI; it is the sample size behind
@@ -962,8 +1013,7 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     # each order, so the totals can only be added up once every order has been
     # judged. See _fill_counts_for.
     fill_rows = query(
-        """SELECT LOWER(poi.supplier)                AS supplier_key,
-                  MIN(poi.supplier)                  AS supplier,
+        """SELECT poi.supplier                       AS supplier,
                   poi.po_log_id                      AS po_log_id,
                   pol.generated_at                   AS generated_at,
                   pol.sent_at                        AS sent_at,
@@ -982,11 +1032,14 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
              AND poi.status IN ('approved', 'modified')
              AND poi.supplier IS NOT NULL AND poi.supplier <> ''
              AND pol.reception_status <> 'pending'
-           GROUP BY LOWER(poi.supplier), poi.po_log_id, pol.generated_at,
+           GROUP BY poi.supplier, poi.po_log_id, pol.generated_at,
                     pol.sent_at, pol.reception_status""",
         (tenant_id,),
     )
-    fill_by_supplier = _fill_counts_for(tenant_id, fill_rows)
+    fill_rows = _merge_spellings_per_order(fill_rows)
+    # Loaded once: every supplier's planned lead time reads from it.
+    learned = supplier_lead_time_stats(tenant_id)
+    fill_by_supplier = _fill_counts_for(tenant_id, fill_rows, learned)
 
     out = []
     for r in lead_rows:
@@ -1111,7 +1164,8 @@ def get_supplier_scorecard(tenant_id: str) -> list[dict]:
     return out
 
 
-def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
+def _effective_lead_time(tenant_id: str, supplier: str,
+                         learned: Optional[dict] = None) -> tuple[float, str]:
     """
     The "already-learned" lead time for a supplier, preferring real observed
     receptions over the declared value on the supplier's card, and falling
@@ -1128,8 +1182,10 @@ def _effective_lead_time(tenant_id: str, supplier: str) -> tuple[float, str]:
     """
     # Weighted toward recent receptions, like every planning read
     # (`lead_time_stats`).
-    from backend.inventory.lead_time_stats import supplier_lead_time_stats
-    _stats = supplier_lead_time_stats(tenant_id, supplier).get(supplier_key(supplier))
+    # `learned` is the tenant-wide stats a caller that judges many suppliers
+    # loaded once (the scorecard); alone, only this supplier's rows are read.
+    _stats = (learned if learned is not None
+              else supplier_lead_time_stats(tenant_id, supplier)).get(supplier_key(supplier))
     obs = {"avg_days": _stats[0], "n": _stats[2]} if _stats else None
     # Require enough receptions before trusting the observed average: a single
     # freak delivery must not rewrite the supplier's lead time and move the

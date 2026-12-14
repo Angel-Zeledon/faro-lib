@@ -23,6 +23,7 @@ import statistics
 from typing import Optional
 
 from backend.db.connection import query
+from backend.inventory.supplier_key import supplier_key
 
 log = logging.getLogger(__name__)
 
@@ -252,7 +253,7 @@ def get_lead_time_deviations(tenant_id: str) -> list[dict]:
         """SELECT supplier, lead_time_days, observed_at
            FROM supplier_lead_time_obs
            WHERE tenant_id = %s
-           ORDER BY LOWER(supplier), observed_at""",
+           ORDER BY observed_at""",
         (tenant_id,),
     )
     if not rows:
@@ -274,7 +275,7 @@ def get_lead_time_deviations(tenant_id: str) -> list[dict]:
     by_supplier: dict[str, list[dict]] = {}
     display_name: dict[str, str] = {}
     for r in rows:
-        key = (r["supplier"] or "").casefold()
+        key = supplier_key(r["supplier"])
         by_supplier.setdefault(key, []).append(r)
         display_name.setdefault(key, r["supplier"])
 

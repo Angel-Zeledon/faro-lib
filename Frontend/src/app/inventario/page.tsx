@@ -2200,7 +2200,7 @@ export default function InventoryPage() {
  // catalogue: a 5,000-SKU tenant used to ship every row on every visit. The
  // KPI row reads `kpi`, which is the server's summary over the WHOLE set and
  // does not move when a page, a filter or a sort does.
- const [data, setData] = useState<{ items: InventoryStatusItem[]; summary: Record<string, number>; excluded_skus?: ExcludedSku[]; coverage_unit?: CoverageUnit } | null>(null)
+ const [data, setData] = useState<{ items: InventoryStatusItem[]; summary: Record<string, number>; excluded_skus?: ExcludedSku[]; coverage_unit?: CoverageUnit; stores_without_warehouse?: string[] } | null>(null)
  const [kpi, setKpi] = useState<Record<string, number> | null>(null)
  const [pageTotal, setPageTotal] = useState(0)
  const [loading, setLoading] = useState(false)
@@ -3022,7 +3022,7 @@ export default function InventoryPage() {
  <AlertTriangle size={14} color={C.amber} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
  <div style={{ flex: 1, fontSize: 12.5, color: C.text }}>
  <span style={{ fontWeight: 600 }}>
- {t('inventory.stores_without_warehouse', { n: data!.stores_without_warehouse!.length, stores: data!.stores_without_warehouse!.slice(0, 8).join(', ') })}
+ {t(data!.stores_without_warehouse!.length === 1 ? 'inventory.stores_without_warehouse_one' : 'inventory.stores_without_warehouse_many', { n: data!.stores_without_warehouse!.length, stores: data!.stores_without_warehouse!.slice(0, 8).join(', ') })}
  </span>
  <div style={{ marginTop: 6, fontSize: 11, color: C.dim }}>
  {t('inventory.stores_without_warehouse_hint')}

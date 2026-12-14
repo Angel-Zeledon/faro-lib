@@ -53,6 +53,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from backend.db.connection import query
+from backend.inventory.supplier_key import supplier_key
 from backend.inventory import service as svc
 from backend.inventory import warehouse_service as wh_svc
 
@@ -112,9 +113,9 @@ def _cost_observations(tenant_id: str, window_days: int) -> tuple[list[dict], in
         if not supplier_raw:
             lines_no_supplier += 1
             continue
-        key = (r["po_log_id"], r["sku"], supplier_raw.lower())
+        key = (r["po_log_id"], r["sku"], supplier_key(supplier_raw))
         g = grouped.setdefault(key, {
-            "sku": r["sku"], "supplier_key": supplier_raw.lower(),
+            "sku": r["sku"], "supplier_key": supplier_key(supplier_raw),
             # First spelling seen wins (rows arrive received_at-ascending) —
             # purely cosmetic, no reader depends on which case is stored.
             "supplier": supplier_raw,

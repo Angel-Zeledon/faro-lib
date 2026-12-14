@@ -72,3 +72,56 @@ def test_store_to_warehouse_match_ignores_accents_and_flags_the_rest(test_tenant
     # the write boundary canonicalises through the same key
     assert wh.resolve_canonical_name(tid, "SUCURSAL PENA") == "Sucursal Peña"
     assert wh.resolve_canonical_name(tid, "Nueva") == "Nueva"
+
+
+# ── Fix round 1: scorecard, drift, confirmations, cost alerts ────────────────
+
+def test_scorecard_pools_spellings_and_joins_the_card_through_the_key(test_tenant):
+    from backend.inventory import reception_service as rec
+    tid = test_tenant["id"]
+    po = _po(tid)
+    execute("INSERT INTO suppliers (id, tenant_id, name, lead_time_days, lead_time_set_by, active) "
+            "VALUES (gen_random_uuid()::text, %s, 'Distribuidora Pérez S.A.', 12, 'user', TRUE)", (tid,))
+    for i, (name, d) in enumerate([("Distribuidora Perez SA", 10), ("distribuidora pérez s.a.", 11), ("DISTRIBUIDORA PEREZ SA", 20)]):
+        execute("INSERT INTO supplier_lead_time_obs (tenant_id, supplier, po_log_id, lead_time_days, observed_at) "
+                "VALUES (%s,%s,%s,%s, NOW() - (%s || ' days')::interval)", (tid, name, po, d, 9 - i))
+    rows = [r for r in rec.get_supplier_scorecard(tid) if r.get("n_receptions")]
+    assert len(rows) == 1 and rows[0]["n_receptions"] == 3
+    assert rows[0]["lead_time_declarado"] == 12 and rows[0]["on_time_rate"] is not None
+
+
+def test_drift_alerts_pool_punctuation_variants(test_tenant):
+    from backend.inventory import supplier_health_service as health
+    tid = test_tenant["id"]
+    po = _po(tid)
+    series = [("Acme S.A.", 10), ("ACME SA", 10), ("Acme S.A.", 10), ("acme sa", 11), ("Acme SA", 10),
+              ("ACME S.A.", 30), ("Acme SA", 31), ("acme s.a.", 30)]
+    for i, (name, d) in enumerate(series):
+        execute("INSERT INTO supplier_lead_time_obs (tenant_id, supplier, po_log_id, lead_time_days, observed_at) "
+                "VALUES (%s,%s,%s,%s, NOW() - (%s || ' days')::interval)", (tid, name, po, d, 60 - i))
+    assert len(health.get_lead_time_deviations(tid)) == 1
+
+
+def test_wscope_fold_is_the_shared_normaliser():
+    from backend.auth import warehouse_scope as ws
+    assert ws._fold("Sucursal  Peña S.A.") == name_key("sucursal pena sa")
+
+
+def test_inventory_status_does_not_decode_forecasts_for_the_unmatched_stores(
+        client, auth_headers, completed_session, monkeypatch):
+    """The snapshot path answers from the generation's stored list; the live
+    path decodes the session's forecasts once for rows AND stores."""
+    from backend.db import session_store
+    calls = {"n": 0}
+    real = session_store.get_forecasts
+
+    def counting(*a, **k):
+        calls["n"] += 1
+        return real(*a, **k)
+
+    sid = completed_session["id"]
+    client.get(f"/api/v1/inventory/status?session_id={sid}", headers=auth_headers)   # builds the snapshot
+    monkeypatch.setattr(session_store, "get_forecasts", counting)
+    r = client.get(f"/api/v1/inventory/status?session_id={sid}", headers=auth_headers)
+    assert r.status_code == 200 and "stores_without_warehouse" in r.json()["data"]
+    assert calls["n"] == 0
