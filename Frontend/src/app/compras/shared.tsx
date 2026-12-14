@@ -104,6 +104,10 @@ export interface ActionItem {
  lead_time_observations:        number | null
  lead_time_observations_needed: number | null
  lead_time_learned:             number | null
+ // How many days delivery varies in the cushion, and who said so (learned |
+ // supplier_rule = declared on the supplier card | default = our assumption).
+ lead_time_std_days?:   number | null
+ lead_time_std_source?: ValueSource | null
  reorder_point:    number | null
  // English fallback from the backend; the Spanish is rendered here from
  // explanation_code + explanation_params.
@@ -383,6 +387,41 @@ export function IncomingNote({ item }: { item: ActionItem }) {
    <Truck size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
    <span>{text}</span>
   </div>
+ )
+}
+
+// ── Covered by what is already on its way ──────────────────────────────────
+// Products the shelf alone would have put on this page, but whose open orders
+// land within the protection interval (backend `covered_by_incoming`, supply-
+// chain audit 2026-12-13). They are not risks or warnings and nothing here can
+// be ordered; they are listed so a product does not vanish from the page with
+// no word about the order that covers it.
+export function CoveredByIncomingList({ items, compact = false }: {
+ items?: InventoryStatusItem[] | null
+ compact?: boolean
+}) {
+ const { t } = useLanguage()
+ if (!items || items.length === 0) return null
+ return (
+  <section aria-label={t('hoy.covered_by_incoming')} style={{ marginBottom: compact ? 18 : 32 }}>
+   <h2 style={{ fontSize: 13, fontWeight: 600, color: C.muted, margin: '0 0 12px', display: 'flex', alignItems: 'baseline', gap: 8 }}>
+    {t('hoy.covered_by_incoming')}
+    <span style={{ fontWeight: 400, color: C.dim, fontVariantNumeric: 'tabular-nums' }}>{items.length}</span>
+   </h2>
+   <div style={{ display: 'grid', gap: 1, background: C.border, border: `1px solid ${C.border}`, borderRadius: 12, overflow: 'hidden' }}>
+    {items.map(item => (
+     <div key={item.sku} style={{ background: C.surface, padding: compact ? '10px 12px' : '12px 16px' }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: C.text, overflowWrap: 'anywhere' }}>
+       {item.display_name || item.sku}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 12, color: 'var(--accent)', overflowWrap: 'anywhere' }}>
+       <Truck size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+       <span>{incomingText(t, item.incoming_qty, item.incoming_sources) ?? t('hoy.covered_by_incoming')}</span>
+      </div>
+     </div>
+    ))}
+   </div>
+  </section>
  )
 }
 

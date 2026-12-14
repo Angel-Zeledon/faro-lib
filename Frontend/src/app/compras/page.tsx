@@ -65,6 +65,7 @@ import { useIsNarrow } from '@/hooks/useIsNarrow'
 import {
   C, AllClear, StatusMark, SourceBadge, provenanceText, summarizeAssumptions,
   tOr, type ActionItem, type ActionStatus, IncomingNote, MoneyAtRiskNote, OrderedNote,
+  CoveredByIncomingList,
 } from './shared'
 import HoyMobile from './HoyMobile'
 import { MoreAnalysis, StaleLine, analysisSections, useTabFold } from './folds'
@@ -461,6 +462,23 @@ function ActionCard({ item, onApprove, onReject, onUndo, onChangeQty, suppliers,
        {provenanceText(t, item.lead_time_source, item.lead_time_rule_scope)}
       </div>
      </div>
+     {/* How much delivery varies, as the cushion used it: measured, declared
+         on the supplier card, or our assumption — never a silent number. */}
+     {item.lead_time_std_days != null && (
+      <div>
+       <div style={{ color: 'var(--dim)', fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        {tOr(t, 'inventory.planning_lead_time_std_label', 'Delivery variation')}
+       </div>
+       <div style={{ color: 'var(--text)', fontWeight: 700, marginTop: 2 }}>
+        ±{fmtNum(item.lead_time_std_days, { maximumFractionDigits: 1 })} {t('hoy.why_days')}
+        <SourceBadge source={item.lead_time_std_source} />
+       </div>
+       <div style={{ color: 'var(--dim)', fontSize: 10, marginTop: 2 }}>
+        {provenanceText(t, item.lead_time_std_source,
+          item.lead_time_std_source === 'supplier_rule' ? 'supplier' : null)}
+       </div>
+      </div>
+     )}
      {/* The other three values the order rests on. Each one the buyer never
          gave us is badged, so approving is a decision made with the guesses
          in plain sight instead of buried in the backend. */}
@@ -748,6 +766,8 @@ function buildActionItems(b: MorningBriefing, t: (k: string) => string): ActionI
    lead_time_observations:        risk.lead_time_observations ?? null,
    lead_time_observations_needed: risk.lead_time_observations_needed ?? null,
    lead_time_learned:             risk.lead_time_learned ?? null,
+   lead_time_std_days:            risk.lead_time_std_days ?? null,
+   lead_time_std_source:          risk.lead_time_std_source ?? null,
    reorder_point:    risk.reorder_point ?? null,
    explanation:      risk.explanation ?? null,
    explanation_code:   risk.explanation_code ?? null,
@@ -792,6 +812,8 @@ function buildActionItems(b: MorningBriefing, t: (k: string) => string): ActionI
    lead_time_observations:        w.lead_time_observations ?? null,
    lead_time_observations_needed: w.lead_time_observations_needed ?? null,
    lead_time_learned:             w.lead_time_learned ?? null,
+   lead_time_std_days:            w.lead_time_std_days ?? null,
+   lead_time_std_source:          w.lead_time_std_source ?? null,
    reorder_point:    w.reorder_point ?? null,
    explanation:      w.explanation ?? null,
    explanation_code:   w.explanation_code ?? null,
@@ -1959,6 +1981,9 @@ export default function HoyPage() {
           </div>
          </div>
         )}
+
+        {/* Quiet because an order already covers them, not forgotten. */}
+        <CoveredByIncomingList items={briefing?.covered_by_incoming} />
 
         {/* What we estimated ourselves, as a footnote under the list it is
             about: one plain sentence and a link, not a box. */}

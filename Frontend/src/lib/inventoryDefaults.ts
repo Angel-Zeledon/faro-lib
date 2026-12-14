@@ -18,6 +18,10 @@ export const DEFAULT_LEAD_TIME_DAYS = 15
 export const DEFAULT_SERVICE_LEVEL = 0.95
 export const DEFAULT_MOQ = 1
 export const DEFAULT_HOLDING_COST_PCT = 0.2
+/** Lead-time spread assumed when a supplier's receptions are still too few to
+ *  measure one and nobody declared it: one standard deviation = this share of
+ *  the lead time (backend `DEFAULT_LEAD_TIME_CV`). */
+export const DEFAULT_LEAD_TIME_CV = 0.2
 
 /** The five real ways a planning value gets its number.
  *  - user          the buyer typed it on the SKU card

@@ -501,6 +501,14 @@ function PlanningValues({ item }: {
       value: `${item.lead_time_days} ${tOr(t, 'inventory.planning_days_unit', 'days')}`,
       source: item.lead_time_source, scope: item.lead_time_rule_scope,
     },
+    // How much delivery varies, as the cushion used it (supply-chain audit
+    // 2026-12-13): measured, declared on the supplier card, or our assumption.
+    ...(item.lead_time_std_days != null ? [{
+      label: tOr(t, 'inventory.planning_lead_time_std_label', 'Delivery variation'),
+      value: `±${fmt(item.lead_time_std_days, 1)} ${tOr(t, 'inventory.planning_days_unit', 'days')}`,
+      source: item.lead_time_std_source,
+      scope: item.lead_time_std_source === 'supplier_rule' ? 'supplier' : null,
+    }] : []),
     {
       label: tOr(t, 'inventory.planning_service_level_label', 'Service level'),
       value: item.service_level != null ? `${Math.round(item.service_level * 100)}%` : '—',

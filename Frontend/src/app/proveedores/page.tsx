@@ -14,7 +14,7 @@ import Pagination from '@/components/table/Pagination'
 import { EmptyState, ErrorState, InlineError, LoadingState, SkeletonTable, useErrorDetail } from '@/components/ui/States'
 import { UserFacingError } from '@/lib/userFacingError'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { DEFAULT_LEAD_TIME_DAYS } from '@/lib/inventoryDefaults'
+import { DEFAULT_LEAD_TIME_CV, DEFAULT_LEAD_TIME_DAYS } from '@/lib/inventoryDefaults'
 import { formatMoney } from '@/lib/currency'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import Card from '@/components/ui/Card'
@@ -185,7 +185,7 @@ const planNumber = (text: string) => {
  * chose it.
  */
 function blankForm(name = ''): SupplierForm {
-  return { name, email: '', phone: '', whatsapp: '', lead_time_days: '', lead_time_std: '3', review_period_days: '', payment_terms: '', erp_code: '', notes: '',
+  return { name, email: '', phone: '', whatsapp: '', lead_time_days: '', lead_time_std: '', review_period_days: '', payment_terms: '', erp_code: '', notes: '',
     min_order_value: '', min_order_units: '', shipment_capacity_m3: '', shipment_capacity_kg: '', shipment_cost: '' }
 }
 
@@ -198,7 +198,9 @@ function supplierToForm(s: Supplier): SupplierForm {
     // Only a lead time somebody declared: the column always holds a number, and
     // an assumed 15 sent back by this form became the supplier's own promise.
     lead_time_days: s.lead_time_set_by ? String(s.lead_time_days) : '',
-    lead_time_std:  String(s.lead_time_std),
+    // Empty when nobody declared it: the old pre-fill "3" became every new
+    // supplier's declared spread (supply-chain audit 2026-12-13).
+    lead_time_std:  s.lead_time_std != null ? String(s.lead_time_std) : '',
     review_period_days: s.review_period_days ? String(s.review_period_days) : '',
     payment_terms:  s.payment_terms ?? '',
     erp_code:       s.erp_code ?? '',
@@ -329,7 +331,9 @@ function SupplierFormPanel({
           }
           labelStyle={FORM_LABEL_STYLE}
         >
-          <Input name="supplier_lead_time_std" type="number" min={0} max={60} value={form.lead_time_std} onChange={set('lead_time_std')} aria-label={t('suppliers.form_variability_label')} />
+          <Input name="supplier_lead_time_std" type="number" min={0} max={60} step="any" value={form.lead_time_std} onChange={set('lead_time_std')}
+                 placeholder={t('suppliers.form_variability_placeholder', { pct: Math.round(DEFAULT_LEAD_TIME_CV * 100) })}
+                 aria-label={t('suppliers.form_variability_label')} />
         </Field>
 
         {/* How often this buyer orders from this supplier. The order has to
@@ -517,7 +521,7 @@ function SupplierSheet({ supplier, onClose, onEdit, onDelete, missingContact, sl
           <SupplierChips missingContact={missingContact} slow={slow} onEdit={() => onEdit(s)} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px 12px' }}>
             <div><div style={factLabel}>{t('suppliers.table_lead_time')}</div><div style={{ ...factValue, color: C.indigo }}>{s.lead_time_days}d</div></div>
-            <div><div style={factLabel}>{t('suppliers.table_variability')}</div><div style={factValue}>±{s.lead_time_std}d</div></div>
+            <div><div style={factLabel}>{t('suppliers.table_variability')}</div><div style={factValue}>{s.lead_time_std != null ? `±${s.lead_time_std}d` : '—'}</div></div>
             <div><div style={factLabel}>{t('suppliers.table_payment_terms')}</div><div style={factValue}>{s.payment_terms || '—'}</div></div>
             <div><div style={factLabel}>{t('suppliers.form_review_period_label')}</div><div style={factValue}>{s.review_period_days ? `${s.review_period_days}d` : '—'}</div></div>
             <div><div style={factLabel}>{t('suppliers.form_min_order_value_label')}</div><div style={factValue}>{s.min_order_value ? formatMoney(s.min_order_value) : '—'}</div></div>
@@ -595,7 +599,7 @@ function SupplierRow({
           {supplier.lead_time_days}d
         </Td>
         <Td size="lg" divider={false} style={{ color: C.dim }}>
-          ±{supplier.lead_time_std}d
+          {supplier.lead_time_std != null ? `±${supplier.lead_time_std}d` : '—'}
         </Td>
         {/* What the lead-time learning is waiting for. A default nobody chose
             stops being silent the moment the screen says when it will stop
@@ -831,11 +835,11 @@ function SuppliersPageInner() {
       // translated "must be a whole number", instead of saving another value.
       lead_time_days: form.lead_time_days.trim() === ''
         ? null : (readNumber(form.lead_time_days) ?? DEFAULT_LEAD_TIME_DAYS),
-      // `|| 3` turned a typed 0 — a supplier who always delivers on the day —
-      // into 3 days of spread, and the safety stock grew by z * demand * 3 for
-      // a variability the buyer had just said does not exist (math audit
-      // 2026-10-01). Only a blank or unreadable box falls back.
-      lead_time_std:  readNumber(form.lead_time_std) ?? 3,
+      // Empty = not declared (null), and the cushion uses StockAI's labelled
+      // assumption. It used to fall back to 3, the old column default, which
+      // filed a spread nobody chose as the supplier's own (supply-chain audit
+      // 2026-12-13). A typed 0 stays 0; decimals go as typed.
+      lead_time_std:  form.lead_time_std.trim() === '' ? null : readNumber(form.lead_time_std),
       // 0 means "no declared cadence" and reproduces the old arithmetic
       // exactly, so an empty box must send 0 rather than nothing.
       review_period_days: readNumber(form.review_period_days) ?? 0,
@@ -1052,7 +1056,7 @@ function SuppliersPageInner() {
               selected={highlightId === s.id}
               subtitle={[s.payment_terms, s.email || s.phone || s.whatsapp].filter(Boolean).join(' · ') || undefined}
               value={<span style={{ color: C.indigo }}>{s.lead_time_days}d</span>}
-              valueCaption={`±${s.lead_time_std}d`}
+              valueCaption={s.lead_time_std != null ? `±${s.lead_time_std}d` : undefined}
               onClick={() => setDetailId(s.id)}
             >
               <SupplierChips missingContact={missingContactNames.has(s.name.toLowerCase())}
