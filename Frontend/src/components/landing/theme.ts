@@ -704,6 +704,28 @@ section[id], #demo { scroll-margin-top: 88px; }
  .no-strings { margin-top: -16px; }
 }
 
+/* ── Responsive: public pages (R26) ──
+   Touch widths (phone and tablet, below 1280px): every bar control is 44px,
+   the footer and inline CTA links are 44px, and nothing is under 12px. */
+@media (width < 1280px) {
+ .nav-brand { min-width: var(--tap-min, 44px); min-height: var(--tap-min, 44px); justify-content: center; }
+ .nav-link { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); padding: 0 6px; box-sizing: border-box; }
+ .nav-search { width: var(--tap-min, 44px); height: var(--tap-min, 44px); }
+ .nav-tap { display: inline-flex; align-items: center; min-height: var(--tap-min, 44px); }
+ .nav-signup { min-height: var(--tap-min, 44px); box-sizing: border-box; padding: 0 16px; }
+ .lp-lang button, .lp-lang a { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); font-size: 12px; box-sizing: border-box; }
+ .foot-link { display: flex; align-items: center; min-height: var(--tap-min, 44px); margin-bottom: 0; }
+ .cta-link { min-height: var(--tap-min, 44px); display: inline-flex; align-items: center; }
+ .sub-crumbs a { display: inline-flex; align-items: center; min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+ .sub-toc a { min-height: var(--tap-min, 44px); display: inline-flex; align-items: center; }
+}
+/* The language toggle moves into the menu sheet on a phone (it is already
+   there): four 44px controls plus the brand, search and menu do not fit in a
+   360px bar. */
+@media (width < 700px) {
+ .nav-cta .lp-lang { display: none; }
+}
+
 /* Reduced motion: everything visible and still. */
 @media (prefers-reduced-motion: reduce) {
  html { scroll-behavior: auto; }

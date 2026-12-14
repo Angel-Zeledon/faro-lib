@@ -259,6 +259,7 @@ export const ENGINE_CSS = `
  padding: 5px 10px; border-radius: 999px; background: var(--lp-bg); border: 1px solid var(--lp-border);
 }
 .ei-signal i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: block; }
+@media (width < 1280px) { .ei-signal { font-size: 12px; } }
 .ei-legend { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12.5px; color: var(--lp-muted); }
 .ei-legend li { display: inline-flex; align-items: center; gap: 8px; }
 .ei-legend i { display: block; width: 18px; height: 0; border-top: 2px solid var(--lp-text); }
@@ -304,7 +305,7 @@ export const ENGINE_CSS = `
  .em-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
  .lp-table-head.em-row { display: none; }
  .em-models { font-weight: 600; color: var(--lp-text); }
- .ei-signal { font-size: 10.5px; right: 10px; top: 8px; }
+ .ei-signal { font-size: 12px; right: 10px; top: 8px; }
 }
 /* useArmedInView never arms under reduced motion; this is the belt to that. */
 @media (prefers-reduced-motion: reduce) {

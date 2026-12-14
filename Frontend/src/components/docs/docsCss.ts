@@ -290,6 +290,17 @@ ${DOCS_SEARCH_CSS}
  .dc-crumbs a { display: inline-flex; align-items: center; min-height: 32px; }
  .dc-section-card li a, .dc-toc-fold li a { min-height: 40px; display: flex; align-items: center; }
 }
+/* Touch widths (phone and tablet): the section navigation, the search button and the
+   cards' links are 44px targets, and the "/" shortcut hint (keyboard only) goes away. */
+@media (width < 1280px) {
+ .dc-side .dc-sec a, .dc-side .dc-sec-btn, .dc-side .dc-nav-home { min-height: 44px; display: flex; align-items: center; box-sizing: border-box; }
+ .dc-search-btn { min-height: 44px; box-sizing: border-box; }
+ .dc-search-btn kbd { display: none; }
+ .dc-extra a { display: inline-flex; align-items: center; min-height: 44px; }
+ .dc-section-card li a { display: flex; align-items: center; min-height: 44px; }
+ .dc-crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+ .dc-pager a { min-height: 44px; box-sizing: border-box; }
+}
 /* The landing's nav is 60px tall from 600px down (theme.ts). */
 @media (max-width: 600px) {
  .dc-frame, .dc-frame.is-index { padding-top: 60px; }

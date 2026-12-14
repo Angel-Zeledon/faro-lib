@@ -73,9 +73,7 @@ export const SUB_CSS = `
 @media (max-width: 760px) {
  .sub-hero { padding: 100px 0 44px; }
  .sub-inner { padding: 0 20px; }
- .sub-crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
  .sub-crumbs ol { margin-bottom: 12px; }
- .sub-toc a { min-height: 44px; display: inline-flex; align-items: center; }
 }
 `
 
