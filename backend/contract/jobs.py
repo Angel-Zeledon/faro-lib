@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
+import shutil
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
@@ -29,8 +31,9 @@ from forecasting_core.contract.issues import Issue
 from backend.config import settings
 from backend.contract import appliers, loads, upload
 from backend.dataframes import contract_stage
-from backend.db.connection import _json, execute, query, query_one
+from backend.db.connection import _json, execute, query, query_one, transaction
 from backend.errors import AppError
+from backend.storage import paths
 
 log = logging.getLogger(__name__)
 
@@ -114,13 +117,43 @@ def _file_name(load: dict) -> str:
     return Path(load["file_path"]).name if load.get("file_path") else ""
 
 
-def _save(load: dict, entity: Optional[str], sniffed: Optional[contract_stage.SniffResult]) -> dict:
+def _save(load: dict, entity: Optional[str], sniffed: Optional[contract_stage.SniffResult],
+          owner: Optional[str]) -> dict:
     manifest = dict(load.get("manifest") or {})
     if sniffed is not None:
         manifest["sniff"] = sniffed.as_dict()
-    execute("UPDATE data_loads SET entity = %s, manifest = %s, updated_at = NOW() WHERE id = %s",
-            (entity, _json(manifest), load["id"]))
+    row = query_one(
+        """UPDATE data_loads SET entity = %s, manifest = %s, updated_at = NOW()
+           WHERE id = %s AND (%s::text IS NULL OR lease_owner = %s) RETURNING id""",
+        (entity, _json(manifest), load["id"], owner, owner))
+    if row is None:
+        raise loads.lease_lost(load["id"])
     return {**load, "entity": entity, "manifest": manifest}
+
+
+def staging_workdir(load: dict, owner: str) -> Path:
+    """A scratch folder for one attempt at staging a load. Parts are written here and only
+    `publish_staging` (the lease owner) moves them into `staging/`, so a worker that lost its lease
+    can leave nothing in the load's real folder."""
+    folder = paths.load_dir(load["tenant_id"], load["id"]) / f"staging.tmp-{owner}-{(load.get('attempts') or 0)}"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    return folder
+
+
+def publish_staging(load: dict, owner: str, workdir: Path) -> Path:
+    """Move a finished attempt's parts to `staging/`, replacing earlier ones, while `owner` holds the
+    lease: the check and the rename sit under a row share lock, which a takeover has to wait for."""
+    final = paths.load_staging_dir(load["tenant_id"], load["id"])
+    with transaction() as conn:
+        held = query_one("SELECT id FROM data_loads WHERE id = %s AND lease_owner = %s FOR SHARE",
+                         (load["id"], owner), conn=conn)
+        if held is None:
+            shutil.rmtree(workdir, ignore_errors=True)
+            raise loads.lease_lost(load["id"])
+        shutil.rmtree(final, ignore_errors=True)
+        os.replace(workdir, final)
+    return final
 
 
 def _jsonl_headers(path: Path) -> tuple[list[str], int]:
@@ -163,18 +196,19 @@ def _check_size(load: dict, path: Path) -> None:
         raise _Block(Issue("contract.file.too_large", "block", upload.FileTooLarge(unpacked, ceiling).params))
 
 
-def _stage_with(load: dict, sniffed: Optional[contract_stage.SniffResult], rows_in: int) -> dict:
+def _stage_with(load: dict, sniffed: Optional[contract_stage.SniffResult], rows_in: int,
+                owner: Optional[str]) -> dict:
     """Task 7's `staging.run_staging` when it exists; until then everything the sniff saw is taken as valid."""
     try:
         staging = importlib.import_module("backend.contract.staging")
     except ModuleNotFoundError:
         staging = None
     if staging is not None and hasattr(staging, "run_staging"):
-        return staging.run_staging(load, sniffed)
-    return loads.transition(load["tenant_id"], load["id"], "validated", counts={"rows_in": rows_in})
+        return staging.run_staging(load, sniffed, owner=owner)
+    return loads.transition(load["tenant_id"], load["id"], "validated", fence=owner, counts={"rows_in": rows_in})
 
 
-def _stage(load: dict) -> dict:
+def _stage(load: dict, owner: Optional[str]) -> dict:
     tenant_id, load_id = load["tenant_id"], load["id"]
     path = Path(load["file_path"]) if load.get("file_path") else None
     if path is None or not path.exists():
@@ -198,35 +232,44 @@ def _stage(load: dict) -> dict:
             raise _Block(Issue("contract.file.version_unsupported", "block", {"version": sniffed.contract_version}))
         headers, rows_in = sniffed.headers, sniffed.rows_previewed
     entity = _resolve_entity(load, headers)
-    load = _save(load, entity, sniffed)
+    load = _save(load, entity, sniffed, owner)
     if entity is None:
         loads.add_issues(load_id, [Issue("contract.file.entity_unknown", "ask",
-                                         {"choices": [e.id for e in sorted(all_entities().values(), key=lambda e: e.number)]})])
-        return loads.transition(tenant_id, load_id, "awaiting_answers")
-    return _stage_with(load, sniffed, rows_in)
+                                         {"choices": [e.id for e in sorted(all_entities().values(), key=lambda e: e.number)]})],
+                         owner=owner)
+        return loads.transition(tenant_id, load_id, "awaiting_answers", fence=owner)
+    return _stage_with(load, sniffed, rows_in, owner)
 
 
-def _fail_staging(load: dict, code: str) -> dict:
-    return loads.transition(load["tenant_id"], load["id"], "failed", error=code, lease_owner=None, lease_until=None)
+def _fail_staging(load: dict, code: str, owner: Optional[str]) -> dict:
+    return loads.transition(load["tenant_id"], load["id"], "failed", fence=owner, error=code,
+                            lease_owner=None, lease_until=None)
 
 
-def _stage_load(load: dict) -> dict:
+def _stage_load(load: dict, owner: Optional[str] = None) -> dict:
+    """Stage a load. With `owner` every write is fenced on that worker still holding the lease; a
+    worker that lost it gets `contract_lease_lost` and writes nothing more."""
     if load["status"] != "staging":
-        load = loads.transition(load["tenant_id"], load["id"], "staging")
+        load = loads.transition(load["tenant_id"], load["id"], "staging", fence=owner)
     try:
-        return _stage(load)
+        return _stage(load, owner)
     except _Block as block:
+        loads.add_issues(load["id"], [block.issue], owner=owner)
         if block.issue.code == "contract.file.too_large" and load.get("file_path"):
             Path(load["file_path"]).unlink(missing_ok=True)       # the oversized copy is not kept
             execute("UPDATE data_loads SET file_path = NULL WHERE id = %s", (load["id"],))
-        loads.add_issues(load["id"], [block.issue])
-        return _fail_staging(load, block.issue.code)
+        return _fail_staging(load, block.issue.code, owner)
+    except AppError as exc:
+        if exc.code == "contract_lease_lost":
+            raise
+        log.error("load %s failed while staging: %s", load["id"], exc, exc_info=exc)
+        return _fail_staging(load, exc.code, owner)
     except Exception as exc:  # noqa: BLE001 - a load must never be left in `staging`
         log.error("load %s failed while staging: %s", load["id"], exc, exc_info=exc)
-        return _fail_staging(load, exc.code if isinstance(exc, AppError) else "internal_error")
+        return _fail_staging(load, "internal_error", owner)
 
 
-def _give_up(load: dict) -> dict:
+def _give_up(load: dict, owner: Optional[str]) -> dict:
     """The load was leased more times than it can have needed without ever changing status: whatever
     is in it keeps killing the worker. Stop offering it."""
     tenant_id, load_id = load["tenant_id"], load["id"]
@@ -236,14 +279,14 @@ def _give_up(load: dict) -> dict:
         return appliers._fail(tenant_id, load_id, AppError("contract_load_retried", "The load kept failing."),
                               from_status=load["status"], to_status=back, restore=load["status"] == "applying")
     if load["status"] == "answered":                  # the machine has no answered -> failed edge
-        loads.transition(tenant_id, load_id, "staging")
+        loads.transition(tenant_id, load_id, "staging", fence=owner)
     loads.add_issues(load_id, [Issue("contract.file.unreadable", "block",
-                                     {"name": _file_name(load), "reason": "retried"})])
-    return loads.transition(tenant_id, load_id, "failed", error="contract_load_retried",
+                                     {"name": _file_name(load), "reason": "retried"})], owner=owner)
+    return loads.transition(tenant_id, load_id, "failed", fence=owner, error="contract_load_retried",
                             lease_owner=None, lease_until=None)
 
 
-def run_load(load_id: str) -> Optional[dict]:
+def run_load(load_id: str, worker_id: Optional[str] = None) -> Optional[dict]:
     """Do whatever the load's status asks for, once. Never raises for a failed load: it ends `failed`
     (or `applied` again after a failed undo) with its error code."""
     load = _get(load_id)
@@ -251,12 +294,12 @@ def run_load(load_id: str) -> Optional[dict]:
         return None
     status = load["status"]
     if (load.get("attempts") or 0) > MAX_LEASES_WITHOUT_PROGRESS and status in _LEASABLE:
-        return _give_up(load)
+        return _give_up(load, worker_id)
     if status in ("received", "answered", "staging"):
         try:
-            return _stage_load(load)
-        except AppError as exc:                # lost a race for the status: another worker has it
-            if exc.code == "contract_bad_transition":
+            return _stage_load(load, worker_id)
+        except AppError as exc:                # lost a race for the status or the lease: someone else has it
+            if exc.code in ("contract_bad_transition", "contract_lease_lost"):
                 return _get(load_id)
             raise
     if status == "applying":
@@ -281,7 +324,7 @@ def run_leased(load: dict, worker_id: str) -> Optional[dict]:
     heart = threading.Thread(target=beat, daemon=True, name=f"lease-{load['id']}")
     heart.start()
     try:
-        return run_load(load["id"])
+        return run_load(load["id"], worker_id)
     except Exception:  # noqa: BLE001 - the lease runs out and the load is looked at again
         log.exception("load %s: the run raised", load["id"])
         return None

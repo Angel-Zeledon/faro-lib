@@ -357,7 +357,7 @@ def test_the_lease_is_renewed_while_a_load_runs(test_tenant, monkeypatch):
     leased = jobs.lease_next_load("w1", lease_seconds=5)
     seen = {}
 
-    def slow(_load_id):
+    def slow(_load_id, _worker=None):
         time.sleep(0.7)
         seen["until"] = query_one("SELECT lease_until FROM data_loads WHERE id = %s", (load_id,))["lease_until"]
         return None
@@ -643,3 +643,74 @@ def test_a_restarted_worker_reclaims_its_own_stale_leases(test_tenant):
 def test_the_lease_query_has_its_index():
     defs = " ".join(r["indexdef"] for r in query("SELECT indexdef FROM pg_indexes WHERE tablename = 'data_loads'"))
     assert "(status, lease_until, created_at)" in defs
+
+
+# ── Fix round 1: fencing ─────────────────────────────────────────────────────
+
+def test_a_worker_that_lost_its_lease_stops_writing(test_tenant, tmp_path, monkeypatch):
+    """w1 is sniffing when its lease runs out and w2 takes the load over. Everything w1 would write
+    afterwards (manifest, issues, the status move) is refused; w2's run is the one that lands."""
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "foo,bar\n1,2\n")                  # no entity: w1 would file an `ask` issue
+    load = _file_load(tid, path)
+    real_sniff = contract_stage.sniff
+    stolen = {}
+
+    def sniff_then_lose_the_lease(p):
+        result = real_sniff(p)
+        if not stolen:
+            _expire(load["id"])
+            stolen["by"] = jobs.lease_next_load("w2")
+        return result
+
+    monkeypatch.setattr(contract_stage, "sniff", sniff_then_lose_the_lease)
+    leased = jobs.lease_next_load("w1")
+    assert leased["id"] == load["id"]
+    jobs.run_leased(leased, "w1")
+    row = query_one("SELECT status, lease_owner, manifest FROM data_loads WHERE id = %s", (load["id"],))
+    assert (row["status"], row["lease_owner"]) == ("staging", "w2") and "sniff" not in row["manifest"]
+    assert query("SELECT 1 FROM data_load_issues WHERE load_id = %s", (load["id"],)) == []
+    monkeypatch.undo()
+    jobs.run_leased(stolen["by"], "w2")                                   # the owner finishes the job
+    row = query_one("SELECT status, manifest FROM data_loads WHERE id = %s", (load["id"],))
+    assert row["status"] == "awaiting_answers" and "sniff" in row["manifest"]
+    assert [i["code"] for i in query("SELECT code FROM data_load_issues WHERE load_id = %s", (load["id"],))] == [
+        "contract.file.entity_unknown"]
+
+
+def test_only_the_lease_owner_publishes_staging_parts(test_tenant, tmp_path):
+    from backend.errors import AppError
+    from backend.storage import paths
+    tid = test_tenant["id"]
+    path = _csv(tmp_path / "in.csv", "codigo\nA\n")
+    load = _file_load(tid, path, entity="suppliers")
+    jobs.lease_next_load("w1")
+    stale_dir = jobs.staging_workdir(load, "w1")
+    (stale_dir / "part-0001.parquet").write_bytes(b"stale")
+    _expire(load["id"])
+    jobs.lease_next_load("w2")
+    with pytest.raises(AppError) as exc:
+        jobs.publish_staging(load, "w1", stale_dir)
+    assert exc.value.code == "contract_lease_lost"
+    final = paths.load_staging_dir(tid, load["id"])
+    assert not final.exists() and not stale_dir.exists()
+    fresh_dir = jobs.staging_workdir(load, "w2")
+    (fresh_dir / "part-0001.parquet").write_bytes(b"fresh")
+    jobs.publish_staging(load, "w2", fresh_dir)
+    assert [p.read_bytes() for p in final.glob("part-*.parquet")] == [b"fresh"] and not fresh_dir.exists()
+    assert stale_dir != fresh_dir
+
+
+def test_fenced_writes_refuse_a_foreign_owner(test_tenant):
+    from backend.errors import AppError
+    from forecasting_core.contract.issues import Issue
+    tid = test_tenant["id"]
+    (load_id,) = _pending(tid, 1)
+    jobs.lease_next_load("w1")
+    with pytest.raises(AppError) as exc:
+        loads.transition(tid, load_id, "staging", fence="w2")
+    assert exc.value.code == "contract_lease_lost" and _status(load_id) == "received"
+    with pytest.raises(AppError):
+        loads.add_issues(load_id, [Issue("contract.test.note", "info")], owner="w2")
+    loads.add_issues(load_id, [Issue("contract.test.note", "info")], owner="w1")
+    assert loads.transition(tid, load_id, "staging", fence="w1")["status"] == "staging"

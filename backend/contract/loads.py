@@ -55,6 +55,11 @@ _PLAIN_FIELDS = frozenset({
 })
 
 
+def lease_lost(load_id: str) -> AppError:
+    return AppError("contract_lease_lost", "This worker no longer holds the load's lease.",
+                    status_code=409, params={"load_id": load_id})
+
+
 def _not_found(load_id: str) -> AppError:
     return AppError("contract_load_not_found", "Load not found.", status_code=404,
                     params={"load_id": load_id})
@@ -110,22 +115,28 @@ def list_issues(tenant_id: str, load_id: str) -> list[dict]:
     )]
 
 
-def add_issues(load_id: str, issues: list[Issue], *, conn=None) -> None:
+def add_issues(load_id: str, issues: list[Issue], *, conn=None, owner: Optional[str] = None) -> None:
     """Attach findings to a load. The tenant is read from the load, so a caller cannot file
-    an issue under the wrong company."""
+    an issue under the wrong company. With `owner` (a worker id) the insert happens only while that
+    worker holds the load's lease; otherwise `contract_lease_lost` is raised."""
     for issue in issues:
-        execute(
+        row = query_one(
             """INSERT INTO data_load_issues (id, load_id, tenant_id, code, severity, params, column_id, lines)
-               SELECT %s, id, tenant_id, %s, %s, %s, %s, %s::int[] FROM data_loads WHERE id = %s""",
+               SELECT %s, id, tenant_id, %s, %s, %s, %s, %s::int[] FROM data_loads
+               WHERE id = %s AND (%s::text IS NULL OR lease_owner = %s) RETURNING id""",
             (generate_id("iss"), issue.code, issue.severity, _json(issue.params), issue.column,
-             list(issue.lines) if issue.lines else None, load_id),
+             list(issue.lines) if issue.lines else None, load_id, owner, owner),
             conn=conn,
         )
+        if row is None and owner is not None:
+            raise lease_lost(load_id)
 
 
-def transition(tenant_id: str, load_id: str, to_status: str, *, conn=None, **fields: Any) -> dict:
+def transition(tenant_id: str, load_id: str, to_status: str, *, conn=None, fence: Optional[str] = None,
+               **fields: Any) -> dict:
     """Move a load to `to_status` if the machine allows it from where it is now, and set `fields`
-    in the same statement. Raises `contract_bad_transition` (409) otherwise."""
+    in the same statement. Raises `contract_bad_transition` (409) otherwise. With `fence` (a worker
+    id) the move also requires that worker to hold the lease, else `contract_lease_lost` (409)."""
     unknown = set(fields) - _JSON_FIELDS - _PLAIN_FIELDS
     if unknown:
         raise TypeError(f"transition cannot set {sorted(unknown)}")
@@ -141,15 +152,18 @@ def transition(tenant_id: str, load_id: str, to_status: str, *, conn=None, **fie
         sets.append(f"{name} = %s")
         params.append(_json(value) if name in _JSON_FIELDS and value is not None else value)
     row = query_one(
-        f"UPDATE data_loads SET {', '.join(sets)} WHERE tenant_id = %s AND id = %s AND status = ANY(%s) RETURNING *",
-        (*params, tenant_id, load_id, sources), conn=conn,
+        f"UPDATE data_loads SET {', '.join(sets)} WHERE tenant_id = %s AND id = %s AND status = ANY(%s) "
+        f"AND (%s::text IS NULL OR lease_owner = %s) RETURNING *",
+        (*params, tenant_id, load_id, sources, fence, fence), conn=conn,
     )
     if row is not None:
         return _clean(row)
-    current = query_one("SELECT status FROM data_loads WHERE tenant_id = %s AND id = %s",
+    current = query_one("SELECT status, lease_owner FROM data_loads WHERE tenant_id = %s AND id = %s",
                         (tenant_id, load_id), conn=conn)
     if current is None:
         raise _not_found(load_id)
+    if fence is not None and current["lease_owner"] != fence:
+        raise lease_lost(load_id)
     raise AppError("contract_bad_transition",
                    f"A load that is {current['status']} cannot become {to_status}.",
                    status_code=409, params={"from": current["status"], "to": to_status, "load_id": load_id})
