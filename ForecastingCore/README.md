@@ -420,8 +420,8 @@ forecast_df = engine.predict(horizon=14)   # No retraining needed
 ```
 
 `cleaning` (both default `true`): `complete_calendar` gives every daily/weekly
-series a demand-0 row for each trading day of the file (a date at least 5 % of
-the series on sale by then have a row for) from its first observation on — an
+series a demand-0 row for each trading day of the file (a date some series has
+a row for) from its first observation on — an
 export that lists only the days with a sale otherwise reads a slow mover as one
 that never sells zero. A day the file has with an empty quantity is unknown and
 never filled (callers that drop such rows pass them as `unknown` /
@@ -432,8 +432,8 @@ treatment. Rows flagged by `columns.promo` are never clipped. Without stock
 data (`columns.inventory` empty), a run of k ≥ 3 zeros whose expected count by
 chance over the whole history, (n−k+1)(1−p0)p0^k, is below 1 % is read as a
 suspected stockout and lifted like a stock-confirmed one — up to 28 days (14
-when it reaches the end of the history); longer runs are reported as possibly
-discontinued and left alone. Every change is reported in the run's corrections.
+when it reaches the end of the history), converted to each series' own
+buckets; longer runs are reported as possibly discontinued and left alone. Every change is reported in the run's corrections.
 
 ```python
 engine = ForecastEngine.from_config("session_config.json")

@@ -29,7 +29,9 @@ from forecasting_core.data.calendar_fill import complete_calendar
 from forecasting_core.data import gate
 from forecasting_core.data.canonical import apply_canonical_defaults
 from forecasting_core.data.censoring import (
-    SUSPECTED_MAX_RUN, SUSPECTED_MAX_TRAILING_RUN, recover_suspected_stockouts,
+    SUSPECTED_MAX_RUN_DAYS as SUSPECTED_MAX_RUN,
+    SUSPECTED_MAX_TRAILING_RUN_DAYS as SUSPECTED_MAX_TRAILING_RUN,
+    recover_suspected_stockouts,
 )
 from forecasting_core.engine import ForecastEngine
 from forecasting_core.evaluation.champion import select_champions
@@ -272,6 +274,34 @@ def test_empty_quantities_are_not_trained_as_zeros():
     assert "calendar_completed" not in actions
 
 
+def test_unknown_dates_without_the_series_keys_are_skipped_under_resample():
+    """Estrategia B, no product column mapped, gate drop chosen: the reviewer's
+    KeyError: 'sku'. The unknown frame is skipped with a log line instead."""
+    from forecasting_core.pipelines.pipeline import Pipeline
+    cfg = SessionConfig.from_dict({
+        "columns": {"target": "ventas", "date": "fecha", "group_keys": ["sku"]},
+        "granularity": {"strategy": "aggregate", "target_freq": "W"},
+    })
+    unknown = pd.DataFrame({"fecha": pd.to_datetime(["2026-01-05", "2026-01-06"])})
+    assert Pipeline(cfg)._unknown_after_resample(unknown) is None
+
+
+def test_the_gate_preview_reads_day_first_dates():
+    """`13/06/2026` is day-first and nothing else; the gate must count the
+    completion on the dates the loader will read, not on pandas' month-first."""
+    raw, n_sale_days = _sparse_catalogue()
+    dq = gate.evaluate(raw, "fecha", "ventas", "producto",
+                       canonical_mapping={"sku": "producto", "date": "fecha",
+                                          "demand": "ventas"})
+    expected = next(i for i in dq["issues"] if i["type"] == "sparse_calendar")["params"]["n_rows"]
+    text = raw.assign(fecha=raw["fecha"].dt.strftime("%d/%m/%Y"))
+    dq = gate.evaluate(text, "fecha", "ventas", "producto",
+                       canonical_mapping={"sku": "producto", "date": "fecha",
+                                          "demand": "ventas"})
+    issue = next(i for i in dq["issues"] if i["type"] == "sparse_calendar")
+    assert issue["params"]["n_rows"] == expected
+
+
 class TestCompleteCalendar:
     def _frame(self):
         d = pd.to_datetime
@@ -361,23 +391,33 @@ class TestCompleteCalendar:
         assert not ((out["sku"] == "B") & (out["date"] == pd.Timestamp("2026-01-03"))).any()
         assert report.n_rows_added == 0
 
-    def test_a_date_only_a_sliver_of_series_have_is_not_a_trading_day(self):
-        """40 products, one stray row on a closed Sunday: 1 of 40 active
-        series (2.5 %) is not a trading day. Three of 40 (7.5 %) is."""
-        days = pd.date_range("2026-02-02", periods=10, freq="D")
-        stray, real = days[4], days[6]
-        rows = []
-        for i in range(40):
-            for d in days:
-                if d == stray and i != 0:
-                    continue
-                if d == real and i >= 3:
-                    continue
-                rows.append({"date": d, "sku": f"S{i}", "qty": 5.0})
-        out, report = complete_calendar(pd.DataFrame(rows), "date", "qty", ["sku"], "")
-        assert (out["date"] == stray).sum() == 1
-        assert (out["date"] == real).sum() == 40
-        assert report.n_rows_added == 37
+    @pytest.mark.parametrize("p", [0.03, 0.05])
+    def test_a_long_tail_catalogue_is_completed_on_every_trading_day(self, p):
+        """500 slow movers, each selling on 3-5 % of 180 days: no single date
+        has many products on it, and every date still is a trading day (some
+        product sold). A share-of-active-series rule dropped ~90 % of the
+        completion here; the brief's rule — some series has a row — keeps it."""
+        rng = np.random.default_rng(int(p * 1000))
+        days = pd.date_range("2025-01-01", periods=180, freq="D")
+        rows = [{"date": d, "sku": f"S{i}", "qty": float(rng.integers(1, 4))}
+                for i in range(500) for d in days[rng.random(len(days)) < p]]
+        df = pd.DataFrame(rows)
+        calendar = np.sort(df["date"].unique())
+        expected = 0
+        for _, g in df.groupby("sku"):
+            own = g["date"].unique()
+            expected += int((calendar >= own.min()).sum()) - len(own)
+        out, report = complete_calendar(df, "date", "qty", ["sku"], "")
+        assert report.n_rows_added == expected
+        assert set(out["date"].unique()) == set(calendar)
+
+    def test_unknown_dates_without_the_series_keys_never_crash(self):
+        """No product column mapped: the runner's unknown frame carries the date
+        only. Skipped (and logged), never a KeyError."""
+        unknown = pd.DataFrame({"date": pd.to_datetime(["2026-01-03"])})
+        out, report = complete_calendar(self._frame(), "date", "qty", ["sku"], "stock",
+                                        unknown=unknown)
+        assert report.n_rows_added == 1
 
     def test_the_report_carries_the_growth_factor(self):
         df = self._frame()
@@ -505,6 +545,20 @@ class TestSuspectedStockouts:
         out, report = recover_suspected_stockouts(df, "date", "qty", "sku", "")
         pd.testing.assert_frame_equal(out, df)
         assert report.long_run_days == SUSPECTED_MAX_TRAILING_RUN + 1
+
+    def test_run_caps_are_in_days_not_buckets(self):
+        """On weekly data a 5-week run is 35 days: past the 28-day cap, so it is
+        reported, not lifted. A 4-week run (28 days) is still lifted."""
+        weeks = pd.date_range("2025-01-06", periods=60, freq="W-MON")
+        rng = np.random.default_rng(1)
+        def weekly(zeros):
+            qty = rng.poisson(140, 60).astype(float)
+            qty[list(zeros)] = 0.0
+            return pd.DataFrame({"date": weeks, "sku": "W", "qty": qty})
+        out5, r5 = recover_suspected_stockouts(weekly(range(30, 35)), "date", "qty", "sku", "")
+        assert r5.n_recovered == 0 and r5.long_run_days == 5
+        _, r4 = recover_suspected_stockouts(weekly(range(30, 34)), "date", "qty", "sku", "")
+        assert r4.n_recovered == 4
 
     def test_a_sku_with_usable_stock_is_judged_by_its_stock_only(self):
         df = _steady(zeros=range(40, 46))

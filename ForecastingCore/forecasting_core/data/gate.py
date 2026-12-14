@@ -828,7 +828,12 @@ def detect_sparse_calendar(df: pd.DataFrame, date_col: Optional[str],
     from forecasting_core.data.calendar_fill import preview_calendar_completion
     try:
         frame = df[[series_col, date_col, target_col]].copy()
-        frame[date_col] = pd.to_datetime(frame[date_col], errors="coerce")
+        # The reading the loader will apply (data/loader.py): a column that can
+        # only be day-first is parsed day-first, or every day past the 12th is
+        # lost and the count describes a different file.
+        dayfirst = detect_determined_date_order(df, date_col) == DATE_ORDER_DAY_FIRST
+        frame[date_col] = pd.to_datetime(frame[date_col], errors="coerce",
+                                         dayfirst=dayfirst)
         frame = frame.dropna(subset=[date_col])
         report = preview_calendar_completion(frame, date_col, target_col, [series_col])
     except Exception:

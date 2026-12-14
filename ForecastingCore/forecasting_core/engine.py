@@ -1006,7 +1006,8 @@ class ForecastEngine:
         self._require_data()
         self._ensure_config()
         from forecasting_core.reforecast import reforecast as _reforecast
-        result = _reforecast(artifacts, self._df, self._config, horizon, **options)
+        result = _reforecast(artifacts, self._df, self._config, horizon,
+                             unknown_demand=self.unknown_demand, **options)
         self._metrics_df = result.metrics_df
         self._forecast_df = result.forecast_df
         self._inventory_df = result.inventory_df

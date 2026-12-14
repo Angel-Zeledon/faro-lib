@@ -289,6 +289,16 @@ class Pipeline:
         if unknown is None or unknown.empty or g.strategy != "aggregate" or not g.target_freq:
             return unknown
         c = self.config.columns
+        keys = [k for k in [_primary_group(c), c.date] if k]
+        absent = [k for k in keys if k not in unknown.columns]
+        if absent:
+            # Nothing to resample them by — and nothing completion could match
+            # them to either. Skipped, said, never a KeyError mid-training.
+            log.warning(
+                "Unknown-quantity days carry no %s; they cannot be mapped onto "
+                "the resampled buckets and are not excluded from completion.",
+                absent)
+            return None
         marked = unknown.copy()
         marked[c.target] = 1.0
         inventory_col = getattr(c, "inventory", "") or ""

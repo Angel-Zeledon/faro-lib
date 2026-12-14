@@ -23,8 +23,15 @@ def _primary_group(c) -> Optional[str]:
     return c.group_keys[0] if c.group_keys else None
 
 
-def prepare_history(config, df: pd.DataFrame) -> pd.DataFrame:
-    """`Pipeline.run` steps 1, 1b, 1c, 2b and 2c on ``df``; no quality filtering."""
+def prepare_history(config, df: pd.DataFrame,
+                    unknown: Optional[pd.DataFrame] = None) -> pd.DataFrame:
+    """`Pipeline.run` steps 1, 1b, 1c, 2b and 2c on ``df``; no quality filtering.
+
+    ``unknown``: (series keys, date) rows the caller already removed for an
+    empty quantity (``ForecastEngine.unknown_demand``) — the same days
+    `Pipeline.run` keeps out of calendar completion, so a bundle or a
+    re-forecast does not refill what training left out.
+    """
     from forecasting_core.pipelines.pipeline import (
         Pipeline, clean_history, complete_history_calendar, unknown_demand_rows,
     )
@@ -32,7 +39,9 @@ def prepare_history(config, df: pd.DataFrame) -> pd.DataFrame:
     c = config.columns
     out = df.copy()
     out[c.date] = pd.to_datetime(out[c.date])
-    unknown = unknown_demand_rows(out, config)
+    parts = [u for u in (unknown, unknown_demand_rows(out, config))
+             if u is not None and len(u)]
+    unknown = pd.concat(parts, ignore_index=True) if parts else None
     out = out.dropna(subset=[c.target]).sort_values(
         [_primary_group(c), c.date] if _primary_group(c) else [c.date]
     ).reset_index(drop=True)

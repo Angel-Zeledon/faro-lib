@@ -346,11 +346,14 @@ def _recover(
 # lifted most stockout-free Poisson SKUs selling 0.7-2 a day.
 #
 # A run is lifted only while it is short enough to still be a stockout the
-# recovery can vouch for. Past SUSPECTED_MAX_RUN days (SUSPECTED_MAX_TRAILING_RUN
-# for a run that reaches the end of the history, where no later sale shows the
-# product came back) it is as likely a discontinued product or a supply
-# failure as a shelf briefly empty, and inventing weeks of sales for a dead
-# product is worse than leaving it: such runs are REPORTED, never lifted.
+# recovery can vouch for. Past SUSPECTED_MAX_RUN_DAYS days
+# (SUSPECTED_MAX_TRAILING_RUN_DAYS for a run that reaches the end of the
+# history, where no later sale shows the product came back) it is as likely a
+# discontinued product or a supply failure as a shelf briefly empty, and
+# inventing weeks of sales for a dead product is worse than leaving it: such
+# runs are REPORTED, never lifted. The caps are in DAYS and converted to each
+# series' own buckets (a weekly series: 4 weeks, and 3 when trailing — never
+# below SUSPECTED_MIN_RUN, or no run could be lifted at all).
 #
 # What it deliberately does not touch:
 # * a SKU with usable stock data — the stock is the evidence there;
@@ -363,12 +366,12 @@ SUSPECTED_MIN_RUN = 3
 # A run is suspected when the number of runs that long expected by chance over
 # the SKU's whole history is below this.
 SUSPECTED_CHANCE_RUNS = 0.01
-# Longest run that is lifted: the trailing level window the estimate reads. A
-# longer stockout would be estimated from a level the run itself has emptied.
-SUSPECTED_MAX_RUN = LEVEL_WINDOW
-# Longest run reaching the end of the history that is lifted — about one
-# replenishment cycle. Nothing after it shows the product is still sold.
-SUSPECTED_MAX_TRAILING_RUN = 14
+# Longest run that is lifted, in days: four weeks. A longer stockout would be
+# estimated from a level the run itself has emptied.
+SUSPECTED_MAX_RUN_DAYS = 28
+# Longest run reaching the end of the history that is lifted, in days — about
+# one replenishment cycle. Nothing after it shows the product is still sold.
+SUSPECTED_MAX_TRAILING_RUN_DAYS = 14
 
 
 @dataclass
@@ -426,9 +429,22 @@ class SuspectedStockoutReport:
         return self.n_recovered > 0
 
 
-def _suspected_runs(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _run_caps(dates: pd.Series) -> tuple[int, int]:
+    """(interior cap, trailing cap) in this series' buckets, from the day caps."""
+    steps = dates.diff().dropna().dt.days
+    step = max(1, int(round(float(steps.median())))) if len(steps) else 1
+    return (max(SUSPECTED_MIN_RUN, SUSPECTED_MAX_RUN_DAYS // step),
+            max(SUSPECTED_MIN_RUN, SUSPECTED_MAX_TRAILING_RUN_DAYS // step))
+
+
+def _suspected_runs(values: np.ndarray,
+                    max_run: int = SUSPECTED_MAX_RUN_DAYS,
+                    max_trailing_run: int = SUSPECTED_MAX_TRAILING_RUN_DAYS,
+                    ) -> tuple[np.ndarray, np.ndarray]:
     """The zero runs in one series that are suspected stockouts.
 
+    `max_run` / `max_trailing_run`: the length caps in this series' buckets
+    (see `_run_caps`); the defaults are the day caps, i.e. a daily series.
     Returns (liftable, too_long): boolean masks over `values`. O(n): one pass
     to find the runs, constant work per run.
     """
@@ -463,7 +479,7 @@ def _suspected_runs(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         if chance_runs >= SUSPECTED_CHANCE_RUNS:
             continue
         trailing = end == n
-        cap = SUSPECTED_MAX_TRAILING_RUN if trailing else SUSPECTED_MAX_RUN
+        cap = max_trailing_run if trailing else max_run
         target = too_long if k > cap else liftable
         target[first + start:first + end] = True
     return liftable, too_long
@@ -515,7 +531,8 @@ def recover_suspected_stockouts(
             continue
         order = dates.loc[pd.Index(idx)].sort_values(kind="mergesort").index
         series_demand = demand.loc[order]
-        flags, too_long = _suspected_runs(series_demand.to_numpy(float))
+        flags, too_long = _suspected_runs(series_demand.to_numpy(float),
+                                          *_run_caps(dates.loc[order]))
         if too_long.any():
             long_skus.append(str(key))
             report.long_run_days += int(too_long.sum())

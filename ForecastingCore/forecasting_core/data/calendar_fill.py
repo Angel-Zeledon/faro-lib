@@ -16,14 +16,19 @@ first observation to the file's last date, with demand 0 where it had none.
 
 What counts as a trading day
 ----------------------------
-A date on which at least MIN_ACTIVE_SHARE (5 %) of the series already on sale
-by then have a row — never fewer than one. A date that no product has — a
-Sunday the shop is closed, a holiday, a lost export — is not a zero: nobody
-knows what happened that day, and "nothing sold" is a claim about the whole
-catalogue the file does not make. Filling it would also be the one gap the
-pre-training gate already asks the user about (`dataset_wide_gap`). The share
-keeps one stray row (a single sale keyed on a closed Sunday) from turning that
-Sunday into a zero for every other product in a large catalogue.
+A date on which at least one series in the file has a row with a quantity. A
+date that no product has — a Sunday the shop is closed, a holiday, a lost
+export — is not a zero: nobody knows what happened that day, and "nothing
+sold" is a claim about the whole catalogue the file does not make. Filling it
+would also be the one gap the pre-training gate already asks the user about
+(`dataset_wide_gap`).
+
+Deliberately no minimum share of products per date. In a long-tail catalogue
+(hundreds of products each selling on a few percent of days) every real
+trading day carries only a handful of rows, and a share rule threw most of
+them away — and with them most of the completion the slow movers need. The
+schema has no marker for adjustment-only or non-sale documents today; if one
+is added, those rows should not make a date a trading day.
 
 What is never filled
 --------------------
@@ -61,10 +66,6 @@ import numpy as np
 import pandas as pd
 
 log = logging.getLogger(__name__)
-
-# Share of the series already on sale by a date that must have a row on it for
-# the date to be a trading day (at least one row, whatever the share).
-MIN_ACTIVE_SHARE = 0.05
 
 CADENCE_DAILY = "daily"
 CADENCE_WEEKLY = "weekly"
@@ -148,18 +149,11 @@ def _series_dates(df: pd.DataFrame, date_col: str, group_cols: List[str]) -> dic
 
 
 def _trading_calendar(own: dict) -> pd.DatetimeIndex:
-    """Dates on which enough of the series already on sale have a row."""
+    """Dates on which some series has a row."""
     if not own:
         return pd.DatetimeIndex([])
     all_dates = np.concatenate(list(own.values()))
-    if all_dates.size == 0:
-        return pd.DatetimeIndex([])
-    dates, counts = np.unique(all_dates, return_counts=True)
-    firsts = np.sort(np.array([d[0] for d in own.values() if d.size],
-                              dtype="datetime64[ns]"))
-    active = np.searchsorted(firsts, dates, side="right")
-    keep = counts >= MIN_ACTIVE_SHARE * active
-    return pd.DatetimeIndex(dates[keep])
+    return pd.DatetimeIndex(np.unique(all_dates))
 
 
 def _plan(df: pd.DataFrame, date_col: str, group_cols: List[str],
@@ -172,9 +166,17 @@ def _plan(df: pd.DataFrame, date_col: str, group_cols: List[str],
         report.skipped_reason = "not_daily_or_weekly"
         return []
     excluded: dict = {}
-    if unknown is not None and len(unknown) and all(
-            c in unknown.columns for c in [*group_cols, date_col]):
-        excluded = _series_dates(unknown, date_col, group_cols)
+    if unknown is not None and len(unknown):
+        absent = [c for c in [*group_cols, date_col] if c not in unknown.columns]
+        if absent:
+            # The caller could not say WHICH series those days belong to (e.g.
+            # the product key is an alias added after the rows were dropped).
+            log.warning(
+                "Calendar completion: %d unknown-quantity row(s) carry no %s; "
+                "they cannot be matched to a series and are not excluded.",
+                len(unknown), absent)
+        else:
+            excluded = _series_dates(unknown, date_col, group_cols)
 
     calendar_values = calendar.to_numpy(dtype="datetime64[ns]")
     plan = []
