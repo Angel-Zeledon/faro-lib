@@ -300,3 +300,21 @@ The "Ver por qué" breakdown shows base demand over P and the adjustment/event u
 **Tests:** +30 % on 6 days of a 15-day P with base 40/day ⇒ extra = 72 exactly; an event outside P adds 0; adjustment and event
 on the same day apply once (max rule from Task 4).
 Runs after Tasks 1, 4 and 5 merge (same code and fixture).
+
+## Task 10: Forward buying and order batching do not inflate the base forecast
+
+**Finding (Task 4 measurements):** damping the ETS trend does not stop a forward-buy burst from inflating the forecast: after a
+2× two-week spike the 28-day forecast mean is +77 % / +158 % / +204 % over base (three seeds; +81/+174/+213 % undamped, and
++77…+102 % with no trend component at all). Task 4's spike alert warns, but the number stays inflated.
+
+**Required behaviour:** a burst detector in `ForecastingCore` (cleaning stage, next to Task 3's stockout pass) flags a run of days
+whose level exceeds the robust baseline (median ± k·MAD over the preceding window) and is followed by a trough below baseline
+(forward buy / batching pattern: peak then valley that roughly compensates), or a burst coinciding with a price drop when price is
+present. Flagged days are winsorised to the baseline for training (the original values kept for display) unless they are flagged
+promotion days (Task 3's promo protection — promotions are modelled, not removed). Every adjustment is listed to the user (i18n)
+with the option to keep the original values; the choice is stored with the session.
+**Tests:** the brief's scenario: ETS after a 2× last-two-weeks spike ⇒ 28-day mean ≤ +40 % over base (three seeds); a real sustained
++60 % step is NOT winsorised (Task 4's step test still passes); a flagged promotion is not touched; a peak followed by a valley is
+detected, a peak with no valley at the end of history is flagged but only winsorised when the user confirms or after the valley
+appears.
+Runs after Tasks 3 and 4 merge (cleaning stage and spike rule).
