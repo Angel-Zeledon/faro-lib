@@ -63,6 +63,11 @@ const BROWSER = [
     args: [path.join(__dirname, 'all_screens.mjs')] },
   { name: 'smoke (layout and render regressions)', cmd: process.execPath,
     args: [path.join(__dirname, 'smoke.mjs')] },
+  // Overflow, cut-off content, touch targets, text size, dialogs and navigation
+  // at 360, 390, 768, 1024 and 1440. Fails on a new defect and on a stale
+  // KNOWN_FAILURES entry, so the list of known failures can only shrink.
+  { name: 'responsive: overflow, touch targets, text, dialogs (5 widths)', cmd: process.execPath,
+    args: [path.join(__dirname, 'responsive.mjs')] },
   { name: 'critical flows (login form, signup, CSV upload)', cmd: process.execPath,
     args: [path.join(__dirname, 'critical_flows.mjs')] },
   { name: 'clear stock / suppliers and undo, ERP order number (DB assertions)', cmd: process.execPath,
