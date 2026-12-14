@@ -51,19 +51,34 @@ export function responsiveEcharts(option: Obj, tier: Tier, opts: { unit?: string
   const cap = MAX_X_LABELS[tier]
   const xs = asArray<Obj>(option.xAxis).map(axis => {
     const a = withFont(axis)
-    const data: unknown[] | undefined = axis.data
-    if (Number.isFinite(cap) && axis.type === 'category' && Array.isArray(data)) {
-      a.axisLabel.interval = categoryInterval(data.length, cap)
-    } else if (Number.isFinite(cap) && (axis.type === 'value' || axis.type === 'time' || axis.type === 'log')) {
+    if (!Number.isFinite(cap)) return a
+    const type = axis.type ?? 'category' // ECharts default
+    if (type === 'category') {
+      const data: unknown[] | undefined = axis.data
+      const prev = axis.axisLabel?.interval
+      if (Array.isArray(data)) {
+        const ours = categoryInterval(data.length, cap)
+        // Keep a caller's stricter (larger) numeric interval.
+        a.axisLabel.interval = typeof prev === 'number' ? Math.max(prev, ours) : ours
+      } else if (data == null && option.dataset != null && typeof prev !== 'number') {
+        a.axisLabel.interval = 'auto' // length unknown: let ECharts thin the labels
+      }
+    } else {
       a.splitNumber = Math.min(axis.splitNumber ?? cap, cap)
     }
     return a
   })
   if (option.xAxis != null) out.xAxis = Array.isArray(option.xAxis) ? xs : xs[0]
 
+  // The unit goes on the first value-type y axis (not a category axis, as in
+  // horizontal bars), and never replaces a name the caller set.
+  const unitAt = asArray<Obj>(option.yAxis).findIndex(
+    a => (a.type ?? 'value') !== 'category' && a.name == null,
+  )
+  const firstValue = asArray<Obj>(option.yAxis).findIndex(a => (a.type ?? 'value') !== 'category')
   const ys = asArray<Obj>(option.yAxis).map((axis, i) => {
     const a = withFont(axis)
-    if (i === 0 && opts.unit) a.name = opts.unit
+    if (opts.unit && i === firstValue && i === unitAt) a.name = opts.unit
     return a
   })
   if (option.yAxis != null) out.yAxis = Array.isArray(option.yAxis) ? ys : ys[0]
@@ -102,5 +117,9 @@ export function svgAxisTicks(min: number, max: number, n: number): number[] {
   for (let v = first; v <= last + step / 2; v += step) {
     ticks.push(Number(v.toFixed(10)))
   }
-  return ticks
+  // Safety net: never more than max(n, 3) ticks.
+  const limit = Math.max(count, 3)
+  if (ticks.length <= limit) return ticks
+  const every = Math.ceil(ticks.length / limit)
+  return ticks.filter((_, i) => i % every === 0)
 }
