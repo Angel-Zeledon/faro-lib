@@ -152,7 +152,7 @@ Ordenados por valor/riesgo; todos son "decisión del dueño":
 | **Permisos** | Roles admin/analyst/viewer más `user_permissions` | `db/migrations.py`, `users/service.py` | Por empresa; `user_permissions` es `(user_id, permission)` **sin alcance de bodega** |
 | **Zona horaria, moneda** | Una por empresa (`api/v1/timezone.py`, `api/v1/currency.py`); moneda **solo etiqueta, no convierte** | idem | Un grupo con una tienda en México y otra en Colombia no se expresa |
 | **Frescura** | Edad de ventas y de stock **de toda la empresa** | `notifications/freshness_service.py`, `api/v1/freshness.py` | No hay frescura **por bodega/fuente** |
-| **Límites por plan** | `max_skus` cuenta **filas de stock** `(sku, bodega)` (`count_stock`); `max_locations` cuenta bodegas | `inventory/service.py::upsert_stock` | 100 SKU × 3 bodegas agota los 100 "SKU" del plan free: el techo es de pares, no de SKU (a decidir si es lo que se quiere) |
+| **Límites por plan** | `max_skus` cuenta **SKU distintos** (`count_stock` = `COUNT(DISTINCT sku)`); `max_locations` cuenta bodegas | `inventory/service.py::upsert_stock`, `service.new_skus` | Corregido 2026-12-13 (cadena de suministro, tarea 8): 100 SKU × 3 bodegas son 100 SKU, y un SKU ya conocido entra en una bodega nueva sin gastar techo. Todos los puntos de control (stock manual, carga masiva, demo, recepciones, transferencias, contabilidad, sincronización) cobran solo los SKU que no están en ninguna bodega |
 | **SSO** | Solo Google/Apple/Facebook, apagado por defecto (`auth/social/`) | | No hay SAML/OIDC corporativo |
 | **Eliminación de integraciones ERP** | Alegra/Siigo removidos 2026-09-20: "Do not reintroduce an ERP connector without an account to verify it against" | `CLAUDE.md` | Vale para todo lo de abajo: **ningún conector sin una cuenta real contra la cual probarlo** |
 
@@ -327,14 +327,14 @@ Las respuestas fijan el alcance; sin ellas cualquier fase de arriba es especulac
 8. **¿Hay varios países/monedas/zonas horarias en un mismo grupo?** Si no, se difiere toda la capa de moneda y zona por fuente.
 9. **¿Cada cuánto llegan las ventas** (diario, semanal, mensual) **y cuánto retraso tienen?** Fija la cadencia de refit de la Parte 1 y los umbrales de frescura por bodega.
 10. **¿Quién mapea los códigos de SKU** entre sistemas y quién es dueño de esa tabla? (si es un trabajo recurrente de un humano del cliente, la fase 3 es obligatoria; si es una vez, basta la receta de fase 0.)
-11. **¿Se quiere que `max_skus` del plan free cuente pares SKU×bodega** (como hoy) o SKU únicos? Un cliente con 3 bodegas llega al techo 3 veces antes.
+11. ~~¿Se quiere que `max_skus` del plan free cuente pares SKU×bodega o SKU únicos?~~ Resuelto 2026-12-13: cuenta SKU únicos (corrección de un error, no un cambio comercial).
 12. **¿SSO, auditoría formal o contrato de cumplimiento** son condición de venta, o solo deseables?
 
 ---
 
 ## Resumen de lo verificado frente a lo supuesto
 
-**Verificado en el código:** la familia D/S/M por entrenamiento; la ausencia de persistencia de modelos y de re-pronóstico; el reentrenamiento programado sin chequeo de datos nuevos; `materialize_sql_source` creando un dataset nuevo en cada ejecución mientras la plantilla apunta al viejo; `performance_decay` sin ningún llamador en `backend/`; Oracle declarado sin driver instalado; `sync_stock_from_dataset` escribiendo siempre en `principal`; permisos y llaves sin alcance de bodega; frescura global; `max_skus` contando pares.
+**Verificado en el código:** la familia D/S/M por entrenamiento; la ausencia de persistencia de modelos y de re-pronóstico; el reentrenamiento programado sin chequeo de datos nuevos; `materialize_sql_source` creando un dataset nuevo en cada ejecución mientras la plantilla apunta al viejo; `performance_decay` sin ningún llamador en `backend/`; Oracle declarado sin driver instalado; `sync_stock_from_dataset` escribiendo siempre en `principal`; permisos y llaves sin alcance de bodega; frescura global. (`max_skus` contaba pares SKU×bodega; desde 2026-12-13 cuenta SKU distintos.)
 
 **No medido (hay que medirlo antes de fijar cadencias):** el tiempo real de una corrida completa en un catálogo de 1 000 y 5 000 SKU, y la memoria pico del hilo del worker. Las cifras de ingesta (~5.5 M de filas) son aritmética, no prueba.
 

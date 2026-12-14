@@ -84,3 +84,35 @@ def test_a_reception_of_a_known_sku_into_a_new_warehouse_is_not_refused(capped):
 def test_the_dataset_sync_counts_new_skus_not_new_rows(capped):
     assert inv_svc.new_skus({(s, w) for s in capped["skus"] for w in WAREHOUSES},
                             {(capped["skus"][0], "Oeste"), ("X", "principal"), ("X", "Norte")}) == {"X"}
+
+
+# ── Fix round 1: every other enforcement point, at the ceiling ──────────────
+
+def _csv(rows):
+    return "sku,current_stock\n" + "".join(f"{s},{q}\n" for s, q in rows)
+
+
+def test_a_bulk_import_of_known_skus_into_a_new_warehouse_fits(capped, client):
+    body = _csv([(capped["skus"][0], 3), (capped["skus"][1], 4)])
+    r = client.post("/api/v1/inventory/bulk", headers=capped["headers"],
+                    files={"file": ("s.csv", body.encode(), "text/csv")}, data={"warehouse": "Oeste"})
+    assert r.status_code == 200, r.text
+    assert _rows(capped["tid"]) == 17
+    assert inv_svc.count_stock(capped["tid"]) == 5
+
+
+def test_a_bulk_import_with_a_new_sku_at_the_ceiling_is_refused(capped, client):
+    body = _csv([(capped["skus"][0], 3), ("BRAND-NEW", 4)])
+    r = client.post("/api/v1/inventory/bulk", headers=capped["headers"],
+                    files={"file": ("s.csv", body.encode(), "text/csv")}, data={"warehouse": "Oeste"})
+    assert r.status_code == 403, r.text
+    assert _rows(capped["tid"]) == 15
+
+
+def test_the_accounting_ceiling_lets_known_skus_into_a_new_warehouse(capped):
+    from fastapi import HTTPException
+    from backend.accounting import service as acc
+    acc._enforce_ceiling(capped["tid"], [{"sku": s} for s in capped["skus"]], "Oeste")   # no raise
+    with pytest.raises(HTTPException) as exc:
+        acc._enforce_ceiling(capped["tid"], [{"sku": capped["skus"][0]}, {"sku": "BRAND-NEW"}], "Oeste")
+    assert exc.value.detail["limit"] == "max_skus"
