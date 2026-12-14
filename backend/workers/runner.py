@@ -1631,6 +1631,10 @@ def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
     # reconcile our output against their file at all.
     _COUNT_KEYS = ("n_recovered", "n_flagged", "units_recovered", "n_rows", "n_periods",
                    "n_runs", "units_removed")
+    # Numbers a notice names that are NOT a sign it rewrote anything (a flagged
+    # forward-buy peak that was left alone, units put back into a valley): they
+    # travel, but do not rank the notice with the corrections that changed values.
+    _INFO_KEYS = ("n_pending_days", "n_pending_runs", "excess_units", "units_restored")
     mapped = [
         {
             "action": c.get("action") or "",
@@ -1641,6 +1645,7 @@ def _collect_run_warnings(engine, prep_notes: "list | None" = None) -> dict:
                 else len(c.get("skus_affected") or [])
             ),
             **{k: c[k] for k in _COUNT_KEYS if c.get(k) is not None},
+            **{k: c[k] for k in _INFO_KEYS if c.get(k) is not None},
             # Where the stock that judged a stockout came from: the user's own
             # mapped column ("file") or the recorded snapshots ("snapshots").
             # A buyer reconciling against the file needs to know the evidence

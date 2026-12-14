@@ -268,6 +268,7 @@ class TestForwardBuyNotices:
         assert c["action"] == "forward_buy_winsorised"
         assert c["n_flagged"] >= 13 and c["n_runs"] == 1
         assert c["units_removed"] > 0
+        assert c["units_restored"] >= 0
         assert c["n_skus"] == 1
         (adj,) = c["adjustments"]
         assert adj["sku"] == "A" and adj["original_units"] > adj["applied_units"]
@@ -285,7 +286,10 @@ class TestForwardBuyNotices:
         report = winsorise_bursts(df, "date", "demand", "sku")[1]
         (c,) = _collect_run_warnings(_Engine([report.pending_dict()]))["corrections"]
         assert c["action"] == "forward_buy_pending"
-        assert c["n_flagged"] >= 13 and c["n_skus"] == 1
+        assert c["n_pending_days"] >= 13 and c["n_skus"] == 1
+        assert c["excess_units"] > 0
+        assert not any(k in c for k in ("n_flagged", "n_runs", "units_removed"))
+        assert c["adjustments"][0]["would_be_units"] < c["adjustments"][0]["original_units"]
         assert c["adjustments"][0]["sku"] == "A"
 
     def test_the_adjustment_list_is_capped(self):
@@ -293,3 +297,15 @@ class TestForwardBuyNotices:
         note["adjustments"] = [dict(note["adjustments"][0], sku=f"S{i}") for i in range(500)]
         (c,) = _collect_run_warnings(_Engine([note]))["corrections"]
         assert len(c["adjustments"]) == 20
+
+    def test_a_flagged_only_notice_ranks_below_the_corrections_that_rewrote_values(self):
+        """It changed nothing, so the payload cap may drop it before a rewrite."""
+        noise = [{"action": f"cosmetic_{i}", "description": "x", "skus_affected": ["A"]}
+                 for i in range(MAX_WARNING_CODES - 1)]
+        pending = {"action": "forward_buy_pending", "description": "x", "n_pending_days": 14,
+                   "n_pending_runs": 1, "excess_units": 140.0, "skus_affected": ["A"]}
+        rewrite = {"action": "calendar_completed", "description": "x", "n_rows": 5,
+                   "skus_affected": ["A"]}
+        out = _collect_run_warnings(_Engine([pending, *noise, rewrite]))["corrections"]
+        actions = [c["action"] for c in out]
+        assert actions.index("calendar_completed") < actions.index("forward_buy_pending")
