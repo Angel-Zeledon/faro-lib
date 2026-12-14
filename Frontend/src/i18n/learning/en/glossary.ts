@@ -54,7 +54,7 @@ export const glossary: { term: string; def: string }[] = [
   { term: "Stockout", def: "Running out of a product. StockAI only states it when it saw the stock at zero; in the history it detects it if the file brings the inventory column." },
   { term: "Traffic light", def: "The five signals that sum up each product's stock: Order NOW, Order soon, OK, Overstock and No data. It comes from comparing coverage with the lead time." },
   { term: "Transfer", def: "Moving stock from one warehouse to another instead of buying. While it travels it counts as on the way for the warehouse that receives it." },
-  { term: "Units per case", def: "How many units come in a supplier's closed case. The Constrained plan in the Purchasing Panel uses it to order whole cases." },
+  { term: "Units per case", def: "How many units come in a supplier's closed case. The suggested quantity and the Constrained plan in the Purchasing Panel use it to order whole cases." },
   { term: "Variability", def: "How much something changes from one time to the next: sales from day to day or the time a supplier takes. More variability asks for more safety stock." },
   { term: "WAPE", def: "Weighted error: all the differences between forecast and sold, divided by what was sold. Up to 20% is a good verdict and above 40% a bad one." },
   { term: "Warehouse", def: "A place where you keep goods. Each one can have its own stock, its signal and its share of sales." },

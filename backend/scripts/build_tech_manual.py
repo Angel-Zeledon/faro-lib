@@ -29,11 +29,12 @@ import logging
 import sys
 from pathlib import Path
 
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import PageBreak, Paragraph, Spacer, Table, TableStyle
 
 from backend.scripts.build_manual import (
-    CONTENT_W, INK, RULE, Manual, esc, register_fonts, styles,
+    ACCENT, CONTENT_W, INK, RULE, Manual, esc, register_fonts, styles,
 )
 
 log = logging.getLogger(__name__)
@@ -140,7 +141,15 @@ def _topic(topic: dict, st: dict, uni: bool, labels: dict) -> list:
 
 
 def build(lang: str, chapters: dict[str, dict], font: str, bold: str, uni: bool) -> Path:
-    st = styles(font, bold)
+    st = styles(font, bold, "Manual-Mono" if uni else "Courier")
+    # The shared stylesheet no longer carries these three; this manual still uses them.
+    st["Label"] = ParagraphStyle("Label", fontName=bold, fontSize=8, leading=11,
+                                 textColor=ACCENT, spaceBefore=11, spaceAfter=4)
+    st["Route"] = ParagraphStyle("Route", fontName=font, fontSize=8.5, leading=12,
+                                 textColor=ACCENT, spaceAfter=9)
+    st["Gotcha"] = st["Note"].clone("Gotcha")
+    st["Gotcha"].leftIndent = 11
+    st["Gotcha"].spaceAfter = 4
     # Two styles the user manual has no use for.
     st["Code"] = st["Body"].clone("Code")
     st["Code"].fontName = "Courier"

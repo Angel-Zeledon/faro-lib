@@ -19,8 +19,11 @@
  *   - intermittent: Croston with the SBA correction, alpha 0.1; TSB decays
  *     when a product stops selling (FC/models/croston.py, intermittent.py);
  *   - buying: SS = sqrt((z·σ·√L)² + (z·d·σL)²), z from the service level
- *     (default 95%), reorder point = d·L + SS, learned lead time = average of
- *     the receptions from the third one on (backend/inventory/service.py).
+ *     (default 95%), with L the lead time plus the review period (7 days when
+ *     the supplier has no cadence), reorder point = d·(L+R) + SS, learned lead
+ *     time = average of the receptions from the third one on, weighted toward
+ *     the recent ones (backend/inventory/service.py, lead_time_stats.py).
+ *     The invented example is pinned by backend/tests/fixtures/learning_examples.json.
  * NOTHING here may promise an accuracy figure or a result. Numbers in examples
  * are invented and said to be so.
  *
@@ -340,7 +343,7 @@ const es: LearnCopy = {
         'El modelo global aprende de todo tu catálogo y ayuda a los productos con poco historial.',
         'La etiqueta de cada producto decide qué modelos compiten, dentro de los que tú activaste.',
       ],
-      inApp: 'Al configurar un entrenamiento eliges qué modelos activar. En los resultados, cada producto muestra cuál ganó y su error, y puedes ver la comparación entre los que compitieron.',
+      inApp: 'Al configurar un entrenamiento eliges qué modelos activar. En los resultados, cada producto muestra cuál ganó y su error, y puedes ver la comparación entre los que compitieron. De fábrica la aplicación entrena LightGBM, XGBoost, Prophet, Croston y el modelo global (y ETS en el modo «Más preciso»); ARIMA, SARIMAX, LSTM y TSB están disponibles solo por la API.',
     },
 
     // ── 4. Intermittent demand ─────────────────────────────────────────────
@@ -486,33 +489,33 @@ const es: LearnCopy = {
         {
           h: 'El punto de reorden y la señal',
           p: [
-            'El punto de reorden es lo que se va a vender durante el plazo más el colchón. Cuando tus existencias (más lo que viene en camino) bajan de ahí, es momento de pedir.',
+            'El punto de reorden es lo que se va a vender durante el plazo y hasta que pueda llegar el pedido siguiente, más el colchón. Cuando tus existencias (más lo que viene en camino) bajan de ahí, es momento de pedir.',
             'La señal lo traduce a días de cobertura: **PEDIR YA** si lo que tienes no alcanza ni para la mitad del plazo; **PEDIR PRONTO** si ya cruzaste el punto de reorden; **OK** si estás bien; **SOBRESTOCK** si tienes más de lo que necesitas por un buen tiempo. Los umbrales se pueden ajustar.',
           ],
         },
         {
           h: 'El plazo que se aprende',
           p: [
-            'Al principio StockAI usa el plazo que escribes para cada proveedor (o 15 días si no hay ninguno). Cada vez que registras una recepción, guarda cuántos días tardó de verdad. Desde la tercera recepción usa el promedio real, y la variación entre entregas alimenta la parte del colchón que cubre al proveedor.',
+            'Al principio StockAI usa el plazo que escribes para cada proveedor (o 15 días si no hay ninguno). Cada vez que registras una recepción, guarda cuántos días tardó de verdad. Desde la tercera recepción usa el promedio real, que da más peso a las entregas recientes (cada tres recepciones hacia atrás, el peso se reduce a la mitad), de modo que un proveedor que empezó a tardar más se nota pronto; y la variación entre entregas alimenta la parte del colchón que cubre al proveedor.',
           ],
         },
         {
           h: 'La cantidad sugerida',
           p: [
-            'Si la señal es PEDIR YA o PEDIR PRONTO, la cantidad es lo que se venderá durante el plazo más el colchón, menos lo que tienes y lo que ya viene en camino. Si el proveedor tiene un mínimo de compra, la cantidad nunca queda por debajo. En cualquier otra señal, la sugerencia es cero.',
+            'Si la señal es PEDIR YA o PEDIR PRONTO, la cantidad es lo que se venderá durante el plazo y hasta el pedido siguiente, más el colchón, menos lo que tienes y lo que ya viene en camino. Si el proveedor tiene un mínimo de compra, la cantidad nunca queda por debajo, y si el producto viene en cajas, se sube a cajas completas. En cualquier otra señal, la sugerencia es cero.',
           ],
         },
       ],
       callouts: [
-        { kind: 'formula', section: 2, after: 1, label: 'La cuenta del colchón', lines: ['parte de la venta = z × variación diaria × √plazo', 'parte del proveedor = z × venta diaria × variación del plazo', 'colchón = √(parte de la venta² + parte del proveedor²)', 'z sale del nivel de servicio: 90% → 1,28 · 95% → 1,64 · 99% → 2,33'] },
-        { kind: 'formula', section: 3, after: 0, label: 'El punto de reorden', lines: ['punto de reorden = venta diaria × plazo + colchón'] },
-        { kind: 'example', section: 3, after: 1, label: 'Ejemplo (números inventados)', lines: ['Vendes 10 por día, el proveedor tarda 12 días, el colchón da 25.', 'Punto de reorden = 10 × 12 + 25 = 145 unidades.', 'Con 150 en bodega estás bien; con 140, toca pedir.'] },
+        { kind: 'formula', section: 2, after: 1, label: 'La cuenta del colchón', lines: ['parte de la venta = z × variación diaria × √(plazo + frecuencia de pedido)', 'parte del proveedor = z × venta diaria × variación del plazo', 'colchón = √(parte de la venta² + parte del proveedor²)', 'z sale del nivel de servicio: 90% → 1,28 · 95% → 1,64 · 99% → 2,33'] },
+        { kind: 'formula', section: 3, after: 0, label: 'El punto de reorden', lines: ['punto de reorden = venta diaria × (plazo + frecuencia de pedido) + colchón', 'frecuencia de pedido = cada cuánto le pides a ese proveedor; si no lo sabes, StockAI supone 7 días'] },
+        { kind: 'example', section: 3, after: 1, label: 'Ejemplo (números inventados)', lines: ['Vendes 10 por día, el proveedor tarda 12 días, le pides cada 7 y el colchón da 25.', 'Punto de reorden = 10 × (12 + 7) + 25 = 215 unidades.', 'Con 250 en bodega estás bien; con 200, toca pedir.'] },
       ],
       sim: { key: 'buying', section: 1, after: 2 },
       takeaways: [
         'El nivel de servicio es cuánto riesgo aceptas; 95% por defecto.',
         'El colchón combina la variación de la venta y la del proveedor, y crece rápido cerca del 100%.',
-        'Punto de reorden = venta durante el plazo + colchón.',
+        'Punto de reorden = venta durante el plazo y el pedido siguiente + colchón.',
         'El plazo de cada proveedor se aprende de tus recepciones desde la tercera.',
       ],
       inApp: 'En Inventario, cada producto muestra su señal, su punto de reorden, su colchón y de dónde salió el plazo (el tuyo o el aprendido). La cantidad sugerida llega lista al carrito de Compras.',
@@ -557,7 +560,7 @@ const es: LearnCopy = {
       title: 'Calcula un colchón',
       lead: 'Mueve el nivel de servicio y la variación, y mira cómo cambian el colchón y el punto de reorden.',
       chartLabel: 'Existencias bajando día a día, con el punto de reorden y el colchón marcados',
-      note: 'Simulación con números inventados y la misma fórmula que usa StockAI cuando todavía no midió los errores de tu pronóstico.',
+      note: 'Simulación con números inventados y la misma fórmula que usa StockAI cuando todavía no midió los errores de tu pronóstico. Supone que le pides al proveedor cada 7 días, que es lo que StockAI supone si no se lo dices.',
       labels: {
         demand: 'Venta promedio por día', sd: 'Variación diaria de la venta', lead: 'Plazo del proveedor (días)',
         leadSd: 'Variación del plazo (días)', service: 'Nivel de servicio', stock: 'Existencias',

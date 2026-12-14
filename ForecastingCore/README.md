@@ -178,7 +178,7 @@ engine.configure_features(
     lags=[1, 7, 14, 28],    # Lag features — "what were sales 1, 7, 14, 28 days ago?"
     rolling=[7, 14, 28],    # Rolling mean + std over these windows
     diffs=[1, 7],           # Day-over-day and week-over-week change
-    calendar=True,          # Month, DOW, week, quarter, sin/cos cyclical, Colombia holidays
+    calendar=True,          # Month, DOW, week, quarter, sin/cos cyclical, holidays of `holiday_country` (default CR)
     ewm_spans=[7, 14],      # Exponential weighted mean spans
 )
 ```
@@ -249,7 +249,7 @@ engine.configure_forecast(
 )
 
 engine.configure_business(
-    service_level=0.95,            # Target fill rate (95% = stock-outs in ≤5% of cycles)
+    service_level=0.95,            # Target cycle service level (95% = a stock-out in ≤5% of order cycles; not a fill rate)
     lead_time_days=7,              # Days between placing and receiving an order
     holding_cost_pct=0.20,         # Annual holding cost as % of inventory value
     stockout_cost_multiplier=3.0,  # How much more a stock-out costs vs. holding one unit

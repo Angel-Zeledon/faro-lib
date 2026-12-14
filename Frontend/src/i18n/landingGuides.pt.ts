@@ -29,7 +29,7 @@ export const pt: GuidesCopy = {
           p: ['O percurso completo está em [como funciona o StockAI](/como-funciona); este é o resumo:'],
           list: [
             'Você envia as suas vendas em CSV ou Excel, ou conecta um banco de dados Postgres ou MySQL. Antes de treinar qualquer coisa, a ferramenta revisa o arquivo e avisa sobre datas que faltam ou históricos curtos demais.',
-            'Para cada produto, até nove modelos de previsão competem sobre o seu próprio histórico, e fica o que erra menos. O detalhe está em [como é calculado](/como-se-calcula).',
+            'Para cada produto, até seis modelos de previsão competem sobre o seu próprio histórico, e fica o que erra menos. O detalhe está em [como é calculado](/como-se-calcula).',
             'A previsão é cruzada com o seu estoque, com o que está a caminho e com o prazo do fornecedor. Daí saem o ponto de pedido, o semáforo (PEDIR JÁ, PEDIR EM BREVE, OK ou EXCESSO DE ESTOQUE) e a quantidade sugerida.',
             'Você gera o pedido de compra, revisa, ajusta e envia você mesmo. Quando a mercadoria chega, registra o recebimento, e o StockAI vai aprendendo quanto tempo cada fornecedor realmente leva.',
           ],
@@ -170,7 +170,7 @@ export const pt: GuidesCopy = {
         {
           h: 'Como o StockAI aplica',
           p: [
-            'O StockAI calcula o ponto de pedido de cada produto com a demanda que ele prevê, não com a média histórica simples, e com o prazo real do fornecedor: o que você digita na ficha no início e, a partir do terceiro recebimento registrado, a média do que de fato levou. Se você pede em intervalos fixos (por exemplo, um pedido semanal), esse intervalo também é somado ao prazo que precisa ser coberto.',
+            'O StockAI calcula o ponto de pedido de cada produto com a demanda que ele prevê, não com a média histórica simples, e com o prazo real do fornecedor: o que você digita na ficha no início e, a partir do terceiro recebimento registrado, a média do que de fato levou. Se você pede em intervalos fixos (por exemplo, um pedido semanal), esse intervalo também é somado ao prazo que precisa ser coberto: o que você declara, o que o app aprende dos seus pedidos ou 7 dias se não houver nenhum. O exemplo acima o deixa em zero para a conta à mão ser simples; com 7 dias o ponto de pedido seria 20 × 16 + 30 = 350.',
             'O semáforo usa esse ponto como fronteira. No exemplo acima, 7,5 dias de cobertura são mais que a metade do prazo (4,5 dias), então não é PEDIR JÁ, mas está abaixo de 10,5 dias: é PEDIR EM BREVE. PEDIR JÁ aparece quando a cobertura cai abaixo de meio prazo de entrega. No outro extremo, EXCESSO DE ESTOQUE começa a partir do maior valor entre três prazos de cobertura e duas vezes o ponto de pedido. Esses limites são os de fábrica e podem ser configurados por empresa, fornecedor ou categoria. Tudo está em [como é calculado](/como-se-calcula).',
           ],
         },
@@ -291,7 +291,7 @@ export const pt: GuidesCopy = {
         {
           h: 'Por que um único método não basta',
           p: [
-            'Nem todos os produtos vendem do mesmo jeito. Um estável se prevê bem com um modelo simples; um sazonal precisa de um modelo que entenda o calendário; um intermitente, com muitos períodos em zero, precisa de modelos pensados para isso. Por isso o StockAI classifica cada produto pelo jeito como vende (estável, sazonal, intermitente ou volátil) e faz competir, produto por produto, até nove modelos: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, uma rede neural LSTM e um modelo global que aprende com todo o catálogo.',
+            'Nem todos os produtos vendem do mesmo jeito. Um estável se prevê bem com um modelo simples; um sazonal precisa de um modelo que entenda o calendário; um intermitente, com muitos períodos em zero, precisa de modelos pensados para isso. Por isso o StockAI classifica cada produto pelo jeito como vende (estável, sazonal, intermitente ou volátil) e faz competir, produto por produto, até seis modelos: LightGBM, XGBoost, Prophet, Croston, ETS (no modo «Mais preciso») e um modelo global que aprende com todo o catálogo. ARIMA, SARIMAX, LSTM e TSB existem no motor e são usados pela API.',
           ],
         },
         {
@@ -334,7 +334,7 @@ export const pt: GuidesCopy = {
       faqTitle: 'Perguntas frequentes sobre a previsão de demanda',
       faq: [
         { q: 'Que histórico preciso para prever?', a: 'Pelo menos 20 períodos por produto, em um arquivo CSV ou Excel com data, produto e quantidade vendida.' },
-        { q: 'Quais modelos o StockAI usa?', a: 'Até nove: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, uma rede LSTM e um modelo global. Eles competem por produto e vence o que menos custa errar.' },
+        { q: 'Quais modelos o StockAI usa?', a: 'De fábrica o aplicativo treina cinco: LightGBM por produto, XGBoost, Prophet, Croston e um modelo global (o ETS entra no modo «Mais preciso»). ARIMA, SARIMAX, uma rede LSTM e o TSB estão disponíveis só pela API. Eles competem por produto e vence o que menos custa errar.' },
         { q: 'E uma promoção nova?', a: 'O modelo não pode conhecer o que nunca aconteceu. Ela é testada no simulador de cenários, que mostra o que muda na compra.' },
         { q: 'Com que frequência a previsão é atualizada?', a: 'Sempre que você carrega vendas novas, ou com um recálculo programado: semanal, diário, só dias úteis, a cada hora ou mensal.' },
       ],

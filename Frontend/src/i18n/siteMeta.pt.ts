@@ -54,7 +54,7 @@ export const pt: SiteMetaCopy = {
   ogCard: {
     headline: ['Previsão de vendas', 'com IA, produto', 'por produto.'],
     lead: 'Modelos que competem sobre o seu histórico. Com essa previsão, você sabe o que pedir.',
-    pill: '9 modelos competem por cada produto',
+    pill: '6 modelos competem por cada produto',
     chartTitle: 'Previsão por produto',
     chartRange: 'Faixa provável',
     history: 'Histórico',

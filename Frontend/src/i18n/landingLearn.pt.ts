@@ -238,7 +238,7 @@ export const pt: LearnCopy = {
         'O modelo global aprende com todo o seu catálogo e ajuda os produtos com pouco histórico.',
         'A etiqueta de cada produto decide quais modelos competem, dentro dos que você ativou.',
       ],
-      inApp: 'Ao configurar um treinamento, você escolhe quais modelos ativar. Nos resultados, cada produto mostra qual ganhou e o seu erro, e você pode ver a comparação entre os que competiram.',
+      inApp: 'Ao configurar um treinamento, você escolhe quais modelos ativar. Nos resultados, cada produto mostra qual ganhou e o seu erro, e você pode ver a comparação entre os que competiram. De fábrica o aplicativo treina LightGBM, XGBoost, Prophet, Croston e o modelo global (e ETS no modo «Mais preciso»); ARIMA, SARIMAX, LSTM e TSB estão disponíveis só pela API.',
     },
 
     // ── 4. Intermittent demand ─────────────────────────────────────────────
@@ -384,33 +384,33 @@ export const pt: LearnCopy = {
         {
           h: 'O ponto de pedido e o sinal',
           p: [
-            'O ponto de pedido é o que se vai vender durante o prazo mais o colchão. Quando o seu estoque (mais o que está a caminho) cai abaixo disso, é hora de pedir.',
+            'O ponto de pedido é o que se vai vender durante o prazo e até que o pedido seguinte possa chegar, mais o colchão. Quando o seu estoque (mais o que está a caminho) cai abaixo disso, é hora de pedir.',
             'O sinal traduz isso em dias de cobertura: **PEDIR JÁ** se o que você tem não basta nem para metade do prazo; **PEDIR EM BREVE** se você já cruzou o ponto de pedido; **OK** se está tudo bem; **EXCESSO DE ESTOQUE** se você tem mais do que precisa por um bom tempo. Os limites podem ser ajustados.',
           ],
         },
         {
           h: 'O prazo que se aprende',
           p: [
-            'No início, o StockAI usa o prazo que você digita para cada fornecedor (ou 15 dias, se não houver nenhum). Cada vez que você registra uma recepção, ele guarda quantos dias realmente levou. A partir da terceira recepção usa a média real, e a variação entre as entregas alimenta a parte do colchão que cobre o fornecedor.',
+            'No início, o StockAI usa o prazo que você digita para cada fornecedor (ou 15 dias, se não houver nenhum). Cada vez que você registra uma recepção, ele guarda quantos dias realmente levou. A partir da terceira recepção usa a média real, que dá mais peso às entregas recentes (a cada três recepções para trás, o peso cai pela metade), de modo que um fornecedor que passou a demorar mais é notado logo; e a variação entre as entregas alimenta a parte do colchão que cobre o fornecedor.',
           ],
         },
         {
           h: 'A quantidade sugerida',
           p: [
-            'Se o sinal for PEDIR JÁ ou PEDIR EM BREVE, a quantidade é o que se vai vender durante o prazo mais o colchão, menos o que você tem e o que já está a caminho. Se o fornecedor tiver um pedido mínimo, a quantidade nunca fica abaixo dele. Em qualquer outro sinal, a sugestão é zero.',
+            'Se o sinal for PEDIR JÁ ou PEDIR EM BREVE, a quantidade é o que se vai vender durante o prazo e até o pedido seguinte, mais o colchão, menos o que você tem e o que já está a caminho. Se o fornecedor tiver um pedido mínimo, a quantidade nunca fica abaixo dele, e se o produto vem em caixas, sobe para caixas inteiras. Em qualquer outro sinal, a sugestão é zero.',
           ],
         },
       ],
       callouts: [
-        { kind: 'formula', section: 2, after: 1, label: 'A conta do colchão', lines: ['parte da venda = z × variação diária × √prazo', 'parte do fornecedor = z × venda diária × variação do prazo', 'colchão = √(parte da venda² + parte do fornecedor²)', 'z sai do nível de serviço: 90% → 1,28 · 95% → 1,64 · 99% → 2,33'] },
-        { kind: 'formula', section: 3, after: 0, label: 'O ponto de pedido', lines: ['ponto de pedido = venda diária × prazo + colchão'] },
-        { kind: 'example', section: 3, after: 1, label: 'Exemplo (números inventados)', lines: ['Você vende 10 por dia, o fornecedor demora 12 dias, o colchão dá 25.', 'Ponto de pedido = 10 × 12 + 25 = 145 unidades.', 'Com 150 no depósito você está bem; com 140, é hora de pedir.'] },
+        { kind: 'formula', section: 2, after: 1, label: 'A conta do colchão', lines: ['parte da venda = z × variação diária × √(prazo + frequência de pedido)', 'parte do fornecedor = z × venda diária × variação do prazo', 'colchão = √(parte da venda² + parte do fornecedor²)', 'z sai do nível de serviço: 90% → 1,28 · 95% → 1,64 · 99% → 2,33'] },
+        { kind: 'formula', section: 3, after: 0, label: 'O ponto de pedido', lines: ['ponto de pedido = venda diária × (prazo + frequência de pedido) + colchão', 'frequência de pedido = de quanto em quanto tempo você pede a esse fornecedor; se não souber, o StockAI supõe 7 dias'] },
+        { kind: 'example', section: 3, after: 1, label: 'Exemplo (números inventados)', lines: ['Você vende 10 por dia, o fornecedor demora 12 dias, você pede a ele a cada 7 e o colchão dá 25.', 'Ponto de pedido = 10 × (12 + 7) + 25 = 215 unidades.', 'Com 250 no depósito você está bem; com 200, é hora de pedir.'] },
       ],
       sim: { key: 'buying', section: 1, after: 2 },
       takeaways: [
         'O nível de serviço é quanto risco você aceita; 95% por padrão.',
         'O colchão combina a variação da venda e a do fornecedor, e cresce rápido perto de 100%.',
-        'Ponto de pedido = venda durante o prazo + colchão.',
+        'Ponto de pedido = venda durante o prazo e o pedido seguinte + colchão.',
         'O prazo de cada fornecedor se aprende das suas recepções a partir da terceira.',
       ],
       inApp: 'Em Estoque, cada produto mostra o seu sinal, o seu ponto de pedido, o seu colchão e de onde veio o prazo (o seu ou o aprendido). A quantidade sugerida chega pronta ao carrinho de Compras.',
@@ -455,7 +455,7 @@ export const pt: LearnCopy = {
       title: 'Calcule um colchão',
       lead: 'Mexa no nível de serviço e na variação, e veja como mudam o colchão e o ponto de pedido.',
       chartLabel: 'Estoque caindo dia a dia, com o ponto de pedido e o colchão marcados',
-      note: 'Simulação com números inventados e a mesma fórmula que o StockAI usa quando ainda não mediu os erros da sua previsão.',
+      note: 'Simulação com números inventados e a mesma fórmula que o StockAI usa quando ainda não mediu os erros da sua previsão. Supõe que você pede ao fornecedor a cada 7 dias, que é o que o StockAI supõe se você não disser o contrário.',
       labels: {
         demand: 'Venda média por dia', sd: 'Variação diária da venda', lead: 'Prazo do fornecedor (dias)',
         leadSd: 'Variação do prazo (dias)', service: 'Nível de serviço', stock: 'Estoque',

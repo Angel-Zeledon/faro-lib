@@ -227,7 +227,9 @@ function UncertaintySim() {
 
 // ── 4. Safety stock and reorder point ───────────────────────────────────────
 // backend/inventory/service.py: z from the service level; SS combines the
-// demand term and the lead-time term in quadrature; ROP = d·L + SS.
+// demand term and the lead-time term in quadrature; both over the protection
+// interval L + R (R = the 7-day review period StockAI assumes when a supplier
+// has no cadence of its own); ROP = d·(L+R) + SS.
 function zFor(p: number) {
   // Acklam's rational approximation of the inverse normal (|error| < 1.2e-9).
   const a = [-39.6968302866538, 220.946098424521, -275.928510446969, 138.357751867269, -30.6647980661472, 2.50662827745924]
@@ -241,6 +243,9 @@ function zFor(p: number) {
   return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
 }
 
+// backend/inventory/defaults.py DEFAULT_REVIEW_PERIOD_DAYS.
+const REVIEW_DAYS = 7
+
 function BuyingSim() {
   const { S, badge, lang } = useSimCopy('buying')
   const L = S.labels
@@ -250,8 +255,9 @@ function BuyingSim() {
   const [leadSd, setLeadSd] = useState(2)
   const [service, setService] = useState(95)
   const z = zFor(service / 100)
-  const ss = Math.sqrt((z * sd * Math.sqrt(lead)) ** 2 + (z * demand * leadSd) ** 2)
-  const rop = demand * lead + ss
+  const protection = lead + REVIEW_DAYS
+  const ss = Math.sqrt((z * sd * Math.sqrt(protection)) ** 2 + (z * demand * leadSd) ** 2)
+  const rop = demand * protection + ss
   const days = 40
   // Independent of the cushion, so moving the service level visibly moves the
   // two dashed lines instead of rescaling the whole picture with them.

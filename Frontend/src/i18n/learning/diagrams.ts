@@ -95,7 +95,7 @@ export const DIAGRAMS: Record<QuizKey, { intro: Diagram } & Partial<Record<numbe
         { op: '+', title: ['Lo que viene en camino', 'What is on the way', 'O que está a caminho'], value: '60' },
         { op: '=', title: ['Con lo que cuentas', 'What you can count on', 'Com o que você conta'], value: '180', tone: 'green' },
       ],
-      caption: ['La señal mira lo que hay en la bodega. La cantidad a pedir descuenta también lo que viene.', 'The signal looks at what is in the warehouse. The quantity to order also takes off what is coming.', 'O sinal olha o que há no depósito. A quantidade a pedir também desconta o que vem.'],
+      caption: ['La señal mira tu posición: lo que hay más lo que llega a tiempo. La cantidad a pedir descuenta lo mismo.', 'The signal looks at your position: what you have plus what arrives in time. The quantity to order takes off the same.', 'O sinal olha a sua posição: o que há mais o que chega a tempo. A quantidade a pedir desconta o mesmo.'],
     },
     5: {
       t: 'flow',

@@ -1,6 +1,8 @@
 """Technical manual — how a forecast becomes a purchase decision.
 
-Written against the code on 2026-09-14. Several entries here are warnings
+Written against the code on 2026-09-14 and re-checked on 2026-12-13 (default review
+period, case packs, minimum stock, weighted lead time, fill-rate service level,
+position-based signal). Several entries here are warnings
 rather than descriptions: this layer carries approximations the code itself
 documents as wrong-but-useful, and an engineer who inherits it without being
 told will read a number as a measurement.
@@ -20,25 +22,25 @@ CHAPTER = {
         "topics": [
             {
                 "name": "Días de cobertura",
-                "where": "backend/inventory/service.py:2225 · coverage_days",
+                "where": "backend/inventory/service.py:2869 · coverage_days",
                 "what": (
-                    "Cuánto dura el stock que hay hoy al ritmo de venta pronosticado. "
+                    "Cuánto dura tu posición de inventario al ritmo de venta pronosticado. "
                     "Es el número del que cuelga todo lo demás."
                 ),
                 "formulas": [
-                    ("Cobertura", "coverage_days = current_stock / avg_daily   si avg_daily > 0, si no 9999.0",
+                    ("Cobertura", "coverage_days = (current_stock + en_camino_dentro_de_L+R) / avg_daily   si avg_daily > 0, si no 9999.0",
                      "`avg_daily` es la media de los primeros `steps` puntos del pronóstico del MEJOR modelo del SKU, con steps = ceil(lead_time_días / días_por_período)."),
                 ],
                 "caveats": [
                     "NO ESTÁ EN DÍAS, pese al nombre. Está en períodos del grano de planificación activo: en una sesión semanal, «3» son 3 semanas. El campo autoritativo es `coverage_unit`, que viaja al lado.",
-                    "El numerador es solo stock en mano. Las órdenes en tránsito NO entran acá (sí entran en la cantidad recomendada), así que un SKU con un camión en camino puede mostrar PEDIR_YA con cantidad 0.",
+                    "El numerador es la POSICIÓN: stock en mano más lo que viene en camino y se espera dentro de lead_time + período de revisión. Lo que llega después de esa ventana no cambia la señal de hoy. Así un SKU con el camión llegando a tiempo no se pinta PEDIR_YA solo porque el estante esté vacío.",
                     "Demanda cero da el centinela 9999, que clasifica como SOBRESTOCK y se anula antes de salir: el cliente ve `coverage_days: null, signal: SOBRESTOCK`.",
                     "Si el mejor modelo no guardó puntos, cae silenciosamente a promediar TODOS los modelos entrenados.",
                 ],
             },
             {
                 "name": "El semáforo",
-                "where": "backend/inventory/service.py:1252 · _calc_signal",
+                "where": "backend/inventory/service.py:1581 · _calc_signal",
                 "what": "Toda la regla son cuatro comparaciones; dos de sus multiplicadores son configurables.",
                 "formulas": [
                     ("Señal",
@@ -49,59 +51,60 @@ CHAPTER = {
                     "Los umbrales se configuran por empresa, proveedor o categoría (tabla stock_defaults, columnas order_now_factor / overstock_factor; GET/PUT/DELETE /inventory/signal-thresholds). No por SKU. PEDIR_PRONTO no es un múltiplo: es el punto de reorden, y su perilla es el nivel de servicio.",
                     "SIN_DATOS no sale de esta función: es la rama cuando falta el pronóstico o falta la fila de stock. En la vista por bodega también aparece cuando la participación de demanda de esa bodega es 0.",
                     "La importación fuerza lead_time_days >= 1: un 0 colapsa los tres umbrales y pinta todo SOBRESTOCK.",
-                    "`min_stock` se guarda, se importa y se devuelve, pero NO lo lee ni la señal ni la recomendación. Es peso muerto en esta capa.",
+                    "`min_stock` es un PISO bajo el stock de seguridad (`_min_stock_floor`): si el colchón calculado es menor, se usa el mínimo, y el punto de reorden, la señal y la cantidad suben juntos. Si el colchón calculado ya es mayor, el mínimo no cambia nada.",
                 ],
             },
             {
                 "name": "Cantidad recomendada",
-                "where": "backend/inventory/service.py:1420 · _calc_recommended",
+                "where": "backend/inventory/service.py:1779 · _calc_recommended",
                 "what": (
-                    "Demanda del lead time más stock de seguridad, menos lo que ya "
-                    "tienes y lo que viene en camino. Con un piso de MOQ y una "
-                    "compuerta por señal."
+                    "Demanda del intervalo de protección (lead time + período de revisión) "
+                    "más stock de seguridad, menos lo que ya tienes y lo que viene en "
+                    "camino. Con un piso de MOQ, cajas completas y una compuerta por señal."
                 ),
                 "formulas": [
                     ("Cantidad",
-                     "raw = max(0, avg_daily·lead_time + safety_stock − current_stock − incoming)\nsi moq > 0 y raw > 0:  raw = max(ceil(raw), moq)",
+                     "P = lead_time + review_period\nraw = max(0, avg_daily·P + safety_stock − current_stock − incoming)\nsi moq > 0 y raw > 0:  raw = max(ceil(raw), moq)\nsi case_pack > 0 y raw > 0:  raw = ceil(raw / case_pack) · case_pack",
                      "Después se fuerza a 0 salvo que la señal sea PEDIR_YA o PEDIR_PRONTO."),
-                    ("Punto de reorden", "reorder_point = avg_daily·lead_time + safety_stock",
-                     "Se publica, pero NO es el disparador: el disparador es la razón de cobertura de arriba."),
+                    ("Punto de reorden", "reorder_point = avg_daily·(lead_time + review_period) + max(safety_stock, min_stock)",
+                     "Es la frontera de PEDIR_PRONTO: `_calc_signal` compara la cobertura contra este número expresado en días."),
                     ("Stock de seguridad — medido (preferido)",
-                     "offsets acumulados del backtest de origen rodante, horizonte ceil(lead_time), cuantil más cercano al nivel de servicio",
+                     "offsets acumulados del backtest de origen rodante, horizonte ceil(lead_time + review_period), cuantil más cercano al nivel de servicio",
                      "Solo se usa si el modelo que produjo el riesgo es el mismo campeón del SKU; si no, se descarta."),
-                    ("Stock de seguridad — respaldo clásico", "safety = z · σ · sqrt(lead_time)",
-                     "σ se extrae del intervalo: sigma = (q90 − valor) / 1.2816."),
+                    ("Stock de seguridad — respaldo clásico", "safety = sqrt( (z · σ · sqrt(P))² + (z · avg_daily · σ_lead_time)² )",
+                     "σ se extrae del intervalo: sigma = (q90 − valor) / 1.2816. σ_lead_time sale de las recepciones del proveedor o de su ficha. Con el nivel de servicio como unidades servidas (fill rate), z se resuelve de la función de pérdida normal: σ_P · G(z) = (1 − fill_rate) · Q, y la rama medida sigue por ciclo."),
                 ],
                 "caveats": [
-                    "El propio código dice que z·σ·√L está mal: supone errores normales e independientes por período, y «ninguna de las dos cosas se cumple — la demanda es no negativa y sesgada, y un pronóstico que va alto hoy va alto mañana, así que los errores se acumulan más rápido que √L». La rama medida existe justamente para no usarla.",
+                    "El propio código dice que z·σ·√L está mal (aquí con L = P): supone errores normales e independientes por período, y «ninguna de las dos cosas se cumple — la demanda es no negativa y sesgada, y un pronóstico que va alto hoy va alto mañana, así que los errores se acumulan más rápido que √L». La rama medida existe justamente para no usarla.",
                     "El MOQ es un MÍNIMO, no un múltiplo: una necesidad de 520 con MOQ 500 pide 520, no 1000. Antes pedía 1000.",
-                    "NO hay período de revisión. El modelo es de revisión continua, con el disparador reemplazado por la razón de cobertura.",
+                    "El período de revisión R es la frecuencia con la que se le pide a ese proveedor: la declarada en su ficha, o la aprendida de las órdenes (3 o más días de pedido en 180 días), o 7 días (`DEFAULT_REVIEW_PERIOD_DAYS`) etiquetados como supuesto. Entra en la demanda Y en el colchón. Antes un campo vacío valía 0 y el cálculo era de revisión continua.",
+                    "El nivel de servicio significa, de fábrica, probabilidad de no quedarse sin stock por ciclo (P1). La empresa puede elegir unidades servidas (fill rate, P2) en `service_target`; el desglose dice cuál se aplicó.",
                     "Los cuatro niveles de servicio históricos (0.90, 0.95, 0.97, 0.99) devuelven z fijado a 3 decimales; cualquier otro nivel se calcula con la aproximación de Acklam. Es una discontinuidad deliberada de ~4e-4 — los cuatro valores se dejan clavados para que las cifras de un tenant existente no se muevan por debajo de él. No es un error de la aproximación: es el precio de no reescribir el pasado.",
                     "Ojo con leer el archivo: _Z[0.90] = 1.282 y _Q90_Z = 1.2816 son la MISMA constante redondeada distinto, en el mismo módulo. La primera arma el colchón; la segunda despeja σ del intervalo del pronóstico. No son intercambiables por casualidad, son iguales a propósito.",
-                    "El punto de reorden y la señal pueden contradecirse: cuando el stock de seguridad supera el 20% de la demanda del lead time, un SKU puede estar por DEBAJO de su punto de reorden publicado y aun así pintarse OK con cantidad 0.",
+                    "El punto de reorden y la señal ya no pueden contradecirse: desde 17c la frontera de PEDIR_PRONTO ES el punto de reorden. PEDIR_YA (0,5 × lead time) siempre queda dentro de esa banda.",
                 ],
             },
             {
                 "name": "Lead time aprendido",
-                "where": "backend/inventory/service.py:1571 · get_learned_lead_times",
+                "where": "backend/inventory/service.py:2056 · get_learned_lead_times",
                 "what": (
                     "Cada recepción completa de una orden deja una observación del "
                     "plazo real del proveedor. Con tres observaciones, el promedio "
-                    "aprendido reemplaza a lo configurado."
+                    "aprendido (ponderado hacia lo reciente) reemplaza a lo configurado."
                 ),
                 "formulas": [
-                    ("Aprendizaje", "AVG(lead_time_days) GROUP BY LOWER(supplier) HAVING COUNT(*) >= 3",
-                     "MIN_LEAD_TIME_OBSERVATIONS = 3. Por debajo, el proveedor ni aparece en el mapa."),
+                    ("Aprendizaje", "media ponderada con w_i = 0.5^(i / 3), i = 0 la recepción más reciente;  solo si n >= 3",
+                     "HALF_LIFE_RECEPTIONS = 3 (lead_time_stats.weighted_stats); MIN_LEAD_TIME_OBSERVATIONS = 3. Por debajo, el proveedor ni aparece en el mapa. La desviación usa el tamaño efectivo de muestra (Kish). Al usarse, la media se redondea a días enteros."),
                 ],
                 "caveats": [
                     "Lo aprendido GANA incondicionalmente sobre todo lo configurado, y aplica a TODOS los SKUs de ese proveedor, incluso los configurados a mano uno por uno.",
-                    "Es una media simple sobre todas las observaciones de la historia: sin ponderación por recencia, sin rechazo de atípicos, sin techo.",
+                    "Pesa lo reciente: el peso se reduce a la mitad cada 3 recepciones hacia atrás. Un proveedor que pasó de 20 a 35 días se planifica cerca de 29 tras cuatro entregas lentas, no en 22, y una entrega atípica mueve la estimación como una quinta parte de su desvío. No hay rechazo de atípicos ni techo. El scorecard del proveedor conserva el promedio simple de todo el historial: es un registro, no un plan.",
                     "Solo escribe observación una recepción COMPLETA. Una parcial no aporta nada. Y en una orden multi-proveedor, TODOS los proveedores quedan fechados por la finalización de la orden entera.",
                 ],
             },
             {
                 "name": "Multi-bodega y traslados",
-                "where": "backend/inventory/service.py:2529 · get_inventory_status_by_warehouse",
+                "where": "backend/inventory/service.py:3285 · get_inventory_status_by_warehouse",
                 "what": (
                     "La demanda se reparte entre bodegas de dos formas, y cuando una "
                     "bodega necesita lo que a otra le sobra, se propone un traslado en "
@@ -151,7 +154,7 @@ CHAPTER = {
                     "`capital_freed` es la diferencia entre dos fotos mensuales de sobrestock. El sobrestock también baja por vender, por merma, por borrar productos y por reentrenar: la cifra NO es atribuible a StockAI y el código lo dice.",
                     "No se calcula ningún titular de «StockAI te ahorró $X» ni un conteo de «quiebres evitados», porque ambos necesitan supuestos que no están fundados en los datos del cliente.",
                     "El dinero parado (`dead_capital.py`) no usa pronóstico: cuenta los días desde la última baja real del stock en `inventory_snapshots`, y con historial corto el número es un piso («al menos N días»), no una medición. Un SKU sin costo vale `null`, se cuenta aparte y queda fuera del total. La vista anterior basada en consumo esperado (`/dead-stock`) se retiró el 2026-09-30 porque valoraba en 0 un costo desconocido.",
-                    "El ABC usa demanda diaria × costo unitario como aproximación de ingreso, cayendo a costo 1.0 cuando no hay costo. Los cortes XYZ son CV 0.5 y 1.0, fijos en el código.",
+                    "El ABC usa demanda diaria × costo unitario como aproximación de ingreso. Un SKU sin costo se valora al costo mediano del catálogo y se marca como estimado; si ningún SKU tiene costo, se ordena por unidades y la base lo dice (`abc_xyz.demand_values`). Los cortes XYZ son CV 0.5 y 1.0, fijos en el código.",
                 ],
             },
         ],
@@ -168,25 +171,25 @@ CHAPTER = {
         "topics": [
             {
                 "name": "Coverage days",
-                "where": "backend/inventory/service.py:2225 · coverage_days",
+                "where": "backend/inventory/service.py:2869 · coverage_days",
                 "what": (
-                    "How long today's stock lasts at the forecast sales rate. Every "
-                    "other number hangs off this one."
+                    "How long your inventory position lasts at the forecast sales rate. "
+                    "Every other number hangs off this one."
                 ),
                 "formulas": [
-                    ("Coverage", "coverage_days = current_stock / avg_daily   if avg_daily > 0, else 9999.0",
+                    ("Coverage", "coverage_days = (current_stock + incoming_within_L+R) / avg_daily   if avg_daily > 0, else 9999.0",
                      "`avg_daily` is the mean of the first `steps` forecast points of the SKU's BEST model, with steps = ceil(lead_time_days / days_per_period)."),
                 ],
                 "caveats": [
                     "IT IS NOT IN DAYS, despite the name. It is in periods of the active planning grain: on a weekly session, \"3\" means 3 weeks. The authoritative field is `coverage_unit`, shipped alongside.",
-                    "The numerator is on-hand stock only. Orders in transit do NOT enter here (they do enter the recommended quantity), so a SKU with a truck inbound can show PEDIR_YA with quantity 0.",
+                    "The numerator is the POSITION: on-hand stock plus what is on its way and expected within lead_time + review period. What arrives after that window does not change today's signal. So a SKU whose truck lands in time is not painted PEDIR_YA just because the shelf is empty.",
                     "Zero demand yields the 9999 sentinel, which classifies as SOBRESTOCK and is nulled before leaving: the customer sees `coverage_days: null, signal: SOBRESTOCK`.",
                     "If the best model stored no points, it silently falls back to averaging EVERY trained model.",
                 ],
             },
             {
                 "name": "The stock signal",
-                "where": "backend/inventory/service.py:1252 · _calc_signal",
+                "where": "backend/inventory/service.py:1581 · _calc_signal",
                 "what": "The whole rule is four comparisons; two of its multipliers are configurable.",
                 "formulas": [
                     ("Signal",
@@ -197,58 +200,60 @@ CHAPTER = {
                     "Thresholds are configurable per company, supplier or category (stock_defaults table, order_now_factor / overstock_factor columns; GET/PUT/DELETE /inventory/signal-thresholds). Not per SKU. PEDIR_PRONTO is not a multiple: it is the reorder point, and its knob is the service level.",
                     "SIN_DATOS does not come out of this function: it is the branch taken when the forecast is missing or the stock row is. In the per-warehouse view it also fires when that warehouse's demand share is 0.",
                     "Import forces lead_time_days >= 1: a stray 0 collapses all three thresholds and paints everything SOBRESTOCK.",
-                    "`min_stock` is stored, imported and returned, but is read by NEITHER the signal NOR the recommendation. It is dead weight in this layer.",
+                    "`min_stock` is a FLOOR under the safety stock (`_min_stock_floor`): if the calculated cushion is smaller the minimum is used, and the reorder point, the signal and the quantity rise together. If the calculated cushion is already larger, the minimum changes nothing.",
                 ],
             },
             {
                 "name": "Recommended quantity",
-                "where": "backend/inventory/service.py:1420 · _calc_recommended",
+                "where": "backend/inventory/service.py:1779 · _calc_recommended",
                 "what": (
-                    "Lead-time demand plus safety stock, minus what you have and what "
-                    "is already coming. With an MOQ floor and a gate on the signal."
+                    "Protection-interval demand (lead time + review period) plus safety "
+                    "stock, minus what you have and what is already coming. With an MOQ "
+                    "floor, whole cases and a gate on the signal."
                 ),
                 "formulas": [
                     ("Quantity",
-                     "raw = max(0, avg_daily·lead_time + safety_stock − current_stock − incoming)\nif moq > 0 and raw > 0:  raw = max(ceil(raw), moq)",
+                     "P = lead_time + review_period\nraw = max(0, avg_daily·P + safety_stock − current_stock − incoming)\nif moq > 0 and raw > 0:  raw = max(ceil(raw), moq)\nif case_pack > 0 and raw > 0:  raw = ceil(raw / case_pack) · case_pack",
                      "It is then forced to 0 unless the signal is PEDIR_YA or PEDIR_PRONTO."),
-                    ("Reorder point", "reorder_point = avg_daily·lead_time + safety_stock",
-                     "It is published, but it is NOT the trigger: the trigger is the coverage ratio above."),
+                    ("Reorder point", "reorder_point = avg_daily·(lead_time + review_period) + max(safety_stock, min_stock)",
+                     "It is the boundary of PEDIR_PRONTO: `_calc_signal` compares coverage against this number expressed in days."),
                     ("Safety stock — measured (preferred)",
-                     "cumulative offsets from the rolling-origin backtest, horizon ceil(lead_time), quantile nearest the service level",
+                     "cumulative offsets from the rolling-origin backtest, horizon ceil(lead_time + review_period), quantile nearest the service level",
                      "Used only when the model that produced the risk is the SKU's champion; otherwise discarded."),
-                    ("Safety stock — classical fallback", "safety = z · σ · sqrt(lead_time)",
-                     "σ is extracted from the interval: sigma = (q90 − value) / 1.2816."),
+                    ("Safety stock — classical fallback", "safety = sqrt( (z · σ · sqrt(P))² + (z · avg_daily · σ_lead_time)² )",
+                     "σ is extracted from the interval: sigma = (q90 − value) / 1.2816. σ_lead_time comes from the supplier's receptions or its card. With the service level read as units served (fill rate), z is solved from the normal loss function: σ_P · G(z) = (1 − fill_rate) · Q, and the measured branch stays per cycle."),
                 ],
                 "caveats": [
-                    "The code itself says z·σ·√L is wrong: it assumes per-bucket errors are normal and independent, and \"neither holds: demand is non-negative and skewed, and a forecast that runs high today runs high tomorrow, so the errors compound faster than √L\". The measured branch exists precisely to avoid it.",
+                    "The code itself says z·σ·√L is wrong (here with L = P): it assumes per-bucket errors are normal and independent, and \"neither holds: demand is non-negative and skewed, and a forecast that runs high today runs high tomorrow, so the errors compound faster than √L\". The measured branch exists precisely to avoid it.",
                     "MOQ is a MINIMUM, not a multiple: a need of 520 with MOQ 500 orders 520, not 1000. It used to order 1000.",
-                    "There is NO review period. The model is continuous-review, with the trigger replaced by the coverage ratio.",
+                    "The review period R is how often that supplier is ordered from: the one declared on its card, or the one learned from the orders (3 or more order days in 180 days), or 7 days (`DEFAULT_REVIEW_PERIOD_DAYS`) labelled as an assumption. It enters the demand AND the cushion. An empty field used to count as 0 and the model was continuous-review.",
+                    "By default the service level means the probability of not running out per cycle (P1). The company can choose units served (fill rate, P2) in `service_target`; the breakdown says which one was applied.",
                     "The four historical service levels (0.90, 0.95, 0.97, 0.99) return a z pinned to 3 decimals; every other level is computed with the Acklam approximation. That is a deliberate ~4e-4 discontinuity — the four values are held fixed so an existing tenant's numbers do not shift underneath them. It is not approximation error: it is the price of not rewriting the past.",
                     "Careful reading the file: _Z[0.90] = 1.282 and _Q90_Z = 1.2816 are the SAME constant rounded differently, in the same module. The first builds the cushion; the second backs σ out of the forecast interval. They are not interchangeable by accident, they are equal on purpose.",
-                    "The reorder point and the signal can contradict each other: when safety stock exceeds 20% of lead-time demand, a SKU can sit BELOW its own published reorder point and still be painted OK with quantity 0.",
+                    "The reorder point and the signal can no longer contradict each other: since 17c the PEDIR_PRONTO boundary IS the reorder point. PEDIR_YA (0.5 × lead time) always sits inside that band.",
                 ],
             },
             {
                 "name": "Learned lead time",
-                "where": "backend/inventory/service.py:1571 · get_learned_lead_times",
+                "where": "backend/inventory/service.py:2056 · get_learned_lead_times",
                 "what": (
                     "Every completed reception leaves an observation of the supplier's "
                     "real lead time. At three observations, the learned average "
-                    "replaces what was configured."
+                    "(weighted toward the recent ones) replaces what was configured."
                 ),
                 "formulas": [
-                    ("Learning", "AVG(lead_time_days) GROUP BY LOWER(supplier) HAVING COUNT(*) >= 3",
-                     "MIN_LEAD_TIME_OBSERVATIONS = 3. Below it the supplier is absent from the map entirely."),
+                    ("Learning", "weighted mean with w_i = 0.5^(i / 3), i = 0 the most recent reception;  only if n >= 3",
+                     "HALF_LIFE_RECEPTIONS = 3 (lead_time_stats.weighted_stats); MIN_LEAD_TIME_OBSERVATIONS = 3. Below it the supplier is absent from the map entirely. The deviation uses the effective sample size (Kish). When used, the mean is rounded to whole days."),
                 ],
                 "caveats": [
                     "The learned value WINS unconditionally over everything configured, and applies to EVERY SKU of that supplier — including ones configured by hand, one at a time.",
-                    "It is a plain mean over every observation ever recorded: no recency weighting, no outlier rejection, no cap.",
+                    "It weights the recent: the weight halves every 3 receptions back. A supplier that went from 20 to 35 days is planned at about 29 after four slow deliveries, not at 22, and one odd delivery moves the estimate by about a fifth of its deviation. There is no outlier rejection and no cap. The supplier scorecard keeps the plain average of the whole history: it is a record, not a plan.",
                     "Only a COMPLETE reception writes an observation. A partial one contributes nothing. And on a multi-supplier order, EVERY supplier is dated by the completion of the whole order.",
                 ],
             },
             {
                 "name": "Multi-warehouse and transfers",
-                "where": "backend/inventory/service.py:2529 · get_inventory_status_by_warehouse",
+                "where": "backend/inventory/service.py:3285 · get_inventory_status_by_warehouse",
                 "what": (
                     "Demand is split across warehouses in one of two ways, and when one "
                     "warehouse needs what another has spare, a transfer is proposed "
@@ -298,7 +303,7 @@ CHAPTER = {
                     "`capital_freed` is the difference between two monthly overstock snapshots. Overstock also falls on sales, shrinkage, SKU deletion and retraining: the figure is NOT attributable to StockAI, and the code says so.",
                     "No \"StockAI saved you $X\" headline and no \"stockouts avoided\" count are computed, because both need assumptions not grounded in the tenant's own data.",
                     "Money not moving (`dead_capital.py`) uses no forecast: it counts the days since the stock level last actually fell in `inventory_snapshots`, and with short history the number is a floor (\"at least N days\"), not a measurement. An unpriced SKU is valued `null`, counted apart and kept out of the total. The earlier depletion-versus-forecast view (`/dead-stock`) was retired on 2026-09-30 because it priced an unknown cost at 0.",
-                    "ABC uses daily demand × unit cost as a revenue proxy, falling back to a unit cost of 1.0 when none is on file. The XYZ cutoffs are CV 0.5 and 1.0, hard-coded.",
+                    "ABC uses daily demand × unit cost as a revenue proxy. A SKU with no cost is valued at the catalogue's median cost and flagged as an estimate; if no SKU has a cost, the ranking is by units and the basis says so (`abc_xyz.demand_values`). The XYZ cutoffs are CV 0.5 and 1.0, hard-coded.",
                 ],
             },
         ],

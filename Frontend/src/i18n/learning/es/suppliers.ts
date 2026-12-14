@@ -41,16 +41,16 @@ export const depth: LessonDepth = {
       body: [
         'La **Variabilidad (días)** dice cuánto puede moverse la entrega. Si suele llegar en 15 pero a veces en 18, pon 3. Una ficha nueva viene con 3. Mientras no haya 3 entregas completas se usa la que escribiste; después, StockAI usa la variación real de las entregas registradas.',
         'A más variabilidad, más stock de seguridad, que es el colchón de unidades para ventas altas o proveedores tarde. El colchón junta dos dudas: cuánto vas a vender y cuánto va a tardar. Con un proveedor irregular, la segunda suele pesar más que la primera.',
-        'La **Frecuencia de pedido (días)** es cada cuánto le compras. Si pides una vez por semana, pon 7. Entonces la cantidad sugerida alcanza para los días de entrega más esos 7, porque hasta la próxima semana no vas a volver a pedir. Vacía quiere decir que pides cuando hace falta. Esta cifra no se aprende: solo tú la sabes.',
+        'La **Frecuencia de pedido (días)** es cada cuánto le compras. Si pides una vez por semana, pon 7. Entonces la cantidad sugerida alcanza para los días de entrega más esos 7, porque hasta la próxima semana no vas a volver a pedir. Si la dejas vacía, StockAI usa la frecuencia que aprendió de tus órdenes con ese proveedor (con 3 o más días de pedido) y, si todavía no hay, supone 7 días y lo marca como supuesto. Lo que escribes tú manda sobre lo aprendido.',
       ],
       warn: 'Una variabilidad de 0 le dice a StockAI que ese proveedor nunca se atrasa. Si no es verdad, el colchón te queda corto justo el día que se atrasa.',
     },
     {
       title: 'Mínimos: por producto y por proveedor',
       body: [
-        'Son dos reglas distintas. El mínimo por producto, o MOQ (cantidad mínima de pedido), está en la ficha del producto como **Mínimo por pedido**. Es un piso: si hace falta comprar 60 y el mínimo es 100, se sugieren 100; si hacen falta 130, se sugieren 130. No es un múltiplo. Para pedir cajas cerradas está **Unidades por caja**.',
+        'Son dos reglas distintas. El mínimo por producto, o MOQ (cantidad mínima de pedido), está en la ficha del producto como **Mínimo por pedido**. Es un piso: si hace falta comprar 60 y el mínimo es 100, se sugieren 100; si hacen falta 130, se sugieren 130. No es un múltiplo. Para pedir cajas cerradas está **Unidades por caja**: la cantidad sugerida sube a cajas completas, después de aplicar el mínimo.',
         'El mínimo del proveedor es sobre el pedido entero, y está en su ficha, en **Pedido mínimo y envío**: **Pedido mínimo (monto)** y **Pedido mínimo (unidades)**. Ahí también van **Capacidad por envío (m³)**, **Capacidad por envío (kg)** y **Costo por envío**, para quien llena camiones o contenedores.',
-        'El Panel de compras calcula producto por producto y solo conoce el MOQ. Los datos del proveedor los usa el **Plan con restricciones**, en el mismo Panel: ajusta todas las cantidades juntas al presupuesto, las cajas, las escalas de precio y los mínimos, y dice por qué cambió cada una. Es una propuesta: no crea pedidos.',
+        'El Panel de compras calcula producto por producto y conoce el MOQ y las cajas del producto. Los datos del proveedor los usa el **Plan con restricciones**, en el mismo Panel: ajusta todas las cantidades juntas al presupuesto, las cajas, las escalas de precio y los mínimos, y dice por qué cambió cada una. Es una propuesta: no crea pedidos.',
       ],
       steps: [
         'En la ficha del proveedor llena **Pedido mínimo y envío**.',

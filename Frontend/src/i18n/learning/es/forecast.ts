@@ -137,16 +137,16 @@ export const depth: LessonDepth = {
     },
     {
       title: "Cuánto mueve un ajuste de +30 % por seis días",
-      situation: "Un producto vende 40 por día según el pronóstico. El proveedor tarda 15 días, no hay frecuencia de pedido declarada y el stock de seguridad es 90. Tienes 500 y no viene nada en camino. Ajustas +30 % para los próximos 6 días por una promoción.",
+      situation: "Un producto vende 40 por día según el pronóstico. El proveedor tarda 15 días, no hay frecuencia de pedido declarada (la app supone 7 días, así que se cubren 22) y el stock de seguridad es 90. Tienes 500 y no viene nada en camino. Ajustas +30 % para los próximos 6 días por una promoción.",
       steps: [
         "Parte de la ventana que cubre: 6 ÷ 15 = 0,4.",
         "Multiplicador de la ventana: 1 + 0,4 × 0,30 = 1,12.",
         "Demanda con ajuste: 40 × 1,12 = 44,8 por día.",
-        "Punto de reorden antes: 40 × 15 + 90 = 690. Pedido sugerido antes: 690 - 500 = 190.",
-        "Punto de reorden con ajuste: 44,8 × 15 + 90 = 762. Pedido sugerido con ajuste: 762 - 500 = 262.",
-        "Comprobación: 40 por día × 6 días × 30 % = 72 unidades de más, y 262 - 190 = 72.",
+        "Punto de reorden antes: 40 × 22 + 90 = 970. Pedido sugerido antes: 970 - 500 = 470.",
+        "Punto de reorden con ajuste: 44,8 × 22 + 90 = 1.075,6. Pedido sugerido con ajuste: 1.075,6 - 500 = 575,6, que se redondea a 576.",
+        "Comprobación: la tasa sube 4,8 por día y se proyecta sobre los 22 días que hay que cubrir: 4,8 × 22 = 105,6, y 576 - 470 = 106.",
       ],
-      result: "El ajuste agrega 72 unidades al pedido, exactamente las de la promoción. No sube los 15 días completos, porque los otros 9 son días normales.",
+      result: "El ajuste agrega 106 unidades al pedido. Es menos que subir 30 % los 22 días completos (264), porque solo 6 de los 15 días de entrega son de promoción, pero es más que las 72 unidades que se venderían de más en esos 6 días: la tasa ajustada se aplica a todo el periodo a cubrir.",
     },
     {
       title: "Un producto nuevo por analogía",
@@ -191,7 +191,7 @@ export const depth: LessonDepth = {
         "Pulsan **Simular** en ese evento para ver qué productos no llegarían y antes de qué fecha pedir.",
         "Abren la fila de los cuadernos y leen que un evento activo afecta el cálculo.",
       ],
-      outcome: "El multiplicador de la ventana es 1 + 8 ÷ 20 × 1,5 = 1,6: la demanda sube de 600 a 960 en los 20 días. La diferencia, 360, es 30 × 8 × 1,5. La sugerencia sube en 360 unidades sin tocar el pronóstico guardado.",
+      outcome: "El multiplicador de la ventana es 1 + 8 ÷ 20 × 1,5 = 1,6: la venta diaria pasa de 30 a 48. Como la app supone 7 días de frecuencia de pedido, se cubren 27 días: la demanda sube de 810 a 1.296. La diferencia, 486, es 30 × 0,6 × 27. La sugerencia sube en 486 unidades sin tocar el pronóstico guardado.",
     },
     {
       title: "Un lanzamiento sin historia",
@@ -208,14 +208,14 @@ export const depth: LessonDepth = {
     {
       title: "La flota que compró por adelantado",
       business: "Repuestos para vehículos pesados",
-      situation: "Un filtro vende 6 unidades en los 15 días que tarda el proveedor, muchos días en cero. Una empresa de transporte anuncia 40 unidades para dentro de 10 días y la probabilidad de que compre es 75 %. Hay 10 en stock, el colchón es 5 y no viene nada en camino.",
+      situation: "Un filtro vende 6 unidades en los 15 días que tarda el proveedor, muchos días en cero. Una empresa de transporte anuncia 40 unidades para dentro de 10 días y la probabilidad de que compre es 75 %. Hay 10 en stock, el colchón es 5, no viene nada en camino y la app supone 7 días de frecuencia de pedido (se cubren 22).",
       steps: [
         "En **Inventario**, **Análisis**, **Demanda comprometida**, pulsan **Agregar compromiso**: producto, fecha, 40 unidades, cliente y 75 %.",
         "Abren la fila del filtro y ven el compromiso nombrado en el desglose.",
         "Si el **Panel de compras** advierte que el producto es intermitente, revisan la cantidad con el vendedor de la cuenta antes de aprobar.",
         "Cuando el cliente recoge, pulsan **Marcar cumplido** en el compromiso.",
       ],
-      outcome: "El compromiso suma 40 × 0,75 = 30 unidades. La necesidad pasa de 6 + 5 - 10 = 1 a 6 + 30 + 5 - 10 = 31. Sin el compromiso, el pronóstico no tenía cómo saberlo.",
+      outcome: "El compromiso suma 40 × 0,75 = 30 unidades. La venta normal en los 22 días es 6 ÷ 15 × 22 = 8,8. La necesidad pasa de 8,8 + 5 - 10 = 3,8 (se piden 4) a 8,8 + 30 + 5 - 10 = 33,8 (se piden 34), y la señal pasa de Pedir pronto a Pedir YA. Sin el compromiso, el pronóstico no tenía cómo saberlo.",
     },
     {
       title: "¿Le creemos o no le creemos?",

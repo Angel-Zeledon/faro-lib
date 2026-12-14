@@ -14,25 +14,25 @@ export const depth: LessonDepth = {
       title: "Prazo de entrega e sua variabilidade",
       body: [
         "O **prazo de entrega** são os dias entre fazer o pedido e a mercadoria estar no seu depósito. O StockAI usa o primeiro que encontrar nesta lista: o aprendido com os recebimentos desse fornecedor; o que você digitou no produto; o **Prazo de entrega (dias)** da ficha do fornecedor; e, se não houver nenhum, 15 dias, marcado como suposição.",
-        "Ele é aprendido com 3 recebimentos completos ou mais. Calcula-se a média dos dias entre o pedido e a chegada das últimas unidades e arredonda-se para dias inteiros. A evidência vale mais que o declarado: se o fornecedor promete 7 e chega em 12, o planejamento usa 12.",
-        "A **variabilidade** é o quanto esse prazo muda de uma entrega para outra. Sai dos mesmos recebimentos. Com menos de 3, usa-se **Variabilidade (dias)** da ficha do fornecedor. Se não houver nenhuma, conta como zero e a margem cobre só as mudanças da venda.",
+        "Ele é aprendido com 3 recebimentos completos ou mais. Calcula-se a média dos dias entre o pedido e a chegada das últimas unidades, dando mais peso às entregas recentes: a cada três recebimentos para trás, o peso cai pela metade. Assim um fornecedor que passou a demorar mais é notado logo, e uma entrega atípica não reescreve tudo. O resultado é arredondado para dias inteiros. A evidência vale mais que o declarado: se o fornecedor promete 7 e chega em 12, o planejamento usa 12.",
+        "A **variabilidade** é o quanto esse prazo muda de uma entrega para outra. Sai dos mesmos recebimentos. Com menos de 3, usa-se **Variabilidade (dias)** da ficha do fornecedor. Se não houver nenhuma, não se supõe variabilidade e a margem cobre só as mudanças da venda.",
       ],
       tip: "Em **Fornecedores**, a coluna de aprendizado diz em que ponto cada um está: quantas entregas tem registradas e quantas faltam para o prazo se ajustar sozinho.",
     },
     {
       title: "Cobertura e ponto de pedido",
       body: [
-        "A **cobertura** é o estoque atual dividido pela venda esperada por período. A venda esperada é a média da previsão durante o prazo de entrega, com os eventos e ajustes que caem ali.",
-        "O **ponto de pedido** é o nível em que é hora de pedir: venda por dia × (prazo de entrega + frequência de pedido) + estoque de segurança. A **frequência de pedido** é de quanto em quanto tempo você pede a esse fornecedor e é digitada na ficha dele, em **Frequência de pedido (dias)**. Entra na conta porque o pedido de hoje precisa durar até chegar o seguinte. Vazia conta como zero.",
+        "A **cobertura** é calculada sobre a sua posição, que é o estoque atual mais o que está a caminho e chega dentro do prazo de entrega e da frequência de pedido, dividida pela venda esperada por período. A venda esperada é a média da previsão durante o prazo de entrega, com os eventos e ajustes que caem ali.",
+        "O **ponto de pedido** é o nível em que é hora de pedir: venda por dia × (prazo de entrega + frequência de pedido) + estoque de segurança. A **frequência de pedido** é de quanto em quanto tempo você pede a esse fornecedor e é digitada na ficha dele, em **Frequência de pedido (dias)**. Entra na conta porque o pedido de hoje precisa durar até chegar o seguinte. Se você a deixar vazia, o StockAI usa a que aprendeu dos seus pedidos a esse fornecedor (com 3 ou mais) e, se não houver, supõe 7 dias, o ciclo semanal, e a marca como suposta.",
         "Se a sua conta calcula por semana ou por mês, o StockAI converte os dias para essa unidade antes de multiplicar: 14 dias são 2 semanas. Por isso, ao fazer a conta à mão, use a mesma unidade em tudo.",
       ],
-      warn: "Se você sempre pede a um fornecedor às segundas e a frequência está vazia, a quantidade sugerida fica curta em uma semana de venda.",
+      warn: "Se você pede a um fornecedor a cada 15 dias e não digita a frequência, o StockAI supõe 7 e a quantidade sugerida fica curta em 8 dias de venda.",
     },
     {
       title: "Estoque de segurança e nível de serviço",
       body: [
         "O **estoque de segurança** (ou margem) é o que você tem a mais para duas surpresas: vender mais do que o esperado e o fornecedor atrasar. A fórmula é z × √(T × σd² + d² × σT²). T é prazo de entrega mais frequência de pedido, σd (sigma) é o quanto a venda varia por dia, d é a venda por dia, σT é a variabilidade do prazo de entrega e z é um número que depende do nível de serviço.",
-        "O **nível de serviço** é a segurança de não ficar sem produto enquanto você espera o pedido. De fábrica é 95%. O z vale 1,282 para 90%, 1,645 para 95%, 1,881 para 97% e 2,326 para 99%. Cada ponto a mais custa mais do que o anterior.",
+        "O **nível de serviço** é a segurança de não ficar sem produto enquanto você espera o pedido. De fábrica é 95%. O z vale 1,282 para 90%, 1,645 para 95%, 1,881 para 97% e 2,326 para 99%. Cada ponto a mais custa mais do que o anterior. De fábrica o percentual é por ciclo de pedido: 95% é ficar sem estoque em 1 ciclo de cada 20. A empresa pode medi-lo em **unidades atendidas (fill rate)**, ou seja, despachar 95 de cada 100 unidades pedidas, e então costuma bastar um colchão menor; escolhe-se em **Estoque**, em «O que significa o seu nível de serviço».",
         "Quando o motor conseguiu medir os erros reais da previsão ao longo do prazo de entrega, essa margem medida substitui a parte da venda na fórmula. A parte do fornecedor continua sendo somada. A tela deixa claro: a margem vem dos erros reais e não da fórmula padrão.",
       ],
       tip: "As duas partes se combinam com quadrados, não se somam. Por isso, se uma é muito maior, a outra quase não pesa: reduzir a variabilidade do fornecedor pode baixar mais a margem do que afinar a previsão.",
@@ -44,13 +44,13 @@ export const depth: LessonDepth = {
         "Os números 0,5 e 3 são alterados em **Configurar estoque**, em **Regras do semáforo**, para a empresa toda ou para um fornecedor. O primeiro aceita de 0,1 a 0,95 e o segundo de 1,5 a 12. Antes de salvar você vê quantos produtos mudariam de sinal. **Pedir em breve** não é configurável: para ser avisado antes, aumenta-se o nível de serviço.",
         "Dois casos especiais: um produto com estoque e sem venda prevista fica em **Excesso de estoque**, e um sem estoque e sem venda fica em **OK**, porque não há nada a pedir nem nada parado.",
       ],
-      warn: "O sinal olha o estoque que você tem, não o que está a caminho. Um produto pode continuar em **Pedir JÁ** com quantidade zero porque o que está vindo já cobre a necessidade. Não peça de novo: registre a chegada quando ocorrer.",
+      warn: "O sinal olha a sua posição: o que você tem mais o que está a caminho e chega dentro do prazo de entrega e da frequência de pedido. Um pedido que chega depois ainda não conta, e um que já vem a tempo evita que você peça a mesma coisa duas vezes. Registre a chegada quando ocorrer.",
     },
     {
       title: "Quanto pedir: mínimo, caixas e o que está a caminho",
       body: [
         "Quantidade = ponto de pedido - estoque atual - a caminho, nunca menos que zero, arredondada para cima em unidades inteiras. **A caminho** é o que foi pedido em pedidos abertos menos o que já foi recebido, mais as transferências entre depósitos que vão para lá. Só **Pedir JÁ** e **Pedir em breve** levam quantidade.",
-        "A **compra mínima** (MOQ) é um piso. Se faltam 520 e o mínimo é 500, sugerem-se 520, não 1.000. Se faltam 13 e o mínimo é 60, sugerem-se 60. Um fornecedor que só vende caixas fechadas é outra coisa: isso é anotado em **Unidades por caixa** do produto e respeitado pelo **Plano com restrições** do **Painel de compras**.",
+        "A **compra mínima** (MOQ) é um piso. Se faltam 520 e o mínimo é 500, sugerem-se 520, não 1.000. Se faltam 13 e o mínimo é 60, sugerem-se 60. Um fornecedor que só vende caixas fechadas é outra coisa: isso é anotado em **Unidades por caixa** do produto e a quantidade sobe para caixas inteiras, depois de aplicado o mínimo. Se faltam 37 e a caixa traz 24, sugerem-se 48: duas caixas. O **Plano com restrições** do **Painel de compras** também as respeita quando ajusta tudo junto.",
         "O StockAI não calcula o lote econômico (EOQ), uma fórmula dos livros que busca a quantidade que equilibra o custo de fazer pedidos com o de guardar. Ele pede o necessário para voltar ao ponto de pedido e, se há descontos por quantidade, avalia à parte se vale subir.",
       ],
       tip: "Para refazer a conta, abra a linha do produto em **Estoque** e leia **Como esta recomendação foi calculada**: os passos estão na mesma ordem desta lição.",
@@ -86,7 +86,7 @@ export const depth: LessonDepth = {
   examples: [
     {
       title: "Ponto de pedido e quantidade, passo a passo",
-      situation: "Um produto vende 20 por dia e essa venda varia 6 por dia. O fornecedor leva 12 dias, com variabilidade de 2. Você pede a cada 7 dias. Nível de serviço de 95%. Há 250 em estoque e 60 a caminho. A compra mínima é 1.",
+      situation: "Um produto vende 20 por dia e essa venda varia 6 por dia. O fornecedor leva 12 dias, com variabilidade de 2. Você pede a cada 7 dias. Nível de serviço de 95%. Há 250 em estoque e 60 a caminho, que chegam dentro dessa janela. A compra mínima é 1.",
       table: {
         head: ["Peça", "Conta", "Resultado"],
         rows: [
@@ -102,8 +102,8 @@ export const depth: LessonDepth = {
         "Raiz de 2.284: 47,79. Vezes 1,645: 78,62.",
         "Quantidade: 458,62 - 250 - 60 = 148,62.",
         "Arredonda-se para cima: 149.",
-        "Cobertura: 250 ÷ 20 = 12,5 dias. O ponto de pedido em dias é 458,62 ÷ 20 = 22,9 e a metade do prazo de entrega é 6.",
-        "12,5 não é menor que 6 e é menor que 22,9.",
+        "Posição: 250 + 60 = 310 unidades. Cobertura: 310 ÷ 20 = 15,5 dias. O ponto de pedido em dias é 458,62 ÷ 20 = 22,9 e a metade do prazo de entrega é 6.",
+        "15,5 não é menor que 6 e é menor que 22,9.",
       ],
       result: "Sinal **Pedir em breve**, quantidade 149. Quem manda na margem é o fornecedor: a parte dele (1.600) pesa mais que o dobro da parte da venda (684).",
     },
@@ -185,14 +185,14 @@ export const depth: LessonDepth = {
     {
       title: "O fornecedor que diz sete e leva doze",
       business: "Distribuidora de bebidas",
-      situation: "Um refrigerante vende 40 por dia e essa venda varia 10. A ficha do fornecedor diz 7 dias, sem variabilidade. Registram três chegadas completas: 9, 14 e 13 dias. Há 500 em estoque.",
+      situation: "Um refrigerante vende 40 por dia e essa venda varia 10. A ficha do fornecedor diz 7 dias, sem variabilidade. Registram três chegadas completas, nesta ordem: 9, 14 e 13 dias. Há 500 em estoque e ninguém digitou a frequência de pedido, então o StockAI supõe 7 dias.",
       steps: [
         "Cada vez que chega mercadoria, em **Pedidos** usam **Registrar chegada** com o pedido completo.",
         "Em **Fornecedores** veem que o aprendizado chegou a três entregas.",
         "Em **Estoque** abrem o refrigerante: o prazo de entrega diz que foi aprendido.",
         "Conversam com o fornecedor com os três dados na mão.",
       ],
-      outcome: "Média: (9 + 14 + 13) ÷ 3 = 12 dias, variabilidade 2,65. O ponto de pedido passa de 40 × 7 + 1,645 × 10 × √7 = 323,52 para 480 + 183,18 = 663,18. Com 500 em estoque, o sinal passa de **OK** para **Pedir em breve**, com 164 unidades. Antes, o pedido sairia tarde.",
+      outcome: "Média ponderada para o recente (13, 14 e 9, a mais nova primeiro): 12,3 dias, arredondados para 12; variabilidade 2,46. O ponto de pedido passa de 40 × 14 + 61,55 = 621,55 para 40 × 19 + 177,33 = 937,33. Com 500 em estoque, o sinal continua em **Pedir em breve**, mas a quantidade passa de 122 para 438 unidades. Antes, o pedido sairia curto.",
     },
     {
       title: "A temporada que não vendeu",
@@ -207,16 +207,16 @@ export const depth: LessonDepth = {
       outcome: "Há 400 × 12 = 4.800 imobilizados. A 20% ao ano, que o StockAI usa como custo de manter, são 960 por ano ou 80 por mês enquanto não vendem. Com esse número decidem quanto desconto vale a pena dar.",
     },
     {
-      title: "Treze necessárias e mínimo de sessenta",
+      title: "Quarenta e uma necessárias e mínimo de sessenta",
       business: "Clínica veterinária que vende ração",
-      situation: "Uma ração vende 4 por dia, o fornecedor leva 15 dias, a margem é 15 e há 62 sacos. O mínimo do fornecedor é 60.",
+      situation: "Uma ração vende 4 por dia, o fornecedor leva 15 dias, você pede a cada 7, a margem é 15 e há 62 sacos. O mínimo do fornecedor é 60.",
       steps: [
-        "Em **Estoque** abrem a linha: ponto de pedido 4 × 15 + 15 = 75.",
-        "Leem «Antes de arredondar»: 75 - 62 = 13, e abaixo o arredondamento ao mínimo do fornecedor: 60.",
+        "Em **Estoque** abrem a linha: ponto de pedido 4 × (15 + 7) + 15 = 103.",
+        "Leem «Antes de arredondar»: 103 - 62 = 41, e abaixo o arredondamento ao mínimo do fornecedor: 60.",
         "Calculam o que acontece depois: (62 + 60) ÷ 4 = 30,5 dias.",
         "Anotam para pedir ao fornecedor um mínimo menor ou uma faixa de preço.",
       ],
-      outcome: "O limite de excesso é o maior entre 3 × 15 = 45 dias e 2 × 18,75 = 37,5 dias, ou seja, 45. Com 30,5 dias, o produto fica em **OK**: aceitar o mínimo é razoável. A compra é de 60 porque o mínimo é um piso.",
+      outcome: "O limite de excesso é o maior entre 3 × 15 = 45 dias e 2 × 25,75 = 51,5 dias, ou seja, 51,5. Com 30,5 dias, o produto fica em **OK**: aceitar o mínimo é razoável. A compra é de 60 porque o mínimo é um piso.",
     },
     {
       title: "Quatro dias sem arroz",
@@ -242,11 +242,11 @@ export const depth: LessonDepth = {
     },
     {
       wrong: "Deixar a frequência de pedido vazia quando se compra a cada quinzena.",
-      instead: "Digite-a na ficha do fornecedor. Sem ela, a quantidade dura até o pedido chegar, mas não até o seguinte.",
+      instead: "Digite-a na ficha do fornecedor. Sem ela, o StockAI supõe 7 dias e a quantidade dura uma semana depois da entrega, não até o pedido seguinte.",
     },
     {
       wrong: "Tratar o mínimo do fornecedor como se fosse um múltiplo e pedir 1.000 quando faltavam 520.",
-      instead: "O mínimo é um piso. Se o fornecedor vende só caixas fechadas, anote as **Unidades por caixa** e use o Plano com restrições.",
+      instead: "O mínimo é um piso. Se o fornecedor vende só caixas fechadas, anote as **Unidades por caixa** e a quantidade sugerida sobe sozinha para caixas inteiras.",
     },
     {
       wrong: "Comprar mais só porque o preço por unidade cai.",
@@ -282,7 +282,7 @@ export const depth: LessonDepth = {
   faq: [
     {
       q: "Por que meu produto continua em Pedir JÁ se já fiz o pedido?",
-      a: "O sinal compara o estoque que você tem hoje com o prazo de entrega. O que está a caminho é descontado da quantidade, não do sinal. Por isso pode dizer **Pedir JÁ** e não sugerir unidades.",
+      a: "O sinal olha a sua posição: o estoque mais o que está a caminho e chega dentro do prazo de entrega mais a frequência de pedido. Se o pedido chega depois dessa janela, ou é pequeno demais para levar a posição acima da metade do prazo de entrega, o cartão continua em **Pedir JÁ**. Quando conta, o cartão desce para Pedir em breve ou OK.",
     },
     {
       q: "Os 95% querem dizer que a previsão acerta 95% das vezes?",

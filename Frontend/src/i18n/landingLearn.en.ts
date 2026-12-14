@@ -238,7 +238,7 @@ export const en: LearnCopy = {
         'The global model learns from your whole catalog and helps products with little history.',
         'The label of each product decides which models compete, among the ones you turned on.',
       ],
-      inApp: 'When you set up a training run, you choose which models to turn on. In the results, each product shows which one won and its error, and you can see the comparison among those that competed.',
+      inApp: 'When you set up a training run, you choose which models to turn on. In the results, each product shows which one won and its error, and you can see the comparison among those that competed. By default the app trains LightGBM, XGBoost, Prophet, Croston and the global model (and ETS in the "More accurate" mode); ARIMA, SARIMAX, LSTM and TSB are available through the API only.',
     },
 
     // ── 4. Intermittent demand ─────────────────────────────────────────────
@@ -384,33 +384,33 @@ export const en: LearnCopy = {
         {
           h: 'The reorder point and the signal',
           p: [
-            'The reorder point is what will sell during the lead time plus the cushion. When your stock (plus what is on the way) falls below that, it is time to order.',
+            'The reorder point is what will sell during the lead time and until the next order can arrive, plus the cushion. When your stock (plus what is on the way) falls below that, it is time to order.',
             'The signal translates this into days of coverage: **ORDER NOW** if what you have does not last even half the lead time; **ORDER SOON** if you have already crossed the reorder point; **OK** if you are fine; **OVERSTOCK** if you have more than you need for a good while. The thresholds can be adjusted.',
           ],
         },
         {
           h: 'The lead time that is learned',
           p: [
-            'At first StockAI uses the lead time you enter for each supplier (or 15 days if there is none). Each time you record a receipt, it stores how many days it actually took. From the third receipt on it uses the real average, and the variation between deliveries feeds the part of the cushion that covers the supplier.',
+            'At first StockAI uses the lead time you enter for each supplier (or 15 days if there is none). Each time you record a receipt, it stores how many days it actually took. From the third receipt on it uses the real average, which gives more weight to recent deliveries (every three receipts back, the weight is halved), so a supplier that has started taking longer shows up soon; and the variation between deliveries feeds the part of the cushion that covers the supplier.',
           ],
         },
         {
           h: 'The suggested quantity',
           p: [
-            'If the signal is ORDER NOW or ORDER SOON, the quantity is what will sell during the lead time plus the cushion, minus what you have and what is already on the way. If the supplier has a minimum order, the quantity never falls below it. For any other signal, the suggestion is zero.',
+            'If the signal is ORDER NOW or ORDER SOON, the quantity is what will sell during the lead time and until the next order, plus the cushion, minus what you have and what is already on the way. If the supplier has a minimum order, the quantity never falls below it, and if the product comes in cases, it is rounded up to whole cases. For any other signal, the suggestion is zero.',
           ],
         },
       ],
       callouts: [
-        { kind: 'formula', section: 2, after: 1, label: 'The cushion math', lines: ['part from sales = z × daily variation × √lead time', 'part from supplier = z × daily sales × variation in lead time', 'cushion = √(part from sales² + part from supplier²)', 'z comes from the service level: 90% → 1.28 · 95% → 1.64 · 99% → 2.33'] },
-        { kind: 'formula', section: 3, after: 0, label: 'The reorder point', lines: ['reorder point = daily sales × lead time + cushion'] },
-        { kind: 'example', section: 3, after: 1, label: 'Example (invented numbers)', lines: ['You sell 10 a day, the supplier takes 12 days, the cushion comes to 25.', 'Reorder point = 10 × 12 + 25 = 145 units.', 'With 150 in the warehouse you are fine; with 140, it is time to order.'] },
+        { kind: 'formula', section: 2, after: 1, label: 'The cushion math', lines: ['part from sales = z × daily variation × √(lead time + order frequency)', 'part from supplier = z × daily sales × variation in lead time', 'cushion = √(part from sales² + part from supplier²)', 'z comes from the service level: 90% → 1.28 · 95% → 1.64 · 99% → 2.33'] },
+        { kind: 'formula', section: 3, after: 0, label: 'The reorder point', lines: ['reorder point = daily sales × (lead time + order frequency) + cushion', 'order frequency = how often you order from that supplier; if you do not know, StockAI assumes 7 days'] },
+        { kind: 'example', section: 3, after: 1, label: 'Example (invented numbers)', lines: ['You sell 10 a day, the supplier takes 12 days, you order from it every 7 and the cushion comes to 25.', 'Reorder point = 10 × (12 + 7) + 25 = 215 units.', 'With 250 in the warehouse you are fine; with 200, it is time to order.'] },
       ],
       sim: { key: 'buying', section: 1, after: 2 },
       takeaways: [
         'The service level is how much risk you accept; 95% by default.',
         'The cushion combines the variation in sales and in the supplier, and grows fast near 100%.',
-        'Reorder point = sales during the lead time + cushion.',
+        'Reorder point = sales during the lead time and the next order + cushion.',
         'The lead time of each supplier is learned from your receipts, starting with the third one.',
       ],
       inApp: 'In Inventory, each product shows its signal, its reorder point, its cushion and where the lead time came from (yours or learned). The suggested quantity arrives ready in the Purchasing cart.',
@@ -455,7 +455,7 @@ export const en: LearnCopy = {
       title: 'Calculate a cushion',
       lead: 'Move the service level and the variation, and watch how the cushion and the reorder point change.',
       chartLabel: 'Stock running down day by day, with the reorder point and the cushion marked',
-      note: 'Simulation with invented numbers and the same formula StockAI uses when it has not yet measured the errors of your forecast.',
+      note: 'Simulation with invented numbers and the same formula StockAI uses when it has not yet measured the errors of your forecast. It assumes you order from the supplier every 7 days, which is what StockAI assumes if you do not say otherwise.',
       labels: {
         demand: 'Average sales per day', sd: 'Daily variation in sales', lead: 'Supplier lead time (days)',
         leadSd: 'Variation in lead time (days)', service: 'Service level', stock: 'Stock',

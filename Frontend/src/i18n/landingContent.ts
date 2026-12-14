@@ -16,7 +16,7 @@
  * The sample tables are INVENTED, on purpose and labelled as such. Each row was
  * worked out by hand with the published rule (`_calc_signal` in
  * backend/inventory/service.py): PEDIR YA under half the lead time of cover;
- * PEDIR PRONTO up to the reorder point (lead time + safety cushion, in days);
+ * PEDIR PRONTO up to the reorder point (lead time + review period + safety cushion, in days);
  * SOBRESTOCK from the larger of 3 x lead time and 2 x the reorder point; OK in
  * between. Change a number and recompute the row, or the example lies.
  */
@@ -132,7 +132,7 @@ const es: ContentCopy = {
     related: 'Sigue leyendo',
     sampleBadge: 'Datos de ejemplo',
     sampleHead: ['Producto', 'Venta por día', 'Existencias', 'Plazo del proveedor', 'Punto de reorden', 'Cobertura', 'Señal'],
-    sampleDisclaimer: 'Datos de ejemplo, inventados para ilustrar la regla: no son de un cliente ni un resultado medido. La cobertura es existencias ÷ venta por día; el punto de reorden es el plazo más el colchón de seguridad, en días.',
+    sampleDisclaimer: 'Datos de ejemplo, inventados para ilustrar la regla: no son de un cliente ni un resultado medido. La cobertura es existencias ÷ venta por día; el punto de reorden es el plazo, más el periodo de revisión (7 días si no lo declaras) y el colchón de seguridad, en días.',
     readingLabel: 'Cómo leer el ejemplo',
     ctaTrial: 'Probar sin registrarme',
     ctaSignup: 'Crear cuenta',
@@ -182,12 +182,12 @@ const es: ContentCopy = {
         sampleTitle: 'Una mañana de ejemplo',
         sampleLead: 'Cuatro productos de un distribuidor imaginario, tal como los ordena StockAI.',
         sampleRows: [
-          { product: 'Aceite 900 ml (caja)', daily: '12', stock: '30', lead: '7 días', reorder: '10 días', cover: '2,5 días', signal: 0 },
-          { product: 'Arroz 1 kg (saco)', daily: '18', stock: '110', lead: '7 días', reorder: '10 días', cover: '6,1 días', signal: 1 },
-          { product: 'Atún en lata (caja)', daily: '40', stock: '700', lead: '10 días', reorder: '14 días', cover: '17,5 días', signal: 2 },
-          { product: 'Galletas surtidas (caja)', daily: '9', stock: '600', lead: '8 días', reorder: '11 días', cover: '66,7 días', signal: 3 },
+          { product: 'Aceite 900 ml (caja)', daily: '12', stock: '30', lead: '7 días', reorder: '17 días', cover: '2,5 días', signal: 0 },
+          { product: 'Arroz 1 kg (saco)', daily: '18', stock: '110', lead: '7 días', reorder: '17 días', cover: '6,1 días', signal: 1 },
+          { product: 'Atún en lata (caja)', daily: '40', stock: '1000', lead: '10 días', reorder: '20 días', cover: '25,0 días', signal: 2 },
+          { product: 'Galletas surtidas (caja)', daily: '9', stock: '600', lead: '8 días', reorder: '18 días', cover: '66,7 días', signal: 3 },
         ],
-        sampleReading: 'El aceite alcanza para 2,5 días y el proveedor tarda 7: ya vas tarde, es PEDIR YA. El arroz aguanta 6,1 días, bajo su punto de reorden de 10: toca pedir ahora. Las galletas cubren más de dos meses con un proveedor que tarda 8 días: es dinero parado, SOBRESTOCK.',
+        sampleReading: 'El aceite alcanza para 2,5 días y el proveedor tarda 7: ya vas tarde, es PEDIR YA. El arroz aguanta 6,1 días, bajo su punto de reorden de 17: toca pedir ahora. Las galletas cubren más de dos meses con un proveedor que tarda 8 días: es dinero parado, SOBRESTOCK.',
         limitsTitle: 'Lo que conviene saber',
         limits: [
           'StockAI no factura ni lleva tu contabilidad: lee tus ventas y te dice qué comprar.',
@@ -219,12 +219,12 @@ const es: ContentCopy = {
         sampleTitle: 'Una mañana de ejemplo',
         sampleLead: 'Cuatro productos de una ferretería imaginaria, tal como los ordena StockAI.',
         sampleRows: [
-          { product: 'Cemento 50 kg (saco)', daily: '30', stock: '60', lead: '5 días', reorder: '7 días', cover: '2,0 días', signal: 0 },
-          { product: 'Cable THHN 12 (rollo)', daily: '4', stock: '36', lead: '12 días', reorder: '16 días', cover: '9,0 días', signal: 1 },
-          { product: 'Pintura látex (galón)', daily: '6', stock: '150', lead: '10 días', reorder: '14 días', cover: '25,0 días', signal: 2 },
-          { product: 'Llave de paso 1/2 in', daily: '0,5', stock: '120', lead: '15 días', reorder: '20 días', cover: '240 días', signal: 3 },
+          { product: 'Cemento 50 kg (saco)', daily: '30', stock: '60', lead: '5 días', reorder: '15 días', cover: '2,0 días', signal: 0 },
+          { product: 'Cable THHN 12 (rollo)', daily: '4', stock: '36', lead: '12 días', reorder: '22 días', cover: '9,0 días', signal: 1 },
+          { product: 'Pintura látex (galón)', daily: '6', stock: '150', lead: '10 días', reorder: '20 días', cover: '25,0 días', signal: 2 },
+          { product: 'Llave de paso 1/2 in', daily: '0,5', stock: '120', lead: '15 días', reorder: '25 días', cover: '240 días', signal: 3 },
         ],
-        sampleReading: 'El cemento tiene 2 días de cobertura y su proveedor tarda 5: PEDIR YA. El cable está por debajo de su punto de reorden de 16 días: PEDIR PRONTO. La llave de paso se vende media unidad por día y hay 240 días de existencias: SOBRESTOCK, capital que no se mueve.',
+        sampleReading: 'El cemento tiene 2 días de cobertura y su proveedor tarda 5: PEDIR YA. El cable está por debajo de su punto de reorden de 22 días: PEDIR PRONTO. La llave de paso se vende media unidad por día y hay 240 días de existencias: SOBRESTOCK, capital que no se mueve.',
         limitsTitle: 'Lo que conviene saber',
         limits: [
           'Un producto nuevo, sin historial, no tiene pronóstico: aparece como SIN DATOS hasta juntar al menos 20 periodos de venta.',
@@ -256,10 +256,10 @@ const es: ContentCopy = {
         sampleTitle: 'Una mañana de ejemplo',
         sampleLead: 'Cuatro productos de una farmacia imaginaria, tal como los ordena StockAI.',
         sampleRows: [
-          { product: 'Loratadina 10 mg (caja)', daily: '14', stock: '20', lead: '3 días', reorder: '5 días', cover: '1,4 días', signal: 0 },
-          { product: 'Suero oral (sobre)', daily: '9', stock: '32', lead: '4 días', reorder: '6 días', cover: '3,6 días', signal: 1 },
-          { product: 'Ibuprofeno 400 mg (caja)', daily: '20', stock: '160', lead: '3 días', reorder: '5 días', cover: '8,0 días', signal: 2 },
-          { product: 'Crema antimicótica (tubo)', daily: '1,5', stock: '150', lead: '5 días', reorder: '7 días', cover: '100 días', signal: 3 },
+          { product: 'Loratadina 10 mg (caja)', daily: '14', stock: '20', lead: '3 días', reorder: '13 días', cover: '1,4 días', signal: 0 },
+          { product: 'Suero oral (sobre)', daily: '9', stock: '32', lead: '4 días', reorder: '14 días', cover: '3,6 días', signal: 1 },
+          { product: 'Ibuprofeno 400 mg (caja)', daily: '20', stock: '400', lead: '3 días', reorder: '13 días', cover: '20,0 días', signal: 2 },
+          { product: 'Crema antimicótica (tubo)', daily: '1,5', stock: '150', lead: '5 días', reorder: '15 días', cover: '100 días', signal: 3 },
         ],
         sampleReading: 'La loratadina cubre 1,4 días con un proveedor que tarda 3: PEDIR YA. La crema cubre 100 días y su proveedor entrega en 5: SOBRESTOCK, el producto que más conviene no volver a pedir hasta que baje.',
         limitsTitle: 'Lo que conviene saber',
@@ -293,12 +293,12 @@ const es: ContentCopy = {
         sampleTitle: 'Una mañana de ejemplo',
         sampleLead: 'Cuatro referencias de una casa de repuestos imaginaria, tal como las ordena StockAI.',
         sampleRows: [
-          { product: 'Filtro de aceite (modelo común)', daily: '16', stock: '40', lead: '6 días', reorder: '9 días', cover: '2,5 días', signal: 0 },
-          { product: 'Pastillas de freno delanteras', daily: '8', stock: '60', lead: '10 días', reorder: '14 días', cover: '7,5 días', signal: 1 },
-          { product: 'Banda de distribución', daily: '3', stock: '90', lead: '14 días', reorder: '19 días', cover: '30,0 días', signal: 2 },
-          { product: 'Rótula (modelo descontinuado)', daily: '0,2', stock: '40', lead: '21 días', reorder: '28 días', cover: '200 días', signal: 3 },
+          { product: 'Filtro de aceite (modelo común)', daily: '16', stock: '40', lead: '6 días', reorder: '16 días', cover: '2,5 días', signal: 0 },
+          { product: 'Pastillas de freno delanteras', daily: '8', stock: '60', lead: '10 días', reorder: '20 días', cover: '7,5 días', signal: 1 },
+          { product: 'Banda de distribución', daily: '3', stock: '90', lead: '14 días', reorder: '24 días', cover: '30,0 días', signal: 2 },
+          { product: 'Rótula (modelo descontinuado)', daily: '0,2', stock: '40', lead: '21 días', reorder: '31 días', cover: '200 días', signal: 3 },
         ],
-        sampleReading: 'El filtro cubre 2,5 días con un proveedor que tarda 6: PEDIR YA. Las pastillas, con 7,5 días de cobertura y un plazo de 10, ya están por debajo del punto de reorden de 14. La rótula tiene 200 días de existencias para una pieza que casi no se mueve: SOBRESTOCK.',
+        sampleReading: 'El filtro cubre 2,5 días con un proveedor que tarda 6: PEDIR YA. Las pastillas, con 7,5 días de cobertura y un plazo de 10, ya están por debajo del punto de reorden de 20. La rótula tiene 200 días de existencias para una pieza que casi no se mueve: SOBRESTOCK.',
         limitsTitle: 'Lo que conviene saber',
         limits: [
           'StockAI no trae un catálogo de equivalencias ni compatibilidad por modelo de vehículo: trabaja con tus códigos.',
@@ -330,9 +330,9 @@ const es: ContentCopy = {
         sampleTitle: 'Una mañana de ejemplo',
         sampleLead: 'El mismo producto en tres tiendas de un retail imaginario. Plazo de 12 días y punto de reorden de 16 días en las tres.',
         sampleRows: [
-          { product: 'Camiseta básica, Tienda Centro', daily: '10', stock: '25', lead: '12 días', reorder: '16 días', cover: '2,5 días', signal: 0 },
-          { product: 'Camiseta básica, Tienda Sur', daily: '6', stock: '120', lead: '12 días', reorder: '16 días', cover: '20,0 días', signal: 2 },
-          { product: 'Camiseta básica, Tienda Norte', daily: '4', stock: '260', lead: '12 días', reorder: '16 días', cover: '65,0 días', signal: 3 },
+          { product: 'Camiseta básica, Tienda Centro', daily: '10', stock: '25', lead: '12 días', reorder: '22 días', cover: '2,5 días', signal: 0 },
+          { product: 'Camiseta básica, Tienda Sur', daily: '6', stock: '150', lead: '12 días', reorder: '22 días', cover: '25,0 días', signal: 2 },
+          { product: 'Camiseta básica, Tienda Norte', daily: '4', stock: '260', lead: '12 días', reorder: '22 días', cover: '65,0 días', signal: 3 },
         ],
         sampleReading: 'Centro se queda sin producto en 2,5 días; Norte tiene para más de dos meses. Antes de comprar, StockAI propone un traslado desde Norte, que después de prestar conserva al menos 30 días de cobertura (120 unidades) y por eso puede ceder hasta 140. Sur está en OK y no presta: se quedaría por debajo de los 30 días.',
         limitsTitle: 'Lo que conviene saber',
@@ -399,7 +399,7 @@ const es: ContentCopy = {
     steps: [
       { title: '1. Se revisa tu archivo', desc: 'Antes de entrenar se mira cada producto: fechas que faltan, valores atípicos, historial insuficiente. Si el archivo daría un pronóstico equivocado, no corre hasta que elijas cómo corregirlo.' },
       { title: '2. Cada producto se clasifica por cómo se vende', desc: 'Estable, estacional, intermitente o volátil. Con eso se elige qué modelos compiten: no se entrena uno que tú no hayas activado, ni uno que no encaje con el patrón.' },
-      { title: '3. Los modelos compiten sobre tu historial', desc: 'Hasta nueve modelos: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, una red neuronal LSTM y un modelo global que aprende de todo tu catálogo. A cada uno se le esconde un tramo del final de tu historial y se le pide pronosticarlo, en varios cortes.' },
+      { title: '3. Los modelos compiten sobre tu historial', desc: 'La aplicación entrena de fábrica cinco: LightGBM por producto, XGBoost, Prophet, Croston y un modelo global que aprende de todo tu catálogo (ETS se suma en el modo «Más preciso»). ARIMA, SARIMAX, la red neuronal LSTM y TSB existen en el motor y se usan por la API. A cada uno se le esconde un tramo del final de tu historial y se le pide pronosticarlo, en varios cortes.' },
       { title: '4. Gana el que menos cuesta equivocarse', desc: 'El ganador se elige con un costo en el que quedarse sin producto pesa tres veces más que sobrar. Y se compara contra dos pronósticos ingenuos (repetir el último valor y repetir la temporada anterior): si uno de ellos se equivoca menos en un producto, ese producto queda marcado.' },
       { title: '5. El ganador se vuelve a entrenar con todo', desc: 'Se reentrena con el historial completo, incluidas tus últimas semanas, y proyecta la demanda con un rango probable alrededor.' },
       { title: '6. Se cruza con tus existencias y tu proveedor', desc: 'La demanda pronosticada, las existencias, lo que viene en camino y el plazo del proveedor dan la cobertura, el punto de reorden, la señal y la cantidad sugerida.' },
@@ -566,7 +566,7 @@ const en: ContentCopy = {
     related: 'Keep reading',
     sampleBadge: 'Sample data',
     sampleHead: ['Product', 'Sales per day', 'On hand', 'Supplier lead time', 'Reorder point', 'Cover', 'Signal'],
-    sampleDisclaimer: 'Sample data, invented to illustrate the rule: not from a customer and not a measured result. Cover is on-hand ÷ sales per day; the reorder point is the lead time plus the safety cushion, in days.',
+    sampleDisclaimer: 'Sample data, invented to illustrate the rule: not from a customer and not a measured result. Cover is on-hand ÷ sales per day; the reorder point is the lead time, plus the review period (7 days if you do not declare one) and the safety cushion, in days.',
     readingLabel: 'How to read the example',
     ctaTrial: 'Try without signing up',
     ctaSignup: 'Create an account',
@@ -616,12 +616,12 @@ const en: ContentCopy = {
         sampleTitle: 'A sample morning',
         sampleLead: 'Four products of an imaginary distributor, as StockAI orders them.',
         sampleRows: [
-          { product: 'Cooking oil 900 ml (case)', daily: '12', stock: '30', lead: '7 days', reorder: '10 days', cover: '2.5 days', signal: 0 },
-          { product: 'Rice 1 kg (sack)', daily: '18', stock: '110', lead: '7 days', reorder: '10 days', cover: '6.1 days', signal: 1 },
-          { product: 'Canned tuna (case)', daily: '40', stock: '700', lead: '10 days', reorder: '14 days', cover: '17.5 days', signal: 2 },
-          { product: 'Assorted cookies (case)', daily: '9', stock: '600', lead: '8 days', reorder: '11 days', cover: '66.7 days', signal: 3 },
+          { product: 'Cooking oil 900 ml (case)', daily: '12', stock: '30', lead: '7 days', reorder: '17 days', cover: '2.5 days', signal: 0 },
+          { product: 'Rice 1 kg (sack)', daily: '18', stock: '110', lead: '7 days', reorder: '17 days', cover: '6.1 days', signal: 1 },
+          { product: 'Canned tuna (case)', daily: '40', stock: '1000', lead: '10 days', reorder: '20 days', cover: '25.0 days', signal: 2 },
+          { product: 'Assorted cookies (case)', daily: '9', stock: '600', lead: '8 days', reorder: '18 days', cover: '66.7 days', signal: 3 },
         ],
-        sampleReading: 'The oil lasts 2.5 days and the supplier takes 7: you are already late, PEDIR YA. The rice holds 6.1 days, under its 10-day reorder point: time to order. The cookies cover over two months with a supplier who takes 8 days: money sitting still, SOBRESTOCK.',
+        sampleReading: 'The oil lasts 2.5 days and the supplier takes 7: you are already late, PEDIR YA. The rice holds 6.1 days, under its 17-day reorder point: time to order. The cookies cover over two months with a supplier who takes 8 days: money sitting still, SOBRESTOCK.',
         limitsTitle: 'Worth knowing',
         limits: [
           'StockAI does not invoice or keep your books: it reads your sales and tells you what to buy.',
@@ -653,12 +653,12 @@ const en: ContentCopy = {
         sampleTitle: 'A sample morning',
         sampleLead: 'Four products of an imaginary hardware store, as StockAI orders them.',
         sampleRows: [
-          { product: 'Cement 50 kg (sack)', daily: '30', stock: '60', lead: '5 days', reorder: '7 days', cover: '2.0 days', signal: 0 },
-          { product: 'THHN 12 cable (roll)', daily: '4', stock: '36', lead: '12 days', reorder: '16 days', cover: '9.0 days', signal: 1 },
-          { product: 'Latex paint (gallon)', daily: '6', stock: '150', lead: '10 days', reorder: '14 days', cover: '25.0 days', signal: 2 },
-          { product: 'Stop valve 1/2 in', daily: '0.5', stock: '120', lead: '15 days', reorder: '20 days', cover: '240 days', signal: 3 },
+          { product: 'Cement 50 kg (sack)', daily: '30', stock: '60', lead: '5 days', reorder: '15 days', cover: '2.0 days', signal: 0 },
+          { product: 'THHN 12 cable (roll)', daily: '4', stock: '36', lead: '12 days', reorder: '22 days', cover: '9.0 days', signal: 1 },
+          { product: 'Latex paint (gallon)', daily: '6', stock: '150', lead: '10 days', reorder: '20 days', cover: '25.0 days', signal: 2 },
+          { product: 'Stop valve 1/2 in', daily: '0.5', stock: '120', lead: '15 days', reorder: '25 days', cover: '240 days', signal: 3 },
         ],
-        sampleReading: 'Cement has 2 days of cover and its supplier takes 5: PEDIR YA. The cable is under its 16-day reorder point: PEDIR PRONTO. The stop valve sells half a unit a day and there are 240 days of stock: SOBRESTOCK, capital that does not move.',
+        sampleReading: 'Cement has 2 days of cover and its supplier takes 5: PEDIR YA. The cable is under its 22-day reorder point: PEDIR PRONTO. The stop valve sells half a unit a day and there are 240 days of stock: SOBRESTOCK, capital that does not move.',
         limitsTitle: 'Worth knowing',
         limits: [
           'A new product with no history has no forecast: it shows as SIN DATOS until it gathers at least 20 periods of sales.',
@@ -690,10 +690,10 @@ const en: ContentCopy = {
         sampleTitle: 'A sample morning',
         sampleLead: 'Four products of an imaginary pharmacy, as StockAI orders them.',
         sampleRows: [
-          { product: 'Loratadine 10 mg (box)', daily: '14', stock: '20', lead: '3 days', reorder: '5 days', cover: '1.4 days', signal: 0 },
-          { product: 'Oral rehydration (sachet)', daily: '9', stock: '32', lead: '4 days', reorder: '6 days', cover: '3.6 days', signal: 1 },
-          { product: 'Ibuprofen 400 mg (box)', daily: '20', stock: '160', lead: '3 days', reorder: '5 days', cover: '8.0 days', signal: 2 },
-          { product: 'Antifungal cream (tube)', daily: '1.5', stock: '150', lead: '5 days', reorder: '7 days', cover: '100 days', signal: 3 },
+          { product: 'Loratadine 10 mg (box)', daily: '14', stock: '20', lead: '3 days', reorder: '13 days', cover: '1.4 days', signal: 0 },
+          { product: 'Oral rehydration (sachet)', daily: '9', stock: '32', lead: '4 days', reorder: '14 days', cover: '3.6 days', signal: 1 },
+          { product: 'Ibuprofen 400 mg (box)', daily: '20', stock: '400', lead: '3 days', reorder: '13 days', cover: '20.0 days', signal: 2 },
+          { product: 'Antifungal cream (tube)', daily: '1.5', stock: '150', lead: '5 days', reorder: '15 days', cover: '100 days', signal: 3 },
         ],
         sampleReading: 'Loratadine covers 1.4 days with a supplier who takes 3: PEDIR YA. The cream covers 100 days and its supplier delivers in 5: SOBRESTOCK, the product you should not reorder until it comes down.',
         limitsTitle: 'Worth knowing',
@@ -727,12 +727,12 @@ const en: ContentCopy = {
         sampleTitle: 'A sample morning',
         sampleLead: 'Four references of an imaginary parts house, as StockAI orders them.',
         sampleRows: [
-          { product: 'Oil filter (common model)', daily: '16', stock: '40', lead: '6 days', reorder: '9 days', cover: '2.5 days', signal: 0 },
-          { product: 'Front brake pads', daily: '8', stock: '60', lead: '10 days', reorder: '14 days', cover: '7.5 days', signal: 1 },
-          { product: 'Timing belt', daily: '3', stock: '90', lead: '14 days', reorder: '19 days', cover: '30.0 days', signal: 2 },
-          { product: 'Ball joint (discontinued model)', daily: '0.2', stock: '40', lead: '21 days', reorder: '28 days', cover: '200 days', signal: 3 },
+          { product: 'Oil filter (common model)', daily: '16', stock: '40', lead: '6 days', reorder: '16 days', cover: '2.5 days', signal: 0 },
+          { product: 'Front brake pads', daily: '8', stock: '60', lead: '10 days', reorder: '20 days', cover: '7.5 days', signal: 1 },
+          { product: 'Timing belt', daily: '3', stock: '90', lead: '14 days', reorder: '24 days', cover: '30.0 days', signal: 2 },
+          { product: 'Ball joint (discontinued model)', daily: '0.2', stock: '40', lead: '21 days', reorder: '31 days', cover: '200 days', signal: 3 },
         ],
-        sampleReading: 'The filter covers 2.5 days with a supplier who takes 6: PEDIR YA. The pads, with 7.5 days of cover and a 10-day lead time, are already under the 14-day reorder point. The ball joint has 200 days of stock for a part that barely moves: SOBRESTOCK.',
+        sampleReading: 'The filter covers 2.5 days with a supplier who takes 6: PEDIR YA. The pads, with 7.5 days of cover and a 10-day lead time, are already under the 20-day reorder point. The ball joint has 200 days of stock for a part that barely moves: SOBRESTOCK.',
         limitsTitle: 'Worth knowing',
         limits: [
           'StockAI does not ship a cross-reference or vehicle-fitment catalogue: it works with your codes.',
@@ -764,9 +764,9 @@ const en: ContentCopy = {
         sampleTitle: 'A sample morning',
         sampleLead: 'The same product in three stores of an imaginary retailer. A 12-day lead time and a 16-day reorder point in all three.',
         sampleRows: [
-          { product: 'Basic T-shirt, Centro store', daily: '10', stock: '25', lead: '12 days', reorder: '16 days', cover: '2.5 days', signal: 0 },
-          { product: 'Basic T-shirt, Sur store', daily: '6', stock: '120', lead: '12 days', reorder: '16 days', cover: '20.0 days', signal: 2 },
-          { product: 'Basic T-shirt, Norte store', daily: '4', stock: '260', lead: '12 days', reorder: '16 days', cover: '65.0 days', signal: 3 },
+          { product: 'Basic T-shirt, Centro store', daily: '10', stock: '25', lead: '12 days', reorder: '22 days', cover: '2.5 days', signal: 0 },
+          { product: 'Basic T-shirt, Sur store', daily: '6', stock: '150', lead: '12 days', reorder: '22 days', cover: '25.0 days', signal: 2 },
+          { product: 'Basic T-shirt, Norte store', daily: '4', stock: '260', lead: '12 days', reorder: '22 days', cover: '65.0 days', signal: 3 },
         ],
         sampleReading: 'Centro runs out in 2.5 days; Norte has over two months. Before buying, StockAI proposes a transfer from Norte, which after lending still keeps at least 30 days of cover (120 units) and so can give up to 140. Sur is OK and does not lend: it would fall under 30 days.',
         limitsTitle: 'Worth knowing',
@@ -833,7 +833,7 @@ const en: ContentCopy = {
     steps: [
       { title: '1. Your file is checked', desc: 'Before training, every product is examined: missing dates, outliers, insufficient history. If the file would give a wrong forecast, it does not run until you choose how to correct it.' },
       { title: '2. Each product is classified by how it sells', desc: 'Stable, seasonal, intermittent or volatile. That decides which models compete: none you have not enabled is trained, and none that does not fit the pattern.' },
-      { title: '3. Models compete on your history', desc: 'Up to nine models: LightGBM, XGBoost, ARIMA, SARIMAX, Prophet, ETS, Croston, an LSTM neural network and a global model that learns from your whole catalogue. Each has the final stretch of your history hidden and is asked to forecast it, in several cuts.' },
+      { title: '3. Models compete on your history', desc: 'The app trains five by default: per-product LightGBM, XGBoost, Prophet, Croston and a global model that learns from your whole catalogue (ETS is added in the "More accurate" mode). ARIMA, SARIMAX, the LSTM neural network and TSB exist in the engine and are used through the API. Each has the final stretch of your history hidden and is asked to forecast it, in several cuts.' },
       { title: '4. The one that costs least to be wrong wins', desc: 'The winner is chosen with a cost where running out weighs three times more than having extra. And it is compared against two naive forecasts (repeat the last value, repeat the previous season): if one of them is less wrong on a product, that product is flagged.' },
       { title: '5. The winner is retrained on everything', desc: 'It is retrained on the full history, your latest weeks included, and projects demand with a probable range around it.' },
       { title: '6. It is crossed with your stock and your supplier', desc: 'Forecast demand, stock on hand, what is on its way and the supplier’s lead time give the cover, the reorder point, the signal and the suggested quantity.' },
