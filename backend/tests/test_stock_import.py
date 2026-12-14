@@ -458,3 +458,58 @@ class TestHeaderDetection:
 
         mapping = detect_mapping(["codigo", "columna rara", "otra cosa"])
         assert set(mapping.values()) == {"codigo"}
+
+
+# ── Per-load choices: absent SKUs and repeated (lot) rows ───────────────────
+
+def _stock_of(sku, warehouse="principal"):
+    row = query_one("SELECT current_stock FROM inventory_stock WHERE sku=%s AND warehouse=%s",
+                    (sku, warehouse))
+    return None if row is None else float(row["current_stock"])
+
+
+def _post_opts(client, headers, content: bytes, **data):
+    files = {"file": ("stock.csv", content, "application/octet-stream")}
+    return client.post("/api/v1/inventory/bulk", headers=headers, files=files, data=data)
+
+
+def test_absent_skus_keep_is_the_default_and_zero_is_a_choice(client, auth_headers):
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},10\n{b},20\n".encode()))
+    # default: b is not listed and keeps its stock
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{a},11\n".encode()))
+    assert _stock_of(b) == 20.0
+    data = _ok(_post_opts(client, auth_headers, f"sku,current_stock\n{a},12\n".encode(), absent_skus="zero"))
+    assert _stock_of(a) == 12.0 and _stock_of(b) == 0.0
+    assert data["absent_zeroed"] >= 1 and data["absent_skus"] == "zero"
+
+
+def test_absent_zero_only_touches_the_warehouses_the_file_covers(client, auth_headers):
+    a, b = _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,warehouse,current_stock\n{a},Norte,5\n{b},Sur,7\n".encode()))
+    _ok(_post_opts(client, auth_headers, f"sku,warehouse,current_stock\n{a},Norte,6\n".encode(), absent_skus="zero"))
+    assert _stock_of(b, "Sur") == 7.0
+
+
+def test_repeated_rows_keep_the_last_by_default_and_add_up_as_a_choice(client, auth_headers):
+    a = _sku()
+    csv = f"sku,current_stock\n{a},10\n{a},5\n{a},2\n".encode()
+    data = _ok(_post(client, auth_headers, csv))
+    assert _stock_of(a) == 2.0 and data["duplicate_rows"] == 2
+    data = _ok(_post_opts(client, auth_headers, csv, duplicate_rows="sum"))
+    assert _stock_of(a) == 17.0 and data["duplicate_rows_mode"] == "sum"
+
+
+def test_preview_shows_defaults_and_how_many_rows_each_choice_touches(client, auth_headers):
+    a, b, c = _sku(), _sku(), _sku()
+    _ok(_post(client, auth_headers, f"sku,current_stock\n{b},1\n{c},1\n".encode()))
+    prev = _ok(_preview(client, auth_headers, f"sku,current_stock\n{a},3\n{a},4\n{b},9\n".encode()))
+    opts = prev["import_options"]
+    assert opts["absent_skus"]["default"] == "keep" and opts["duplicate_rows"]["default"] == "last"
+    assert opts["duplicate_rows"]["affected_rows"] == 1
+    assert opts["absent_skus"]["affected_rows"] >= 1      # c (and any other product on file)
+
+
+def test_unknown_option_is_refused(client, auth_headers):
+    r = _post_opts(client, auth_headers, b"sku,current_stock\nX1,1\n", absent_skus="delete")
+    assert r.status_code == 422 and r.json()["error_code"] == "inventory_import_option_invalid"

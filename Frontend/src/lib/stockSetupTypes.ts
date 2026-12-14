@@ -87,6 +87,11 @@ export interface StockImportPreview {
     next_sync_at: string | null; rows: number; fields: string[]
   }[]
   fields:            string[]
+  /** The two per-load choices, each with its default and how many rows it touches. */
+  import_options?: {
+    absent_skus:    { default: 'keep' | 'zero'; choices: string[]; affected_rows: number }
+    duplicate_rows: { default: 'last' | 'sum'; choices: string[]; affected_rows: number }
+  }
   /** The one thing a file cannot answer about itself: whether the dot in
    *  "1.250" is a thousands separator or a decimal point. When `ambiguous`,
    *  the wizard must ASK — reading it as decimals divides every quantity by a
@@ -118,4 +123,6 @@ export interface StockImportResult {
   /** Echo of the choice the wizard made: did this import fill gaps only, or
    *  overwrite what the buyer had corrected by hand (stability 11.9)? */
   only_fill_missing?: boolean
+  /** Products on file the file did not list that were set to 0 (when asked). */
+  absent_zeroed?: number
 }

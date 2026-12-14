@@ -3716,7 +3716,12 @@ export const importStockFile = (
   // And one the screen answers: `warehouse` is the destination for rows whose
   // file names none — how /inventario's open warehouse tab stocks a location
   // without asking the user to add a column. A row that names one keeps it.
-  choices?: { thousandsDot?: boolean; onlyFillMissing?: boolean; warehouse?: string },
+  //   · `absentSkus` / `duplicateRows` — what happens to products the file does
+  //     not list, and to a product+warehouse the file repeats (one row per lot).
+  choices?: {
+    thousandsDot?: boolean; onlyFillMissing?: boolean; warehouse?: string
+    absentSkus?: 'keep' | 'zero'; duplicateRows?: 'last' | 'sum'
+  },
 ) => {
   const fd = new FormData()
   fd.append('file', file)
@@ -3726,6 +3731,8 @@ export const importStockFile = (
     fd.append('thousands_dot', String(choices.thousandsDot))
   }
   if (choices?.onlyFillMissing) fd.append('only_fill_missing', 'true')
+  if (choices?.absentSkus) fd.append('absent_skus', choices.absentSkus)
+  if (choices?.duplicateRows) fd.append('duplicate_rows', choices.duplicateRows)
   return request<import('./stockSetupTypes').StockImportResult>(
     'POST', '/inventory/bulk', fd, opts,
   )
