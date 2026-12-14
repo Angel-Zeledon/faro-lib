@@ -639,6 +639,419 @@
           "são 210 unidades"
         ]
       }
+    },
+    {
+      "id": "learning-forecast-adjustment-30pct",
+      "backs": [
+        "learning/{es,en,pt}/forecast.ts: example 'Cuanto mueve un ajuste de +30 % por seis dias'; the blended window multiplier (6 of 15 lead-time days) scales the rate over the whole L + R"
+      ],
+      "inputs": {
+        "d": 40,
+        "L": 15,
+        "R": 7,
+        "min_stock": 90,
+        "adjustment": {
+          "pct": 30,
+          "days": 6
+        }
+      },
+      "published": {
+        "safety_stock": 90,
+        "reorder_point": 1075.6
+      },
+      "scenarios": [
+        {
+          "stock": 500,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 576
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/forecast.ts": [
+          "1.075,6",
+          "40 × 22 + 90 = 970",
+          "576"
+        ],
+        "Frontend/src/i18n/learning/en/forecast.ts": [
+          "1,075.6",
+          "40 × 22 + 90 = 970",
+          "576"
+        ],
+        "Frontend/src/i18n/learning/pt/forecast.ts": [
+          "1.075,6",
+          "576"
+        ]
+      }
+    },
+    {
+      "id": "learning-forecast-adjustment-30pct-baseline",
+      "backs": [
+        "same example, without the adjustment"
+      ],
+      "inputs": {
+        "d": 40,
+        "L": 15,
+        "R": 7,
+        "min_stock": 90
+      },
+      "published": {
+        "reorder_point": 970
+      },
+      "scenarios": [
+        {
+          "stock": 500,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 470
+        }
+      ]
+    },
+    {
+      "id": "learning-forecast-school-season",
+      "backs": [
+        "learning/{es,en,pt}/forecast.ts: case 'La temporada escolar ya tiene fecha': x2.5 over 8 of 20 lead-time days -> 1.6, rate 30 -> 48, over L + R = 27"
+      ],
+      "inputs": {
+        "d": 30,
+        "L": 20,
+        "R": 7,
+        "event_multiplier": {
+          "days": 8,
+          "multiplier": 2.5
+        }
+      },
+      "published": {
+        "reorder_point": 1296
+      },
+      "scenarios": [
+        {
+          "stock": 0,
+          "signal": "PEDIR_YA",
+          "quantity": 1296
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/forecast.ts": [
+          "810 a 1.296",
+          "486"
+        ],
+        "Frontend/src/i18n/learning/en/forecast.ts": [
+          "810 to 1,296",
+          "486"
+        ],
+        "Frontend/src/i18n/learning/pt/forecast.ts": [
+          "810 para 1.296",
+          "486"
+        ]
+      }
+    },
+    {
+      "id": "learning-forecast-fleet-commitment",
+      "backs": [
+        "learning/{es,en,pt}/forecast.ts: case 'La flota que compro por adelantado': committed 30 units due inside L + R as an extra rate"
+      ],
+      "inputs": {
+        "d": 0.4,
+        "L": 15,
+        "R": 7,
+        "min_stock": 5,
+        "committed_units": 30
+      },
+      "scenarios": [
+        {
+          "stock": 10,
+          "signal": "PEDIR_YA",
+          "quantity": 34
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/forecast.ts": [
+          "33,8 (se piden 34)"
+        ],
+        "Frontend/src/i18n/learning/en/forecast.ts": [
+          "33.8 (34 are ordered)"
+        ],
+        "Frontend/src/i18n/learning/pt/forecast.ts": [
+          "33,8 (pedem-se 34)"
+        ]
+      }
+    },
+    {
+      "id": "learning-forecast-fleet-no-commitment",
+      "backs": [
+        "same case, before the commitment"
+      ],
+      "inputs": {
+        "d": 0.4,
+        "L": 15,
+        "R": 7,
+        "min_stock": 5
+      },
+      "scenarios": [
+        {
+          "stock": 10,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 4
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/forecast.ts": [
+          "3,8 (se piden 4)"
+        ],
+        "Frontend/src/i18n/learning/en/forecast.ts": [
+          "3.8 (4 are ordered)"
+        ],
+        "Frontend/src/i18n/learning/pt/forecast.ts": [
+          "3,8 (pedem-se 4)"
+        ]
+      }
+    },
+    {
+      "id": "learning-today-complete-card",
+      "backs": [
+        "learning/{es,en,pt}/today.ts: lesson 'Una tarjeta completa': 12/day, L10, assumed R7, cushion 30, stock 45"
+      ],
+      "inputs": {
+        "d": 12,
+        "L": 10,
+        "R": 7,
+        "min_stock": 30
+      },
+      "published": {
+        "safety_stock": 30,
+        "reorder_point": 234,
+        "order_now_below_days": 5
+      },
+      "scenarios": [
+        {
+          "stock": 45,
+          "signal": "PEDIR_YA",
+          "quantity": 189,
+          "coverage_days": 3.75
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/today.ts": [
+          "204 + 30 = 234",
+          "se sugieren 189"
+        ],
+        "Frontend/src/i18n/learning/en/today.ts": [
+          "204 + 30 = 234",
+          "189 is suggested"
+        ],
+        "Frontend/src/i18n/learning/pt/today.ts": [
+          "204 + 30 = 234",
+          "sugere-se 189"
+        ]
+      }
+    },
+    {
+      "id": "learning-today-minimum-whole-units-incoming",
+      "backs": [
+        "learning/{es,en,pt}/today.ts: 'Minimo, unidades enteras y lo que ya viene': 8.5/day, L12, assumed R7, cushion 25.4, stock 40; incoming counts in the position"
+      ],
+      "inputs": {
+        "d": 8.5,
+        "L": 12,
+        "R": 7,
+        "min_stock": 25.4
+      },
+      "published": {
+        "reorder_point": 186.9
+      },
+      "scenarios": [
+        {
+          "stock": 40,
+          "incoming": 60,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 87
+        },
+        {
+          "stock": 40,
+          "incoming": 150,
+          "signal": "OK",
+          "quantity": 0
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/today.ts": [
+          "161,5 + 25,4 = 186,9",
+          "\"60\", \"100\", \"86,9\", \"100\"",
+          "\"150\", \"100\", \"0\", \"0\""
+        ],
+        "Frontend/src/i18n/learning/en/today.ts": [
+          "161.5 + 25.4 = 186.9",
+          "\"60\", \"100\", \"86.9\", \"100\"",
+          "\"150\", \"100\", \"0\", \"0\""
+        ],
+        "Frontend/src/i18n/learning/pt/today.ts": [
+          "161,5 + 25,4 = 186,9",
+          "\"60\", \"100\", \"86,9\", \"100\""
+        ]
+      }
+    },
+    {
+      "id": "learning-today-minimum-100",
+      "backs": [
+        "same table, row with minimum 100"
+      ],
+      "inputs": {
+        "d": 8.5,
+        "L": 12,
+        "R": 7,
+        "min_stock": 25.4,
+        "moq": 100
+      },
+      "scenarios": [
+        {
+          "stock": 40,
+          "incoming": 60,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 100
+        }
+      ]
+    },
+    {
+      "id": "learning-today-vet-14-days",
+      "backs": [
+        "learning/{es,en,pt}/today.ts: case 'La veterinaria que pide cada dos semanas': R14 declared vs the assumed 7"
+      ],
+      "inputs": {
+        "d": 6,
+        "L": 10,
+        "R": 14,
+        "min_stock": 20
+      },
+      "published": {
+        "reorder_point": 164
+      },
+      "scenarios": [
+        {
+          "stock": 90,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 74
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/today.ts": [
+          "164 unidades",
+          "punto de reorden 6 por 17 más 20, 122 unidades, y sugería 32"
+        ],
+        "Frontend/src/i18n/learning/en/today.ts": [
+          "74",
+          "reorder point 6 times 17 plus 20, 122 units, and it suggested 32"
+        ],
+        "Frontend/src/i18n/learning/pt/today.ts": [
+          "ponto de pedido 6 vezes 17 mais 20, 122 unidades, e sugeria 32"
+        ]
+      }
+    },
+    {
+      "id": "learning-today-vet-assumed-7",
+      "backs": [
+        "same case, frequency not recorded"
+      ],
+      "inputs": {
+        "d": 6,
+        "L": 10,
+        "R": 7,
+        "min_stock": 20
+      },
+      "published": {
+        "reorder_point": 122
+      },
+      "scenarios": [
+        {
+          "stock": 90,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 32
+        }
+      ]
+    },
+    {
+      "id": "learning-warehouses-transfer-wins",
+      "backs": [
+        "learning/{es,en,pt}/warehouses.ts: example 'El traslado que gana': Sur needs 10*(15+7)+40-40 = 220"
+      ],
+      "inputs": {
+        "d": 10,
+        "L": 15,
+        "R": 7,
+        "min_stock": 40,
+        "moq": 100
+      },
+      "published": {
+        "reorder_point": 260
+      },
+      "scenarios": [
+        {
+          "stock": 40,
+          "signal": "PEDIR_YA",
+          "quantity": 220
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/warehouses.ts": [
+          "10 × (15 + 7) + 40 − 40', '220'",
+          "$130 contra 220 × 8 = $1760",
+          "680 unidades"
+        ],
+        "Frontend/src/i18n/learning/en/warehouses.ts": [
+          "10 × (15 + 7) + 40 − 40\", \"220\"",
+          "$130 against 220 × 8 = $1760",
+          "680 units"
+        ],
+        "Frontend/src/i18n/learning/pt/warehouses.ts": [
+          "10 × (15 + 7) + 40 − 40', '220'",
+          "$130 contra 220 × 8 = $1760",
+          "680 unidades"
+        ]
+      }
+    },
+    {
+      "id": "learning-warehouses-partial",
+      "backs": [
+        "learning/{es,en,pt}/warehouses.ts: example 'Mover una parte y comprar el resto': need 9*(20+7)+34-40 = 237; after moving 100, buy 137"
+      ],
+      "inputs": {
+        "d": 9,
+        "L": 20,
+        "R": 7,
+        "min_stock": 34,
+        "moq": 50
+      },
+      "published": {
+        "reorder_point": 277
+      },
+      "scenarios": [
+        {
+          "stock": 40,
+          "signal": "PEDIR_YA",
+          "quantity": 237
+        },
+        {
+          "stock": 40,
+          "incoming": 100,
+          "signal": "PEDIR_PRONTO",
+          "quantity": 137
+        }
+      ],
+      "texts": {
+        "Frontend/src/i18n/learning/es/warehouses.ts": [
+          "9 × (20 + 7) + 34 − 40', '237'",
+          "277 − 40 − 100 = 137",
+          "de 237 a 137"
+        ],
+        "Frontend/src/i18n/learning/en/warehouses.ts": [
+          "9 × (20 + 7) + 34 − 40\", \"237\"",
+          "277 − 40 − 100 = 137",
+          "from 237 to 137"
+        ],
+        "Frontend/src/i18n/learning/pt/warehouses.ts": [
+          "9 × (20 + 7) + 34 − 40', '237'",
+          "277 − 40 − 100 = 137",
+          "de 237 para 137"
+        ]
+      }
     }
   ]
 }

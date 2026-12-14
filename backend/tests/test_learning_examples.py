@@ -16,11 +16,13 @@ of the two places fails here.
 from __future__ import annotations
 
 import json
+import re
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
-from backend.inventory import lead_time_stats
+from backend.inventory import forecast_adjustment_service, lead_time_stats
 from backend.inventory import service as svc
 
 # Pure functions and text files: no database, so never skipped when it is down.
@@ -32,15 +34,40 @@ EXAMPLES = FIXTURE["examples"]
 DEFAULT_TOL = FIXTURE["tolerance_default"]
 
 
+def _effective_demand(inp: dict) -> dict:
+    """The planning rate the semaforo plans against, `avg_daily_eff`: the
+    forecast rate times the blended multiplier of a forecast adjustment or a
+    declared event (both blend by the share of the LEAD TIME they cover, then
+    scale the rate over the whole protection interval), plus committed
+    customer units due inside L + R as an extra rate."""
+    d = inp["d"]
+    adj = inp.get("adjustment")
+    if adj:
+        today = date(2026, 1, 1)
+        mult, _ = forecast_adjustment_service.demand_multiplier(
+            [{"id": "x", "pct": adj["pct"], "mode": "percent", "reason_code": "promo",
+              "created_by": "t", "start_date": today,
+              "end_date": today + timedelta(days=adj["days"] - 1)}],
+            today, float(inp["L"]),
+        )
+        d *= mult
+    if "event_multiplier" in inp:
+        e = inp["event_multiplier"]
+        d *= 1 + (e["days"] / float(inp["L"])) * (e["multiplier"] - 1)
+    if inp.get("committed_units"):
+        d += inp["committed_units"] / float(inp["L"] + inp.get("R", 0.0))
+    return {**inp, "d": d}
+
+
 def _lead_time_from_receptions(ex: dict) -> dict:
     """Inputs with L and lead_time_std taken from the receptions the example
     lists (newest first), the way the semaforo learns them: the weighted mean
     rounded to whole days, and the weighted standard deviation."""
     obs = ex.get("lead_time_observations_newest_first")
     if not obs:
-        return ex["inputs"]
+        return _effective_demand(ex["inputs"])
     mean, std, _n = lead_time_stats.weighted_stats(obs)
-    return {**ex["inputs"], "L": max(1, int(round(mean))), "lead_time_std": std}
+    return _effective_demand({**ex["inputs"], "L": max(1, int(round(mean))), "lead_time_std": std})
 
 
 def _plan(inp: dict) -> dict:
@@ -141,3 +168,38 @@ def test_content_files_still_print_the_fixture_numbers(ex):
         for needle in needles:
             if needle not in text:
                 pytest.fail(f"{ex['id']}: {rel} no longer contains {needle!r}", pytrace=False)
+
+
+# -- The sample tables on the landing pages ----------------------------------
+
+_ROW = re.compile(
+    r"daily: '([\d.,]+)', stock: '([\d.,]+)', lead: '(\d+) \w+', "
+    r"reorder: '(\d+) \w+', cover: '([\d.,]+) \w+', signal: (\d)"
+)
+_SIGNALS = ["PEDIR_YA", "PEDIR_PRONTO", "OK", "SOBRESTOCK"]
+_LANDING_TABLES = [
+    "Frontend/src/i18n/landingContent.ts",     # es + en
+    "Frontend/src/i18n/landingContent.pt.ts",  # pt
+]
+
+
+def _num(text: str) -> float:
+    return float(text.replace(",", "."))
+
+
+@pytest.mark.parametrize("rel", _LANDING_TABLES)
+def test_landing_sample_rows_follow_the_signal_rule(rel):
+    """Every row of every sample table: cover = stock / daily, the published
+    signal is the one `_calc_signal` returns for that cover, lead time and
+    reorder point, and the reorder point already contains the default review
+    period (it cannot be under lead time + 7 days)."""
+    rows = _ROW.findall((ROOT / rel).read_text(encoding="utf-8"))
+    assert len(rows) >= 19, f"{rel}: expected the sample rows, found {len(rows)}"
+    for daily, stock, lead, reorder, cover, signal in rows:
+        d, st, L, rop_days = _num(daily), _num(stock), int(lead), int(reorder)
+        label = f"{rel} row daily={daily} stock={stock} lead={lead}"
+        assert rop_days >= L + 7, f"{label}: reorder point {rop_days} d is under lead time + the default 7-day review"
+        assert _num(cover) == pytest.approx(st / d, abs=0.06), f"{label}: cover is {st / d:.2f}"
+        assert svc._calc_signal(st / d, L, rop_days, None) == _SIGNALS[int(signal)], (
+            f"{label}: the code says {svc._calc_signal(st / d, L, rop_days, None)}"
+        )
