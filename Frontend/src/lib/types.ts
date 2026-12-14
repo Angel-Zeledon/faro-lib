@@ -200,7 +200,14 @@ export interface BurstAdjustment {
   start:          string
   end:            string
   original_units: number
-  applied_units:  number
+  // Absent on a gate line, which only previews: see `would_be_units`.
+  applied_units?: number
+  // What the burst holds once lowered to the normal level.
+  would_be_units?: number
+  // 'confirmed' bursts are lowered by default; 'pending' ones only when the user
+  // confirms them. `applied` says whether this run / this default lowers it.
+  state?:         'confirmed' | 'pending'
+  applied?:       boolean
 }
 
 export interface RunWarnings {

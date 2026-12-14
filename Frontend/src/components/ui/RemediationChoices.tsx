@@ -20,6 +20,7 @@
 
 import { AlertTriangle, Check } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { burstLine } from '@/lib/burstAdjustment'
 import type { BurstAdjustment, DataQualityIssue, RemediationOption } from '@/lib/types'
 
 /** Spanish from the catalogue when we have it, the engine's English when we
@@ -133,7 +134,7 @@ function IssueQuestion({ issue, selected, onChoose, disabled, copy }: {
   disabled: boolean
   copy:     (key: string, fallback: string, params?: Record<string, unknown>) => string
 }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const params = { ...(issue.params ?? {}), ...issue }
   const title = copy(`gate.issue.${issue.type}`, issue.message, params)
 
@@ -149,11 +150,23 @@ function IssueQuestion({ issue, selected, onChoose, disabled, copy }: {
           fontSize: 11.5, color: 'var(--dim)', lineHeight: 1.5,
         }}>
           {(issue.adjustments as BurstAdjustment[]).slice(0, 5).map((a, i) => (
-            <li key={i}>
-              {t('runcorr.burst_adjustment', a as unknown as Record<string, unknown>)}
-            </li>
+            <li key={i}>{burstLine(t, lang, a)}</li>
           ))}
         </ul>
+      )}
+      {/* The pending option applies to EVERY pending product, so all of them
+          can be read before choosing it. */}
+      {Array.isArray(issue.adjustments) && issue.adjustments.length > 5 && (
+        <details style={{ marginTop: 4, fontSize: 11.5, color: 'var(--dim)' }}>
+          <summary style={{ cursor: 'pointer' }}>
+            {t('gate.burst_more', { n: issue.adjustments.length - 5 })}
+          </summary>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 16, listStyle: 'disc', lineHeight: 1.5 }}>
+            {(issue.adjustments as BurstAdjustment[]).slice(5).map((a, i) => (
+              <li key={i}>{burstLine(t, lang, a)}</li>
+            ))}
+          </ul>
+        </details>
       )}
       <div
         role="radiogroup"

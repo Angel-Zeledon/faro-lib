@@ -14,6 +14,7 @@ import { getRunWarnings } from '@/lib/api'
 import type { RunWarnings, RunWarningGroup, RunWarningSample } from '@/lib/types'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { modelLabel } from '@/lib/modelLabel'
+import { burstLine } from '@/lib/burstAdjustment'
 
 // Codes with no dedicated copy fall back to the engine's English message
 // rather than rendering a raw i18n key.
@@ -156,7 +157,7 @@ function Group({ group }: { group: RunWarningGroup }) {
 export default function RunWarningsPanel(
   { sessionId, collapsible = false }: { sessionId: string | null; collapsible?: boolean },
 ) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const [data, setData] = useState<RunWarnings | null>(null)
   // Collapsed by default where the page's job is to show something else.
   // On /pronosticos this panel had grown to ~600px of prose above the fold, so
@@ -280,7 +281,7 @@ export default function RunWarningsPanel(
                     <ul style={{ margin: '3px 0 0', paddingLeft: 16, listStyle: 'disc' }}>
                       {c.adjustments.slice(0, 5).map((a, j) => (
                         <li key={j}>
-                          {t('runcorr.burst_adjustment', a as unknown as Record<string, unknown>)}
+                          {burstLine(t, lang, a)}
                         </li>
                       ))}
                     </ul>
